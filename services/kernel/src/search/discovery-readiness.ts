@@ -2,6 +2,8 @@ import type { SpaceDiscoveryDependencyReadiness } from '../community/index.ts';
 import { DiscoveryProducerCoverageError } from './discovery-errors.ts';
 import type { DiscoveryMetadataKind, DiscoveryMetadataProducers } from './discovery-api.ts';
 
+export type DiscoveryReadinessSchedule = 'serial' | 'overlap';
+
 export type DiscoveryCapabilityWitnesses = Readonly<
   Record<string, Extract<SpaceDiscoveryDependencyReadiness, { state: 'ready' }>>
 >;
@@ -17,32 +19,40 @@ export const SECOND_SCOPE_PUBLIC_METADATA_KINDS = Object.freeze(['collection', '
 export async function classifyDiscoveryMetadataProducers(
   producers: DiscoveryMetadataProducers,
   purpose?: 'population',
+  kinds: readonly DiscoveryMetadataKind[] = SECOND_SCOPE_PUBLIC_METADATA_KINDS,
+  schedule: DiscoveryReadinessSchedule = 'serial',
 ): Promise<{
   availableKinds: DiscoveryMetadataKind[];
   omittedKinds: DiscoveryProducerOmission[];
   witnesses: DiscoveryCapabilityWitnesses;
 }> {
+  const read = async (kind: DiscoveryMetadataKind) => {
+    const producer = producers[kind];
+    const readiness = producer ? await producer.readiness(purpose) : 'unavailable';
+    if (typeof readiness === 'string') {
+      if (kind === 'space' && readiness === 'ready')
+        throw new DiscoveryProducerCoverageError({ missingKinds: [], unsupportedKinds: [kind], duplicateKinds: [] });
+      return readiness;
+    }
+    if (readiness.state !== 'ready') return readiness.state;
+    if (!readiness.generation || !readiness.cut)
+      throw new TypeError('Native discovery capability has no generation/cut witness');
+    return structuredClone(readiness);
+  };
+
+  // Drain the fixed owner set on failure, then apply its declared order to the states and errors.
+  const observations = schedule === 'overlap' ? await Promise.allSettled(kinds.map(read)) : undefined;
   const witnesses: Record<string, Extract<SpaceDiscoveryDependencyReadiness, { state: 'ready' }>> = {};
   const availableKinds: DiscoveryMetadataKind[] = [];
   const omittedKinds: DiscoveryProducerOmission[] = [];
-  for (const kind of SECOND_SCOPE_PUBLIC_METADATA_KINDS) {
-    const producer = producers[kind];
-    if (!producer) {
-      omittedKinds.push({ kind, state: 'unavailable' });
+  for (const [index, kind] of kinds.entries()) {
+    const observation = observations?.[index];
+    if (observation?.status === 'rejected') throw observation.reason;
+    const readiness = observation ? observation.value : await read(kind);
+    if (typeof readiness !== 'string') witnesses[kind] = readiness;
+    else if (readiness !== 'ready') {
+      omittedKinds.push({ kind, state: readiness });
       continue;
-    }
-    const readiness = await producer.readiness(purpose);
-    if (kind === 'space' && readiness === 'ready')
-      throw new DiscoveryProducerCoverageError({ missingKinds: [], unsupportedKinds: [kind], duplicateKinds: [] });
-    const state = typeof readiness === 'string' ? readiness : readiness.state;
-    if (state !== 'ready') {
-      omittedKinds.push({ kind, state });
-      continue;
-    }
-    if (typeof readiness !== 'string') {
-      if (readiness.state !== 'ready' || !readiness.generation || !readiness.cut)
-        throw new TypeError('Native discovery capability has no generation/cut witness');
-      witnesses[kind] = structuredClone(readiness);
     }
     availableKinds.push(kind);
   }

@@ -6,7 +6,9 @@ import { withRelayTransportParking } from './relay-transport.ts';
 import { withScheduledRelay } from './scheduled-checkpoints.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
-type RelayScan = { homes: readonly RelayHome[]; next: number };
+type QueuedRelayHome = RelayHome & { checkpoint?: bigint };
+type RelayScan = { homes: QueuedRelayHome[]; next: number };
+type RelayGrant = { relay: Relay; through: bigint; successor?: RelayHome };
 type RelayResumption = { needsAdmission: boolean; resume: () => void };
 export type Relay = {
   consumer: string;
@@ -15,9 +17,10 @@ export type Relay = {
 };
 
 type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted' | 'parked';
+type RelayResume = { resumed: true; parkedGrantSequence: number; transportSettledAtMs: number };
 type RelayScheduleEdge = { consumer: string } & (
   | { kind: 'scan'; homes: { partition: number; through: string }[] }
-  | { kind: 'claim'; partition: number; through: string; resumed?: true; parkedGrantSequence?: number }
+  | ({ kind: 'claim'; partition: number; through: string } & Partial<RelayResume>)
   | { kind: 'release'; partition: number; outcome: RelayRelease }
   | { kind: 'reset' }
 );
@@ -145,7 +148,7 @@ export function startRelays(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active = 0;
   let ticking = false;
-  const inFlight = new Set<string>();
+  const inFlight = new Map<string, RelayGrant>();
   let parkedVisibilityHomes = 0;
   const resumptions: RelayResumption[] = [];
   const hasAdmission = () =>
@@ -158,19 +161,40 @@ export function startRelays(
   const stopPositions = new Map<string, string>();
   const waiters: (() => void)[] = [];
   const key = (relay: Relay, partition: number) => `${relays.indexOf(relay)}:${partition}`;
+  const rememberSuccessor = (grant: RelayGrant, home: RelayHome) => {
+    const through = BigInt(home.position);
+    if (through > grant.through && (!grant.successor || through > BigInt(grant.successor.position)))
+      grant.successor = home;
+  };
+  const observeReady = (relay: Relay, scan: RelayScan) => {
+    if (observeSchedule)
+      observe({
+        kind: 'scan',
+        consumer: relay.consumer,
+        homes: scan.homes
+          .slice(scan.next)
+          .filter((home) => !inFlight.has(key(relay, home.partition_no)))
+          .map((home) => ({ partition: home.partition_no, through: String(home.position) })),
+      });
+  };
   const notifyIdle = () => {
     if (inFlight.size === 0 && !ticking) for (const resolve of waiters.splice(0)) resolve();
   };
   const idle = () =>
     inFlight.size === 0 && !ticking ? Promise.resolve() : new Promise<void>((resolve) => waiters.push(resolve));
 
-  const run = async (relay: Relay, partition: number, through: bigint, singleBatch: boolean) => {
+  const run = async (relay: Relay, home: QueuedRelayHome, singleBatch: boolean) => {
+    const partition = home.partition_no;
+    const through = BigInt(home.position);
     const identity = key(relay, partition);
-    inFlight.add(identity);
+    const grant: RelayGrant = { relay, through };
+    inFlight.set(identity, grant);
     active++;
     let outcome: RelayRelease = 'interrupted';
+    let covered = home.checkpoint;
+    let reofferCaptured = false;
     let grantSequence = sequence;
-    const claim = (parkedGrantSequence?: number) => {
+    const claim = (resume?: RelayResume) => {
       grantSequence = sequence;
       if (observeSchedule)
         observe({
@@ -178,7 +202,7 @@ export function startRelays(
           consumer: relay.consumer,
           partition,
           through: String(through),
-          ...(parkedGrantSequence !== undefined && { resumed: true, parkedGrantSequence }),
+          ...resume,
         });
     };
     claim();
@@ -196,6 +220,9 @@ export function startRelays(
         dispatch();
         return await response;
       } finally {
+        const resume: RelayResume | undefined = observeSchedule
+          ? { resumed: true, parkedGrantSequence: grantSequence, transportSettledAtMs: performance.now() }
+          : undefined;
         // Drain admitted home work even if the scheduler stopped accepting new homes.
         await new Promise<void>((resolve) => {
           resumptions.push({
@@ -204,7 +231,7 @@ export function startRelays(
               if (needsAdmission) parkedVisibilityHomes--;
               active++;
               holdingGrant = true;
-              claim(grantSequence);
+              claim(resume);
               resolve();
             },
           });
@@ -244,6 +271,8 @@ export function startRelays(
           ),
         );
         outcome = result.status;
+        const advanced = result.status === 'read' && (covered === undefined || result.position > covered);
+        if (result.status === 'read') covered = result.position;
         if (result.status === 'stopped') {
           if (stopPositions.get(identity) !== String(result.position)) {
             stopPositions.set(identity, String(result.position));
@@ -253,10 +282,13 @@ export function startRelays(
           }
           return;
         }
-        // Release the slot at this scan's captured head or the next batch boundary
-        // when a priority turn is waiting. A later scan resumes the committed checkpoint.
-        if (priority.size > 0 || slots.hasWaiter()) return;
         if (singleBatch || result.status === 'busy' || result.envelopes === 0 || result.position >= through) return;
+        if (pending.size > 0 || priority.size > 0 || slots.hasWaiter()) {
+          // Give waiting homes a turn at the batch boundary, including homes on this scheduler.
+          // Keep the captured remainder queued even if the next scan is blocked.
+          reofferCaptured = advanced;
+          return;
+        }
       }
     } catch (error) {
       outcome = 'failed';
@@ -266,6 +298,21 @@ export function startRelays(
       inFlight.delete(identity);
       active--;
       if (observeSchedule) observe({ kind: 'release', consumer: relay.consumer, partition, outcome });
+      const successor = grant.successor ?? (reofferCaptured ? home : undefined);
+      if (
+        !paused &&
+        !stopped &&
+        outcome === 'read' &&
+        successor &&
+        covered !== undefined &&
+        covered < BigInt(successor.position)
+      ) {
+        // The next ordinary turn reads the committed checkpoint under a fresh grant.
+        const scan = pending.get(relay) ?? { homes: [], next: 0 };
+        scan.homes.push({ ...successor, checkpoint: covered });
+        pending.set(relay, scan);
+        observeReady(relay, scan);
+      }
       slots.release();
       notifyIdle();
     }
@@ -297,12 +344,16 @@ export function startRelays(
       // An exhausted scan is not pending work, even when every grant is occupied.
       // Rotate consumers only when this scan still has another home to offer.
       if (partitions.next < partitions.homes.length) queue.set(relay, partitions);
-      if (inFlight.has(key(relay, row.partition_no))) continue;
+      const grant = inFlight.get(key(relay, row.partition_no));
+      if (grant) {
+        if (!urgent) rememberSuccessor(grant, row);
+        continue;
+      }
       granted = false;
       // Priority work can bring a home forward by one batch. Oldest-first dispatch
       // keeps moving even when every scan finds more priority work waiting.
       preferPriority = !urgent;
-      void run(relay, row.partition_no, BigInt(row.position), urgent).then(() => dispatch());
+      void run(relay, row, urgent).then(() => dispatch());
     }
     if (granted) slots.release();
   };
@@ -347,17 +398,18 @@ export function startRelays(
       const backlogs = await discover(available.map((relay) => relay.consumer));
       for (const relay of available) {
         if (paused || stopped) break;
-        // A turn still running can remain visible in a native scan until its checkpoint
-        // commits. Do not turn it back into pending work and suppress later discovery.
-        const partitions = backlogs.get(relay.consumer)!.filter((row) => !inFlight.has(key(relay, row.partition_no)));
-        if (observeSchedule)
-          observe({
-            kind: 'scan',
-            consumer: relay.consumer,
-            homes: partitions.map((row) => ({ partition: row.partition_no, through: String(row.position) })),
-          });
-        if (partitions.length) {
-          pending.set(relay, { homes: partitions, next: 0 });
+        // A scan can still see the old checkpoint. Only a head beyond the
+        // active grant's captured bound can warrant its next ordinary turn.
+        for (const grant of inFlight.values()) if (grant.relay === relay) delete grant.successor;
+        const homes = backlogs.get(relay.consumer)!.filter((row) => {
+          const grant = inFlight.get(key(relay, row.partition_no));
+          if (grant) rememberSuccessor(grant, row);
+          return !grant;
+        });
+        const scan = { homes, next: 0 };
+        observeReady(relay, scan);
+        if (homes.length) {
+          pending.set(relay, scan);
           dispatch();
         }
       }
@@ -380,6 +432,7 @@ export function startRelays(
       timer = undefined;
       pending.clear();
       priority.clear();
+      for (const grant of inFlight.values()) delete grant.successor;
       if (reset && observeSchedule) for (const { consumer } of relays) observe({ kind: 'reset', consumer });
       await idle();
     },

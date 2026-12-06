@@ -127,6 +127,7 @@ test('retained relation progress expires on its original budget and resumes an u
       parseFilter() {},
       readNativeSpoilerLevel: () => null,
       relationFacetProperty: () => true,
+      walkFilter: () => assert.fail('No filter tree is present'),
     },
   });
   t.mock.module('../../src/command/command.ts', { namedExports: { DEFAULT_REQUEST_DEADLINE_MS: budget } });
@@ -197,6 +198,7 @@ test('retained relation progress expires on its original budget and resumes an u
     'search-source-concept-observation',
     'search-source-concept-children',
     'search-selected-batch',
+    'search-book-keyword-prefix',
     'search-selected-rebuild',
   ])
     t.mock.module(new URL(`../../src/semantic/${name}.sql`, import.meta.url), {

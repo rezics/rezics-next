@@ -5,6 +5,10 @@ import { ProblemError } from '../../src/http/problem-error.ts';
 import type { Access } from '../../src/request/access.ts';
 import { searchRoutes } from '../../src/search/http/routes.ts';
 import type { SearchService } from '../../src/search/service-scope.ts';
+import type { DiscoveryPage } from '../../src/search/discovery.ts';
+import { isBookViewRequest } from '../../src/search/discovery-request.ts';
+import { authoritativeTimeValue } from '../../src/command/command.ts';
+import { routeOf } from '../../src/route/route.ts';
 
 function fixture(options: { allowed?: boolean; lateCheckout?: boolean; stalledCheck?: boolean } = {}) {
   let checkouts = 0;
@@ -111,4 +115,231 @@ test('an expired current check remains deadline_exceeded; current true and false
   const denied = fixture({ allowed: false });
   expect(await denied.request()).toMatchObject({ status: 403, body: { code: 'forbidden' } });
   expect([denied.checks, denied.serviceCalls]).toEqual([1, 0]);
+});
+
+test('the mounted anonymous Book result closes both gates and current subject access after projection', async () => {
+  const at = '2026-12-03T00:00:00.000Z';
+  const clock = () => new Date(at);
+  const groups = ['search', 'search_advanced'];
+  const trace: string[] = [];
+  const openingGateReads: string[] = [];
+  const finalGateReads: string[] = [];
+  let openingClosed: string | undefined;
+  let revoke: string | undefined;
+  let completeNativeClose = true;
+  let next: string | null = 'retained';
+  let hits: DiscoveryPage['hits'] = [];
+  let restart = false;
+  const startedSuggestions = Promise.withResolvers<void>();
+  const releaseSuggestions = Promise.withResolvers<void>();
+  const prefixes: string[] = [];
+  const finalClient = {
+    async query(input: string | { text: string }) {
+      const sql = typeof input === 'string' ? input : input.text;
+      if (sql.includes('transaction_timestamp()')) return { rows: [{ at }] };
+      if (sql.includes('FROM core.partition') && sql.includes('FROM access.exposure_opening')) {
+        finalGateReads.push('partition and openings');
+        trace.push('current gates');
+        return { rows: [['active', null, '{' + groups.filter((group) => group !== revoke).join(',') + '}']] };
+      }
+      throw new Error('Unexpected final query');
+    },
+  } as PoolClient;
+  const pool = {
+    options: {},
+    async connect() {
+      return {
+        async query(input: string | { text: string }) {
+          const sql = typeof input === 'string' ? input : input.text;
+          if (sql.includes('unnest') && sql.includes('FROM access.exposure_opening')) {
+            openingGateReads.push('both');
+            return { rows: [[openingClosed === undefined ? 't' : 'f']] };
+          }
+          if (sql.includes('FROM access.exposure_opening')) {
+            openingGateReads.push('single');
+            return { rows: [{ open: openingClosed !== 'search', at }] };
+          }
+          throw new Error('Unexpected opening client query');
+        },
+        release() {},
+      };
+    },
+  } as unknown as Pool;
+  const access: Access = {
+    async authenticate() {
+      throw new Error('Unexpected authentication');
+    },
+    async authorize(client, actor, action, _resource, _evidence, time) {
+      expect(actor).toEqual({ kind: 'anonymous' });
+      expect(action).toBe('subject:read');
+      trace.push(client === finalClient ? 'current subject' : 'opening subject');
+      if (client !== finalClient) return true;
+      expect(authoritativeTimeValue(time!)).toBe(at);
+      return revoke !== 'subject:read';
+    },
+  };
+  const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32)]]) };
+  const app = searchRoutes(createApp({ pool, access, tokens, clock, requestDeadlineMs: 1_000 }), {
+    pool,
+    access,
+    tokens,
+    routeKey: new Uint8Array(32),
+    clock,
+    search: {
+      async suggest(prefix: string) {
+        prefixes.push(prefix);
+        trace.push('suggest');
+        if (prefixes.length === 2) startedSuggestions.resolve();
+        await releaseSuggestions.promise;
+        throw new ProblemError('index_not_ready');
+      },
+    } as unknown as SearchService,
+    async discovery(_principal, request, context) {
+      expect(isBookViewRequest(request)).toBe(true);
+      expect(request).not.toHaveProperty('emptyRecovery');
+      trace.push('projected');
+      await context.bookDisclosure!.check(finalClient);
+      if (restart) throw new ProblemError('search_restart_required');
+      if (completeNativeClose) context.bookDisclosure!.confirmed();
+      return {
+        hits,
+        kinds: { values: [], next: null, omitted: [] },
+        next,
+        as_of: at,
+        bookDisclosureChecked: true as const,
+      };
+    },
+  });
+  app.compile();
+  const filter = {
+    and: [
+      { type: { in: ['schema:Book'] } },
+      { statement: { property: 'schema:keywords', in: ['01a1a000-0000-7000-8000-000000000821'] } },
+      { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 90_000 } } },
+    ],
+  };
+  const request = (options: Record<string, unknown>) =>
+    app.handle(
+      new Request('http://kernel.test/v1/subjects:search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ representation: 'discovery-v1', text: 'Atlas', filter, ...options }),
+      }),
+    );
+  for (const form of [filter, { and: [filter] }]) {
+    for (const changed of [undefined, ...groups, 'subject:read', 'shared']) {
+      completeNativeClose = changed !== 'shared';
+      revoke = completeNativeClose ? changed : undefined;
+      trace.length = 0;
+      openingGateReads.length = 0;
+      finalGateReads.length = 0;
+      const response = await request({ filter: form, ...(form !== filter && { cursor: 'retained' }) });
+      const body = await response.json();
+      expect(openingGateReads).toEqual(['both']);
+      expect(finalGateReads).toEqual(['partition and openings']);
+      expect(trace).toEqual([
+        'opening subject',
+        'projected',
+        'current gates',
+        ...(changed && groups.includes(changed) ? [] : ['current subject']),
+      ]);
+      if (revoke) {
+        expect(response.status).toBe(403);
+        expect(body).toMatchObject({ code: changed === 'subject:read' ? 'forbidden' : 'platform_closed' });
+        expect(body).not.toHaveProperty('hits');
+        expect(body).not.toHaveProperty('next');
+        expect(body).not.toHaveProperty('bookDisclosureChecked');
+      } else {
+        expect(response.status).toBe(200);
+        expect(body).toMatchObject({ hits: [], next: 'retained' });
+        if (completeNativeClose) expect(body).toHaveProperty('bookDisclosureChecked', true);
+        else expect(body).not.toHaveProperty('bookDisclosureChecked');
+      }
+    }
+  }
+
+  for (const group of groups) {
+    openingClosed = group;
+    openingGateReads.length = 0;
+    trace.length = 0;
+    const response = await request({});
+    expect(response.status).toBe(403);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toMatchObject({ code: 'platform_closed' });
+    expect(openingGateReads).toEqual(['both']);
+    expect(trace).toEqual([]);
+  }
+
+  for (const [options, invalidStatus, invalidCode] of [
+    [{ filter: { and: [] } }, 400, 'invalid_request'],
+    [{ kindPage: { limit: 1, metadataOnly: true } }, 400, 'invalid_request'],
+    [{ population: { realm: '01a1a000-0000-7000-8000-000000000821' } }, 422, 'unsupported_query'],
+  ] as const) {
+    for (const group of groups) {
+      openingClosed = group;
+      openingGateReads.length = 0;
+      const response = await request(options);
+      expect(response.status).toBe(group === 'search' ? 403 : invalidStatus);
+      expect(await response.json()).toMatchObject({ code: group === 'search' ? 'platform_closed' : invalidCode });
+      expect(openingGateReads).toEqual(['single']);
+      expect(trace).toEqual([]);
+    }
+  }
+  openingClosed = undefined;
+
+  next = null;
+  completeNativeClose = true;
+  trace.length = 0;
+  const selected = await request({ emptyRecovery: false });
+  const empty = await selected.json();
+  expect(selected.status).toBe(200);
+  expect(empty).toMatchObject({ hits: [], next: null, bookDisclosureChecked: true });
+  expect(empty).not.toHaveProperty('emptyRecovery');
+  expect(prefixes).toEqual([]);
+  expect(trace).toEqual(['opening subject', 'projected', 'current gates', 'current subject']);
+
+  trace.length = 0;
+  const baseline = request({});
+  try {
+    await Promise.race([
+      startedSuggestions.promise,
+      baseline.then(() => {
+        throw new Error('The default page returned before its suggestions');
+      }),
+    ]);
+    expect(prefixes).toEqual(['atl', 'at']);
+    expect(trace).toEqual(['opening subject', 'projected', 'current gates', 'current subject', 'suggest', 'suggest']);
+  } finally {
+    releaseSuggestions.resolve();
+    await baseline;
+  }
+  const { emptyRecovery, ...baselinePage } = await (await baseline).json();
+  expect(baselinePage).toEqual(empty);
+  expect(emptyRecovery).toMatchObject({ status: 'preparing', actions: [{ kind: 'edit-query' }] });
+
+  const id = '01a1a000-0000-7000-8000-000000000822';
+  hits = [
+    {
+      key: { owner: 'semantic', kind: 'schema:Book', route: routeOf(id)!, id },
+      summary: {
+        kind: 'subject',
+        value: { id, type: 'schema:Book', types: ['schema:Book'], label: null, creativeWork: true, cover: null },
+      },
+    },
+  ];
+  const one = await request({});
+  expect(one.status).toBe(200);
+  expect(await one.json()).toMatchObject({ hits: [{ key: { id } }], next: null });
+  expect(prefixes).toHaveLength(2);
+
+  revoke = 'subject:read';
+  const denied = await request({ emptyRecovery: false });
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).not.toHaveProperty('hits');
+  revoke = undefined;
+  restart = true;
+  const stale = await request({ cursor: 'retained', emptyRecovery: false });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).not.toHaveProperty('hits');
+  expect(prefixes).toHaveLength(2);
 });

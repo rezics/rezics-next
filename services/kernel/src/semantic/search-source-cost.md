@@ -52,6 +52,15 @@ lookahead, the whole read returns contention instead of a truncated result. This
 the derived physical row ceiling, not a claim that every read reaches it. The complete
 index key and partial predicate ensure relation heads cannot add rows before it.
 
+For one distinct requested Subject, the partition position statement also seeks
+the `(route, subject_id)` prefix of `search_selected_page` and stops at its first
+active match. A ready Subject with a proven empty prefix skips both the current
+nonrelation statements and the separate relation facet selections. Both readers use
+that active prefix in the same repeatable-read snapshot. The term read and current
+release still supply the title and the conservative relation-facet overflow markers.
+One active match preserves the existing statement readers and their limits.
+Requests with multiple distinct Subjects use the existing batched reads.
+
 The projected statement UTF-8 payload is at most `B·S·C` `IndexedStatement` values;
 the term payload is at most `B·S` current facts. Encoded bytes therefore scale with
 those row ceilings times the existing per-value UTF-8 limits enforced by the selected

@@ -331,12 +331,30 @@ export type DiscoveryCursorState = {
   registry: string;
   queried: PublicFilterQueriedObservation;
   after: SearchSortValue[];
-  retained?: { execution: string; consumed: number };
+  retained?: { execution: string; consumed: number; kind?: 'complete-book-window' };
   repair?: PublicFilterConsumerJob;
 };
 const discoveryBinding = (binding: SearchCursorBinding) => ({ ...binding, operation: 'subjects.search.discovery-v1' });
 const objectValue = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function completeBookWindowLocator(
+  retained: NonNullable<DiscoveryCursorState['retained']>,
+  queried: PublicFilterQueriedObservation,
+  repair: unknown,
+): boolean {
+  const { snapshot } = queried;
+  return (
+    retained.consumed >= 1 &&
+    retained.consumed < 32 &&
+    snapshot.kind === 'prepared' &&
+    snapshot.generation === 1n &&
+    snapshot.observation === `0:${snapshot.build}` &&
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(snapshot.build) &&
+    retained.execution === snapshot.build &&
+    repair === undefined
+  );
+}
 
 export function encodeDiscoveryCursor(
   ring: KeyRing,
@@ -349,7 +367,9 @@ export function encodeDiscoveryCursor(
     (state.after.length !== 0 ||
       !state.retained.execution ||
       !Number.isSafeInteger(state.retained.consumed) ||
-      state.retained.consumed < 0)
+      state.retained.consumed < 0 ||
+      (state.retained.kind === 'complete-book-window' &&
+        !completeBookWindowLocator(state.retained, state.queried, state.repair)))
   )
     throw new TypeError('Invalid retained discovery prefix');
   if (
@@ -418,11 +438,16 @@ export async function decodeDiscoveryCursor(
       typeof locator.consumed !== 'number' ||
       !Number.isSafeInteger(locator.consumed) ||
       locator.consumed < 0 ||
-      Object.keys(locator).some((key) => key !== 'execution' && key !== 'consumed') ||
+      (locator.kind !== undefined && locator.kind !== 'complete-book-window') ||
+      Object.keys(locator).some((key) => key !== 'execution' && key !== 'consumed' && key !== 'kind') ||
       after.length !== 0
     )
       return invalid();
-    retained = { execution: locator.execution, consumed: locator.consumed };
+    retained = {
+      execution: locator.execution,
+      consumed: locator.consumed,
+      ...(locator.kind === 'complete-book-window' && { kind: locator.kind }),
+    };
     if (value.repair !== undefined) {
       if (
         !objectValue(value.repair) ||
@@ -507,6 +532,8 @@ export async function decodeDiscoveryCursor(
       },
     };
   else return invalid();
+  if (retained?.kind === 'complete-book-window' && !completeBookWindowLocator(retained, queried, repairJob))
+    return invalid();
   // A valid older locator has no independent catalogue identity to resume. Rebuild it through
   // the existing restart response instead of treating a signed former protocol as malformed.
   if (consumer.catalogue === undefined) return { ok: false, reason: 'expired' };

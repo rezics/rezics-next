@@ -23,7 +23,7 @@ export declare function bookFilterPopulationPlan(registry: DiscoveryRegistry, re
 /** Match the exact background capture returned by Source after repair. */
 export declare function isBookFilterPopulationCapture(capture: DiscoveryConsumerCaptureInput, registry: DiscoveryRegistry, release: FilterRelease): boolean;
 /** A point observation of the named candidate's original preparation, not an activation fence. */
-export declare function readDiscoveryCandidateCoverage(client: Pick<PoolClient, 'query'>, target: CoverageTarget, locator: string | DiscoveryCandidateRegistration, mode?: 'candidate' | 'book-view'): Promise<{
+export declare function readDiscoveryCandidateCoverage(client: Pick<PoolClient, 'query'>, target: CoverageTarget, locator: string | DiscoveryCandidateRegistration, mode?: 'candidate' | 'book-view' | 'publish-book-view'): Promise<{
     registration: string;
     bootstrap: string;
     definition: string;
@@ -35,6 +35,10 @@ export declare function readDiscoveryCandidateCoverage(client: Pick<PoolClient, 
     engine_checkpoint: string | null;
     can_replay: boolean;
     retention_current: boolean;
+    privacy_baseline_clock?: string | null;
+    privacy_baseline_continuity?: string | null;
+    privacy_head_lineage?: string | null;
+    privacy_head_ranges?: Buffer | null;
 } | undefined>;
 /** Use the exact definition resolved by Source and the installed enrollment identity. */
 export declare function discoveryCandidateRegistration(target: CoverageTarget, definition: Pick<CustodyDefinition, 'source' | 'meaning' | 'readDefinition'>): DiscoveryCandidateRegistration | undefined;

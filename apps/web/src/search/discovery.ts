@@ -797,21 +797,18 @@ export type DiscoveryKindsState =
   | (Failure & { retryable?: boolean })
   | { status: 'ready'; kinds: DiscoveryKinds; asOf: string };
 
-/** A kind cursor selects metadata only on the same operation, without hit cursor or count requests. */
+/** A kind cursor traverses the same admitted request independently of the hit cursor. */
 export async function readDiscoveryKinds(
   request: DiscoveryRequest,
   cursor: string,
   send: DiscoverySender,
 ): Promise<DiscoveryKindsState> {
-  const {
-    cursor: _hitCursor,
-    kindCountLeaf: _count,
-    limit: _limit,
-    descriptions: _descriptions,
-    properties: _properties,
-    ...conditions
-  } = request;
-  return readKindMetadata(cursor, () => send({ ...conditions, kindPage: { limit: 8, cursor } }), kindPage);
+  const { cursor: _hitCursor, kindPage: previous, ...conditions } = request;
+  return readKindMetadata(
+    cursor,
+    () => send({ ...conditions, kindPage: { limit: previous?.limit ?? 8, cursor } }),
+    kindPage,
+  );
 }
 
 /** A filter picker needs the configured choices independently of any result population. */

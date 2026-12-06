@@ -37,21 +37,6 @@ import markPriorRepublishPage from './public-figure-republish-mark-page.sql';
 import { flushPopulationTotalDeliveries, readPopulationTotalClock } from './population-total.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
-function readPublicFiguresStatement() {
-  return memoizedValue(readPublicFiguresStatement, () =>
-    defineQuery<
-      (typeof readPublicFiguresSql)['~reylo']['input'],
-      (typeof readPublicFiguresSql)['~reylo']['element'],
-      typeof readPublicFiguresSql.cardinality,
-      'postgres'
-    >({
-      dialect: readPublicFiguresSql.dialect,
-      sql: readPublicFiguresSql.raw,
-      params: readPublicFiguresSql.params,
-      cardinality: readPublicFiguresSql.cardinality,
-    }),
-  );
-}
 function pagePublicFiguresStatement() {
   return memoizedValue(pagePublicFiguresStatement, () =>
     defineQuery<
@@ -620,7 +605,7 @@ function validateAddress(input: { partition: number; questionId: string; populat
     throw new TypeError('Invalid public rating figure address');
 }
 
-function figureFromRow(row: PublicFigureRow): PublicFigure {
+function figureFromRow(row: Omit<PublicFigureRow, 'lifecycleState' | 'lifecycleRevision'>): PublicFigure {
   const count = Number(row.count);
   const priorEpoch = row.priorEpoch === null ? null : Number(row.priorEpoch);
   if (!Number.isSafeInteger(count) || count < 0)
@@ -687,7 +672,6 @@ export async function readPublicFigurePending(
 export async function readPublicFigures(
   client: Queryable,
   input: { partition: number; questionId: string; populationId: string; subjectIds: readonly string[] },
-  mode?: 'native',
 ): Promise<PublicFigure[]> {
   validateAddress(input);
   if (!Array.isArray(input.subjectIds) || input.subjectIds.length > MAX_READ_IDS)
@@ -703,9 +687,34 @@ export async function readPublicFigures(
     population_id: input.populationId,
     subject_ids: [...input.subjectIds],
   };
-  const rows = (await (mode === 'native'
-    ? nativeSourceQuery(client, readPublicFiguresSql, parameters)
-    : readPublicFiguresStatement().run(client, parameters))) as PublicFigureRow[];
+  const rows = await nativeSourceQuery(client, readPublicFiguresSql, parameters, 'compiled');
+  return rows.map(figureFromRow);
+}
+
+/** Native Search already owns the routed Subject and its anchor in this snapshot. */
+export async function readRoutedPublicFigures(
+  client: Queryable,
+  input: { questionId: string; populationId: string; subjectIds: readonly string[] },
+): Promise<PublicFigure[]> {
+  if (
+    routeOf(input.questionId) === null ||
+    routeOf(input.populationId) === null ||
+    input.subjectIds.length > MAX_READ_IDS ||
+    input.subjectIds.some((id) => routeOf(id) === null)
+  )
+    throw new TypeError('Invalid routed public figure inputs');
+  if (!input.subjectIds.length) return [];
+  const rows = await nativeSourceQuery(
+    client,
+    readPublicFiguresSql,
+    {
+      partition_no: null,
+      question_id: input.questionId,
+      population_id: input.populationId,
+      subject_ids: [...input.subjectIds],
+    },
+    'compiled',
+  );
   return rows.map(figureFromRow);
 }
 

@@ -25,6 +25,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   currentCommand,
   currentCommandResources,
+  isUnconfirmedCommandCommit,
   noEffect,
   runCommand,
   type CommandTransaction,
@@ -100,7 +101,11 @@ import { parseDiscoveryDocumentId } from './discovery-documents.ts';
 import { validateDiscoveryWriteReceipt } from './write-actions.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { type HistoryBarrier } from '../history/contract/index.ts';
-import { readCreditIndexSnapshot } from './credit-index.ts';
+import {
+  createBookIndexSourceAdmission,
+  readCreditIndexSnapshot,
+  type BookIndexSourceAdmission,
+} from './credit-index.ts';
 import type { SearchNativePublicationCompletionReader, SearchPublicFilterCost } from './semantic-source-port.ts';
 import type { GenerationPublicationPin } from './generation-publication-pin.ts';
 
@@ -999,6 +1004,7 @@ export type SearchRetainedCopy = Readonly<{
 }>;
 export type SearchWriterGuard = Readonly<{
   write(partition: number, ids: readonly string[], obligation: bigint): Promise<void>;
+  writeBornSubject?(partition: number, id: string, obligation: bigint): Promise<void>;
 }>;
 export type SearchIdentityWriterAdmission = Readonly<{
   incarnation: string;
@@ -1208,6 +1214,25 @@ export const readRetainedWriterCopySql = `SELECT g.incarnation AS gate_incarnati
 const insertWriterGateSql = `INSERT INTO search.identity_writer_gate (partition_no,physical_target,consumer,incarnation,owner_epoch,write_alias)
        VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (partition_no,physical_target) DO NOTHING
        RETURNING enrollment_generation,fence_generation,closed_token`;
+const enrollBornSubjectSql = `/* search:subject:enroll-born */
+WITH admitted AS (
+  INSERT INTO search.identity_writer_gate AS g
+    (partition_no,physical_target,consumer,incarnation,owner_epoch,write_alias,enrollment_generation)
+  VALUES ($1,$2,$3,$4,$5,$6,1)
+  ON CONFLICT (partition_no,physical_target) DO UPDATE
+  SET enrollment_generation=g.enrollment_generation+1
+  WHERE (g.consumer,g.incarnation,g.owner_epoch,g.write_alias) =
+        (EXCLUDED.consumer,EXCLUDED.incarnation,EXCLUDED.owner_epoch,EXCLUDED.write_alias)
+    AND g.closed_token IS NULL
+  RETURNING partition_no
+), enrolled AS (
+  INSERT INTO search.identity_writer
+    (partition_no,physical_target,original_id,incarnation,owner_epoch,writer_token,writer_transaction_id,writer_position)
+  SELECT partition_no,$2,$7,$4,$5,$8,$9,$10 FROM admitted
+  ON CONFLICT (partition_no,physical_target,original_id) DO NOTHING
+  RETURNING original_id
+)
+SELECT EXISTS(SELECT FROM admitted) AS admitted, EXISTS(SELECT FROM enrolled) AS enrolled`;
 const lockOriginalWriterSql = `SELECT incarnation,owner_epoch,closed_transaction_id::text
  FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2 AND original_id=$3 FOR UPDATE`;
 
@@ -1942,13 +1967,30 @@ export function createSearchWriterGuard(options: {
   }
 
   const pending = unavailable('Search writer is enrolled, structurally closed, or awaiting owner custody');
+  const admitBookIndexSource = createBookIndexSourceAdmission(options.source, options.pool);
+  const readAllocation = () => readSearchWriterPhysicalTarget(options.search, options.index);
+  let birthAllocation: ReturnType<typeof readAllocation> | undefined;
+  const readBirthAllocation = () => {
+    // Concurrent births can observe the same in-flight read. A failed shared lookup
+    // lets each waiting peer make its own observation under its ordinary transport.
+    if (birthAllocation) return birthAllocation.catch(readAllocation);
+    const reading = (birthAllocation = readAllocation());
+    const clear = () => {
+      birthAllocation = undefined;
+    };
+    void reading.then(clear, clear);
+    return reading;
+  };
   const prepareActions = async (
     partition: number,
     actionIds: readonly string[],
     floor: bigint,
     ordinaryRelay = false,
+    bookSource?: BookIndexSourceAdmission,
   ) => {
-    const { snapshot } = await indexObservation(partition, actionIds);
+    const snapshot = bookSource
+      ? await bookSource.read(floor)
+      : (await indexObservation(partition, actionIds)).snapshot;
     const subjects = validateIndexObservation(snapshot, partition, actionIds, floor);
     const visible = actionIds.filter((id) => {
       const subject = subjects.get(id);
@@ -2003,23 +2045,30 @@ export function createSearchWriterGuard(options: {
         transport = options.search,
         retryAction = null,
         initialIntents,
-      }: { transport?: OpenSearch; retryAction?: string | null; initialIntents?: readonly string[] } = {},
+        settleBook = false,
+      }: {
+        transport?: OpenSearch;
+        retryAction?: string | null;
+        initialIntents?: readonly string[];
+        settleBook?: boolean;
+      } = {},
     ) {
       const send = () =>
         submitSubjectRelay(transport, options.index, writeAlias, actions, {
           previousOutcomeUncertain: retryAction !== null,
         });
-      const outcomes = initialIntents ? await awaitRelayTransport(options.pool, send) : await send();
+      // The initial Book dispatch is durable before the bulk waits for refresh.
+      const outcomes = initialIntents
+        ? await awaitRelayTransport(options.pool, send, settleBook ? 'visibility' : undefined)
+        : await send();
       const retained = outcomes.items.flatMap((item, offset) =>
         item === null ? [] : [{ id: actions[offset]!.id, item, intent: initialIntents?.[offset] ?? null }],
       );
       if (retained.length) {
-        const retention = await runCommand(options.pool, commandOptions, async (tx, context) => {
-          const hold = await native(tx, context.transactionId);
+        const save = async (tx: CommandTransaction, hold: IdentityNativeReceipt) => {
           if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
-          await gate(tx, hold, incarnation, writeAlias, false);
           // A positive initial ACK can settle the exact dispatch after a replay claims it.
-          const saved = await tx.query(
+          return tx.query(
             `UPDATE search.identity_writer AS w SET
                relay_receipt=CASE WHEN NOT $10::boolean THEN input.receipt END,
                relay_rejected_action=CASE WHEN $10 THEN input.receipt END
@@ -2048,18 +2097,71 @@ export function createSearchWriterGuard(options: {
               retained.map(({ intent }) => intent),
             ],
           );
-          const complete = saved.rowCount === retained.length;
-          if (!complete && outcomes.kind === 'not_sent')
-            throw unavailable('Search writer lost its original bulk dispatch');
-          if (!saved.rowCount) return noEffect(false);
-          // A concurrent visibility proof can already have settled a sibling.
-          // Keep the positive receipts for rows that still have this dispatch.
-          return { value: complete, events: changed() };
-        });
-        if (!retention.value) throw unavailable('Search writer lost its original bulk dispatch');
+        };
+        const retain = async () => {
+          const retention = await runCommand(options.pool, commandOptions, async (tx, context) => {
+            const hold = await native(tx, context.transactionId);
+            if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
+            await gate(tx, hold, incarnation, writeAlias, false);
+            const saved = await save(tx, hold);
+            const complete = saved.rowCount === retained.length;
+            if (!complete && outcomes.kind === 'not_sent')
+              throw unavailable('Search writer lost its original bulk dispatch');
+            if (!saved.rowCount) return noEffect(false);
+            // A concurrent visibility proof can already have settled a sibling.
+            // Keep the positive receipts for rows that still have this dispatch.
+            return { value: complete, events: changed() };
+          });
+          if (!retention.value) throw unavailable('Search writer lost its original bulk dispatch');
+        };
+        if (settleBook && outcomes.kind === 'response' && !outcomes.failure) {
+          let attempted: IdentityNativeReceipt | undefined;
+          try {
+            await settleRelay(token, 'all', actions, async (tx, completion) => {
+              attempted = completion;
+              // Retain the native ACK before settling the same row. The two existing
+              // transitions must still run their triggers in this order.
+              if ((await save(tx, completion)).rowCount !== retained.length)
+                throw unavailable('Search writer lost its original bulk dispatch');
+            });
+            return true;
+          } catch (error) {
+            if (attempted && isUnconfirmedCommandCommit(error)) {
+              const [book] = actions;
+              const confirmed = await options.pool.query(
+                `SELECT 1 FROM search.identity_writer w JOIN core.partition p USING (partition_no)
+                 WHERE (w.partition_no,w.physical_target,w.original_id,w.owner_epoch,w.incarnation)=($1,$2,$3,$4,$5)
+                   AND (w.writer_transaction_id,w.writer_position)=($6,$7)
+                   AND (w.settled_transaction_id,w.settled_position,w.visible_transaction_id,w.visible_position)=($8,$9,$8,$9)
+                   AND w.source_position=$10 AND w.dispatch_state='settled' AND w.writer_token IS NULL
+                   AND p.epoch=w.owner_epoch AND p.write_state='active' AND p.moved_to IS NULL`,
+                [
+                  partition,
+                  options.index,
+                  book!.id,
+                  receipt.epoch,
+                  incarnation,
+                  receipt.transactionId,
+                  String(receipt.position),
+                  attempted.transactionId,
+                  String(attempted.position),
+                  String(book!.version),
+                ],
+              );
+              if (confirmed.rowCount === 1) return true;
+            }
+            // If physical qualification or settlement failed, keep the exact bulk
+            // ACK with its original token for recovery. The CAS cannot replace a
+            // newer dispatch or recreate a settlement whose COMMIT reply was lost.
+            await retain();
+            throw error;
+          }
+        }
+        await retain();
       }
 
       if (outcomes.failure) throw outcomes.failure;
+      return false;
     }
 
     async function resolveReady(row: ReadyRelayDispatch, obligation: bigint) {
@@ -2444,6 +2546,7 @@ export function createSearchWriterGuard(options: {
       ownToken: string | null,
       evidence: RecoveryEvidence = 'all',
       submitted: readonly IndexAction[] = [],
+      retain?: (tx: CommandTransaction, completion: IdentityNativeReceipt) => Promise<void>,
     ) => {
       const ownActions = new Map(submitted.map((action) => [action.id, action]));
       const { proven, missingIds, unconfirmedDeleteIds, directReceipts, proofFailure } = ownToken
@@ -2482,6 +2585,7 @@ export function createSearchWriterGuard(options: {
           if (ownToken) throw unavailable('Search relay lost its native writer gate');
           return noEffect(false);
         }
+        await retain?.(tx, completion);
         const { rows } = await tx.query<RelayDispatch & { relay_receipt: string | null }>(
           `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
                   writer_position::text,relay_intent,source_position::text,relay_receipt,relay_rejected_action
@@ -2639,6 +2743,7 @@ export function createSearchWriterGuard(options: {
         input: readonly string[],
         obligation: bigint,
         renewal?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }>,
+        bookSource?: BookIndexSourceAdmission,
       ): Promise<void>;
     } = {
     ...publication,
@@ -3214,27 +3319,65 @@ export function createSearchWriterGuard(options: {
       if (!inspected || !('superseded' in inspected)) throw unavailable('Search publication writer is not superseded');
       await guard.write(receipt.partition, [receipt.subject], BigInt(writer.settled_position!), { input, context });
     },
+    async writeBornSubject(partition, id, obligation) {
+      if (!options.recoverRelayEnrollment || !options.source.readBookIndexCohort)
+        return guard.write(partition, [id], obligation);
+      const source = admitBookIndexSource(partition, id);
+      try {
+        await guard.write(partition, [id], obligation, undefined, source);
+      } finally {
+        source.skip();
+      }
+    },
     async write(
       partition,
       input,
       obligation,
       renewal?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }>,
+      bookSource?: BookIndexSourceAdmission,
     ) {
       if (typeof obligation !== 'bigint' || obligation < 0n)
         throw new TypeError('Search writer requires a native nonnegative obligation');
       const ids = keys(partition, input);
-      const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(options.search, options.index);
+      const relay = options.recoverRelayEnrollment === true && !renewal;
+      const born = bookSource !== undefined && relay && ids.length === 1;
+      // No writer is enrolled and no PostgreSQL session is held during this physical lookup.
+      const { incarnation, writeAlias } = await (relay
+        ? awaitRelayTransport(options.pool, born ? readBirthAllocation : readAllocation)
+        : readAllocation());
       const token = crypto.randomUUID();
       const commandOptions = { partition, ...(renewal && { deadline: renewal.context.deadline }) };
-      const relay = options.recoverRelayEnrollment === true && !renewal;
       const publicationFenced = unavailable('Search generation is fenced for native publication');
       const generationClosed = unavailable('Search generation is closed to writer enrollment');
       const enrollWriter = () =>
         runCommand(options.pool, commandOptions, async (tx, context) => {
           const receipt = await native(tx, context.transactionId);
           await publicationAdmission(tx, publicationFenced);
-          const target = await gate(tx, receipt, incarnation, writeAlias, !renewal);
-          if (target.closed_token) throw generationClosed;
+          const first = born
+            ? (
+                await tx.query<{ admitted: boolean; enrolled: boolean }>({
+                  name: 'search_enroll_born_subject_v1',
+                  text: enrollBornSubjectSql,
+                  values: [
+                    partition,
+                    options.index,
+                    options.consumer,
+                    incarnation,
+                    receipt.epoch,
+                    writeAlias,
+                    ids[0],
+                    token,
+                    receipt.transactionId,
+                    String(receipt.position),
+                  ],
+                })
+              ).rows[0]
+            : undefined;
+          if (first?.enrolled) return { value: receipt, events: changed() };
+          if (!first?.admitted) {
+            const target = await gate(tx, receipt, incarnation, writeAlias, !renewal);
+            if (target.closed_token) throw generationClosed;
+          }
           if (renewal) {
             const { receipt: original, writer } = renewal.input;
             // Re-read the same locked row projection that raised the original settlement challenge.
@@ -3251,11 +3394,12 @@ export function createSearchWriterGuard(options: {
             )
               throw unavailable('Superseding Search writer changed before repair enrollment');
           }
-          await tx.query(
-            `UPDATE search.identity_writer_gate SET enrollment_generation=enrollment_generation+1
-          WHERE partition_no=$1 AND physical_target=$2`,
-            [partition, options.index],
-          );
+          if (!first?.admitted)
+            await tx.query(
+              `UPDATE search.identity_writer_gate SET enrollment_generation=enrollment_generation+1
+              WHERE partition_no=$1 AND physical_target=$2`,
+              [partition, options.index],
+            );
           const result = await tx.query(enroll.sql, [
             partition,
             options.index,
@@ -3345,7 +3489,7 @@ export function createSearchWriterGuard(options: {
       };
       try {
         const floor = receipt.position > obligation ? receipt.position : obligation;
-        const { actions, position } = await prepareActions(partition, ids, floor, relay);
+        const { actions, position } = await prepareActions(partition, ids, floor, relay, bookSource);
         const intents = relay ? actions.map(subjectRelayIntent) : null;
         const singleton = actions[0];
         const ready =
@@ -3409,8 +3553,17 @@ export function createSearchWriterGuard(options: {
               }
             : options.search;
         if (intents) {
-          await submit(token, receipt, actions, { transport, initialIntents: intents });
-          await settleRelay(token, 'all', actions);
+          const settled = await submit(token, receipt, actions, {
+            transport,
+            initialIntents: intents,
+            settleBook:
+              !ready &&
+              bookSource !== undefined &&
+              actions.length === 1 &&
+              singleton?.op === 'index' &&
+              singleton.document.type === 'schema:Book',
+          });
+          if (!settled) await settleRelay(token, 'all', actions);
           return;
         }
         await writeIndexActions(transport, options.index, actions, { rejectConflicts: true, writeAlias });

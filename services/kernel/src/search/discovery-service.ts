@@ -1,9 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
-import type { FilterRelease } from '@rezics/filter';
+import { searchCardProperties, type FilterRelease } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
 import { snapshotReadActor } from '../request/access.ts';
+import { withRequestDeadline } from '../request/deadline.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { compileText, type TextNode } from './text.ts';
 import { boundMatchEvidencePage, compileMatchEvidence } from './match-evidence.ts';
@@ -21,7 +22,12 @@ import type { PublicFilterSource } from '../semantic/index.ts';
 import type { SpaceSubjectPopulation } from '../content/feed-subject-scope.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeDiscoveryCursor, decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from './cursor.ts';
-import { currentDiscoveryCandidates, currentDiscoveryPrimaryCandidates } from './discovery-current.ts';
+import {
+  currentDiscoveryCandidates,
+  currentDiscoveryPrimaryCandidates,
+  type BookPageSummaryReader,
+  type DiscoverySubjectRefusal,
+} from './discovery-current.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { admitDiscoveryPage } from './discovery-http.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
@@ -38,9 +44,11 @@ import type {
   DiscoveryReadContext,
   DiscoveryRegistry,
   DiscoveryOwnerRegistry,
+  DiscoveryOmittedKind,
   DiscoveryUnionHit,
   DiscoveryConsumerQuery,
   DiscoveryEngineHit,
+  DiscoveryEngineResult,
   DiscoveryKey,
 } from './discovery.ts';
 import type { DiscoverySearch } from './discovery-api.ts';
@@ -56,7 +64,7 @@ import {
   revalidateOwnerCurrentSummaries,
   type SearchDisclosureApplication,
 } from './disclosure-application.ts';
-import { openPublicFilterCoveragePage } from './public-filter-coverage-page.ts';
+import { openPublicFilterCoveragePage, type BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import {
   admitTaggedWorkPlan,
   taggedWorkEngineWindow,
@@ -65,7 +73,7 @@ import {
   taggedWorkRemainingHasConcept,
 } from './tagged-work-plan.ts';
 import { proveCurrentKindCounts } from './type-facet.ts';
-import { kindWitnessCounts, selectCurrentPredicatePage } from './current-predicate.ts';
+import { kindWitnessCounts, predicateIdentity, selectCurrentPredicatePage } from './current-predicate.ts';
 import { projectKindDirectoryCounts } from './kind-count-proof.ts';
 
 const ready = () => new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
@@ -137,6 +145,22 @@ export type RetainedDiscoverySearch = (
   context: DiscoveryReadContext,
 ) => Promise<RetainedDiscoveryRead>;
 
+export type BookRankWindowCursor = Readonly<{
+  queried: PublicFilterQueriedObservation;
+  execution: string;
+  consumed: number;
+}>;
+
+export type RankedBookWindow = Readonly<{
+  hits: readonly DiscoveryEngineHit[];
+  bookTerms: NonNullable<DiscoveryEngineResult['bookTerms']>;
+  consumer: import('../semantic/public-filter-source-contract.ts').PublicFilterConsumer;
+  physicalTarget: string;
+  incarnation: string;
+  retain(consumed: number): BookRankWindowCursor;
+  finish(check: BookPageDisclosureCheck): Promise<void>;
+}>;
+
 type DiscoveryConfiguration = {
   disclosure?: SearchDisclosureApplication;
   consumer: PublicDiscoveryConsumerOperations;
@@ -146,6 +170,7 @@ type DiscoveryConfiguration = {
     registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>;
     release: FilterRelease;
     digest: string;
+    observeOmittedKinds?(): Promise<readonly DiscoveryOmittedKind[]>;
   }>;
   readTerminal?(
     plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
@@ -161,6 +186,11 @@ type DiscoveryConfiguration = {
       }
     | undefined
   >;
+  readBookRankWindow?(
+    plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
+    resume?: BookRankWindowCursor,
+    ownerReadsFinished?: () => boolean,
+  ): Promise<(Omit<RankedBookWindow, 'finish'> & { finishBook(): Promise<void> }) | undefined>;
   terminalAsOf?(physical: { physicalTarget: string; incarnation: string }): ReturnType<DiscoveryConfiguration['asOf']>;
   now(): number;
   asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
@@ -175,11 +205,19 @@ type DiscoveryConfiguration = {
   ): Promise<ConceptFilterExecution | undefined>;
   /** The installed text matcher only consumes public names, aliases and descriptions. */
   currentTextProjection?: 'terms';
+  observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
   currentTextMatches?: (
     physicalTarget: string,
     subject: IndexedSubject,
     query: TextNode,
   ) => Promise<RelationFacetMatch>;
+  currentBookTextMatches?: (
+    physicalTarget: string,
+    subjects: readonly IndexedSubject[],
+    query: TextNode,
+  ) => Promise<readonly RelationFacetMatch[]>;
+  readBookPageSummaries?: BookPageSummaryReader;
+  bookCandidateChecksForPage?(checks: readonly BookPageDisclosureCheck[]): void;
   prepare?(job: PublicFilterConsumerJob): Promise<void>;
 };
 
@@ -368,7 +406,7 @@ function executeDiscoverySearch(
 ): DiscoverySearch {
   const disclosure = config.disclosure ?? { finishDiscoveryDisclosure, revalidateOwnerCurrentSummaries };
   const execute: DiscoverySearch = async (principal, request, context) => {
-    const { registry, release, digest } = await config.resolve(request);
+    const { registry, release, digest, observeOmittedKinds } = await config.resolve(request);
     // Directory capability is advertised on a ready Collection adapter. An omitted producer must not
     // reach filter admission or enumeration: missing Commerce listing operands are readiness.
     if (request.collectionDirectory !== undefined && !hasCollectionDirectoryCapability(registry)) throw ready();
@@ -408,43 +446,115 @@ function executeDiscoverySearch(
           });
     if (taggedWork?.execution === 'preparing') throw ready();
     const taggedScanBound = taggedWorkHitScanBound(taggedWork, admitted.limit);
-    const registryDigest = createHash('sha256')
-      .update(
-        canonicalize({
-          directory: kindDirectory.map(({ kind, metadata }) => ({
-            kind,
-            domains: registry.domains?.(kind) ??
-              registry.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
-            metadata,
-          })),
-          omitted: registry.omittedKinds ?? [],
-        })!,
-      )
-      .digest('hex');
+    const digestRegistry = (omitted: readonly DiscoveryOmittedKind[]) =>
+      createHash('sha256')
+        .update(
+          canonicalize({
+            directory: kindDirectory.map(({ kind, metadata }) => ({
+              kind,
+              domains: registry.domains?.(kind) ??
+                registry.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
+              metadata,
+            })),
+            omitted,
+          })!,
+        )
+        .digest('hex');
     const binding = {
       operation: 'subjects.search.discovery-v1',
       principal,
       request: { ...admitted.bindingRequest, spaceObservation: spacePopulation?.observation ?? null },
     };
     const now = config.now();
+    let cursorRequest: typeof binding.request | undefined;
+    const decodeCursor = async <Result extends { ok: boolean; reason?: 'expired' | 'invalid' }>(
+      operation: string,
+      decode: (candidate: typeof binding) => Promise<Result>,
+    ): Promise<Result> => {
+      const current = { ...binding, operation, request: cursorRequest ?? binding.request };
+      const result = await decode(current);
+      if (result.ok) cursorRequest = current.request;
+      if (
+        result.ok ||
+        result.reason !== 'invalid' ||
+        cursorRequest ||
+        principal !== 'anonymous' ||
+        request.properties !== undefined ||
+        typeof request.text !== 'string' ||
+        request.kindCountLeaf !== undefined ||
+        admitted.textField !== undefined ||
+        request.spaceId !== undefined
+      )
+        return result;
+
+      // The old anonymous Book overlay sent a release-derived list for card fields that the native
+      // mixed result already supplies. Keep every other part of a retained request bound as before.
+      const filter = admitted.filter;
+      if (
+        !filter ||
+        !('and' in filter) ||
+        filter.and.length !== 3 ||
+        !filter.and.some((leaf) => 'type' in leaf && leaf.type.in.length === 1 && leaf.type.in[0] === 'schema:Book') ||
+        !filter.and.some(
+          (leaf) => 'statement' in leaf && leaf.statement.property === 'schema:keywords' && 'in' in leaf.statement,
+        ) ||
+        !filter.and.some(
+          (leaf) => 'statement' in leaf && leaf.statement.property === 'schema:wordCount' && 'range' in leaf.statement,
+        )
+      )
+        return result;
+      const { properties } = searchCardProperties(release, ['schema:Book']);
+      if (!properties.length) return result;
+      const previous = { ...binding.request, properties };
+      const legacy = await decode({ ...current, request: previous });
+      if (legacy.ok) cursorRequest = previous;
+      return legacy;
+    };
     const nativeContext = { deadline: context.deadline };
     const prepare = (job: PublicFilterConsumerJob) =>
       config.prepare ? config.prepare(job) : config.consumer.repairStep(job, nativeContext);
     let coverage = openPublicFilterCoveragePage(config.consumer, nativeContext);
+    let bookFreshness:
+      | Readonly<{
+          physicalTarget: string;
+          incarnation: string;
+          observed: ReturnType<DiscoveryConfiguration['asOf']>;
+        }>
+      | undefined;
+    const observeBookFreshness = (
+      { physicalTarget, incarnation }: { physicalTarget: string; incarnation: string },
+      read: () => ReturnType<DiscoveryConfiguration['asOf']>,
+    ) => {
+      const observed = withRequestDeadline(context.deadline, async () => read());
+      bookFreshness = { physicalTarget, incarnation, observed };
+      void observed.catch(() => {});
+    };
+    const knownOmissions = registry.omittedKinds ?? [];
+    let omittedReadsFinished = observeOmittedKinds === undefined;
+    const omittedObservation =
+      observeOmittedKinds &&
+      withRequestDeadline(context.deadline, async () => {
+        try {
+          return await observeOmittedKinds();
+        } finally {
+          omittedReadsFinished = true;
+        }
+      });
+    void omittedObservation?.catch(() => {});
+    let checkedRegistryDigest = omittedObservation ? undefined : digestRegistry(knownOmissions);
     try {
       let queried!: PublicFilterQueriedObservation;
       let observationOpened = false;
       let refill: PublicFilterConsumerRefill | undefined;
       let repair: PublicFilterConsumerJob | undefined;
+      let resumeBook: BookRankWindowCursor | undefined;
       let kindAfter = '';
       let kindPhysical: string | undefined;
       let terminalDirectory: { generation: number; scope: string } | undefined;
-      if (request.kindPage?.cursor) {
-        const token = await decodeSearchCursor(
-          config.keys,
-          { ...binding, operation: `${binding.operation}.kinds` },
-          request.kindPage.cursor,
-          now,
+      const kindCursor = request.kindPage?.cursor;
+      if (kindCursor) {
+        const token = await decodeCursor(`${binding.operation}.kinds`, (candidate) =>
+          decodeSearchCursor(config.keys, candidate, kindCursor, now),
         );
         if (!token.ok)
           throw token.reason === 'expired' ? new ProblemError('search_restart_required') : invalid('/kindPage/cursor');
@@ -458,15 +568,20 @@ function executeDiscoverySearch(
           terminalDirectory = { generation: token.generation, scope: token.after[4] };
         } else if (token.after.length === 4) kindPhysical = token.after[3];
         else throw invalid('/kindPage/cursor');
-        if (token.after[0] !== digest || token.after[1] !== registryDigest)
+        checkedRegistryDigest ??= digestRegistry(await (omittedObservation ?? knownOmissions));
+        if (token.after[0] !== digest || token.after[1] !== checkedRegistryDigest)
           throw new ProblemError('search_restart_required');
         kindAfter = token.after[2];
       }
-      if (request.cursor) {
-        const token = await decodeDiscoveryCursor(config.keys, binding, request.cursor, now);
+      const hitCursor = request.cursor;
+      if (hitCursor) {
+        const token = await decodeCursor(binding.operation, (candidate) =>
+          decodeDiscoveryCursor(config.keys, candidate, hitCursor, now),
+        );
         if (!token.ok)
           throw token.reason === 'expired' ? new ProblemError('search_restart_required') : invalid('/cursor');
-        if (token.state.release !== digest || token.state.registry !== registryDigest)
+        checkedRegistryDigest ??= digestRegistry(await (omittedObservation ?? knownOmissions));
+        if (token.state.release !== digest || token.state.registry !== checkedRegistryDigest)
           throw new ProblemError('search_restart_required');
         if (admitted.collectionDirectory) {
           // Directory pages recapture the identity frontier so newly eligible rows sort globally.
@@ -476,16 +591,22 @@ function executeDiscoverySearch(
         } else {
           if (!token.state.retained) throw new ProblemError('search_restart_required');
           queried = token.state.queried;
-          observationOpened = true;
-          repair = token.state.repair;
-          refill = {
-            ...token.state.retained,
-            size: taggedWorkEngineWindow({
-              prepared: queried.snapshot.kind === 'prepared',
-              remainingHits: admitted.limit,
-              remainingRaw: taggedWorkRawBound(queried.snapshot.kind === 'prepared', taggedWork, admitted.limit),
-            }),
-          };
+          const { execution, consumed, kind } = token.state.retained;
+          if (kind === 'complete-book-window') {
+            resumeBook = { queried, execution, consumed };
+          } else {
+            observationOpened = true;
+            repair = token.state.repair;
+            refill = {
+              execution,
+              consumed,
+              size: taggedWorkEngineWindow({
+                prepared: queried.snapshot.kind === 'prepared',
+                remainingHits: admitted.limit,
+                remainingRaw: taggedWorkRawBound(queried.snapshot.kind === 'prepared', taggedWork, admitted.limit),
+              }),
+            };
+          }
         }
       }
       const conceptFilter =
@@ -523,8 +644,26 @@ function executeDiscoverySearch(
         registry,
         release,
       );
-      const terminal =
+      const bookView = isBookViewRequest(request);
+      const terminalBook =
+        bookView &&
+        config.readBookRankWindow &&
+        config.terminalAsOf &&
         !observationOpened &&
+        (!request.cursor || resumeBook !== undefined) &&
+        (!kindCursor || resumeBook !== undefined) &&
+        !spacePopulation &&
+        !admitted.collectionDirectory &&
+        admitted.kindCountLeaf === undefined &&
+        admitted.text &&
+        !admitted.textField &&
+        admitted.sort === 'relevance'
+          ? await config.readBookRankWindow(nativePlan, resumeBook, () => omittedReadsFinished)
+          : undefined;
+      if (resumeBook && !terminalBook) throw new ProblemError('search_restart_required');
+      const terminal =
+        terminalBook ??
+        (!observationOpened &&
         kindPhysical === undefined &&
         !spacePopulation &&
         !admitted.collectionDirectory &&
@@ -533,16 +672,30 @@ function executeDiscoverySearch(
         !admitted.textField &&
         config.terminalAsOf
           ? await config.readTerminal?.(nativePlan, terminalDirectory?.scope.slice(0, 36))
-          : undefined;
+          : undefined);
       if (
         terminalDirectory &&
         (!terminal ||
+          !('directory' in terminal) ||
           terminal.directory !== terminalDirectory.scope ||
           terminal.generation !== terminalDirectory.generation)
       )
         throw new ProblemError('search_restart_required');
       if (!observationOpened && !terminal) {
-        const captured = await coverage.capture(nativePlan, 'pit');
+        const selectedBookWindow =
+          bookView &&
+          !request.cursor &&
+          kindPhysical === undefined &&
+          !spacePopulation &&
+          !admitted.collectionDirectory &&
+          admitted.kindCountLeaf === undefined &&
+          admitted.text !== undefined &&
+          admitted.textField === undefined &&
+          admitted.sort === 'relevance' &&
+          coverage.queryBookFirstWindow;
+        const captured = await (selectedBookWindow && coverage.captureBookFirstWindow
+          ? coverage.captureBookFirstWindow(nativePlan)
+          : coverage.capture(nativePlan, 'pit'));
         if (captured.status === 'preparing') {
           await prepare(captured.repair);
           throw ready();
@@ -570,10 +723,16 @@ function executeDiscoverySearch(
       const seen = new Set<string>();
       const witnesses = new Map<string, number>();
       let finalCurrent: (() => Promise<boolean>) | undefined;
+      const bookCandidateChecks: BookPageDisclosureCheck[] = [];
       // The Book tag clause deliberately nominates overflow rows. A stable false
       // consumes its raw rank; the native coverage still closes the whole page.
-      const allowDefiniteRelationNonmatches = isBookViewRequest(request);
-      const currentRows = (candidates: readonly DiscoveryEngineHit[]) =>
+      const currentRows = (
+        candidates: readonly DiscoveryEngineHit[],
+        bookTerms?: DiscoveryEngineResult['bookTerms'],
+        remaining?: number,
+        observedExhausted?: boolean,
+        retainLookahead?: (key: DiscoveryKey) => void,
+      ) =>
         currentDiscoveryCandidates(
           registry,
           candidates,
@@ -582,16 +741,60 @@ function executeDiscoverySearch(
           {
             ...currentContext,
             ...(matchEvidencePlan ? { matchEvidencePlan } : {}),
-            ...(allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches: true }),
+            ...(bookView && { allowDefiniteRelationNonmatches: true }),
+            ...(bookTerms !== undefined &&
+              currentContext.currentTextProjection === 'terms' && {
+                initialBookTerms: bookTerms,
+                ...(bookView &&
+                  config.bookCandidateChecksForPage && {
+                    retainBookCandidateClose: (check: BookPageDisclosureCheck) => bookCandidateChecks.push(check),
+                  }),
+                ...(bookView &&
+                  remaining !== undefined && {
+                    bookPage: {
+                      remaining,
+                      seen,
+                      ...(bookTerms &&
+                        hits.length === 0 &&
+                        config.readBookPageSummaries &&
+                        retainLookahead && {
+                          readSummaries: config.readBookPageSummaries,
+                          exhausted: observedExhausted === true,
+                          retainLookahead,
+                        }),
+                    },
+                  }),
+                ...(bookView &&
+                  admitted.text &&
+                  config.currentBookTextMatches && {
+                    currentBookTextBatch: (subjects: readonly IndexedSubject[]) =>
+                      config.currentBookTextMatches!(
+                        terminal?.physicalTarget ?? queried.consumer.physicalTarget,
+                        subjects,
+                        admitted.text!,
+                      ),
+                  }),
+              }),
+            ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
           },
           config.disclosure,
         );
-      const selectRows = async (candidates: readonly DiscoveryEngineHit[], observedExhausted: boolean) => {
-        const current = await currentRows(candidates);
+      const selectRows = async (
+        candidates: readonly DiscoveryEngineHit[],
+        observedExhausted: boolean,
+        bookTerms?: DiscoveryEngineResult['bookTerms'],
+      ) => {
+        const remaining = admitted.limit - hits.length;
+        let lookahead: DiscoveryEngineHit | undefined;
+        const current = await currentRows(candidates, bookTerms, remaining, observedExhausted, (key) => {
+          lookahead = candidates.find((candidate) => candidate.key === key);
+          if (!lookahead) throw ready();
+        });
         const selected = selectCurrentPredicatePage(candidates, current, {
-          limit: admitted.limit - hits.length,
+          limit: remaining,
           exhausted: observedExhausted,
           seen,
+          ...(lookahead !== undefined && { lookahead }),
         });
         hits.push(...selected.hits);
         const selectedHits = new Set(selected.hits);
@@ -607,7 +810,7 @@ function executeDiscoverySearch(
       let retained = false;
       let failed = false;
       try {
-        if (kindPhysical !== undefined && kindPhysical !== canonicalize(queried.consumer))
+        if (kindPhysical !== undefined && kindPhysical !== canonicalize(terminalBook?.consumer ?? queried.consumer))
           throw new ProblemError('search_restart_required');
         if (admitted.collectionDirectory) {
           const identities: string[] = [];
@@ -687,16 +890,32 @@ function executeDiscoverySearch(
           exhausted = paged.exhausted;
         }
         if (terminal) {
-          const { selected, current } = await selectRows(terminal.hits, true);
-          if (selected.consumed !== terminal.hits.length || !selected.exhausted) throw ready();
-          exhausted = true;
-          finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
+          // Freshness is presentation evidence for this physical window.
+          // Current native disclosure still closes the projected page.
+          if (terminalBook) observeBookFreshness(terminalBook, () => config.terminalAsOf!(terminalBook));
+          if (resumeBook)
+            for (const { key } of terminal.hits.slice(0, resumeBook.consumed)) seen.add(predicateIdentity(key));
+          const { selected, current } = await selectRows(terminal.hits, true, terminalBook?.bookTerms);
+          consumed = selected.consumed;
+          exhausted = consumed === terminal.hits.length;
+          if (!terminalBook) {
+            if (!exhausted || !selected.exhausted) throw ready();
+            finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
+          }
+          if ((!exhausted && hits.length !== admitted.limit) || (resumeBook && consumed <= resumeBook.consumed))
+            throw ready();
         }
         let preparedTraversal = !terminal && queried.snapshot.kind === 'prepared';
         scan: while (!terminal) {
           const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
-            const batch = await coverage.queryDiscovery(queried, refill);
+            const batch = await (bookView &&
+            !refill &&
+            !preparedTraversal &&
+            round === 0 &&
+            coverage.queryBookFirstWindow
+              ? coverage.queryBookFirstWindow(queried)
+              : coverage.queryDiscovery(queried, refill));
             if (batch.status !== 'queried') {
               retained = batch.status === 'preparing';
               if (retained && repair) await config.prepare?.(repair);
@@ -728,6 +947,12 @@ function executeDiscoverySearch(
               throw ready();
             examined += window.examined;
             if (examined > scanBound) throw ready();
+            if (bookView && !bookFreshness && queried.snapshot.kind === 'pit') {
+              // Presentation evidence can run during current owner work.
+              // FINAL still authorizes the exact ranked window after projection.
+              const ranked = queried;
+              observeBookFreshness(ranked.consumer, () => config.asOf(ranked));
+            }
             const inSpace = new Set<string>();
             if (spacePopulation) {
               const subjects = result.hits.filter((candidate) => candidate.key.owner === 'semantic');
@@ -745,7 +970,11 @@ function executeDiscoverySearch(
                   inSpace.has(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`),
                 )
               : result.hits;
-            const { selected } = await selectRows(selectedCandidates, window.exhausted);
+            const { selected } = await selectRows(
+              selectedCandidates,
+              window.exhausted,
+              selectedCandidates === result.hits ? result.bookTerms : undefined,
+            );
             consumed =
               selected.consumed === 0 || selected.consumed === result.hits.length
                 ? window.examined
@@ -771,6 +1000,7 @@ function executeDiscoverySearch(
               // Sparse direct output cannot publish a useful cursor. Retire its observation,
               // then materialize this same admitted predicate, source and canonical order.
               await coverage.dispose();
+              bookCandidateChecks.length = 0;
               if (observationOpened) {
                 await config.consumer.closeObservation(queried, nativeContext);
                 observationOpened = false;
@@ -940,13 +1170,26 @@ function executeDiscoverySearch(
           }
         }
         const execution = last;
-        const closed = terminal
-          ? {
-              async finish() {
-                if (!finalCurrent || !(await finalCurrent()) || !(await terminal.finish())) throw ready();
-              },
-            }
-          : coverage;
+        const bookExhausted =
+          bookView &&
+          exhausted &&
+          !request.kindPage?.cursor &&
+          queried?.snapshot.kind === 'pit' &&
+          coverage.closeExhausted !== undefined;
+        const closed = terminalBook
+          ? { finish: terminalBook.finishBook }
+          : terminal && 'finish' in terminal
+            ? {
+                async finish() {
+                  if (!finalCurrent || !(await finalCurrent()) || !(await terminal.finish())) throw ready();
+                },
+              }
+            : bookExhausted
+              ? { finish: () => coverage.finish(undefined, 'close-exhausted') }
+              : bookView && !exhausted && queried.snapshot.kind === 'pit'
+                ? { finish: () => coverage.finish(undefined, 'keep-cursor') }
+                : coverage;
+        config.bookCandidateChecksForPage?.(bookCandidateChecks);
         const page = await disclosure.finishDiscoveryDisclosure(closed, async () => {
           await spacePopulation?.finish();
           const entries = kindDirectory;
@@ -961,7 +1204,17 @@ function executeDiscoverySearch(
             aggregateProof,
             witnesses: kindWitnesses,
           });
-          const observed = terminal ? await config.terminalAsOf!(terminal) : await config.asOf(queried);
+          const omitted = omittedObservation ? await omittedObservation : knownOmissions;
+          const registryDigest = checkedRegistryDigest ?? digestRegistry(omitted);
+          const physical = terminal ?? queried.consumer;
+          if (
+            bookFreshness &&
+            (bookFreshness.physicalTarget !== physical.physicalTarget ||
+              bookFreshness.incarnation !== physical.incarnation)
+          )
+            throw new ProblemError('search_restart_required');
+          const observed = await (bookFreshness?.observed ??
+            (terminal ? config.terminalAsOf!(terminal) : config.asOf(queried)));
           const projected: DiscoveryPage = {
             hits: boundMatchEvidencePage(
               hits.map((hit) => ({
@@ -971,7 +1224,7 @@ function executeDiscoverySearch(
                   (hit.summary.kind === 'subject' ? { state: 'absent' as const } : { state: 'unsupported' as const }),
               })),
             ),
-            kinds: { values, next: null, omitted: [...(registry.omittedKinds ?? [])] },
+            kinds: { values, next: null, omitted: [...omitted] },
             applicability: discoveryFilterApplicability(registry, selectedKindsForApplicability(admitted.filter)),
             next: null,
             ...(typeof observed === 'string'
@@ -980,6 +1233,7 @@ function executeDiscoverySearch(
           };
           // Owner replies and metadata must pass the actual transport contract before any token is signed.
           admitDiscoveryPage(projected);
+          const bookCursor = terminalBook && !exhausted ? terminalBook.retain(consumed) : undefined;
           projected.next = exhausted
             ? null
             : await encodeDiscoveryCursor(
@@ -992,14 +1246,26 @@ function executeDiscoverySearch(
                       queried,
                       after: directoryNextAfter!,
                     }
-                  : {
-                      release: digest,
-                      registry: registryDigest,
-                      queried,
-                      after: [],
-                      retained: { execution: execution!.execution, consumed },
-                      ...(repair ? { repair } : {}),
-                    },
+                  : bookCursor
+                    ? {
+                        release: digest,
+                        registry: registryDigest,
+                        queried: bookCursor.queried,
+                        after: [],
+                        retained: {
+                          kind: 'complete-book-window',
+                          execution: bookCursor.execution,
+                          consumed: bookCursor.consumed,
+                        },
+                      }
+                    : {
+                        release: digest,
+                        registry: registryDigest,
+                        queried,
+                        after: [],
+                        retained: { execution: execution!.execution, consumed },
+                        ...(repair ? { repair } : {}),
+                      },
                 now,
               );
           projected.kinds.next =
@@ -1009,12 +1275,14 @@ function executeDiscoverySearch(
                   config.keys,
                   { ...binding, operation: `${binding.operation}.kinds` },
                   {
-                    generation: terminal?.generation ?? 1,
+                    generation: terminal && 'generation' in terminal ? terminal.generation : 1,
                     after: [
                       digest,
                       registryDigest,
                       selected.at(-1)!.kind,
-                      ...(terminal ? ['terminal-mixed-v1', terminal.directory] : [canonicalize(queried.consumer)!]),
+                      ...(terminal && 'directory' in terminal
+                        ? ['terminal-mixed-v1', terminal.directory]
+                        : [canonicalize(terminalBook?.consumer ?? queried.consumer)!]),
                     ],
                   },
                   now,
@@ -1048,18 +1316,34 @@ function executeDiscoverySearch(
         failed = true;
         throw error;
       } finally {
-        await coverage.dispose();
-        if (!retained && observationOpened) {
-          try {
-            await config.consumer.closeObservation(queried, nativeContext);
-          } catch (error) {
-            // Cleanup of a lost physical observation must not replace its restart/readiness error.
-            if (!failed) throw error;
+        if (
+          !failed &&
+          exhausted &&
+          !terminal &&
+          observationOpened &&
+          queried.snapshot.kind === 'pit' &&
+          bookView &&
+          coverage.closeExhausted
+        ) {
+          await coverage.closeExhausted();
+        } else {
+          await coverage.dispose();
+          if (!retained && observationOpened && (!failed || coverage.mayCloseObservationOnFailure?.() !== false)) {
+            try {
+              await config.consumer.closeObservation(queried, nativeContext);
+            } catch (error) {
+              // Cleanup of a lost physical observation must not replace its restart/readiness error.
+              if (!failed) throw error;
+            }
           }
         }
       }
     } finally {
-      await coverage.dispose();
+      try {
+        await coverage.dispose();
+      } finally {
+        await Promise.allSettled([omittedObservation, bookFreshness?.observed]);
+      }
     }
   };
   return async (...args) => {

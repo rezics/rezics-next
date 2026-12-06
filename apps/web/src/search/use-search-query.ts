@@ -5,7 +5,8 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useReaderAddress, useWorkspaceAdmission } from '../session/reader';
 import { parseSearch } from '../router-search';
 import { searchApplication, searchQueryOptions } from './search-query-options';
-import { isBookCatalogueSearch } from './search-request';
+import { isBookCatalogueSearch, isFilteredBookSearch } from './search-request';
+import { bookZeroResultsHref } from './book-zero-results';
 import {
   discoverySearchHref,
   realmCatalogueSearchLoaderDeps,
@@ -14,7 +15,7 @@ import {
   type SearchLoaderDeps,
 } from './search-params';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
-import { searchOverlayAt } from './search-overlay-address';
+import { searchOverlayAt, searchOverlayHrefForState } from './search-overlay-address';
 
 const operations = [] as const;
 
@@ -37,10 +38,27 @@ function ownedSearchLocation(location: SearchLocation, routeOwner?: SearchQueryR
   return intake.kind === 'ready' ? intake.request : undefined;
 }
 
-function observerKey(locale: string, params: SearchLoaderDeps, reader?: string, routeOwner?: SearchQueryRouteOwner) {
+function hasBookFamilyRecovery(state: SearchLoaderDeps, owner?: SearchQueryRouteOwner, publicHref?: string) {
+  return Boolean(
+    owner?.overlay &&
+    publicHref !== undefined &&
+    isFilteredBookSearch(state) &&
+    bookZeroResultsHref(state, (next) => searchOverlayHrefForState(publicHref, next)),
+  );
+}
+
+function observerKey(
+  locale: string,
+  params: SearchLoaderDeps,
+  reader: string | undefined,
+  routeOwner: SearchQueryRouteOwner | undefined,
+  bookFamilyRecovery: boolean,
+) {
   const requestKey = searchApplication.queryKey(locale, params, reader);
   // The header can execute the same predicate as the catalogue behind it. Each observer retires its own request.
-  return routeOwner?.overlay ? ([...requestKey, 'header', routeOwner.pathname] as const) : requestKey;
+  return routeOwner?.overlay
+    ? ([...requestKey, 'header', routeOwner.pathname, bookFamilyRecovery] as const)
+    : requestKey;
 }
 
 /** Each window owns its query. A current window can keep its data during a refetch. */
@@ -55,8 +73,13 @@ export function useSearchQuery(
   const router = useRouter({ warn: false });
   const admission = useWorkspaceAdmission(operations);
   const address = useReaderAddress(null, undefined, locale);
-  const queryKey = observerKey(locale, params, reader, routeOwner);
-  const options = searchQueryOptions(locale, params, reader, queryKey);
+  const actual = router?.state.location;
+  const bookFamilyRecovery = hasBookFamilyRecovery(params, routeOwner, actual?.publicHref);
+  const queryKey = observerKey(locale, params, reader, routeOwner, bookFamilyRecovery);
+  const options = searchQueryOptions(locale, params, reader, queryKey, {
+    ...(routeOwner?.overlay && { deferBookFacets: true }),
+    ...(bookFamilyRecovery && { bookFamilyRecovery: true }),
+  });
   // Open the header with a fresh read, including when Back restores its earlier address.
   const query = useQuery({
     ...options,
@@ -71,7 +94,6 @@ export function useSearchQuery(
     admission.value.viewer,
     admission.value.observation?.id,
   ]);
-  const actual = router?.state.location;
   const actualQuery = actual && ownedSearchLocation(actual, routeOwner);
   const matches =
     !actual ||
@@ -97,7 +119,18 @@ export function useSearchQuery(
     if (!router) return;
     return router.subscribe('onBeforeNavigate', ({ toLocation }) => {
       const next = ownedSearchLocation(toLocation, routeOwner);
-      const target = next && !next.invalidInput ? JSON.stringify(observerKey(locale, next, reader, routeOwner)) : null;
+      const target =
+        next && !next.invalidInput
+          ? JSON.stringify(
+              observerKey(
+                locale,
+                next,
+                reader,
+                routeOwner,
+                hasBookFamilyRecovery(next, routeOwner, toLocation.publicHref),
+              ),
+            )
+          : null;
       if (target !== key) void client.cancelQueries({ queryKey, exact: true });
     });
   }, [

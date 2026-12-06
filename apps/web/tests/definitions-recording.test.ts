@@ -56,10 +56,10 @@ test('recorded release frames work descendants, people, music and recipes throug
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     if (url.origin !== kernelOrigin) return originalFetch(input);
-    const typeId = decodeURIComponent(url.pathname.slice('/v1/definitionTypes/'.length));
+    const typeId = decodeURIComponent(url.pathname.slice('/v1/definitionTypes/'.length, -'/frame'.length));
     const definition = release.types[typeId];
-    if (url.pathname.startsWith('/v1/definitionTypes/') && definition)
-      return Response.json({ typeId, releaseDigest: active.digest, label: '', language: null, definition });
+    if (url.pathname.startsWith('/v1/definitionTypes/') && url.pathname.endsWith('/frame') && definition)
+      return Response.json({ typeId, label: '', language: null, coverRatio: definition.coverRatio });
     return new Response(null, { status: 404 });
   }) as typeof fetch;
 

@@ -24,6 +24,7 @@ import {
 import { currentReadSnapshot, withIndependentReadSnapshots, withReadTransaction } from './read.ts';
 import {
   digestOf,
+  emptySelectionObservationOf,
   installedLimits,
   readCursor,
   selectedCursorOf,
@@ -32,6 +33,8 @@ import {
   type WorkHeader,
 } from './credit-search-cut.ts';
 import {
+  confirmEmptyBookCredit,
+  confirmEmptyBookCreditCohort,
   creditPlan,
   currentObservation,
   discloseCredits,
@@ -181,7 +184,7 @@ function creditSearchReader(
         return {
           state: 'current',
           workId,
-          observation: observationOf(cut, 'empty-selection'),
+          observation: emptySelectionObservationOf(cut),
           entries: [],
           next: null,
         };
@@ -246,7 +249,7 @@ function creditSearchReader(
     async unchanged(workId, observation) {
       const cut = await workCut(pool, workId);
       if (cut === 'moved' || cut === 'unavailable') return false;
-      if (observationOf(cut, 'empty-selection') === observation) {
+      if (emptySelectionObservationOf(cut) === observation) {
         // A truly empty native selection has no foreign creator dependencies.
         // Recheck the exact work and one raw selected key on one fresh snapshot.
         return withReadTransaction(pool, async () => {
@@ -255,7 +258,7 @@ function creditSearchReader(
             current === 'moved' ||
             current === 'unavailable' ||
             !publicWorkCut(current) ||
-            observationOf(current, 'empty-selection') !== observation
+            emptySelectionObservationOf(current) !== observation
           )
             return false;
           const plan = await creditPlan(pool, current.work);
@@ -292,9 +295,21 @@ function creditSearchReader(
 export function createCreditSearchSource(pool: Pool, routeKey?: Uint8Array): CreditSearchSource {
   const reader = creditSearchReader(pool, routeKey);
   const indexReader = creditSearchReader(pool, routeKey, { indexReplay: true });
-  return {
+  const source: CreditSearchSource = {
     ...reader,
     projectForIndex: (workId) => projectCreditSearch(indexReader, workId),
+    async confirmEmptyBookForIndex(origin, partition, workId, opening) {
+      // Decorators own their credit semantics. Only this producer can reuse a cut from its Pool.
+      if (this !== source || origin !== pool || currentReadSnapshot(pool)) return;
+      return withIndependentReadSnapshots(
+        async () => opening,
+        (first) => confirmEmptyBookCredit(pool, partition, workId, first),
+      );
+    },
+    async confirmEmptyBookIndexCohort(origin, openings) {
+      if (this !== source || origin !== pool || currentReadSnapshot(pool)) return;
+      return confirmEmptyBookCreditCohort(pool, openings);
+    },
     async projectEmptyForIndex(partition, workIds) {
       const projections = new Map<string, CreditSearchIndexProjection>();
       if (!workIds.length || workIds.length > SEARCH_IDENTITY_WRITER_CHUNK || currentReadSnapshot(pool))
@@ -314,6 +329,7 @@ export function createCreditSearchSource(pool: Pool, routeKey?: Uint8Array): Cre
       );
     },
   };
+  return source;
 }
 
 /** Search paging stays the owner; this maps restart onto changed for native receiving. */

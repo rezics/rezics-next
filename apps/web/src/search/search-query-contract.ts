@@ -27,6 +27,8 @@ export type SearchRequestParams = {
   ratingPopulation?: string | undefined;
   representation?: 'subjects-v1';
   kindCursor?: string;
+  deferBookFacets?: true;
+  bookFamilyRecovery?: true;
   reader?: string | undefined;
   facetValues: Record<string, string[]>;
   ranges?: Record<string, FilterRange>;
@@ -70,7 +72,14 @@ export type SearchPageData = {
   ratingPopulation?: string;
   ratingPopulations?: readonly RealmRatingPopulationOption[];
   ratingReadiness?: RealmRatingReadiness;
+  /** Checked public Book results and continuation recovery can render before display metadata settles. */
+  bookPresentation?: Promise<BookSearchPresentation | undefined>;
 };
+
+export type BookSearchPresentation = Pick<
+  SearchPageData,
+  'conditionMetadata' | 'typeLabels' | 'yearProperties' | 'refinement' | 'facetsAvailable' | 'resourceLanguage'
+>;
 
 export type SearchApplicationReader = Readonly<{
   owner: string;

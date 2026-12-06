@@ -14,7 +14,9 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import type { DataType } from '@rezics/definitions';
 import { fromPlainText } from '@rezics/document';
 import { rejectContent } from '../../src/semantic/rules.ts';
+import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
+import { readLinkTargetNames } from '../../src/semantic/public-subject-facts.ts';
 import { slotId } from '../../src/semantic/slots.ts';
 import {
   createSubject,
@@ -24,6 +26,7 @@ import {
   subjectTarget,
 } from '../../src/semantic/subject.ts';
 import { createRealAccess } from './real-access.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -390,6 +393,58 @@ test('labels of referenced subjects are read in their own partitions', async () 
       [ids[2]!, { ja: '短編小説' }],
     ]),
   );
+});
+
+test('a Book keyword projection keeps the visible target type and name ordering', async () => {
+  const labels = { en: 'Night trains', ja: '夜行列車' };
+  const concept = await create({ type: 'skos:Concept', labels });
+  const hidden = await create({ type: 'skos:Concept', labels: { en: 'Hidden tag' } });
+  await admin.query(
+    "UPDATE semantic.subject SET visibility='hidden', security_revision=security_revision+1 WHERE (route, subject_id)=($1,$2)",
+    [routeOf(hidden.subject.id), hidden.subject.id],
+  );
+  const target = concept.subject.id;
+  expect(await readLinkTargetNames(pool, [target, newId(73), hidden.subject.id, target])).toEqual(
+    new Map([[target, { type: 'skos:Concept', labels }]]),
+  );
+
+  const created = await create({
+    type: 'schema:Book',
+    labels: { en: 'The Midnight Express' },
+    statements: {
+      'schema:keywords': [{ property: { id: 'schema:keywords' }, value: { type: 'value', content: target } }],
+    },
+  });
+  const holder = created.subject.id;
+  const route = routeOf(holder)!;
+  const observer = observeSql(pool);
+  try {
+    await catchUpLinks(partitionOf(route));
+    const roleReads = observer.records.flatMap(({ statement, parameters, connectionId }, index) =>
+      statement.includes('FROM semantic.candidate c JOIN semantic.erasure_locator l') && parameters[2] === holder
+        ? [{ index, connectionId, candidate: parameters[3] }]
+        : [],
+    );
+    expect(roleReads).toHaveLength(2);
+    expect(roleReads[0]?.candidate).toBe(roleReads[1]?.candidate);
+    for (const { index, connectionId } of roleReads) {
+      const next = observer.records.slice(index + 1).find((entry) => entry.connectionId === connectionId);
+      expect(next?.statement).toBe('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    }
+    expect(
+      observer.records.slice(roleReads[0]!.index, roleReads[1]!.index).some(({ statement }) => statement === 'COMMIT'),
+    ).toBe(true);
+  } finally {
+    await observer.close();
+  }
+  const projected = await admin.query(
+    `SELECT target_subject_id, target_type, order_key FROM semantic.outbound_link
+     WHERE (route, subject_id)=($1,$2) AND property='schema:keywords' AND present`,
+    [route, holder],
+  );
+  expect(projected.rows).toEqual([
+    { target_subject_id: target, target_type: 'skos:Concept', order_key: labelOrderKey(labels) },
+  ]);
 });
 
 test('an unknown or malformed id reads as nothing', async () => {

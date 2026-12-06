@@ -22,13 +22,16 @@ let definition: Record<string, unknown> = {
   coverRatio: '9:16',
   schemaOrgType: 'https://schema.org/3DModel',
 };
-const reads: { type: string; locale: string | null; authority: string | null }[] = [];
+const reads: { type: string; frame: boolean; locale: string | null; authority: string | null }[] = [];
 globalThis.fetch = (async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
   expect(url.pathname.startsWith('/v1/definitionTypes/')).toBe(true);
-  const type = decodeURIComponent(url.pathname.slice('/v1/definitionTypes/'.length));
-  reads.push({ type, locale: url.searchParams.get('locale'), authority: request.headers.get('authorization') });
+  const frame = url.pathname.endsWith('/frame');
+  const type = decodeURIComponent(
+    url.pathname.slice('/v1/definitionTypes/'.length, frame ? -'/frame'.length : undefined),
+  );
+  reads.push({ type, frame, locale: url.searchParams.get('locale'), authority: request.headers.get('authorization') });
   if (status !== 200 || type === 'unknown' || type === 'retired')
     return new Response(null, { status: status === 200 ? 404 : status });
   return Response.json({
@@ -36,7 +39,7 @@ globalThis.fetch = (async (input, init) => {
     releaseDigest: type === 'schema:Book' ? 'legacy-release' : 'another-active-release',
     label: type === 'schema:Book' ? 'book' : label,
     language: type === 'schema:Book' ? 'en' : 'fr',
-    definition,
+    ...(frame ? { coverRatio: definition.coverRatio, schemaOrgType: definition.schemaOrgType } : { definition }),
   });
 }) as typeof fetch;
 
@@ -63,6 +66,9 @@ test('Type display resolves only distinct requested Types beyond the legacy rele
     ratio: '9:16',
     schemaOrgType: 'https://schema.org/3DModel',
   });
+  expect(reads.filter((read) => read.frame)).toEqual([
+    { type: 'external:Poster', frame: true, locale: 'de', authority: 'reader-a' },
+  ]);
   expect(reads.some((read) => read.type === 'external:Base')).toBe(false);
   expect(displayTypeLabel('𐐨film', 'en')).toBe('𐐀film');
 });

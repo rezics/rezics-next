@@ -1,5 +1,9 @@
 import { Type } from 'typebox';
-import { SEMANTIC_LOCATOR_ADMITTED, SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
+import {
+  SEMANTIC_LOCATOR_ADMITTED,
+  SEMANTIC_LOCATOR_ADVANCED,
+  SEMANTIC_LOCATOR_SCHEDULED,
+} from './erasure-locator-receipt.ts';
 
 const UUID = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 const revision = Type.Integer({ minimum: 1 });
@@ -223,7 +227,7 @@ export const SEMANTIC_EVENTS = {
     { additionalProperties: false },
   ),
   'com.rezics.semantic.erasure.scheduled.v1': Type.Object({ accountId: UUID }, { additionalProperties: false }),
-  'com.rezics.semantic.erasure.locator-scheduled.v1': Type.Object(
+  [SEMANTIC_LOCATOR_SCHEDULED]: Type.Object(
     { position: Type.String({ pattern: '^[0-9]+$' }) },
     { additionalProperties: false },
   ),

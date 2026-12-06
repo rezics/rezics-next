@@ -11,6 +11,7 @@ type Phase =
   | 'commit'
   | 'writable_wait'
   | 'contention_pause'
+  | 'retry_admission'
   | 'request_completion';
 
 const phases: Phase[] = [
@@ -24,6 +25,7 @@ const phases: Phase[] = [
   'commit',
   'writable_wait',
   'contention_pause',
+  'retry_admission',
   'request_completion',
 ];
 type Timing = {

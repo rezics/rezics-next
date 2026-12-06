@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { MAX_PAGE_COST, MAX_PAGE_READS } from '@rezics/composition';
 import { BoundedReadDeadlineError, withBoundedReadConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
@@ -19,23 +19,84 @@ import type {
 } from './public-filter-source-contract.ts';
 import type {
   PublicFilterAccessBindingPort,
+  PublicFilterConsumerContext,
   PublicFilterSearchBindingPort,
   SourceBindingCustodyExecution as CustodyExecution,
   SourceBindingRetainedDefinition as CustodyRetainedDefinition,
 } from './source-binding-port.ts';
+import { DISCOVERY_BOOK_RANK_CUT_KEYS } from './source-binding-port.ts';
 
 import { readBookRole } from './public-filter-book-role.ts';
+import {
+  currentDiscoveryBookWithdrawalCoverage,
+  discoveryBookWithdrawalCurrentKeys,
+  DISCOVERY_BOOK_TAG_CHANGE_LIMIT,
+  DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS,
+  DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
+} from './public-filter-discovery-book-withdrawals.ts';
 
 const statement = readFileSync(new URL('./public-filter-coverage-population.sql', import.meta.url), 'utf8');
 // The native registration must match the bound physical target. Plan only its
 // proof family, while keeping the family predicate inside each native statement.
 const attachedCoverage = /\/\* semantic\.attached-coverage \*\/[\s\S]*?\/\* semantic\.end-attached-coverage \*\//;
-const discoveryStatement = statement.replace(
-  attachedCoverage,
-  () => `SELECT proof.* FROM semantic.public_filter_mixed_coverage(
-      r.physical_target,t.incarnation,b.read_definition,b.coverage_publication,r.consumer
-    ) proof WHERE b.coverage_publication IS NOT NULL AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`,
+const coveragePreparation =
+  /\/\* semantic\.coverage-preparation \*\/([\s\S]*?)\/\* semantic\.end-coverage-preparation \*\//;
+const verifiedWithdrawal = '(b.book_withdrawals IS NOT NULL AND attached.job=b.coverage_publication) IS TRUE';
+const reusedWithdrawalPoints = 2;
+const discoveryWithdrawalProof = currentDiscoveryBookWithdrawalCoverage(
+  'r.physical_target',
+  't.incarnation',
+  'b.read_definition',
+  'b.coverage_publication',
+  'r.consumer',
+  'b.book_withdrawals',
+  'b.coverage_generation',
+  'p.epoch',
 );
+const mixedAttachment = `FROM semantic.public_filter_mixed_coverage(
+        r.physical_target,t.incarnation,b.read_definition,b.coverage_publication,r.consumer
+      ) proof WHERE b.coverage_publication IS NOT NULL`;
+const discoveryTarget = "AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'";
+const discoveryAttachment = `SELECT proof.*,NULL::integer AS tag_change_keys,NULL::boolean AS legacy_population_clock
+      ${mixedAttachment} AND b.book_withdrawals IS NULL
+        ${discoveryTarget}
+      UNION ALL
+      SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
+        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
+        proof.tag_change_keys,proof.legacy_population_clock
+      FROM (${discoveryWithdrawalProof}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
+        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`;
+function discoveryPopulationStatement(attachment: string) {
+  return (
+    statement
+      .replace(attachedCoverage, () => attachment)
+      // The exact withdrawal attachment already joined this completed preparation
+      // in the current statement. The matching root and tail checks below still run.
+      .replace(
+        coveragePreparation,
+        (_, ordinary: string) => `SELECT o.partition_no,attached.registration,attached.bootstrap,
+      attached.coverage_root AS root,attached.covered_generation AS generation,attached.definition,attached.consumer,
+      4096 AS after_home,1 AS population_protocol,0 AS ack_protocol,attached.legacy_population_clock
+      WHERE ${verifiedWithdrawal}
+      UNION ALL
+      (${ordinary.replace('/* semantic.preparation-fallback */', `AND NOT (${verifiedWithdrawal})`)})`,
+      )
+      // The withdrawal branch alone proves the original home, pending parent keys
+      // and global fence. Extra compiler scope still needs its own pending check.
+      .replace(
+        'false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,',
+        `${verifiedWithdrawal} AS withdrawal_verified,
+      (${verifiedWithdrawal} AND attached.coverage_keys @> pending_scope.keys) IS TRUE AS pending_verified,
+      attached.tag_change_keys,`,
+      )
+      .replace(
+        '/* semantic.discovery-withdrawal-cost */',
+        `-CASE WHEN withdrawal_verified THEN ${reusedWithdrawalPoints} ELSE 0 END
+      +CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS}
+      +coalesce(tag_change_keys,${DISCOVERY_BOOK_TAG_CHANGE_LIMIT}) END`,
+      )
+  );
+}
 // A START has no execution or retained children. Its current population checks and
 // original durable enrollment still run together in the same statement.
 function populationRoles(statement: string) {
@@ -44,14 +105,170 @@ function populationRoles(statement: string) {
     `, checked AS MATERIALIZED (
        SELECT b.*,NOT EXISTS(SELECT 1 FROM pending) AND NOT EXISTS(SELECT 1 FROM fenced)
          AND NOT EXISTS(SELECT 1 FROM heads) AS admitted,'[]'::jsonb AS page_children,
-         0 AS own_homes,0 AS own_subjects,0 AS own_births
+         0 AS own_homes,false AS own_book_baseline_lookup,false AS own_book_baseline_used,
+    false AS own_book_head_lookup,0 AS own_book_heads_reused,0 AS own_subjects,0 AS own_births
        FROM binding b WHERE b.execution_id IS NULL AND EXISTS(SELECT 1 FROM population)
      )`,
   );
   return { start, final: statement };
 }
 const subjectRoles = populationRoles(statement);
-const discoveryRoles = populationRoles(discoveryStatement);
+const discoveryRoles = populationRoles(discoveryPopulationStatement(discoveryAttachment));
+function discoveryRankFinal(operands: string, rankProof: string, final = discoveryRoles.final) {
+  return final
+    .replace('terminal_step uuid,terminal_root text)', `terminal_step uuid,terminal_root text,${operands})`)
+    .replace(
+      'pending_scope.keys AS pending_keys,',
+      `pending_scope.keys AS pending_keys,
+    ${rankProof}`,
+    )
+    .replace(
+      "AND b.admitted AND b.execution_id IS NOT NULL AND pg.state='sealed'",
+      "AND b.admitted AND b.book_rank_verified AND b.execution_id IS NOT NULL AND pg.state='sealed'",
+    );
+}
+// A bracketed PIT's Book cut must hold in the snapshot authorizing disclosure.
+export const discoveryPopulationFinal = discoveryRankFinal(
+  'rank_original jsonb,rank_current jsonb',
+  `(o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
+    CASE WHEN i.rank_original IS NOT NULL OR i.rank_current IS NOT NULL
+      THEN (o.book_rank_copy_cut=i.rank_original
+        AND semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture))
+        AND (CASE WHEN i.rank_current->'scope'='true'::jsonb
+          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer,b.book_request_capture)
+          ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=i.rank_current) IS TRUE
+      WHEN o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL
+      THEN (semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture))
+        AND (CASE WHEN o.book_rank_copy_cut->'scope'='true'::jsonb
+          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer,b.book_request_capture)
+          ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=o.book_rank_copy_cut) IS TRUE
+      ELSE true END AS book_rank_verified,`,
+);
+const stableBookRankOperands = 'rank_original jsonb,rank_seal_page uuid,rank_seal_transaction text';
+const stableBookRankProof = `false AS book_rank_checked,
+    (current_setting('transaction_isolation')='repeatable read'
+      AND pg_current_xact_id_if_assigned()::text=i.rank_seal_transaction
+      AND (pg.id,pg.tail,pg.state)=(i.rank_seal_page,i.execution_id,'sealed')
+      AND pg.id=i.start_id AND b.snapshot_kind='pit'
+      AND o.book_rank_copy_cut=i.rank_original
+      AND semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture))) IS TRUE AS book_rank_verified,`;
+const stableBookPopulationFinal = discoveryRankFinal(stableBookRankOperands, stableBookRankProof);
+const cleanDiscoveryPopulation = statement
+  .replace(attachedCoverage, () => `SELECT proof.* ${mixedAttachment} ${discoveryTarget}`)
+  .replace(
+    "AND b.state='adopted'",
+    "AND b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL AND b.state='adopted'",
+  );
+const populationOriginal = /\/\* semantic\.population-original \*\/[\s\S]*?\/\* semantic\.end-population-original \*\//;
+const populationPreparationBinding =
+  /\/\* semantic\.population-preparation-binding \*\/[\s\S]*?\/\* semantic\.end-population-preparation-binding \*\//;
+// The named settlement already checks the current view, preparation and
+// physical tail. A Subject subscription can change the tail's live owner.
+const namedDiscoveryPopulation = cleanDiscoveryPopulation
+  .replace(
+    mixedAttachment,
+    `FROM semantic.discovery_book_original_binding(
+        r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication
+      ) proof WHERE b.book_request_capture IS NOT NULL`,
+  )
+  .replace(
+    populationPreparationBinding,
+    `AND b.book_request_capture IS NOT NULL AND o.observation='0:'||b.bootstrap::text
+    AND attached.job=b.coverage_publication AND attached.generation>=b.coverage_generation
+    AND b.coverage_generation>=attached.covered_generation
+    AND CASE WHEN EXISTS (SELECT FROM core.subject_subscription_v1 WHERE bootstrap=attached.bootstrap)
+      THEN EXISTS (SELECT FROM search.public_filter_original_home(o.partition_no,attached.registration,attached.bootstrap,4095)
+        WHERE root=attached.coverage_root)
+      ELSE true END`,
+  );
+const cleanDiscoveryStart = (population: string) =>
+  populationRoles(
+    population.replace(
+      "AND b.state='adopted'",
+      "AND b.bootstrap=$7::uuid AND b.snapshot_kind='pit' AND b.state='adopted'",
+    ),
+  ).start;
+const cleanDiscoveryResumeStart = cleanDiscoveryStart(cleanDiscoveryPopulation);
+const cleanDiscoveryOpeningStart = cleanDiscoveryStart(
+  namedDiscoveryPopulation.replace('c.legacy_population_clock,', '').replace(populationOriginal, ''),
+);
+const cleanStableBookPopulationFinal = discoveryRankFinal(
+  stableBookRankOperands,
+  stableBookRankProof,
+  cleanDiscoveryPopulation,
+);
+const populationOwnerBinding =
+  /\/\* semantic\.population-owner-binding \*\/[\s\S]*?\/\* semantic\.end-population-owner-binding \*\//;
+// The settled original binds these owners on FINAL's snapshot. The named
+// visitor still supplies its own bootstrap, observation, start and tail.
+const namedBookOwnerBinding = `JOIN LATERAL semantic.discovery_book_original_binding(
+    i.physical_target,i.incarnation,o.registration,b.read_definition,b.coverage_publication
+  ) attached ON b.book_request_capture IS NOT NULL
+  CROSS JOIN LATERAL (
+    SELECT attached.registration AS id,attached.consumer,attached.registered_definition AS definition,
+      i.physical_target,attached.generation AS coverage_generation
+  ) r
+  CROSS JOIN LATERAL (SELECT i.incarnation) t
+  CROSS JOIN LATERAL (
+    SELECT attached.release_digest,attached.capture,attached.dependency_keys,attached.coverage_keys
+  ) d
+  CROSS JOIN LATERAL (SELECT attached.source_id,attached.configuration,attached.owner_epoch,attached.route_digest) s
+  CROSS JOIN LATERAL (SELECT attached.owner_epoch AS epoch) p`;
+const namedStableBookPopulationFinal = discoveryRankFinal(
+  stableBookRankOperands,
+  stableBookRankProof,
+  // Use the clock of the same preparation that proved the original tail.
+  namedDiscoveryPopulation
+    .replace('c.legacy_population_clock,', 'attached.legacy_population_clock,')
+    .replace(populationOriginal, '')
+    .replace(populationOwnerBinding, namedBookOwnerBinding)
+    // The named binding already exposes attached.coverage_keys as d.coverage_keys.
+    .replace("d.coverage_keys || coalesce(attached.coverage_keys,'{}'::text[])", 'd.coverage_keys')
+    .replace(
+      "AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation",
+      'AND r.consumer=i.consumer',
+    ),
+);
+const cleanDiscoveryResumes = new WeakMap<
+  PublicFilterConsumerContext,
+  Readonly<{ pool: Pool; queried: string; bootstrap: string; namedOpening?: true }>
+>();
+
+/** The immutable Source cut selects a plan. START still reads current coverage on its own snapshot. */
+export function retainCleanDiscoveryResume(
+  context: PublicFilterConsumerContext,
+  cut: Readonly<{ pool: Pool; queried: string; bootstrap: string; namedOpening?: true }>,
+): void {
+  cleanDiscoveryResumes.set(context, cut);
+}
+
+// START and FINAL share this request-local object. PostgreSQL still proves the exact
+// immutable attachment and absence of withdrawal operands on FINAL's snapshot.
+const cleanDiscoveryStarts = new WeakMap<
+  PrivacyReductionStart,
+  Readonly<{ pool: Pool; queried: string; named: boolean }>
+>();
+const handedOffAttachment = `SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
+       proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
+       proof.tag_change_keys,proof.legacy_population_clock
+     FROM jsonb_to_record($7::jsonb) proof(
+       job uuid,bootstrap uuid,registration text,definition uuid,consumer text,generation bigint,
+       covered_generation bigint,coverage_root text,coverage_keys text[],tag_change_keys integer,
+       legacy_population_clock boolean,physical_target text,incarnation text,child_definition uuid,
+       child_bootstrap uuid,observation text,child_generation bigint,child_consumer text,owner_epoch integer,
+       book_withdrawals jsonb)
+     WHERE (proof.physical_target,proof.incarnation,proof.child_definition,proof.child_bootstrap,
+            proof.observation,proof.child_generation,proof.child_consumer,proof.owner_epoch,proof.job)=
+           (r.physical_target,t.incarnation,b.read_definition,b.bootstrap,o.observation,
+            b.coverage_generation,r.consumer,p.epoch,b.coverage_publication)
+        AND proof.book_withdrawals IS NOT DISTINCT FROM b.book_withdrawals
+        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`;
+const handedOffDiscoveryStart = populationRoles(discoveryPopulationStatement(handedOffAttachment)).start.replace(
+  'AND c.after_home=4096 AND c.population_protocol=1',
+  'AND attached.job IS NOT NULL AND c.after_home=4096 AND c.population_protocol=1',
+);
+type HandedOffStart = Readonly<{ client: PoolClient; pageId: string; proof: string }>;
+type PopulationAccess = Pick<PublicFilterAccessBindingPort, 'requireDeadline' | 'classifyUnavailability'>;
 // A sealed publication owns its coverage. The bootstrap constraint excludes a
 // serving attachment when publication_job is set, and prepared cuts have no
 // PIT withdrawals or own window. Keep the common binding and current probes.
@@ -73,7 +290,8 @@ const publicationStatement =
     coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM heads h),'[]'::jsonb) AS heads,
     NOT EXISTS(SELECT 1 FROM pending) AND NOT EXISTS(SELECT 1 FROM fenced)
       AND NOT EXISTS(SELECT 1 FROM heads) AS admitted,
-    0 AS own_homes,0 AS own_subjects,0 AS own_births,
+    0 AS own_homes,false AS own_book_baseline_lookup,false AS own_book_baseline_used,
+    false AS own_book_head_lookup,0 AS own_book_heads_reused,0 AS own_subjects,0 AS own_births,
     NULL::text AS inserted_start,NULL::text AS started_page,NULL::text AS finished_page,
     '[]'::jsonb AS page_children
   FROM binding b WHERE EXISTS (SELECT 1 FROM population)`;
@@ -132,6 +350,7 @@ export type PopulationBinding = {
   owner_epoch: number;
   release_digest: string;
   capture: string;
+  book_request_capture?: string | null;
   dependency_keys: PublicFilterDependencyKey[];
   coverage_keys: string[];
   start_generation: string | null;
@@ -158,6 +377,7 @@ export type PopulationBinding = {
   }[];
 };
 type Row = PopulationBinding & {
+  coverage_bootstrap?: string;
   coverage_generation: string;
   incarnation: string;
   coverage_root: string;
@@ -168,12 +388,21 @@ type Row = PopulationBinding & {
   start_deadline: string | null;
   pending: boolean;
   fenced: boolean;
+  withdrawal_verified: boolean;
+  pending_verified: boolean;
+  book_rank_checked?: boolean;
+  book_rank_verified?: boolean;
+  tag_change_keys: number | null;
   admitted: boolean;
   inserted_start: string | null;
   started_page: string | null;
   finished_page: string | null;
   heads: Head[];
   own_homes: number;
+  own_book_baseline_lookup: boolean;
+  own_book_baseline_used: boolean;
+  own_book_head_lookup: boolean;
+  own_book_heads_reused: number;
   own_subjects: number;
   own_births: number;
 };
@@ -196,7 +425,12 @@ function validBindings(
   const retained = search.decodeState<{ digest: string; data: CustodyRetainedDefinition }>(row.definition);
   const definition = retained.data;
   const capture = search.decodeState<PublicCanonicalCaptureInput>(row.capture);
-  search.catalogue(q.consumer, 'representation' in capture);
+  const requestCapture =
+    row.book_request_capture == null
+      ? capture
+      : search.decodeState<PublicCanonicalCaptureInput>(row.book_request_capture);
+  const discovery = 'representation' in capture;
+  search.catalogue(q.consumer, discovery);
   const covered = search.decodeState<{ observation: string }>(row.covered);
   const expectedKeys = [
     ...publicFilterCoverageKeys(
@@ -218,12 +452,18 @@ function validBindings(
     }) ||
     definition.meaning.digest !== row.release_digest ||
     !isDeepStrictEqual(definition.capture, capture) ||
+    (row.book_request_capture != null && (!discovery || !('representation' in requestCapture))) ||
     !isDeepStrictEqual(definition.dependencyKeys, row.dependency_keys) ||
     !isDeepStrictEqual(expectedKeys, row.coverage_keys) ||
     !isDeepStrictEqual(search.decodeState(row.bootstrap_consumer), q.consumer) ||
     covered.observation !== `0:${row.bootstrap}` ||
     (row.book_withdrawals !== null &&
-      (q.snapshot.kind !== 'pit' || !('bookTypeList' in capture) || capture.bookTypeList !== true)) ||
+      (q.snapshot.kind !== 'pit' ||
+        (discovery
+          ? !Array.isArray(row.book_withdrawals) ||
+            row.book_withdrawals.length !== 1 ||
+            row.book_withdrawals[0]?.family !== 'discovery-book'
+          : !('bookTypeList' in capture) || capture.bookTypeList !== true))) ||
     row.snapshot_kind !== q.snapshot.kind ||
     row.queried !== search.encodeState(q) ||
     row.consumer !== search.encodeConsumer(q.consumer) ||
@@ -288,7 +528,7 @@ function validBindings(
           !isDeepStrictEqual(
             window.before,
             previous === null
-              ? definition.capture.after
+              ? requestCapture.after
               : consumed === 0
                 ? previous.before
                 : previous.raw[consumed - 1]!.sort,
@@ -386,39 +626,65 @@ function populationResult(
   pageId: string | null,
   search: PublicFilterSearchBindingPort,
   publication?: PublicationPopulation,
+  handedOff = false,
 ): PrivacyReductionObservation {
-  // The single population CTE checks the common withdrawals and reads the head
-  // once. Births, keyed home controls and own Subjects are per retained window.
   const withdrawals = row.slot === 0 && Array.isArray(row.book_withdrawals) ? row.book_withdrawals.length : 0;
+  const genericWithdrawals = row.withdrawal_verified ? 0 : withdrawals;
   const headsRead = row.slot === 0 ? row.heads.length : 0;
-  cost.inputKeys += 4 * withdrawals + 4 * row.own_births;
-  cost.dependencyPoints += 3 * withdrawals + 2 * row.own_births;
-  cost.rows += 3 * withdrawals + 2 * row.own_births;
+  if (row.book_rank_checked) {
+    cost.inputKeys += DISCOVERY_BOOK_RANK_CUT_KEYS;
+    cost.dependencyPoints += DISCOVERY_BOOK_RANK_CUT_KEYS;
+    cost.rows += DISCOVERY_BOOK_RANK_CUT_KEYS;
+  }
+  if (row.withdrawal_verified) {
+    // Reuse the attached preparation and the same active partition-zero owner.
+    cost.inputKeys -= reusedWithdrawalPoints;
+    cost.dependencyPoints -= reusedWithdrawalPoints;
+    cost.rows -= reusedWithdrawalPoints;
+  }
+  cost.inputKeys += 4 * genericWithdrawals + 4 * row.own_births;
+  cost.dependencyPoints += 3 * genericWithdrawals + 2 * row.own_births;
+  cost.rows += 3 * genericWithdrawals + 2 * row.own_births;
   const receiverHomes = row.own_homes > 0 && !/discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget);
-  const homeKeys = receiverHomes ? 12 + 3 * row.own_homes : row.own_homes ? 3 + 2 * row.own_homes : 0;
-  cost.inputKeys += row.coverage_keys.length + homeKeys + 2 * row.own_subjects;
-  const homePoints = (receiverHomes ? 6 : 0) + 2 * row.own_homes;
-  cost.dependencyPoints += 2 * headsRead + homePoints + row.own_subjects;
-  cost.rows += 2 * headsRead + homePoints + row.own_subjects;
+  const sharedBaseline = row.own_book_baseline_used ? row.own_homes : 0;
+  // The live comparison addresses four Source lanes, the restore row and the database identity.
+  const bookProofPoints = (row.own_book_baseline_lookup ? 2 : 0) + (row.own_book_head_lookup ? 6 : 0);
+  const homePoints = 2 * row.own_homes - sharedBaseline - row.own_book_heads_reused + bookProofPoints;
+  const homeKeys = receiverHomes ? 12 + 3 * row.own_homes : row.own_homes ? 3 + homePoints : bookProofPoints;
+  cost.inputKeys += (row.pending_verified ? 0 : row.coverage_keys.length) + homeKeys + 2 * row.own_subjects;
+  // The baseline stores 4,096 pairs of int4 epoch and int8 position.
+  if (row.own_book_baseline_used) cost.bytes += 4096 * 12;
+  if (row.own_book_head_lookup) cost.bytes += 2 * 2048;
+  const ownerPoints = homePoints + (receiverHomes ? 6 : 0) + row.own_subjects;
+  cost.dependencyPoints += 2 * headsRead + ownerPoints;
+  cost.rows += 2 * headsRead + ownerPoints;
   const final = request.start !== null;
-  if (
-    cost.inputKeys > 1000 ||
-    cost.bytes > 4 * 1024 * 1024 ||
-    !validBindings(row, request, search, row, publication) ||
-    row.pending ||
-    row.fenced ||
-    row.heads.some(
+  const admissible =
+    cost.bytes <= 4 * 1024 * 1024 &&
+    validBindings(row, request, search, row, publication) &&
+    (!handedOff || row.book_withdrawals === null || row.withdrawal_verified) &&
+    row.book_rank_verified !== false &&
+    !row.pending &&
+    !row.fenced &&
+    !row.heads.some(
       (head) =>
         head.current_epoch === null ||
         head.position === null ||
         head.population_fenced ||
         head.current_epoch !== head.source_epoch,
-    ) ||
-    (!final && row.heads.length > 0) ||
-    (row.heads.length === 0 &&
-      (!row.admitted || (!final && (row.inserted_start !== start || (pageId !== null && row.started_page !== pageId)))))
-  )
-    return { status: 'unready', reason: 'metadata_missing', cost };
+    ) &&
+    (row.heads.length > 0
+      ? final
+      : row.admitted && (final || (row.inserted_start === start && (pageId === null || row.started_page === pageId))));
+  if (!handedOff && withdrawals > 0 && /discovery-g[1-9][0-9]*$/.test(request.queried.consumer.physicalTarget)) {
+    // Conflicts can return a head for recovery even after the tag proof ran.
+    // Only an admitted role with its exact current proof settles the suffix.
+    const actual = discoveryBookWithdrawalCurrentKeys(
+      admissible && row.withdrawal_verified && row.admitted && row.heads.length === 0 ? row.tag_change_keys : null,
+    );
+    chargeDiscoveryBookWithdrawalRead(cost, cost.inputKeys + actual <= 1000 ? actual : undefined);
+  }
+  if (cost.inputKeys > 1000 || !admissible) return { status: 'unready', reason: 'metadata_missing', cost };
   const heads = row.heads.map((head) => ({
     phase: head.phase,
     head: { partition: head.source_home, epoch: head.current_epoch!, position: BigInt(head.position!) },
@@ -435,6 +701,12 @@ function populationResult(
   };
 }
 
+function chargeDiscoveryBookWithdrawalRead(cost: Cost, points = DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS) {
+  cost.inputKeys += points;
+  cost.dependencyPoints += points;
+  cost.rows += points;
+}
+
 /** Each role reads its own current snapshot. Grouped Book pages bind every
  * original plan before sharing publication and keyed owner probes.
  */
@@ -443,9 +715,10 @@ async function readPopulations(
   routeKey: Uint8Array,
   requests: readonly PopulationRequest[],
   search: PublicFilterSearchBindingPort,
-  access: PublicFilterAccessBindingPort,
+  access: PopulationAccess,
   publication?: PublicationPopulation,
   bookPage = true,
+  handedOff?: HandedOffStart,
 ): Promise<PrivacyReductionObservation[]> {
   if (!requests.length || requests.length > MAX_PAGE_READS) throw new RangeError('Invalid population page width');
   const final = requests[0]!.start !== null;
@@ -470,6 +743,8 @@ async function readPopulations(
     requireDeadline();
     if (publication && bookPage) return unready();
     const admitted = requests.map((request) => structuredClone(request));
+    const joined =
+      handedOff?.client ?? (publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool));
     const members = admitted.map((request, slot) => {
       const q = request.queried;
       if (
@@ -491,7 +766,7 @@ async function readPopulations(
           !/^[0-9a-f]{64}$/.test(publication.terminal.root))
       )
         throw new TypeError('Invalid publication population');
-      const pageId = final ? null : search.coverageStart(requests[slot]!.context);
+      const pageId = final ? null : (handedOff?.pageId ?? search.coverageStart(requests[slot]!.context));
       if (bookPage && (q.snapshot.kind !== 'pit' || (!final && pageId === null)))
         throw new TypeError('A composed population requires native pages');
       const start = maintenanceStart
@@ -500,6 +775,21 @@ async function readPopulations(
           ? nativePopulationStartId(request.start!.observation)
           : (pageId ?? randomUUID());
       if (pageId !== null || final) costs[slot]!.resultWrites++;
+      const rank =
+        final && !publication && !bookPage && request.execution !== undefined
+          ? search.bookRankFinalCuts?.(requests[slot]!.context, q, request.execution)
+          : undefined;
+      const seal =
+        !rank &&
+        !bookPage &&
+        final &&
+        joined &&
+        !publication &&
+        q.snapshot.kind === 'pit' &&
+        request.execution !== undefined
+          ? search.bookRankStableSeal?.(requests[slot]!.context, pool, joined, q, request.execution)
+          : undefined;
+      const stable = seal?.page === start ? seal : undefined;
       return {
         slot,
         observation: q.snapshot.observation,
@@ -515,6 +805,10 @@ async function readPopulations(
         publication_bootstrap: publication?.bootstrap,
         terminal_step: publication?.terminal.step,
         terminal_root: publication?.terminal.root,
+        rank_original: rank?.original ?? stable?.cut,
+        rank_current: rank?.current,
+        rank_seal_page: stable?.page,
+        rank_seal_transaction: stable?.transaction,
       };
     });
     if (
@@ -551,14 +845,42 @@ async function readPopulations(
     }
     // The publication seal binds one prepared execution with no page or window.
     // validBindings still decodes it and demands the exact start and empty own rows.
-    const discovery = /discovery-g[1-9][0-9]*$/.test(members[0]!.physical_target);
+    const member = members[0]!;
+    const discovery = /discovery-g[1-9][0-9]*$/.test(member.physical_target);
+    const resume =
+      discovery && !final && !handedOff && !publication && joined && member.page_id !== null
+        ? cleanDiscoveryResumes.get(requests[0]!.context)
+        : undefined;
+    const cleanResume = resume?.pool === pool && resume.queried === member.queried ? resume : undefined;
+    if (cleanResume) cleanDiscoveryResumes.delete(requests[0]!.context);
+    const stableBook = discovery && member.rank_seal_transaction !== undefined;
+    const start = requests[0]!.start;
+    const opening = start && cleanDiscoveryStarts.get(start);
+    const cleanStableBook = stableBook && opening?.pool === pool && opening.queried === member.queried;
+    const namedStableBook = cleanStableBook && opening.named;
     const role = final ? 'final' : 'start';
     const sql = (
-      publication
-        ? maintenanceStart
-          ? publicationStatement
-          : publishedPageStatement
-        : (discovery ? discoveryRoles : subjectRoles)[role]
+      cleanResume
+        ? cleanResume.namedOpening
+          ? cleanDiscoveryOpeningStart
+          : cleanDiscoveryResumeStart
+        : handedOff
+          ? handedOffDiscoveryStart
+          : publication
+            ? maintenanceStart
+              ? publicationStatement
+              : publishedPageStatement
+            : discovery
+              ? final
+                ? stableBook
+                  ? cleanStableBook
+                    ? namedStableBook
+                      ? namedStableBookPopulationFinal
+                      : cleanStableBookPopulationFinal
+                    : stableBookPopulationFinal
+                  : discoveryPopulationFinal
+                : discoveryRoles.start
+              : subjectRoles[role]
     ).replace('semantic.privacy-role', `semantic.privacy-${role}`);
     const values = [
       JSON.stringify(members),
@@ -567,32 +889,59 @@ async function readPopulations(
       [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
       members.length,
       MAX_PAGE_COST,
+      ...(handedOff ? [handedOff.proof] : cleanResume ? [cleanResume.bootstrap] : []),
     ];
     const shared = costs[0]!;
     shared.statements++;
     shared.bytes = Buffer.byteLength(sql) + search.encodedStateByteLength(values);
     dispatched = true;
     const query = {
-      name: publication
-        ? maintenanceStart
-          ? 'semantic_privacy_publication_final_v3'
-          : 'semantic_privacy_published_page_final_v2'
-        : `semantic_privacy_${discovery ? 'discovery' : 'subjects'}_${role}_v${final ? 5 : 4}`,
+      name: cleanResume
+        ? cleanResume.namedOpening
+          ? 'semantic_privacy_discovery_named_opening_start_v2'
+          : 'semantic_privacy_discovery_clean_resume_start_v1'
+        : handedOff
+          ? 'semantic_privacy_discovery_handed_off_start_v2'
+          : publication
+            ? maintenanceStart
+              ? 'semantic_privacy_publication_final_v3'
+              : 'semantic_privacy_published_page_final_v2'
+            : discovery
+              ? stableBook
+                ? cleanStableBook
+                  ? namedStableBook
+                    ? 'semantic_privacy_discovery_named_book_final_v4'
+                    : 'semantic_privacy_discovery_clean_book_final_v1'
+                  : 'semantic_privacy_discovery_stable_book_final_v2'
+                : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
+              : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,
       query_timeout: Math.max(1, deadline - Date.now()),
     };
-    const joined = publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool);
-    // READ COMMITTED gives this role its own snapshot after the page control writes.
-    const result = await withRequestDeadline(deadline, () =>
-      joined
-        ? joined.query<Row>(query)
-        : withBoundedReadConnection(pool, deadline, (client) => client.query<Row>(query), {
-            isUncertainSettledQueryError: () => true,
-          }),
-    );
+    // A linked role stays on its native transaction. Other roles read current owner state.
+    const result = await withRequestDeadline(deadline, async () => {
+      if (!joined)
+        return withBoundedReadConnection(pool, deadline, (client) => client.query<Row>(query), {
+          isUncertainSettledQueryError: () => true,
+        });
+      if (cleanStableBook) {
+        // A clean Book role has the same keyed proof for each retained window.
+        // Reuse the named statement's generic plan within the closing transaction.
+        const settings = {
+          text: "SET LOCAL plan_cache_mode = 'force_generic_plan'",
+          query_timeout: Math.max(1, deadline - Date.now()),
+        };
+        shared.statements++;
+        shared.bytes += Buffer.byteLength(settings.text);
+        await joined.query(settings);
+        query.query_timeout = Math.max(1, deadline - Date.now());
+      }
+      return joined.query<Row>(query);
+    });
     shared.bytes += search.encodedStateByteLength(result.rows);
     if (!result.rows.length) {
+      if (!handedOff && !publication && discovery && !cleanResume) chargeDiscoveryBookWithdrawalRead(shared);
       accounted = true;
       requireDeadline();
       return unready();
@@ -601,10 +950,34 @@ async function readPopulations(
       throw new TypeError('Incomplete native population binding');
     const observations = result.rows.map((row, slot) => {
       const member = members[slot]!;
-      return populationResult(row, admitted[slot]!, costs[slot]!, member.start_id, member.page_id, search, publication);
+      const observed = populationResult(
+        row,
+        admitted[slot]!,
+        costs[slot]!,
+        member.start_id,
+        member.page_id,
+        search,
+        publication,
+        !!handedOff,
+      );
+      if (
+        observed.status === 'observed' &&
+        !final &&
+        discovery &&
+        member.page_id !== null &&
+        row.book_withdrawals === null &&
+        typeof row.coverage_bootstrap === 'string' &&
+        row.coverage_bootstrap !== row.bootstrap
+      )
+        cleanDiscoveryStarts.set(observed.start, {
+          pool,
+          queried: member.queried,
+          named: typeof row.book_request_capture === 'string',
+        });
+      return observed;
     });
-    accounted = true;
     requireDeadline();
+    accounted = true;
     return observations;
   } catch (error) {
     if (dispatched && !accounted) {
@@ -646,9 +1019,22 @@ export async function readPublicFilterPopulation(
   routeKey: Uint8Array,
   request: PopulationRequest,
   search: PublicFilterSearchBindingPort,
-  access: PublicFilterAccessBindingPort,
+  access: PopulationAccess,
   publication?: PublicationPopulation,
 ): Promise<PrivacyReductionObservation> {
   const [result] = await readPopulations(pool, routeKey, [request], search, access, publication, false);
+  return result!;
+}
+
+/** Internal START for the first page, while the exact native handoff transaction is open. */
+export async function readHandedOffDiscoveryStart(
+  pool: Pool,
+  routeKey: Uint8Array,
+  request: PopulationRequest & { start: null },
+  search: PublicFilterSearchBindingPort,
+  access: PopulationAccess,
+  handoff: HandedOffStart,
+): Promise<PrivacyReductionObservation> {
+  const [result] = await readPopulations(pool, routeKey, [request], search, access, undefined, false, handoff);
   return result!;
 }

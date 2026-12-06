@@ -3,16 +3,20 @@ import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
+import { runCommand } from '../../src/command/command.ts';
+import { createPool, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { createKernelCreditSearchSource, createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
 import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
 import { subjectListingSource } from '../../src/library/listing-counts.ts';
+import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { CREDIT_SEARCH_LIMITS } from '../../src/search/credit-search.ts';
+import { createBookIndexSourceAdmission, readCreditIndexSnapshot } from '../../src/search/credit-index.ts';
 import { assertNativeGenerationActionsVisible } from '../../src/search/generations.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
+import type { SearchNativePorts } from '../../src/search/native-ports.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
 import { createSearchWriterGuard, readSearchWriterGenerationActions } from '../../src/search/writer-guard.ts';
@@ -23,9 +27,10 @@ import {
   receiveCreditSearchMatch,
 } from '../../src/semantic/credit-search.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
 import * as identityMappings from '../../src/semantic/identity-adapters/read.ts';
 import { createRealAccess } from './real-access.ts';
-import { newId } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
@@ -300,7 +305,7 @@ test('an empty Book credit cut survives unrelated writes and expires when the Bo
   try {
     const empty = await adapter.projectEmptyForIndex!(subjectPartition(work.id), [work.id]);
     expect(empty.get(work.id)).toEqual({ state: 'complete', names: [] });
-    expect(leases).toBe(1);
+    expect(leases).toBe(2);
   } finally {
     pool.off('acquire', countLease);
   }
@@ -333,6 +338,412 @@ test('an empty Book credit cut survives unrelated writes and expires when the Bo
     state: 'complete',
     names: [expect.objectContaining({ targetId: author.id })],
   });
+});
+
+test.each([
+  ['title only', false],
+  ['title, tag and word count', true],
+] as const)(
+  'native rated Book credit opening for %s rejects a key added after Source releases',
+  async (_, filtered) => {
+    const tag =
+      filtered && (await ok('/v1/subjects', { type: 'skos:Concept', labels: { en: 'Book tag' } }, 201)).subject;
+    let key = randomUUID();
+    while (tag && subjectTarget(routeKey, accounts.editor, key).route >> 4 === subjectPartition(tag.id))
+      key = randomUUID();
+    const { id } = (
+      await ok(
+        '/v1/subjects',
+        {
+          type: 'schema:Book',
+          labels: { en: 'Credit opening' },
+          ...(tag && {
+            aliases: { en: ['Filtered edition'] },
+            descriptions: { en: 'A Book indexed from current native terms' },
+            statements: {
+              'schema:keywords': [statement('schema:keywords', tag.id)],
+              'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+            },
+          }),
+        },
+        201,
+        { 'idempotency-key': `"${key}"` },
+      )
+    ).subject;
+    const home = subjectPartition(id);
+    const ports = composeSearchNativePorts();
+    const { source } = createRatedSubjectSource(pool, routeKey, adapter, ports);
+    const { readForIndex: _indexOnly, ...stock } = source;
+    async function read(reader: typeof stock) {
+      let leases = 0;
+      let statements = 0;
+      let rawSeeks = 0;
+      let nativeCloses = 0;
+      let termReads = 0;
+      const snapshot = await withQueryAccounting(
+        {
+          query(sql, _operands, dispatch) {
+            statements++;
+            if (sql.includes('FROM semantic.read_current_subject_terms(')) termReads++;
+            if (sql.includes('FROM semantic.search_selected selected') && sql.includes('ANY(request.properties)'))
+              rawSeeks++;
+            if (sql.includes('AS no_credit_keys') && sql.includes('AS has_base_release')) nativeCloses++;
+            return dispatch();
+          },
+          connection(dispatch) {
+            leases++;
+            return dispatch();
+          },
+        },
+        () => readCreditIndexSnapshot(reader, home, [id]),
+      );
+      return { snapshot, leases, statements, rawSeeks, nativeCloses, termReads };
+    }
+    const control = await read(stock);
+    const shared = await read(source);
+    expect(shared.snapshot).toEqual(control.snapshot);
+    expect(shared.snapshot.creditSearch?.get(id)).toEqual({ state: 'complete', names: [] });
+    if (filtered) {
+      expect(shared.snapshot.subjects[0]?.statements.map(({ property }) => property)).toEqual(
+        expect.arrayContaining(['schema:keywords', 'schema:wordCount']),
+      );
+    }
+    expect([control.leases, shared.leases]).toEqual(filtered ? [5, 4] : [3, 2]);
+    expect(shared.statements).toBeLessThan(control.statements);
+    expect([control.rawSeeks, shared.rawSeeks]).toEqual(filtered ? [2, 1] : [0, 0]);
+    expect([control.nativeCloses, shared.nativeCloses]).toEqual([0, 1]);
+    expect(await adapter.confirmEmptyBookForIndex!(pool, home, id, {})).toBeUndefined();
+
+    const advanced = await runCommand(admin, { partition: home }, async () => ({
+      value: null,
+      events: [{ type: 'com.rezics.fixture.created.v1', data: {} }],
+    }));
+    const reused = await read(source);
+    expect(reused.snapshot).toEqual({ ...shared.snapshot, position: advanced.position });
+    expect([shared.termReads, reused.termReads]).toEqual([1, 0]);
+    expect(reused.statements).toBe(shared.statements - 1);
+
+    const slot = randomUUID();
+    const route = routeOf(id);
+    if (tag) {
+      await ok(`/v1/subjects/${tag.id}:hide`, { reason: 'Hide the related Book tag' });
+      const withdrawn = await read(source);
+      expect(withdrawn.termReads).toBe(0);
+      expect(withdrawn.snapshot).toEqual((await read(stock)).snapshot);
+      expect(withdrawn.snapshot.subjects[0]?.statements.map(({ property }) => property)).toEqual(['schema:wordCount']);
+
+      // A native fact change can retire terms without appending a Subject revision.
+      const changed = await admin.query(
+        `INSERT INTO semantic.fact(route,subject_id,slot_id,log_seq,operation,kind,language,body,recorded_transaction_id)
+         SELECT route,subject_id,slot_id,log_seq+1,'assert',kind,language,to_jsonb($3::text),recorded_transaction_id
+         FROM semantic.current_term_fact WHERE route=$1 AND subject_id=$2 AND kind='label' AND language='en'
+         ORDER BY log_seq DESC LIMIT 1`,
+        [route, id, 'Changed Book title'],
+      );
+      expect(changed.rowCount).toBe(1);
+      const revised = await read(source);
+      expect(revised.termReads).toBe(1);
+      expect(revised.snapshot).toEqual((await read(stock)).snapshot);
+      expect(revised.snapshot.subjects[0]?.labels).toEqual([{ language: 'en', value: 'Changed Book title' }]);
+    }
+    let checkouts = 0;
+    try {
+      await expect(
+        withQueryAccounting(
+          {
+            query: (_sql, _operands, dispatch) => dispatch(),
+            async connection(dispatch) {
+              const first = ++checkouts === 1;
+              const value = await dispatch();
+              if (first) {
+                // Change the raw selection so the current work header and source position alone cannot prove absence.
+                const added = await admin.query(
+                  `INSERT INTO semantic.search_selected
+                 (route, subject_id, slot_id, candidate_id, property, rank, ordinal, body, release,
+                  revision, source, relation, compact, active, log_seq)
+                 SELECT route, subject_id, $3, $4, 'schema:author', 'normal', 0, '{}', current_release,
+                        1, NULL, true, true, true, 0
+                 FROM semantic.subject WHERE route=$1 AND subject_id=$2`,
+                  [route, id, slot, randomUUID()],
+                );
+                expect(added.rowCount).toBe(1);
+              }
+              return value;
+            },
+          },
+          () => readCreditIndexSnapshot(source, home, [id]),
+        ),
+      ).rejects.toThrow('Credit index observation changed');
+      expect(checkouts).toBe(shared.leases);
+      let observed = false;
+      await ports.subjectSource(pool, routeKey).read(
+        home,
+        [id],
+        async (_client, observation) => {
+          observed = true;
+          expect(observation?.emptyBookCredit).toBeUndefined();
+        },
+        true,
+      );
+      expect(observed).toBe(true);
+    } finally {
+      await admin.query('DELETE FROM semantic.search_selected WHERE route=$1 AND subject_id=$2 AND slot_id=$3', [
+        route,
+        id,
+        slot,
+      ]);
+    }
+  },
+);
+
+test('native Book index cohort reads fallback credits without projecting that Book twice', async () => {
+  const author = await person('Author outside the empty-credit cohort');
+  const tag = (await ok('/v1/subjects', { type: 'skos:Concept', labels: { en: 'Cohort admission tag' } }, 201)).subject
+    .id;
+  const book = {
+    type: 'schema:Book',
+    labels: { en: 'Book with exact cohort facets' },
+    statements: {
+      'schema:keywords': [statement('schema:keywords', tag)],
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+    },
+  };
+  const credited: string = (
+    await ok(
+      '/v1/subjects',
+      {
+        ...book,
+        statements: { ...book.statements, 'schema:author': [statement('schema:author', author.id)] },
+      },
+      201,
+    )
+  ).subject.id;
+  let key = randomUUID();
+  while (subjectTarget(routeKey, accounts.editor, key).route >> 4 === subjectPartition(credited)) key = randomUUID();
+  const clean: string = (await ok('/v1/subjects', book, 201, { 'idempotency-key': `"${key}"` })).subject.id;
+  const ports = composeSearchNativePorts();
+  const independent = createRatedSubjectSource(pool, routeKey, adapter, ports).source;
+  const creditedStock = await readCreditIndexSnapshot(independent, subjectPartition(credited), [credited]);
+  const cleanStock = await readCreditIndexSnapshot(independent, subjectPartition(clean), [clean]);
+  expect(creditedStock.creditSearch?.get(credited)).toMatchObject({
+    state: 'complete',
+    names: [expect.objectContaining({ targetId: author.id })],
+  });
+  const { source } = createRatedSubjectSource(pool, routeKey, adapter, ports);
+  const admit = createBookIndexSourceAdmission(source);
+  const termRequests: { partition: unknown; ids: string[] }[] = [];
+  const snapshots = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, operands, dispatch) {
+        if (sql.includes("'term'::text AS entry_kind")) {
+          const [partition, , requested] = operands;
+          const ids = [credited, clean].filter((id) => String(requested).includes(id));
+          termRequests.push({ partition, ids });
+        }
+        return dispatch();
+      },
+    },
+    async () => {
+      const withCredit = admit(subjectPartition(credited), credited);
+      const withoutCredit = admit(subjectPartition(clean), clean);
+      return Promise.all([withCredit.read(creditedStock.position), withoutCredit.read(cleanStock.position)]);
+    },
+  );
+  expect(snapshots).toEqual([creditedStock, cleanStock]);
+  expect(termRequests).toEqual([
+    { partition: null, ids: [clean] },
+    { partition: subjectPartition(credited), ids: [credited] },
+  ]);
+});
+
+test('native Book index cohort keeps a rated sibling when a credit changes after opening', async () => {
+  const tag = (await ok('/v1/subjects', { type: 'skos:Concept', labels: { en: 'Cohort tag' } }, 201)).subject.id;
+  const book = {
+    type: 'schema:Book',
+    labels: { en: 'A filtered publication original' },
+    statements: {
+      'schema:keywords': [statement('schema:keywords', tag)],
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+    },
+  };
+  const first: string = (await ok('/v1/subjects', book, 201)).subject.id;
+  let nativeKey: string;
+  do nativeKey = randomUUID();
+  while (subjectTarget(routeKey, accounts.editor, nativeKey).route >> 4 === subjectPartition(first));
+  const second: string = (await ok('/v1/subjects', book, 201, { 'idempotency-key': `"${nativeKey}"` })).subject.id;
+  const route = routeOf(first)!;
+  const siblingHome = subjectPartition(second);
+  expect(siblingHome).not.toBe(subjectPartition(first));
+
+  await admin.query(
+    `INSERT INTO rating.public_figure
+       (route, question_id, population_id, subject_id, count, mean, revision, as_of, position)
+     SELECT $1, $2, $3, $4, 5, 6.5, 1, '2026-10-28T10:00:00Z', position
+       FROM core.partition WHERE partition_no=$5`,
+    [routeOf(second), STANDARD_QUESTION_ID, GLOBAL_CONTEXT, second, siblingHome],
+  );
+  const { source } = createRatedSubjectSource(pool, routeKey, adapter, composeSearchNativePorts());
+  const stock = await readCreditIndexSnapshot(source, siblingHome, [second]);
+  expect(stock.subjects[0]?.publicRating).toMatchObject({ mean: 6.5 });
+
+  const slot = randomUUID();
+  let checkouts = 0;
+  const queries: { sql: string; operands: readonly unknown[] }[] = [];
+  try {
+    const current = await withQueryAccounting(
+      {
+        query(sql, operands, dispatch) {
+          queries.push({ sql, operands });
+          return dispatch();
+        },
+        async connection(dispatch) {
+          const opening = ++checkouts === 1;
+          const result = await dispatch();
+          if (opening) {
+            const changed = await withoutQueryAccounting(() =>
+              admin.query(
+                `INSERT INTO semantic.search_selected
+                 (route,subject_id,slot_id,candidate_id,property,rank,ordinal,body,release,
+                   revision,source,relation,compact,active,log_seq)
+             SELECT route,subject_id,$3,$4,'schema:author','normal',0,'{}',current_release,
+                     1,NULL,true,true,true,0 FROM semantic.subject WHERE (route,subject_id)=($1,$2)`,
+                [route, first, slot, randomUUID()],
+              ),
+            );
+            expect(changed.rowCount).toBe(1);
+          }
+          return result;
+        },
+      },
+      () => source.readBookIndexCohort!([first, second]),
+    );
+    expect(current).toEqual(new Map([[second, stock]]));
+    const close = queries.findIndex(
+      ({ sql }) => sql.includes('AS no_credit_keys') && sql.includes('AS has_base_release'),
+    );
+    expect(close).toBeGreaterThanOrEqual(0);
+    const opening = queries.slice(0, close).findLastIndex(({ sql }) => sql.startsWith('BEGIN'));
+    expect(opening).toBeGreaterThanOrEqual(0);
+    expect(queries.slice(opening + 1).filter(({ sql }) => !/^(SET LOCAL|COMMIT)\b/.test(sql))).toEqual([
+      queries[close]!,
+    ]);
+    expect(JSON.parse(String(queries[close]!.operands[0]))).toEqual(
+      [first, second].map((id) => ({
+        id,
+        route: routeOf(id),
+        home: subjectPartition(id),
+        properties: expect.arrayContaining(['schema:author']),
+      })),
+    );
+    expect(await adapter.confirmEmptyBookIndexCohort!(pool, new Map([[second, {}]]))).toEqual(new Set());
+  } finally {
+    await admin.query('DELETE FROM semantic.search_selected WHERE (route,subject_id,slot_id)=($1,$2,$3)', [
+      route,
+      first,
+      slot,
+    ]);
+  }
+});
+
+test('native rated Source shares the Semantic position and keeps figures on the same snapshot', async () => {
+  const { id } = (await ok('/v1/subjects', { type: 'schema:Book', labels: { en: 'Rated snapshot' } }, 201)).subject;
+  const home = subjectPartition(id);
+  const key = [routeOf(id), STANDARD_QUESTION_ID, GLOBAL_CONTEXT, id];
+  const asOf = '2026-10-28T10:00:00.000Z';
+  const opened = await admin.query<{ position: string }>(
+    `INSERT INTO rating.public_figure
+      (route, question_id, population_id, subject_id, count, mean, revision, as_of, position)
+     SELECT $1, $2, $3, $4, 5, 6.5, 1, $6, position FROM core.partition WHERE partition_no = $5
+     RETURNING position::text`,
+    [...key, home, asOf],
+  );
+  const position = BigInt(opened.rows[0]!.position);
+
+  const ports = composeSearchNativePorts();
+  const rereadPosition: SearchNativePorts = {
+    ...ports,
+    subjectSource(...args) {
+      const semantic = ports.subjectSource(...args);
+      return {
+        ...semantic,
+        read(partition, ids, observe) {
+          return semantic.read(partition, ids, observe && ((client) => observe(client)));
+        },
+      };
+    },
+  };
+  const native = createRatedSubjectSource(pool, routeKey, undefined, ports).source;
+  const control = createRatedSubjectSource(pool, routeKey, undefined, rereadPosition).source;
+
+  async function read(source: typeof native, afterSubjectRead?: () => Promise<void>) {
+    const statements: string[] = [];
+    const snapshot = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _operands, dispatch) {
+          statements.push(sql);
+          const value = await dispatch();
+          if (afterSubjectRead && sql.includes('FROM semantic.search_subject subject')) {
+            const interleave = afterSubjectRead;
+            afterSubjectRead = undefined;
+            await withoutQueryAccounting(interleave);
+          }
+          return value;
+        },
+      },
+      () => source.read(home, [id]),
+    );
+    const positionQueries = statements.filter((sql) => sql.includes('FROM core.partition WHERE partition_no = $1'));
+    return { snapshot, statements: statements.length, positionQueries: positionQueries.length };
+  }
+
+  const expected = await read(control);
+  const held = await read(native, async () => {
+    const changed = await runCommand(admin, { partition: home }, async (tx) => {
+      const update = await tx.query<{ position: string }>(
+        `UPDATE rating.public_figure
+         SET mean = 8, revision = 2, position = (SELECT position + 1 FROM core.partition WHERE partition_no = $5)
+         WHERE route = $1 AND question_id = $2 AND population_id = $3 AND subject_id = $4
+         RETURNING position::text`,
+        [...key, home],
+      );
+      return {
+        value: null,
+        events: [
+          {
+            type: 'com.rezics.rating.public_figure.changed.v1',
+            subject: id,
+            data: {
+              questionId: STANDARD_QUESTION_ID,
+              populationId: GLOBAL_CONTEXT,
+              subjectId: id,
+              count: 5,
+              mean: 8,
+              score: null,
+              m: null,
+              C: null,
+              priorEpoch: null,
+              revision: '2',
+              asOf,
+              position: update.rows[0]!.position,
+            },
+          },
+        ],
+      };
+    });
+    expect(changed.position).toBe(position + 1n);
+  });
+  expect(held.snapshot).toEqual(expected.snapshot);
+  expect(held.snapshot.position).toBe(position);
+  expect(held.snapshot.subjects[0]?.publicRating).toMatchObject({ mean: 6.5, revision: '1' });
+  expect(expected.positionQueries).toBe(1);
+  expect(held.positionQueries).toBe(0);
+  expect(expected.statements - held.statements).toBe(1);
+
+  const fresh = await native.read(home, [id]);
+  expect(fresh.position).toBe(position + 1n);
+  expect(fresh.subjects[0]?.publicRating).toMatchObject({ mean: 8, revision: '2' });
 });
 
 test('a settled empty Book credit document agrees with publication after another Subject is written', async () => {

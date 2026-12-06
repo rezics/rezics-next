@@ -24,6 +24,30 @@ CREATE SCHEMA search;
 
 
 --
+-- Name: book_rank_keyword_range; Type: TYPE; Schema: search; Owner: -
+--
+
+CREATE TYPE search.book_rank_keyword_range AS RANGE (
+    subtype = uuid,
+    multirange_type_name = search.book_rank_keyword_multirange
+);
+
+
+--
+-- Name: book_rank_transition; Type: TYPE; Schema: search; Owner: -
+--
+
+CREATE TYPE search.book_rank_transition AS (
+	previous_tip bigint,
+	tip bigint,
+	previous_keywords search.book_rank_keyword_range,
+	previous_words numrange,
+	planned_keywords search.book_rank_keyword_range,
+	planned_words numrange
+);
+
+
+--
 -- Name: public_filter_ack_basis_v1; Type: TYPE; Schema: search; Owner: -
 --
 
@@ -54,6 +78,46 @@ BEGIN
   END IF;
   RETURN p.end_home;
 END $$;
+
+
+--
+-- Name: advance_book_rank_erasure_revision(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.advance_book_rank_erasure_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE tracked boolean;
+BEGIN
+  UPDATE search.book_rank_admission SET erasure_revision=erasure_revision+1
+    WHERE singleton AND (erasure_revision=0 OR epoch>0 OR birth_tracking);
+  IF FOUND THEN RETURN NULL; END IF;
+  -- An older Serializable writer can reach its first Access insert after tracking starts.
+  SELECT birth_tracking OR epoch>0 OR erasure_revision=0 INTO tracked
+    FROM search.book_rank_admission WHERE singleton FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Book rank admission is missing' USING ERRCODE='23514'; END IF;
+  IF tracked THEN
+    UPDATE search.book_rank_admission SET erasure_revision=erasure_revision+1 WHERE singleton;
+  END IF;
+  RETURN NULL;
+END $$;
+
+
+--
+-- Name: advance_discovery_book_rank(text, integer, boolean); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.advance_discovery_book_rank(target text, home integer, loses_history boolean) RETURNS bigint
+    LANGUAGE sql
+    AS $_$
+  INSERT INTO search.public_filter_repair_authority AS a
+    (physical_target,lane,revision,book_rank_tip,book_rank_floor)
+  VALUES ($1,$2%4,1,1,CASE WHEN $3 THEN 1 ELSE 0 END)
+  ON CONFLICT (physical_target,lane) DO UPDATE SET
+    revision=a.revision+1,book_rank_tip=a.revision+1,
+    book_rank_floor=CASE WHEN $3 THEN a.revision+1 ELSE a.book_rank_floor END
+  RETURNING book_rank_tip
+$_$;
 
 
 --
@@ -332,6 +396,202 @@ END $$;
 
 
 --
+-- Name: book_rank_filter_excludes(jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_filter_excludes(value jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+  SELECT coalesce($1->'keywords'='[]'::jsonb OR $1->'wordCount'='[]'::jsonb,false)
+$_$;
+
+
+--
+-- Name: book_rank_filter_excludes(jsonb, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_filter_excludes(value jsonb, predicate jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+SELECT search.book_rank_filter_excludes(value) OR coalesce(
+  CASE WHEN jsonb_typeof(value->'keywords')='array' AND jsonb_typeof(predicate->'keywords')='array' THEN
+    jsonb_array_length(value->'keywords')<=128
+    AND jsonb_array_length(predicate->'keywords') BETWEEN 1 AND 64
+    AND NOT EXISTS (SELECT FROM jsonb_array_elements(value->'keywords') tag
+      WHERE jsonb_typeof(tag)<>'string' OR tag#>>'{}' !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+    AND NOT (value->'keywords' ?| ARRAY(SELECT jsonb_array_elements_text(predicate->'keywords')))
+  ELSE false END OR
+  (jsonb_typeof(value->'wordCount')='array' AND predicate#>>'{wordCount,unit}'='1'
+    AND jsonb_typeof(value#>'{wordCount,0}')='number' AND jsonb_typeof(value#>'{wordCount,1}')='number'
+    AND value#>'{wordCount,2}' IS NULL AND value#>'{wordCount,0}'<=value#>'{wordCount,1}'
+    AND ((jsonb_typeof(predicate#>'{wordCount,gte}')='number' AND value#>'{wordCount,1}'<predicate#>'{wordCount,gte}')
+      OR (jsonb_typeof(predicate#>'{wordCount,lte}')='number' AND value#>'{wordCount,0}'>predicate#>'{wordCount,lte}'))),
+  false)
+$_$;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: book_rank_grant; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.book_rank_grant (
+    id uuid NOT NULL,
+    epoch bigint NOT NULL,
+    erasure_revision bigint NOT NULL,
+    physical_target text NOT NULL,
+    index_uuid text NOT NULL,
+    allocation uuid NOT NULL,
+    boot uuid NOT NULL,
+    reader uuid NOT NULL,
+    cut text NOT NULL,
+    publication jsonb NOT NULL,
+    slots smallint NOT NULL,
+    active_limit smallint NOT NULL,
+    expires bigint NOT NULL,
+    state text DEFAULT 'reserved'::text NOT NULL,
+    activation_receipt jsonb,
+    fence uuid,
+    drain_receipt jsonb,
+    CONSTRAINT book_rank_grant_check CHECK ((((active_limit >= 1) AND (active_limit <= 4)) AND (active_limit <= slots))),
+    CONSTRAINT book_rank_grant_cut_check CHECK ((cut ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT book_rank_grant_epoch_check CHECK (((epoch >= 1) AND (epoch <= '9007199254740991'::bigint))),
+    CONSTRAINT book_rank_grant_erasure_revision_check CHECK ((erasure_revision >= 0)),
+    CONSTRAINT book_rank_grant_expires_check CHECK (((expires >= 1) AND (expires <= '9007199254740991'::bigint))),
+    CONSTRAINT book_rank_grant_index_uuid_check CHECK (((length(index_uuid) >= 1) AND (length(index_uuid) <= 160))),
+    CONSTRAINT book_rank_grant_physical_target_check CHECK ((physical_target ~ '^[a-z0-9][a-z0-9-]{0,124}-discovery-g[1-9][0-9]{0,14}$'::text)),
+    CONSTRAINT book_rank_grant_publication_check CHECK (((jsonb_typeof(publication) = 'object'::text) AND (octet_length((publication)::text) <= 8192))),
+    CONSTRAINT book_rank_grant_slots_check CHECK (((slots >= 1) AND (slots <= 64))),
+    CONSTRAINT book_rank_grant_state CHECK ((((state = 'reserved'::text) AND (activation_receipt IS NULL) AND (fence IS NULL) AND (drain_receipt IS NULL)) OR ((state = 'active'::text) AND (activation_receipt IS NOT NULL) AND (fence IS NULL) AND (drain_receipt IS NULL)) OR ((state = 'fencing'::text) AND (fence IS NOT NULL) AND (drain_receipt IS NULL)) OR ((state = 'retired'::text) AND (fence IS NOT NULL) AND (drain_receipt IS NOT NULL))))
+);
+
+
+--
+-- Name: book_rank_grant_receipt(search.book_rank_grant, jsonb, text, uuid); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_grant_receipt(grant_row search.book_rank_grant, receipt jsonb, mode text, token uuid) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $_$
+SELECT CASE WHEN jsonb_typeof($2->'claims')='string'
+  AND octet_length($2->>'claims')<=32768 AND ($2->>'mac') ~ '^[0-9a-f]{64}$'
+THEN ($2->>'claims')::jsonb @> jsonb_build_object(
+  'id',$1.id,'epoch',$1.epoch,'index',$1.physical_target,'index_uuid',$1.index_uuid,
+  'allocation',$1.allocation,'boot',$1.boot,'cut',$1.cut,'reader',$1.reader,
+  'slots',$1.slots,'limit',$1.active_limit,'expires',$1.expires,'mode',$3,'fence',$4)
+  AND ($3<>'drained' OR ($2->>'claims')::jsonb @>
+    '{"active":0,"readers":0,"waiting":0,"uncertain":0}'::jsonb)
+ELSE false END
+$_$;
+
+
+--
+-- Name: book_rank_keyword_bounds(jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_keyword_bounds(value jsonb) RETURNS search.book_rank_keyword_range
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+SELECT CASE
+  WHEN search.book_rank_filter_excludes(value) THEN 'empty'::search.book_rank_keyword_range
+  WHEN jsonb_typeof(value->'keywords')='array' THEN (
+    SELECT CASE WHEN count(*) BETWEEN 1 AND 128
+        AND bool_and(jsonb_typeof(tag)='string' AND tag#>>'{}' ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+      THEN search.book_rank_keyword_range(min((tag#>>'{}') COLLATE "C")::uuid,max((tag#>>'{}') COLLATE "C")::uuid,'[]')
+      ELSE search.book_rank_keyword_range(NULL,NULL)
+    END FROM jsonb_array_elements(value->'keywords') tag
+  )
+  ELSE search.book_rank_keyword_range(NULL,NULL)
+END
+$_$;
+
+
+--
+-- Name: book_rank_pending_candidates(text, bigint, search.book_rank_keyword_multirange, numrange); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_pending_candidates(prefix text, generation bigint, keywords search.book_rank_keyword_multirange, words numrange) RETURNS TABLE(previous_filter jsonb, planned_filter jsonb)
+    LANGUAGE sql STABLE ROWS 3
+    SET enable_seqscan TO 'off'
+    SET enable_bitmapscan TO 'off'
+    AS $_$
+SELECT c.book_rank_previous_filter,c.book_rank_filter
+FROM search.discovery_copy c
+WHERE (c.prefix,c.generation,c.kind)=($1,$2,'schema:Book')
+  AND NOT c.settled
+  AND NOT (search.book_rank_filter_excludes(c.book_rank_previous_filter) AND search.book_rank_filter_excludes(c.book_rank_filter))
+  AND range_merge(search.book_rank_keyword_bounds(c.book_rank_previous_filter),search.book_rank_keyword_bounds(c.book_rank_filter)) && $3
+  AND range_merge(search.book_rank_word_bounds(c.book_rank_previous_filter),search.book_rank_word_bounds(c.book_rank_filter)) && $4
+LIMIT 3
+$_$;
+
+
+--
+-- Name: book_rank_registered_predicate(text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_registered_predicate(consumer text) RETURNS jsonb
+    LANGUAGE sql STABLE STRICT
+    AS $$
+WITH packed AS (
+  SELECT CASE WHEN pg_input_is_valid(consumer,'jsonb') THEN consumer::jsonb END AS value
+), definition AS (
+  SELECT CASE WHEN value->>0='object' AND jsonb_typeof(value->1)='array'
+    THEN search.public_filter_ack_field(value->1,'readDefinition')#>>'{}' END AS id
+  FROM packed
+), native AS MATERIALIZED (
+  SELECT CASE WHEN pg_input_is_valid(d.capture,'jsonb') THEN d.capture::jsonb END AS capture
+  FROM definition i JOIN semantic.public_filter_read_definition d
+    ON (d.partition_no,d.read_definition)=(0,CASE WHEN pg_input_is_valid(i.id,'uuid') THEN i.id::uuid END)
+)
+SELECT shape.rank_predicate
+FROM native CROSS JOIN LATERAL semantic.discovery_book_view_shape(
+  CASE WHEN capture->>0='object' AND jsonb_typeof(capture->1)='array' THEN capture::text END, true
+) shape
+$$;
+
+
+--
+-- Name: book_rank_settled_delta(text, bigint, integer, bigint, search.book_rank_keyword_multirange, numrange, integer); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_settled_delta(prefix text, generation bigint, lane integer, since bigint, keywords search.book_rank_keyword_multirange, words numrange, ceiling integer) RETURNS TABLE(route integer, source_id uuid, "position" bigint, book_rank_filter jsonb)
+    LANGUAGE sql STABLE STRICT ROWS 25
+    SET enable_seqscan TO 'off'
+    SET enable_bitmapscan TO 'off'
+    AS $_$
+SELECT c.route,c.source_id,c.position,c.book_rank_filter
+FROM search.discovery_copy c
+WHERE (c.prefix,c.generation,(c.route/16)%4) = ($1,$2,$3)
+  AND c.kind='schema:Book' AND c.settled AND NOT c.deleted AND c.book_rank_revision>$4
+  AND search.book_rank_keyword_bounds(c.book_rank_filter) && $5
+  AND search.book_rank_word_bounds(c.book_rank_filter) && $6
+LIMIT greatest(0,least($7,24))+1
+$_$;
+
+
+--
+-- Name: book_rank_word_bounds(jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_word_bounds(value jsonb) RETURNS numrange
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $$
+SELECT CASE
+  WHEN search.book_rank_filter_excludes(value) THEN 'empty'::numrange
+  WHEN jsonb_typeof(value->'wordCount')='array'
+    AND jsonb_typeof(value#>'{wordCount,0}')='number' AND jsonb_typeof(value#>'{wordCount,1}')='number'
+    AND value#>'{wordCount,2}' IS NULL AND value#>'{wordCount,0}'<=value#>'{wordCount,1}'
+  THEN numrange((value#>>'{wordCount,0}')::numeric,(value#>>'{wordCount,1}')::numeric,'[]')
+  ELSE numrange(NULL,NULL)
+END
+$$;
+
+
+--
 -- Name: capture_freshness_position(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -456,6 +716,22 @@ CREATE FUNCTION search.clear_inherited_discovery_book_write_attempt() RETURNS tr
     AS $$
 BEGIN
   NEW.book_write_attempt := NULL;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: clear_inherited_discovery_book_write_receipt(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.clear_inherited_discovery_book_write_receipt() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  NEW.book_write_sequence := NULL;
+  NEW.book_write_primary_term := NULL;
+  NEW.book_write_index_uuid := NULL;
+  NEW.book_write_allocation := NULL;
   RETURN NEW;
 END $$;
 
@@ -751,6 +1027,208 @@ END $$;
 
 
 --
+-- Name: discovery_book_live_privacy(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_live_privacy() RETURNS TABLE(lineage text, ranges bytea)
+    LANGUAGE sql STABLE ROWS 1
+    AS $$
+  SELECT core.subject_retention_store_v1()||'/'||restore.restore_generation::text,stamp.ranges
+  FROM dbos.workflow_writer_fence_domain restore
+  CROSS JOIN (
+    SELECT string_agg(subject_pages,''::bytea ORDER BY lane) AS ranges
+    FROM search.public_filter_repair_authority WHERE physical_target='@source'
+    HAVING count(subject_pages)=4
+  ) stamp
+  WHERE restore.singleton
+$$;
+
+
+--
+-- Name: discovery_book_pit_open_excludes(text, text, jsonb, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer text, original jsonb, terminal jsonb) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $_$
+SELECT search.discovery_book_pit_open_excludes($1,$2,$3,$4,NULL::text)
+$_$;
+
+
+--
+-- Name: discovery_book_pit_open_excludes(text, text, jsonb, jsonb, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer text, original jsonb, terminal jsonb, request_capture text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $_$
+WITH comparable AS MATERIALIZED (
+  SELECT CASE WHEN $5::text IS NULL THEN search.book_rank_registered_predicate($2)
+    ELSE (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($5, true) shape) END AS predicate
+  WHERE $3->>'allocation'=$4->>'allocation' AND $3->>'lineage'=$4->>'lineage'
+    AND jsonb_array_length($3->'lanes')=4 AND jsonb_array_length($4->'lanes')=4
+), operands AS MATERIALIZED (
+  SELECT (SELECT range_agg(search.book_rank_keyword_range(tag::uuid,tag::uuid,'[]'))
+      FROM jsonb_array_elements_text(c.predicate->'keywords') tag) AS keywords,
+    CASE WHEN (w.lo<=w.hi) IS NOT FALSE THEN numrange(w.lo,w.hi,'[]') ELSE numrange(NULL,NULL) END AS words
+  FROM comparable c CROSS JOIN LATERAL (
+    SELECT CASE WHEN jsonb_typeof(c.predicate#>'{wordCount,gte}')='number'
+      THEN (c.predicate#>>'{wordCount,gte}')::numeric END AS lo,
+      CASE WHEN jsonb_typeof(c.predicate#>'{wordCount,lte}')='number'
+      THEN (c.predicate#>>'{wordCount,lte}')::numeric END AS hi
+  ) w WHERE c.predicate IS NOT NULL
+), lanes AS MATERIALIZED (
+  SELECT lane.number,
+    CASE WHEN pg_input_is_valid($3->'lanes'->>lane.number,'bigint')
+      THEN ($3->'lanes'->>lane.number)::bigint END AS since,
+    CASE WHEN pg_input_is_valid($4->'lanes'->>lane.number,'bigint')
+      THEN ($4->'lanes'->>lane.number)::bigint END AS through
+  FROM generate_series(0,3) lane(number)
+)
+SELECT EXISTS (
+  SELECT FROM operands o WHERE o.keywords IS NOT NULL AND NOT EXISTS (
+    SELECT FROM lanes l
+    LEFT JOIN search.public_filter_repair_authority a ON (a.physical_target,a.lane)=($1,l.number)
+    WHERE (l.since=l.through OR (
+      a.book_rank_tip=l.through AND l.since>=a.book_rank_floor AND l.since<l.through
+      AND (SELECT min(e.previous_tip)=l.since AND max(e.tip)=l.through
+        AND bool_and((e.next_from IS NULL OR e.tip=e.next_from) AND e.previous_tip<e.tip
+          AND (NOT (e.previous_keywords && o.keywords AND e.previous_words && o.words)) IS TRUE
+          AND (NOT (e.planned_keywords && o.keywords AND e.planned_words && o.words)) IS TRUE)
+        FROM (
+          SELECT h.*,lag(h.previous_tip) OVER (ORDER BY h.tip DESC) AS next_from
+          FROM unnest(a.book_rank_history) h WHERE h.tip>l.since
+        ) e) IS TRUE
+    )) IS NOT TRUE
+  )
+)
+$_$;
+
+
+--
+-- Name: discovery_book_privacy_baseline(text, uuid, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_privacy_baseline(reg text, origin uuid, enrollment_root text) RETURNS TABLE(root text, incarnation uuid, continuity bigint, epochs integer[], positions bigint[])
+    LANGUAGE sql STABLE ROWS 1
+    AS $$
+  SELECT c.root,clock.incarnation,clock.continuity,
+    array_agg(b.source_epoch ORDER BY b.source_home),array_agg(b.source_position ORDER BY b.source_home)
+  FROM search.public_filter_coverage_preparation c
+  JOIN search.public_filter_ack_home_clock clock ON (clock.partition_no,clock.registration,clock.bootstrap)=
+    (c.partition_no,c.registration,c.bootstrap) AND (clock.first_home,clock.width)=(0,4096)
+  JOIN search.public_filter_coverage_baseline b ON (b.partition_no,b.registration,b.bootstrap)=
+    (c.partition_no,c.registration,c.bootstrap)
+  WHERE (c.partition_no,c.registration,c.bootstrap,c.root)=(0,reg,origin,enrollment_root)
+    AND c.legacy_population_clock AND c.after_home=4096
+    AND c.ack_protocol=0 AND c.population_protocol=1 AND NOT c.ack_retired
+  GROUP BY c.root,clock.incarnation,clock.continuity
+  HAVING count(*)=4096 AND bool_and(b.source_home<>4095 OR b.root=c.root)
+$$;
+
+
+--
+-- Name: discovery_book_rank_copy_cut(text, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_rank_copy_cut(target text, index_uuid text) RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $_$
+  WITH name(parts) AS (SELECT regexp_match($1,'^(.+)discovery-g([1-9][0-9]*)$'))
+  SELECT jsonb_build_object(
+    'allocation',g.incarnation::text,
+    'lineage',core.subject_retention_store_v1()||'/'||restore.restore_generation::text||'/book-facets-v1',
+    'lanes',(
+      SELECT jsonb_agg(coalesce(a.book_rank_tip,0)::text ORDER BY lane.number)
+      FROM generate_series(0,3) lane(number)
+      LEFT JOIN search.public_filter_repair_authority a
+        ON (a.physical_target,a.lane)=($1,lane.number)
+    )
+  )
+  FROM name
+  JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid)=
+    (0,name.parts[1],CASE WHEN pg_input_is_valid(name.parts[2],'bigint') THEN name.parts[2]::bigint END,$2)
+  JOIN dbos.workflow_writer_fence_domain restore ON restore.singleton
+  WHERE g.state IN ('ready','active','retiring')
+    AND NOT EXISTS (SELECT FROM search.discovery_copy c
+      WHERE (c.prefix,c.generation,c.kind)=(g.prefix,g.generation,'schema:Book') AND NOT c.settled
+      AND NOT (search.book_rank_filter_excludes(c.book_rank_previous_filter)
+        AND search.book_rank_filter_excludes(c.book_rank_filter)))
+    AND NOT EXISTS (SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=$1)
+$_$;
+
+
+--
+-- Name: discovery_book_rank_registered_cut(text, text, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text) RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $_$
+SELECT search.discovery_book_rank_registered_cut($1,$2,$3,NULL::text)
+$_$;
+
+
+--
+-- Name: discovery_book_rank_registered_cut(text, text, text, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text, request_capture text) RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $_$
+WITH name(parts) AS (SELECT regexp_match($1,'^(.+)discovery-g([1-9][0-9]*)$')),
+allocation AS MATERIALIZED (
+  SELECT g.prefix,g.generation,g.incarnation,
+    core.subject_retention_store_v1()||'/'||restore.restore_generation::text||'/book-facets-v1' AS lineage
+  FROM name
+  JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid)=
+    (0,name.parts[1],CASE WHEN pg_input_is_valid(name.parts[2],'bigint') THEN name.parts[2]::bigint END,$2)
+  JOIN dbos.workflow_writer_fence_domain restore ON restore.singleton
+  WHERE g.state IN ('ready','active','retiring')
+    AND NOT EXISTS (SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=$1)
+), scope AS MATERIALIZED (
+  SELECT a.prefix,a.generation,CASE WHEN $4::text IS NULL THEN search.book_rank_registered_predicate($3)
+    ELSE (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($4, true) shape) END AS predicate
+  FROM allocation a WHERE EXISTS (
+    SELECT FROM search.discovery_copy c WHERE (c.prefix,c.generation,c.kind)=(a.prefix,a.generation,'schema:Book')
+      AND NOT c.settled AND NOT (search.book_rank_filter_excludes(c.book_rank_previous_filter)
+        AND search.book_rank_filter_excludes(c.book_rank_filter))
+  )
+), operands AS MATERIALIZED (
+  SELECT s.*,
+    (SELECT range_agg(search.book_rank_keyword_range(tag::uuid,tag::uuid,'[]'))
+      FROM jsonb_array_elements_text(s.predicate->'keywords') tag) AS keywords,
+    CASE WHEN (w.lo<=w.hi) IS NOT FALSE THEN numrange(w.lo,w.hi,'[]') ELSE numrange(NULL,NULL) END AS words
+  FROM scope s CROSS JOIN LATERAL (
+    SELECT CASE WHEN jsonb_typeof(s.predicate#>'{wordCount,gte}')='number'
+      THEN (s.predicate#>>'{wordCount,gte}')::numeric END AS lo,
+      CASE WHEN jsonb_typeof(s.predicate#>'{wordCount,lte}')='number'
+      THEN (s.predicate#>>'{wordCount,lte}')::numeric END AS hi
+  ) w WHERE s.predicate IS NOT NULL
+), candidates AS MATERIALIZED (
+  SELECT c.* FROM operands s
+  CROSS JOIN LATERAL search.book_rank_pending_candidates(s.prefix,s.generation,s.keywords,s.words) c
+  WHERE s.keywords IS NOT NULL
+), classifiable AS MATERIALIZED (
+  SELECT predicate FROM operands
+  WHERE keywords IS NOT NULL AND (SELECT count(*) FROM candidates)<=2
+)
+SELECT jsonb_build_object('allocation',a.incarnation::text,'lineage',a.lineage,'lanes',(
+    SELECT jsonb_agg(coalesce(l.book_rank_tip,0)::text ORDER BY lane.number)
+    FROM generate_series(0,3) lane(number)
+    LEFT JOIN search.public_filter_repair_authority l ON (l.physical_target,l.lane)=($1,lane.number)
+  )) || CASE WHEN s.prefix IS NOT NULL THEN '{"scope":true}'::jsonb ELSE '{}'::jsonb END
+FROM allocation a LEFT JOIN scope s USING(prefix,generation)
+WHERE s.prefix IS NULL OR EXISTS (
+  SELECT FROM classifiable r WHERE NOT EXISTS (
+    SELECT FROM candidates c WHERE (search.book_rank_filter_excludes(c.previous_filter,r.predicate)
+      AND search.book_rank_filter_excludes(c.planned_filter,r.predicate)) IS NOT TRUE
+  )
+)
+$_$;
+
+
+--
 -- Name: discovery_book_view_bound(text, bigint, text, uuid); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -759,6 +1237,28 @@ CREATE FUNCTION search.discovery_book_view_bound(prefix text, generation bigint,
     AS $_$
   SELECT EXISTS (SELECT FROM search.discovery_book_view b
     WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation)=($1,$2,$3,$4))
+$_$;
+
+
+--
+-- Name: discovery_rank_rearm(text, text, uuid, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_rank_rearm(target text, index_uuid text, allocation uuid, scorer_history text) RETURNS jsonb
+    LANGUAGE sql STABLE STRICT
+    AS $_$
+  SELECT jsonb_build_object('attempt',b.attempt,'revision',b.erasure_revision::text,
+    'lineage',b.lineage,'ready',b.ready_witness)
+  FROM search.discovery_rank_birth b
+  JOIN search.book_rank_admission a ON a.singleton AND a.birth_tracking AND a.erasure_revision=b.erasure_revision
+  JOIN dbos.workflow_writer_fence_domain d
+    ON d.singleton AND b.lineage=core.subject_retention_store_v1()||'/'||d.restore_generation::text
+  JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
+    (0,b.prefix,b.generation,b.index_uuid,b.allocation)
+    AND g.state IN ('ready','active','retiring')
+  WHERE b.prefix||'discovery-g'||b.generation::text=$1 AND (b.index_uuid,b.allocation)=($2,$3)
+    AND b.ready_witness->>'history'=$4
+    AND NOT search.discovery_replacement_physical_pending(b.prefix,b.generation,$1)
 $_$;
 
 
@@ -876,12 +1376,67 @@ $$;
 
 
 --
+-- Name: guard_book_rank_admission(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.guard_book_rank_admission() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP <> 'UPDATE' THEN
+    RAISE EXCEPTION 'Book rank admission is retained' USING ERRCODE='23514';
+  END IF;
+  IF NOT (
+    (NEW.birth_tracking=OLD.birth_tracking AND (
+      (NEW.erasure_revision=OLD.erasure_revision+1 AND NEW.epoch=OLD.epoch)
+      OR (NEW.erasure_revision=OLD.erasure_revision AND NEW.epoch=OLD.epoch+1)
+    ))
+    OR (NOT OLD.birth_tracking AND NEW.birth_tracking AND OLD.erasure_revision>0
+      AND NEW.erasure_revision=OLD.erasure_revision AND NEW.epoch=OLD.epoch)
+  ) THEN
+    RAISE EXCEPTION 'Book rank admission must advance one revision' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: guard_book_rank_grant(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.guard_book_rank_grant() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP IN ('DELETE','TRUNCATE') THEN
+    RAISE EXCEPTION 'Book rank custody is retained' USING ERRCODE='23514';
+  END IF;
+  IF (to_jsonb(NEW)-ARRAY['state','activation_receipt','fence','drain_receipt'])
+     IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['state','activation_receipt','fence','drain_receipt'])
+     OR NOT (
+       (OLD.state='reserved' AND NEW.state='active'
+         AND search.book_rank_grant_receipt(NEW,NEW.activation_receipt,'active',NULL) IS TRUE)
+       OR (OLD.state IN ('reserved','active') AND NEW.state='fencing'
+         AND OLD.activation_receipt IS NOT DISTINCT FROM NEW.activation_receipt)
+       OR (OLD.state='fencing' AND NEW.state='retired' AND OLD.fence IS NOT DISTINCT FROM NEW.fence
+         AND OLD.activation_receipt IS NOT DISTINCT FROM NEW.activation_receipt
+         AND search.book_rank_grant_receipt(NEW,NEW.drain_receipt,'drained',NEW.fence) IS TRUE)
+     ) THEN
+    RAISE EXCEPTION 'Book rank custody transition is invalid' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: guard_public_filter_coverage_page(); Type: FUNCTION; Schema: search; Owner: -
 --
 
 CREATE FUNCTION search.guard_public_filter_coverage_page() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE
+  completed_first boolean;
 BEGIN
   IF TG_OP='INSERT' THEN
     IF NEW.state<>'planned' OR NEW.revision<>1 OR NEW.rounds<>0 OR NEW.charged<>0
@@ -902,6 +1457,16 @@ BEGIN
     THEN RAISE EXCEPTION 'Native page obligations have not drained' USING ERRCODE='23514'; END IF;
     RETURN OLD;
   END IF;
+  completed_first := OLD.state='open' AND NEW.state='sealed'
+    AND OLD.rounds=1 AND NEW.rounds=1 AND OLD.boundary IS NULL AND OLD.boundary_consumed=0
+    AND OLD.tail IS NULL AND OLD.tail_consumed IS NULL AND OLD.pending IS NOT NULL
+    AND NEW.pending IS NULL AND NEW.tail=OLD.pending
+    AND EXISTS (SELECT FROM search.public_filter_execution e
+      WHERE (e.partition_no,e.observation,e.id,e.page_id)=(OLD.partition_no,OLD.observation,OLD.pending,OLD.id)
+        AND e.page_ordinal=1 AND e.page_parent IS NULL AND e.page_consumed=0
+        AND e.page_engine_started AND e.page_status='complete' AND e.consumer_window IS NOT NULL
+        AND e.page_size=OLD.charged AND NEW.tail_consumed BETWEEN 0 AND e.page_raw
+        AND NEW.charged=OLD.charged-e.page_size+e.page_raw);
   IF NEW.work IS DISTINCT FROM OLD.work
     AND NOT search.public_filter_coverage_work_advances(OLD.work,NEW.work) THEN
     RAISE EXCEPTION 'Native page work cannot refund reservations' USING ERRCODE='23514';
@@ -914,7 +1479,7 @@ BEGIN
     OR NOT ((OLD.state='planned' AND NEW.state IN ('open','failed'))
       OR (OLD.state='open' AND NEW.state IN ('open','sealed','failed'))
       OR (OLD.state='sealed' AND NEW.state IN ('finished','failed')))
-    OR ((OLD.state<>'open' OR NEW.state<>'open') AND
+    OR ((OLD.state<>'open' OR NEW.state<>'open') AND NOT (completed_first IS TRUE) AND
       ((NEW.rounds,NEW.charged,NEW.tail,NEW.pending)
         IS DISTINCT FROM (OLD.rounds,OLD.charged,OLD.tail,OLD.pending)
        OR (NEW.tail_consumed IS DISTINCT FROM OLD.tail_consumed AND NOT (
@@ -1165,6 +1730,20 @@ $_$;
 
 
 --
+-- Name: lose_public_filter_ack_baselines(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.lose_public_filter_ack_baselines() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE search.public_filter_ack_home_clock SET continuity=continuity+1,revision=revision+1
+  WHERE (first_home,width)=(0,4096);
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: lose_public_filter_ack_cut(uuid); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1218,6 +1797,26 @@ $$;
 
 
 --
+-- Name: mark_discovery_book_rank_unknown_writer(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.mark_discovery_book_rank_unknown_writer() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+BEGIN
+  IF TG_OP<>'INSERT' AND OLD.physical_target ~ 'discovery-g[1-9][0-9]*$' THEN
+    PERFORM search.advance_discovery_book_rank(OLD.physical_target,OLD.partition_no,true);
+  END IF;
+  IF TG_OP<>'DELETE' AND NEW.physical_target ~ 'discovery-g[1-9][0-9]*$'
+    AND (TG_OP='INSERT' OR (OLD.physical_target,OLD.partition_no) IS DISTINCT FROM
+                          (NEW.physical_target,NEW.partition_no)) THEN
+    PERFORM search.advance_discovery_book_rank(NEW.physical_target,NEW.partition_no,true);
+  END IF;
+  RETURN NULL;
+END $_$;
+
+
+--
 -- Name: mark_freshness_position_change(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1259,14 +1858,23 @@ CREATE FUNCTION search.mark_public_filter_repair_copy() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF TG_OP = 'DELETE' THEN
-    PERFORM search.advance_public_filter_repair_authority(OLD.prefix||'discovery-g'||OLD.generation,OLD.route/16);
-  ELSE
+  IF TG_OP='DELETE' THEN
+    IF OLD.kind='schema:Book' THEN
+      -- Physical removal erases the keyed witness and invalidates older lane cuts.
+      PERFORM search.advance_discovery_book_rank(OLD.prefix||'discovery-g'||OLD.generation,OLD.route/16,true);
+    ELSE
+      PERFORM search.advance_public_filter_repair_authority(OLD.prefix||'discovery-g'||OLD.generation,OLD.route/16);
+    END IF;
+  ELSIF NEW.kind<>'schema:Book' OR (NOT NEW.settled
+    AND search.book_rank_filter_excludes(NEW.book_rank_previous_filter)
+    AND search.book_rank_filter_excludes(NEW.book_rank_filter)) THEN
     PERFORM search.advance_public_filter_repair_authority(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
+  ELSIF NOT NEW.settled THEN
+    PERFORM search.record_discovery_book_rank(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,
+      NEW.book_rank_previous_filter,NEW.book_rank_filter);
   END IF;
   RETURN NULL;
-END
-$$;
+END $$;
 
 
 --
@@ -1319,6 +1927,44 @@ BEGIN
   RETURN NULL;
 END
 $$;
+
+
+--
+-- Name: open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean) RETURNS TABLE(consumer text, cut jsonb)
+    LANGUAGE sql
+    AS $_$
+WITH eligible AS MATERIALIZED (
+  SELECT c.bootstrap,c.deadline,r.consumer,t.physical_target,t.incarnation,b.book_request_capture
+  FROM search.public_filter_pit_claim c
+  JOIN semantic.public_filter_bootstrap b USING(partition_no,bootstrap)
+  JOIN core.partition p USING(partition_no)
+  JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(c.partition_no,c.registration)
+  JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
+  WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,$2)
+    AND b.state='begun' AND b.queried IS NULL AND b.coverage_publication IS NOT NULL
+    AND b.snapshot_kind='pit' AND b.consumer=$3 AND p.epoch=b.owner_epoch AND p.write_state='active'
+    AND c.state='new' AND c.deadline>$4
+    AND (($7::text IS NOT NULL AND c.consumer_work IS NULL) OR ($7::text IS NULL AND c.consumer_work IS NOT NULL))
+    AND r.state='active' AND r.consumer=$5 AND t.incarnation=$6
+    AND (b.book_request_capture IS NULL OR semantic.discovery_book_request_parent_current(
+      r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication))
+  FOR UPDATE OF c
+), qualified AS MATERIALIZED (
+  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer,book_request_capture)
+      ELSE search.discovery_book_rank_copy_cut(physical_target,incarnation) END AS cut FROM eligible
+  WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
+), opened AS (
+  UPDATE search.public_filter_pit_claim c SET state='opening',consumer_work=coalesce($7::text,c.consumer_work)
+  FROM qualified q
+  WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,q.bootstrap) AND c.state='new' AND q.cut IS NOT NULL
+  RETURNING q.consumer,q.cut
+)
+SELECT consumer,cut FROM opened
+UNION ALL SELECT NULL,NULL FROM qualified WHERE cut IS NULL
+$_$;
 
 
 --
@@ -1912,10 +2558,6 @@ CREATE FUNCTION search.public_filter_legacy_baseline_interval(owner_partition in
 $$;
 
 
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
 --
 -- Name: public_filter_coverage_baseline; Type: TABLE; Schema: search; Owner: -
 --
@@ -2002,6 +2644,28 @@ BEGIN
   GET DIAGNOSTICS inserted=ROW_COUNT;
   RETURN inserted;
 END $$;
+
+
+--
+-- Name: record_discovery_book_rank(text, integer, jsonb, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.record_discovery_book_rank(target text, home integer, previous_filter jsonb, planned_filter jsonb) RETURNS bigint
+    LANGUAGE sql
+    AS $_$
+  INSERT INTO search.public_filter_repair_authority AS a
+    (physical_target,lane,revision,book_rank_tip,book_rank_history)
+  VALUES ($1,$2%4,1,1,ARRAY[ROW(0,1,
+    search.book_rank_keyword_bounds($3),search.book_rank_word_bounds($3),
+    search.book_rank_keyword_bounds($4),search.book_rank_word_bounds($4))::search.book_rank_transition])
+  ON CONFLICT (physical_target,lane) DO UPDATE SET
+    revision=a.revision+1,book_rank_tip=a.revision+1,
+    book_rank_history=ARRAY[ROW(a.book_rank_tip,a.revision+1,
+      (excluded.book_rank_history[1]).previous_keywords,(excluded.book_rank_history[1]).previous_words,
+      (excluded.book_rank_history[1]).planned_keywords,(excluded.book_rank_history[1]).planned_words
+    )::search.book_rank_transition]||a.book_rank_history[1:3]
+  RETURNING book_rank_tip
+$_$;
 
 
 --
@@ -2206,6 +2870,43 @@ $$;
 
 
 --
+-- Name: reopen_discovery_rank_population(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.reopen_discovery_rank_population() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- A pending qualification must follow a new all-owner finalization after repair.
+  UPDATE search.discovery_rank_birth SET population_finalized=false
+  WHERE (partition_no,prefix,generation,index_uuid,allocation)=
+    (OLD.partition_no,OLD.prefix,OLD.generation,OLD.index_uuid,OLD.incarnation)
+    AND population_finalized AND ready_witness IS NULL;
+  RETURN NULL;
+END $$;
+
+
+--
+-- Name: require_book_rank_drain_for_search_ack(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.require_book_rank_drain_for_search_ack() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE cutoff bigint;
+BEGIN
+  IF NEW.participant <> 'search' THEN RETURN NEW; END IF;
+  SELECT erasure_revision INTO cutoff FROM search.book_rank_admission WHERE singleton FOR SHARE;
+  IF NOT FOUND OR cutoff=0 OR EXISTS (
+    SELECT FROM search.book_rank_grant WHERE erasure_revision<cutoff AND state<>'retired'
+  ) THEN
+    RAISE EXCEPTION 'Book rank readers are pending' USING ERRCODE='RX001';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: require_generation_population_batch(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2297,6 +2998,35 @@ BEGIN
         AND NEW.coverage_sealed=(p.end_home=4096)
         AND search.verified_subject_page_v1(s.birth,p.first_home,p.end_home) IS NOT NULL) THEN
     RAISE EXCEPTION 'Source requires the committed original Subject receiver page' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: reserve_book_rank_epoch(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.reserve_book_rank_epoch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE admission search.book_rank_admission%ROWTYPE;
+DECLARE rearm jsonb;
+BEGIN
+  SELECT * INTO admission FROM search.book_rank_admission WHERE singleton FOR UPDATE NOWAIT;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Book rank admission is closed' USING ERRCODE='RX002';
+  END IF;
+  IF admission.erasure_revision<>0 THEN
+    rearm:=search.discovery_rank_rearm(NEW.physical_target,NEW.index_uuid,NEW.allocation,NEW.publication->>'scorerHistory');
+    IF rearm IS NULL OR rearm IS DISTINCT FROM NEW.publication->'rearm' THEN
+      RAISE EXCEPTION 'Book rank admission needs a repaired scorer' USING ERRCODE='RX002';
+    END IF;
+  END IF;
+  IF NEW.state <> 'reserved' THEN
+    RAISE EXCEPTION 'Book rank grant must start reserved' USING ERRCODE='23514';
+  END IF;
+  UPDATE search.book_rank_admission SET epoch=epoch+1 WHERE singleton
+    RETURNING epoch,erasure_revision INTO NEW.epoch,NEW.erasure_revision;
   RETURN NEW;
 END $$;
 
@@ -2397,6 +3127,165 @@ END $$;
 
 
 --
+-- Name: retain_serving_filter_pits(text, text, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.retain_serving_filter_pits(text, text, jsonb) RETURNS TABLE(id text, reference_token uuid, rank_scoped boolean, rank_history_used boolean)
+    LANGUAGE plpgsql
+    SET join_collapse_limit TO '1'
+    SET from_collapse_limit TO '1'
+    AS $_$
+#variable_conflict use_column
+BEGIN
+  IF current_setting('transaction_isolation') NOT IN ('read committed','read uncommitted') THEN
+    RAISE EXCEPTION USING ERRCODE='PFT01', MESSAGE='PIT retention requires a fresh publication snapshot';
+  END IF;
+
+  -- The write must take its own snapshot after publication releases this lock.
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended($1,741));
+  RETURN QUERY
+  WITH input(physical,incarnation,claims,now_ms) AS (
+    VALUES ($1,$2,$3,floor(extract(epoch FROM clock_timestamp())*1000)::bigint)
+  ),
+  target AS MATERIALIZED (
+    SELECT t.partition_no,t.physical_target FROM input,search.lock_retained_copy_target(0,input.physical) t
+    WHERE t.incarnation=input.incarnation AND NOT EXISTS (
+      SELECT 1 FROM search.identity_writer_gate g
+      WHERE g.partition_no=0 AND g.physical_target=input.physical AND g.publication_fence IS NOT NULL
+    )
+  ), registered AS MATERIALIZED (
+    SELECT t.partition_no,i.*,b.book_request_capture AS retained_capture,r.definition AS registered_definition
+    FROM input CROSS JOIN target t
+    JOIN search.public_filter_registration r USING(partition_no,physical_target)
+    JOIN jsonb_to_recordset(input.claims) AS i(registration text,bootstrap uuid,observation text,
+      consumer text,queried text,covered text,expires bigint,hash text,pit text,previous_work text,retained_work text,
+      book_rank_copy_cut jsonb,require_book_rank boolean,allow_rank_history boolean,
+      reference_token uuid,reference_deadline bigint,request_capture text,adoption jsonb)
+      ON i.registration=r.id AND i.consumer=r.consumer
+    JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(t.partition_no,i.bootstrap)
+    WHERE r.state='active' AND b.book_request_capture IS NOT DISTINCT FROM i.request_capture
+      AND (b.book_request_capture IS NULL OR (i.require_book_rank AND i.observation='0:'||b.bootstrap::text
+        AND semantic.discovery_book_request_parent_current(
+          input.physical,input.incarnation,r.id,b.read_definition,b.coverage_publication)))
+    ORDER BY r.id,i.bootstrap FOR SHARE OF r
+  ), current_book_rank AS MATERIALIZED (
+    SELECT search.discovery_book_rank_copy_cut(input.physical,input.incarnation) AS cut
+    FROM input WHERE EXISTS (
+      SELECT FROM registered WHERE book_rank_copy_cut IS NOT NULL
+        AND (book_rank_copy_cut->'scope'='true'::jsonb) IS NOT TRUE
+    )
+  ), ranked AS MATERIALIZED (
+    SELECT r.*,CASE
+      WHEN r.book_rank_copy_cut->'scope'='true'::jsonb
+        THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture)
+      WHEN r.book_rank_copy_cut IS NOT NULL THEN (SELECT cut FROM current_book_rank)
+    END AS current_rank
+    FROM registered r CROSS JOIN input
+  ), changed AS MATERIALIZED (
+    SELECT r.*,CASE WHEN r.allow_rank_history AND r.book_rank_copy_cut IS NOT NULL
+        AND r.book_rank_copy_cut IS DISTINCT FROM r.current_rank
+      THEN CASE WHEN r.book_rank_copy_cut->'scope'='true'::jsonb THEN r.current_rank
+        ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture) END
+    END AS terminal_rank
+    FROM ranked r CROSS JOIN input
+  ), qualified AS MATERIALIZED (
+    SELECT r.*,CASE WHEN r.book_rank_copy_cut=r.current_rank THEN r.current_rank
+      WHEN r.terminal_rank IS NOT NULL AND search.discovery_book_pit_open_excludes(
+        input.physical,r.consumer,r.book_rank_copy_cut,r.terminal_rank,r.retained_capture
+      ) THEN r.terminal_rank
+    END AS retained_rank
+    FROM changed r CROSS JOIN input
+  ), book_handoff_locked AS MATERIALIZED (
+    SELECT i.partition_no,i.bootstrap,a.work,least(c.deadline,i.expires,i.reference_deadline) AS expires
+    FROM qualified i CROSS JOIN input
+    CROSS JOIN LATERAL jsonb_to_record(i.adoption) AS a(work text,source_consumer text,read_definition uuid,
+      publication uuid,generation bigint,release_digest text,capture text,dependency_keys jsonb,
+      route_digest text,source_id uuid,configuration uuid,registered_definition text)
+    -- Lock the opening claim before the Source row, as in the separate retention and handoff.
+    JOIN LATERAL (
+      SELECT c.partition_no,c.bootstrap,c.deadline FROM search.public_filter_pit_claim c
+      WHERE (c.partition_no,c.registration,c.bootstrap)=(i.partition_no,i.registration,i.bootstrap)
+        AND c.state='opening' AND c.deadline=i.reference_deadline
+        AND c.consumer_work=i.previous_work
+      FOR UPDATE
+    ) c ON true
+    JOIN LATERAL (
+      SELECT b.partition_no,b.read_definition,b.owner_epoch
+      FROM semantic.public_filter_bootstrap b
+      WHERE (b.partition_no,b.bootstrap)=(c.partition_no,c.bootstrap)
+        AND b.state='begun' AND b.queried IS NULL AND b.snapshot_kind='pit' AND b.publication_job IS NULL
+        AND b.book_withdrawals IS NULL AND b.book_request_capture=i.request_capture
+        AND (b.consumer,b.read_definition,b.coverage_publication,b.coverage_generation)
+          =(a.source_consumer,a.read_definition,a.publication,a.generation)
+      FOR UPDATE
+    ) b ON true
+    JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(b.partition_no,b.read_definition)
+    JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(d.partition_no,d.source_id,d.configuration)
+    JOIN core.partition p ON (p.partition_no,p.epoch,p.write_state)=(s.partition_no,s.owner_epoch,'active')
+    WHERE i.adoption IS NOT NULL AND jsonb_array_length(input.claims)=1
+      AND i.require_book_rank AND i.retained_rank IS NOT NULL AND i.reference_token IS NOT NULL
+      AND i.expires IS NOT NULL AND i.observation='0:'||i.bootstrap::text AND a.work IS NOT NULL
+      AND p.epoch=b.owner_epoch AND d.discovery_book_domain IS NOT NULL
+      AND (d.release_digest,d.capture,d.dependency_keys)=(a.release_digest,a.capture,a.dependency_keys)
+      AND (s.route_digest,s.source_id,s.configuration)=(a.route_digest,a.source_id,a.configuration)
+      AND i.registered_definition=a.registered_definition
+      AND (EXISTS (SELECT FROM semantic.definition_release WHERE route=0 AND digest=a.release_digest)
+        OR EXISTS (SELECT FROM semantic.release_composite WHERE digest=a.release_digest))
+  ), book_handoff AS MATERIALIZED (
+    SELECT * FROM book_handoff_locked
+    WHERE expires>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
+  ), claimed AS (
+    UPDATE search.public_filter_pit_claim c
+    SET state=CASE WHEN i.adoption IS NULL THEN 'retained' ELSE 'handed' END,
+      consumer_work=CASE WHEN i.adoption IS NULL THEN coalesce(i.retained_work,c.consumer_work) END
+    FROM input,qualified i LEFT JOIN book_handoff a USING(partition_no,bootstrap),semantic.public_filter_bootstrap b
+    WHERE (c.partition_no,c.registration,c.bootstrap)=(i.partition_no,i.registration,i.bootstrap)
+      AND c.state='opening' AND c.consumer_work IS NOT NULL AND c.deadline>input.now_ms
+      AND CASE WHEN i.adoption IS NOT NULL THEN a.bootstrap IS NOT NULL AND i.previous_work=c.consumer_work
+        ELSE (i.previous_work IS NULL AND i.retained_work IS NULL)
+          OR (i.previous_work=c.consumer_work AND i.retained_work IS NOT NULL) END
+      AND (b.partition_no,b.bootstrap)=(c.partition_no,c.bootstrap) AND b.state='begun'
+      AND b.snapshot_kind='pit' AND b.queried IS NULL AND b.coverage_publication IS NOT NULL
+      AND b.publication_job IS NULL
+      AND (i.reference_token IS NULL OR (i.require_book_rank AND i.expires>input.now_ms AND i.reference_deadline>input.now_ms))
+      AND (i.require_book_rank IS NOT TRUE OR i.retained_rank IS NOT NULL)
+    RETURNING c.partition_no,c.bootstrap
+  ), adopted AS (
+    UPDATE semantic.public_filter_bootstrap b SET state='adopted',queried=i.observation
+    FROM claimed c JOIN qualified i USING(partition_no,bootstrap) JOIN book_handoff a USING(partition_no,bootstrap)
+    WHERE (b.partition_no,b.bootstrap)=(c.partition_no,c.bootstrap)
+    RETURNING b.partition_no,b.bootstrap,a.work
+  ), retained AS (
+    INSERT INTO search.public_filter_observation(
+      partition_no,observation,registration,queried,covered,expires_at,state,book_rank_copy_cut,consumer_work,consumer_bootstrap)
+    SELECT i.partition_no,i.observation,i.registration,i.queried,i.covered,i.expires,'open',
+      i.retained_rank,a.work,CASE WHEN a.bootstrap IS NOT NULL THEN i.observation END
+      FROM claimed c JOIN qualified i USING(partition_no,bootstrap) LEFT JOIN adopted a USING(partition_no,bootstrap)
+    WHERE i.adoption IS NULL OR a.bootstrap IS NOT NULL
+    RETURNING partition_no,observation,book_rank_copy_cut
+  ), owned AS (
+    INSERT INTO search.public_filter_pit(partition_no,observation,id,locator,state)
+    SELECT o.partition_no,o.observation,i.hash,i.pit,'owned'
+      FROM retained o JOIN registered i USING(partition_no,observation)
+    RETURNING partition_no,observation
+  ), referenced AS (
+    INSERT INTO search.public_filter_reference(partition_no,observation,token,expires_at)
+    SELECT o.partition_no,o.observation,i.reference_token,least(i.reference_deadline,input.now_ms+300000)
+      FROM owned o JOIN retained r USING(partition_no,observation)
+      JOIN registered i USING(partition_no,observation) CROSS JOIN input
+    WHERE i.reference_token IS NOT NULL AND r.book_rank_copy_cut IS NOT NULL
+    RETURNING partition_no,observation,token
+  )
+  SELECT o.observation AS id,f.token AS reference_token,
+    r.book_rank_copy_cut->'scope'='true'::jsonb AS rank_scoped,
+    (q.terminal_rank IS NOT NULL AND q.current_rank IS DISTINCT FROM q.book_rank_copy_cut) AS rank_history_used
+  FROM owned o JOIN retained r USING(partition_no,observation) JOIN qualified q USING(partition_no,observation)
+  LEFT JOIN referenced f USING(partition_no,observation);
+END
+$_$;
+
+
+--
 -- Name: retire_public_filter_ack_manifest(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2428,6 +3317,44 @@ CREATE FUNCTION search.shared_subject_job_v1(wanted uuid) RETURNS boolean
     AS $$
   SELECT EXISTS (SELECT FROM search.generation_publication WHERE (partition_no,job,subscription_protocol)=(0,wanted,1))
 $$;
+
+
+--
+-- Name: stamp_discovery_book_rank_copy(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.stamp_discovery_book_rank_copy() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' THEN
+    IF (OLD.route,OLD.source_id,OLD.prefix,OLD.generation,OLD.kind) IS DISTINCT FROM
+       (NEW.route,NEW.source_id,NEW.prefix,NEW.generation,NEW.kind) THEN
+      RAISE EXCEPTION 'Discovery Book copy identity is immutable';
+    END IF;
+    NEW.book_rank_revision := OLD.book_rank_revision;
+  ELSE
+    NEW.book_rank_revision := NULL;
+  END IF;
+  IF NEW.settled THEN
+    IF TG_OP='UPDATE' AND NOT OLD.settled AND OLD.position=NEW.position AND OLD.deleted=NEW.deleted
+      AND OLD.book_rank_filter=NEW.book_rank_filter
+      AND search.book_rank_filter_excludes(OLD.book_rank_previous_filter)
+      AND search.book_rank_filter_excludes(NEW.book_rank_filter) THEN
+      PERFORM search.advance_public_filter_repair_authority(
+        NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
+    ELSIF TG_OP='UPDATE' AND NOT OLD.settled AND OLD.position=NEW.position AND OLD.deleted=NEW.deleted
+      AND OLD.book_rank_filter IS NOT DISTINCT FROM NEW.book_rank_filter THEN
+      NEW.book_rank_revision := search.record_discovery_book_rank(
+        NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,OLD.book_rank_previous_filter,NEW.book_rank_filter);
+    ELSE
+      NEW.book_rank_revision := search.advance_discovery_book_rank(
+        NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,false);
+    END IF;
+    NEW.book_rank_previous_filter := NULL;
+  END IF;
+  RETURN NEW;
+END $$;
 
 
 --
@@ -2609,6 +3536,51 @@ END $$;
 
 
 --
+-- Name: write_book_rank_window(text, text, text, text, text, text, text, text, bigint, uuid, uuid, text, text, text, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.write_book_rank_window(registration_id text, physical_name text, allocation_uuid text, consumer_wire text, build_key text, queried_wire text, covered_wire text, empty_rows_wire text, window_expires bigint, grant_key uuid, rank_attempt uuid, request_hash text, parent_hash text, raw_hash text, raw_entries jsonb) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  observation_key text := '0:'||build_key;
+  expected integer := jsonb_array_length(raw_entries);
+  inserted integer;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM search.public_filter_registration r
+    JOIN search.public_filter_target t USING (partition_no,physical_target)
+    WHERE (r.partition_no,r.id,r.physical_target,r.consumer,t.incarnation)=
+      (0,registration_id,physical_name,consumer_wire,allocation_uuid)
+      AND r.state='active'
+  ) THEN RETURN false; END IF;
+
+  -- Keep the native writes ordered so each trigger can observe the preceding owner row.
+  INSERT INTO search.public_filter_prepared
+    (partition_no,registration,build,generation,rows,segment_state,raw_count,output_count,raw_exhausted)
+  VALUES(0,registration_id,build_key,1,empty_rows_wire,'complete',expected,expected,true);
+
+  INSERT INTO search.public_filter_observation
+    (partition_no,observation,registration,queried,covered,expires_at,state,prepared_build,prepared_generation)
+  VALUES(0,observation_key,registration_id,queried_wire,covered_wire,window_expires,'open',build_key,1);
+
+  INSERT INTO search.book_rank_window
+    (partition_no,observation,grant_id,attempt,request_digest,parent_digest,raw_digest,raw_count)
+  VALUES(0,observation_key,grant_key,rank_attempt,request_hash,parent_hash,raw_hash,expected);
+
+  INSERT INTO search.public_filter_preparation_segment
+    (partition_no,registration,build,generation,raw_ordinal,output_ordinal,payload)
+  SELECT 0,registration_id,build_key,1,entry.raw_ordinal,entry.output_ordinal,entry.payload
+  FROM jsonb_to_recordset(raw_entries) entry(raw_ordinal integer,output_ordinal integer,payload jsonb);
+  GET DIAGNOSTICS inserted = ROW_COUNT;
+  IF inserted <> expected THEN
+    RAISE EXCEPTION 'Incomplete retained Book rank window' USING ERRCODE='23514';
+  END IF;
+  RETURN true;
+END $$;
+
+
+--
 -- Name: write_freshness_slot(text, integer, bigint); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2671,6 +3643,42 @@ CREATE TABLE search.public_filter_coverage_home (
 
 
 --
+-- Name: book_rank_admission; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.book_rank_admission (
+    singleton boolean DEFAULT true NOT NULL,
+    epoch bigint DEFAULT 0 NOT NULL,
+    erasure_revision bigint NOT NULL,
+    birth_tracking boolean DEFAULT false NOT NULL,
+    CONSTRAINT book_rank_admission_epoch_check CHECK (((epoch >= 0) AND (epoch <= '9007199254740991'::bigint))),
+    CONSTRAINT book_rank_admission_erasure_revision_check CHECK ((erasure_revision >= 0)),
+    CONSTRAINT book_rank_admission_singleton_check CHECK (singleton)
+);
+
+
+--
+-- Name: book_rank_window; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.book_rank_window (
+    partition_no integer NOT NULL,
+    observation text NOT NULL COLLATE pg_catalog."C",
+    grant_id uuid NOT NULL,
+    attempt uuid NOT NULL,
+    request_digest text NOT NULL,
+    parent_digest text NOT NULL,
+    raw_digest text NOT NULL,
+    raw_count integer NOT NULL,
+    CONSTRAINT book_rank_window_parent_digest_check CHECK ((parent_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT book_rank_window_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT book_rank_window_raw_count_check CHECK (((raw_count >= 2) AND (raw_count <= 32))),
+    CONSTRAINT book_rank_window_raw_digest_check CHECK ((raw_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT book_rank_window_request_digest_check CHECK ((request_digest ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
 -- Name: discovery_book_view; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -2686,8 +3694,20 @@ CREATE TABLE search.discovery_book_view (
     definition uuid NOT NULL,
     bootstrap uuid NOT NULL,
     receiver_receipt text NOT NULL,
+    withdrawal_generation bigint,
+    settled_withdrawal jsonb,
+    privacy_baseline_root text,
+    privacy_baseline_clock uuid,
+    privacy_baseline_continuity bigint,
+    privacy_baseline_epochs integer[],
+    privacy_baseline_positions bigint[],
+    privacy_head_lineage text,
+    privacy_head_ranges bytea,
+    CONSTRAINT discovery_book_view_live_privacy_check CHECK ((((privacy_head_lineage IS NULL) AND (privacy_head_ranges IS NULL)) OR ((privacy_baseline_root IS NOT NULL) AND (privacy_head_lineage IS NOT NULL) AND (privacy_head_ranges IS NOT NULL) AND (octet_length(privacy_head_ranges) = 2048)))),
     CONSTRAINT discovery_book_view_partition_no_check CHECK ((partition_no = 0)),
-    CONSTRAINT discovery_book_view_release_head_check CHECK ((release_head > 0))
+    CONSTRAINT discovery_book_view_privacy_baseline_check CHECK (((num_nonnulls(privacy_baseline_root, privacy_baseline_clock, privacy_baseline_continuity, privacy_baseline_epochs, privacy_baseline_positions) = 0) OR ((num_nonnulls(privacy_baseline_root, privacy_baseline_clock, privacy_baseline_continuity, privacy_baseline_epochs, privacy_baseline_positions) = 5) AND (NOT (array_dims(privacy_baseline_epochs) IS DISTINCT FROM '[1:4096]'::text)) AND (NOT (array_dims(privacy_baseline_positions) IS DISTINCT FROM '[1:4096]'::text)) AND (array_position(privacy_baseline_epochs, NULL::integer) IS NULL) AND (array_position(privacy_baseline_positions, NULL::bigint) IS NULL)))),
+    CONSTRAINT discovery_book_view_release_head_check CHECK ((release_head > 0)),
+    CONSTRAINT discovery_book_view_settled_withdrawal_check CHECK ((((withdrawal_generation IS NULL) AND (settled_withdrawal IS NULL)) OR ((withdrawal_generation IS NOT NULL) AND (withdrawal_generation > 0) AND (jsonb_typeof(settled_withdrawal) = 'object'::text) AND (settled_withdrawal IS NOT NULL))))
 );
 
 
@@ -2705,7 +3725,22 @@ CREATE TABLE search.discovery_copy (
     revision bigint DEFAULT 0 NOT NULL,
     deleted boolean DEFAULT false NOT NULL,
     settled boolean DEFAULT false NOT NULL,
+    book_withdrawal_epoch integer,
+    book_withdrawal_position bigint,
+    book_withdrawal_revision bigint,
+    book_withdrawal_command bigint,
     book_write_attempt uuid,
+    book_rank_revision bigint,
+    book_rank_filter jsonb,
+    book_rank_previous_filter jsonb,
+    book_write_sequence bigint,
+    book_write_primary_term bigint,
+    book_write_index_uuid text,
+    book_write_allocation uuid,
+    CONSTRAINT discovery_copy_book_rank_filter_check CHECK ((((book_rank_filter IS NULL) OR ((kind = 'schema:Book'::text) AND (jsonb_typeof(book_rank_filter) = 'object'::text) AND (octet_length((book_rank_filter)::text) <= 6000))) AND ((book_rank_previous_filter IS NULL) OR ((kind = 'schema:Book'::text) AND (NOT settled) AND (jsonb_typeof(book_rank_previous_filter) = 'object'::text) AND (octet_length((book_rank_previous_filter)::text) <= 6000))))),
+    CONSTRAINT discovery_copy_book_rank_revision_check CHECK (((book_rank_revision IS NULL) OR ((kind = 'schema:Book'::text) AND (book_rank_revision > 0)))),
+    CONSTRAINT discovery_copy_book_withdrawal_check CHECK (((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 0) OR ((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 4) AND (kind = 'schema:Book'::text) AND deleted AND settled AND (book_withdrawal_epoch > 0) AND (book_withdrawal_position > 0) AND (book_withdrawal_revision > 0) AND (book_withdrawal_command > 0) AND (book_withdrawal_command <= "position")))),
+    CONSTRAINT discovery_copy_book_write_receipt_check CHECK (((num_nonnulls(book_write_sequence, book_write_primary_term, book_write_index_uuid, book_write_allocation) = 0) OR ((num_nonnulls(book_write_sequence, book_write_primary_term, book_write_index_uuid, book_write_allocation) = 4) AND (kind = 'schema:Book'::text) AND settled AND (NOT deleted) AND (book_write_attempt IS NOT NULL) AND (book_write_sequence >= 0) AND (book_write_primary_term > 0) AND (book_write_index_uuid <> ''::text)))),
     CONSTRAINT discovery_copy_check CHECK ((route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
     CONSTRAINT discovery_copy_position_check CHECK (("position" >= 0)),
     CONSTRAINT discovery_copy_revision_check CHECK ((revision >= 0)),
@@ -2785,6 +3820,31 @@ CREATE TABLE search.discovery_privacy_revision (
     revision bigint NOT NULL,
     CONSTRAINT discovery_privacy_revision_home_check CHECK (((home >= 0) AND (home <= 4095))),
     CONSTRAINT discovery_privacy_revision_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: discovery_rank_birth; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.discovery_rank_birth (
+    partition_no integer DEFAULT 0 NOT NULL,
+    prefix text NOT NULL COLLATE pg_catalog."C",
+    generation bigint NOT NULL,
+    allocation uuid NOT NULL,
+    attempt uuid NOT NULL,
+    erasure_revision bigint NOT NULL,
+    lineage text NOT NULL,
+    index_uuid text COLLATE pg_catalog."C",
+    primary_witness jsonb,
+    ready_witness jsonb,
+    population_finalized boolean DEFAULT false NOT NULL,
+    CONSTRAINT discovery_rank_birth_check CHECK (((index_uuid IS NULL) = (primary_witness IS NULL))),
+    CONSTRAINT discovery_rank_birth_check1 CHECK (((ready_witness IS NULL) OR ((primary_witness IS NOT NULL) AND (jsonb_typeof(ready_witness) = 'object'::text) AND (octet_length((ready_witness)::text) <= 1024) AND ((jsonb_typeof((ready_witness -> 'history'::text)) = 'string'::text) IS TRUE) AND (NOT ((ready_witness ->> 'history'::text) IS DISTINCT FROM (primary_witness ->> 'history'::text)))))),
+    CONSTRAINT discovery_rank_birth_check2 CHECK ((((NOT population_finalized) OR (primary_witness IS NOT NULL)) AND ((ready_witness IS NULL) OR population_finalized))),
+    CONSTRAINT discovery_rank_birth_erasure_revision_check CHECK ((erasure_revision > 0)),
+    CONSTRAINT discovery_rank_birth_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT discovery_rank_birth_primary_witness_check CHECK (((jsonb_typeof(primary_witness) = 'object'::text) AND (octet_length((primary_witness)::text) <= 1024)))
 );
 
 
@@ -3525,6 +4585,7 @@ CREATE TABLE search.public_filter_coverage_preparation (
     ack_protocol smallint DEFAULT 0 NOT NULL,
     ack_retired boolean DEFAULT false NOT NULL,
     subscription_protocol smallint DEFAULT 0 CONSTRAINT public_filter_coverage_preparati_subscription_protocol_not_null NOT NULL,
+    legacy_population_clock boolean DEFAULT true CONSTRAINT public_filter_coverage_prepara_legacy_population_clock_not_null NOT NULL,
     CONSTRAINT public_filter_coverage_preparation_ack_protocol_check CHECK ((ack_protocol = ANY (ARRAY[0, 1]))),
     CONSTRAINT public_filter_coverage_preparation_after_home_check CHECK (((after_home >= 0) AND (after_home <= 4096))),
     CONSTRAINT public_filter_coverage_preparation_check CHECK (((NOT ack_retired) OR (ack_protocol = 1))),
@@ -3586,6 +4647,7 @@ CREATE TABLE search.public_filter_observation (
     consumer_bootstrap text,
     prepared_build text COLLATE pg_catalog."C",
     prepared_generation numeric,
+    book_rank_copy_cut jsonb,
     CONSTRAINT public_filter_observation_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_observation_covered_check CHECK ((octet_length(covered) <= 4096)),
     CONSTRAINT public_filter_observation_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
@@ -3903,6 +4965,12 @@ CREATE TABLE search.public_filter_repair_authority (
     lane integer NOT NULL,
     revision bigint DEFAULT 0 NOT NULL,
     subject_pages bytea,
+    book_rank_floor bigint DEFAULT 0 NOT NULL,
+    book_rank_tip bigint DEFAULT 0 NOT NULL,
+    book_rank_history search.book_rank_transition[] DEFAULT '{}'::search.book_rank_transition[] NOT NULL,
+    CONSTRAINT public_filter_repair_authority_book_rank_floor_check CHECK (((book_rank_floor >= 0) AND (book_rank_floor <= revision))),
+    CONSTRAINT public_filter_repair_authority_book_rank_history_check CHECK ((cardinality(book_rank_history) <= 4)),
+    CONSTRAINT public_filter_repair_authority_book_rank_tip_check CHECK (((book_rank_tip >= book_rank_floor) AND (book_rank_tip <= revision))),
     CONSTRAINT public_filter_repair_authority_lane_check CHECK (((lane >= 0) AND (lane <= 3))),
     CONSTRAINT public_filter_repair_authority_revision_check CHECK ((revision >= 0)),
     CONSTRAINT subject_ack_page_clock CHECK (((subject_pages IS NULL) OR ((physical_target = '@source'::text) AND (octet_length(subject_pages) = 512))))
@@ -4488,6 +5556,46 @@ ALTER TABLE ONLY search.type_collection_rank_publication ALTER COLUMN revision S
 
 
 --
+-- Name: book_rank_admission book_rank_admission_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_admission
+    ADD CONSTRAINT book_rank_admission_pkey PRIMARY KEY (singleton);
+
+
+--
+-- Name: book_rank_grant book_rank_grant_epoch_key; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_grant
+    ADD CONSTRAINT book_rank_grant_epoch_key UNIQUE (epoch);
+
+
+--
+-- Name: book_rank_grant book_rank_grant_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_grant
+    ADD CONSTRAINT book_rank_grant_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: book_rank_window book_rank_window_grant_id_attempt_key; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_window
+    ADD CONSTRAINT book_rank_window_grant_id_attempt_key UNIQUE (grant_id, attempt);
+
+
+--
+-- Name: book_rank_window book_rank_window_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_window
+    ADD CONSTRAINT book_rank_window_pkey PRIMARY KEY (partition_no, observation);
+
+
+--
 -- Name: discovery_book_view discovery_book_view_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -4533,6 +5641,22 @@ ALTER TABLE ONLY search.discovery_population
 
 ALTER TABLE ONLY search.discovery_privacy_revision
     ADD CONSTRAINT discovery_privacy_revision_pkey PRIMARY KEY (home);
+
+
+--
+-- Name: discovery_rank_birth discovery_rank_birth_attempt_key; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_rank_birth
+    ADD CONSTRAINT discovery_rank_birth_attempt_key UNIQUE (attempt);
+
+
+--
+-- Name: discovery_rank_birth discovery_rank_birth_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_rank_birth
+    ADD CONSTRAINT discovery_rank_birth_pkey PRIMARY KEY (prefix, generation);
 
 
 --
@@ -5224,6 +6348,55 @@ ALTER TABLE ONLY search.type_collection_rank_settlement
 
 
 --
+-- Name: book_rank_grant_open_boot; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE UNIQUE INDEX book_rank_grant_open_boot ON search.book_rank_grant USING btree (boot) WHERE (state <> 'retired'::text);
+
+
+--
+-- Name: book_rank_grant_open_cut; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX book_rank_grant_open_cut ON search.book_rank_grant USING btree (erasure_revision, epoch) WHERE (state <> 'retired'::text);
+
+
+--
+-- Name: book_rank_grant_open_target; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE UNIQUE INDEX book_rank_grant_open_target ON search.book_rank_grant USING btree (physical_target) WHERE (state <> 'retired'::text);
+
+
+--
+-- Name: discovery_book_rank_settled_delta; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX discovery_book_rank_settled_delta ON search.discovery_copy USING gist (prefix, generation, (((route / 16) % 4)), book_rank_revision, search.book_rank_keyword_bounds(book_rank_filter), search.book_rank_word_bounds(book_rank_filter)) WHERE ((kind = 'schema:Book'::text) AND settled AND (NOT deleted) AND (book_rank_revision IS NOT NULL));
+
+
+--
+-- Name: discovery_book_rank_unproved_intent; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX discovery_book_rank_unproved_intent ON search.discovery_copy USING gist (prefix, generation, range_merge(search.book_rank_keyword_bounds(book_rank_previous_filter), search.book_rank_keyword_bounds(book_rank_filter)), range_merge(search.book_rank_word_bounds(book_rank_previous_filter), search.book_rank_word_bounds(book_rank_filter))) WHERE ((kind = 'schema:Book'::text) AND (NOT settled) AND (NOT (search.book_rank_filter_excludes(book_rank_previous_filter) AND search.book_rank_filter_excludes(book_rank_filter))));
+
+
+--
+-- Name: discovery_copy_book_rank_revision; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX discovery_copy_book_rank_revision ON search.discovery_copy USING btree (prefix, generation, (((route / 16) % 4)), book_rank_revision) WHERE ((kind = 'schema:Book'::text) AND (book_rank_revision IS NOT NULL));
+
+
+--
+-- Name: discovery_copy_book_withdrawal; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE UNIQUE INDEX discovery_copy_book_withdrawal ON search.discovery_copy USING btree (prefix, generation, ((route / 16)), book_withdrawal_epoch, book_withdrawal_position) WHERE (book_withdrawal_position IS NOT NULL);
+
+
+--
 -- Name: discovery_copy_generation; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -5234,7 +6407,7 @@ CREATE INDEX discovery_copy_generation ON search.discovery_copy USING btree (pre
 -- Name: discovery_copy_unsettled; Type: INDEX; Schema: search; Owner: -
 --
 
-CREATE INDEX discovery_copy_unsettled ON search.discovery_copy USING btree (prefix, generation) WHERE (NOT settled);
+CREATE INDEX discovery_copy_unsettled ON search.discovery_copy USING btree (prefix, generation, kind) WHERE (NOT settled);
 
 
 --
@@ -5742,10 +6915,83 @@ CREATE INDEX type_collection_rank_page ON search.type_collection_rank_key USING 
 
 
 --
+-- Name: book_rank_admission book_rank_admission_advance; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_admission_advance BEFORE DELETE OR UPDATE ON search.book_rank_admission FOR EACH ROW EXECUTE FUNCTION search.guard_book_rank_admission();
+
+ALTER TABLE search.book_rank_admission ENABLE ALWAYS TRIGGER book_rank_admission_advance;
+
+
+--
+-- Name: book_rank_admission book_rank_admission_retain; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_admission_retain BEFORE TRUNCATE ON search.book_rank_admission FOR EACH STATEMENT EXECUTE FUNCTION search.guard_book_rank_admission();
+
+ALTER TABLE search.book_rank_admission ENABLE ALWAYS TRIGGER book_rank_admission_retain;
+
+
+--
+-- Name: book_rank_grant book_rank_grant_reserve; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_grant_reserve BEFORE INSERT ON search.book_rank_grant FOR EACH ROW EXECUTE FUNCTION search.reserve_book_rank_epoch();
+
+ALTER TABLE search.book_rank_grant ENABLE ALWAYS TRIGGER book_rank_grant_reserve;
+
+
+--
+-- Name: book_rank_grant book_rank_grant_retain; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_grant_retain BEFORE TRUNCATE ON search.book_rank_grant FOR EACH STATEMENT EXECUTE FUNCTION search.guard_book_rank_grant();
+
+ALTER TABLE search.book_rank_grant ENABLE ALWAYS TRIGGER book_rank_grant_retain;
+
+
+--
+-- Name: book_rank_grant book_rank_grant_transition; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_grant_transition BEFORE DELETE OR UPDATE ON search.book_rank_grant FOR EACH ROW EXECUTE FUNCTION search.guard_book_rank_grant();
+
+ALTER TABLE search.book_rank_grant ENABLE ALWAYS TRIGGER book_rank_grant_transition;
+
+
+--
+-- Name: discovery_copy discovery_book_rank_copy_insert; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_rank_copy_insert BEFORE INSERT ON search.discovery_copy FOR EACH ROW WHEN ((new.kind = 'schema:Book'::text)) EXECUTE FUNCTION search.stamp_discovery_book_rank_copy();
+
+
+--
+-- Name: discovery_copy discovery_book_rank_copy_update; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_rank_copy_update BEFORE UPDATE ON search.discovery_copy FOR EACH ROW WHEN (((old.kind = 'schema:Book'::text) OR (new.kind = 'schema:Book'::text))) EXECUTE FUNCTION search.stamp_discovery_book_rank_copy();
+
+
+--
+-- Name: identity_receiving_native_pending discovery_book_rank_unknown_writer; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_rank_unknown_writer AFTER INSERT OR DELETE OR UPDATE ON search.identity_receiving_native_pending FOR EACH ROW EXECUTE FUNCTION search.mark_discovery_book_rank_unknown_writer();
+
+
+--
 -- Name: discovery_copy discovery_book_write_attempt_update; Type: TRIGGER; Schema: search; Owner: -
 --
 
 CREATE TRIGGER discovery_book_write_attempt_update BEFORE UPDATE ON search.discovery_copy FOR EACH ROW WHEN (((new.kind = 'schema:Book'::text) AND (NOT new.settled) AND (new.book_write_attempt = old.book_write_attempt))) EXECUTE FUNCTION search.clear_inherited_discovery_book_write_attempt();
+
+
+--
+-- Name: discovery_copy discovery_book_write_receipt_update; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_write_receipt_update BEFORE UPDATE ON search.discovery_copy FOR EACH ROW WHEN (((old.book_write_sequence IS NOT NULL) AND ((NOT new.settled) OR new.deleted OR (((((((old.route IS DISTINCT FROM new.route) OR (old.source_id IS DISTINCT FROM new.source_id)) OR (old.prefix IS DISTINCT FROM new.prefix)) OR (old.generation IS DISTINCT FROM new.generation)) OR (old.kind IS DISTINCT FROM new.kind)) OR (old."position" IS DISTINCT FROM new."position")) OR (old.book_write_attempt IS DISTINCT FROM new.book_write_attempt))))) EXECUTE FUNCTION search.clear_inherited_discovery_book_write_receipt();
 
 
 --
@@ -5920,6 +7166,13 @@ CREATE TRIGGER public_filter_ack_baseline_loss AFTER DELETE ON search.public_fil
 
 
 --
+-- Name: public_filter_coverage_baseline public_filter_ack_baseline_truncate; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER public_filter_ack_baseline_truncate AFTER TRUNCATE ON search.public_filter_coverage_baseline FOR EACH STATEMENT EXECUTE FUNCTION search.lose_public_filter_ack_baselines();
+
+
+--
 -- Name: public_filter_coverage_preparation public_filter_ack_clock_pin; Type: TRIGGER; Schema: search; Owner: -
 --
 
@@ -6018,6 +7271,13 @@ CREATE TRIGGER public_filter_coverage_preparation_contiguous BEFORE UPDATE ON se
 
 
 --
+-- Name: public_filter_coverage_preparation public_filter_legacy_population_clock_pin; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER public_filter_legacy_population_clock_pin AFTER INSERT ON search.public_filter_coverage_preparation FOR EACH ROW WHEN ((new.legacy_population_clock AND (new.ack_protocol = 0) AND (new.population_protocol = 1))) EXECUTE FUNCTION search.begin_public_filter_ack_clock();
+
+
+--
 -- Name: public_filter_execution public_filter_page_execution_guard; Type: TRIGGER; Schema: search; Owner: -
 --
 
@@ -6056,7 +7316,14 @@ CREATE TRIGGER public_filter_repair_effect_revision AFTER INSERT OR DELETE OR UP
 -- Name: identity_writer_gate public_filter_repair_gate_revision; Type: TRIGGER; Schema: search; Owner: -
 --
 
-CREATE TRIGGER public_filter_repair_gate_revision AFTER INSERT OR DELETE OR UPDATE OF partition_no, physical_target, consumer, incarnation, owner_epoch, write_alias, closed_token, enrollment_generation, fence_generation ON search.identity_writer_gate FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+CREATE TRIGGER public_filter_repair_gate_revision AFTER INSERT OR DELETE ON search.identity_writer_gate FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+
+
+--
+-- Name: identity_writer_gate public_filter_repair_gate_update_revision; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER public_filter_repair_gate_update_revision AFTER UPDATE OF partition_no, physical_target, consumer, incarnation, owner_epoch, write_alias, closed_token, enrollment_generation, fence_generation ON search.identity_writer_gate FOR EACH ROW WHEN (((old.physical_target !~ 'subjects-g[1-9][0-9]*$'::text) OR ((((((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.physical_target IS DISTINCT FROM new.physical_target)) OR (old.consumer IS DISTINCT FROM new.consumer)) OR (old.incarnation IS DISTINCT FROM new.incarnation)) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch)) OR (old.write_alias IS DISTINCT FROM new.write_alias)) OR (old.closed_token IS DISTINCT FROM new.closed_token)) OR (old.fence_generation IS DISTINCT FROM new.fence_generation)))) EXECUTE FUNCTION search.mark_public_filter_repair_writer();
 
 
 --
@@ -6070,7 +7337,23 @@ CREATE TRIGGER public_filter_repair_page_revision AFTER INSERT OR DELETE OR UPDA
 -- Name: identity_writer public_filter_repair_writer_revision; Type: TRIGGER; Schema: search; Owner: -
 --
 
-CREATE TRIGGER public_filter_repair_writer_revision AFTER INSERT OR DELETE OR UPDATE ON search.identity_writer FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+CREATE TRIGGER public_filter_repair_writer_revision AFTER INSERT OR DELETE ON search.identity_writer FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+
+
+--
+-- Name: identity_writer public_filter_repair_writer_update_revision; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER public_filter_repair_writer_update_revision AFTER UPDATE ON search.identity_writer FOR EACH ROW WHEN (((old.writer_token IS NULL) OR (old.physical_target !~ 'subjects-g[1-9][0-9]*$'::text) OR ((((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.physical_target IS DISTINCT FROM new.physical_target)) OR (old.original_id IS DISTINCT FROM new.original_id)) OR (old.incarnation IS DISTINCT FROM new.incarnation)) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch)) OR (old.closed_job IS DISTINCT FROM new.closed_job)) OR ((new.writer_token IS NULL) AND (((old.dispatch_state = 'dispatched'::text) AND (old.relay_intent IS NOT NULL) AND (old.relay_receipt IS NOT NULL) AND (new.dispatch_state = 'settled'::text) AND (new.relay_intent IS NULL) AND (new.relay_receipt IS NULL) AND (ROW(old.repair_locator, old.repair_action, old.repair_receipt, old.repair_account) IS NULL) AND (ROW(new.repair_locator, new.repair_action, new.repair_receipt, new.repair_account) IS NULL) AND (NOT ((old.writer_transaction_id IS DISTINCT FROM new.writer_transaction_id) OR (old.writer_position IS DISTINCT FROM new.writer_position))) AND (new.source_position >= old.writer_position) AND (new.visible_transaction_id = new.settled_transaction_id) AND (new.visible_position = new.settled_position) AND (new.visible_position > new.source_position)) IS NOT TRUE)))) EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+
+
+--
+-- Name: discovery_generation reopen_discovery_rank_population; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER reopen_discovery_rank_population AFTER UPDATE OF state, capability, index_uuid, incarnation ON search.discovery_generation FOR EACH ROW WHEN (((old.state = ANY (ARRAY['ready'::text, 'active'::text, 'retiring'::text])) AND ((new.state <> ALL (ARRAY['ready'::text, 'active'::text, 'retiring'::text])) OR (((new.capability IS DISTINCT FROM old.capability) OR (new.index_uuid IS DISTINCT FROM old.index_uuid)) OR (new.incarnation IS DISTINCT FROM old.incarnation))))) EXECUTE FUNCTION search.reopen_discovery_rank_population();
+
+ALTER TABLE search.discovery_generation ENABLE ALWAYS TRIGGER reopen_discovery_rank_population;
 
 
 --
@@ -6193,11 +7476,35 @@ CREATE TRIGGER subject_receiver_protocol BEFORE UPDATE OF subscription_protocol 
 
 
 --
+-- Name: book_rank_window book_rank_window_grant_id_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_window
+    ADD CONSTRAINT book_rank_window_grant_id_fkey FOREIGN KEY (grant_id) REFERENCES search.book_rank_grant(id);
+
+
+--
+-- Name: book_rank_window book_rank_window_partition_no_observation_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_window
+    ADD CONSTRAINT book_rank_window_partition_no_observation_fkey FOREIGN KEY (partition_no, observation) REFERENCES search.public_filter_observation(partition_no, observation) ON DELETE CASCADE;
+
+
+--
 -- Name: discovery_book_view discovery_book_view_partition_no_prefix_generation_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
 --
 
 ALTER TABLE ONLY search.discovery_book_view
     ADD CONSTRAINT discovery_book_view_partition_no_prefix_generation_fkey FOREIGN KEY (partition_no, prefix, generation) REFERENCES search.discovery_generation(partition_no, prefix, generation) ON DELETE CASCADE;
+
+
+--
+-- Name: discovery_rank_birth discovery_rank_birth_partition_no_prefix_generation_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_rank_birth
+    ADD CONSTRAINT discovery_rank_birth_partition_no_prefix_generation_fkey FOREIGN KEY (partition_no, prefix, generation) REFERENCES search.discovery_generation(partition_no, prefix, generation) ON DELETE CASCADE;
 
 
 --

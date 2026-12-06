@@ -37,6 +37,7 @@ export type SearchOutcome = {
   recovery: SearchRecoveryState;
   discovery?: DiscoveryState;
   result?: LegacySearchPage;
+  bookDisclosureChecked?: true;
 };
 
 export type SuggestionRecoveryFailure =
@@ -178,8 +179,18 @@ export async function readSearchOutcome(
         return { recovery: { status: 'exhausted', asOf: page.as_of } };
       if (page && page.hits.length === 0 && page.next !== null)
         return { recovery: { status: 'sparse', asOf: page.as_of } };
-      if (page && usefulPage(page.hits.length, page.next, request.cursor))
-        return { recovery: { status: 'ready' }, discovery: { status: 'ready', page } };
+      if (page && usefulPage(page.hits.length, page.next, request.cursor)) {
+        const checked =
+          response.data &&
+          typeof response.data === 'object' &&
+          'bookDisclosureChecked' in response.data &&
+          response.data.bookDisclosureChecked === true;
+        return {
+          recovery: { status: 'ready' },
+          discovery: { status: 'ready', page },
+          ...(checked ? { bookDisclosureChecked: true as const } : {}),
+        };
+      }
     } else {
       const result = parseLegacySearchPage(response.data);
       if (result && request.cursor && result.subjects.length === 0 && result.next === null)
@@ -231,12 +242,13 @@ function usefulPage(length: number, next: string | null, cursor: string | undefi
   return next === null || (length > 0 && next.length > 0 && next.length <= 4864 && next !== cursor);
 }
 
-/** Anonymous Search and its advanced facets have separate platform gates. */
+/** Checked Book results own their ranked cursor. Other public results can have a separate advanced gate. */
 export function facetSearchInvalidation(
   state: FacetState | undefined,
-  mode: 'public-anonymous' | 'personal' = 'personal',
+  mode: 'public-anonymous' | 'personal' | 'checked-book' = 'personal',
 ): SearchRecoveryState | undefined {
   if (!state || state.status === 'ready' || ![401, 403, 409].includes(state.httpStatus ?? 0)) return;
+  if (mode === 'checked-book' && state.httpStatus === 409) return;
   const recovery = searchRecoveryFromResponse({
     status: state.httpStatus!,
     error: state.problem ?? { code: state.code },
@@ -248,7 +260,14 @@ export function facetSearchInvalidation(
 /** Never keep protected rows, kind labels or facet pages behind a recovery message or a pending read. */
 export function searchPageForRecovery(data: SearchPageData, recovery = data.recovery): SearchPageData {
   if (!recovery || recovery.status === 'ready') return data;
-  const { result: _result, discovery: _discovery, refinement: _refinement, problem: _problem, ...retained } = data;
+  const {
+    result: _result,
+    discovery: _discovery,
+    refinement: _refinement,
+    resourceLanguage: _resourceLanguage,
+    problem: _problem,
+    ...retained
+  } = data;
   return {
     ...retained,
     recovery,

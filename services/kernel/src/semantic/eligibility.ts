@@ -13,7 +13,14 @@ import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable 
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { AccessCheck, ReadDecisionEligibility, Resource } from '../request/access.ts';
+import {
+  prepareReadDecisions,
+  type Access,
+  type AccessCheck,
+  type Actor,
+  type ReadDecisionEligibility,
+  type Resource,
+} from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import contextPublicExists from './context-public-exists.sql';
 import contextPublicEvidence from './context-public-evidence.sql';
@@ -21,6 +28,11 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import detailEligibility from './detail-eligibility.sql';
 import subjectPublicEvidence from './scope-leaf-evidence-eligibility.sql';
 import readSubjectRelatedStates from './read-subject-related-states.sql';
+
+export function prepareSubjectReadDecisions(deps: { access: Access; actor: Actor; pool: Pool; deadline: number }) {
+  const { access, actor, pool, deadline } = deps;
+  return prepareReadDecisions(access, { actor, actions: new Set(['subject:read']), context: { pool, deadline } });
+}
 
 const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value) ?? 'null');
 type Identity = { route: number; id: string };

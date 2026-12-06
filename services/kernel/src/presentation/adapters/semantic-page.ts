@@ -1,5 +1,6 @@
 import { characterDocumentProperties } from '../../semantic/character-public-reading-documents.ts';
 import { activeRelease } from '../../semantic/definitions.ts';
+import { hasVerifiedReleaseDigest } from '../../semantic/definition-release-read.ts';
 import { readItemDetails, readItemTypes, readSubjectPageStates } from '../../semantic/public-subject-facts.ts';
 import { globalReadEligibility, relatedReadEligibility } from '../../semantic/character-public-reading-documents.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
@@ -15,6 +16,7 @@ export function createNativePageSemanticPort(): PageSemanticPort {
     characterDocumentProperties,
     activeRelease: (pool: Parameters<PageSemanticPort['activeRelease']>[0], deadline?: number) =>
       activeRelease(pool, undefined, deadline),
+    hasVerifiedReleaseDigest,
     readItemTypes,
     readItemDetails,
     readSubjectPageStates,

@@ -1,7 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import type { Release } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import assert from 'node:assert/strict';
+import type { Pool } from 'pg';
 import release from '../../../../packages/definitions/release/rezics.json';
 import subjectsMapping from '../../db/search/indices/subjects.json';
 import {
@@ -9,8 +10,15 @@ import {
   defaultHomeDiscoveryPlan,
   isBookFilterPopulationCapture,
 } from '../../src/search/discovery-candidate-coverage.ts';
-import { compileDiscoveryCapture } from '../../src/search/discovery-filter.ts';
+import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
+import { createPublicFilterConsumerOperations } from '../../src/search/public-filter-consumer.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
+import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
+import type { PublicFilterSourceBootstrapBinding } from '../../src/semantic/public-filter-source-binding.ts';
+import * as custodyModule from '../../src/search/public-filter-custody.ts';
+import * as nativeBindings from '../../src/search/native-bindings.ts';
+import { openPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
+import type { OpenSearch } from '../../src/search/opensearch.ts';
 import {
   discoveryBulkBody,
   discoveryDocumentActions,
@@ -96,7 +104,7 @@ const subject: IndexedSubject = {
   statements: [{ property: 'schema:inLanguage', value: 'en', facet: { kind: 'code' } }],
 };
 
-test('Book filter dependencies are stable across query operands and differ from Home', () => {
+test('Book filter dependencies are stable across query operands and differ from Home', async () => {
   const book = bookFilterPopulationPlan(registry, bundledRelease);
   const home = defaultHomeDiscoveryPlan(registry);
   assert.ok(book && home);
@@ -136,6 +144,66 @@ test('Book filter dependencies are stable across query operands and differ from 
   expect(homeKeys).not.toContainEqual(bookOrder);
   expect(homeKeys).toContainEqual(homeField);
   expect(bookKeys).not.toContainEqual(homeField);
+
+  let directoryReads = 0;
+  const observedRegistry = {
+    ...registry,
+    get entries() {
+      directoryReads++;
+      return registry.entries;
+    },
+  };
+  const meaning = { release: bundledRelease, digest: bundledDigest };
+  const canonical = compileDiscoveryCapture(visitor, registry, meaning.release);
+  compileDiscoveryConsumerCapture(visitor, meaning, observedRegistry);
+  const oneCompilation = directoryReads;
+  expect(oneCompilation).toBeGreaterThan(0);
+  directoryReads = 0;
+  let resolved = 0;
+  const context = { deadline: Date.now() + 10_000 };
+  const consumer = await createPublicFilterConsumerOperations({
+    pool: { connect: noRead, query: noRead } as unknown as Pool,
+    source: {} as PublicFilterSource,
+    binding: {
+      async resolve({ capture }) {
+        resolved++;
+        expect(capture).toEqual(canonical);
+        return {
+          status: 'unready',
+          reason: 'definition_missing',
+          cost: {
+            inputKeys: 0,
+            candidates: 0,
+            accessPoints: 0,
+            dependencyPoints: 0,
+            engineSearches: 0,
+            engineIteratorSteps: 0,
+            outputSlots: 0,
+            resultWrites: 0,
+            frontierWrites: 0,
+          },
+        };
+      },
+      join: noRead,
+    },
+    registry: observedRegistry,
+    search: { request: noRead, bulk: noRead },
+    clock: () => new Date(),
+    context,
+    physicalTarget: 'book-discovery-g1',
+    meaning,
+  });
+  try {
+    await consumer.captureDiscovery({ plan: visitor, snapshot: 'pit' }, context);
+    expect(directoryReads).toBe(oneCompilation);
+    const forged = { ...visitor, query: { match_all: {} } };
+    await expect(consumer.captureDiscovery({ plan: forged, snapshot: 'pit' }, context)).rejects.toThrow(
+      'Compiled mixed evidence disagrees with the admitted root',
+    );
+    expect(resolved).toBe(1);
+  } finally {
+    await consumer.close();
+  }
 });
 
 test('refinement applicability comes from registered domains for the selected population', () => {
@@ -424,4 +492,258 @@ test('canonical Discovery preserves Subject projection and owner identity on the
   expect(mapping.mappings.properties.source_position).toEqual({ type: 'keyword' });
   for (const field of ['biography', 'email', 'old_handles', 'operator', 'avatar', 'verification', 'authn_fence_reason'])
     expect(mapping.mappings.properties).not.toHaveProperty(field);
+});
+
+test('a mounted Book first page owns its combined grant through refusal and response loss', async () => {
+  const book = bookFilterPopulationPlan(registry, bundledRelease);
+  assert.ok(book);
+  const visitor = {
+    ...book,
+    filterDocument: {
+      and: [
+        { type: { in: ['schema:Book'] } },
+        { statement: { property: 'schema:keywords', in: [nativeId] } },
+        { statement: { property: 'schema:wordCount', range: { gte: 100_000, unit: '1' } } },
+      ],
+    },
+    text: { kind: 'term', value: '海風航誌' },
+    size: 5,
+    pageSize: 2,
+  } satisfies typeof book;
+  const meaning = { release: bundledRelease, digest: bundledDigest };
+  const source = {} as PublicFilterSource;
+  const context = { deadline: Date.now() + 10_000 };
+  const publication = crypto.randomUUID();
+  const registration = { partition: 0, id: 'a'.repeat(64) };
+  const readDefinition = crypto.randomUUID();
+  const configuration = crypto.randomUUID();
+  const identity = { id: crypto.randomUUID(), partition: 0, epoch: 1, configuration };
+  const target = {
+    prefix: 'book-',
+    generation: 1,
+    uuid: 'book-index',
+    incarnation: crypto.randomUUID(),
+    physicalTarget: 'book-discovery-g1',
+  } as const;
+  const consumer = {
+    physicalTarget: target.physicalTarget,
+    incarnation: target.uuid,
+    readDefinition,
+    projectionGeneration: readDefinition,
+    consumerGeneration: configuration,
+    meaningDigest: meaning.digest,
+    catalogue: null,
+  };
+  const cost = {
+    inputKeys: 0,
+    candidates: 0,
+    accessPoints: 0,
+    dependencyPoints: 0,
+    engineSearches: 0,
+    engineIteratorSteps: 0,
+    outputSlots: 0,
+    resultWrites: 0,
+    frontierWrites: 0,
+    statements: 0,
+    rows: 0,
+    bytes: 0,
+    engineRequests: 0,
+  };
+  const binding: PublicFilterSourceBootstrapBinding = {
+    async resolve({ capture }) {
+      return {
+        status: 'resolved',
+        definition: { source: identity, readDefinition, meaning, capture, dependencyKeys: [] },
+        cost,
+      };
+    },
+    begin: noRead,
+    recover: noRead,
+    join: noRead,
+    adopt: noRead,
+    abort: noRead,
+    repairPage: noRead,
+    readRepairStep: noRead,
+    readRepairReceipt: noRead,
+    settle: noRead,
+  };
+  const createCustody = custodyModule.createPublicFilterCustody;
+  const sourceOrigin = spyOn(nativeBindings, 'publicFilterSourceOrigin').mockReturnValue(undefined);
+  let scenario: 'ready' | 'pending' | 'over-budget' | 'lost-grant' | 'lost-post' = 'ready';
+  let claim = '';
+  let state: 'new' | 'opening' | 'retained' | 'aborted' | 'uncertain' | undefined;
+  let initialWork: string;
+  let retained = 0;
+  let preparationCalls = 0;
+  const methods: string[] = [];
+  const cleanup: string[] = [];
+  // The native worker statements run through the actual Search custody owner.
+  // Only the database and engine replies are scripted in this composition.
+  const handleQuery = async ({ text, values }: { text: string; values?: unknown[] }) => {
+    if (text.includes('search.retain_serving_filter_pits(')) {
+      const [item] = JSON.parse(String(values?.[2]));
+      expect(item.bootstrap).toBe(claim.slice(2));
+      expect(item.previous_work).toBe(initialWork);
+      retained++;
+      state = 'retained';
+      return { rows: [{ id: claim, reference_token: item.reference_token }], rowCount: 1 };
+    }
+    if (text.includes('DELETE FROM search.public_filter_pit_claim c USING settled b')) {
+      expect(values).toEqual([registration.id, claim.slice(2), claim]);
+      cleanup.push('definite');
+      state = 'aborted';
+    } else if (text.includes('SELECT c.bootstrap,c.state,c.registration,o.queried')) {
+      expect(values?.slice(0, 5)).toEqual([0, claim.slice(2), target.prefix, registration.id, expect.any(Number)]);
+      return {
+        rows: [{ bootstrap: claim.slice(2), state, registration: registration.id, queried: null }],
+        rowCount: 1,
+      };
+    } else if (text.includes("consumer_work=CASE WHEN $3='uncertain'")) {
+      expect(values?.slice(0, 3)).toEqual([0, claim.slice(2), 'uncertain']);
+      cleanup.push('uncertain');
+      state = 'uncertain';
+    }
+    return { command: text.split(' ')[0], rowCount: 0, rows: [] };
+  };
+  const pool = {
+    async connect() {
+      return { query: handleQuery, release() {} };
+    },
+    query(command: { text: string; values?: unknown[] }) {
+      if (!command.text.includes('search.retain_serving_filter_pits(')) return noRead();
+      return handleQuery(command);
+    },
+  } as unknown as Pool;
+  const register = spyOn(custodyModule, 'createPublicFilterCustody').mockImplementation((...args) => ({
+    ...createCustody(...args),
+    async register() {
+      return { status: 'registered', registration, consumer, consumerWork: null, consumerBootstrap: null, cost };
+    },
+    async closeObservation() {
+      return { status: 'closed', cost };
+    },
+    async release() {
+      return { status: 'released', cost };
+    },
+  }));
+  const prepare = spyOn(nativeBindings, 'advanceNativePublicFilterPreparation').mockImplementation(
+    async (_binding, input) => {
+      assert.ok('rankedBookWorkParts' in input && input.rankedBookWorkParts && input.definition);
+      preparationCalls++;
+      claim = '0:' + crypto.randomUUID();
+      const parts = input.rankedBookWorkParts(claim);
+      assert.ok(parts);
+      initialWork = parts.join(publication);
+      state = scenario === 'pending' ? 'new' : 'opening';
+      if (scenario === 'lost-grant') return { status: 'unavailable', reason: 'owner_unavailable', cost };
+      return {
+        status: 'begun',
+        bootstrap: {
+          id: claim,
+          definition: input.definition,
+          consumer,
+          snapshot: 'pit',
+          covered: { observation: claim },
+          coveragePublication: publication,
+        },
+        cost: {
+          ...cost,
+          inputKeys: 35,
+          dependencyPoints: 25,
+          rows: 25,
+          resultWrites: 2,
+          statements: 1,
+          bytes: scenario === 'over-budget' ? 4 * 1024 * 1024 + 1 : 0,
+        },
+        freshPit: {
+          independent: true,
+          attachedRank: {
+            unopened: scenario !== 'pending',
+            cost: { ...cost, inputKeys: 22, dependencyPoints: 15, rows: 15, resultWrites: 1 },
+            ...(scenario === 'pending'
+              ? { rankPending: true }
+              : {
+                  rankedOwner: {
+                    consumer: custodyModule.encodePublicFilterNativeState(consumer),
+                    cut: { allocation: target.incarnation, lineage: 'test-lineage', lanes: ['0', '0', '0', '0'] },
+                  },
+                }),
+          },
+          unopened: noRead,
+          adopt: noRead,
+          async transfer() {
+            return { transferred: true, cost };
+          },
+        },
+      };
+    },
+  );
+  const search: OpenSearch = {
+    async request<T>(method: string) {
+      methods.push(method);
+      if (method === 'GET')
+        return { status: 200, body: { [target.physicalTarget]: { settings: { index: { uuid: target.uuid } } } } as T };
+      assert.equal(method, 'POST');
+      if (scenario === 'lost-post') throw new Error('Unknown POST outcome');
+      return {
+        status: 200,
+        body: { pit_id: 'original-pit', _shards: { total: 2, successful: 2, skipped: 0, failed: 0 } } as T,
+      };
+    },
+    bulk: noRead,
+  };
+  try {
+    for (const [mode, expectedStatus, expectedMethods, expectedCleanup, expectedState] of [
+      ['ready', 'captured', ['GET', 'POST', 'GET'], [], 'retained'],
+      ['pending', 'unavailable', [], [], 'new'],
+      ['over-budget', 'unavailable', [], ['definite'], 'aborted'],
+      ['lost-grant', 'unavailable', [], [], 'opening'],
+      ['lost-post', 'unavailable', ['GET', 'POST'], ['uncertain'], 'uncertain'],
+    ] as const) {
+      scenario = mode;
+      methods.length = cleanup.length = 0;
+      const operations = await createPublicFilterConsumerOperations({
+        pool,
+        source,
+        binding,
+        registry,
+        search,
+        context,
+        physicalTarget: target.physicalTarget,
+        discoveryTarget: target,
+        discoveryBookView: true,
+        meaning,
+        clock: () => new Date(),
+      });
+      const page = openPublicFilterCoveragePage(operations, context);
+      try {
+        const result = await page.capture(visitor, 'pit');
+        assert.equal(
+          result.status,
+          expectedStatus,
+          JSON.stringify({
+            mode,
+            result,
+            methods,
+            cleanup,
+            retained,
+            preparationCalls,
+            witness: page.captureWitness?.(),
+          }),
+        );
+        expect(methods).toEqual(expectedMethods);
+        expect(cleanup).toEqual(expectedCleanup);
+        expect(state).toBe(expectedState);
+      } finally {
+        await page.dispose();
+        await operations.close();
+      }
+    }
+    expect(preparationCalls).toBe(5);
+    expect(retained).toBe(1);
+  } finally {
+    prepare.mockRestore();
+    register.mockRestore();
+    sourceOrigin.mockRestore();
+  }
 });

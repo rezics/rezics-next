@@ -1,5 +1,6 @@
 import { applyExtension, extensionDigest, termContext, type Extension } from '@rezics/definitions/extension';
 import { releaseDigest, validateRelease, type Release } from '@rezics/definitions';
+import type { FilterRelease } from '@rezics/filter';
 import { Pool } from 'pg';
 import { currentCommand, runCommand, type CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -137,6 +138,31 @@ export async function activeRelease(
     },
     deadline,
   );
+}
+
+const activeRelationReleaseObservers = new WeakMap<object, { pool: Pool; deadline: number }>();
+
+/** Create a live relation-release reader whose native owner can be checked at close. */
+export function createActiveRelationReleaseObserver(pool: Pool, deadline: number) {
+  const observe = async () => {
+    const active = await activeRelease(pool, undefined, deadline);
+    return (
+      active &&
+      Object.freeze({
+        digest: active.digest,
+        head: active.head,
+        release: active.release as FilterRelease,
+        definitions: active.release,
+      })
+    );
+  };
+  activeRelationReleaseObservers.set(observe, { pool, deadline });
+  return observe;
+}
+
+export function ownsActiveRelationReleaseObserver(pool: Pool, observe: object, deadline: number): boolean {
+  const bound = activeRelationReleaseObservers.get(observe);
+  return bound?.pool === pool && bound.deadline <= deadline;
 }
 
 /** A Search observation retains its caller's deadline and uncertain-connection policy on both paths. */
@@ -315,6 +341,20 @@ async function readGlobalParts(db: Db, loadMissing: boolean) {
     return undefined;
   }
   return { active, extension: { digest: heads.extensionDigest, body: extension } };
+}
+
+/** Resolve Subject facts against their stored revision and summaries against the current base. */
+export function readSubjectRevisionReleases(db: Db, digest: string, context: string, includeActive: boolean) {
+  return definitionRead(db, async (client) => {
+    const global = includeActive && context === GLOBAL_CONTEXT ? await readGlobalParts(client, true) : null;
+    const active = global?.active ?? (includeActive && context !== GLOBAL_CONTEXT ? await activeRelease(client) : null);
+    const release = active?.digest === digest ? active.release : await readRelease(client, digest);
+    if (!release) throw new Error('Subject revision release is missing');
+    const base = { digest, release };
+    if (!global) return { active, layer: await layeredRelease(client, base, context) };
+    const { extension } = global;
+    return { active, layer: extension ? await compose(client, base, extension.digest, extension.body, false) : base };
+  });
 }
 
 /** The base release and its Global interpretation share the same observed pointers. */

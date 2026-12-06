@@ -254,6 +254,8 @@ CREATE FUNCTION access.advance_current_resource_roles(p_at timestamp with time z
 DECLARE install access.current_resource_role_install; subjects access.current_resource_role_subject_install;
   source access.resource_role_grant; item access.current_resource_role_due;
   anchor timestamptz; touched integer := 0;
+  subject_routes integer[] := ARRAY[]::integer[];
+  subject_anchors timestamptz[] := ARRAY[]::timestamptz[];
 BEGIN
   LOCK TABLE access.resource_role_grant IN ACCESS SHARE MODE;
   SELECT * INTO STRICT install FROM access.current_resource_role_install WHERE singleton FOR UPDATE;
@@ -303,7 +305,8 @@ BEGIN
       AND due_at=item.due_at AND interval_key=item.interval_key;
     IF NOT FOUND THEN CONTINUE; END IF;
     anchor := greatest(anchor,item.due_at);
-    PERFORM access.touch_current_resource_role_subject(source.subject_id,anchor);
+    subject_routes := array_append(subject_routes,get_byte(uuid_send(source.subject_id),10)*256+get_byte(uuid_send(source.subject_id),11));
+    subject_anchors := array_append(subject_anchors,anchor);
     DELETE FROM access.current_resource_role_key WHERE route=item.route AND interval_key=item.interval_key;
     IF source.valid @> anchor THEN
       INSERT INTO access.current_resource_role_key VALUES
@@ -314,6 +317,18 @@ BEGIN
       WHERE route=item.route AND resource_id=item.resource_id;
     touched := touched+1;
   END LOOP;
+  -- The batch is atomic. Keep each boundary's version increment and the
+  -- strongest processed point, with one frontier write per subject route.
+  IF cardinality(subject_routes)>0 THEN
+    INSERT INTO access.current_resource_role_subject_frontier(subject_route,version,processed_at)
+    SELECT due.subject_route,count(*),greatest(subjects.initialized_at,max(due.anchor))
+    FROM unnest(subject_routes,subject_anchors) AS due(subject_route,anchor)
+    GROUP BY due.subject_route
+    ORDER BY due.subject_route
+    ON CONFLICT (subject_route) DO UPDATE SET
+      version=current_resource_role_subject_frontier.version+EXCLUDED.version,
+      processed_at=greatest(current_resource_role_subject_frontier.processed_at,EXCLUDED.processed_at);
+  END IF;
   RETURN touched;
 END; $$;
 
@@ -1048,7 +1063,9 @@ BEGIN
     DELETE FROM access.current_resource_role_due WHERE route=OLD.route AND interval_key=OLD.erasure_key;
   END IF;
   -- A new interval key has no dependent rows. An update already removed its old keys above.
-  IF TG_OP <> 'DELETE' THEN PERFORM access.index_current_resource_role(NEW, false); END IF;
+  IF TG_OP <> 'DELETE' THEN
+    PERFORM access.index_current_resource_role(NEW, false, TG_OP = 'INSERT');
+  END IF;
   RETURN NULL;
 END; $$;
 
@@ -2123,6 +2140,17 @@ $$;
 --
 
 CREATE FUNCTION access.index_current_resource_role(source access.resource_role_grant, replace_existing boolean) RETURNS void
+    LANGUAGE sql
+    AS $$
+ SELECT access.index_current_resource_role(source, replace_existing, false)
+$$;
+
+
+--
+-- Name: index_current_resource_role(access.resource_role_grant, boolean, boolean); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.index_current_resource_role(source access.resource_role_grant, replace_existing boolean, defer_future_insert boolean) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE anchor timestamptz;
@@ -2132,7 +2160,12 @@ BEGIN
   ON CONFLICT DO NOTHING;
   UPDATE access.current_resource_role_frontier SET version=version+1
   WHERE route=source.route AND resource_id=source.resource_id RETURNING processed_at INTO STRICT anchor;
-  PERFORM access.touch_current_resource_role_subject(source.subject_id,anchor);
+  -- A new future interval only adds due boundaries. Inverse readers include
+  -- the earliest due boundary in their witness. The due worker advances the
+  -- subject frontier when it makes the interval current.
+  IF (defer_future_insert AND isfinite(lower(source.valid)) AND lower(source.valid)>anchor) IS NOT TRUE THEN
+    PERFORM access.touch_current_resource_role_subject(source.subject_id,anchor);
+  END IF;
   IF replace_existing THEN
     DELETE FROM access.current_resource_role_key WHERE route=source.route AND interval_key=source.erasure_key;
     DELETE FROM access.current_resource_role_due WHERE route=source.route AND interval_key=source.erasure_key;
@@ -6379,6 +6412,13 @@ CREATE INDEX erasure_resource_role_grant_subject_id ON access.resource_role_gran
 
 
 --
+-- Name: erasure_retained_rank_birth; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_retained_rank_birth ON access.erasure_acknowledgement USING btree (route, account_id) WHERE (retained <> '[]'::jsonb);
+
+
+--
 -- Name: erasure_standing_parent_installation_resource_id; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -6390,6 +6430,13 @@ CREATE INDEX erasure_standing_parent_installation_resource_id ON access.standing
 --
 
 CREATE INDEX erasure_subject_id_approval ON access.workflow_approval USING btree (erasure_subject_id, route, approval_id);
+
+
+--
+-- Name: erasure_uncompleted_rank_birth; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_uncompleted_rank_birth ON access.erasure USING btree (route, account_id) WHERE (completed_at IS NULL);
 
 
 --
@@ -6931,6 +6978,33 @@ CREATE TRIGGER auth_receiving_witness BEFORE DELETE ON access.lifecycle_fence_re
 
 
 --
+-- Name: erasure_acknowledgement book_rank_erasure_ack; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER book_rank_erasure_ack BEFORE INSERT ON access.erasure_acknowledgement FOR EACH ROW EXECUTE FUNCTION search.require_book_rank_drain_for_search_ack();
+
+ALTER TABLE access.erasure_acknowledgement ENABLE ALWAYS TRIGGER book_rank_erasure_ack;
+
+
+--
+-- Name: erasure book_rank_erasure_cut; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER book_rank_erasure_cut AFTER INSERT ON access.erasure FOR EACH ROW EXECUTE FUNCTION search.advance_book_rank_erasure_revision();
+
+ALTER TABLE access.erasure ENABLE ALWAYS TRIGGER book_rank_erasure_cut;
+
+
+--
+-- Name: erasure_late_item book_rank_erasure_late_cut; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER book_rank_erasure_late_cut AFTER INSERT ON access.erasure_late_item FOR EACH ROW EXECUTE FUNCTION search.advance_book_rank_erasure_revision();
+
+ALTER TABLE access.erasure_late_item ENABLE ALWAYS TRIGGER book_rank_erasure_late_cut;
+
+
+--
 -- Name: committed_continuation_completion committed_continuation_completion_immutable; Type: TRIGGER; Schema: access; Owner: -
 --
 
@@ -6984,6 +7058,24 @@ CREATE TRIGGER current_resource_role_subject_reset AFTER TRUNCATE ON access.reso
 --
 
 CREATE TRIGGER current_resource_role_writer AFTER INSERT OR DELETE OR UPDATE ON access.resource_role_grant FOR EACH ROW EXECUTE FUNCTION access.capture_current_resource_role();
+
+
+--
+-- Name: erasure discovery_book_tag_erasure; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER discovery_book_tag_erasure AFTER INSERT OR DELETE OR UPDATE OF route, account_id ON access.erasure FOR EACH ROW EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+ALTER TABLE access.erasure ENABLE ALWAYS TRIGGER discovery_book_tag_erasure;
+
+
+--
+-- Name: erasure discovery_book_tag_erasure_truncate; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER discovery_book_tag_erasure_truncate AFTER TRUNCATE ON access.erasure FOR EACH STATEMENT EXECUTE FUNCTION semantic.capture_discovery_book_tag_change();
+
+ALTER TABLE access.erasure ENABLE ALWAYS TRIGGER discovery_book_tag_erasure_truncate;
 
 
 --

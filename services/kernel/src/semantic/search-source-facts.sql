@@ -1,5 +1,5 @@
 WITH input AS NOT MATERIALIZED (
-  SELECT :partition_no::integer AS partition_no
+  SELECT :partition_no::nullable(integer) AS partition_no
 ),
 requested AS MATERIALIZED (
   SELECT ids.route, ids.subject_id
@@ -15,7 +15,7 @@ CROSS JOIN LATERAL (
   FROM semantic.read_current_subject_terms(requested.route, requested.subject_id) f
   CROSS JOIN input
   WHERE f.route = requested.route AND f.subject_id = requested.subject_id AND f.kind <> 'statement'
-    AND f.route >= input.partition_no * 16
-    AND f.route < (input.partition_no + 1) * 16
+    AND f.route >= coalesce(input.partition_no, requested.route / 16) * 16
+    AND f.route < (coalesce(input.partition_no, requested.route / 16) + 1) * 16
   ORDER BY f.slot_id, f.log_seq
 ) fact;

@@ -56,7 +56,7 @@ const transientEnv = new Set([
 const sharedPaths = [
   'services/auth/scripts/database.ts',
   'services/kernel/scripts/database.ts',
-  'services/kernel/db/search/opensearch/Dockerfile',
+  'services/kernel/db/search/opensearch',
   'tools/goal/src/test-environment.ts',
   'tools/goal/src/native-unit-context.ts',
   'tools/goal/defaults.json',

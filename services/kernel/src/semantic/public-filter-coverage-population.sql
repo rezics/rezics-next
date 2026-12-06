@@ -14,12 +14,15 @@ binding AS MATERIALIZED (
     b.snapshot_kind,b.coverage_generation AS covered_generation,coalesce(attached.coverage_root,b.coverage_root) AS coverage_root,
     coalesce(attached.bootstrap,b.bootstrap) AS coverage_bootstrap,
     coalesce(attached.registration,o.registration) AS coverage_registration,
-    d.coverage_keys || coalesce(attached.coverage_keys,'{}'::text[])
-      || CASE WHEN (attached.job IS NOT NULL AND r.physical_target !~ 'discovery-g[1-9][0-9]*$') OR '["scope","catalogue-text"]'=ANY(d.coverage_keys)
-         THEN i.catalogue_text_keys ELSE '{}'::text[] END AS pending_keys,
+    c.legacy_population_clock,
+    pending_scope.keys AS pending_keys,
+    false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,
     s.source_id,s.configuration,s.owner_epoch,s.route_digest,
-    d.release_digest,d.capture,d.dependency_keys,d.coverage_keys,
-    e.execution,e.consumer_window,st.id AS start_id,st.start_generation,st.deadline AS start_deadline,
+    d.release_digest,d.capture,b.book_request_capture,d.dependency_keys,d.coverage_keys,
+    -- Paged FINAL validates the tail as part of the ordered page_children.
+    CASE WHEN pg.id IS NULL THEN e.execution END AS execution,
+    CASE WHEN pg.id IS NULL THEN e.consumer_window END AS consumer_window,
+    st.id AS start_id,st.start_generation,st.deadline AS start_deadline,
     pg.id AS page_id,pg.state AS page_state,pg.rounds AS page_rounds,pg.boundary,pg.boundary_consumed,pg.boundary_window,
     pg.charged AS page_charged,pg.ceiling AS page_ceiling,pg.tail AS page_tail,pg.tail_consumed
   -- Each observation names one row at every hop. Resolve those primary keys before evaluating
@@ -30,6 +33,12 @@ binding AS MATERIALIZED (
     WHERE (o.partition_no,o.observation)=(0,i.observation) LIMIT 1
   ) o ON true
   JOIN LATERAL (
+    SELECT b.* FROM semantic.public_filter_bootstrap b
+    WHERE b.partition_no=0 AND b.bootstrap=
+      CASE WHEN o.consumer_bootstrap ~ '^0:[0-9a-f-]{36}$' THEN substr(o.consumer_bootstrap,3)::uuid END LIMIT 1
+  ) b ON true
+  /* semantic.population-owner-binding */
+  JOIN LATERAL (
     SELECT r.* FROM search.public_filter_registration r
     WHERE (r.partition_no,r.id)=(o.partition_no,o.registration) LIMIT 1
   ) r ON true
@@ -37,11 +46,6 @@ binding AS MATERIALIZED (
     SELECT t.* FROM search.public_filter_target t
     WHERE (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target) LIMIT 1
   ) t ON true
-  JOIN LATERAL (
-    SELECT b.* FROM semantic.public_filter_bootstrap b
-    WHERE b.partition_no=0 AND b.bootstrap=
-      CASE WHEN o.consumer_bootstrap ~ '^0:[0-9a-f-]{36}$' THEN substr(o.consumer_bootstrap,3)::uuid END LIMIT 1
-  ) b ON true
   JOIN LATERAL (
     SELECT d.* FROM semantic.public_filter_read_definition d
     WHERE (d.partition_no,d.read_definition)=(b.partition_no,b.read_definition) LIMIT 1
@@ -66,16 +70,29 @@ binding AS MATERIALIZED (
     ) proof WHERE b.coverage_publication IS NOT NULL AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'
     /* semantic.end-attached-coverage */
   ) attached ON true
+  /* semantic.end-population-owner-binding */
+  CROSS JOIN LATERAL (
+    SELECT d.coverage_keys || coalesce(attached.coverage_keys,'{}'::text[])
+      || CASE WHEN (attached.job IS NOT NULL AND r.physical_target !~ 'discovery-g[1-9][0-9]*$') OR '["scope","catalogue-text"]'=ANY(d.coverage_keys)
+         THEN i.catalogue_text_keys ELSE '{}'::text[] END AS keys
+  ) pending_scope
+  /* semantic.population-original */
   JOIN LATERAL (
-    SELECT * FROM search.public_filter_coverage_preparation c
+    /* semantic.coverage-preparation */
+    SELECT c.partition_no,c.registration,c.bootstrap,c.root,c.generation,c.definition,c.consumer,
+      c.after_home,c.population_protocol,c.ack_protocol,c.legacy_population_clock
+    FROM search.public_filter_coverage_preparation c
     WHERE (c.partition_no,c.registration,c.bootstrap)=
       (o.partition_no,coalesce(attached.registration,o.registration),coalesce(attached.bootstrap,b.bootstrap))
+      /* semantic.preparation-fallback */
     LIMIT 1
+    /* semantic.end-coverage-preparation */
   ) c ON true
   JOIN LATERAL (
     SELECT original.root FROM search.public_filter_original_home(c.partition_no,c.registration,c.bootstrap,4095) original
     WHERE original.root=c.root LIMIT 1
   ) last_home ON true
+  /* semantic.end-population-original */
   LEFT JOIN LATERAL (
     SELECT e.* FROM search.public_filter_execution e
     WHERE (e.partition_no,e.observation,e.id)=(o.partition_no,o.observation,i.execution_id) LIMIT 1
@@ -98,6 +115,10 @@ binding AS MATERIALIZED (
     AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
     AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation
     AND b.state='adopted' AND b.queried=o.observation AND b.owner_epoch=p.epoch AND b.coverage_generation IS NOT NULL
+    /* semantic.population-preparation-binding */
+    AND (b.book_request_capture IS NULL OR (o.observation='0:'||b.bootstrap::text
+      AND semantic.discovery_book_request_parent_current(
+        r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication)))
     AND c.after_home=4096 AND c.population_protocol=1
     AND (
       (b.coverage_publication IS NULL AND b.account_after=4096 AND b.coverage_sealed AND b.coverage_after=4096
@@ -111,6 +132,7 @@ binding AS MATERIALIZED (
           AND c.root=attached.coverage_root AND c.generation=attached.covered_generation
           AND c.definition=attached.definition AND c.consumer=attached.consumer)
     )
+    /* semantic.end-population-preparation-binding */
     AND s.route_digest=i.route_digest AND d.coverage_keys IS NOT NULL
     AND (EXISTS (SELECT 1 FROM semantic.definition_release WHERE route=0 AND digest=d.release_digest)
       OR EXISTS (SELECT 1 FROM semantic.release_composite WHERE digest=d.release_digest))
@@ -141,7 +163,7 @@ binding AS MATERIALIZED (
   -- Compare the controls resolved from every immutable child. In particular, a
   -- newer covered cut or a different withdrawal proof cannot stand in for an older one.
   SELECT DISTINCT partition_no,coverage_registration,coverage_bootstrap,coverage_root,coverage_generation,owner_epoch,
-    covered_generation,start_generation,book_withdrawals,pending_keys,
+    covered_generation,start_generation,book_withdrawals,pending_keys,withdrawal_verified,pending_verified,
     least(covered_generation,coalesce(start_generation,covered_generation)) AS since
   FROM binding
 ), population AS MATERIALIZED (
@@ -152,7 +174,7 @@ binding AS MATERIALIZED (
     -- A withdrawn ID can be completely absent from the PIT. Its original home
     -- still participates in the independent start and final owner checks.
     /* semantic.book-withdrawals */
-    AND NOT EXISTS (
+    AND CASE WHEN scope.withdrawal_verified THEN true ELSE NOT EXISTS (
       SELECT 1 FROM jsonb_to_recordset(scope.book_withdrawals) w(home integer,epoch integer,route integer,id uuid,visibility text,revision text)
       LEFT JOIN core.partition owner ON owner.partition_no=w.home
       LEFT JOIN semantic.public_filter_privacy_head n ON n.partition_no=w.home
@@ -160,18 +182,22 @@ binding AS MATERIALIZED (
       WHERE owner.write_state IS DISTINCT FROM 'active' OR owner.epoch IS DISTINCT FROM w.epoch
         OR n.owner_epoch IS DISTINCT FROM w.epoch OR n.population_fenced IS DISTINCT FROM false
         OR s.visibility IS DISTINCT FROM w.visibility OR s.security_revision::text IS DISTINCT FROM w.revision
-    )
+    ) END
     /* semantic.end-book-withdrawals */
 ), pending AS MATERIALIZED (
   -- The exact complete compiler closure is persisted by the original definition
   -- writer. LIMIT precedes every receiver-summary or own-row lookup.
-  SELECT partition_no FROM semantic.public_filter_privacy_pending
-  WHERE live AND input_key=ANY((SELECT pending_keys FROM population)::text[]) LIMIT 1
+  SELECT 1 FROM population scope
+  WHERE CASE WHEN scope.pending_verified THEN false ELSE EXISTS (
+    SELECT 1 FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(scope.pending_keys)
+  ) END
 ), fenced AS MATERIALIZED (
-  SELECT partition_no FROM semantic.public_filter_privacy_head
-  WHERE population_fenced AND NOT EXISTS(SELECT 1 FROM pending) LIMIT 1
+  SELECT 1 WHERE CASE
+    WHEN EXISTS(SELECT 1 FROM pending) OR EXISTS(SELECT 1 FROM population WHERE withdrawal_verified) THEN false
+    ELSE EXISTS(SELECT 1 FROM semantic.public_filter_privacy_head WHERE population_fenced)
+  END
 ), behind AS MATERIALIZED (
-  SELECT h.source_home,h.source_epoch FROM population b
+  SELECT h.source_home,h.source_epoch FROM (SELECT * FROM population WHERE NOT withdrawal_verified) b
   CROSS JOIN LATERAL (
     SELECT source_home,source_epoch FROM semantic.public_filter_effective_homes(
       b.coverage_registration,b.coverage_bootstrap,NULL,CASE WHEN b.book_withdrawals IS NULL THEN 1 ELSE 9 END) h
@@ -240,6 +266,42 @@ binding AS MATERIALIZED (
       FROM decoded_own WHERE NOT metadata
     ), home_keys AS MATERIALIZED (
       SELECT DISTINCT source_home FROM own_keys
+    ), book_baseline_lookup AS MATERIALIZED (
+      SELECT b.* FROM member b
+      WHERE b.legacy_population_clock AND b.physical_target ~ 'discovery-g[1-9][0-9]*$'
+        AND b.coverage_bootstrap<>b.bootstrap AND (SELECT count(*) FROM home_keys)>2
+        AND (b.withdrawal_verified OR semantic.discovery_book_view_capture(b.capture))
+        AND NOT EXISTS (SELECT 1 FROM own_keys WHERE account)
+    ), book_baseline AS MATERIALIZED (
+      -- The named Book receipt replaces original baseline reads only. Its
+      -- continuity clock preserves the original missing-row refusal.
+      SELECT v.privacy_baseline_epochs AS epochs,v.privacy_baseline_positions AS positions,
+        v.privacy_head_lineage,v.privacy_head_ranges
+      FROM book_baseline_lookup b
+      JOIN search.discovery_book_view v ON v.prefix=regexp_replace(b.physical_target,'discovery-g[1-9][0-9]*$','')
+        AND (v.partition_no,v.prefix||'discovery-g'||v.generation::text,v.index_uuid,v.registration,v.bootstrap,
+             v.release_digest,v.privacy_baseline_root)=
+            (b.partition_no,b.physical_target,b.incarnation,b.coverage_registration,b.coverage_bootstrap,
+             b.release_digest,b.coverage_root)
+      JOIN search.public_filter_ack_home_clock clock ON (clock.bootstrap,clock.first_home,clock.width)=(v.bootstrap,0,4096)
+        AND (clock.partition_no,clock.registration,clock.incarnation,clock.continuity)=
+            (v.partition_no,v.registration,v.privacy_baseline_clock,v.privacy_baseline_continuity)
+    ), book_head_lookup AS MATERIALIZED (
+      SELECT privacy_head_lineage,privacy_head_ranges FROM book_baseline
+      WHERE privacy_head_ranges IS NOT NULL AND (SELECT count(*) FROM home_keys)>6
+    ), book_head_proof AS MATERIALIZED (
+      SELECT original.privacy_head_ranges AS published,current.ranges AS live
+      FROM book_head_lookup original
+      CROSS JOIN LATERAL (
+        SELECT proof.ranges FROM search.discovery_book_live_privacy() proof
+        WHERE proof.lineage=original.privacy_head_lineage OFFSET 0
+      ) current
+    ), home_keys_with_proof AS MATERIALIZED (
+      SELECT h.source_home,(
+        substring(proof.published FROM 1+16*(h.source_home/32) FOR 16)=
+        substring(proof.live FROM 1+16*(h.source_home/32) FOR 16)
+      ) IS TRUE AS unchanged
+      FROM home_keys h LEFT JOIN book_head_proof proof ON true
     ), budgeted AS MATERIALIZED (
       -- Reserve the actual distinct composite keys, including misses, before either
       -- native control relation is dispatched. No accepted prefix of an oversized
@@ -249,13 +311,23 @@ binding AS MATERIALIZED (
         AND (SELECT count(*) FROM decoded)=coalesce(page_rounds,1)
         AND NOT EXISTS (SELECT 1 FROM decoded WHERE page_id IS NOT NULL AND page_status IS DISTINCT FROM 'complete')
         AND NOT EXISTS (SELECT 1 FROM own_keys WHERE source_home IS NULL)
-        AND 64+4*coalesce(jsonb_array_length(book_withdrawals),0)+cardinality(coverage_keys)
+        AND 64 /* semantic.discovery-withdrawal-cost */
+          +CASE WHEN withdrawal_verified THEN 0 ELSE 4*coalesce(jsonb_array_length(book_withdrawals),0) END
+          +CASE WHEN pending_verified THEN 0 ELSE cardinality(coverage_keys) END
           +(SELECT CASE WHEN count(*)=0 THEN 0 WHEN member.physical_target ~ 'discovery-g[1-9][0-9]*$'
             THEN 3+2*count(*) ELSE 12+3*count(*) END FROM home_keys)
+          +2*(SELECT count(*) FROM book_baseline_lookup)
+          +6*(SELECT count(*) FROM book_head_lookup)
+          -(SELECT count(*) FROM home_keys_with_proof WHERE unchanged)
+          -(SELECT count(*) FROM home_keys WHERE EXISTS (SELECT 1 FROM book_baseline))
           +(CASE WHEN book_withdrawals IS NULL THEN 2 ELSE 6 END)*(SELECT count(*) FROM own_keys WHERE NOT account)<=1000
-    ), baselines AS MATERIALIZED (
+    ), baselines(source_home,source_epoch,native_revision,native_claim_revision,source_position) AS MATERIALIZED (
+      SELECT h.source_home,cut.epochs[h.source_home+1],NULL::bigint,NULL::bigint,cut.positions[h.source_home+1]
+      FROM budgeted CROSS JOIN book_baseline cut CROSS JOIN home_keys h
+      UNION ALL
       SELECT base.source_home,base.source_epoch,base.native_revision,base.native_claim_revision,base.source_position
-      FROM budgeted b CROSS JOIN LATERAL (
+      FROM (SELECT * FROM budgeted WHERE NOT EXISTS (SELECT 1 FROM book_baseline)) b
+      CROSS JOIN LATERAL (
         -- The mixed publication resolver proves a legacy baseline. Subject publications
         -- may instead bind a subscription whose original cut lives on receiver pages.
         SELECT base.* FROM search.public_filter_coverage_baseline base
@@ -268,13 +340,15 @@ binding AS MATERIALIZED (
         WHERE b.physical_target !~ 'discovery-g[1-9][0-9]*$'
       ) base
     ), home_control AS MATERIALIZED (
-      SELECT h.source_home,n.owner_epoch,n.population_fenced,base.source_epoch,
-        base.native_revision,base.native_claim_revision,base.source_position
-      FROM home_keys h CROSS JOIN budgeted b
+      SELECT h.source_home,
+        CASE WHEN h.unchanged THEN base.source_epoch ELSE n.owner_epoch END AS owner_epoch,
+        CASE WHEN h.unchanged THEN false ELSE n.population_fenced END AS population_fenced,
+        base.source_epoch,base.native_revision,base.native_claim_revision,base.source_position,h.unchanged
+      FROM home_keys_with_proof h CROSS JOIN budgeted b
       LEFT JOIN baselines base ON base.source_home=h.source_home
       LEFT JOIN LATERAL (
         SELECT owner_epoch,population_fenced FROM semantic.public_filter_privacy_head n
-        WHERE n.partition_no=h.source_home OFFSET 0
+        WHERE NOT h.unchanged AND n.partition_no=h.source_home OFFSET 0
       ) n ON true
     ), subject_control AS MATERIALIZED (
       SELECT k.id,k.source_home,v.route,v.position,v.owner_epoch AS subject_epoch,h.source_epoch,h.source_position,
@@ -307,6 +381,10 @@ binding AS MATERIALIZED (
     SELECT EXISTS(SELECT 1 FROM admitted) AS admitted,
       coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.page_ordinal) FROM children c),'[]'::jsonb) AS page_children,
       (SELECT count(*)::integer FROM home_control) AS own_homes,
+      EXISTS (SELECT 1 FROM book_baseline_lookup) AS own_book_baseline_lookup,
+      EXISTS (SELECT 1 FROM book_baseline) AS own_book_baseline_used,
+      EXISTS (SELECT 1 FROM book_head_lookup) AS own_book_head_lookup,
+      (SELECT count(*)::integer FROM home_control WHERE unchanged) AS own_book_heads_reused,
       (SELECT count(*)::integer FROM subject_control) AS own_subjects,
       (SELECT count(*)::integer FROM subject_control WHERE b.book_withdrawals IS NOT NULL AND position>source_position) AS own_births
   ) checks WHERE EXISTS (SELECT 1 FROM population)

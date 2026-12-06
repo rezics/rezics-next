@@ -4,9 +4,11 @@ import {
   authoritativeTimeValue,
   CommandUnavailableError,
   runCommand,
+  runCommandWithPreparation,
   type CommandEvent,
 } from '../src/command/command.ts';
-import { createPool, NestedPoolCheckoutError } from '../src/database/pool.ts';
+import { createPool, NestedPoolCheckoutError, withQueryAccounting } from '../src/database/pool.ts';
+import { observeSql } from './content/support/sql-observer.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -239,6 +241,95 @@ test('a statement still running at the deadline is cancelled', async () => {
   expect(error).toMatchObject({ reason: 'deadline', partition: 8 });
   expect(Date.now() - started).toBeLessThan(1000);
   expect(await position(8)).toBe(0);
+});
+
+test('a prepared command reads once on its first writer checkout and retains the value through a write retry', async () => {
+  const preparationSql = "SELECT pg_backend_pid() AS pid, current_setting('transaction_isolation') AS isolation";
+  let checkouts = 0;
+  let attempts = 0;
+  const observer = observeSql(pool);
+  try {
+    const result = await withQueryAccounting(
+      {
+        query: (_sql, _operands, dispatch) => dispatch(),
+        connection: (dispatch) => {
+          checkouts++;
+          return dispatch();
+        },
+      },
+      () =>
+        runCommandWithPreparation(
+          pool,
+          { partition: 61 },
+          async (client) => {
+            const { rows } = await client.query<{ pid: number; isolation: string }>(preparationSql);
+            return rows[0]!;
+          },
+          async (tx, _context, prepared) => {
+            const { rows } = await tx.query<{ pid: number; isolation: string }>(preparationSql + ' /* writer */');
+            expect(prepared.isolation).toBe('read committed');
+            expect(rows[0]?.isolation).toBe('serializable');
+            if (++attempts === 1) {
+              expect(rows[0]?.pid).toBe(prepared.pid);
+              throw failure('40001');
+            }
+            return { value: prepared.pid, events: [event(1)] };
+          },
+        ),
+    );
+    expect(result).toMatchObject({ position: 1n });
+    const preparation = observer.records.findIndex(({ statement }) => statement === preparationSql);
+    expect(observer.records.filter(({ statement }) => statement === preparationSql)).toHaveLength(1);
+    expect(observer.records[preparation + 1]).toMatchObject({
+      statement: 'BEGIN ISOLATION LEVEL SERIALIZABLE',
+      connectionId: result.value,
+    });
+    expect(attempts).toBe(2);
+    expect(checkouts).toBe(2);
+  } finally {
+    await observer.close();
+  }
+});
+
+test('a failed or expired preparation leaves the command unopened and releases the checkout', async () => {
+  const partition = 62;
+  const observer = observeSql(pool);
+  const forbidden = async () => {
+    throw new Error('A failed preparation reached the write body');
+  };
+  try {
+    const refusal = failure('40001');
+    let preparationCalls = 0;
+    await expect(
+      runCommandWithPreparation(
+        pool,
+        { partition },
+        async () => {
+          preparationCalls++;
+          throw refusal;
+        },
+        forbidden,
+      ),
+    ).rejects.toBe(refusal);
+    expect(preparationCalls).toBe(1);
+
+    const pending = runCommandWithPreparation(
+      pool,
+      { partition, deadline: Date.now() + 300 },
+      async (client) => {
+        await client.query('SELECT pg_sleep(1)');
+      },
+      forbidden,
+    );
+    await expect(pending).rejects.toMatchObject({ reason: 'deadline', partition });
+    expect(observer.records.map(({ statement }) => statement)).toEqual(['SELECT pg_sleep(1)']);
+    expect(await position(partition)).toBe(0);
+    expect((await runCommand(pool, { partition }, async () => ({ value: null, events: [event(1)] }))).position).toBe(
+      1n,
+    );
+  } finally {
+    await observer.close();
+  }
 });
 
 test('a command cannot take a second connection from its pool', async () => {

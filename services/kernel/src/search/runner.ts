@@ -12,6 +12,7 @@ import {
 import {
   advanceDiscovery,
   createDiscoveryActiveCoverage,
+  discoveryCapabilityMatches,
   discoveryGenerations,
   discoveryConsumer,
   DiscoveryProducerCoverageError,
@@ -28,6 +29,8 @@ import {
 import { createDiscoveryIndexer } from './indexer.ts';
 import { CollectionDiscoveryReadinessError } from './collection-discovery.ts';
 import { resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
+import { advanceDiscoveryRankReadiness } from './discovery-rank-readiness.ts';
+import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches, readDiscoveryPhysicalIdentity } from './indices.ts';
 import type { PublicPreparation } from './public-preparation.ts';
 import {
@@ -36,7 +39,12 @@ import {
   currentSubjectTransportMode,
 } from './subject-schedule-observation.ts';
 import type { Pool, PoolClient } from 'pg';
-import { relayConcurrencyForPool, startRelays, type RelayScheduleObservation } from '../events/relays.ts';
+import {
+  relayConcurrencyForPool,
+  startRelays,
+  type RelayProjectionObservation,
+  type RelayScheduleObservation,
+} from '../events/relays.ts';
 import {
   OpenSearchError,
   SearchUnavailableError,
@@ -123,6 +131,11 @@ function queueSearchTurn(
 // Each home releases PostgreSQL before waiting for its refresh-visible bulk receipt.
 const REFRESH_VISIBLE_RELAY_HOMES = 16;
 
+type DiscoveryRelayObservers = {
+  observeSchedule: (observation: RelayScheduleObservation) => void;
+  observeProjection?: (observation: RelayProjectionObservation) => void;
+};
+
 export async function startSearchIndexing(options: {
   pool: Pool;
   search: OpenSearch;
@@ -132,14 +145,17 @@ export async function startSearchIndexing(options: {
   intervalMs?: number;
   discoverMs?: number;
   concurrency?: number;
-  maxSubjectTransportHomes?: number;
+  /** Use the active width as the total admitted width for ordinary publication. */
+  maxSubjectTransportHomes?: number | 'concurrency';
   durableSubjectTransportReady?: true;
   observeSubjectSchedule?: (observation: RelayScheduleObservation) => void;
   retireAfterMs?: number;
   discovery?: {
     routeKey: Uint8Array;
+    provisionBookRank?: true;
     requiredKinds?: readonly string[];
     producers: DiscoveryProducerEntry;
+    relayObservers?: DiscoveryRelayObservers;
   };
   publicPreparation?: PublicPreparation;
   discoveryShardCheckpoint?: true;
@@ -159,18 +175,23 @@ export async function startSearchIndexing(options: {
   const observeSubjectSchedule = options.observeSubjectSchedule ?? currentSubjectScheduleObservation();
   const observeSubjectProjection = currentSubjectProjectionObservation();
   const fixtureDurableReady = currentSubjectTransportMode() === 'durable-ready';
-  const maxSubjectTransportHomes = fixtureDurableReady ? 2 : options.maxSubjectTransportHomes;
+  const subjectConcurrency = fixtureDurableReady
+    ? 1
+    : (options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES));
+  const maxSubjectTransportHomes = fixtureDurableReady
+    ? 2
+    : options.maxSubjectTransportHomes === 'concurrency'
+      ? subjectConcurrency
+      : options.maxSubjectTransportHomes;
   const search = runnerSearch(options.search, lifetime.signal);
   const relayLifetime = new AbortController();
   const relaySearch = runnerSearch(options.search, relayLifetime.signal);
   const mixed = options.discovery
     ? startDiscoveryIndexing({
         ...options,
+        ...options.discovery,
         search,
-        routeKey: options.discovery.routeKey,
         source: options.discovery.producers.subjects,
-        producers: options.discovery.producers,
-        ...(options.discovery.requiredKinds ? { requiredKinds: options.discovery.requiredKinds } : {}),
       })
     : undefined;
   let current: ReturnType<typeof startRelays> | undefined;
@@ -337,10 +358,13 @@ export async function startSearchIndexing(options: {
                   ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
                   ...(observeSubjectSchedule ? { observeSchedule: observeSubjectSchedule } : {}),
                   ...(observeSubjectProjection ? { observeProjection: observeSubjectProjection } : {}),
-                  ...(maxSubjectTransportHomes === undefined ? {} : { maxTransportHomes: maxSubjectTransportHomes }),
-                  concurrency: fixtureDurableReady
-                    ? 1
-                    : (options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES)),
+                  ...(maxSubjectTransportHomes === undefined
+                    ? {}
+                    : {
+                        maxTransportHomes: maxSubjectTransportHomes,
+                        maxParkedVisibilityHomes: subjectConcurrency,
+                      }),
+                  concurrency: subjectConcurrency,
                 }),
               );
         current = next;
@@ -486,6 +510,7 @@ export function startDiscoveryIndexing(options: {
   listing: SubjectListingSource;
   prefix: string;
   routeKey: Uint8Array;
+  provisionBookRank?: true;
   intervalMs?: number;
   concurrency?: number;
   requiredKinds?: readonly string[];
@@ -493,6 +518,7 @@ export function startDiscoveryIndexing(options: {
   reviewSource?: ReviewDiscoverySource;
   publicPreparation?: PublicPreparation;
   discoveryShardCheckpoint?: true;
+  relayObservers?: DiscoveryRelayObservers;
 }) {
   const poolConcurrency = relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES);
   const configuredConcurrency = options.concurrency ?? poolConcurrency;
@@ -508,7 +534,8 @@ export function startDiscoveryIndexing(options: {
   };
   let installation: Installation | undefined;
   const activeCoverage = createDiscoveryActiveCoverage(options.pool);
-  const nextPopulationAttempt = new Map<string, number>();
+  const maintenanceAttempts = new Map<string, { order: number; due: number }>();
+  let maintenanceOrder = 0;
   let lastRetirement = 0;
   let stopped = false,
     paused = false,
@@ -683,7 +710,9 @@ export function startDiscoveryIndexing(options: {
             intervalMs: options.intervalMs ?? 100,
             concurrency: relayConcurrency,
             maxTransportHomes: relayConcurrency,
+            // Allow one additional cohort to wait on the shared Book refresh.
             maxParkedVisibilityHomes: relayConcurrency,
+            ...options.relayObservers,
           },
         ),
       );
@@ -694,15 +723,35 @@ export function startDiscoveryIndexing(options: {
       if (installation === previous) installation = undefined;
     }
 
-    // One finite current-review page per live target, sharing this supervisor's lifecycle and transport.
-    for (const target of relayTargets) {
-      if (stopped || paused) return;
-      await turn.call(async () => {
-        await installation?.receivers.get(target.generation)?.next();
-      });
+    const work: { key: string; interval: number; run(): Promise<unknown> }[] = [];
+    const rankWitnesses = options.provisionBookRank && ownerAdapters?.capabilityWitnesses;
+    const requiredKinds = options.requiredKinds ?? Object.keys(metadataProducers ?? {});
+    if (rankWitnesses && SECOND_SCOPE_PUBLIC_METADATA_KINDS.every((kind) => requiredKinds.includes(kind))) {
+      for (const target of relayTargets) {
+        if (
+          (target.state !== 'active' && !(target.state === 'retiring' && target.bookRetained)) ||
+          !discoveryCapabilityMatches(target, target.capability, rankWitnesses)
+        )
+          continue;
+        work.push({
+          key: `book-rank-readiness:${target.generation}:${target.uuid}:${target.incarnation}`,
+          interval: 30_000,
+          run: () => advanceDiscoveryRankReadiness(options.pool, turn.search(search), target, turn.deadline),
+        });
+      }
     }
-    if (stopped || paused) return;
-    if (options.publicPreparation) {
+    // Each live target can receive one finite current-Review page per turn.
+    for (const target of relayTargets) {
+      const receiver = installation?.receivers.get(target.generation);
+      if (receiver)
+        work.push({
+          key: `review:${target.generation}:${target.uuid}:${target.incarnation}`,
+          interval: 0,
+          run: () => receiver.next({ deadline: turn.deadline }),
+        });
+    }
+    const preparation = options.publicPreparation;
+    if (preparation) {
       const homes = generations.some(({ state }) => state === 'active')
         ? [
             relayTargets.find(({ state }) => state === 'active'),
@@ -717,25 +766,33 @@ export function startDiscoveryIndexing(options: {
           .filter(({ state }) => state === 'retiring')
           .map((target) => ({ target, population: 'book-filters' as const })),
       ];
-      const attempts = populations.map(({ target, population }) => {
-        const key = `${target.generation}:${target.uuid}:${target.incarnation}:${target.state === 'active'}:${population}`;
-        return { target, population, key, due: nextPopulationAttempt.get(key) ?? 0 };
-      });
-      const live = new Set(attempts.map(({ key }) => key));
-      for (const key of nextPopulationAttempt.keys()) {
-        if (!live.has(key)) nextPopulationAttempt.delete(key);
-      }
-      // A turn can end after one attempt. Start untried families before retrying an older attempt.
-      attempts.sort((a, b) => a.due - b.due);
-      for (const { target, population, key, due } of attempts) {
-        if (stopped || paused) return;
-        const now = Date.now();
-        if (due > now) break;
-        turn.check();
-        nextPopulationAttempt.set(key, now + 30_000);
-        await options.publicPreparation.prepareDefaultHome(target, turn.deadline, population);
+      for (const { target, population } of populations)
+        work.push({
+          key: `${population}:${target.generation}:${target.uuid}:${target.incarnation}:${target.state === 'active'}`,
+          interval: 30_000,
+          run: () => preparation.prepareDefaultHome(target, turn.deadline, population),
+        });
+    }
+
+    const live = new Set(work.map(({ key }) => key));
+    for (const key of maintenanceAttempts.keys()) if (!live.has(key)) maintenanceAttempts.delete(key);
+    // Older and untried attempts go first when a receiver or preparation consumed an earlier turn.
+    work.sort((a, b) => (maintenanceAttempts.get(a.key)?.order ?? 0) - (maintenanceAttempts.get(b.key)?.order ?? 0));
+    const failures: unknown[] = [];
+    for (const { key, interval, run } of work) {
+      if (stopped || paused) return;
+      if ((maintenanceAttempts.get(key)?.due ?? 0) > Date.now()) continue;
+      try {
+        await turn.call(async () => {
+          maintenanceAttempts.set(key, { order: ++maintenanceOrder, due: Date.now() + interval });
+          await run();
+        });
+      } catch (error) {
+        failures.push(error);
+        if (turn.signal.aborted || Date.now() >= turn.deadline) break;
       }
     }
+    if (failures.length) throw failures[0];
     if (readiness) throw readiness;
   };
   let retirementFirst = false;

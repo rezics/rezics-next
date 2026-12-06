@@ -1,6 +1,7 @@
 -- Generated from the current holder/checkpoint and Global head owners by generate.py.
 WITH packet_inputs AS NOT MATERIALIZED (
-  SELECT $1::integer[] AS homes, $3::integer[] AS holder_routes, $4::uuid[] AS holder_ids
+  SELECT $1::integer[] AS homes, $3::integer[] AS holder_routes, $4::uuid[] AS holder_ids,
+         $5::jsonb AS scalar_slots
 ), packet AS MATERIALIZED (
 -- Derive checkpoints from all original homes, independently of holder existence.
 SELECT 0 AS section, c.partition_no, c.epoch, c.position::text,
@@ -16,7 +17,7 @@ FROM packet_inputs i CROSS JOIN LATERAL unnest(i.holder_routes, i.holder_ids) AS
 ), required AS (
   SELECT r.route, r.id FROM packet_inputs i CROSS JOIN LATERAL unnest(i.holder_routes, i.holder_ids) AS r(route,id)
 ), gate AS MATERIALIZED (
-  SELECT cardinality(i.holder_routes) > 0
+  SELECT i.scalar_slots, cardinality(i.holder_routes) > 0
      AND cardinality(i.holder_routes) = cardinality(i.holder_ids)
      AND NOT EXISTS (
        SELECT 1 FROM required r
@@ -70,7 +71,7 @@ CROSS JOIN LATERAL (
   SELECT h.idx, sized.b, CASE WHEN sized.b <= 65536 THEN to_jsonb(h) END AS v FROM (
 -- One indexed head per addressed slot. Only expanded slots have an editorial adoption.
 SELECT wanted.idx, head.operation, to_jsonb(adopted) AS adoption
-FROM jsonb_to_recordset((CASE WHEN gate.complete THEN $5::jsonb ELSE '[]'::jsonb END)) wanted(idx integer, route integer, subject_id uuid, slot_id uuid)
+FROM jsonb_to_recordset(CASE WHEN gate.complete THEN gate.scalar_slots END) wanted(idx integer, route integer, subject_id uuid, slot_id uuid)
 JOIN LATERAL (
   SELECT f.operation FROM semantic.fact f
   WHERE f.route = wanted.route AND f.subject_id = wanted.subject_id AND f.slot_id = wanted.slot_id
@@ -89,7 +90,7 @@ WHERE wanted.idx IS NOT NULL
     THEN (SELECT coalesce(jsonb_agg(v ORDER BY idx),'[]'::jsonb) FROM point) END AS heads
   FROM point
 ) folded
-WHERE gate.complete
+WHERE gate.complete AND gate.scalar_slots IS NOT NULL
 UNION ALL
 SELECT 3, NULL::integer, NULL::integer, NULL::text, NULL::integer, NULL::text, NULL::boolean,
        NULL::integer, NULL::jsonb,

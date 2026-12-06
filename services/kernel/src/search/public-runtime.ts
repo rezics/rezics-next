@@ -4,6 +4,7 @@ import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
 import { bookRelevanceBound } from './book-relevance-bound.ts';
 import { bookPageRelease } from './book-page-publication.ts';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { isDeepStrictEqual } from 'node:util';
 import { forwardPublicFilterCoveragePage, openPublicFilterCoveragePage } from './public-filter-coverage-page.ts';
 import type { RetainedSearchContinuation } from './cursor.ts';
@@ -28,7 +29,7 @@ import type { Access } from '../request/access.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import type { KernelClock } from '../clock.ts';
 import { retainNativePublicFilterMeaning } from './public-filter-meaning.ts';
-import { createPublicFilterCustody } from './public-filter-custody.ts';
+import { closeFencedBookLease, createPublicFilterCustody } from './public-filter-custody.ts';
 import { createRatedSubjectSource } from './rated-source.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { subjectConsumer } from './runner.ts';
@@ -37,6 +38,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { createPublicSuggestionOperations, type PublicSuggestionOperations } from './public-suggestion.ts';
 import { createPublicFilterConsumerOperations, finishPublicFilterPit } from './public-filter-consumer.ts';
 import type {
+  BookViewSettlement,
   PublicFilterConsumerCapture,
   PublicFilterConsumerCaptureInput,
   PublicFilterConsumerContext,
@@ -67,6 +69,8 @@ import {
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
 import { publishBookViewAtCheckpoint } from './discovery-replacement.ts';
+import type { BookRankPublisher } from './book-rank-publication.ts';
+import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -81,6 +85,8 @@ export type DefaultPublicFilterRuntimeConfig = Readonly<{
   discoveryProducers?: DiscoveryProducerEntry;
   /** Composition-bound Access observation; omitted fixtures keep throwing through. */
   facetAccess?: FacetAccessObservationPort;
+  /** An injected worker services the exact published Book pointer outside ordinary publication. */
+  bookRankPublisher?: BookRankPublisher;
 }>;
 export type BoundPublicRequest = Readonly<{
   operations: PublicFilterConsumerOperations;
@@ -88,7 +94,10 @@ export type BoundPublicRequest = Readonly<{
 }>;
 type DiscoveryPopulation = 'home' | 'book-filters';
 type DiscoveryOpenMode = 'shared' | 'enrollment' | 'book-view';
-type BookViewPublication = { status: 'published' | 'waiting' } | { status: 'repair'; job: PublicFilterConsumerJob };
+type BookDiscoverySelection = NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>;
+type BookViewPublication =
+  | { status: 'published' | 'waiting' | 'superseded' }
+  | { status: 'repair'; job: PublicFilterConsumerJob };
 export type DefaultPublicFilterRuntime = Readonly<{
   /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
   openDiscovery(
@@ -98,6 +107,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     context: PublicFilterConsumerContext,
     queried?: PublicFilterQueriedObservation,
     mode?: DiscoveryOpenMode,
+    bookSelection?: BookDiscoverySelection,
   ): Promise<PublicDiscoveryConsumerOperations>;
   prepareDefaultHome(
     target: DiscoveryTarget,
@@ -114,7 +124,11 @@ export type DefaultPublicFilterRuntime = Readonly<{
     target: DiscoveryTarget,
     context: PublicFilterConsumerContext,
   ): Promise<BookCandidateCoverage>;
-  publishBookView(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<BookViewPublication>;
+  publishBookView(
+    target: DiscoveryTarget,
+    context: PublicFilterConsumerContext,
+    settlement?: BookViewSettlement,
+  ): Promise<BookViewPublication>;
   publication: SearchGenerationPublication;
   enrollPublication(
     job: GenerationPublicationJob,
@@ -189,6 +203,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
   closeRetainedObservation(
     queried: PublicFilterQueriedObservation,
     context: PublicFilterConsumerContext,
+    book?: true,
   ): Promise<void>;
   /** Typed currentness and aggregate proofs over retained capture/query/repair. */
   privacy(operations: PublicFilterConsumerOperations): QueryPrivacyConsumer;
@@ -291,14 +306,39 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   // Mixed factories retain PIT ownership until exhaustion or runtime shutdown. Reusing the
   // active factory avoids closing signed continuations at the end of their HTTP request.
   const mixed = new Map<string, Promise<PublicDiscoveryConsumerOperations>>();
+  let bookFamily: { allocation: string } | undefined;
   // Subject factories use the same native close contract. The runtime retains one current
   // factory so request cleanup cannot drain a continuation or a bounded repair.
   const subjects = new Map<string, Promise<PublicDiscoveryConsumerOperations>>();
   const closingObservations = new Set<Promise<void>>();
+  const closeWidth = config.pool.options.max ?? 10;
+  const queuedBookCloses: (() => Promise<void>)[] = [];
   let closed = false;
   let closing: Promise<void> | undefined;
   let cleanupFailure: { error: unknown } | undefined;
   let publicationBindingFailure: string | undefined;
+  function trackObservationClose(close: Promise<void>) {
+    closingObservations.add(close);
+    void close
+      .finally(() => {
+        closingObservations.delete(close);
+        startQueuedBookCloses();
+      })
+      .catch(() => {});
+  }
+  function startQueuedBookCloses() {
+    while (queuedBookCloses.length && closingObservations.size < closeWidth)
+      trackObservationClose(Promise.resolve().then(queuedBookCloses.shift()!));
+  }
+  function scheduleBookClose(start: () => Promise<void>): boolean {
+    if (closed || queuedBookCloses.length >= closeWidth) return false;
+    // Each admitted callback already owns a durable close receipt. Bound the
+    // waiting callbacks as well as the active attempts.
+    const inOwnerScope = AsyncLocalStorage.snapshot();
+    queuedBookCloses.push(() => inOwnerScope(start));
+    startQueuedBookCloses();
+    return true;
+  }
   const track = <T>(operation: () => Promise<T>): Promise<T> => {
     if (closed) return Promise.reject(new ProblemError('index_not_ready'));
     const promise = operation();
@@ -434,7 +474,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       ...(registry === undefined ? {} : { registry, discoveryAccess: config.access }),
       ...(scope && { discoveryTarget: scope }),
       ...(preparation && { discoveryPreparation: preparation }),
-      ...(bookView && { discoveryBookView: true }),
+      ...(bookView && { discoveryBookView: true, scheduleBookClose }),
     });
     // Native factory close drains owned observations; shutdown and replacement use this wrapper.
     let draining: Promise<void> | undefined;
@@ -559,15 +599,20 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     const producers = config.discoveryProducers;
     if (!producers || target.prefix !== config.prefix) return;
     const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, target.generation);
+    if (!scope) return;
+    // A known replaced or retired allocation ends its original repair. Missing evidence remains retryable.
     if (
-      !scope ||
       scope.state === 'retired' ||
-      (scope.state === 'retiring' && (!scope.bookRetained || population !== 'book-filters')) ||
-      (role === 'candidate' && scope.state !== 'reconciling' && scope.state !== 'ready') ||
-      (role === 'book-view' && !['ready', 'active', 'retiring'].includes(scope.state)) ||
+      (scope.state === 'retiring' && !scope.bookRetained) ||
       scope.generation !== target.generation ||
       scope.uuid !== target.uuid ||
       scope.incarnation !== target.incarnation
+    )
+      return null;
+    if (
+      (scope.state === 'retiring' && population !== 'book-filters') ||
+      (role === 'candidate' && scope.state !== 'reconciling' && scope.state !== 'ready') ||
+      (role === 'book-view' && !['ready', 'active', 'retiring'].includes(scope.state))
     )
       return;
     const active = scope.state === 'active';
@@ -614,28 +659,56 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   }
 
   return {
-    openDiscovery(registry, scope, digest, context, queried, mode = 'shared') {
+    openDiscovery(registry, scope, digest, context, queried, mode = 'shared', bookSelection) {
       return track(async () => {
         checkDeadline(context);
-        const release = await requestMeaning(context);
-        if (!release) notReady();
-        if (release.digest !== digest) throw new ProblemError('search_restart_required');
-        if (mode === 'book-view') {
-          const bound = await readBookDiscoveryScope(config.pool, config.prefix, context.deadline, release);
+        const originalBookFamily = bookFamily;
+        if (scope.prefix !== config.prefix || !scope.uuid) notReady();
+        const target = discoveryIndexName(config.prefix, scope.generation);
+        const familyKey = mode === 'book-view' ? 'book:' : 'shared:';
+        const allocationKey = familyKey + JSON.stringify([target, scope.uuid, scope.incarnation, digest]);
+        const kinds = discoveryKindDirectory(registry).map(({ kind }) => kind);
+        const key = allocationKey + ':' + JSON.stringify([mode, kinds]);
+        const selectedBook =
+          mode === 'book-view' && bookSelection?.scope === scope && bookSelection.digest === digest
+            ? bookSelection
+            : undefined;
+        const sameBookFamily = originalBookFamily?.allocation === allocationKey;
+        const selectedFactory = selectedBook && sameBookFamily ? mixed.get(key) : undefined;
+        const reuseSelection =
+          selectedBook && (selectedFactory !== undefined || (!queried && (!originalBookFamily || sameBookFamily)));
+        const bookScopeUnavailable = () => {
+          if (queried) throw new ProblemError('search_restart_required');
+          notReady();
+        };
+        const currentBook = async () => {
+          const book = await readBookDiscoveryScope(config.pool, config.prefix, context.deadline);
+          if (!book) notReady();
+          if (book.digest !== digest) throw new ProblemError('search_restart_required');
+          const bound = book.scope;
           if (
             !bound ||
             bound.generation !== scope.generation ||
             bound.uuid !== scope.uuid ||
             bound.incarnation !== scope.incarnation
-          ) {
-            if (queried) throw new ProblemError('search_restart_required');
-            notReady();
-          }
+          )
+            bookScopeUnavailable();
+          return book;
+        };
+        // Constructing a factory performs no native I/O. First-page capture
+        // qualifies the allocation and full physical format before registration.
+        // Switching families still needs a fresh read before retiring any factory.
+        let release = reuseSelection
+          ? selectedBook
+          : mode === 'book-view'
+            ? await currentBook()
+            : await requestMeaning(context);
+        if (!release) notReady();
+        if (release.digest !== digest) throw new ProblemError('search_restart_required');
+        if (!reuseSelection || queried) {
+          const matches = mode === 'shared' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
+          if (!(await matches(requestSearch(context), scope))) notReady();
         }
-        const target = discoveryIndexName(config.prefix, scope.generation);
-        const matches = mode === 'shared' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
-        if (scope.prefix !== config.prefix || !scope.uuid || !(await matches(requestSearch(context), scope)))
-          notReady();
         if (
           queried &&
           (queried.consumer.physicalTarget !== target ||
@@ -643,10 +716,20 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             queried.consumer.meaningDigest !== digest)
         )
           throw new ProblemError('search_restart_required');
-        const familyKey = mode === 'book-view' ? 'book:' : 'shared:';
-        const allocationKey = familyKey + JSON.stringify([target, scope.uuid, scope.incarnation, digest]);
-        const kinds = discoveryKindDirectory(registry).map(({ kind }) => kind);
-        const key = allocationKey + ':' + JSON.stringify([mode, kinds]);
+        if (mode === 'book-view') {
+          // A slow old index response cannot retire a factory installed by another
+          // request after this request's original Book selection.
+          const installed = bookFamily;
+          if (
+            (installed !== originalBookFamily && installed?.allocation !== allocationKey) ||
+            (selectedFactory && mixed.get(key) !== selectedFactory)
+          ) {
+            release = await currentBook();
+            if (bookFamily !== installed && bookFamily?.allocation !== allocationKey) bookScopeUnavailable();
+          }
+          checkDeadline(context);
+          if (bookFamily?.allocation !== allocationKey) bookFamily = { allocation: allocationKey };
+        }
         let operations = mixed.get(key);
         if (!operations) {
           operations = create(
@@ -729,21 +812,37 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         return { status: 'verified', named, proof };
       });
     },
-    publishBookView(target, context) {
+    publishBookView(target, context, settlement) {
       return track(async (): Promise<BookViewPublication> => {
         const candidate = await discoveryPopulationTarget(target, context, 'book-filters', 'book-view');
-        if (!candidate) return { status: 'waiting' };
+        if (!candidate) return { status: settlement && candidate === null ? 'superseded' : 'waiting' };
         const { scope, release, registry, plan } = candidate;
+        if (settlement && settlement.releaseDigest !== release.digest) return { status: 'superseded' };
         const named = await resolveCandidateRegistration(scope, registry, release, plan, context);
         if (!named) return { status: 'waiting' };
-        const { published, repair } = await publishBookViewAtCheckpoint(
+        const publisher = SECOND_SCOPE_PUBLIC_METADATA_KINDS.every((kind) => scope.metadataKinds.includes(kind))
+          ? config.bookRankPublisher
+          : undefined;
+        const { published, changed, repair, superseded, rank } = await publishBookViewAtCheckpoint(
           config.pool,
           requestSearch(context),
           scope,
           named,
           context.deadline,
+          settlement && {
+            releaseHead: release.head,
+            releaseDigest: settlement.releaseDigest,
+            bootstrap: settlement.bootstrap,
+            settledRegistration: settlement.registration,
+          },
+          publisher && { prepare: () => track(() => publisher.prepare(scope, { deadline: Date.now() + 2_000 })) },
         );
-        if (published) return { status: 'published' };
+        if (superseded) return { status: 'superseded' };
+        if (published) {
+          // A new view may have committed before receiver capture was ready.
+          if (changed || rank) publisher?.wake();
+          return { status: 'published' };
+        }
         if (repair) return { status: 'repair', job: repair };
         return { status: 'waiting' };
       });
@@ -974,7 +1073,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         if (receipt.status === 'retained') return;
         // Use the factory that holds this observation in memory. Its durable lease
         // funds cleanup only. Final disclosure and lease disposal retain the request deadline.
-        const backpressure = closingObservations.size >= (config.pool.options.max ?? 10);
+        const backpressure = closingObservations.size >= closeWidth;
         const deadline = backpressure ? Math.min(receipt.deadline, context.deadline) : receipt.deadline;
         const close = operations
           .closeObservation(queried, { deadline })
@@ -982,14 +1081,24 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           .catch(() => {
             /* The preparation worker reclaims this exact observation after lease expiry. */
           });
-        closingObservations.add(close);
-        void close.finally(() => closingObservations.delete(close));
+        trackObservationClose(close);
         if (backpressure) await close;
       });
     },
-    closeRetainedObservation(queried, context) {
+    closeRetainedObservation(queried, context, book) {
       return track(async () => {
         const target = queried.consumer.physicalTarget;
+        if (book) {
+          const generation = Number(/discovery-g([1-9][0-9]*)$/.exec(target)?.[1]);
+          if (
+            queried.snapshot.kind !== 'pit' ||
+            !Number.isSafeInteger(generation) ||
+            target !== discoveryIndexName(config.prefix, generation)
+          )
+            notReady();
+          await closeFencedBookLease(custody, queried, config.search, context);
+          return;
+        }
         const generation = Number(/subjects-g([1-9][0-9]*)$/.exec(target)?.[1]);
         const digest = queried.consumer.meaningDigest;
         if (!digest || !Number.isSafeInteger(generation) || target !== subjectIndexName(config.prefix, generation))
@@ -1158,7 +1267,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       const retirement = { deadline: context?.deadline ?? deadlineFor(10_000) };
       closing = (async () => {
         await Promise.allSettled([...pending]);
-        await Promise.allSettled([...closingObservations]);
+        while (closingObservations.size) await Promise.allSettled([...closingObservations]);
         const results = await Promise.allSettled([
           ...pending,
           ...[...owned].map((operations) => operations.close(retirement)),

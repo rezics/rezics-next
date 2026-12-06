@@ -104,6 +104,23 @@ test.each([
   expect(result.next).toBe(empty ? null : 'retained-cursor');
 });
 
+test('publishes the prepared presentation only after the retained page finishes', async () => {
+  const events: string[] = [];
+  const original = page(false);
+  const result = await readAdmittedDiscoveryPage(reader(original, events), async (selected) => ({
+    page: selected,
+    viewerCurrent: true,
+    afterFinish(page) {
+      events.push('presentation');
+      return { ...page, as_of: '2026-12-04T00:00:00.000Z' };
+    },
+  }));
+  expect(events).toEqual(['read', 'finish', 'presentation', 'close']);
+  expect(result.hits).toEqual(original.hits);
+  expect(result.as_of).toBe('2026-12-04T00:00:00.000Z');
+  expect(result.next).toBe(original.next);
+});
+
 test.each(['search', 'assembly', 'finish'] as const)(
   'a %s refusal closes the retained read without publishing',
   async (failure) => {
@@ -111,7 +128,14 @@ test.each(['search', 'assembly', 'finish'] as const)(
     const read = reader(page(true), events, failure === 'assembly' ? undefined : failure);
     const result = readAdmittedDiscoveryPage(read, async (page) => {
       if (failure === 'assembly') throw new Error('assembly refused');
-      return { page, viewerCurrent: true };
+      return {
+        page,
+        viewerCurrent: true,
+        afterFinish(page) {
+          events.push('presentation');
+          return page;
+        },
+      };
     });
     await expect(result).rejects.toThrow(`${failure} refused`);
     expect(events).toEqual(failure === 'finish' ? ['read', 'finish', 'close'] : ['read', 'close']);

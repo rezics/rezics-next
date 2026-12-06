@@ -1,4 +1,5 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -17,6 +18,7 @@ import type {
   PublicFilterQueriedObservation,
 } from '../../src/search/public-filter-consumer-contract.ts';
 import * as consumer from '../../src/search/public-filter-consumer.ts';
+import * as custody from '../../src/search/public-filter-custody.ts';
 import * as definitions from '../../src/semantic/definitions.ts';
 import { hasPublicFilterMeaningShape } from '../../src/semantic/public-filter-source-contract.ts';
 import * as indices from '../../src/search/indices.ts';
@@ -143,11 +145,11 @@ function queriedOf(physicalTarget: string, observation: string): PublicFilterQue
   };
 }
 
-function runtime(discoveryProducers?: DiscoveryProducerEntry) {
+function runtime(discoveryProducers?: DiscoveryProducerEntry, max = 10) {
   composeSearchSemanticSource();
   composeSemanticAdapters();
   return createDefaultPublicFilterRuntime({
-    pool: { connect: async () => ({}), query: async () => ({ rows: [] }) } as unknown as Pool,
+    pool: { connect: async () => ({}), query: async () => ({ rows: [] }), options: { max } } as unknown as Pool,
     routeKey: new Uint8Array(32),
     access: { authorize: async () => false, authenticate: async () => ({ kind: 'anonymous' }) } as unknown as Access,
     search: { request: async () => ({ status: 200, body: {} }), bulk: async () => ({}) } as OpenSearch,
@@ -156,6 +158,97 @@ function runtime(discoveryProducers?: DiscoveryProducerEntry) {
     clock: () => new Date(),
   });
 }
+
+test('the runtime bounds detached Book closes, drains them on shutdown and fences worker prefixes', async () => {
+  const precedingFactoryCount = factories.length;
+  const publicRuntime = runtime(undefined, 1);
+  const scope = {
+    prefix: 'unit-',
+    generation: 1,
+    uuid: 'incarnation',
+    incarnation: 'allocation-1',
+    state: 'ready',
+    metadataKinds: [],
+    capability: null,
+  };
+  const tail = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+  const releaseQueued = Promise.withResolvers<void>();
+  const ownerContext = new AsyncLocalStorage<string>();
+  let queuedOwner: string | undefined;
+  let calls = 0;
+  const drain = spyOn(custody, 'closeFencedBookLease').mockImplementation(async () => {
+    calls++;
+    await tail.promise;
+    return { ...cost, statements: 0, rows: 0, bytes: 0, engineRequests: 0 };
+  });
+  try {
+    const opened = { digest, head: 1, release, scope };
+    await publicRuntime.openDiscovery(
+      { entries: [] } as unknown as DiscoveryRegistry,
+      scope,
+      digest,
+      context(),
+      undefined,
+      'book-view',
+      opened,
+    );
+    const schedule = factory.mock.calls.at(-1)?.[0].scheduleBookClose;
+    if (!schedule) throw new Error('Expected the Book close scheduler');
+    const q = {
+      ...queriedOf('unit-discovery-g1', 'observation'),
+      snapshot: { kind: 'pit' as const, observation: 'observation', pit: 'pit' },
+    };
+    await expect(
+      publicRuntime.closeRetainedObservation(
+        { ...q, consumer: { ...q.consumer, physicalTarget: 'other-discovery-g1' } },
+        context(),
+        true,
+      ),
+    ).rejects.toMatchObject({ code: 'index_not_ready' });
+    expect(calls).toBe(0);
+    expect(
+      ownerContext.run('running', () => schedule(() => publicRuntime.closeRetainedObservation(q, context(), true))),
+    ).toBe(true);
+    expect(
+      ownerContext.run('queued', () =>
+        schedule(async () => {
+          queuedOwner = ownerContext.getStore();
+          queued.resolve();
+          await releaseQueued.promise;
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      schedule(async () => {
+        throw new Error('A full waiting queue must refuse the next close');
+      }),
+    ).toBe(false);
+    await Promise.resolve();
+    expect(calls).toBe(1);
+    expect(queuedOwner).toBeUndefined();
+    let stopped = false;
+    const closing = publicRuntime.close().then(() => {
+      stopped = true;
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(stopped).toBe(false);
+    expect(schedule(async () => {})).toBe(false);
+    tail.resolve();
+    await queued.promise;
+    expect(queuedOwner).toBe('queued');
+    expect(stopped).toBe(false);
+    releaseQueued.resolve();
+    await closing;
+    expect(stopped).toBe(true);
+  } finally {
+    tail.resolve();
+    releaseQueued.resolve();
+    await publicRuntime.close();
+    drain.mockRestore();
+    factories.splice(precedingFactoryCount);
+  }
+});
 
 test('a Subject continuation and multistep repair survive request cleanup; explicit exhaustion and runtime shutdown release actual native resources without an unbounded factory history', async () => {
   const publicRuntime = runtime();
@@ -392,34 +485,147 @@ test('the shared reader can move to a new copy while Book retains its original f
   const first = { prefix: 'unit-', generation: 1, uuid: 'incarnation', incarnation: 'allocation-1' };
   const second = { ...first, generation: 2, uuid: 'copy-2', incarnation: 'allocation-2' };
   const scopeOf = (copy: typeof first, state: string) => ({ ...copy, state, metadataKinds: [], capability: null });
-  const bookScope = spyOn(discoveryOwners, 'readBookDiscoveryScope').mockResolvedValue(scopeOf(first, 'retiring'));
+  const observed = { digest, head: 1, release };
+  const bookScope = spyOn(discoveryOwners, 'readBookDiscoveryScope').mockResolvedValue({
+    ...observed,
+    scope: scopeOf(first, 'retiring'),
+  });
   const physical = spyOn(indices, 'discoveryPhysicalTargetMatches').mockResolvedValue(true);
   const alias = spyOn(generationsModule, 'discoveryAliasMatches').mockImplementation(
     async (_engine, target) => target.generation === second.generation,
   );
   const publicRuntime = runtime();
   const calls = factories.length;
+  const releaseReads = activeRelease.mock.calls.length;
   const registry = { entries: [] } as unknown as DiscoveryRegistry;
   const oldCursor = queriedOf(indices.discoveryIndexName(first.prefix, first.generation), 'first-view');
   try {
-    const book = await publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view');
+    const initialRequest = context();
+    const initial = await discoveryOwners.readBookDiscoveryScope({} as Pool, first.prefix, initialRequest.deadline);
+    if (!initial?.scope) throw new Error('Expected the first page allocation');
+    const book = await publicRuntime.openDiscovery(
+      registry,
+      initial.scope,
+      digest,
+      initialRequest,
+      undefined,
+      'book-view',
+      initial,
+    );
+    expect(bookScope).toHaveBeenCalledTimes(1);
+    expect(physical).toHaveBeenCalledTimes(0);
     await publicRuntime.openDiscovery(registry, second, digest, context());
-    expect(await publicRuntime.openDiscovery(registry, first, digest, context(), oldCursor, 'book-view')).toBe(book);
+    for (const queried of [undefined, oldCursor]) {
+      const before = bookScope.mock.calls.length;
+      const checks = physical.mock.calls.length;
+      const request = context();
+      const selection = await discoveryOwners.readBookDiscoveryScope({} as Pool, first.prefix, request.deadline);
+      if (!selection?.scope) throw new Error('Expected the request allocation');
+      expect(
+        await publicRuntime.openDiscovery(registry, selection.scope, digest, request, queried, 'book-view', selection),
+      ).toBe(book);
+      expect(bookScope.mock.calls.length - before).toBe(1);
+      expect(physical.mock.calls.length - checks).toBe(queried ? 1 : 0);
+    }
     expect(factories[calls]?.closed).toBe(0);
     expect(alias.mock.calls.map(([, target]) => target.generation)).toEqual([2]);
-    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1]);
+    expect(activeRelease.mock.calls.length - releaseReads).toBe(1);
 
-    bookScope.mockResolvedValue(scopeOf(second, 'ready'));
+    bookScope.mockResolvedValue({ ...observed, scope: undefined });
+    await expect(
+      publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view'),
+    ).rejects.toMatchObject({ code: 'index_not_ready' });
+    await expect(
+      publicRuntime.openDiscovery(registry, first, digest, context(), oldCursor, 'book-view'),
+    ).rejects.toMatchObject({ code: 'search_restart_required' });
+    bookScope.mockResolvedValue({ ...observed, digest: bundledDigest, head: 2, scope: undefined });
+    await expect(
+      publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view'),
+    ).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1]);
+    expect(factories.length).toBe(calls + 2);
+
+    bookScope.mockResolvedValue({ ...observed, scope: scopeOf(second, 'ready') });
     await expect(
       publicRuntime.openDiscovery(registry, second, digest, context(), oldCursor, 'book-view'),
     ).rejects.toMatchObject({ code: 'search_restart_required' });
-    await publicRuntime.openDiscovery(registry, second, digest, context(), undefined, 'book-view');
+    const nextRequest = context();
+    const next = await discoveryOwners.readBookDiscoveryScope({} as Pool, second.prefix, nextRequest.deadline);
+    if (!next?.scope) throw new Error('Expected the next page allocation');
+    const beforeSwitch = bookScope.mock.calls.length;
+    const checksBeforeSwitch = physical.mock.calls.length;
+    await publicRuntime.openDiscovery(registry, next.scope, digest, nextRequest, undefined, 'book-view', next);
+    expect(bookScope.mock.calls.length - beforeSwitch).toBe(1);
+    expect(physical.mock.calls.length - checksBeforeSwitch).toBe(1);
     await Promise.resolve();
     expect(factories[calls]?.closed).toBe(1);
     expect(factories[calls + 1]?.closed).toBe(0);
   } finally {
     await publicRuntime.close();
     alias.mockRestore();
+    physical.mockRestore();
+    bookScope.mockRestore();
+  }
+});
+
+test('a delayed old Book check cannot retire the factory that won the cutover', async () => {
+  const first = { prefix: 'unit-', generation: 1, uuid: 'incarnation', incarnation: 'allocation-1' };
+  const second = { ...first, generation: 2, uuid: 'copy-2', incarnation: 'allocation-2' };
+  let selected = first;
+  let delayed = false;
+  let arrived!: () => void;
+  let proceed!: () => void;
+  const checkedOld = new Promise<void>((resolve) => {
+    arrived = resolve;
+  });
+  const unblock = new Promise<void>((resolve) => {
+    proceed = resolve;
+  });
+  const bookScope = spyOn(discoveryOwners, 'readBookDiscoveryScope').mockImplementation(async () => ({
+    digest,
+    head: 1,
+    release,
+    scope: { ...selected, state: 'ready', metadataKinds: [], capability: null },
+  }));
+  const physical = spyOn(indices, 'discoveryPhysicalTargetMatches').mockImplementation(async (_engine, scope) => {
+    if (delayed && scope.generation === first.generation) {
+      arrived();
+      await unblock;
+    }
+    return true;
+  });
+  const publicRuntime = runtime();
+  const offset = factories.length;
+  const registry = { entries: [] } as unknown as DiscoveryRegistry;
+  const cursor = queriedOf(indices.discoveryIndexName(first.prefix, first.generation), 'old-book');
+  try {
+    await publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view');
+    const before = bookScope.mock.calls.length;
+    const request = context();
+    const selection = await discoveryOwners.readBookDiscoveryScope({} as Pool, first.prefix, request.deadline);
+    if (!selection?.scope) throw new Error('Expected the request allocation');
+    delayed = true;
+    const older = publicRuntime.openDiscovery(
+      registry,
+      selection.scope,
+      digest,
+      request,
+      cursor,
+      'book-view',
+      selection,
+    );
+    await checkedOld;
+    expect(bookScope.mock.calls.length - before).toBe(1);
+    selected = second;
+    const newer = await publicRuntime.openDiscovery(registry, second, digest, context(), undefined, 'book-view');
+    proceed();
+    await expect(older).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(factories.slice(offset).map(({ closed }) => closed)).toEqual([1, 0]);
+    expect(await publicRuntime.openDiscovery(registry, second, digest, context(), undefined, 'book-view')).toBe(newer);
+  } finally {
+    proceed();
+    await publicRuntime.close();
     physical.mockRestore();
     bookScope.mockRestore();
   }

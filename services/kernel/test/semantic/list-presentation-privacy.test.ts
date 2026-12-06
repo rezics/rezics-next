@@ -1,21 +1,69 @@
 import { expect, test } from 'bun:test';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { deriveAccess } from '../../src/access/derived-access.ts';
+import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
+import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
+import {
+  bookCardPublicationVariant,
+  encodeBookCardPublicationBundle,
+  openPublishedBookCards,
+  prepareBookCardPublication,
+  prepareBookCardPublicationBundle,
+  type BookCardPublication,
+} from '../../src/semantic/book-card-publication.ts';
+import { readPublishedBookCards, warmBookCardPublicationPage } from '../../src/semantic/book-card-publication-store.ts';
+import { tupleRoute } from '../../src/content/imported-contract.ts';
+import { verifiedBaseRelease } from '../../src/semantic/definition-release-read.ts';
 import headers from '../../src/semantic/list-presentation-subjects.sql';
+import openingFloors from '../../src/semantic/list-presentation-opening-floors.sql';
 import identityConfirmation from '../../src/semantic/list-identity-confirmation.sql';
 import mappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
 import floors from '../../src/semantic/public-filter-identity-floors.sql';
+import listPacket from '../../src/semantic/list-public-page-packet.sql';
+import globalHeads from '../../src/semantic/slots-read-global-heads.sql';
+import compactHistories from '../../src/semantic/slots-read-global-compact.sql';
+import selectedCandidates from '../../src/semantic/slots-read-global-candidates.sql';
+import hiddenCandidates from '../../src/semantic/slots-read-hidden.sql';
+import provenance from '../../src/semantic/list-presentation-provenance.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
+import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
+import { openPreparedBookCardPage } from '../../src/search/book-card-opening.ts';
+import type { DiscoveryPage } from '../../src/search/discovery.ts';
+import { BookCardPresentationStale } from '../../src/search/public-filter-coverage-page.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { relationSlotForApi } from '../../src/semantic/item.ts';
+import { itemFacts, relationSlotForApi } from '../../src/semantic/item.ts';
+import { writeFacts } from '../../src/semantic/subject.ts';
 import { latestAdoption } from '../../src/semantic/slots.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import selectJobById from '../../src/semantic/identity-epoch-store-select-job-by-id.sql';
 import { ensureAccountAgent, accountAgentId } from '../../src/semantic/index.ts';
-import { prepareListPresentationFacts, readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
-import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
+import {
+  openBookListPresentationOnSummary,
+  prepareListPresentationFacts,
+  readListPresentationFacts,
+} from '../../src/semantic/copy-work-application.ts';
+import type { CopyWorkListNativeClose, CopyWorkListOpening } from '../../src/semantic/copy-work-reader-port.ts';
+import { readBookPageSummaries, readSubjectSummaries } from '../../src/semantic/summaries.ts';
+import summaryBasis from '../../src/semantic/book-summary-publication-basis.sql';
+import summaryRepresentatives from '../../src/semantic/summaries-representative-editions.sql';
+import relatedStates from '../../src/semantic/read-subject-related-states.sql';
+import guardedListInput from '../../src/semantic/list-input-guarded.sql';
+import fullSummaries from '../../src/semantic/summaries-read.sql';
+import requestedLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
+import {
+  openPublishedBookList,
+  openPublishedBookListPage,
+  prepareBookListPublication,
+  serializedBookListBasis,
+} from '../../src/semantic/list-presentation.ts';
+import {
+  observeListIdentityMappingGroupsInSnapshot,
+  observeListIdentityMappingsInSnapshot,
+} from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
+import { citedValue, createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
 const quantity = (amount: string) => ({ amount, unit: '1' });
 const date = { time: '+2024-01-01T00:00:00Z', precision: 11, calendarmodel: 'http://www.wikidata.org/entity/Q1985727' };
@@ -70,13 +118,24 @@ test('the native list final snapshot rechecks overlapping original, terminal and
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {
     const author = await f.create('schema:Person', {}, { en: 'Public author' });
-    const book = await f.create('schema:Book', { 'schema:author': author });
+    const book = await f.create('schema:Book', {
+      'schema:author': author,
+      'schema:wordCount': quantity('+123'),
+    });
     const unknown = newId(routeOf(book)!);
     const ids = [author, book, unknown, author];
     const deps = { ...(await f.deps()), coLocatedHomes: true as const };
-    const visit = await prepareListPresentationFacts(deps, ids, { languages: ['en'] });
+    const visit = await prepareListPresentationFacts(deps, ids, { languages: ['en'], workContext: true });
     const trace = observeSql(f.pool);
     try {
+      const factReads = (offset = 0) =>
+        trace.records
+          .slice(offset)
+          .filter(({ statement }) =>
+            [compactHistories, selectedCandidates, hiddenCandidates].some(
+              (query) => statement === query.sql || statement === query['~standard'].query.text,
+            ),
+          );
       const result = await visit.finish();
       const finalHeaders = trace.records.filter(({ statement }) => statement === headers.sql);
       const finalMappings = trace.records.filter(({ statement }) => statement === mappingPage.sql);
@@ -91,9 +150,37 @@ test('the native list final snapshot rechecks overlapping original, terminal and
       expect(result?.get(book)?.facts['schema:author']).toEqual([
         { kind: 'item', id: author, labels: { en: 'Public author' } },
       ]);
+      expect(result?.get(book)?.facts['schema:wordCount']).toEqual([{ kind: 'quantity', amount: 123, unit: '1' }]);
       expect(result?.get(unknown)).toBeNull();
-      await f.hide(author);
+      expect(factReads()).toHaveLength(0);
+      expect(trace.records.filter(({ statement }) => statement === provenance.sql)).toHaveLength(1);
+
+      const setAuthorLocator = (present: boolean) =>
+        f.db.admin.query(
+          `UPDATE semantic.outbound_link SET present=$3
+           WHERE (route,subject_id)=($1,$2) AND property='schema:author'
+             AND filter_value='00000000-0000-0000-0000-000000000000'
+             AND present<>$3`,
+          [routeOf(book)!, book, present],
+        );
+      expect((await setAuthorLocator(false)).rowCount).toBe(1);
       expect(await visit.finish()).toBeNull();
+      expect((await setAuthorLocator(true)).rowCount).toBe(1);
+
+      await f.db.admin.query(
+        'UPDATE dbos.workflow_writer_fence_domain SET revision=revision+1, restore_generation=gen_random_uuid() WHERE singleton',
+      );
+      const acrossRestore = trace.records.length;
+      expect(await visit.finish()).toEqual(result);
+      expect(factReads(acrossRestore).length).toBeGreaterThan(0);
+
+      const nextVisit = await prepareListPresentationFacts(deps, ids, { languages: ['en'], workContext: true });
+      await f.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [partitionOf(routeOf(book)!)]);
+      const changedHome = trace.records.length;
+      expect(await nextVisit.finish()).toEqual(result);
+      expect(factReads(changedHome).length).toBeGreaterThan(0);
+      await f.hide(author);
+      expect(await nextVisit.finish()).toBeNull();
       const redacted = await readListPresentationFacts({ ...(await f.deps()), coLocatedHomes: true }, ids);
       expect(redacted.get(author)).toBeNull();
       expect(redacted.get(book)?.facts['schema:author']).toBeUndefined();
@@ -130,14 +217,739 @@ test('ordinary Book list facts close contributor and release evidence in one nat
       expect(closing.filter(({ statement }) => statement.includes('semantic.definition_activation'))).toHaveLength(1);
       expect(closing.filter(({ statement }) => statement === 'COMMIT')).toHaveLength(1);
 
+      const onOwnerSnapshot = async (close: CopyWorkListNativeClose) => {
+        const current = await close.prepare();
+        return withBoundedReadOnlyTransaction(f.pool, deps.deadline, async (client) => {
+          await client.query('SELECT 1 AS ranked_page_final');
+          return current(client);
+        });
+      };
+      const close = visit.nativeClose!();
+      expect(close.provisional).toEqual(result!);
+      const sharedStart = trace.records.length;
+      expect(await onOwnerSnapshot(close)).toBe(true);
+      const shared = trace.records.slice(sharedStart);
+      expect(shared.filter(({ statement }) => statement === 'COMMIT')).toHaveLength(1);
+      expect(new Set(shared.map(({ connectionId }) => connectionId)).size).toBe(1);
+      expect(shared.find(({ statement }) => statement.includes('a.minimum_authn_epoch::text AS epoch'))).toBeDefined();
+
       const release = structuredClone(bundledRelease);
       release.types['schema:Book']!.labels!.en = 'Book card contributor test';
       await f.publish(release);
       await f.publish(bundledRelease);
       expect(await visit.finish()).toBeNull();
+      expect(await onOwnerSnapshot(close)).toBe(false);
       const nextVisit = await prepareListPresentationFacts(deps, [book], { languages: ['en'], workContext: true });
       await f.hide(author);
       expect(await nextVisit.finish()).toBeNull();
+      expect(await onOwnerSnapshot(nextVisit.nativeClose!())).toBe(false);
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('published scalar Book facts reuse current identity and recheck it after a home change', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const book = await f.create('schema:Book', {
+      'schema:wordCount': quantity('+123'),
+      'schema:datePublished': date,
+    });
+    const noAccount = await f.create('schema:Book');
+    const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+    const options = { languages: ['en'], workContext: true };
+    const evidence = createSemanticCopyWorkEvidencePort();
+    const payload = await prepareBookListPublication(deps, [book], options, evidence);
+    expect(payload).toBeDefined();
+    const stock = await readListPresentationFacts(deps, [book], options);
+    const trace = observeSql(f.pool);
+    try {
+      const check = async (stored: string, expectedMappings: number, includeScalarHeads = false) => {
+        const list = openPublishedBookList(deps, [book], options, evidence, stored);
+        expect(list?.provisional).toEqual(stock);
+        const close = await list!.prepare();
+        const start = trace.records.length;
+        expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, close)).toBe(true);
+        const records = trace.records.slice(start);
+        expect(records.filter(({ statement }) => statement === mappingPage.sql)).toHaveLength(expectedMappings);
+        const packets = records.filter(({ statement }) => statement === listPacket.sql);
+        expect(packets).toHaveLength(1);
+        expect(packets[0]!.parameters[4] !== null).toBe(includeScalarHeads);
+        return records.filter(
+          ({ statement }) => statement === globalHeads.sql || statement === globalHeads['~standard'].query.text,
+        );
+      };
+      expect(await check(payload!, 0)).toHaveLength(0);
+      const stale = JSON.parse(payload!);
+      expect(stale.observation.factProof.selected.length).toBeGreaterThan(0);
+      stale.observation.factProof.inputs = '0'.repeat(64);
+      expect(await check(JSON.stringify(stale), 0)).toHaveLength(1);
+      delete stale.observation.originalMappingGuard;
+      expect(await check(JSON.stringify(stale), 1)).toHaveLength(1);
+      await f.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [partitionOf(routeOf(book)!)]);
+      await check(payload!, 1, true);
+
+      const card = (await prepareBookCardPublication(deps, noAccount, options, evidence))!;
+      const stored = JSON.parse(card.list);
+      expect(stored.observation.accountIds).toEqual([]);
+      const checkList = await openPublishedBookList(deps, [noAccount], options, evidence, card.list)!.prepare();
+      const listStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, checkList)).toBe(true);
+      const standaloneActivation = trace.records
+        .slice(listStart)
+        .find(({ statement }) => statement.startsWith('SELECT a.digest, a.head FROM core.partition'));
+      expect(standaloneActivation).toBeDefined();
+
+      const openCard = (packet: BookCardPublication) =>
+        openPublishedBookCards(deps, [noAccount], options, evidence, new Map([[noAccount, packet]]))!.prepare();
+      const combined = await openCard(card);
+      const combinedStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, combined)).toBe(true);
+      const combinedReads = trace.records.slice(combinedStart);
+      expect(combinedReads.some(({ statement }) => statement === standaloneActivation!.statement)).toBe(false);
+      expect(
+        combinedReads.filter(({ statement }) => statement.includes('semantic.definition_activation')),
+      ).toHaveLength(1);
+      const staleList = await openCard({ ...card, list: JSON.stringify({ ...stored, head: stored.head + 1 }) });
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, staleList)).toBe(false);
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await f.close();
+  }
+}, 60_000);
+
+test('a Book list opens on the successful summary snapshot and independently closes author visibility', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const author = await f.create('schema:Person', {}, { en: 'Public author' });
+    const edition = await f.create('bf:Instance');
+    const book = await f.create('schema:Book', {
+      'schema:author': author,
+      'schema:wordCount': quantity('+123'),
+      'rezics:representativeEdition': edition,
+    });
+    const lookahead = await f.create('schema:Book', { 'schema:author': author });
+    async function seedCover(subject: string, type: string, rank: 'normal' | 'preferred' = 'normal') {
+      const route = routeOf(subject)!;
+      const media = newId(route);
+      const url = 'https://images.example.test/book-cover';
+      const credit = {
+        rightsHolder: 'Cover Artist',
+        via: { name: 'Catalogue', url },
+        license: 'LicenseRef-unknown',
+        obligations: [],
+      };
+      const source = {
+        source: 'catalogue',
+        external_id: subject,
+        record_revision: '1',
+        digest: 'b'.repeat(64),
+        converter_revision: '1',
+        field_group: 'cover',
+        references: [{ parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: url } }] }],
+      };
+      await f.db.admin.query(
+        `INSERT INTO content.media
+           (route,media_id,container_id,uploader_id,reservation_request_id,purpose,media_type,byte_count,
+            actual_byte_count,sha256,state,key,transaction_id,source_url,credit,provenance,width,height,thumbhash,average_color)
+         VALUES ($1,$2,$3,$4,$2::uuid::text,'cover','image/jpeg',256,256,$5,'available',
+                 'm/'||$2::uuid::text||'/original',$6,$7,$8,$9,1200,1800,decode('AQID','base64'),'#5a4632')`,
+        [route, media, subject, f.accounts.editor, 'a'.repeat(64), newId(route), url, credit, source],
+      );
+      await f.db.admin.query(
+        `INSERT INTO content.media_variant
+           (route,media_id,format,width,height,media_type,byte_count,sha256,key,transaction_id)
+         VALUES ($1,$2,'webp',320,480,'image/webp',1,$3,$4,$5)`,
+        [route, media, 'c'.repeat(64), `m/${media}/webp-320`, newId(route)],
+      );
+      const { rows } = await f.db.admin.query(
+        'SELECT recorded_transaction_id FROM semantic.revision WHERE (route,subject_id,revision)=($1,$2,1)',
+        [route, subject],
+      );
+      const facts = itemFacts(
+        subject,
+        {
+          statements: {
+            'schema:image': [{ property: { id: 'schema:image' }, value: { type: 'value', content: media }, rank }],
+          },
+        },
+        type,
+        bundledRelease,
+      ).filter((fact) => fact.kind === 'statement');
+      const {
+        rows: [currentImage],
+      } = await f.db.admin.query<{ last: number }>(
+        'SELECT coalesce(max(log_seq),0) AS last FROM semantic.fact WHERE (route,subject_id,slot_id)=($1,$2,$3)',
+        [route, subject, facts[0]!.slot_id],
+      );
+      await writeFacts(f.db.admin, {
+        route,
+        subject_id: subject,
+        transaction_id: rows[0].recorded_transaction_id,
+        facts: facts.map((fact) => ({ ...fact, log_seq: fact.log_seq + currentImage!.last, release: bundledDigest })),
+      });
+      return media;
+    }
+    const editionCover = await seedCover(edition, 'bf:Instance');
+    const directCover = await seedCover(lookahead, 'schema:Book');
+    const frenchEdition = await f.create('bf:Instance');
+    const frenchCover = await seedCover(frenchEdition, 'bf:Instance');
+    const localized = await f.create(
+      'schema:Book',
+      { 'schema:author': author, 'schema:inLanguage': 'fr' },
+      { en: 'English Book', fr: 'Livre français', 'zh-Hans': '简体书名' },
+      {
+        'rezics:representativeEdition': [
+          citedValue('rezics:representativeEdition', edition),
+          {
+            ...citedValue('rezics:representativeEdition', frenchEdition),
+            qualifiers: [{ property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'fr' } }],
+          },
+        ],
+      },
+    );
+    const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+    const options = { languages: ['en'], workContext: true };
+    const trace = observeSql(f.pool);
+    try {
+      const stockSummaries = await readSubjectSummaries(deps, [book, lookahead], options);
+      expect(stockSummaries.get(book)?.cover?.media).toBe(editionCover);
+      expect(stockSummaries.get(lookahead)?.cover?.media).toBe(directCover);
+      const stock = await prepareListPresentationFacts(deps, [book], options);
+      const stockReads = trace.records.length;
+      const captured: { opening?: CopyWorkListOpening; observations: number } = { observations: 0 };
+      const summaries = await readSubjectSummaries(deps, [book, lookahead], {
+        ...options,
+        async observeBookSummaries() {
+          captured.observations++;
+          expect(
+            await openBookListPresentationOnSummary({ ...deps, deadline: deps.deadline + 1 }, [book], options),
+          ).toBeUndefined();
+          const opening = await openBookListPresentationOnSummary(deps, [book], options);
+          if (opening) captured.opening = opening;
+        },
+      });
+      expect(summaries).toEqual(stockSummaries);
+      expect(captured.observations).toBe(1);
+      expect(await openBookListPresentationOnSummary(deps, [book], options)).toBeUndefined();
+      expect(captured.opening).toBeDefined();
+      const summaryEnd = trace.records.length;
+      const shared = await captured.opening!();
+      const sharedReads = trace.records.slice(stockReads);
+      const accountOpening = sharedReads.filter(({ statement }) => statement.includes('AS release_matches'));
+      expect(accountOpening).toHaveLength(1);
+      expect(accountOpening[0]?.parameters[1]).toEqual([f.accounts.editor]);
+      expect(trace.records.indexOf(accountOpening[0]!)).toBeLessThan(summaryEnd);
+      expect(
+        trace.records
+          .slice(trace.records.indexOf(accountOpening[0]!) + 1, summaryEnd)
+          .some(
+            ({ statement, connectionId }) => statement === 'COMMIT' && connectionId === accountOpening[0]!.connectionId,
+          ),
+      ).toBe(true);
+      expect(sharedReads.filter(({ statement }) => statement === 'COMMIT')).toHaveLength(
+        trace.records.slice(0, stockReads).filter(({ statement }) => statement === 'COMMIT').length - 1,
+      );
+      expect(sharedReads.some(({ statement }) => statement === openingFloors.sql)).toBe(false);
+      expect(shared.nativeClose!().provisional).toEqual(stock.nativeClose!().provisional);
+      expect(await shared.finish()).toEqual(await stock.finish());
+      const originals = [book, lookahead];
+      const evidence = createSemanticCopyWorkEvidencePort();
+      const ordinaryList = await prepareListPresentationFacts(deps, originals, options);
+      await f.pool.query(
+        'CREATE TEMP TABLE prepared_book_card_fixture (original uuid PRIMARY KEY, payload text NOT NULL)',
+      );
+      for (const original of originals) {
+        const card = await prepareBookCardPublication(deps, original, options, evidence);
+        expect(card).toBeDefined();
+        await f.pool.query('INSERT INTO prepared_book_card_fixture VALUES ($1,$2)', [original, JSON.stringify(card)]);
+      }
+      const { rows: stored } = await f.pool.query<{ original: string; payload: string }>(
+        'SELECT original, payload FROM prepared_book_card_fixture WHERE original=ANY($1::uuid[])',
+        [originals],
+      );
+      const storedByOriginal = new Map(
+        stored.map(({ original, payload }) => [original, JSON.parse(payload) as BookCardPublication]),
+      );
+      const beforeOpenPublication = trace.records.length;
+      for (const [index, original] of originals.entries()) {
+        const card = storedByOriginal.get(original)!;
+        expect(card.original).toBe(original);
+        expect(card.coverState).toBe('available');
+        expect(card.summary).toEqual(stockSummaries.get(original));
+        expect(openPublishedBookList(deps, [originals[1 - index]!], options, evidence, card.list)).toBeUndefined();
+        expect(
+          openPublishedBookList(deps, [original], { ...options, languages: ['fr'] }, evidence, card.list),
+        ).toBeUndefined();
+      }
+      const publication = openPublishedBookCards(deps, [lookahead, book], options, evidence, storedByOriginal);
+      expect(publication).toBeDefined();
+      expect(trace.records).toHaveLength(beforeOpenPublication);
+      expect([...publication!.summaries.keys()]).toEqual([lookahead, book]);
+      expect(publication!.summaries).toEqual(stockSummaries);
+      expect(publication!.facts).toEqual(await ordinaryList.finish());
+      const validateCards = async () => {
+        const check = await publication!.prepare();
+        return withBoundedReadOnlyTransaction(f.pool, deps.deadline, check);
+      };
+      const closeStart = trace.records.length;
+      expect(await validateCards()).toBe(true);
+      const statements = trace.records.slice(closeStart).map(({ statement }) => statement);
+      const closingBasis = (statement: string) =>
+        statement.startsWith(`WITH basis AS (${summaryBasis.sql.trim().replace(/;$/, '')})`);
+      expect(statements.filter(closingBasis)).toHaveLength(1);
+      expect(statements.find(closingBasis)).toContain('AS representatives');
+      expect(statements).not.toContain(summaryRepresentatives.sql);
+      expect(statements).not.toContain(summaryRepresentatives['~standard'].query.text);
+      expect(statements).not.toContain(relatedStates['~standard'].query.text);
+      expect(statements).not.toContain(relatedStates.sql);
+      expect(statements.filter((statement) => statement === guardedListInput.sql)).toHaveLength(1);
+      expect(statements.filter((statement) => statement === floors.sql)).toHaveLength(1);
+      const closedMapping = trace.records.slice(closeStart).filter(({ statement }) => statement === mappingPage.sql);
+      expect(closedMapping).toHaveLength(1);
+      const relatedMappings = new Set<string>(
+        [lookahead, book].flatMap((id) => JSON.parse(storedByOriginal.get(id)!.list as string).observation.itemIds),
+      );
+      expect(relatedMappings.has(author)).toBe(true);
+      expect(closedMapping[0]!.parameters[0]).toEqual([...relatedMappings]);
+      expect(statements.filter((statement) => statement === provenance.sql)).toHaveLength(1);
+      const pairedAccountRead = trace.records
+        .slice(closeStart)
+        .filter(({ statement }) => statement.includes('AS release_matches'));
+      expect(pairedAccountRead).toHaveLength(1);
+      expect(pairedAccountRead[0]!.parameters[1]).toEqual([f.accounts.editor]);
+      expect(pairedAccountRead[0]!.parameters.slice(3)).toEqual([null, null]);
+      const rereadSelectedFacts = (statements: readonly string[]) =>
+        statements.some((statement) =>
+          [compactHistories, selectedCandidates, hiddenCandidates].some(
+            (query) => statement === query.sql || statement === query['~standard'].query.text,
+          ),
+        );
+      expect(rereadSelectedFacts(statements)).toBe(false);
+      const earlierCards = new Map(storedByOriginal);
+      const originalCard = earlierCards.get(book)!;
+      const earlierList = JSON.parse(originalCard.list as string);
+      expect(earlierList.observation.factProof).toBeDefined();
+      delete earlierList.observation.factProof;
+      earlierCards.set(book, { ...originalCard, list: JSON.stringify(earlierList) });
+      const earlier = openPublishedBookCards(deps, [lookahead, book], options, evidence, earlierCards)!;
+      expect(earlier.facts).toEqual(publication!.facts);
+      const checkEarlier = await earlier.prepare();
+      const earlierStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, checkEarlier)).toBe(true);
+      const reconstructedSubjects = (start: number) => {
+        const subjects = new Set<string>();
+        for (const { statement, parameters } of trace.records.slice(start)) {
+          if (
+            ![compactHistories, selectedCandidates].some(
+              (query) => statement === query.sql || statement === query['~standard'].query.text,
+            )
+          )
+            continue;
+          for (const { subject_id } of JSON.parse(String(parameters[0])) as { subject_id: string }[]) {
+            subjects.add(subject_id);
+          }
+        }
+        return subjects;
+      };
+      expect(reconstructedSubjects(earlierStart)).toEqual(new Set([book]));
+      const otherCard = earlierCards.get(lookahead)!;
+      const otherList = JSON.parse(otherCard.list as string);
+      delete otherList.observation.factProof;
+      earlierCards.set(lookahead, { ...otherCard, list: JSON.stringify(otherList) });
+      const noProofs = openPublishedBookCards(deps, [lookahead, book], options, evidence, earlierCards)!;
+      expect(noProofs.facts).toEqual(publication!.facts);
+      const noProofsClose = await noProofs.prepare();
+      const noProofsStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, noProofsClose)).toBe(true);
+      expect(reconstructedSubjects(noProofsStart)).toEqual(new Set([book, lookahead]));
+      expect(statements).not.toContain(fullSummaries['~standard'].query.text);
+      expect(statements).not.toContain(requestedLanguageSummaries['~standard'].query.text);
+      const profiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']];
+      const bundleOpeningStart = trace.records.length;
+      const bundle = await prepareBookCardPublicationBundle(deps, localized, profiles, evidence);
+      expect(bundle).toBeDefined();
+      const { originalMappingGuard, ...previousList } = bundle!.listBasis.observation;
+      expect(originalMappingGuard).toBeDefined();
+      const previousBasis = { ...bundle!.listBasis, observation: previousList };
+      const previousListPayload = serializedBookListBasis(previousBasis);
+      const previousBundle = JSON.stringify({ ...bundle!.bundle, list: previousListPayload });
+      expect(Buffer.byteLength(JSON.stringify(bundle!.bundle))).toBeGreaterThan(Buffer.byteLength(previousBundle));
+      expect(
+        encodeBookCardPublicationBundle(bundle!.bundle, bundle!.listBasis, Buffer.byteLength(previousBundle)),
+      ).toBe(previousBundle);
+      expect(trace.records.slice(bundleOpeningStart).map(({ statement }) => statement)).not.toContain(
+        identityConfirmation.sql,
+      );
+      const validateBundle = await bundle!.prepare();
+      const localizedCloseStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, validateBundle)).toBe(true);
+      const localizedClose = trace.records.slice(localizedCloseStart).map(({ statement }) => statement);
+      expect(localizedClose.filter(closingBasis)).toHaveLength(1);
+      expect(localizedClose.filter((statement) => statement === guardedListInput.sql)).toHaveLength(1);
+      for (const [index, languages] of profiles.entries()) {
+        const card = bookCardPublicationVariant(
+          localized,
+          bundle!.listBasis,
+          bundle!.bundle.variants[languages.join(',')]!,
+        );
+        const options = { languages, workContext: true };
+        const expected = (await readSubjectSummaries(deps, [localized], options)).get(localized);
+        expect(card.summary).toEqual(expected);
+        expect(card.summary.label?.language).toBe(['en', 'fr', 'zh-Hans'][index]);
+        expect(card.summary.cover?.media).toBe([editionCover, frenchCover, editionCover][index]);
+      }
+      await f.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [partitionOf(routeOf(book)!)]);
+      const recheckStart = trace.records.length;
+      expect(await validateCards()).toBe(true);
+      const rechecked = trace.records.slice(recheckStart);
+      const sameHome = partitionOf(routeOf(book)!) === partitionOf(routeOf(lookahead)!);
+      expect(reconstructedSubjects(recheckStart)).toEqual(new Set(sameHome ? [book, lookahead] : [book]));
+      expect(rechecked.filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(1);
+      expect(
+        rechecked.filter(({ statement }) => statement === requestedLanguageSummaries['~standard'].query.text),
+      ).toHaveLength(1);
+      const groups = [[book, author], [author, lookahead, author], [], [newId(routeOf(author)!)]];
+      await withBoundedReadOnlyTransaction(f.pool, deps.deadline, async (client) => {
+        const grouped = await observeListIdentityMappingGroupsInSnapshot(client, groups);
+        for (const [index, ids] of groups.entries())
+          expect(grouped?.[index]).toEqual(await observeListIdentityMappingsInSnapshot(client, ids));
+      });
+
+      const representative = (present: boolean) =>
+        f.db.admin.query(
+          `UPDATE semantic.outbound_link SET present=$4
+         WHERE route=$1 AND subject_id=$2 AND target_subject_id=$3 AND property='rezics:representativeEdition'`,
+          [routeOf(book), book, edition, present],
+        );
+      expect((await representative(false)).rowCount).toBe(1);
+      expect(await validateCards()).toBe(false);
+      expect((await readSubjectSummaries(deps, [book], options)).get(book)?.cover).toBeNull();
+      expect((await representative(true)).rowCount).toBe(1);
+      expect(await validateCards()).toBe(true);
+
+      const variantSize = (width: number, height: number) =>
+        f.db.admin.query(
+          "UPDATE content.media_variant SET width=$3,height=$4,key=$5 WHERE (route,media_id)=($1,$2) AND format='webp'",
+          [routeOf(directCover), directCover, width, height, `m/${directCover}/webp-${width}`],
+        );
+      composeSearchNativePorts();
+      const ranked: DiscoveryPage = {
+        hits: [
+          {
+            key: { owner: 'semantic', kind: 'schema:Book', route: routeOf(lookahead)!, id: lookahead },
+            summary: { kind: 'subject', value: stockSummaries.get(lookahead)! },
+            labels: { en: 'Native list subject' },
+          },
+        ],
+        kinds: { values: [], next: null },
+        next: 'retained-ranked-boundary',
+        as_of: '2026-12-04T00:00:00Z',
+      };
+      let stockRecovery = 0;
+      let allowNativeListClose = true;
+      let separateListReads = 0;
+      const readStock = async (limit: number) => {
+        stockRecovery++;
+        return {
+          selection: await readBookPageSummaries(deps, [lookahead, book], {
+            ...options,
+            limit,
+            retainClose: true,
+          }),
+          async list(ids: readonly string[]) {
+            const visit = await prepareListPresentationFacts(deps, ids, options);
+            return allowNativeListClose
+              ? visit
+              : {
+                  async finish() {
+                    separateListReads++;
+                    return visit.finish();
+                  },
+                };
+          },
+        };
+      };
+      const openStart = trace.records.length;
+      const mounted = await openPreparedBookCardPage({
+        deps,
+        originals: [lookahead, book],
+        limit: 1,
+        languages: options.languages,
+        async read(client, ids) {
+          expect(ids).toEqual([lookahead]);
+          const { rows } = await client.query<{ original: string; payload: string }>(
+            'SELECT original,payload FROM prepared_book_card_fixture WHERE original=ANY($1::uuid[])',
+            [ids],
+          );
+          return new Map(rows.map(({ original, payload }) => [original, JSON.parse(payload) as BookCardPublication]));
+        },
+        readStock: () => readStock(1),
+      });
+      expect(mounted?.selection.lookahead).toBe(book);
+      expect(mounted?.selection.summaries.get(book)).toBeNull();
+      expect(trace.records.slice(openStart).filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(0);
+      const stage = mounted!.stage(ranked);
+      expect(() => stage.afterFinish(ranked)).toThrow(expect.objectContaining({ code: 'search_restart_required' }));
+      const currentCard = await stage.close();
+      const currentCardCloseStart = trace.records.length;
+      await withBoundedReadOnlyTransaction(f.pool, deps.deadline, currentCard);
+      const currentCardStatements = trace.records.slice(currentCardCloseStart).map(({ statement }) => statement);
+      expect(
+        currentCardStatements.filter((statement) => statement === anonymousPermission['~standard'].query.text),
+      ).toHaveLength(2);
+      expect(currentCardStatements.filter(closingBasis)).toHaveLength(1);
+      expect(
+        currentCardStatements.filter(
+          (statement) =>
+            statement.includes('CROSS JOIN LATERAL') && statement.includes('FROM content.media AS candidate'),
+        ),
+      ).toHaveLength(1);
+      expect(currentCardStatements).not.toContain(relatedStates['~standard'].query.text);
+      expect(currentCardStatements).not.toContain(relatedStates.sql);
+      expect(
+        currentCardStatements.some((statement) =>
+          statement.includes("type='schema:Book' AND visibility='visible' LIMIT 1"),
+        ),
+      ).toBe(false);
+      expect(stage.afterFinish(ranked).next).toBe(ranked.next);
+      expect((await variantSize(640, 960)).rowCount).toBe(1);
+      expect(await validateCards()).toBe(false);
+      const rejected = await stage.close();
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, rejected)).rejects.toBeInstanceOf(
+        BookCardPresentationStale,
+      );
+      await stage.close.recover!();
+      const recovered = await stage.close();
+      const recoveryCloseStart = trace.records.length;
+      await withBoundedReadOnlyTransaction(f.pool, deps.deadline, recovered);
+      const recoveryClose = trace.records.slice(recoveryCloseStart).map(({ statement }) => statement);
+      expect(recoveryClose.filter((statement) => statement.startsWith('BEGIN'))).toHaveLength(1);
+      expect(
+        recoveryClose.filter((statement) => statement === requestedLanguageSummaries['~standard'].query.text),
+      ).toHaveLength(1);
+      expect(recoveryClose).not.toContain(relatedStates['~standard'].query.text);
+      expect(recoveryClose).not.toContain(relatedStates.sql);
+      expect(recoveryClose).toContain(anonymousPermission['~standard'].query.text);
+      const accepted = stage.afterFinish(ranked);
+      expect(stockRecovery).toBe(1);
+      expect(accepted.next).toBe(ranked.next);
+      expect(accepted.hits[0]).toMatchObject({
+        key: ranked.hits[0]!.key,
+        summary: { value: { cover: { media: directCover, variants: [{ format: 'webp', width: 640 }] } } },
+        facts: ordinaryList.nativeClose!().provisional.get(lookahead)?.facts,
+      });
+      expect((await readSubjectSummaries(deps, [lookahead], options)).get(lookahead)?.cover?.variants).toEqual([
+        { format: 'webp', width: 640 },
+      ]);
+
+      const warm = () => warmBookCardPublicationPage(deps, evidence);
+      const both = [lookahead, book];
+      const readStored = () => readPublishedBookCards(f.pool, both, options.languages);
+      const incarnations = async () =>
+        (
+          await f.db.admin.query<{ id: string; incarnation: string }>(
+            `SELECT subject_id::text AS id, incarnation::text FROM semantic.book_card_publication
+             WHERE subject_id=ANY($1::uuid[]) AND published IS NOT NULL`,
+            [both],
+          )
+        ).rows.map(({ id, incarnation }) => [id, incarnation] as const);
+      await warm();
+      const beforeEdit = new Map(await incarnations());
+      expect(beforeEdit.size).toBe(2);
+      const fullRanked = {
+        ...ranked,
+        hits: [
+          ...ranked.hits,
+          {
+            key: { owner: 'semantic', kind: 'schema:Book', route: routeOf(book)!, id: book },
+            summary: { kind: 'subject', value: stockSummaries.get(book)! },
+            labels: { en: 'Native list subject' },
+          },
+        ],
+      } satisfies DiscoveryPage;
+      const mountedBoth = await openPreparedBookCardPage({
+        deps,
+        originals: both,
+        limit: 2,
+        languages: options.languages,
+        read: readPublishedBookCards,
+        readStock: () => readStock(2),
+      });
+      expect(mountedBoth).toBeDefined();
+      const bothStage = mountedBoth!.stage(fullRanked);
+      expect((await variantSize(960, 1440)).rowCount).toBe(1);
+      const staleCover = await bothStage.close();
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, staleCover)).rejects.toBeInstanceOf(
+        BookCardPresentationStale,
+      );
+      await bothStage.close.recover!();
+      const repaired = await bothStage.close();
+      await withBoundedReadOnlyTransaction(f.pool, deps.deadline, repaired);
+      const repairedPage = bothStage.afterFinish(fullRanked);
+      expect(repairedPage.next).toBe(fullRanked.next);
+      expect(repairedPage.hits.map(({ key }) => key.id)).toEqual(both);
+      expect(repairedPage.hits[0]).toMatchObject({
+        summary: { value: { cover: { media: directCover, variants: [{ format: 'webp', width: 960 }] } } },
+      });
+      expect([...(await readStored()).keys()]).toEqual([book]);
+      expect(await incarnations()).toEqual([[book, beforeEdit.get(book)]]);
+      await warm(); // Wrap the sweep cursor.
+      await warm();
+      const afterRepair = new Map(await incarnations());
+      expect(afterRepair.size).toBe(2);
+      expect(afterRepair.get(book)).toBe(beforeEdit.get(book));
+      expect(afterRepair.get(lookahead)).not.toBe(beforeEdit.get(lookahead));
+      expect((await readStored()).get(lookahead)?.summary.cover?.variants).toEqual([{ format: 'webp', width: 960 }]);
+      expect((await variantSize(640, 960)).rowCount).toBe(1);
+
+      const changedDuringRecovery = mounted!.stage(ranked);
+      const beforeRecovery = await changedDuringRecovery.close();
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, beforeRecovery)).rejects.toBeInstanceOf(
+        BookCardPresentationStale,
+      );
+      await changedDuringRecovery.close.recover!();
+      const beforeSecondVariant = await changedDuringRecovery.close();
+      expect((await variantSize(960, 1440)).rowCount).toBe(1);
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, beforeSecondVariant)).rejects.toMatchObject({
+        code: 'search_restart_required',
+      });
+      expect(() => changedDuringRecovery.afterFinish(ranked)).toThrow(
+        expect.objectContaining({ code: 'search_restart_required' }),
+      );
+      expect((await variantSize(640, 960)).rowCount).toBe(1);
+
+      allowNativeListClose = false;
+      const withoutNativeClose = mounted!.stage(ranked);
+      await expect(withoutNativeClose.close.recover!()).rejects.toMatchObject({ code: 'search_restart_required' });
+      expect(separateListReads).toBe(0);
+      allowNativeListClose = true;
+
+      const beforeSourceFence = await changedDuringRecovery.close();
+      const fence = [tupleRoute(deps.routeKey, 'catalogue', lookahead), lookahead];
+      await f.db.admin.query(
+        `INSERT INTO content.source_fences(route,source,external_id,field_group,taken_down,security_revision,taken_down_at,takedown_id)
+         VALUES($1,'catalogue',$2,'cover',true,1,now(),gen_random_uuid())`,
+        fence,
+      );
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, beforeSourceFence)).rejects.toMatchObject({
+        code: 'search_restart_required',
+      });
+      expect((await variantSize(320, 480)).rowCount).toBe(1);
+      expect(await validateCards()).toBe(false);
+      expect((await readSubjectSummaries(deps, [lookahead], options)).get(lookahead)?.cover).toBeNull();
+      await f.db.admin.query(
+        `UPDATE content.source_fences SET taken_down=false,security_revision=2,taken_down_at=NULL,takedown_id=NULL
+         WHERE route=$1 AND source='catalogue' AND external_id=$2 AND field_group='cover'`,
+        fence,
+      );
+      expect(await validateCards()).toBe(true);
+      const stockPrefixStart = trace.records.length;
+      await readSubjectSummaries(deps, [lookahead, book], options);
+      const leanStart = trace.records.length;
+      const prefix = await readBookPageSummaries(deps, [lookahead, book], { ...options, limit: 1 });
+      expect(prefix.lookahead).toBe(book);
+      expect(prefix.summaries.get(lookahead)).toEqual(stockSummaries.get(lookahead));
+      expect(prefix.summaries.get(book)).toBeNull();
+      const leanStatements = trace.records.slice(leanStart).map(({ statement }) => statement);
+      expect(leanStatements).not.toContain(relatedStates['~standard'].query.text);
+      expect(leanStatements).not.toContain(relatedStates.sql);
+      expect(leanStatements).toContain(anonymousPermission['~standard'].query.text);
+      expect(trace.records.slice(leanStart).filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(
+        trace.records.slice(stockPrefixStart, leanStart).filter(({ statement }) => statement.startsWith('BEGIN'))
+          .length - 1,
+      );
+      const editor = [routeOf(f.accounts.editor)!, f.accounts.editor];
+      const fenceEditor = (fenced: boolean) =>
+        f.db.admin.query('UPDATE access.account SET authn_fenced=$3 WHERE (route,account_id)=($1,$2)', [
+          ...editor,
+          fenced,
+        ]);
+      expect((await fenceEditor(true)).rowCount).toBe(1);
+      expect(await shared.finish()).toBeNull();
+      expect(await stock.finish()).toBeNull();
+      expect(await validateCards()).toBe(false);
+      await fenceEditor(false);
+      expect(await shared.finish()).toEqual(await stock.finish());
+
+      const rename = await f.call(
+        'PATCH',
+        `/v1/subjects/${author}/terms`,
+        { labels: { en: 'Renamed public author' } },
+        'editor',
+        { 'if-match': '"1"' },
+      );
+      expect(rename.status).toBe(200);
+      expect((await readSubjectSummaries(deps, [localized], options)).get(localized)).toEqual(
+        bundle!.bundle.variants.en!.summary,
+      );
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, validateBundle)).toBe(false);
+      const oldBook = { originals: [book], payload: storedByOriginal.get(book)!.list };
+      const updatedLookahead = await prepareBookListPublication(deps, [lookahead], options, evidence);
+      expect(updatedLookahead).toBeDefined();
+      const currentLookahead = { originals: [lookahead], payload: updatedLookahead! };
+      const checkList = async (...entries: [typeof oldBook, ...(typeof oldBook)[]]) => {
+        const list = openPublishedBookListPage(deps, entries, options, evidence);
+        expect(list).toBeDefined();
+        expect([...list!.provisional.keys()]).toEqual(entries.flatMap((entry) => entry.originals));
+        const close = await list!.prepare();
+        return withBoundedReadOnlyTransaction(f.pool, deps.deadline, close);
+      };
+      expect(await checkList(currentLookahead)).toBe(true);
+      expect(await checkList(oldBook)).toBe(false);
+      expect(await checkList(currentLookahead, oldBook)).toBe(false);
+      expect(await checkList(oldBook, currentLookahead)).toBe(false);
+      const updatedBook = await prepareBookListPublication(deps, [book], options, evidence);
+      expect(updatedBook).toBeDefined();
+      const currentBook = { originals: [book], payload: updatedBook! };
+      expect(await checkList(currentLookahead, currentBook)).toBe(true);
+
+      await f.hide(author);
+      expect(await shared.finish()).toBeNull();
+      expect(await stock.finish()).toBeNull();
+      expect(await validateCards()).toBe(false);
+      expect(await checkList(currentLookahead, currentBook)).toBe(false);
+      await f.hide(lookahead);
+      const promoted = await readBookPageSummaries(deps, [lookahead, book], { ...options, limit: 1 });
+      expect(promoted.lookahead).toBeUndefined();
+      expect(promoted.summaries.get(lookahead)).toBeNull();
+      expect(promoted.summaries.get(book)?.cover?.media).toBe(editionCover);
+
+      const previousCover = await prepareBookCardPublication(deps, book, options, evidence);
+      expect(previousCover?.summary.cover?.media).toBe(editionCover);
+      const retained = openPublishedBookCards(deps, [book], options, evidence, new Map([[book, previousCover!]]));
+      expect(retained).toBeDefined();
+      const editionRevision = () =>
+        f.db.admin.query(
+          `SELECT r.revision, s.security_revision FROM semantic.subject s
+         JOIN semantic.revision r USING (route, subject_id)
+         WHERE (s.route,s.subject_id)=($1,$2) ORDER BY r.revision DESC LIMIT 1`,
+          [routeOf(edition), edition],
+        );
+      const previousRevision = (await editionRevision()).rows;
+      const replacement = await seedCover(edition, 'bf:Instance', 'preferred');
+      expect((await editionRevision()).rows).toEqual(previousRevision);
+      const currentCover = await retained!.prepare();
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, currentCover)).toBe(false);
+      expect((await readSubjectSummaries(deps, [book], options)).get(book)?.cover?.media).toBe(replacement);
+      const stockEdition = await readBookPageSummaries(deps, [book], { ...options, limit: 1, retainClose: true });
+      expect(stockEdition.summaries.get(book)?.cover?.media).toBe(replacement);
+      const closeStockEdition = await stockEdition.prepareClose!();
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, closeStockEdition)).toBe(true);
+      await f.hide(edition);
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, closeStockEdition)).toBe(false);
+      const hiddenEdition = await readBookPageSummaries(deps, [book], { ...options, limit: 1 });
+      expect(hiddenEdition.summaries.get(book)?.cover).toBeNull();
+      const withdrawnLookahead = await mounted!.stage(ranked).close();
+      await f.hide(book);
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, withdrawnLookahead)).rejects.toMatchObject({
+        code: 'search_restart_required',
+      });
     } finally {
       await trace.close();
     }
@@ -164,13 +976,33 @@ test('native list header and Access observations stay page-bounded across 1, 8 a
         expect(records.filter((row) => row.statement === headers.sql)).toHaveLength(3);
         expect(records.filter((row) => row.statement === floors.sql)).toHaveLength(3);
       }
-      const visit = await prepareListPresentationFacts({ ...(await f.deps()), coLocatedHomes: true }, [id]);
+      const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+      for (const width of [1, 8, 100]) {
+        const openingStart = trace.records.length;
+        const visit = await prepareListPresentationFacts(deps, ids.slice(0, width));
+        const opening = trace.records.slice(openingStart);
+        expect(opening.filter(({ statement }) => statement === openingFloors.sql)).toHaveLength(1);
+        expect(opening.filter(({ statement }) => statement === floors.sql)).toHaveLength(0);
+        const closingStart = trace.records.length;
+        const page = await visit.finish();
+        expect(page?.get(id)).toEqual({ id, facts: {} });
+        expect([...page!.values()].filter((value) => value === null)).toHaveLength(width - 1);
+        const closing = trace.records.slice(closingStart);
+        expect(closing.filter(({ statement }) => statement === floors.sql)).toHaveLength(1);
+        expect(closing.filter(({ statement }) => statement === openingFloors.sql)).toHaveLength(0);
+      }
+      const missingStart = trace.records.length;
+      const missing = await prepareListPresentationFacts(deps, [ids[1]!]);
+      expect(trace.records.slice(missingStart).filter(({ statement }) => statement === floors.sql)).toHaveLength(0);
+      expect((await missing.finish())?.get(ids[1]!)).toBeNull();
+
+      const visit = await prepareListPresentationFacts(deps, [id]);
       const first = await visit.finish();
       expect(first?.get(id)).toEqual({ id, facts: {} });
       first!.get(id)!.facts['test:caller'] = [];
       expect((await visit.finish())?.get(id)).toEqual({ id, facts: {} });
-      const baseline = trace.hold({ statement: floors.sql }, 'after');
-      const read = readListPresentationFacts(await f.deps(), [id]);
+      const baseline = trace.hold({ statement: openingFloors.sql }, 'after');
+      const read = readListPresentationFacts(deps, [id]);
       try {
         await Promise.race([
           baseline.entered,
@@ -186,6 +1018,34 @@ test('native list header and Access observations stay page-bounded across 1, 8 a
         baseline.release();
       }
       await expect(read).rejects.toMatchObject({ code: 'semantic_not_ready' });
+      expect(await visit.finish()).toBeNull();
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('a cold list opening reads fresh floors and refuses reuse after a Definitions ABA', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const id = await f.create('schema:Book', { 'schema:wordCount': quantity('+123') });
+    const release = structuredClone(bundledRelease);
+    release.types['schema:Book']!.listPresentation = { imageAspect: 'portrait', keyFacts: ['schema:wordCount'] };
+    const digest = await f.publish(release);
+    expect(verifiedBaseRelease(digest)).toBeUndefined();
+    const trace = observeSql(f.pool);
+    try {
+      const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+      const visit = await prepareListPresentationFacts(deps, [id]);
+      expect(trace.records.filter(({ statement }) => statement === openingFloors.sql)).toHaveLength(1);
+      expect(trace.records.filter(({ statement }) => statement === floors.sql)).toHaveLength(1);
+      expect((await visit.finish())?.get(id)?.facts['schema:wordCount']).toEqual([
+        { kind: 'quantity', amount: 123, unit: '1' },
+      ]);
+      await f.publish(bundledRelease);
+      expect(await f.publish(release)).toBe(digest);
       expect(await visit.finish()).toBeNull();
     } finally {
       await trace.close();

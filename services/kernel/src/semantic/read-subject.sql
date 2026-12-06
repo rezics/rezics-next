@@ -3,19 +3,22 @@
 WITH input AS NOT MATERIALIZED (
   SELECT route, :subject_id::uuid AS subject_id, (route / 16) AS partition_no
   FROM (SELECT :route::integer AS route) AS requested
+), policy AS NOT MATERIALIZED (
+  SELECT :probe_global_properties::boolean AS probe_global_properties,
+         :public_detail::boolean AS public_detail
 )
 SELECT s.subject_id::text AS id, s.type, account.account_id::text AS account,
        s.security_revision::text AS security_revision,
        redirect.target::text AS redirect, latest.revision, latest.release,
-       s.has_global_properties, s.has_members,
+       s.has_global_properties, s.has_members, s.has_published_book_summary,
        r.revision AS fact_revision, r.release AS fact_release, r.native AS native_revision,
        f.slot_id::text AS slot_id, f.log_seq, f.operation, f.kind,
        f.language, f.property, f.statement_id::text AS statement_id, f.body
-FROM input
+FROM input CROSS JOIN policy
 JOIN LATERAL (
   SELECT subject.subject_id, subject.type, subject.security_revision,
-         CASE WHEN :probe_global_properties::boolean THEN
-           (CASE WHEN :public_detail::boolean THEN
+         CASE WHEN policy.probe_global_properties THEN
+           (CASE WHEN policy.public_detail THEN
              -- An expansion alone creates no public value. An assertion, a Global adoption
              -- or a current Global rejection can feed the ordinary scalar resolver.
              EXISTS (
@@ -46,7 +49,12 @@ JOIN LATERAL (
          EXISTS (
            SELECT FROM semantic.merge_member AS member
            WHERE (member.route, member.subject_id) = (subject.route, subject.subject_id)
-         ) AS has_members
+         ) AS has_members,
+         CASE WHEN policy.public_detail AND subject.type = 'schema:Book' THEN EXISTS (
+           SELECT FROM semantic.book_card_publication AS card
+           WHERE (card.route, card.subject_id) = (subject.route, subject.subject_id)
+             AND card.published IS NOT NULL
+         ) END AS has_published_book_summary
   -- The named generic plan needs an ordered, closed UUID range to seek both primary-key columns.
   -- With simple equality it can filter every Subject sharing the route through the erasure index.
   FROM semantic.subject AS subject

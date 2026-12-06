@@ -28,29 +28,45 @@ import {
 import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS, type CommandTransaction } from '../command/command.ts';
-import { readPartition, type Partition } from '../partition/partition.ts';
+import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readFences } from '../content/source-fences.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
+import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import {
+  BOOK_KEYWORD_PREFIX_LIMIT,
   MAX_RELATION_FACET_PROBES,
   MAX_RELATION_FACET_VALUES,
+  SUBJECT_CANDIDATE_BATCH,
+  type BookKeywordAnchorClose,
+  type BookKeywordReleaseCheck,
   type CompleteWorkLinkReservation,
   type NativeWorkLinkEvidence,
   type NativeWorkLinkValue,
   type IndexedStatement,
+  type ReleaseActivation,
   type RelationFacetMatch,
   type RelationFacetProbe,
+  type RetainedBookKeywordPage,
   type RetainedRelationFacetPage,
+  type SubjectAnchor,
+  type SubjectAnchorSnapshot,
 } from '../search/source.ts';
-import { activeRelease, readBaseReleases, readRelease } from './definition-release-read.ts';
+import {
+  activeRelease,
+  ownsActiveRelationReleaseObserver,
+  readBaseReleases,
+  readRelease,
+} from './definition-release-read.ts';
 import { sourceTuple } from './fences.ts';
 import { readIdentitySubjectScope } from './identity-subject-scope.ts';
 import { prepareCharacterPersonPage } from '../search/character-person-voice.ts';
+import { anyCurrentMatch } from '../search/current-filter-plan.ts';
 import { indexedStatement, inSearchSnapshot, readSearchCanonicalGeneration } from './search-source.ts';
 import readSubjects from './search-source-subjects.sql';
+import readBookKeywordPrefix from './search-book-keyword-prefix.sql';
 import readBatch from './search-selected-batch.sql';
 import readProbeBatch from './search-selected-probe-batch.sql';
 import readCursors from './search-selected-cursors.sql';
@@ -99,8 +115,9 @@ type SourceSubject = {
   current_revision: number | null;
   selection_ready: boolean;
 };
+type RelationObservations = Map<string, SourceSubject | string | null>;
 type Prepared = {
-  partition: number;
+  complete: boolean;
   deadline: number;
   runtime: Awaited<ReturnType<typeof activeRelease>>;
   rows: SelectedStatement[];
@@ -111,7 +128,284 @@ type NativeRelationSnapshot = {
   tx: CommandTransaction;
   subjects: Map<string, SourceSubject | null>;
   owners: Map<number, Partition>;
+  bookKeywords?: true;
 };
+type RelationRequest = {
+  route: number;
+  subject_id: string;
+  property: string;
+  value: string;
+  revision: number;
+  prove_absence?: true;
+};
+type RelationCursor = Omit<RelationRequest, 'prove_absence'> & {
+  after_slot: string;
+  after_candidate: string;
+  previous_slot: string;
+  previous_candidate: string;
+};
+type RelationCursorRow = Awaited<ReturnType<typeof readCursors.run>>[number];
+type RoutedRequests = { partition: number; requests: RelationRequest[] };
+type RoutedSelections = { partition: number; cursors: RelationCursor[] };
+type RoutedOpening = { requests: RelationRequest[]; cursorRows: RelationCursorRow[]; selections?: SelectedStatement[] };
+type BookKeywordSnapshot = NativeRelationSnapshot & {
+  // Every home checks its own selection. The requested tag identity is shared within this snapshot.
+  keywordBases: Map<string, string | null>;
+  openingRows?: Map<number, RoutedOpening>;
+  closingRows?: {
+    cursors: Map<RelationRequest[], RelationCursorRow[]>;
+    selections: Map<RelationCursor[], SelectedStatement[]>;
+  };
+};
+type BookKeywordOpening = {
+  phase: BookKeywordSnapshot;
+  runtime: Prepared['runtime'];
+  needsRepair: boolean;
+};
+const BOOK_KEYWORD_HEADER_PREFETCH = 2 * MAX_RELATION_FACET_PROBES;
+
+function bookKeywordPhase(tx: CommandTransaction): BookKeywordSnapshot {
+  return { tx, owners: new Map(), subjects: new Map(), bookKeywords: true, keywordBases: new Map() };
+}
+
+const selectionLimit = (count: number) => Math.min(MAX_RELATION_FACET_VALUES, Math.max(1, Math.floor(1000 / count)));
+
+function rowsByHome<T extends { route: number | null }>(rows: T[]) {
+  const homes = new Map<number, T[]>();
+  for (const row of rows) {
+    if (row.route === null) continue;
+    const partition = partitionOf(row.route);
+    const page = homes.get(partition) ?? [];
+    page.push(row);
+    homes.set(partition, page);
+  }
+  return homes;
+}
+
+function relationCursor(row: RelationCursorRow): RelationCursor | undefined {
+  const { route, subject_id, property, value, revision, book_keyword_at_end, after_slot, after_candidate } = row;
+  if (route === null || subject_id === null || property === null || value === null || revision === null) return;
+  return {
+    route,
+    subject_id,
+    property,
+    value,
+    revision,
+    // Restored evidence can lie behind the retained cursor at exact Book keyword EOF.
+    after_slot: book_keyword_at_end ? ZERO : after_slot,
+    after_candidate: book_keyword_at_end ? ZERO : after_candidate,
+    previous_slot: after_slot,
+    previous_candidate: after_candidate,
+  };
+}
+
+async function readRoutedRelationCursors(tx: CommandTransaction, pages: readonly RoutedRequests[]) {
+  return rowsByHome(
+    await readCursors.run(tx, {
+      partition_no: null,
+      requests: pages.flatMap(({ requests }) => requests),
+    }),
+  );
+}
+
+async function readRoutedRelationSelections(tx: CommandTransaction, cuts: readonly RoutedSelections[]) {
+  const selected = new Map<number, SelectedStatement[]>();
+  // Keep the existing per-probe limit. Only homes with the same limit can share a statement.
+  const byLimit = Map.groupBy(
+    cuts.filter(({ cursors }) => cursors.length),
+    ({ cursors }) => selectionLimit(cursors.length),
+  );
+  for (const [propertyLimit, pages] of byLimit) {
+    const inputLimit = pages.reduce((count, cut) => count + cut.cursors.length * propertyLimit, 0);
+    if (pages.length < 2 || inputLimit > 4096) continue;
+    const rows = rowsByHome(
+      (await readProbeBatch.run(tx, {
+        partition_no: null,
+        requests: pages.flatMap(({ cursors }) => cursors),
+        property_limit: propertyLimit,
+        input_limit: inputLimit,
+      })) as SelectedStatement[],
+    );
+    for (const { partition } of pages) selected.set(partition, rows.get(partition) ?? []);
+  }
+  return selected;
+}
+
+async function readRelationOwner(client: CommandTransaction, partition: number, snapshot?: NativeRelationSnapshot) {
+  const owner = snapshot?.owners.get(partition) ?? (await readPartition(client, partition));
+  if (owner && owner.writeState !== 'moved') snapshot?.owners.set(partition, owner);
+  return owner;
+}
+
+const relationHeadersOnSnapshot = (partitionParameter: number) => `WITH owners AS MATERIALIZED (
+  SELECT partition_no AS "partitionNo",node,write_state AS "writeState",moved_to AS "movedTo",epoch,
+         position::text AS position
+  FROM core.partition WHERE partition_no=ANY($${partitionParameter}::integer[])
+), headers AS (
+  ${readSubjects.sql.trim().replace(/;$/, '')}
+)
+SELECT coalesce((SELECT jsonb_agg(to_jsonb(o)) FROM owners o),'[]'::jsonb) AS owners,
+       coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM headers h JOIN owners o
+         ON o."partitionNo"=(h.route >> 4) AND o."writeState"<>'moved'),'[]'::jsonb) AS subjects`;
+
+async function readRelationHeadersOnSnapshot(
+  tx: CommandTransaction,
+  subjects: readonly { id: string; route: number }[],
+  homes: readonly number[],
+  purpose: 'book-keyword' | 'source',
+) {
+  const operands = readSubjects['~standard'].query.encode({
+    partition_no: null,
+    routes: subjects.map(({ route }) => route),
+    subject_ids: subjects.map(({ id }) => id),
+  });
+  const {
+    rows: [observed],
+  } = await tx.query<{
+    owners: (Omit<Partition, 'position'> & { position: string })[];
+    subjects: SourceSubject[];
+  }>({
+    name:
+      purpose === 'book-keyword'
+        ? 'semantic_search_book_keyword_closing_headers_v1'
+        : 'semantic_search_source_relation_headers_v1',
+    text: `/* semantic:${purpose}:closing-headers */\n${relationHeadersOnSnapshot(operands.length + 1)}`,
+    values: [...operands, homes],
+  });
+  return observed;
+}
+
+async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly string[], closing = false) {
+  // Keep every cached row tied to the current transaction. Foreign identities
+  // that were encountered during the opening can join the same bounded read.
+  const subjects = [...new Set(ids)].flatMap((id) => {
+    const route = routeOf(id);
+    return route === null ? [] : [{ id, route }];
+  });
+  if (subjects.length > BOOK_KEYWORD_HEADER_PREFETCH) return;
+  const homes = new Set(subjects.map(({ route }) => partitionOf(route)));
+  if (homes.size < 2) return;
+  if (closing && phase.subjects.size === 0) {
+    // This phase owns the caller's closing snapshot. Read the native headers
+    // and their home gates together while retaining exact missing identities.
+    const observed = await readRelationHeadersOnSnapshot(phase.tx, subjects, [...homes], 'book-keyword');
+    if (!observed) return;
+    for (const owner of observed.owners)
+      phase.owners.set(owner.partitionNo, { ...owner, position: BigInt(owner.position) });
+    for (const { id, route } of subjects) {
+      const owner = phase.owners.get(partitionOf(route));
+      if (owner && owner.writeState !== 'moved') phase.subjects.set(id, null);
+    }
+    for (const header of observed.subjects) phase.subjects.set(header.id, header);
+    return;
+  }
+  const owners = await readPartitions(phase.tx, [...homes]);
+  for (const owner of owners) phase.owners.set(owner.partitionNo, owner);
+  const admitted = subjects.filter(({ id, route }) => {
+    const owner = phase.owners.get(partitionOf(route));
+    return owner && owner.writeState !== 'moved' && !phase.subjects.has(id);
+  });
+  if (!admitted.length) return;
+  for (const { id } of admitted) phase.subjects.set(id, null);
+  const rows = await readSubjects.run(phase.tx, {
+    partition_no: null,
+    routes: admitted.map(({ route }) => route),
+    subject_ids: admitted.map(({ id }) => id),
+  });
+  for (const row of rows) phase.subjects.set(row.id, row);
+}
+
+/** Reuse only the exact stable cut. Moved, advanced or unready homes need the Source fallback. */
+function stableBookKeywordAnchors(phase: BookKeywordSnapshot, anchors: BookKeywordAnchorClose) {
+  const current = new Map<number, SubjectAnchorSnapshot & { subjects: SubjectAnchor[] }>();
+  for (const id of anchors.originals) {
+    const row = phase.subjects.get(id);
+    const route = routeOf(id);
+    if (!row || route === null || row.route !== route || row.type !== 'schema:Book' || !row.selection_ready) return;
+    const partition = partitionOf(route);
+    const home = phase.owners.get(partition);
+    const expected = anchors.positions.get(partition);
+    if (
+      !expected ||
+      home?.writeState !== 'active' ||
+      home.epoch !== expected.epoch ||
+      home.position !== expected.position
+    )
+      return;
+    const snapshot = current.get(partition) ?? { partition, position: home.position, epoch: home.epoch, subjects: [] };
+    snapshot.subjects.push({
+      id,
+      type: row.type,
+      visibility: row.redirect ? 'hidden' : (row.visibility as SubjectAnchor['visibility']),
+      redirect: row.redirect,
+      securityRevision: Number(row.securityRevision),
+    });
+    current.set(partition, snapshot);
+  }
+  return current;
+}
+
+async function readBookKeywordOpeningRows(
+  phase: BookKeywordSnapshot,
+  headers: readonly SourceSubject[],
+  property: string,
+  value: string,
+) {
+  const requestsByHome = new Map<number, RelationRequest[]>();
+  for (const { id, route, type, visibility, redirect, current_revision: revision, selection_ready } of headers) {
+    const partition = partitionOf(route);
+    const home = phase.owners.get(partition);
+    if (
+      home?.writeState !== 'active' ||
+      home.movedTo !== null ||
+      type !== 'schema:Book' ||
+      visibility !== 'visible' ||
+      redirect !== null ||
+      revision === null ||
+      !selection_ready
+    )
+      return;
+    const requests = requestsByHome.get(partition) ?? [];
+    requests.push({ route, subject_id: id, property, value, revision, prove_absence: true });
+    requestsByHome.set(partition, requests);
+  }
+  const pages = [...requestsByHome].map(([partition, requests]) => ({ partition, requests }));
+  const cursorRowsByHome = await readRoutedRelationCursors(phase.tx, pages);
+  const selectionPages: RoutedSelections[] = [];
+  const opening = new Map<number, RoutedOpening>();
+  for (const { partition, requests } of pages) {
+    const cursorRows = cursorRowsByHome.get(partition);
+    if (!cursorRows || cursorRows.length !== requests.length) continue;
+    const cursors = cursorRows.flatMap((row) => relationCursor(row) ?? []);
+    if (cursors.length !== requests.length) continue;
+    // The cursor query already sought the exact active value. A home with only
+    // absence rows cannot contribute to the selected seek on this snapshot.
+    const absent = cursorRows.every((row) => row.book_keyword_absent);
+    opening.set(partition, { requests, cursorRows, ...(absent && { selections: [] }) });
+    if (!absent) selectionPages.push({ partition, cursors });
+  }
+  for (const [partition, selections] of await readRoutedRelationSelections(phase.tx, selectionPages))
+    opening.get(partition)!.selections = selections;
+  phase.openingRows = opening;
+}
+
+const nativeBookKeywordReaders = new WeakMap<object, { pool: Pool; routeKey: Uint8Array }>();
+
+export function ownsNativeBookKeywordReader(pool: Pool, routeKey: Uint8Array, reader: object): boolean {
+  const owner = nativeBookKeywordReaders.get(reader);
+  return (
+    owner?.pool === pool &&
+    owner.routeKey.length === routeKey.length &&
+    routeKey.every((byte, index) => byte === owner.routeKey[index])
+  );
+}
+
+const bookKeywordProbe = (subject: string, value: string): RelationFacetProbe => ({
+  subject,
+  property: 'schema:keywords',
+  value,
+  proveAbsence: true,
+});
 
 /** A raw key budget bounds rejects as well as published rows. No permission survives a call. */
 export function relationSource(pool: Pool, routeKey?: Uint8Array) {
@@ -119,13 +413,13 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
   async function canonicalPublicSubjects(
     ids: readonly string[],
     expected: ReadonlyMap<string, SourceSubject>,
-    observations?: Map<string, string>,
+    observations?: RelationObservations,
     reserveNative?: (operations: number, keys: number) => void,
     snapshot?: NativeRelationSnapshot,
   ): Promise<Map<string, { id: string; type: string }>> {
     const roots = [...new Set(ids)];
     const states = new Map<string, { visible: boolean; redirect: string | null; type: string }>();
-    if (snapshot) {
+    if (snapshot && !snapshot.bookKeywords) {
       for (const [id, subject] of expected)
         states.set(id, { visible: subject.visibility === 'visible', redirect: subject.redirect, type: subject.type });
     }
@@ -145,28 +439,45 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         groups.set(home, group);
       }
       pending = [];
+      // Ordinary Source disclosure reanchors the original and its relation targets
+      // after any source tuple reads. Read the bounded homes on one fresh snapshot.
+      const batched =
+        !snapshot && !observations && !reserveNative && groups.size > 1 && groups.size <= MAX_RELATION_FACET_PROBES
+          ? [...groups.values()].flat()
+          : undefined;
+      const headers =
+        batched && batched.length <= MAX_RELATION_FACET_PROBES
+          ? await inSearchSnapshot(pool, async (client) => {
+              const observed = await readRelationHeadersOnSnapshot(client, batched, [...groups.keys()], 'source');
+              return new Map(observed?.subjects.map((subject) => [subject.id, subject]));
+            })
+          : undefined;
       for (const [partition, group] of groups) {
-        reserveNative?.(4, group.length);
-        const parameters = {
-          partition_no: partition,
-          routes: group.map((x) => x.route),
-          subject_ids: group.map((x) => x.id),
-        };
-        const readSubjectsAt = async (client: CommandTransaction): Promise<SourceSubject[]> => {
-          const home = await readPartition(client, partition);
-          if (snapshot && home?.writeState !== 'active') throw new AccessUnavailableError('contention');
-          if (!home || home.writeState === 'moved') return [];
-          snapshot?.owners.set(partition, home);
-          return snapshot
-            ? ((await nativeSourceQuery(client, readSubjects, parameters)) as SourceSubject[])
-            : readSubjects.run(client, parameters);
-        };
-        const values = snapshot ? await readSubjectsAt(snapshot.tx) : await inSearchSnapshot(pool, readSubjectsAt);
-        const found = new Map(values.map((row) => [row.id, row]));
+        const unread = snapshot ? group.filter(({ id }) => !snapshot.subjects.has(id)) : group;
+        let values: SourceSubject[] = [];
+        if (!headers && unread.length) {
+          reserveNative?.(4, unread.length);
+          const parameters = {
+            partition_no: partition,
+            routes: unread.map(({ route }) => route),
+            subject_ids: unread.map(({ id }) => id),
+          };
+          const readSubjectsAt = async (client: CommandTransaction): Promise<SourceSubject[]> => {
+            const home = await readRelationOwner(client, partition, snapshot);
+            if (snapshot && !snapshot.bookKeywords && home?.writeState !== 'active')
+              throw new AccessUnavailableError('contention');
+            if (!home || home.writeState === 'moved') return [];
+            return snapshot && !snapshot.bookKeywords
+              ? ((await nativeSourceQuery(client, readSubjects, parameters)) as SourceSubject[])
+              : readSubjects.run(client, parameters);
+          };
+          values = snapshot ? await readSubjectsAt(snapshot.tx) : await inSearchSnapshot(pool, readSubjectsAt);
+        }
+        const found = headers ?? new Map(values.map((row) => [row.id, row]));
         for (const { id } of group) {
-          const value = found.get(id);
+          const value = snapshot?.subjects.has(id) ? snapshot.subjects.get(id) : found.get(id);
           snapshot?.subjects.set(id, value ?? null);
-          observations?.set(`identity:${id}`, JSON.stringify(value ?? null));
+          observations?.set(`identity:${id}`, value ?? null);
           const before = expected.get(id);
           const stable =
             !before ||
@@ -185,7 +496,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       }
       pending = [...new Set(pending)];
     }
-    if (snapshot && pending.some((id) => !states.has(id))) throw new AccessUnavailableError('contention');
+    if (snapshot && !snapshot.bookKeywords && pending.some((id) => !states.has(id)))
+      throw new AccessUnavailableError('contention');
     const allowed = new Map<string, { id: string; type: string }>();
     for (const root of roots) {
       const seen = new Set<string>();
@@ -213,7 +525,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
   async function publicSubjects(
     ids: readonly string[],
     expected: ReadonlyMap<string, SourceSubject>,
-    observations?: Map<string, string>,
+    observations?: RelationObservations,
     reserveNative?: (operations: number, keys: number) => void,
     snapshot?: NativeRelationSnapshot,
   ): Promise<Set<string>> {
@@ -225,7 +537,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     releases: ReadonlyMap<string, Release | null>,
     expected: ReadonlyMap<string, SourceSubject>,
     runtime: Prepared['runtime'],
-    observations?: Map<string, string>,
+    observations?: RelationObservations,
     reserveNative?: (operations: number, keys: number) => void,
     snapshot?: NativeRelationSnapshot,
   ): Promise<{ subject: string; statement: IndexedStatement }[]> {
@@ -364,8 +676,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         const page = group.slice(offset, offset + 100);
         reserveNative?.(4, page.length);
         const readFencesAt = async (client: CommandTransaction) => {
-          const home = await readPartition(client, partition);
-          if (snapshot && home?.writeState !== 'active') throw new AccessUnavailableError('contention');
+          const home = await readRelationOwner(client, partition, snapshot?.bookKeywords ? snapshot : undefined);
+          if (snapshot && !snapshot.bookKeywords && home?.writeState !== 'active')
+            throw new AccessUnavailableError('contention');
           return !home || home.writeState === 'moved' ? [] : readFences(client, page);
         };
         const fences = snapshot ? await readFencesAt(snapshot.tx) : await inSearchSnapshot(pool, readFencesAt);
@@ -390,9 +703,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       .map((item) => ({ subject: item.row.subject_id, statement: item.statement }));
   }
 
-  async function runtimeIsCurrent(runtime: Prepared['runtime']): Promise<boolean> {
+  async function runtimeIsCurrent(runtime: Prepared['runtime'], deadline?: number): Promise<boolean> {
     if (!runtime) return false;
-    const current = await activeRelease(pool);
+    const current = await activeRelease(pool, undefined, deadline);
     return current?.digest === runtime.digest && current.head === runtime.head;
   }
 
@@ -523,7 +836,13 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     return result;
   };
 
-  async function prepareMatch(partition: number, probes: readonly RelationFacetProbe[], deadline: number) {
+  async function prepareMatch(
+    partition: number,
+    probes: readonly RelationFacetProbe[],
+    deadline: number,
+    bookKeywords = false,
+    opening?: BookKeywordOpening,
+  ) {
     if (!Number.isInteger(partition) || partition < 0 || partition >= 4096 || !Array.isArray(probes))
       throw new TypeError('Invalid relation probe page');
     for (const probe of probes) {
@@ -561,32 +880,59 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       p.qualifiers === undefined &&
       p.spoilerThreshold === undefined &&
       routeOf(p.value) !== null;
-    type Request = {
-      route: number;
-      subject_id: string;
-      property: string;
-      value: string;
-      revision: number;
-      prove_absence?: true;
-    };
+    async function selectedRows(client: CommandTransaction, cursors: RelationCursor[]): Promise<SelectedStatement[]> {
+      if (!cursors.length) return [];
+      return readProbeBatch.run(client, {
+        partition_no: partition,
+        requests: cursors,
+        property_limit: selectionLimit(cursors.length),
+        input_limit: 1000,
+      }) as Promise<SelectedStatement[]>;
+    }
     const unique = [...new Map(probes.map((p) => [keyOf(p), p])).values()];
-    const admitted = new Map<string, { probes: RelationFacetProbe[]; request: Request }>();
+    const subjectIds = unique.map(({ subject }) => subject);
+    async function probeSubjects(client: CommandTransaction, phase?: BookKeywordSnapshot): Promise<SourceSubject[]> {
+      if (phase && subjectIds.every((id) => phase.subjects.has(id)))
+        return subjectIds.flatMap((id) => {
+          const row = phase.subjects.get(id);
+          return row ? [row] : [];
+        });
+      return readSubjects.run(client, {
+        partition_no: partition,
+        routes: subjectIds.map((id) => routeOf(id)!),
+        subject_ids: subjectIds,
+      });
+    }
+    const admitted = new Map<string, { probes: RelationFacetProbe[]; request: RelationRequest }>();
     const constructions = new Map<Release, ReturnType<typeof createFilterConstruction>>();
     const results = new Map<string, RelationFacetMatch>();
-    async function singletonKeywordBasis(client: PoolClient, value: string): Promise<string | null> {
-      const scope = await readIdentitySubjectScope(client, value);
-      return scope.state === 'ready' && scope.terminal === value && scope.count === 1 ? scope.basis : null;
+    async function singletonKeywordBasis(
+      client: CommandTransaction,
+      value: string,
+      phase?: BookKeywordSnapshot,
+    ): Promise<string | null> {
+      const cached = phase?.keywordBases.get(value);
+      if (cached !== undefined) return cached;
+      const scope = await readIdentitySubjectScope(
+        client,
+        value,
+        phase?.tx === client ? { coLocatedHomes: true } : undefined,
+      );
+      const basis = scope.state === 'ready' && scope.terminal === value && scope.count === 1 ? scope.basis : null;
+      phase?.keywordBases.set(value, basis);
+      return basis;
     }
-    const snapshot = await inSearchSnapshot(pool, async (client) => {
-      const home = await readPartition(client, partition);
+    const readCut = async (client: CommandTransaction) => {
+      const home = await readRelationOwner(client, partition, opening?.phase);
       if (!home || home.writeState === 'moved') return null;
-      const runtime = await activeRelease(client);
+      const runtime = opening ? opening.runtime : await activeRelease(client);
       if (!runtime) return null;
-      const local = await readSubjects.run(client, {
-        partition_no: partition,
-        routes: unique.map((p) => routeOf(p.subject)!),
-        subject_ids: unique.map((p) => p.subject),
-      });
+      const local = await probeSubjects(client, opening?.phase);
+      const pending = local.find((subject) => !subject.selection_ready);
+      if (pending && opening) {
+        opening.needsRepair = true;
+        return null;
+      }
       const subjects = new Map(local.map((row) => [row.id, row]));
       for (const probe of unique) {
         const subject = subjects.get(probe.subject);
@@ -652,59 +998,36 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           candidate.request.prove_absence = true;
       }
       const requests = [...admitted.values()].map(({ request }) => request);
-      const absences: Request[] = [];
+      const absences: RelationRequest[] = [];
       const keywordBases = new Map<string, string | null>();
+      const prefetched = opening?.phase.openingRows?.get(partition);
+      const openRows = prefetched && isDeepStrictEqual(prefetched.requests, requests) ? prefetched : undefined;
       const cursors = requests.length
-        ? (await readCursors.run(client, { partition_no: partition, requests })).flatMap((cursor) => {
-            if (
-              cursor.route === null ||
-              cursor.subject_id === null ||
-              cursor.property === null ||
-              cursor.value === null ||
-              cursor.revision === null
-            )
-              return [];
-            if (cursor.book_keyword_absent) {
-              const candidate = admitted.get(
-                nativeKey({ subject: cursor.subject_id, property: cursor.property, value: cursor.value }),
-              );
-              if (candidate?.request.prove_absence) absences.push(candidate.request);
-            }
-            return [
-              {
-                route: cursor.route,
-                subject_id: cursor.subject_id,
-                property: cursor.property,
-                value: cursor.value,
-                revision: cursor.revision,
-                // A restored witness can be behind a retained cursor. At exact
-                // Book keyword EOF, use this page's bounded read to revisit it.
-                after_slot: cursor.book_keyword_at_end ? ZERO : cursor.after_slot,
-                after_candidate: cursor.book_keyword_at_end ? ZERO : cursor.after_candidate,
-                previous_slot: cursor.after_slot,
-                previous_candidate: cursor.after_candidate,
-              },
-            ];
-          })
+        ? (openRows?.cursorRows ?? (await readCursors.run(client, { partition_no: partition, requests }))).flatMap(
+            (row) => {
+              const cursor = relationCursor(row);
+              if (!cursor) return [];
+              if (row.book_keyword_absent) {
+                const candidate = admitted.get(
+                  nativeKey({ subject: cursor.subject_id, property: cursor.property, value: cursor.value }),
+                );
+                if (candidate?.request.prove_absence) absences.push(candidate.request);
+              }
+              return [cursor];
+            },
+          )
         : [];
       // The public facet value is a terminal ID. Another stored ID could still resolve to it.
       for (const request of absences) {
         if (!keywordBases.has(request.value))
-          keywordBases.set(request.value, await singletonKeywordBasis(client, request.value));
+          keywordBases.set(request.value, await singletonKeywordBasis(client, request.value, opening?.phase));
         if (!keywordBases.get(request.value)) continue;
         const candidate = admitted.get(
           nativeKey({ subject: request.subject_id, property: request.property, value: request.value }),
         )!;
         for (const probe of candidate.probes) if (wantsAbsence(probe)) results.set(keyOf(probe), false);
       }
-      const rows = cursors.length
-        ? ((await readProbeBatch.run(client, {
-            partition_no: partition,
-            requests: cursors,
-            property_limit: Math.min(MAX_RELATION_FACET_VALUES, Math.max(1, Math.floor(1000 / cursors.length))),
-            input_limit: 1000,
-          })) as SelectedStatement[])
-        : [];
+      const rows = openRows?.selections ?? (await selectedRows(client, cursors));
       // The active pointer already proves the immutable base in this snapshot.
       const stored = rows.map(({ release }) => release).filter((digest) => digest !== runtime.digest);
       const releases = await readBaseReleases(client, stored);
@@ -718,11 +1041,14 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         absences: absences.filter(({ value }) => keywordBases.get(value)),
         keywordBases,
         ownerEpoch: home.epoch,
-        pending: local.find((subject) => !subject.selection_ready),
+        activeOwner: home.writeState === 'active' && home.movedTo === null,
+        pending,
       };
-    });
+    };
+    const snapshot = opening ? await readCut(opening.phase.tx) : await inSearchSnapshot(pool, readCut);
     if (!snapshot) return null;
-    const { runtime, subjects, releases, cursors, rows, absences, keywordBases, ownerEpoch, pending } = snapshot;
+    const { runtime, subjects, releases, cursors, rows, absences, keywordBases, ownerEpoch, activeOwner, pending } =
+      snapshot;
     if (pending)
       await withBoundedReadConnection(
         pool,
@@ -733,40 +1059,94 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           isUncertainSettledQueryError: () => true,
         },
       );
-    const observations = new Map<string, string>();
-    const statements = await disclosed(rows, releases, subjects, runtime, observations);
+    const observations: RelationObservations = new Map();
+    if (opening) for (const [id, subject] of subjects) opening.phase.subjects.set(id, subject);
+    const statements = await disclosed(rows, releases, subjects, runtime, observations, undefined, opening?.phase);
     const admittedProbes = [...admitted.values()].flatMap(({ probes }) => probes);
+    let bookKeywordMatches: boolean[] | undefined;
+    if (
+      bookKeywords &&
+      activeOwner &&
+      !pending &&
+      admittedProbes.length === unique.length &&
+      unique.every((probe) => wantsAbsence(probe) && subjects.get(probe.subject)?.type === 'schema:Book')
+    ) {
+      const witnesses = new Set(
+        statements.map(({ subject, statement: { property, value } }) => nativeKey({ subject, property, value })),
+      );
+      // A certified absence still needs the ordinary path if it must reset
+      // retained probe progress. The shared opening keeps all other absences
+      // on the same snapshot as the positive witnesses.
+      const absent = new Set(
+        opening
+          ? absences.map(({ subject_id: subject, property, value }) => nativeKey({ subject, property, value }))
+          : [],
+      );
+      for (const { subject_id: subject, property, value, previous_slot, previous_candidate } of cursors)
+        if (previous_slot !== ZERO || previous_candidate !== ZERO)
+          absent.delete(nativeKey({ subject, property, value }));
+      const matches = probes.map((probe) => {
+        const key = nativeKey(probe);
+        if (witnesses.has(key)) return true;
+        if (absent.has(key)) return false;
+      });
+      if (matches.every((match) => match !== undefined)) bookKeywordMatches = matches;
+    }
+    async function revalidateEvidence(phase?: BookKeywordSnapshot): Promise<boolean> {
+      const readCurrent = async (client: CommandTransaction) => {
+        const home = await readRelationOwner(client, partition, phase);
+        if (!home || home.writeState === 'moved') return null;
+        if (
+          (bookKeywordMatches || absences.length) &&
+          (home.writeState !== 'active' || home.movedTo !== null || home.epoch !== ownerEpoch)
+        )
+          return null;
+        if (absences.length) {
+          const current =
+            phase?.closingRows?.cursors.get(absences) ??
+            (await readCursors.run(client, { partition_no: partition, requests: absences }));
+          if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
+            return null;
+          for (const [value, basis] of keywordBases)
+            if (basis !== null && (await singletonKeywordBasis(client, value, phase)) !== basis) return null;
+        }
+        // Account erasure and retention can change row disclosure independently of the Subject header.
+        if (
+          bookKeywords &&
+          statements.length &&
+          !isDeepStrictEqual(rows, phase?.closingRows?.selections.get(cursors) ?? (await selectedRows(client, cursors)))
+        )
+          return null;
+        return probeSubjects(client, phase);
+      };
+      const current = phase ? await readCurrent(phase.tx) : await inSearchSnapshot(pool, readCurrent);
+      if (!current || !isDeepStrictEqual(subjects, new Map(current.map((row) => [row.id, row])))) return false;
+      if (phase) for (const row of current) phase.subjects.set(row.id, row);
+      const finalObservations: RelationObservations = new Map();
+      const finalStatements = await disclosed(rows, releases, subjects, runtime, finalObservations, undefined, phase);
+      return isDeepStrictEqual(observations, finalObservations) && isDeepStrictEqual(statements, finalStatements);
+    }
     return {
       partition,
       input: probes,
       probes: admittedProbes,
       statements,
+      ...(bookKeywordMatches && {
+        bookKeywordMatches,
+        bookKeywordCut: {
+          partition,
+          runtime,
+          identities: [...observations.keys()].flatMap((key) =>
+            key.startsWith('identity:') ? [key.slice('identity:'.length)] : [],
+          ),
+          revalidateEvidence,
+          ownerEpoch,
+          absences,
+          cursors: statements.length ? cursors : [],
+        },
+      }),
       async revalidate() {
-        const current = await inSearchSnapshot(pool, async (client) => {
-          const home = await readPartition(client, partition);
-          if (!home || home.writeState === 'moved') return null;
-          if (absences.length) {
-            if (home.writeState !== 'active' || home.movedTo !== null || home.epoch !== ownerEpoch) return null;
-            const current = await readCursors.run(client, { partition_no: partition, requests: absences });
-            if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
-              return null;
-            for (const [value, basis] of keywordBases)
-              if (basis !== null && (await singletonKeywordBasis(client, value)) !== basis) return null;
-          }
-          return readSubjects.run(client, {
-            partition_no: partition,
-            routes: unique.map((p) => routeOf(p.subject)!),
-            subject_ids: unique.map((p) => p.subject),
-          });
-        });
-        if (!current || !isDeepStrictEqual(subjects, new Map(current.map((row) => [row.id, row])))) return false;
-        const finalObservations = new Map<string, string>();
-        const finalStatements = await disclosed(rows, releases, subjects, runtime, finalObservations);
-        return (
-          isDeepStrictEqual(observations, finalObservations) &&
-          isDeepStrictEqual(statements, finalStatements) &&
-          (await runtimeIsCurrent(runtime))
-        );
+        return (await revalidateEvidence()) && (await runtimeIsCurrent(runtime));
       },
       async finish(witnesses: readonly RelationFacetMatch[]): Promise<RelationFacetMatch[]> {
         for (const [index, probe] of admittedProbes.entries())
@@ -821,7 +1201,270 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     };
   }
 
+  type RelationCut = NonNullable<Awaited<ReturnType<typeof prepareMatch>>>;
+
+  async function readBookKeywordClosingRows(
+    phase: BookKeywordSnapshot,
+    cuts: readonly NonNullable<RelationCut['bookKeywordCut']>[],
+  ) {
+    const closingRows: NonNullable<BookKeywordSnapshot['closingRows']> = { cursors: new Map(), selections: new Map() };
+    const absencePages = cuts.filter(({ absences }) => absences.length);
+    if (absencePages.length > 1) {
+      const rows = await readRoutedRelationCursors(
+        phase.tx,
+        absencePages.map(({ partition, absences }) => ({ partition, requests: absences })),
+      );
+      for (const { partition, absences } of absencePages) closingRows.cursors.set(absences, rows.get(partition) ?? []);
+    }
+    const selections = await readRoutedRelationSelections(phase.tx, cuts);
+    for (const { partition, cursors } of cuts) {
+      const selected = selections.get(partition);
+      if (selected) closingRows.selections.set(cursors, selected);
+    }
+    phase.closingRows = closingRows;
+  }
+
+  async function revalidateBookKeywordCuts(
+    cuts: readonly RelationCut[],
+    deadline: number,
+    sharedOpening: boolean,
+    closingRelease?: BookKeywordReleaseCheck,
+    finalClient?: CommandTransaction,
+    anchors?: BookKeywordAnchorClose,
+    activation?: ReleaseActivation,
+  ) {
+    // A composed caller with its own snapshot keeps the normal nested read contract.
+    if (!finalClient && currentReadSnapshot(pool)) {
+      for (const cut of cuts) if (!(await cut.revalidate())) return false;
+      return true;
+    }
+    const group = cuts.flatMap((cut) => (cut.bookKeywordCut ? [cut.bookKeywordCut] : []));
+    const runtime = group[0]?.runtime;
+    if (
+      !runtime ||
+      group.length !== cuts.length ||
+      group.some((cut) => cut.runtime.digest !== runtime.digest || cut.runtime.head !== runtime.head)
+    ) {
+      await anchors?.verify();
+      return false;
+    }
+    const verify = async (tx: CommandTransaction) => {
+      const phase = bookKeywordPhase(tx);
+      if (sharedOpening) {
+        const subjects = new Set(cuts.flatMap(({ input }) => input.map(({ subject }) => subject)));
+        if (finalClient)
+          for (const { identities } of group) {
+            for (const id of identities) {
+              if (subjects.size >= BOOK_KEYWORD_HEADER_PREFETCH) break;
+              subjects.add(id);
+            }
+            if (subjects.size >= BOOK_KEYWORD_HEADER_PREFETCH) break;
+          }
+        const combined = anchors && new Set([...subjects, ...anchors.originals]);
+        const share = combined && combined.size <= BOOK_KEYWORD_HEADER_PREFETCH;
+        await readBookKeywordHeaders(phase, [...(share ? combined : subjects)], finalClient !== undefined);
+        if (anchors) await anchors.verify(share ? stableBookKeywordAnchors(phase, anchors) : undefined);
+        if (
+          group.length > 1 &&
+          new Set(group.map(({ partition }) => partition)).size === group.length &&
+          group.every(({ partition, ownerEpoch }) => {
+            const home = phase.owners.get(partition);
+            return home?.writeState === 'active' && home.movedTo === null && home.epoch === ownerEpoch;
+          })
+        )
+          await readBookKeywordClosingRows(phase, group);
+      }
+      for (const cut of group) if (!(await cut.revalidateEvidence(phase))) return false;
+      return true;
+    };
+    if (finalClient) {
+      if (!(await verify(finalClient))) return false;
+      const active = activation ?? (await activeRelease(finalClient));
+      return active?.digest === runtime.digest && active.head === runtime.head;
+    }
+    const current = await withReadTransaction(pool, verify, deadline);
+    if (!current) return false;
+    // Search will close both opening pins with a live read after all evidence groups have settled.
+    if (
+      closingRelease &&
+      closingRelease.opening.digest === runtime.digest &&
+      closingRelease.opening.head === runtime.head &&
+      ownsActiveRelationReleaseObserver(pool, closingRelease.observe, deadline)
+    )
+      return true;
+    return runtimeIsCurrent(runtime, deadline);
+  }
+
+  async function prepareBookKeywordOnIdentitySnapshot(
+    client: PoolClient,
+    headers: readonly SourceSubject[],
+    value: string,
+    runtime: NonNullable<Prepared['runtime']>,
+    deadline: number,
+  ): Promise<RetainedBookKeywordPage | undefined> {
+    if (!headers.length || headers.length > MAX_RELATION_FACET_PROBES) return;
+    const partitions = new Map<number, RelationFacetProbe[]>();
+    const opening = { phase: bookKeywordPhase(client), runtime, needsRepair: false };
+    for (const header of headers) {
+      opening.phase.subjects.set(header.id, header);
+      const partition = partitionOf(header.route);
+      const probes = partitions.get(partition) ?? [];
+      probes.push(bookKeywordProbe(header.id, value));
+      partitions.set(partition, probes);
+    }
+    await readBookKeywordHeaders(
+      opening.phase,
+      headers.map(({ id }) => id),
+    );
+    const property = 'schema:keywords';
+    if (
+      partitions.size > 1 &&
+      routeKey &&
+      routeOf(value) !== null &&
+      runtime.release?.properties[property]?.datatype === 'wikibase-item' &&
+      facetProperties(runtime.release, ['schema:Book']).includes(property) &&
+      relationFacetProperty(runtime.release, property)
+    )
+      await readBookKeywordOpeningRows(opening.phase, headers, property, value);
+    const cuts: RelationCut[] = [];
+    const matches = new Map<string, boolean>();
+    for (const [partition, probes] of partitions) {
+      const cut = await prepareMatch(partition, probes, deadline, true, opening);
+      // Repair, progress writes, and incomplete witnesses use the usual reader
+      // after the identity transaction has returned.
+      if (!cut?.bookKeywordMatches || !cut.bookKeywordCut) return;
+      cuts.push(cut);
+      for (const [index, probe] of probes.entries()) matches.set(probe.subject, cut.bookKeywordMatches[index]!);
+    }
+    delete opening.phase.openingRows;
+    const revalidate = (check?: BookKeywordReleaseCheck) =>
+      withRequestDeadline(deadline, () => revalidateBookKeywordCuts(cuts, deadline, true, check));
+    return {
+      matches: headers.map(({ id }) => matches.get(id)!),
+      revalidate: () => revalidate(),
+      revalidateBeforeReleaseCheck: revalidate,
+      revalidateOnSnapshot: (client, anchors, activation) =>
+        withRequestDeadline(deadline, () =>
+          revalidateBookKeywordCuts(cuts, deadline, true, undefined, client, anchors, activation),
+        ),
+    };
+  }
+
+  async function prepareBookKeywords(
+    subjects: readonly string[],
+    requested: readonly string[],
+    deadline: number,
+    provisional: boolean,
+  ) {
+    const ids = [...subjects];
+    const keywords = [...requested];
+    if (
+      ids.length > SUBJECT_CANDIDATE_BATCH ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => routeOf(id) === null) ||
+      keywords.length < 1 ||
+      keywords.length > 64 ||
+      new Set(keywords).size !== keywords.length ||
+      keywords.some((keyword) => routeOf(keyword) === null)
+    )
+      throw new TypeError('Invalid Book keyword page');
+    const values = new Set(keywords);
+    // A prefix is a shortlist only. Exact native relation disclosure still
+    // authorizes each witness. Unresolved Books use the complete old probe set.
+    const prefix =
+      ids.length && keywords.length > BOOK_KEYWORD_PREFIX_LIMIT
+        ? await withBoundedReadConnection(
+            pool,
+            deadline,
+            (client) =>
+              readBookKeywordPrefix.run(client, {
+                books: ids.map((subject_id) => ({ route: routeOf(subject_id)!, subject_id })),
+                prefix_limit: BOOK_KEYWORD_PREFIX_LIMIT,
+              }),
+            {
+              deadlineError: () => new AccessUnavailableError('deadline'),
+              isUncertainSettledQueryError: () => true,
+            },
+          )
+        : [];
+    const bookIds = new Set(ids);
+    const shortlisted = new Map<string, Set<string>>();
+    for (const { subject, value } of prefix) {
+      if (!subject || !bookIds.has(subject) || value === null || !values.has(value)) continue;
+      const group = shortlisted.get(subject) ?? new Set<string>();
+      group.add(value);
+      shortlisted.set(subject, group);
+    }
+    const primary = [...shortlisted].flatMap(([subject, group]) =>
+      [...group].map((value) => bookKeywordProbe(subject, value)),
+    );
+    const openPage = (probes: RelationFacetProbe[], opening?: BookKeywordOpening) =>
+      prepareCharacterPersonPage(
+        probes,
+        (partition, input) => prepareMatch(partition, input, deadline, true, opening),
+        (cuts, closingRelease) => revalidateBookKeywordCuts(cuts, deadline, opening !== undefined, closingRelease),
+        provisional && opening !== undefined,
+      );
+    async function prepare(probes: RelationFacetProbe[]) {
+      // Keep one shared opening within the existing native probe width, including on the wide complement path.
+      if (probes.length > MAX_RELATION_FACET_PROBES || currentReadSnapshot(pool)) return openPage(probes);
+      const { page, needsRepair } = await withReadTransaction(
+        pool,
+        async (tx) => {
+          const opening = { phase: bookKeywordPhase(tx), runtime: await activeRelease(tx), needsRepair: false };
+          if (opening.runtime)
+            await readBookKeywordHeaders(
+              opening.phase,
+              probes.map(({ subject }) => subject),
+            );
+          const page = await openPage(probes, opening);
+          return { page, needsRepair: opening.needsRepair };
+        },
+        deadline,
+      );
+      // An unreadied selector needs the ordinary command path after this lease has returned.
+      return needsRepair ? openPage(probes) : page;
+    }
+    const selected = primary.length ? await prepare(primary) : undefined;
+    const results = new Map(ids.map((id) => [id, [] as RelationFacetMatch[]]));
+    const selectedMatches = selected ? await selected.match() : [];
+    for (const [index, { subject }] of primary.entries()) results.get(subject)!.push(selectedMatches[index]!);
+    const secondary = ids.flatMap((id) =>
+      results.get(id)!.includes(true)
+        ? []
+        : keywords.filter((value) => !shortlisted.get(id)?.has(value)).map((value) => bookKeywordProbe(id, value)),
+    );
+    const fallback = secondary.length ? await prepare(secondary) : undefined;
+    const fallbackMatches = fallback ? await fallback.match() : [];
+    for (const [index, { subject }] of secondary.entries()) results.get(subject)!.push(fallbackMatches[index]!);
+    const revalidate = async (closingRelease?: BookKeywordReleaseCheck) =>
+      (!selected || (await selected.revalidate(closingRelease))) &&
+      (!fallback || (await fallback.revalidate(closingRelease)));
+    return {
+      matches: ids.map((id) => anyCurrentMatch(results.get(id)!)),
+      revalidate: () => revalidate(),
+      revalidateBeforeReleaseCheck: (check: BookKeywordReleaseCheck) => revalidate(check),
+    };
+  }
+
   const source = {
+    prepareBookKeywords(
+      ids: readonly string[],
+      keywords: readonly string[],
+      deadline: number,
+      options?: Readonly<{ provisional: true }>,
+    ): Promise<RetainedBookKeywordPage> {
+      const provisional = options?.provisional === true;
+      return withRequestDeadline(deadline, async () => {
+        const page = await prepareBookKeywords(ids, keywords, deadline, provisional);
+        return {
+          matches: page.matches,
+          revalidate: () => withRequestDeadline(deadline, () => page.revalidate()),
+          revalidateBeforeReleaseCheck: (check: BookKeywordReleaseCheck) =>
+            withRequestDeadline(deadline, () => page.revalidateBeforeReleaseCheck(check)),
+        };
+      });
+    },
     readConceptStatements,
     async projectSelectedRelationsInSnapshot(
       tx: CommandTransaction,
@@ -844,11 +1487,19 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       client: PoolClient,
       subjects: readonly SourceSubject[],
       releases: ReadonlyMap<string, Release>,
-      partition: number,
+      partition: number | null,
+      noActiveStatements: boolean,
     ): Promise<Prepared> {
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
       const runtime = await activeRelease(client);
-      const prepared: Prepared = { partition, deadline, runtime, rows: [], releases: new Map(releases), subjects: [] };
+      const prepared: Prepared = {
+        complete: true,
+        deadline,
+        runtime,
+        rows: [],
+        releases: new Map(releases),
+        subjects: [],
+      };
       const requests: { route: number; subject_id: string; property: string }[] = [];
       for (const subject of subjects) {
         const release = runtime?.release;
@@ -856,20 +1507,31 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           ? facetProperties(release, [subject.type]).filter((p) => relationFacetProperty(release, p))
           : [];
         prepared.subjects.push({ subject, properties });
-        if (!routeKey || !subject.selection_ready || subject.visibility !== 'visible' || subject.redirect) continue;
+        if (
+          noActiveStatements ||
+          !routeKey ||
+          !subject.selection_ready ||
+          subject.visibility !== 'visible' ||
+          subject.redirect
+        )
+          continue;
+        // Combining homes must preserve each ordinary home's complete admitted window.
+        if (partition === null && properties.length * MAX_RELATION_FACET_VALUES > 1000)
+          return { ...prepared, complete: false };
         for (const property of properties)
-          if (requests.length < 1000) requests.push({ route: subject.route, subject_id: subject.id, property });
+          if (partition === null || requests.length < 1000)
+            requests.push({ route: subject.route, subject_id: subject.id, property });
       }
       if (requests.length) {
         prepared.rows = (await readBatch.run(
-          subjects.length === 1
+          partition !== null && subjects.length === 1
             ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_search_one_relations_v1')
             : client,
           {
             partition_no: partition,
             requests,
             property_limit: MAX_RELATION_FACET_VALUES,
-            input_limit: 1000,
+            input_limit: partition === null ? subjects.length * 1000 : 1000,
           },
         )) as SelectedStatement[];
         for (const row of prepared.rows)
@@ -1320,5 +1982,6 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     };
   }
 
-  return { ...source, conceptBrowse };
+  if (routeKey) nativeBookKeywordReaders.set(source.prepareBookKeywords, { pool, routeKey });
+  return { ...source, conceptBrowse, prepareBookKeywordOnIdentitySnapshot };
 }

@@ -9,6 +9,8 @@ import {
   pickLanguage,
   pickText,
   platformRegistry,
+  subjectOriginalLanguage,
+  subjectTitleValues,
   validateComposition,
 } from '../src/index.ts';
 
@@ -101,4 +103,15 @@ test("the original language comes before English and after the reader's own lang
   expect(pickText({}, 'en')).toEqual({ text: '', lang: null });
   expect(pickLanguage(['zh-Hant', 'de'], 'zh-Hans')).toBe('zh-Hant');
   expect(pickLanguage([], 'en')).toBeUndefined();
+});
+
+test('a withheld preferred statement does not hide a readable original title or language', () => {
+  const title = { language: 'ja', text: '作品' };
+  const statements = {
+    'schema:name': [{ rank: 'preferred' }, { rank: 'normal', value: { type: 'value', content: title } }],
+    'schema:inLanguage': [{ rank: 'preferred' }, { rank: 'normal', value: { type: 'value', content: 'fr' } }],
+  };
+  expect(subjectTitleValues(statements, 'schema:name')).toEqual([title]);
+  expect(subjectOriginalLanguage(statements)).toBe('ja');
+  expect(subjectOriginalLanguage({ 'schema:inLanguage': statements['schema:inLanguage'] })).toBe('fr');
 });

@@ -81,6 +81,7 @@ function receiver(
           if (sql === 'COMMIT') onCommit(++commits);
           let rows: unknown[] = [];
           if (sql.includes('FROM jsonb_to_recordset')) rows = originals;
+          else if (sql.includes('AS registered')) rows = [{ write_state: 'active', registered: true }];
           else if (sql.includes('SELECT write_state')) rows = [{ write_state: 'active' }];
           else if (sql.includes('SELECT consumer,state,coverage_generation'))
             rows = [{ consumer: original.binding.consumer, state: 'active', coverage_generation: '1' }];
@@ -106,6 +107,9 @@ test('owner verification and receiver adoption consume the original tuple after 
   await adoptPublicFilterCoverageBaselinePage(r.pool, binding, [enrollment], Date.now() + 60_000);
   const pages = r.calls.filter(({ sql }) => sql.includes('semantic.adopt_public_filter_baseline_page'));
   expect(pages).toHaveLength(1);
+  expect(pages[0]?.sql).toContain('FOR SHARE');
+  expect(pages[0]?.sql).toContain('FOR UPDATE OF r');
+  expect(pages[0]?.sql).toContain('semantic.native-keyed:19:19:6');
   expect(pages[0]?.values).toEqual([
     original.binding.registration.id,
     original.binding.bootstrap,
@@ -235,23 +239,27 @@ test('a missing original stops the page at its last verified home', async () => 
   expect(r.counts()).toEqual({ connections: 1, releases: 1 });
 });
 
-test('the cold page commits verification before registration and reads the committed frontier', async () => {
+test('the mixed page keeps separate timed transactions and reads after the locked adoption commits', async () => {
   const { binding, enrollment } = fixture();
   const r = receiver();
   await adoptPublicFilterCoverageBaselinePage(r.pool, binding, [enrollment], Date.now() + 60_000, (client) =>
     client.query('SELECT committed_frontier'),
   );
   expect(
-    r.calls
-      .map(({ sql }) => sql.match(/FROM jsonb_to_recordset|FOR UPDATE|adopt_public_filter_baseline_page/)?.[0] ?? sql)
-      .filter((sql) => !sql.startsWith('SET LOCAL') && !sql.includes('SELECT write_state')),
+    r.calls.map(({ sql }) => {
+      if (sql.startsWith('SET LOCAL statement_timeout')) return 'statement timeout';
+      if (sql.includes('FROM jsonb_to_recordset')) return 'verify original receipts';
+      if (sql.includes('semantic.adopt_public_filter_baseline_page')) return 'lock and adopt';
+      return sql;
+    }),
   ).toEqual([
     'BEGIN',
-    'FROM jsonb_to_recordset',
+    'statement timeout',
+    'verify original receipts',
     'COMMIT',
     'BEGIN',
-    'FOR UPDATE',
-    'adopt_public_filter_baseline_page',
+    'statement timeout',
+    'lock and adopt',
     'COMMIT',
     'SELECT committed_frontier',
   ]);

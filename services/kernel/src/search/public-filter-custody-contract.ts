@@ -1,4 +1,5 @@
 import type { KindCataloguePin } from '@rezics/definitions';
+import type { PoolClient } from 'pg';
 import type {
   PublicCanonicalCaptureInput,
   PublicFilterConsumerCaptureInput,
@@ -11,8 +12,10 @@ import type {
   PublicFilterCost,
   PublicFilterDependencyKey,
   PublicFilterProjectionMeaning,
+  SourceBindingBookRegistrationReplay,
 } from '../semantic/index.ts';
 import type { OpenSearch } from './opensearch.ts';
+import type { BookPitAdoptionBinding, RankedBookPitOwner } from '../semantic/source-binding-port.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type { PublicFilterSourceBinding, NativeSourceRepairLocator, PublicSourceRepair } from '../semantic/index.ts';
 import type {
@@ -56,6 +59,9 @@ export type CustodyExecution = Readonly<{
 }>;
 /** Durable bounded lease: the producer must release in finally, including failed native work. */
 export type CustodyUse = Readonly<{ observation: string; token: string }>;
+export type CustodyRankedPitGrant =
+  | Readonly<{ status: 'granted'; owner: RankedBookPitOwner; allowRankHistory?: true; fund(): void }>
+  | Readonly<{ status: 'rank_pending' }>;
 export type CustodyCost = PublicFilterCost &
   Readonly<{ statements: number; rows: number; bytes: number; engineRequests: number }>;
 export type CustodyFailure = Readonly<{
@@ -83,6 +89,9 @@ export type CustodyFound = Readonly<{
 export type CustodyRetained = Readonly<{
   status: 'retained';
   claimWork?: string;
+  /** Request reference retained with a required Book rank cut. */
+  rankedPageUse?: CustodyUse;
+  bookRankCut?: 'strict' | 'scoped';
   queried: PublicFilterQueriedObservation;
   cost: CustodyCost;
 }>;
@@ -164,19 +173,32 @@ export interface PublicFilterCustody {
       consumerGeneration: string;
       projectionGeneration: string;
       catalogue?: KindCataloguePin | null;
+      /** UUID from the same request's canonical Book admission. Only exact read-only registration replay may reuse it. */
+      bookReplayIncarnation?: string;
+      /** Selected Book view and its mounted kinds, qualified together with the exact registration. */
+      bookScope?: Readonly<{
+        prefix: string;
+        generation: number;
+        uuid: string;
+        incarnation: string;
+        kinds: readonly string[];
+      }>;
     }>,
     search: OpenSearch,
     context: PublicFilterConsumerContext,
+    /** The Book request's bounded transport owns its canonical index read. */
+    bookSearch?: OpenSearch,
   ): Promise<
     | Readonly<{
         status: 'registered';
         consumerWork?: string | null;
         consumerBootstrap?: string | null;
+        bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
         registration: CustodyRegistration;
         consumer: PublicFilterConsumer;
         cost: CustodyCost;
       }>
-    | CustodyFailure
+    | (CustodyFailure & { bookScopeFailure?: 'incarnation_changed' | 'dependency_unavailable' })
   >;
   openPit(
     request: Readonly<{
@@ -184,13 +206,34 @@ export interface PublicFilterCustody {
       covered: PrivacyReductionStart;
       keepAliveMs: number;
       claim?: string;
+      /** Required cuts must bracket the entire physical open before the PIT can be retained. */
+      retainBookRankCopyCut?: true | 'required';
+      /** The original opener also owns the first ranked page. */
+      retainRankedPageUse?: true;
     }>,
     search: OpenSearch,
     context: PublicFilterConsumerContext,
     /** An original grant returns the budget check to perform immediately before its sole physical dispatch. */
     admitPhysicalOpen?: () => Promise<(() => void) | undefined>,
     /** Move this exact opener's recovery work with its retained physical receipt. */
-    claimWork?: Readonly<{ previous: string; retained(queried: PublicFilterQueriedObservation): string }>,
+    claimWork?: Readonly<{
+      previous: string;
+      bookRequestCapture?: string;
+      retained(queried: PublicFilterQueriedObservation): string;
+      rankedOpen?(): Promise<CustodyRankedPitGrant | undefined>;
+      /** Adopt the named original and reserve its first window before acknowledging retention. */
+      firstWindow?: Readonly<{
+        adoption: BookPitAdoptionBinding;
+        adopted(queried: PublicFilterQueriedObservation): string;
+        reserve(
+          client: PoolClient,
+          queried: PublicFilterQueriedObservation,
+          use: CustodyUse,
+          adoptedWork: string,
+          costThroughCommit: CustodyCost,
+        ): Promise<void>;
+      }>;
+    }>,
   ): Promise<CustodyRetained | CustodyFailure>;
   /** Immutable SQL prepared input owned by this observation, not a mutable cache or population proof. */
   retainPrepared(
@@ -275,8 +318,20 @@ export interface PublicFilterCustody {
     queried: PublicFilterQueriedObservation,
     context: PublicFilterConsumerContext,
     readConsumerWork?: boolean,
+    previousExecution?: string,
+    /** A named Book resume can enroll its exact reference inside the native START role. */
+    continuation?: Readonly<{ client: PoolClient; use: CustodyUse }>,
   ): Promise<
-    Readonly<{ status: 'acquired'; use: CustodyUse; consumerWork?: string | null; cost: CustodyCost }> | CustodyFailure
+    | Readonly<{
+        status: 'acquired';
+        use: CustodyUse;
+        consumerWork?: string | null;
+        /** Exact parent window from this enrolled PIT. Null means it was absent. */
+        previousWindow?: string | null;
+        bookRankCut?: 'strict' | 'scoped';
+        cost: CustodyCost;
+      }>
+    | CustodyFailure
   >;
   appendExecution(
     request: Readonly<{ use: CustodyUse; execution: CustodyExecution }>,
@@ -286,6 +341,19 @@ export interface PublicFilterCustody {
     use: CustodyUse,
     context: PublicFilterConsumerContext,
   ): Promise<Readonly<{ status: 'released'; cost: CustodyCost }> | CustodyFailure>;
+  /** Release the request reference inside FINAL and notify local closers after commit. */
+  releaseBookReference(
+    use: CustodyUse,
+    client: PoolClient,
+    context: PublicFilterConsumerContext,
+  ): Promise<
+    | Readonly<{
+        status: 'released';
+        cost: CustodyCost;
+        notifyAfterCommit(): Promise<Readonly<{ status: 'released'; cost: CustodyCost }> | CustodyFailure>;
+      }>
+    | CustodyFailure
+  >;
   /** Retain the actual query response locator under the existing active use, including malformed results. */
   retainPit(
     request: Readonly<{ use: CustodyUse; queried: PublicFilterQueriedObservation; pit: string }>,
@@ -297,12 +365,24 @@ export interface PublicFilterCustody {
     search: OpenSearch,
     context: PublicFilterConsumerContext,
   ): Promise<CustodyRetained | CustodyFailure>;
+  /** Write the exact close barrier and release this page's reference on its FINAL client. */
+  fenceExhaustedBook(
+    queried: PublicFilterQueriedObservation,
+    release: CustodyUse,
+    client: PoolClient,
+    context: PublicFilterConsumerContext,
+  ): Promise<Readonly<{ status: 'fenced'; cost: CustodyCost }> | CustodyFailure>;
   closeObservation(
     queried: PublicFilterQueriedObservation,
     search: OpenSearch,
     context: PublicFilterConsumerContext,
     release?: CustodyUse,
-  ): Promise<Readonly<{ status: 'closed'; consumerWork: string | null; cost: CustodyCost }> | CustodyFailure>;
+    retireBookSource?: true,
+    committedFence?: true,
+  ): Promise<
+    | Readonly<{ status: 'closed'; consumerWork: string | null; sourceRetired?: true; cost: CustodyCost }>
+    | CustodyFailure
+  >;
   retire(
     registration: CustodyRegistration,
     context: PublicFilterConsumerContext,

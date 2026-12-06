@@ -19,6 +19,7 @@ import {
 } from '../../src/search/source.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import readReleaseBodies from '../../src/semantic/definitions-read-bodies.sql';
+import readRelationSubjects from '../../src/semantic/search-source-subjects.sql';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { capture, costOf, withoutCatalogStatements, openGrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -421,6 +422,48 @@ test('relation facet point reads reject foreign anchors and more than 256 probes
   } finally {
     await db.close();
   }
+});
+
+test('native Source batches cross-home relation authority and reads target visibility afresh', async () => {
+  const target = await create();
+  let bookKey = randomUUID();
+  while (partitionOf(anchorRoute(routeKey, `${editor}\nsubject.create\n${bookKey}`)) === subjectPartition(target.id))
+    bookKey = randomUUID();
+  const book = (
+    await post(
+      '/v1/subjects',
+      {
+        type: 'schema:Book',
+        labels: { en: 'Cross-home relation disclosure' },
+        statements: { 'schema:author': [statement('schema:author', target.id)] },
+      },
+      bookKey,
+    )
+  ).subject;
+  expect(subjectPartition(book.id)).not.toBe(subjectPartition(target.id));
+  const readBook = () => snapshot(book.id, false);
+  const reads = { opening: 0, closing: 0 };
+  const indexedAuthor = await withQueryAccounting(
+    {
+      query(sql, operands, dispatch) {
+        if (sql === readRelationSubjects['~standard'].query.text) reads.opening++;
+        if (
+          sql.startsWith('/* semantic:source:closing-headers */') &&
+          operands.some((operand) => String(operand).includes(book.id) && String(operand).includes(target.id))
+        )
+          reads.closing++;
+        return dispatch();
+      },
+      connection: (dispatch) => dispatch(),
+    },
+    readBook,
+  );
+  expect(values(indexedAuthor, 'schema:author').map(({ value }) => value)).toEqual([target.id]);
+  expect(reads).toEqual({ opening: 1, closing: 1 });
+  await post(`/v1/subjects/${target.id}:hide`, { reason: 'Target hidden after indexing' });
+  expect(values(await readBook(), 'schema:author')).toEqual([]);
+  await post(`/v1/subjects/${target.id}:restore`, { reason: 'Target restored' });
+  expect(values(await readBook(), 'schema:author').map(({ value }) => value)).toEqual([target.id]);
 });
 
 test('relation facet final disclosure denies hidden targets and fenced or retracted adopted imports', async () => {

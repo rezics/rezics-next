@@ -656,9 +656,11 @@ before checking out the display snapshot. Waiting does not consume short-lived p
 authorization still checks the current native snapshot within the original request deadline.
 
 A full Subject display requires the links projection to cover the admitted source partition anchor, including
-disclosure and retraction changes. The existing bounded wait keeps its request deadline and admission yield.
+disclosure and retraction changes. An anonymous Global Book can supply its one current birth keyword from the
+native authored envelope under the bounds below. The existing bounded wait keeps its request deadline and admission yield.
 If that proof remains unfinished, the read returns retryable HTTP 503 `semantic_not_ready` with `Retry-After: 1`.
-A successful response admits its bounded relation preview from a caught-up projection. Missing, concealed and denied
+A successful response admits its bounded relation preview from a caught-up projection or that exact birth witness.
+Missing, concealed and denied
 subjects are resolved before the projection wait. Standalone relation and inverse windows expose eventual freshness explicitly.
 When an authorized full read finds a checkpoint behind, it can flag its pending causal homes and Subject home in
 one bounded statement. The unlogged buffer holds only partition numbers and two-second expirations, with one row
@@ -1711,23 +1713,27 @@ Relation prefixes use the existing ordered outbound index solely as bounded loca
 checkpoint must cover the source revision's own write position. A locator may retain the revision
 that last changed its link. Its revision must be at or before the current source revision and its
 security revision must match. Values come from the current selected slot. Unrelated later partition
-positions do not make a finite unaffected source wait. Each exact original/terminal, selection, provenance, consent,
-account and source-fence observation is freshly collected again before disclosure. Source tuple
+positions do not make a finite unaffected source wait. Before disclosure, the closing observation
+rechecks originals, terminals, selection, provenance, consent, accounts and source fences. Source tuple
 fences retain the native security revision, including an absent fence observation. There is no
 reusable authorization verdict, cached native time, whole-subject hydration or all-home sweep.
 Each observation binds its routed keys and active logical homes in one physical snapshot for up to 100
 keys. Native Subject Access evaluates the page against visible security revisions prepared independently.
 A physical-pool list reader observes the admitted original mappings inside the original authorization
 snapshot. A terminal already admitted on that same snapshot can supply its current selection and provenance there. The reader independently observes additional terminal IDs. When the combined original, terminal and related keys fit one page, the final snapshot confirms
-the original and item mappings, authorizes every requested identity, reads the terminal facts
+the original and item mappings, authorizes every requested identity, checks the terminal facts
 and fills the related labels. Each role compares exactly the fields it consumed initially, including
 absent and denied outcomes. Larger dependency sets retain the separate bounded collections.
 For a fully mapped page, the opening snapshot also records the active epochs and title-input revisions
 of its source, control and immediate-terminal homes. The closing snapshot confirms those stamps and
 the selected directory state and native registration transaction, including its PostgreSQL writer XID.
 A missing or changed stamp, directory or registration requires the full mapping evidence comparison.
-Identity support jobs always use the full comparison. The confirmation applies only to this visit's
-original mappings. Item mappings, permissions, subject headers and facts retain their closing reads.
+Identity support jobs always use the full comparison. Item mappings, permissions and Subject headers
+retain their closing reads. For terminals whose facts were observed on the opening snapshot, the
+reader can reuse the selected bodies when the database restore lineage, their covered home epochs and
+title-input revisions, the current headers and the ordered slot inputs all match. The reader still
+checks the live relation prefix and its checkpoint before reusing a body. A changed or missing
+observation uses the complete fact read.
 Relation checkpoints and provenance retain the home of each exact Subject. Account states and exact
 source fences share a physical snapshot when their combined dependencies fit one page. Larger sets
 retain bounded reads for each owner. Both observations remain part of the final currentness check.
@@ -1741,6 +1747,26 @@ returned terminal against its selected member. This helper adds no summary field
 Web consumes the existing exact Fact shape. Unpublished identity changes remain honest readiness
 failures until the identity owner's native mapping/publication work completes; no fixture seeds a
 successful mapping or participant receipt.
+
+### Published Book search cards
+
+The Semantic worker takes ordinary Book creation, revision, merge, Subject visibility and statement
+visibility events from managed effects delivery. Its private card packet serves exact anonymous language
+orders for English, Traditional Chinese and Simplified Chinese. Search reads cards by ranked original and
+uses exact live assembly for a missing or ineligible profile. The retained page checks the current
+Summary and List inputs, Access, covers and lookahead before disclosure. The stored List result contains
+display facts and equality digests for native closing evidence.
+The existing bounded sweep can upgrade a packet's language profiles at the same Source position and
+active definition release. The profile revision records the publisher's attempt. If the added profile
+cannot fit or close its live owners, the publisher can retain the existing three profiles under the same
+byte, authority and account-custody checks.
+
+Publication compares the event's source position within its epoch and current restore lineage. A later
+publication or retirement takes precedence over an earlier delivery. The worker rechecks the packet on
+the receiving transaction before it replaces the payload and its indexed account ownership in one commit.
+Ordered account row locks serialize that write with the Access erasure barrier. The local Semantic
+erasure workflow deletes bounded pages through the owner index before it advances local cleanup.
+A delete of the Book's native Subject cascades only to its derived card and ownership rows.
 
 ## Retained Kind Type dependencies
 
@@ -2033,6 +2059,14 @@ For batches, g is the number of nonempty partitions, at most min(i, 4096), and P
 A sourced batch has at most 100 commands. T is the number of distinct source tuples among the candidates a read would show, bounded by the statements on that page. Source-fence reads use content's `readFences`: one statement per tuple partition, at most 100 tuples, so a larger page takes `ceil(T / 100)` statements in that partition.
 `subject_pkey(route, subject_id)` and `fact_pkey(route, subject_id, slot_id, log_seq)` locate a subject and one slot. `fact_label (route, subject_id, language) WHERE kind = 'label' AND operation = 'assert'` reaches label rows without the subject's other facts.
 Counts below exclude the separately listed authorization cost unless a subsection includes it. A page read uses BEGIN, SET timeout, partition SELECT, one page SELECT, COMMIT (five statements). Link and relation pages use an unforced indexed projection range; inverse pages also probe pending merge work for at most `4 × limit + 1` holder ids, then reread the page after that work finishes. A subject read checks the current partition's projection checkpoint before its snapshot, then uses unforced indexed reads for relation previews and counts. It adds one statement per descriptive slot view, one 13-row outbound range and one counter probe per relation property, 12 relation slot views per property, and one requested-id batch per partition plus one redirect-target batch per partition when needed. Related Access decisions use one prepared `subject:read` handle per ordinary page, with requests split into at most 200 ids; each Access eligibility phase probes one exact key per candidate id, batched into one statement per touched partition. The checkpoint wait includes a pending merge-member probe.
+
+An anonymous Global Book Detail without caller session components can supply one incomplete position from the
+original authored birth on its authorized snapshot. The current owner head must be the birth, and its Link
+checkpoint must cover the immediate predecessor or the first epoch must have an empty prefix. One complete
+committed envelope must account for the single public keyword and its dependency. The normal candidate,
+provenance, visibility, related and Summary reads resolve that preview. An unsupported or changed observation
+uses the ordinary checkpoint wait. Native Link projection and its recorded checkpoint keep their own worker
+lifetime, and the response issues the usual current subject component.
 For commands, K denotes seven framework statements per successful fresh attempt: BEGIN, two SETs, time SELECT, another SET, fence SQL, COMMIT; add one receipt SELECT when configured and the body statements below.
 The fence statement updates one `core.partition` row through `partition_pkey`, inserts one `core.outbox` row per event through `outbox_pkey`, and optionally one `core.receipt` and one `editorial.write_basis` row through `receipt_pkey`, `write_basis_pkey` and `write_basis_partition_no_position_key`; their partition foreign keys probe `partition_pkey`.
 Counts are per attempt. `runCommand` and the operational executor retry contention

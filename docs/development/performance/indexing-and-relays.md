@@ -8,6 +8,49 @@ In the two retained physical indexes, all 3,498 Book pairs had equal values for 
 
 ## Ordinary publication: the resource budget cannot meet the target at observed cost
 
+Both ordinary publishers load the Semantic Subject snapshot. In the retained
+eight-Book title-only cohort, the Subject writer made one empty nonrelation
+statement read and one empty relation selection read for each Book. The
+[singleton selection witness](../../../services/kernel/src/semantic/search-source-cost.md#ready-read)
+removes both reads when that snapshot proves the active prefix empty. Independent
+credit observations, physical writes, and visibility settlement still apply.
+
+The index-only credit producer uses the same active prefix in each of its two
+independent snapshots. A proven empty prefix skips the property-specific credit
+seek for a singleton. An empty-credit observation uses the exact work header
+and home epoch and can omit the canonical progress sequence read. This
+removes four SQL submissions per publisher for a ready title-only Book. The
+released credit plan still has to admit the work. A newly selected credit or
+changed epoch between observations causes a retry.
+[PostgreSQL control](../../../.temp/book-empty-credit-cut/focused.log)
+
+The ordinary rated Source can supply the first empty-credit observation for a single public
+Book with an empty active selection and an admitted released credit plan. It uses the current
+native Subject header, release and home epoch already observed with the rating. The owning
+credit reader takes a fresh second snapshot after release of the first. A changed or missing
+witness stops publication at the original checkpoint. Other inputs or decorated credit sources
+use their ordinary projection.
+
+In a paired PostgreSQL read of the same signed Book, the completed Source snapshots matched.
+Statements went from 24 to 16, and repeatable-read snapshots and checkouts each went from
+three to two. The ordinary relay then emitted one versioned document and covered the original
+Create checkpoint. An active credit key committed between snapshots with an unchanged work
+header and home position stopped the attempt before bulk dispatch.
+[Rated Source](../../../services/kernel/src/search/rated-source.ts) ·
+[PostgreSQL publication control](../../../.temp/book-credit-source-opening/proof.log)
+
+Rating figures read on the live Semantic snapshot use its observed home position.
+The partition and client must match. A position without an eligible observation
+is read by the Rating owner. Reusing the position removes one partition query per
+same-snapshot batch. The figures are still read from the same repeatable-read
+transaction, including when a newer rating commits before that figure read.
+The singleton Book comparison now runs 23 statements in the stock Source and
+15 with the opening credit witness. The two arms still use three and two
+snapshots, respectively. The same relay control covers Create after one bulk
+and leaves the checkpoint pending if a credit changes between cuts.
+[Rated snapshot control](../../../services/kernel/test/semantic/credit-search.test.ts) ·
+[Publication control](../../../.temp/book-rated-source-position/publication.log)
+
 In the registered diagnostic at 350 offered requests/s, 166 durable Book births were correlated with both index
 applications through drain. Subject held about 467 ms of grant time per birth; Discovery held about 297 ms.
 At the measured cost, nine grants exclusively for these two lanes imply `9 / 0.764 ≈ 11.8 births/s`. The target
@@ -49,6 +92,12 @@ remained outside discovery while an older home was waiting to be issued. Its fir
 while the older home still owned the grant. The new home acquired the grant after release. The observed
 grant order therefore limits the value of scanning an existing queue again. [Scheduler control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/relay-admission-probe.log)
 
+The historical 350-offer/s window used about 8.78 of its nine shared relay grants. At
+the observed 764 grant-ms per Book for both indexes, filling all of that idle grant
+time would add at most about 0.29 fully published Books/s at the same cost. Earlier
+discovery can still affect individual waits. Increasing sustained publication requires
+reducing the work or wait charged to an occupied grant.
+
 A separate control locked a due `core.consumer_lag` row before discovery. The stock write waited on that
 transaction and withheld an available grant. With nonblocking lag updates, the home acquired the grant and
 committed its checkpoint while the lag row stayed locked. The next scan updated the heartbeat after release.
@@ -73,6 +122,17 @@ and settled replays. Settlement and the original engine proof remain separate. T
 large external versions and confirms that refused intents leave the repair authority revision unchanged.
 [Native intent test](../../../services/kernel/test/search/discovery-copy-intent.test.ts)
 
+After acquiring both writer locks, the ordinary writer overlaps the PostgreSQL
+generation admission read and the OpenSearch physical identity read. Both
+must complete before it prepares an intent or releases the locks. The gating
+test holds one read while the other fails, and checks that the writer drains
+the held read before returning the connection. The historical 350-offer/s trace
+measured 23.98 ms per Book from prepared actions to bulk submission. That
+interval includes both reads and other work, so it is an upper bound on the
+time available to save here in that trace.
+[Admission control](../../../.temp/book-discovery-opening-admission/projection.log) ·
+[Retained stage timings](/home/edge/projects/rezics/rezics-next/.temp/latency-goal/index-queue-admission/all-stages.log)
+
 An isolated PostgreSQL and OpenSearch control received an exact bulk acknowledgment while refresh was disabled.
 The generation lock was available before the document became searchable. Settlement succeeded after an exact
 visible winner appeared. A competing newer version, erasure and physical recreation each refused the old
@@ -80,6 +140,92 @@ settlement. This establishes a candidate handoff after a verified mutation ackno
 a bounded visibility barrier for all serving copies and evidence that the added proof and reacquisition cost
 leave room for effective publication. Coalesce ready waits by physical allocation and test lost acknowledgment,
 erasure and Book-view rotation with the original writer still active. [Native handoff control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/discovery-ack-visibility-native.log)
+
+An unsettled copy can accept a replacement intent at the same external version.
+If the replacement fails before publication, the engine can still return the
+original exact winner. A PostgreSQL control showed that the former position-only
+settlement would mark the replacement intent settled. The existing Discovery
+intent statement now assigns each Book index attempt its own UUID. The
+settlement statement requires that UUID on the unsettled row and a successful
+one-row update before the relay can advance. An older writer reopening the row
+clears the inherited UUID. Other Book write paths still retain their existing
+physical custody. The attempt check uses the existing intent and settlement
+submissions. A split still needs to re-establish physical allocation custody
+and prove visibility across serving copies before settlement.
+[Same-version counterexample](../../../.temp/book-empty-credit-cut/settlement-control.log) ·
+[Native settlement control](../../../services/kernel/test/search/discovery-copy-intent.test.ts)
+
+An older ordinary Book action now waits if its higher-version copy remains
+unsettled. A PostgreSQL replay control presents an earlier captured envelope
+after a newer copy has retained an intent. The checkpoint stays at its
+predecessor until the newer copy settles. The same earlier envelope then
+advances without dispatching an older write.
+[Older-frontier PostgreSQL control](../../../.temp/book-discovery-opening-admission/postgres.log)
+
+In OpenSearch 3.10.1, the explicit refresh response aggregates counts from
+replication actions. Skipped copies can increase the total without increasing
+the failure count. A segment-replicated replica can also acknowledge a refresh
+whose engine method does no work. An exact hit proves the view of the copy
+selected by that query. A deferred-write comparison needs to bind the concrete
+allocation and verify the serving topology. The installed one-primary,
+zero-replica index definition is the starting profile for that proof. Freeze
+each refresh batch before sending the request so later acknowledgments receive
+their own barrier.
+[Refresh aggregation](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/action/support/replication/TransportBroadcastReplicationAction.java) ·
+[Replication groups](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/index/shard/ReplicationGroup.java) ·
+[Segment-replica engine](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/index/engine/NRTReplicationEngine.java) ·
+[Discovery index definition](../../../services/kernel/db/search/indices/discovery.json)
+
+Using two existing custody scopes for a split would add one checkout, one
+lock and unlock pair, one native generation read and two engine identity
+reads. The explicit refresh and winner proof add separate engine requests.
+When other Books write to the same shard, its full sequence checkpoint can
+change while this Book's exact winner and allocation stay current. An
+admission check based on equality of whole-shard sequence checkpoints would
+retry unrelated writes. Price checkout savings after reacquisition and
+measure refresh work and complete publication before changing the writer.
+[Existing whole-shard checkpoint](../../../services/kernel/src/search/public-filter-repair-checkpoint.ts) ·
+[Controlled winner and placement observations](../../../.temp/book-discovery-opening-admission/visibility-control.log)
+
+The ordinary single-primary Book birth path now splits after a validated positive bulk
+application. It releases the database session and both writer locks before yielding the
+relay grant during the refresh. A publisher shares one refresh across acknowledgments
+already waiting at dispatch and spaces explicit starts by the installed 100 ms refresh
+interval. A later acknowledgment needs its own barrier. The publisher reacquires its
+home and physical generation, checks the one-copy topology and exact searchable version
+and body, then settles the original attempt UUID. Core advances the original checkpoint
+after this completes. Replicated allocations use the existing visibility path. A version
+conflict recovers under the existing writer custody and verifies every sibling if the bulk
+used deferred visibility.
+
+Create-sized Books can exceed the native response ceiling together. An ordinary 48-birth
+fixture uses valid name statements and a resolved creation receipt below 64 KiB per item.
+Discovery stores the statement text in both name and statement fields. One exact winner read
+exceeds the 4 MiB transport cap even though each half fits. A replay of the accepted bulk used
+the same oversized read and held the home checkpoint behind the batch. Both Book visibility
+paths now bisect the IDs after a successful HTTP response exceeds the cap. The two halves
+read after the existing refresh under the original writer custody. All winners must establish
+exact index, ID, external version, full body and single-copy completion before settlement.
+The replay control exercised mixed conflicting and successful bulk items. A changed winner
+in the second half withheld the replay result. An accumulated Book document can exceed the cap
+on its own. After that refusal the same one-copy writer can use a keyed, version-constrained
+non-realtime document GET under the original custody. It checks the physical index, ID and exact
+version in the metadata, then compares the entire stored JSON with the original write as bytes
+arrive. The fallback consumes the already-refreshed copy with no additional refresh and uses a
+4 KiB metadata buffer. A different raw representation, truncated response or changed body
+withholds settlement. A local HTTP control exercises large source, conflict and mismatch
+replies using the same streaming client. Installed OpenSearch confirmation remains open.
+[Bounded winner control](../../../services/kernel/test/search/discovery-book-visibility.test.ts)
+
+The focused native control exercises Create, its outbox, the ordinary projector and the
+original checkpoint with a scripted OpenSearch transport. Both advisory locks were
+available during the parked refresh and held during application and verification.
+A same-version replacement attempt prevented settlement despite a matching engine
+readback. The subsequent replay recovered that exact visible winner and advanced.
+The change adds an independent reacquisition and exact winner read. Its net installed
+refresh cost, publication freshness and mixed-request throughput remain open.
+[Book birth publisher control](../../../services/kernel/test/search/discovery-book-birth-publication.test.ts) ·
+[Refresh cohort control](../../../services/kernel/test/search/discovery-book-visibility.test.ts)
 
 A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 119.50 correct/s and lower backlog)
 but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for
@@ -234,7 +380,103 @@ The retained A comparison at 350 mixed offers/s distributed a physical target's 
 
 Extending the same representation to 32 counters also preserves four logical values in a portable arithmetic check. A move from home 5 to 37 must increment the old and new keys even though both map to the same physical counter. With a base of four the result is six. A single coalesced increment would return five. The replay covered 288 one-event pairs and a sequence including missing lanes and rollback. The smaller native trial has already tested the governing design. A lower address-collision probability alone gives no reason to promote a 32-way repeat. Price the **work done while holding a foreground Book lease** alongside the independent publisher work. The ordinary enrollment, dispatch, receipt retention and settlement have separate native transaction IDs and outbox positions. Share physical work across independently ready Books only where those observable positions, replay and each external handoff are preserved. Grade timely durable responses, both publishers and aggregate lease occupancy in the same window. [Portable counterexample](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/writer-factor-proof/portable/receipt.json) · [Lease service and exact boundaries](transactions-and-web.md#how-much-database-occupancy-is-inside-the-scoring-window)
 
+### A pending Subject writer has one repair eligibility state
+
+Repair winner verification refuses a live writer token before checking its
+receipt. Subject dispatch and receipt retention under the same writer
+custody can leave the shared repair revision unchanged. The gate enrollment
+counter still advances for native publication barriers. The repair verifier
+checks gate custody and the writer's live eligibility.
+
+Writer insertion, removal, entry from a token-free state, and changes to
+native custody still invalidate the revision. Gate creation, removal and
+fence changes also invalidate it. Discovery continues to advance its
+existing replacement witness.
+[Winner verification](../../../services/kernel/src/search/public-filter-custody.ts) ·
+[Revision triggers](../../../services/kernel/db/search/migrations/20261203124854_skip_blocked_writer_repair_revisions.sql)
+
+Two PostgreSQL writer homes mapped to the same revision row and completed
+dispatch and receipt retention while a repair reader held a shared lock on
+that row. The previous trigger blocked the control. Enrollment and
+settlement each made an earlier repeatable-read proof fail its final lock
+check. An ordinary signed Book with an existing gate advanced the target
+revision three versus one times before bulk and five versus two through
+settlement. Both arms sent one versioned write and covered the Create
+checkpoint. Their single pre-bulk grant samples were 43.38 and 63.84 ms.
+The outbox checkout alone varied from 8.35 to 29.52 ms in those samples.
+The comparison establishes removed shared writes and the lock outcome.
+[PostgreSQL control](../../../services/kernel/test/search/subject-writer-repair-authority.test.ts) ·
+[Signed Book comparison](../../../.temp/subject-writer-repair-revisions/)
+
+An exact acknowledged Subject relay can also settle without a new shared
+revision when the same writer attempt clears its token and records settled
+visibility. Enrollment already invalidated any earlier cursor. At the
+enrolled revision, a new cursor cannot advance past a relevant live token.
+The native reader still locks the exact writer when it reaches that key.
+Recovery without a retained positive receipt, cancellation, repair evidence,
+and changes to writer custody require their own revision.
+
+Under a held shared clock lock, the candidate settled an acknowledged
+ordinary writer and the reference waited on the clock write. A snapshot
+from before settlement could still be refused by the exact writer row.
+Settlement with retained repair evidence invalidated the old clock.
+The signed Book fixture with an existing gate and a controlled engine
+reply emitted one versioned bulk and covered Create in both runs. Shared
+revision writes through settlement went from two to one. The local
+checkout timings varied between the two runs.
+[Exact writer control](../../../services/kernel/test/search/subject-writer-repair-authority.test.ts) ·
+[Publication controls](../../../.temp/subject-repair-acknowledged-settlement/)
+
+On OpenSearch 3.10.1, the native maintenance verifier finished a prepared
+repair and retained its winner basis. An unrelated Book was created after
+that cut. The same verification succeeded after the Book's ordinary relay
+had saved the positive receipt and again after settlement. The stored
+winner basis was identical across those last two verifications. This
+covers continuation of that original proof alongside publication.
+[Prepared repair control](../../../.temp/subject-repair-acknowledged-settlement/population-proof.log)
+
 ### Ordinary Book publication and the cost of delayed enrollment
+
+The ordinary scheduler retains one newer observed head per active consumer and home. A successful
+turn that stops before the newer head releases its grant, then offers that work at the tail for
+another ordinary grant. The next turn reads the committed checkpoint. Work already covered by
+the first turn needs no extra grant. The local control held the next discovery scan closed and
+still saw the newer work start without overlapping the original grant. This measures a same-home
+publication wait. The historical 166-birth run used 163 homes, and the saved poll interval in this
+control has no measured end-to-end contribution to that run.
+[Scheduler control](../../../services/kernel/test/search/subject-relay-schedule-observation.test.ts)
+
+A productive ordinary turn that yields to a waiting grant now also retains the unprocessed tail
+of its original scan. The waiting scheduler receives the released slot first. The original
+home joins the ordinary queue and rereads its committed checkpoint when it acquires a new
+slot. A later observed head supersedes the captured bound. A completed bound or a batch
+without progress needs no retry from the captured head. The paired scheduler control blocks
+the following scan and verifies that the 65th position still gets its turn after the peer.
+An isolated PostgreSQL check also commits 64 and resumes the exact Book creation at 65
+through the same scheduler and native checkpoint path. The contribution to installed
+Create-to-visible latency and sustained throughput remains unmeasured.
+[Scheduler receipt](../../../.temp/book-relay-captured-tail/after.log) ·
+[PostgreSQL checkpoint receipt](../../../.temp/book-relay-captured-tail/postgres.log)
+
+Ordinary homes waiting inside the same scheduler now also receive a turn at the
+batch boundary. The one-grant PostgreSQL control starts one home with 65 envelopes
+and another with a single Book birth. After the first home commits position 64, the
+waiting Book's home commits its checkpoint. The first home then resumes at 65
+using the captured head. With an empty local queue the portable control keeps one
+grant through both batches. The older mixed receipt does not attribute any share
+of its queue wait to this case.
+[Scheduler controls](../../../services/kernel/test/search/subject-relay-schedule-observation.test.ts) ·
+[PostgreSQL receipt](../../../.temp/book-relay-local-fairness/postgres.log)
+
+Ordinary Discovery now overlaps the independent collection-count read and physical name
+normalization after validating its Subject snapshot. Both reads finish before writer custody,
+intent or bulk dispatch. A gated local check allows analysis to begin while listing is held,
+then verifies that a failed listing drains the engine read before returning its error. A second
+check compares exact serialized bulk lines for nonzero and default-zero counts and an old-kind
+deletion. The scope is preparation on a working publisher. The historical ACK-to-visible and
+queue receipts do not price this removed serial wait.
+[Discovery preparation](../../../services/kernel/src/search/account-discovery.ts) ·
+[Gated and byte-equivalence checks](../../../services/kernel/test/search/discovery-listing-preparation.test.ts)
 
 The two retained November 25 local workloads have 1,025 and 2,473 native Book births. Every Book has a live ordinary Subject and Discovery root in the archived G3 read indexes, matching the lane's own retained native version and home, with both birth checkpoints covered. The higher-rate workload's public probe recorded two failed probe Creates and two acknowledged Books still unseen at its 30 s horizon. These observations answer different operational questions. The engine and native archives preserve a later state and do not share a timed snapshot. [Per-Book shard and native comparison](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/publication-coverage/README.md)
 
@@ -264,7 +506,56 @@ completion barrier for externally claimed currentness. Separate normal online wo
 without losing a path for catch-up. Prove no skipped dependency, bounded memory/fanout, duplicate page/replay
 handling and correct handling of a changing source version.
 
+### Return the Subject grant during ordinary bulk transport
+
+The installed Subject runner now uses its existing active width as the cap on active plus
+parked homes. Once the original dispatch is committed, the first refresh-visible bulk can
+return the shared scheduler grant while the engine reply is pending. The original home
+remains admitted. It reacquires a grant before using the reply to settle the writer and
+advance the checkpoint. An unknown reply leaves the exact dispatch for ordinary recovery.
+[Installed worker binding](../../../services/kernel/src/search/work.ts) ·
+[Bounded Subject runner](../../../services/kernel/src/search/runner.ts) ·
+[Native writer order](../../../services/kernel/src/search/writer-guard.ts)
+
+The controlled PostgreSQL comparison holds the ordinary Book bulk at a loopback transport
+with one shared grant and two Subject homes ready. With inline transport the peer
+checkpoint stays behind the signed Create. With parking it commits past the Create
+while the held Subject checkpoint and writer row stay fixed. Only one Subject home
+enters the transport in either arm. A successful reply settles the original after
+reacquisition. In the lost-reply arm the original intent and checkpoint stay pending.
+This establishes overlapping publisher progress under contention. Installed throughput
+and acknowledgement-to-searchable latency await measurement.
+[Paired native receipt](../../../.temp/book-subject-publication-parking/native-final.log)
+
+The ordinary Subject writer also parks the scheduler grant during its first physical index and
+write-alias lookup. It has no enrolled writer at that point. It resumes inside the same admitted
+home before native enrollment and still checks the allocation again before dispatch. With one
+shared grant, a paired PostgreSQL control held the first lookup open and let the peer advance
+its checkpoint before the original writer enrolled. The successful arms sent one bulk apiece
+and observed three physical allocation reads each. A replacement UUID at the second lookup
+left the original checkpoint pending, cancelled the enrollment, and sent no bulk.
+[Ordinary writer](../../../services/kernel/src/search/writer-guard.ts) ·
+[Allocation control](../../../.temp/book-first-allocation-parking/postgres.log)
+
+In the older eight-Book singleton fixture, all 24 physical allocation GETs together cost
+49.679 client-ms, or 6.210 ms per Book. The initial GET is a subset of that charge. The
+receipts support a bound on this operation's historical cost and a fault-isolation result
+under a held lookup. First enrollment age and installed capacity stay open.
+[Singleton phase evidence](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/home-price/singleton-component.md) ·
+[Measured cell](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/source-66ceb2c9/receipt.jsonl)
+
 ### Sharing a fresh negative reverse-credit lookup
+
+The ordinary Discovery relay now returns its shared grant during the
+creator-dependent OpenSearch read, after its outbox and key reads release their
+database connections. The scheduler counts parked homes against the same
+Discovery concurrency cap and reacquires a grant before the relay uses the
+result. An incomplete read still leaves the source checkpoint pending. The
+write uses its existing visible bulk acknowledgment. The gated local control
+checks that an independent relay starts during the lookup and commits before
+Discovery can apply the lookup result. The mixed receipts leave the
+occupancy saved by this read unpriced.
+[PostgreSQL scheduler control](../../../.temp/book-discovery-credit-parking/postgres.log)
 
 All 3,498 archived Book births emitted their own Subject-created event, across 2,332 source homes. The Discovery consumer runs its reverse-credit lookup for a nonempty batch of changed Subjects, including a Book that has only a label. A continuously enrolled generation consuming these events once without retries or unrelated inputs would incur 2,332–3,498 logical creator lookups. The final G3 reader contained zero reverse postings for these IDs. Neither that reader nor a covering checkpoint establishes how many same-reader lookups were ready together during publication. A prepared burst of five negative homes reduced five physical POSTs to two. Independent singletons saved zero. Give the combined candidate capacity credit only for the measured distribution during a live worker run. [Outbox join, runtime conditions and physical reader](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/reverse-credit/matched/book-birth-exposure.md)
 

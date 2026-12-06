@@ -4,7 +4,6 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { readBookDiscoveryScope } from '../../src/search/discovery-owner-registry.ts';
 import { discoveryPhysicalTargetMatches } from '../../src/search/indices.ts';
-import { activeRelease } from '../../src/semantic/definitions.ts';
 import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../../src/semantic/public-filter-coverage-maintenance.ts';
 import { readConfig, startServer } from '../../src/server.ts';
 import { createSemanticDriver } from '../semantic/outcome-driver.ts';
@@ -170,9 +169,7 @@ test('cold Book publication replaces an acknowledged baseline when a native acco
     const engine = createOpenSearch(endpoint);
     await waitFor('ordinary Book view never published a newer acknowledged baseline', 600_000, async () => {
       const deadline = Date.now() + 5000;
-      const release = await activeRelease(pool);
-      if (!release) return;
-      const selected = await readBookDiscoveryScope(pool, prefix, deadline, release);
+      const selected = (await readBookDiscoveryScope(pool, prefix, deadline))?.scope;
       if (!selected || !(await discoveryPhysicalTargetMatches(engine, selected))) return;
       const { rows } = await pool.query<{ bootstrap: string; enqueue: string }>(
         `SELECT v.bootstrap::text,h.acknowledged_native_enqueue::text AS enqueue
@@ -205,8 +202,9 @@ test('cold Book publication replaces an acknowledged baseline when a native acco
         limit: 1,
       }),
     });
-    const page = (await search.json()) as { hits?: { key: { id: string } }[] };
+    const page = (await search.json()) as { bookDisclosureChecked?: boolean; hits?: { key: { id: string } }[] };
     expect(search.status, JSON.stringify(page)).toBe(200);
+    expect(page.bookDisclosureChecked).toBe(true);
     expect(page.hits?.map((hit) => hit.key.id)).toEqual([book]);
     const detail = await fetch(new URL(`/v1/subjects/${book}`, server.url));
     expect(detail.status).toBe(200);

@@ -5,6 +5,7 @@ import type {
   ResolvedTemplate,
   SelectedContext,
   SubjectReviewQuery,
+  SubjectOverviewAddressRequest,
   View,
 } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
@@ -108,6 +109,7 @@ export type PageExecution = {
 export type ConfiguredPageRequest = {
   execution: PageExecution;
   target: PageTarget;
+  overviewAddress?: SubjectOverviewAddressRequest;
   languages?: readonly string[];
   continuation?: PageContinuation;
   stream?: string;

@@ -27,7 +27,16 @@ export {
 export { PAGE_GLOBAL_CONTEXT, LITERARY_REVIEW_PREVIEW_LIMIT, literaryReaderType } from './page-context.ts';
 export { curie, href, localizedText, plainText } from './strings.ts';
 export { PLAIN_TEXT } from './string-patterns.ts';
-export { localeChain, pickLanguage, pickText } from './language.ts';
+export {
+  localeChain,
+  pickLanguage,
+  pickText,
+  subjectOriginalLanguage,
+  subjectTitleValues,
+  type SubjectOverviewAddress,
+  type SubjectOverviewAddressRequest,
+} from './language.ts';
+export { parseTypeDirectoryFrame, type TypeDirectoryFrame } from './type-directory-frame.ts';
 export { compositionSchema } from './schema.ts';
 export { validateComposition } from './validate.ts';
 export {

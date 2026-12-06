@@ -131,12 +131,14 @@ export type PublicFilterConsumerStatus =
     }>
   | PublicFilterConsumerUnavailable;
 
+export type BookViewSettlement = Readonly<{ registration: string; releaseDigest: string; bootstrap: string }>;
+
 export type PublicFilterConsumerRepair =
   | Readonly<{
       status: 'progress' | 'settled';
       job: PublicFilterConsumerJob;
       /** The original background Book settlement can wake publication. */
-      bookView?: import('./account-discovery.ts').DiscoveryTarget;
+      bookView?: { target: import('./account-discovery.ts').DiscoveryTarget; settlement: BookViewSettlement };
       cost: PublicFilterCost;
     }>
   | PublicFilterConsumerUnavailable;
@@ -201,6 +203,7 @@ export type PublicFilterConsumerOperationsFactory = (
     discoveryTarget?: import('./account-discovery.ts').DiscoveryTarget;
     discoveryPreparation?: 'enrollment' | 'repair';
     discoveryBookView?: true;
+    scheduleBookClose?: (close: () => Promise<void>) => boolean;
     search: OpenSearch;
     clock: KernelClock;
     context: PublicFilterConsumerContext;

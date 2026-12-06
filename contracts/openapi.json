@@ -141170,6 +141170,557 @@
         "x-exposure": "public"
       }
     },
+    "/v1/definitionTypes/{typeId}/frame": {
+      "get": {
+        "operationId": "definition_types.read_frame",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "typeId",
+            "required": true,
+            "schema": {
+              "maxLength": 4194304,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "de",
+                "es",
+                "fr",
+                "ja",
+                "ko",
+                "zh-Hans",
+                "zh-Hant"
+              ],
+              "type": "string",
+              "~elyTyp": 9
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "coverRatio": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "language": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "schemaOrgType": {
+                      "type": "string"
+                    },
+                    "typeId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "typeId",
+                    "label",
+                    "language"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_request",
+                        "invalid_cursor"
+                      ],
+                      "type": "string"
+                    },
+                    "detail": {
+                      "maxLength": 512,
+                      "type": "string"
+                    },
+                    "effect_status": {
+                      "enum": [
+                        "not_applicable",
+                        "not_applied",
+                        "applied"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "code": {
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "invalid_type",
+                              "invalid_format",
+                              "out_of_range",
+                              "unsupported"
+                            ],
+                            "type": "string"
+                          },
+                          "pointer": {
+                            "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "pointer",
+                          "code"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 16,
+                      "type": "array"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "enum": [
+                        false,
+                        false
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "title": {
+                      "enum": [
+                        "Invalid Request",
+                        "Invalid Cursor"
+                      ],
+                      "type": "string"
+                    },
+                    "type": {
+                      "enum": [
+                        "https://rezics.com/problems/invalid_request",
+                        "https://rezics.com/problems/invalid_cursor"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "retryable",
+                    "effect_status",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid request; Invalid cursor"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "authentication_required",
+                        "invalid_credentials"
+                      ],
+                      "type": "string"
+                    },
+                    "detail": {
+                      "maxLength": 512,
+                      "type": "string"
+                    },
+                    "effect_status": {
+                      "enum": [
+                        "not_applicable",
+                        "not_applied",
+                        "applied"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "code": {
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "invalid_type",
+                              "invalid_format",
+                              "out_of_range",
+                              "unsupported"
+                            ],
+                            "type": "string"
+                          },
+                          "pointer": {
+                            "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "pointer",
+                          "code"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 16,
+                      "type": "array"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "enum": [
+                        false,
+                        false
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "title": {
+                      "enum": [
+                        "Authentication Required",
+                        "Invalid Credentials"
+                      ],
+                      "type": "string"
+                    },
+                    "type": {
+                      "enum": [
+                        "https://rezics.com/problems/authentication_required",
+                        "https://rezics.com/problems/invalid_credentials"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "retryable",
+                    "effect_status",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Authentication required; Invalid credentials"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": "not_found",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "maxLength": 512,
+                      "type": "string"
+                    },
+                    "effect_status": {
+                      "enum": [
+                        "not_applicable",
+                        "not_applied",
+                        "applied"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "code": {
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "invalid_type",
+                              "invalid_format",
+                              "out_of_range",
+                              "unsupported"
+                            ],
+                            "type": "string"
+                          },
+                          "pointer": {
+                            "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "pointer",
+                          "code"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 16,
+                      "type": "array"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "const": false,
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "title": {
+                      "const": "Not Found",
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "https://rezics.com/problems/not_found",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "retryable",
+                    "effect_status",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": "stale_cursor",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "maxLength": 512,
+                      "type": "string"
+                    },
+                    "effect_status": {
+                      "enum": [
+                        "not_applicable",
+                        "not_applied",
+                        "applied"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "code": {
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "invalid_type",
+                              "invalid_format",
+                              "out_of_range",
+                              "unsupported"
+                            ],
+                            "type": "string"
+                          },
+                          "pointer": {
+                            "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "pointer",
+                          "code"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 16,
+                      "type": "array"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "const": false,
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "title": {
+                      "const": "Stale Cursor",
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "https://rezics.com/problems/stale_cursor",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "retryable",
+                    "effect_status",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Stale cursor"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "semantic_not_ready",
+                        "overloaded",
+                        "deadline_exceeded"
+                      ],
+                      "type": "string"
+                    },
+                    "detail": {
+                      "maxLength": 512,
+                      "type": "string"
+                    },
+                    "effect_status": {
+                      "enum": [
+                        "not_applicable",
+                        "not_applied",
+                        "applied",
+                        "unknown"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "code": {
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "invalid_type",
+                              "invalid_format",
+                              "out_of_range",
+                              "unsupported"
+                            ],
+                            "type": "string"
+                          },
+                          "pointer": {
+                            "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "pointer",
+                          "code"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 16,
+                      "type": "array"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "enum": [
+                        true,
+                        true,
+                        true
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 503,
+                      "type": "number"
+                    },
+                    "title": {
+                      "enum": [
+                        "Semantic Layer Not Ready",
+                        "Service Overloaded",
+                        "Deadline Exceeded"
+                      ],
+                      "type": "string"
+                    },
+                    "type": {
+                      "enum": [
+                        "https://rezics.com/problems/semantic_not_ready",
+                        "https://rezics.com/problems/overloaded",
+                        "https://rezics.com/problems/deadline_exceeded"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "retryable",
+                    "effect_status",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Semantic not ready; Overloaded; Deadline exceeded"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-action": "definitions:read",
+        "x-exposure": "public"
+      }
+    },
     "/v1/definitions": {
       "get": {
         "operationId": "definitions.read",
@@ -487577,407 +488128,406 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "account": {
-                      "type": "string"
-                    },
-                    "actions": {
-                      "anyOf": [
-                        {
-                          "items": {
-                            "additionalProperties": false,
-                            "properties": {
-                              "action": {
-                                "type": "string"
-                              },
-                              "operationId": {
-                                "type": "string"
-                              },
-                              "state": {
-                                "enum": [
-                                  "allowed",
-                                  "denied",
-                                  "unavailable",
-                                  "unsupported",
-                                  "absent",
-                                  "withheld"
-                                ],
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "action",
-                              "operationId",
-                              "state"
-                            ],
-                            "type": "object"
-                          },
-                          "type": "array"
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "account": {
+                          "type": "string"
                         },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "status": {
-                              "const": "ready",
-                              "type": "string"
-                            },
-                            "viewerActions": {
+                        "actions": {
+                          "anyOf": [
+                            {
                               "items": {
                                 "additionalProperties": false,
                                 "properties": {
                                   "action": {
                                     "type": "string"
                                   },
-                                  "operations": {
-                                    "items": {
-                                      "type": "string"
-                                    },
-                                    "minItems": 1,
-                                    "type": "array"
+                                  "operationId": {
+                                    "type": "string"
+                                  },
+                                  "state": {
+                                    "enum": [
+                                      "allowed",
+                                      "denied",
+                                      "unavailable",
+                                      "unsupported",
+                                      "absent",
+                                      "withheld"
+                                    ],
+                                    "type": "string"
                                   }
                                 },
                                 "required": [
                                   "action",
-                                  "operations"
+                                  "operationId",
+                                  "state"
                                 ],
                                 "type": "object"
                               },
                               "type": "array"
-                            }
-                          },
-                          "required": [
-                            "status",
-                            "viewerActions"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "status": {
-                              "const": "withheld",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "status"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "status": {
-                              "const": "unavailable",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "status"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "status": {
-                              "const": "denied",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "status"
-                          ],
-                          "type": "object"
-                        }
-                      ]
-                    },
-                    "catalogue": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "definitions": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "properties": {
-                              "patternProperties": {
-                                "^.*$": {}
-                              },
-                              "type": "object"
                             },
-                            "types": {
-                              "patternProperties": {
-                                "^.*$": {}
-                              },
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "types",
-                            "properties"
-                          ],
-                          "type": "object"
-                        },
-                        "digest": {
-                          "type": "string"
-                        },
-                        "directions": {
-                          "items": {
-                            "anyOf": [
-                              {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "direction": {
-                                    "enum": [
-                                      "forward",
-                                      "inverse"
-                                    ],
-                                    "type": "string"
-                                  },
-                                  "inverse": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "property": {
-                                    "type": "string"
-                                  },
-                                  "qualifiers": {
-                                    "items": {
-                                      "additionalProperties": false,
-                                      "properties": {
-                                        "datatype": {
-                                          "type": "string"
-                                        },
-                                        "id": {
-                                          "type": "string"
-                                        },
-                                        "labels": {
-                                          "patternProperties": {
-                                            "^.*$": {
-                                              "type": "string"
-                                            }
-                                          },
-                                          "type": "object"
-                                        }
-                                      },
-                                      "required": [
-                                        "id",
-                                        "datatype",
-                                        "labels"
-                                      ],
-                                      "type": "object"
-                                    },
-                                    "type": "array"
-                                  },
-                                  "release": {
-                                    "type": "string"
-                                  },
-                                  "sourceTypes": {
-                                    "items": {
-                                      "type": "string"
-                                    },
-                                    "type": "array"
-                                  },
-                                  "state": {
-                                    "const": "admitted",
-                                    "type": "string"
-                                  },
-                                  "targetTypes": {
-                                    "items": {
-                                      "type": "string"
-                                    },
-                                    "type": "array"
-                                  },
-                                  "viaQualifier": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "state",
-                                  "property",
-                                  "direction",
-                                  "inverse",
-                                  "sourceTypes",
-                                  "targetTypes",
-                                  "release",
-                                  "qualifiers"
-                                ],
-                                "type": "object"
-                              },
-                              {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "direction": {
-                                    "enum": [
-                                      "forward",
-                                      "inverse"
-                                    ],
-                                    "type": "string"
-                                  },
-                                  "property": {
-                                    "type": "string"
-                                  },
-                                  "reason": {
-                                    "enum": [
-                                      "missing-release-pin",
-                                      "stale-release",
-                                      "missing-property",
-                                      "missing-inverse",
-                                      "ambiguous-inverse",
-                                      "inapplicable-type",
-                                      "stale-descriptor"
-                                    ],
-                                    "type": "string"
-                                  },
-                                  "release": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "state": {
-                                    "enum": [
-                                      "unsupported",
-                                      "unavailable"
-                                    ],
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "state",
-                                  "property",
-                                  "direction",
-                                  "release",
-                                  "reason"
-                                ],
-                                "type": "object"
-                              }
-                            ]
-                          },
-                          "type": "array"
-                        },
-                        "state": {
-                          "enum": [
-                            "released",
-                            "unsupported",
-                            "unavailable"
-                          ],
-                          "type": "string"
-                        },
-                        "type": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "state",
-                        "type"
-                      ],
-                      "type": "object"
-                    },
-                    "context": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "population": {
-                          "anyOf": [
                             {
                               "additionalProperties": false,
                               "properties": {
-                                "kind": {
-                                  "const": "global",
+                                "status": {
+                                  "const": "ready",
                                   "type": "string"
+                                },
+                                "viewerActions": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "action": {
+                                        "type": "string"
+                                      },
+                                      "operations": {
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "minItems": 1,
+                                        "type": "array"
+                                      }
+                                    },
+                                    "required": [
+                                      "action",
+                                      "operations"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
                                 }
                               },
                               "required": [
-                                "kind"
+                                "status",
+                                "viewerActions"
                               ],
                               "type": "object"
                             },
                             {
                               "additionalProperties": false,
                               "properties": {
-                                "id": {
-                                  "type": "string"
-                                },
-                                "kind": {
-                                  "const": "realm",
-                                  "type": "string"
-                                },
-                                "title": {
+                                "status": {
+                                  "const": "withheld",
                                   "type": "string"
                                 }
                               },
                               "required": [
-                                "kind",
-                                "id",
-                                "title"
+                                "status"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "status": {
+                                  "const": "unavailable",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "status"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "status": {
+                                  "const": "denied",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "status"
                               ],
                               "type": "object"
                             }
                           ]
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "population"
-                      ],
-                      "type": "object"
-                    },
-                    "continuation": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "cursor": {
-                          "type": "string"
                         },
-                        "node": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "node",
-                        "cursor"
-                      ],
-                      "type": "object"
-                    },
-                    "document": {},
-                    "meanings": {
-                      "patternProperties": {
-                        "^.*$": {
+                        "catalogue": {
                           "additionalProperties": false,
                           "properties": {
-                            "lang": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
+                            "definitions": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "properties": {
+                                  "patternProperties": {
+                                    "^.*$": {}
+                                  },
+                                  "type": "object"
+                                },
+                                "types": {
+                                  "patternProperties": {
+                                    "^.*$": {}
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "types",
+                                "properties"
+                              ],
+                              "type": "object"
                             },
-                            "text": {
+                            "digest": {
+                              "type": "string"
+                            },
+                            "directions": {
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "direction": {
+                                        "enum": [
+                                          "forward",
+                                          "inverse"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "inverse": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "property": {
+                                        "type": "string"
+                                      },
+                                      "qualifiers": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "datatype": {
+                                              "type": "string"
+                                            },
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "labels": {
+                                              "patternProperties": {
+                                                "^.*$": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "datatype",
+                                            "labels"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "type": "array"
+                                      },
+                                      "release": {
+                                        "type": "string"
+                                      },
+                                      "sourceTypes": {
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "type": "array"
+                                      },
+                                      "state": {
+                                        "const": "admitted",
+                                        "type": "string"
+                                      },
+                                      "targetTypes": {
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "type": "array"
+                                      },
+                                      "viaQualifier": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "state",
+                                      "property",
+                                      "direction",
+                                      "inverse",
+                                      "sourceTypes",
+                                      "targetTypes",
+                                      "release",
+                                      "qualifiers"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "direction": {
+                                        "enum": [
+                                          "forward",
+                                          "inverse"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "type": "string"
+                                      },
+                                      "reason": {
+                                        "enum": [
+                                          "missing-release-pin",
+                                          "stale-release",
+                                          "missing-property",
+                                          "missing-inverse",
+                                          "ambiguous-inverse",
+                                          "inapplicable-type",
+                                          "stale-descriptor"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "enum": [
+                                          "unsupported",
+                                          "unavailable"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "state",
+                                      "property",
+                                      "direction",
+                                      "release",
+                                      "reason"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "type": "array"
+                            },
+                            "state": {
+                              "enum": [
+                                "released",
+                                "unsupported",
+                                "unavailable"
+                              ],
+                              "type": "string"
+                            },
+                            "type": {
                               "type": "string"
                             }
                           },
                           "required": [
-                            "text",
-                            "lang"
+                            "state",
+                            "type"
                           ],
                           "type": "object"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "profile": {
-                      "type": "string"
-                    },
-                    "reads": {
-                      "patternProperties": {
-                        "^.*$": {
+                        },
+                        "context": {
                           "additionalProperties": false,
                           "properties": {
-                            "body": {},
-                            "headers": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "population": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "kind": {
+                                      "const": "global",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "kind": {
+                                      "const": "realm",
+                                      "type": "string"
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "id",
+                                    "title"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "population"
+                          ],
+                          "type": "object"
+                        },
+                        "continuation": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "cursor": {
+                              "type": "string"
+                            },
+                            "node": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "node",
+                            "cursor"
+                          ],
+                          "type": "object"
+                        },
+                        "document": {},
+                        "meanings": {
+                          "patternProperties": {
+                            "^.*$": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "lang": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "text",
+                                "lang"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "overviewAddress": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "labels": {
                               "patternProperties": {
                                 "^.*$": {
                                   "type": "string"
@@ -487985,184 +488535,246 @@
                               },
                               "type": "object"
                             },
-                            "status": {
-                              "type": "integer"
+                            "originalLanguage": {
+                              "type": "string"
                             }
                           },
                           "required": [
-                            "status",
-                            "body"
+                            "id",
+                            "labels"
                           ],
                           "type": "object"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "streams": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "entries": {
+                        },
+                        "profile": {
+                          "type": "string"
+                        },
+                        "reads": {
+                          "patternProperties": {
+                            "^.*$": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "body": {},
+                                "headers": {
+                                  "patternProperties": {
+                                    "^.*$": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "object"
+                                },
+                                "status": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "body"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "streams": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "entries": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "direction": {
+                                    "enum": [
+                                      "forward",
+                                      "inverse"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "node": {
+                                    "type": "string"
+                                  },
+                                  "property": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "node",
+                                  "property",
+                                  "direction"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "selected": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "entries"
+                          ],
+                          "type": "object"
+                        },
+                        "subject": {
+                          "type": "string"
+                        },
+                        "template": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "key": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "scope": {
+                              "enum": [
+                                "route",
+                                "type",
+                                "base",
+                                "generic"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "scope",
+                            "key"
+                          ],
+                          "type": "object"
+                        },
+                        "unavailable": {
                           "items": {
                             "additionalProperties": false,
                             "properties": {
-                              "direction": {
-                                "enum": [
-                                  "forward",
-                                  "inverse"
-                                ],
-                                "type": "string"
+                              "admitted": {
+                                "const": false,
+                                "type": "boolean"
                               },
-                              "node": {
-                                "type": "string"
-                              },
-                              "property": {
+                              "id": {
                                 "type": "string"
                               }
                             },
                             "required": [
-                              "node",
-                              "property",
-                              "direction"
+                              "id",
+                              "admitted"
                             ],
                             "type": "object"
                           },
                           "type": "array"
                         },
-                        "selected": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "entries"
-                      ],
-                      "type": "object"
-                    },
-                    "subject": {
-                      "type": "string"
-                    },
-                    "template": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "key": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "scope": {
-                          "enum": [
-                            "route",
-                            "type",
-                            "base",
-                            "generic"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "scope",
-                        "key"
-                      ],
-                      "type": "object"
-                    },
-                    "unavailable": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "admitted": {
-                            "const": false,
-                            "type": "boolean"
-                          },
-                          "id": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "admitted"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "viewer": {
-                      "anyOf": [
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "account": {
-                              "type": "string"
-                            },
-                            "actions": {
+                        "viewer": {
+                          "anyOf": [
+                            {
                               "additionalProperties": false,
                               "properties": {
-                                "statementPropose": {
+                                "account": {
+                                  "type": "string"
+                                },
+                                "actions": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "statementPropose": {
+                                      "enum": [
+                                        "allowed",
+                                        "denied",
+                                        "unavailable"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "statementPropose"
+                                  ],
+                                  "type": "object"
+                                },
+                                "context": {
+                                  "type": "string"
+                                },
+                                "state": {
                                   "enum": [
-                                    "allowed",
-                                    "denied",
-                                    "unavailable"
+                                    "anonymous",
+                                    "account"
                                   ],
                                   "type": "string"
                                 }
                               },
                               "required": [
-                                "statementPropose"
+                                "state",
+                                "context",
+                                "actions"
                               ],
                               "type": "object"
                             },
-                            "context": {
-                              "type": "string"
-                            },
-                            "state": {
-                              "enum": [
-                                "anonymous",
-                                "account"
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "account": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "anonymous",
+                                    "account"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind"
                               ],
-                              "type": "string"
+                              "type": "object"
                             }
-                          },
-                          "required": [
-                            "state",
-                            "context",
-                            "actions"
-                          ],
-                          "type": "object"
+                          ]
                         },
-                        {
+                        "views": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "profile",
+                        "template",
+                        "document",
+                        "reads"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "overviewAddress": {
                           "additionalProperties": false,
                           "properties": {
-                            "account": {
+                            "id": {
                               "type": "string"
                             },
-                            "kind": {
-                              "enum": [
-                                "anonymous",
-                                "account"
-                              ],
+                            "labels": {
+                              "patternProperties": {
+                                "^.*$": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "originalLanguage": {
                               "type": "string"
                             }
                           },
                           "required": [
-                            "kind"
+                            "id",
+                            "labels"
                           ],
                           "type": "object"
                         }
-                      ]
-                    },
-                    "views": {
-                      "items": {
-                        "type": "string"
                       },
-                      "type": "array"
+                      "required": [
+                        "overviewAddress"
+                      ],
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "profile",
-                    "template",
-                    "document",
-                    "reads"
-                  ],
-                  "type": "object"
+                  ]
                 }
               }
             },

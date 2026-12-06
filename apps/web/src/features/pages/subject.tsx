@@ -212,14 +212,7 @@ export type { SubjectPageLoad } from './subject-page-load';
 
 export type SubjectActionsInput = { id: string; type: string; locale: string };
 
-import {
-  pageRelationProperties,
-  subjectDisplayLabel,
-  subjectPageJsonLd,
-  subjectPageRealm,
-  subjectPageTitle,
-  subjectPageType,
-} from './subject-page-summary';
+import { subjectPageJsonLd, subjectPageRealm, subjectPageTitle } from './subject-page-summary';
 export {
   pageRelationProperties,
   subjectDisplayLabel,
@@ -1197,7 +1190,7 @@ export function SubjectPage({
         realm={realm}
       />
     ) : null;
-  const jsonLd = overview ? subjectPageJsonLd(page, locale) : undefined;
+  const jsonLd = renderJsonLd && overview ? subjectPageJsonLd(page, locale) : undefined;
   // TODO: Let readers customize the offered tabs here; retain canonical views and return addresses.
   const viewNavigation =
     tabs?.length && tabLabels

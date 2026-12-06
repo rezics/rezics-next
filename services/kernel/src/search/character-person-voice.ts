@@ -3,6 +3,7 @@ import { holdsCurrentStatements } from './current-leaf.ts';
 import {
   MAX_RELATION_FACET_PROBES,
   subjectPartition,
+  type BookKeywordReleaseCheck,
   type IndexedStatement,
   type RelationFacetMatch,
   type RelationFacetProbe,
@@ -215,15 +216,25 @@ export type CharacterPersonSourceCut = Readonly<{
   input: readonly RelationFacetProbe[];
   probes: readonly RelationFacetProbe[];
   statements: readonly DisclosedStatement[];
+  /** Exact native Book keyword outcomes in input order, with no progress writes due. */
+  bookKeywordMatches?: readonly boolean[];
   revalidate(): Promise<boolean>;
   finish(witnesses: readonly RelationFacetMatch[]): Promise<RelationFacetMatch[]>;
 }>;
 
 /** Retain every source cut, including rejected keys, before dispatching any native witness batch. */
-export async function prepareCharacterPersonPage(
+export async function prepareCharacterPersonPage<Cut extends CharacterPersonSourceCut>(
   input: readonly RelationFacetProbe[],
-  prepareMatch: (partition: number, probes: readonly RelationFacetProbe[]) => Promise<CharacterPersonSourceCut | null>,
-): Promise<Omit<RetainedRelationFacetPage, 'bounds'> & { bounds: readonly CharacterPersonWitnessPoolBound[] }> {
+  prepareMatch: (partition: number, probes: readonly RelationFacetProbe[]) => Promise<Cut | null>,
+  revalidateBookKeywords?: (cuts: readonly Cut[], closingRelease?: BookKeywordReleaseCheck) => Promise<boolean>,
+  /** Only under a shared native opening snapshot, with disclosure gated by subsequent revalidation. */
+  useBookKeywordOpening = false,
+): Promise<
+  Omit<RetainedRelationFacetPage, 'bounds' | 'revalidate'> & {
+    bounds: readonly CharacterPersonWitnessPoolBound[];
+    revalidate(closingRelease?: BookKeywordReleaseCheck): Promise<boolean>;
+  }
+> {
   // Own the input: caller mutation must not enlarge an already authorized page.
   const probes = structuredClone(input);
   const groups = new Map<number, Map<string, RelationFacetProbe[]>>();
@@ -236,7 +247,7 @@ export async function prepareCharacterPersonPage(
     group.set(key, variants);
     groups.set(partition, group);
   }
-  const cuts: CharacterPersonSourceCut[] = [];
+  const cuts: Cut[] = [];
   for (const [partition, group] of [...groups].sort(([a], [b]) => a - b)) {
     const keys = [...group.values()];
     for (let offset = 0; offset < keys.length; offset += MAX_RELATION_FACET_PROBES) {
@@ -262,10 +273,15 @@ export async function prepareCharacterPersonPage(
   }
   const authorization = authorizeCharacterPersonPage(plan);
   const retained = [...cuts, ...appearances];
+  const provenBookKeywords = cuts.length > 0 && appearances.length === 0 && cuts.every((cut) => cut.bookKeywordMatches);
   let matched = false;
   let retired = false;
-  const revalidate = async () => {
+  const revalidate = async (closingRelease?: BookKeywordReleaseCheck) => {
     if (retired || authorization.retired) return false;
+    if (provenBookKeywords && revalidateBookKeywords) {
+      if (!(await revalidateBookKeywords(cuts, closingRelease))) retired = true;
+      return !retired;
+    }
     for (const cut of retained)
       if (!(await cut.revalidate())) {
         retired = true;
@@ -280,7 +296,17 @@ export async function prepareCharacterPersonPage(
       if (matched) throw new Error('Relation page was already dispatched');
       matched = true;
       try {
-        if (!(await revalidate())) return probes.map(() => 'not_proven');
+        if (retired || authorization.retired) return probes.map(() => 'not_proven');
+        if (!(provenBookKeywords && useBookKeywordOpening) && !(await revalidate()))
+          return probes.map(() => 'not_proven');
+        const keyOf = (probe: RelationFacetProbe) => JSON.stringify(probe);
+        if (provenBookKeywords) {
+          const results = new Map<string, boolean>();
+          for (const cut of cuts)
+            for (const [index, probe] of cut.input.entries())
+              results.set(keyOf(probe), cut.bookKeywordMatches![index]!);
+          return probes.map((probe) => results.get(keyOf(probe)) ?? 'not_proven');
+        }
         let appearance = 0;
         const witnesses = await matchCharacterPersonWitnessPlan(plan, async (_, partition) => {
           authorization.dispatch(partition, 'appearance');
@@ -292,7 +318,6 @@ export async function prepareCharacterPersonPage(
             }),
           );
         });
-        const keyOf = (probe: RelationFacetProbe) => JSON.stringify(probe);
         const evidence = new Map(probes.map((probe, index) => [keyOf(probe), witnesses[index]!]));
         const results = new Map<string, RelationFacetMatch>();
         for (const cut of cuts) {

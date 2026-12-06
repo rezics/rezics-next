@@ -1,4 +1,5 @@
 import type { CommandTransaction } from '../command/command.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import { candidateSources, fencedIds, sourceTuple, type CandidateSource } from './fences.ts';
 import readLiveCandidates from './current-relations-live-candidate.sql';
@@ -7,6 +8,54 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { hiddenCandidateKeys, slotView } from './slots.ts';
 import type { FactRow } from './item.ts';
 import { redirectOf } from './subject-redirect.ts';
+import globalLinkPreviews from './subject-global-link-previews.sql';
+
+export type GlobalRelationPreview = {
+  property: string;
+  slot: string;
+  statement: string;
+  target: string | null;
+  external: string | null;
+  value: 'value' | 'somevalue' | 'novalue';
+  order_key: string;
+};
+
+type NativePreviewProof = { slot: string; fact: FactRow };
+const nativePreviews = new WeakMap<
+  readonly GlobalRelationPreview[],
+  {
+    client: CommandTransaction;
+    current: ReadonlyMap<string, NativePreviewProof>;
+  }
+>();
+
+/** Keep native compact provenance on the preview read's transaction only. */
+export async function readGlobalRelationPreviews(
+  client: CommandTransaction,
+  input: Parameters<typeof globalLinkPreviews.run>[1],
+): Promise<GlobalRelationPreview[]> {
+  const transport = input.prove_native
+    ? preparedStatementClient(
+        client,
+        globalLinkPreviews['~standard'].query.text,
+        'semantic_subject_global_link_previews_v1',
+      )
+    : client;
+  const rows = (await globalLinkPreviews.run(transport, input)) as (GlobalRelationPreview & {
+    native_fact: FactRow | null;
+  })[];
+  const current = new Map<string, NativePreviewProof>();
+  const previews = rows.map(({ native_fact, ...row }) => {
+    if (native_fact)
+      current.set(currentRelationKey({ subject: input.subject_id, property: row.property, candidate: row.statement }), {
+        slot: row.slot,
+        fact: native_fact,
+      });
+    return row;
+  });
+  if (current.size) nativePreviews.set(previews, { client, current });
+  return previews;
+}
 
 export type CurrentRelationCandidate = {
   subject: string;
@@ -91,7 +140,7 @@ export async function currentRelationFacts(
   client: CommandTransaction,
   routeKey: Uint8Array | undefined,
   candidates: readonly CurrentRelationCandidate[],
-  options: { sourceFences?: 'caller' } = {},
+  options: { sourceFences?: 'caller'; previews?: readonly GlobalRelationPreview[] } = {},
 ): Promise<Map<string, FactRow>> {
   if (candidates.length > 500) throw new RangeError('Current relation checks accept at most 500 candidates');
   const facts = new Map<string, FactRow>();
@@ -112,14 +161,30 @@ export async function currentRelationFacts(
   }
 
   if (!valid.length) return facts;
-  const liveRows = (await readLiveCandidates.run(client, {
-    candidates: valid.map(({ candidate, route }) => ({
-      route,
-      subject_id: candidate.subject,
-      candidate_id: candidate.candidate,
-      slot_id: candidate.slot ?? null,
-    })),
-  })) as {
+  const held = options.previews && nativePreviews.get(options.previews);
+  const native = new Set<string>();
+  const unresolved = [];
+  for (const entry of valid) {
+    const { candidate } = entry;
+    const key = currentRelationKey(candidate);
+    const proved = held?.client === client && held.current.get(key);
+    if (proved && candidate.context === GLOBAL_CONTEXT && candidate.slot === proved.slot && candidate.requireRelation) {
+      native.add(key);
+      if (await matchesCandidate(client, proved.fact, candidate)) facts.set(key, proved.fact);
+    } else unresolved.push(entry);
+  }
+  const liveRows = (
+    unresolved.length
+      ? await readLiveCandidates.run(client, {
+          candidates: unresolved.map(({ candidate, route }) => ({
+            route,
+            subject_id: candidate.subject,
+            candidate_id: candidate.candidate,
+            slot_id: candidate.slot ?? null,
+          })),
+        })
+      : []
+  ) as {
     subject_id: string;
     candidate_id: string;
     property: string | null;
@@ -127,7 +192,7 @@ export async function currentRelationFacts(
     relation: boolean;
   }[];
   const liveCandidates = new Map(liveRows.map((row) => [`${row.subject_id}\n${row.candidate_id}`, row] as const));
-  const active = valid.filter(({ candidate }) => {
+  const active = unresolved.filter(({ candidate }) => {
     const live = liveCandidates.get(`${candidate.subject}\n${candidate.candidate}`);
     return (
       live !== undefined &&
@@ -137,18 +202,22 @@ export async function currentRelationFacts(
     );
   });
   const requested = new Map(valid.map((entry) => [currentRelationKey(entry.candidate), entry] as const));
-  const compact = (await readCompactRelationCandidates.run(client, {
-    candidates: active.map(({ candidate, route }) => ({
-      route,
-      subject_id: candidate.subject,
-      property: candidate.property,
-      candidate_id: candidate.candidate,
-      slot_id: liveCandidates.get(`${candidate.subject}\n${candidate.candidate}`)!.slot_id,
-      context_id: candidate.context ?? GLOBAL_CONTEXT,
-      defaults_suppress: candidate.defaults?.[candidate.property] === 'suppress',
-      require_relation: candidate.requireRelation ?? false,
-    })),
-  })) as {
+  const compact = (
+    active.length
+      ? await readCompactRelationCandidates.run(client, {
+          candidates: active.map(({ candidate, route }) => ({
+            route,
+            subject_id: candidate.subject,
+            property: candidate.property,
+            candidate_id: candidate.candidate,
+            slot_id: liveCandidates.get(`${candidate.subject}\n${candidate.candidate}`)!.slot_id,
+            context_id: candidate.context ?? GLOBAL_CONTEXT,
+            defaults_suppress: candidate.defaults?.[candidate.property] === 'suppress',
+            require_relation: candidate.requireRelation ?? false,
+          })),
+        })
+      : []
+  ) as {
     subject_id: string;
     candidate_id: string;
     visible: boolean;
@@ -163,7 +232,7 @@ export async function currentRelationFacts(
     fact_release: string | null;
     fact_revision: number | null;
   }[];
-  const compactKeys = new Set<string>();
+  const compactKeys = new Set(native);
   const fallback: typeof valid = [];
   for (const row of compact) {
     const candidate = requested.get(
@@ -246,7 +315,8 @@ export async function currentRelationFacts(
   if (options.sourceFences === 'caller') return facts;
 
   const matched = valid.flatMap((entry) => {
-    const fact = facts.get(currentRelationKey(entry.candidate));
+    const key = currentRelationKey(entry.candidate);
+    const fact = native.has(key) ? undefined : facts.get(key);
     return fact ? [{ candidate: entry.candidate, route: entry.route, fact }] : [];
   });
   if (matched.length === 0) return facts;

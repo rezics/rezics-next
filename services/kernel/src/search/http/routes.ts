@@ -16,7 +16,7 @@ import { suggestResponse } from './suggest.ts';
 import { prepareQueryShare, unavailableQueryShare } from '../query-share.ts';
 import { QueryShareSchema } from './query-share-schemas.ts';
 import { createTrendingSearchesService } from '../trending-searches.ts';
-import { requiresAdvancedDiscoverySearch } from '../discovery-request.ts';
+import { isBookViewRequest, requiresAdvancedDiscoverySearch } from '../discovery-request.ts';
 import type { DiscoverySearch } from '../discovery-service.ts';
 import type { DiscoveryKindDirectoryRead } from '../discovery-kind-directory.ts';
 import {
@@ -27,7 +27,7 @@ import {
   type DiscoveryKindDirectoryHttpPage,
 } from '../discovery-http.ts';
 import { createNativeSuggestionWorkContextReader } from '../suggestion-context-native.ts';
-import { activeRelease } from '../../semantic/definitions.ts';
+import { activeRelease, createActiveRelationReleaseObserver } from '../../semantic/definitions.ts';
 import type { AccessCheck } from '../../request/access.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
@@ -42,8 +42,9 @@ import { actionCatalogue, requiresNativeAdmission, type AdmissionYield } from '.
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { globalReadEligibility } from '../../semantic/eligibility.ts';
-import { admitGroup } from '../../access/gates/admission.ts';
-import { GEO_READ_GATE } from '../../access/gates/catalogue.ts';
+import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
+import { GEO_READ_GATE, readExposureGroupsAt } from '../../access/gates/catalogue.ts';
+import { mintReadTime, releaseOperationalTime } from '../../command/command.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
 import type { GroupedReleaseSearchRequest } from '../service-contract.ts';
 import { LIST_CURSOR_BOUNDS } from '../../tokens/list-cursor.ts';
@@ -85,6 +86,7 @@ const geoClusterSearchFields = new Set([
   'languages',
   'spoilerThreshold',
 ]);
+const bookSearchOpeningGroups = ['search', 'search_advanced'] as const;
 // Validate recursive operands and the aggregate work limits in shared Search admission.
 const searchTextSchema = t.Union([
   t.String(),
@@ -303,6 +305,9 @@ export function searchRoutes<App>(
             descriptions: t.Optional(t.Boolean()),
             languages: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 8 })),
             properties: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 4 })),
+            emptyRecovery: t.Optional(
+              t.Literal(false, { description: 'Omit supplemental recovery for an empty result.' }),
+            ),
             emptyRecoveryActions: EmptyRecoveryActionsSchema,
           },
           object,
@@ -330,7 +335,7 @@ export function searchRoutes<App>(
           security: [{ bearerAuth: [] }, {}],
         },
       },
-      async ({ body, authorize, admission, job, actor, set }) => {
+      async ({ body: { emptyRecovery: recoveryPreference, ...body }, authorize, admission, job, actor, set }) => {
         const admitSearch = () =>
           admitGroup({
             pool,
@@ -382,7 +387,18 @@ export function searchRoutes<App>(
                 ? 'release-groups'
                 : 'subjects',
         );
-        if (!publicBook) await admitSearch();
+        // Keep the individual Search gate ahead of validation for every other request.
+        const bookOpening =
+          !publicBook &&
+          actor.kind === 'anonymous' &&
+          body.representation === 'discovery-v1' &&
+          body.geo === undefined &&
+          geoClusters === undefined &&
+          body.population === undefined &&
+          !body.kindPage?.metadataOnly &&
+          isBookViewRequest({ ...body, representation: 'discovery-v1' });
+        if (bookOpening) await admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
+        else if (!publicBook) await admitSearch();
         if (
           body.kindPage?.metadataOnly &&
           (body.representation !== 'discovery-v1' ||
@@ -411,10 +427,11 @@ export function searchRoutes<App>(
         if (body.representation === 'discovery-v1' && body.population !== undefined)
           throw new ProblemError('unsupported_query', { errors: [{ pointer: '/population', code: 'unsupported' }] });
         const needsAdvanced =
-          !publicBook &&
-          (body.representation === 'discovery-v1'
-            ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
-            : requiresAdvancedSearch(body));
+          bookOpening ||
+          (!publicBook &&
+            (body.representation === 'discovery-v1'
+              ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
+              : requiresAdvancedSearch(body)));
         const admitAdvanced = () =>
           admitGroup({
             pool,
@@ -425,7 +442,7 @@ export function searchRoutes<App>(
             deadline: job.deadline,
             clock,
           });
-        if (needsAdvanced) await admitAdvanced();
+        if (needsAdvanced && !bookOpening) await admitAdvanced();
         function prepare(permit: AdmissionYield): Promise<AccessCheck> {
           return authorize(
             {
@@ -491,6 +508,7 @@ export function searchRoutes<App>(
           active?: Awaited<ReturnType<typeof activeRelease>>,
         ): Promise<Static<typeof EmptyRecoverySchema> | undefined> {
           if (
+            recoveryPreference === false ||
             page.count !== 0 ||
             page.next !== null ||
             body.cursor !== undefined ||
@@ -579,18 +597,9 @@ export function searchRoutes<App>(
             if (!discovery) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const ownerAccess: Access | undefined = routeAccess();
             if (!ownerAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-            const observeRelationRelease = async () => {
-              const active = await activeRelease(pool);
-              return active
-                ? {
-                    digest: active.digest,
-                    head: active.head ?? 0,
-                    release: active.release as import('@rezics/filter').FilterRelease,
-                    definitions: active.release,
-                  }
-                : null;
-            };
-            const page = discoveryHttpPage(
+            const observeRelationRelease = createActiveRelationReleaseObserver(pool, job.deadline);
+            const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
+            const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(
               await searchHttpExecute(nativeBody, () =>
                 discovery(
                   searchHttpPrincipal(actor),
@@ -605,6 +614,22 @@ export function searchRoutes<App>(
                             job,
                             wait: permit,
                             admit: (work) => admission.run('normal', job, work),
+                          },
+                          bookDisclosure: {
+                            async check(client: Parameters<AccessCheck>[0]) {
+                              const time = await mintReadTime(client, clock);
+                              try {
+                                const groups = await readExposureGroupsAt(client, ['search', 'search_advanced'], time);
+                                if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
+                                if (!(await check(client, time))) throw new ProblemError('forbidden');
+                                bookDisclosure.state = 'checked';
+                              } finally {
+                                releaseOperationalTime(time);
+                              }
+                            },
+                            confirmed() {
+                              if (bookDisclosure.state === 'checked') bookDisclosure.state = 'confirmed';
+                            },
                           },
                         }
                       : {}),
@@ -623,7 +648,11 @@ export function searchRoutes<App>(
               { count: page.hits.length, next: page.next, as_of: page.as_of },
               ownerAccess ? { access: ownerAccess, actor, deadline: job.deadline, routeKey } : undefined,
             );
-            return emptyRecovery ? { ...page, emptyRecovery } : page;
+            return {
+              ...page,
+              ...(emptyRecovery ? { emptyRecovery } : {}),
+              ...(bookDisclosure.state === 'confirmed' ? { bookDisclosureChecked: true as const } : {}),
+            };
           });
         }
         async function catalogue(): Promise<SearchHttpResponse> {

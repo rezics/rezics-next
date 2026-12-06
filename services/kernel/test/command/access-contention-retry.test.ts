@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Type } from 'typebox';
 import { runCommand, type CommandAuthorization } from '../../src/command/command.ts';
+import { enterCommandGate } from '../../src/command/gate.ts';
 import { deadlineClient } from '../../src/access/authenticate.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { registerEventTypes } from '../../src/events/catalogue.ts';
 import { problemResponse } from '../../src/http/problem.ts';
+import { Admission } from '../../src/http/admission.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -49,6 +51,9 @@ test('a serialization failure raised through an Access query inside a command tr
   let prepared = 0;
   let conflictInjected = false;
   const deadline = Date.now() + 5000;
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 2 });
+  const job = { deadline };
+  let admittedDuringBackoff = false;
   const authorization = authorizationFor(
     async (tx) => {
       attempts++;
@@ -81,25 +86,44 @@ test('a serialization failure raised through an Access query inside a command tr
       return {};
     },
   );
-  const result = await runCommand(
-    pool,
-    {
-      partition,
-      deadline,
-      basis: { actorAccountId: '10000000-0000-4000-8000-000000000001', clientId: 'contention', requestedBy: null },
-      receipt: {
-        actorAccountId: '10000000-0000-4000-8000-000000000001',
-        kind: 'fixture.access-contention',
-        key,
-        digest: Buffer.alloc(32, 17),
+  const result = await admission.run('normal', job, (permit) =>
+    runCommand(
+      pool,
+      {
+        partition,
+        deadline,
+        basis: { actorAccountId: '10000000-0000-4000-8000-000000000001', clientId: 'contention', requestedBy: null },
+        receipt: {
+          actorAccountId: '10000000-0000-4000-8000-000000000001',
+          kind: 'fixture.access-contention',
+          key,
+          digest: Buffer.alloc(32, 17),
+        },
+        authorization,
+        waitForContentionRetry: (wait) =>
+          permit(
+            async () => {
+              expect(admission.running.normal).toBe(0);
+              expect(pool.totalCount).toBe(pool.idleCount);
+              await admission.run('normal', job, async () => {
+                const gate = await enterCommandGate(pool, partition, deadline);
+                if (gate.status !== 'acquired') throw new Error('The failed attempt retained its home gate');
+                gate.release();
+                admittedDuringBackoff = true;
+              });
+              await wait();
+            },
+            { reserveReturn: true },
+          ),
       },
-      authorization,
-    },
-    async (tx) => {
-      await tx.query('INSERT INTO public.access_contention_effect VALUES ($1)', [crypto.randomUUID()]);
-      return { value: true, events: [{ type: eventType, data: { attempt: attempts } }] };
-    },
+      async (tx) => {
+        expect(admission.running.normal).toBe(1);
+        await tx.query('INSERT INTO public.access_contention_effect VALUES ($1)', [crypto.randomUUID()]);
+        return { value: true, events: [{ type: eventType, data: { attempt: attempts } }] };
+      },
+    ),
   );
+  expect(admittedDuringBackoff).toBe(true);
   expect(result.replayed).toBe(false);
   expect(attempts).toBe(2);
   expect(prepared).toBe(2);

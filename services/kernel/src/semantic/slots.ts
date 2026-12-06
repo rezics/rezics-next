@@ -376,23 +376,24 @@ function globalSlotAddresses(slots: readonly GlobalSlot[], offset: number) {
 }
 
 // This packet lives only in the enclosing list observation's transaction callback.
+// Omit slots to observe checkpoints and locators without reading scalar heads.
 export async function readListPagePacket<T extends import('pg').QueryResultRow>(
   tx: CommandTransaction,
   holderSql: string,
   values: [number[], string, number[], string[]],
-  slots: readonly GlobalSlot[],
+  slots: readonly GlobalSlot[] | undefined,
   relations: readonly { route: number; id: string; property: string }[],
   limit: 3 | 4,
 ): Promise<{ rows: T[]; prepared?: ListPageHeads; locators?: {
   id: string; property: string; slot: string; candidate: string; order_key: string;
   source_revision: number; source_security_revision: string;
 }[] }> {
-  if (slots.length > 256 || relations.length > 512) return tx.query<T>(holderSql, values);
+  if ((slots?.length ?? 0) > 256 || relations.length > 512) return tx.query<T>(holderSql, values);
   const encoded = JSON.stringify(relations);
   if (Buffer.byteLength(encoded) > 65_536) return tx.query<T>(holderSql, values);
-  const addresses = globalSlotAddresses(slots, 0);
+  const addresses = slots && globalSlotAddresses(slots, 0);
   const result = await tx.query<T & { section: number; head_count: number | null; heads: GlobalHeadRows | null; locators: Array<{ id: string; property: string; slot: string; candidate: string; order_key: string; source_revision: number; source_security_revision: string }> | null }>(
-    listPublicPageSQL.sql, [...values, JSON.stringify(addresses), GLOBAL_CONTEXT, encoded, limit],
+    listPublicPageSQL.sql, [...values, addresses === undefined ? null : JSON.stringify(addresses), GLOBAL_CONTEXT, encoded, limit],
   );
   const rows = result.rows.filter(row => row.section === 0 || row.section === 1);
   const locatorRows = result.rows.filter(row => row.section === 3);
@@ -405,6 +406,7 @@ export async function readListPagePacket<T extends import('pg').QueryResultRow>(
       id: l.id, property: l.property, slot: l.slot, candidate: l.candidate, order_key: l.order_key,
       source_revision: l.source_revision, source_security_revision: l.source_security_revision,
     })) };
+  if (!slots || !addresses) return { rows };
   const markers = result.rows.filter(row => row.section === 2);
   const marker = markers[0];
   if (markers.length !== 1 || !marker || !Array.isArray(marker.heads) || marker.head_count !== marker.heads.length)

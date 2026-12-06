@@ -1,3 +1,5 @@
+import { discoverySearchParams, type SearchLoaderDeps } from './search-params';
+
 export type SearchOverlayAddress = Readonly<{ search: string; filters: boolean; zone?: string }>;
 
 const zoneIdentity = /^[a-z0-9_-]{1,128}$/iu;
@@ -15,6 +17,10 @@ export function searchOverlayHref(
   const marker = displayZone && zoneIdentity.test(displayZone) ? `;zone=${displayZone}` : '';
   host.hash = `${filters ? 'search-filters' : 'search'}${marker}${query ? `?${query}` : ''}`;
   return `${host.pathname}${host.search}${host.hash}`;
+}
+
+export function searchOverlayHrefForState(hostHref: string, state: SearchLoaderDeps): string {
+  return searchOverlayHref(hostHref, discoverySearchParams(state));
 }
 
 /** Read the original fragment, before a router decodes its percent escapes. */

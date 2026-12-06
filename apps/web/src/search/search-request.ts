@@ -45,6 +45,28 @@ export function isBookCatalogueSearch(params: SearchLoaderDeps): params is Searc
   );
 }
 
+/** Native mixed Book cards already supply their released facts for these ordinary refinements. */
+export function isFilteredBookSearch(params: SearchLoaderDeps): boolean {
+  const facets = Object.entries(params.facets).filter(([, values]) => values.length > 0);
+  const ranges = Object.entries(params.ranges ?? {});
+  return (
+    params.type === 'schema:Book' &&
+    !!params.query.trim() &&
+    !params.syntax &&
+    !params.condition &&
+    !params.filter &&
+    !params.resourceScope &&
+    !params.ratingPopulation &&
+    !params.geo &&
+    !params.kinds?.length &&
+    params.sort === undefined &&
+    facets.length === 1 &&
+    facets[0]?.[0] === 'schema:keywords' &&
+    ranges.length === 1 &&
+    ranges[0]?.[0] === 'schema:wordCount'
+  );
+}
+
 export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]): SubjectSearchRequest | null {
   if (!isBookCatalogueSearch(params)) return null;
   return {

@@ -26,4 +26,7 @@ WITH partitions AS MATERIALIZED (
     WHERE o.closure_state IS DISTINCT FROM d.state OR n.transaction_id IS DISTINCT FROM d.registration
   ) AS same
 )
-SELECT p.*, (SELECT same FROM confirmation) AS same FROM partitions p;
+SELECT p.*, (SELECT same FROM confirmation) AS same,
+  (SELECT core.subject_retention_store_v1() || '/' || restore_generation::text
+   FROM dbos.workflow_writer_fence_domain WHERE singleton) AS lineage
+FROM partitions p;

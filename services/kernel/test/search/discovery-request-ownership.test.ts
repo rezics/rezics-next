@@ -7,7 +7,7 @@ import { afterEach, expect, spyOn, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { DiscoveryFilterDocument, FilterDocument } from '@rezics/filter';
 import type { Pool } from 'pg';
-import type { Access } from '../../src/request/access.ts';
+import type { Access, AccessClient } from '../../src/request/access.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { createDefaultDiscoverySearch } from '../../src/search/default-discovery.ts';
@@ -17,10 +17,16 @@ import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts'
 import { compileDiscoveryCapture, currentDiscoveryFilter } from '../../src/search/discovery-filter.ts';
 import { admitDiscoveryRequest, type MixedDiscoveryRequest } from '../../src/search/discovery-request.ts';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
-import { encodeDiscoveryCursor } from '../../src/search/cursor.ts';
+import { decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from '../../src/search/cursor.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { installPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
-import type { DiscoveryReadContext, DiscoveryRegistry } from '../../src/search/discovery.ts';
+import type {
+  DiscoveryEngineHit,
+  DiscoveryOwnerAdapterSlots,
+  DiscoveryOwnerRegistry,
+  DiscoveryReadContext,
+  DiscoveryRegistry,
+} from '../../src/search/discovery.ts';
 import type {
   PublicCanonicalCaptureInput,
   PublicDiscoveryConsumerOperations,
@@ -31,6 +37,12 @@ import * as accountDiscovery from '../../src/search/account-discovery.ts';
 import * as ownerRegistry from '../../src/search/discovery-owner-registry.ts';
 import * as definitions from '../../src/semantic/definitions.ts';
 import * as hydration from '../../src/search/discovery-hydration.ts';
+import * as publicRuntime from '../../src/search/public-runtime.ts';
+import * as freshness from '../../src/search/freshness.ts';
+import * as generations from '../../src/search/generations.ts';
+import * as currentDiscovery from '../../src/search/discovery-current.ts';
+import * as copyWork from '../../src/semantic/copy-work-application.ts';
+import * as figures from '../../src/rating/public-figure-http.ts';
 
 const now = 1_000;
 const id = '018f0000-0000-7000-8000-00a000000001';
@@ -58,7 +70,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function registry(): DiscoveryRegistry {
+function registry(ownerAdapters?: DiscoveryOwnerAdapterSlots): DiscoveryRegistry {
   return createDiscoveryRegistry({
     release: bundledRelease,
     semantic: {
@@ -100,7 +112,7 @@ function registry(): DiscoveryRegistry {
       labels: { en: 'Accounts' },
       icon: 'account',
     },
-    ownerAdapters: {
+    ownerAdapters: ownerAdapters ?? {
       collection: {
         readiness: 'ready',
         adapter: {
@@ -114,6 +126,22 @@ function registry(): DiscoveryRegistry {
       space: { readiness: 'unavailable' },
     },
   });
+}
+
+function registryFingerprint(directory: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>) {
+  return createHash('sha256')
+    .update(
+      canonicalize({
+        directory: discoveryKindDirectory(directory).map(({ kind, metadata }) => ({
+          kind,
+          domains: directory.domains?.(kind) ??
+            directory.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
+          metadata,
+        })),
+        omitted: directory.omittedKinds ?? [],
+      })!,
+    )
+    .digest('hex');
 }
 
 test('Collection directory selection is canonical and bound to its native cursor', () => {
@@ -400,21 +428,7 @@ test('capture-time mutation cannot change continuation selection or authenticate
 
   const original = liveRequest();
   const admitted = admitDiscoveryRequest(original, f.current, bundledRelease);
-  const directory = f.current as DiscoveryRegistry &
-    Partial<import('../../src/search/discovery.ts').DiscoveryOwnerRegistry>;
-  const registryDigest = createHash('sha256')
-    .update(
-      canonicalize({
-        directory: discoveryKindDirectory(directory).map(({ kind, metadata }) => ({
-          kind,
-          domains: directory.domains?.(kind) ??
-            directory.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
-          metadata,
-        })),
-        omitted: directory.omittedKinds ?? [],
-      })!,
-    )
-    .digest('hex');
+  const registryDigest = registryFingerprint(f.current);
   const consumer = {
     physicalTarget: 'discovery-unit',
     incarnation: 'incarnation',
@@ -568,28 +582,130 @@ test('default discovery owns hydration languages and waits for registered metada
   }
 });
 
-test('the published Book opening shares a fresh Review status before independent registry construction', async () => {
+test('default Book Discovery finishes current authority before closing an exhausted PIT', async () => {
   const scope = {
     prefix: 'own-',
     generation: 1,
-    uuid: 'book-index',
+    uuid: 'index',
     incarnation: 'allocation',
-    state: 'active' as const,
+    state: 'active',
     capability: null,
-    metadataKinds: ['review' as const],
+    metadataKinds: [] as Array<'review'>,
   };
-  const firstEntered = deferred();
-  const finishFirst = deferred();
-  const laterWaiting = deferred();
-  let samples = 0;
-  let selected = 0;
-  let waiting = 0;
+  const consumer = {
+    physicalTarget: 'own-discovery-g1',
+    incarnation: 'index',
+    consumerGeneration: '1',
+    projectionGeneration: '1',
+    meaningDigest: bundledDigest,
+    readDefinition: 'definition',
+    catalogue: null,
+  };
+  const queried = { consumer, snapshot: { kind: 'pit' as const, observation: 'book-observation', pit: 'book-pit' } };
+  const calls: string[] = [];
+  const deadline = Date.now() + 30_000;
+  let releaseDigest = bundledDigest;
+  let refuseCapability = false;
+  let combinedClose = true;
+  let holdFreshness: Promise<void> | undefined;
+  let rankedHits: DiscoveryEngineHit[] = [];
+  let queries = 0;
+  const captures: ('ordinary' | 'selected')[] = [];
+  const finalClient = { query: unused } as AccessClient;
+  const finalDispositions: ('close-exhausted' | 'keep-cursor' | undefined)[] = [];
+  const operations: PublicDiscoveryConsumerOperations = {
+    capture: unused,
+    captureDiscovery: unused,
+    query: unused,
+    queryDiscovery: unused,
+    repairStep: unused,
+    readStatus: unused,
+    close: unused,
+    async closeObservation() {
+      calls.push('close-observation');
+    },
+  };
+  installPublicFilterCoveragePage(operations, () => {
+    let disposed = false;
+    const captured = () => ({ status: 'captured' as const, queried, repair: { consumer, job: 'job' }, cost });
+    return {
+      async capture() {
+        captures.push('ordinary');
+        return captured();
+      },
+      async captureBookFirstWindow() {
+        captures.push('selected');
+        return captured();
+      },
+      query: unused,
+      async queryDiscovery() {
+        queries++;
+        return {
+          status: 'queried',
+          queried,
+          execution: 'execution',
+          start: { observation: 'start' },
+          result: { hits: rankedHits },
+          window: { positions: rankedHits.map((_, index) => index), examined: rankedHits.length, exhausted: true },
+          cost,
+        };
+      },
+      async consume() {},
+      async finish(checkDisclosure, bookDisposition, preparePresentation) {
+        expect(checkDisclosure).toBe(unused);
+        finalDispositions.push(bookDisposition);
+        const checkPresentation = await preparePresentation?.();
+        calls.push('native-final');
+        await checkPresentation?.(finalClient);
+      },
+      ...(combinedClose && {
+        async closeExhausted() {
+          calls.push('close-exhausted');
+          disposed = true;
+        },
+      }),
+      async dispose() {
+        if (!disposed) {
+          calls.push('dispose');
+          disposed = true;
+        }
+      },
+      failure: () => ({ status: 'unavailable', reason: 'observation_lost', cost }),
+    };
+  });
+  const createRuntime = publicRuntime.createDefaultPublicFilterRuntime;
   spies.push(
-    spyOn(definitions, 'activeRelease').mockResolvedValue({ digest: bundledDigest, head: 1, release: bundledRelease }),
-    spyOn(ownerRegistry, 'readBookDiscoveryScope').mockResolvedValue(scope),
-    spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async () => {
-      selected++;
-      throw new ProblemError('invalid_request');
+    spyOn(ownerRegistry, 'readBookDiscoveryScope').mockImplementation(async () => ({
+      scope,
+      head: 1,
+      release: bundledRelease,
+      digest: releaseDigest,
+    })),
+    spyOn(hydration, 'createNativeDiscoveryRegistry').mockImplementation(() => registry()),
+    spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async (_pool, _route, _source, options) => ({
+      ...registry(options?.ownerAdapters),
+      ...(options?.omittedKinds && { omittedKinds: options.omittedKinds }),
+    })),
+    spyOn(publicRuntime, 'createDefaultPublicFilterRuntime').mockImplementation((config) => ({
+      ...createRuntime(config),
+      async openDiscovery(_registry, target, digest, _context, _queried, mode, selection) {
+        expect(mode).toBe('book-view');
+        expect(target).toBe(selection?.scope);
+        expect(digest).toBe(selection?.digest);
+        return operations;
+      },
+    })),
+    spyOn(freshness, 'createFreshness').mockReturnValue({
+      async current(context) {
+        expect(context?.deadline).toBe(deadline);
+        calls.push('freshness');
+        await holdFreshness;
+        return { asOf: new Date('2026-11-02T00:00:00.000Z'), behind: 0, catchingUp: false };
+      },
+    }),
+    spyOn(generations, 'assertDiscoveryCapabilityBinding').mockImplementation(async () => {
+      calls.push('capability');
+      if (refuseCapability) throw new ProblemError('search_restart_required');
     }),
   );
   const pool = { connect: unused, query: unused, options: { connectionString: '' } } as unknown as Pool;
@@ -606,78 +722,489 @@ test('the published Book opening shares a fresh Review status before independent
   };
   composeSemanticAdapters();
   composeSearchNativePorts();
-  const producers = createDiscoveryProducerEntry({ ...config, tokens: keys });
-  const discovery = createDefaultDiscoverySearch(config, {
-    ...producers,
-    metadataProducers: {
-      review: {
-        ...producers.metadataProducers.review!,
-        async readiness() {
-          const sample = ++samples;
-          if (sample === 1) {
-            firstEntered.resolve();
-            await finishFirst.promise;
-          }
-          return sample <= 2 ? 'ready' : 'unavailable';
-        },
+  const reviewStarted = deferred();
+  const releaseReview = deferred();
+  let reviewState: 'ready' | 'preparing' | 'unavailable' = 'ready';
+  let reviewFailure = false;
+  let readReviewSample: (() => Promise<typeof reviewState>) | undefined;
+  const producers = createDiscoveryProducerEntry({
+    ...config,
+    tokens: keys,
+    reviewSource: {
+      read: unused,
+      hydrate: unused,
+      count: unused,
+      page: unused,
+      async pageWithCut(partition, after, limit) {
+        expect([partition, after, limit]).toEqual([0, null, 1]);
+        reviewStarted.resolve();
+        await releaseReview.promise;
+        if (reviewFailure) throw new Error('Review readiness transport failed');
+        const state = readReviewSample ? await readReviewSample() : reviewState;
+        return state === 'ready'
+          ? { state: 'ready', partition, position: 0n, reviews: [], next: null }
+          : { state, partition, position: 0n, reviews: [], next: null, missing: 'review-fixture' };
       },
     },
   });
-  const admission = new Admission({ permits: 2, reserved: 0, queue: 8 });
-  const deadline = Date.now() + 5000;
-  const submit = (text: string) => {
-    const job = { deadline };
-    return admission.run('normal', job, (permit) =>
-      discovery.open(
-        'anonymous',
-        {
-          representation: 'discovery-v1',
-          text,
-          filter: {
-            and: [
-              { type: { in: ['schema:Book'] } },
-              { statement: { property: 'schema:keywords', in: [id] } },
-              { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
-            ],
-          },
-        },
-        {
-          access,
-          actor: { kind: 'anonymous' },
-          deadline,
-          bookOwnerAdmission: {
-            job,
-            admit: (work) => admission.run('normal', job, work),
-            wait: (work) => {
-              if (++waiting === 2) laterWaiting.resolve();
-              return permit(work);
+  const bookProducers = {
+    ...producers,
+    metadataProducers: { review: { ...producers.metadataProducers.review!, pageCapabilityWitness: 'none' as const } },
+  };
+  const discovery = createDefaultDiscoverySearch(config, bookProducers);
+  const request: MixedDiscoveryRequest = {
+    representation: 'discovery-v1',
+    text: 'book',
+    limit: 1,
+    kindPage: { limit: 1 },
+    filter: {
+      and: [
+        { type: { in: ['schema:Book'] } },
+        { statement: { property: 'schema:keywords', in: [id] } },
+        { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
+      ],
+    },
+  };
+  const readContext: DiscoveryReadContext = {
+    access,
+    actor: { kind: 'anonymous' },
+    deadline,
+    bookDisclosure: { check: unused, confirmed() {} },
+  };
+  const open = (input = request) => discovery.open('anonymous', input, readContext);
+  try {
+    const pending = open();
+    void pending.catch(() => {});
+    try {
+      await Promise.race([reviewStarted.promise, pending]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(queries).toBe(1);
+      expect(calls).toEqual(['freshness']);
+    } finally {
+      releaseReview.resolve();
+    }
+    const read = await pending;
+    const first = await read.search();
+    expect(first).toMatchObject({
+      hits: [],
+      next: null,
+      freshness: { state: 'current' },
+      kinds: {
+        omitted: [
+          { id: 'collection', state: 'unavailable' },
+          { id: 'space', state: 'unavailable' },
+          { id: 'review', state: 'preparing' },
+        ],
+      },
+    });
+    expect(calls).toEqual(['freshness']);
+    await read.finish();
+    await read.close();
+    expect(calls).toEqual(['freshness', 'native-final', 'capability', 'close-exhausted']);
+    expect(finalDispositions).toEqual(['close-exhausted']);
+    expect(captures).toEqual(['selected']);
+
+    const legacy = await ownerRegistry.resolveDiscoveryOwnerAdapters(bookProducers, [], 'population');
+    expect(first.kinds.omitted).toEqual(legacy.omittedKinds);
+    const directory = { ...registry(legacy.ownerAdapters), omittedKinds: legacy.omittedKinds };
+    const admitted = admitDiscoveryRequest({ ...request, languages: ['en'] }, directory, bundledRelease);
+    const binding = {
+      operation: 'subjects.search.discovery-v1',
+      principal: 'anonymous' as const,
+      request: { ...admitted.bindingRequest, spaceObservation: null },
+    };
+    const digest = registryFingerprint(directory);
+    const kindBinding = { ...binding, operation: binding.operation + '.kinds' };
+    const kindFrontier = [bundledDigest, digest, first.kinds.values[0]!.id, canonicalize(consumer)!];
+    expect(await decodeSearchCursor(keys, kindBinding, first.kinds.next!, now)).toMatchObject({
+      ok: true,
+      after: kindFrontier,
+    });
+    const legacyKindCursor = await encodeSearchCursor(keys, kindBinding, { generation: 1, after: kindFrontier }, now);
+    const retained = {
+      release: bundledDigest,
+      registry: digest,
+      queried,
+      after: [],
+      retained: { execution: 'execution', consumed: 1 },
+    };
+    const continuations = [
+      { ...request, cursor: await encodeDiscoveryCursor(keys, binding, retained, now) },
+      { ...request, kindPage: { limit: 1, cursor: legacyKindCursor } },
+    ];
+    for (const next of continuations) {
+      const continuation = await open(next);
+      expect(await continuation.search()).toMatchObject({ kinds: { omitted: legacy.omittedKinds }, next: null });
+      await continuation.finish();
+      await continuation.close();
+    }
+    expect(finalDispositions).toEqual(['close-exhausted', 'close-exhausted', undefined]);
+    expect(captures).toEqual(['selected', 'ordinary']);
+
+    const formerCardProperties = ['schema:author', 'schema:genre', 'schema:datePublished'];
+    const previous = { ...binding, request: { ...binding.request, properties: formerCardProperties } };
+    const explicitHitCursor = await encodeDiscoveryCursor(keys, previous, retained, now);
+    const explicitKindCursor = await encodeSearchCursor(
+      keys,
+      { ...previous, operation: kindBinding.operation },
+      { generation: 1, after: kindFrontier },
+      now,
+    );
+    const explicitContinuations = [
+      { ...request, cursor: explicitHitCursor },
+      { ...request, kindPage: { limit: 1, cursor: explicitKindCursor } },
+    ];
+    for (const next of explicitContinuations) {
+      const continuation = await open(next);
+      expect((await continuation.search()).kinds.omitted).toEqual(legacy.omittedKinds);
+      await continuation.finish();
+      await continuation.close();
+      await expect(open({ ...next, properties: [...formerCardProperties].reverse() })).rejects.toMatchObject({
+        code: 'invalid_request',
+      });
+      await expect(open({ ...next, text: 'a different book' })).rejects.toMatchObject({ code: 'invalid_request' });
+    }
+
+    const beforeReleaseMove = queries;
+    releaseDigest = bundledDigest + '-changed';
+    for (const next of [...continuations, ...explicitContinuations])
+      await expect(open(next)).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(queries).toBe(beforeReleaseMove);
+    releaseDigest = bundledDigest;
+
+    // The omitted Review keeps the same displayed state, but its position changes.
+    reviewState = 'preparing';
+    const beforeRefusal = queries;
+    for (const next of continuations)
+      await expect(open(next)).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(queries).toBe(beforeRefusal);
+    reviewState = 'unavailable';
+    scope.metadataKinds = ['review'];
+    await expect(open()).rejects.toMatchObject({ code: 'index_not_ready' });
+    expect(queries).toBe(beforeRefusal);
+    scope.metadataKinds = [];
+    reviewState = 'ready';
+
+    calls.length = 0;
+    reviewFailure = true;
+    await expect(open()).rejects.toMatchObject({ code: 'index_not_ready' });
+    expect(queries - beforeRefusal).toBe(1);
+    expect(calls).toEqual(['freshness', 'dispose', 'close-observation']);
+    reviewFailure = false;
+
+    refuseCapability = true;
+    for (const input of [request, continuations[0]!]) {
+      calls.length = 0;
+      const changed = await open(input);
+      await changed.search();
+      await expect(changed.finish()).rejects.toMatchObject({ code: 'search_restart_required' });
+      await changed.close();
+      expect(finalDispositions.at(-1)).toBe('close-exhausted');
+      expect(calls).toEqual(['freshness', 'native-final', 'capability', 'dispose', 'close-observation']);
+    }
+
+    calls.length = 0;
+    refuseCapability = false;
+    combinedClose = false;
+    const fallback = await open();
+    await fallback.search();
+    await fallback.finish();
+    await fallback.close();
+    expect(calls).toEqual(['freshness', 'native-final', 'capability', 'dispose', 'close-observation']);
+
+    calls.length = 0;
+    combinedClose = true;
+    const key = { owner: 'semantic', kind: 'schema:Book', route: 160, id } as const;
+    rankedHits = [{ key, index: scope.uuid, sourcePosition: '1', revision: '1', matched: ['t0'], sort: [1, id] }];
+    const currentStarted = deferred();
+    const finishCurrent = deferred();
+    const finishFreshness = deferred();
+    const cardStarted = deferred();
+    const finishCardOpen = deferred();
+    const finishCardClose = deferred();
+    const finishRatingClose = deferred();
+    const bookFacts = { 'schema:wordCount': [{ kind: 'quantity' as const, amount: 120_000, unit: '1' }] };
+    let figureReads = 0;
+    let updateFigure = false;
+    let sharePresentation = false;
+    let changeCard = false;
+    let holdCardClose: Promise<void> | undefined = finishCardClose.promise;
+    let holdRatingClose: Promise<void> | undefined = finishRatingClose.promise;
+    let cardClosing = deferred();
+    const figureView = (revision: string) =>
+      new Map([
+        [
+          id,
+          {
+            revision,
+            figure: {
+              questionId: id,
+              populationId: id,
+              scale: { min: 0, max: 10, displayStep: 1 },
+              count: 5,
+              state: 'ready' as const,
+              mean: 7,
+              score: 6,
             },
           },
-        },
-      ),
+        ],
+      ]);
+    spies.push(
+      spyOn(currentDiscovery, 'currentDiscoveryCandidates').mockImplementation(async (_registry, candidates) => {
+        currentStarted.resolve();
+        await finishCurrent.promise;
+        return new Map(
+          candidates.map((candidate) => [
+            candidate,
+            {
+              key,
+              summary: {
+                kind: 'subject' as const,
+                value: { id, type: key.kind, types: [key.kind], creativeWork: true, label: null, cover: null },
+              },
+            },
+          ]),
+        );
+      }),
+      spyOn(copyWork, 'prepareListPresentationFacts').mockImplementation(async (_deps, originals) => {
+        if (!originals.length) return { finish: async () => new Map() };
+        expect(originals).toEqual([id]);
+        calls.push('card-open');
+        cardStarted.resolve();
+        await finishCardOpen.promise;
+        return {
+          async finish() {
+            calls.push('card-close');
+            cardClosing.resolve();
+            await holdCardClose;
+            return new Map([[id, { id, facts: bookFacts }]]);
+          },
+          ...(sharePresentation && {
+            nativeClose() {
+              return {
+                provisional: new Map([[id, { id, facts: bookFacts }]]),
+                async prepare() {
+                  calls.push('card-prepare');
+                  return async (client: AccessClient) => {
+                    expect(client).toBe(finalClient);
+                    calls.push('card-native');
+                    return !changeCard;
+                  };
+                },
+              };
+            },
+          }),
+        };
+      }),
+      spyOn(figures, 'observePublicFigureViews').mockImplementation(async (_pool, ids) => {
+        if (!ids.length) return new Map();
+        expect(ids).toEqual([id]);
+        const opening = ++figureReads === 1;
+        calls.push(opening ? 'rating-open' : 'rating-close');
+        if (!opening) await holdRatingClose;
+        return figureView(updateFigure && !opening ? '2' : '1');
+      }),
+      spyOn(figures, 'readPublicFigureViews').mockImplementation(async (client, ids) => {
+        expect(client).toBe(finalClient);
+        expect(ids).toEqual([id]);
+        calls.push('rating-native');
+        return figureView(updateFigure ? '2' : '1');
+      }),
     );
-  };
-  const first = submit('book');
-  const requests = [first];
-  try {
-    await Promise.race([firstEntered.promise, first]);
-    const second = submit('first title');
-    const third = submit('second title');
-    requests.push(second, third);
-    const admitted = requests.map((opening) => expect(opening).rejects.toMatchObject({ code: 'invalid_request' }));
-    await Promise.race([laterWaiting.promise, second, third]);
-    expect(admission.running.normal).toBe(1);
-    expect(samples).toBe(1);
-    finishFirst.resolve();
-    await Promise.all(admitted);
-    expect(samples).toBe(2);
-    expect(selected).toBe(3);
-    await expect(submit('third title')).rejects.toMatchObject({ code: 'index_not_ready' });
-    expect(samples).toBe(3);
-    expect(selected).toBe(3);
+    holdFreshness = finishFreshness.promise;
+    const page = discovery.search('anonymous', request, readContext);
+    try {
+      await Promise.race([currentStarted.promise, page]);
+      expect(calls).toEqual(['freshness']);
+      finishCurrent.resolve();
+      finishFreshness.resolve();
+      await Promise.race([cardStarted.promise, page]);
+      expect(calls).toEqual(['freshness', 'card-open', 'rating-open']);
+      finishCardOpen.resolve();
+      await Promise.race([cardClosing.promise, page]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const closing = ['freshness', 'card-open', 'rating-open', 'card-close', 'rating-close'];
+      expect(calls).toEqual(closing);
+      finishCardClose.resolve();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(calls).toEqual(closing);
+    } finally {
+      finishCurrent.resolve();
+      finishFreshness.resolve();
+      finishCardOpen.resolve();
+      finishCardClose.resolve();
+      finishRatingClose.resolve();
+      await page.catch(() => {});
+    }
+    const result = await page;
+    expect(result).toMatchObject({ hits: [{ key, facts: bookFacts, figure: { mean: 7, score: 6 } }], next: null });
+    expect(calls).toEqual([
+      'freshness',
+      'card-open',
+      'rating-open',
+      'card-close',
+      'rating-close',
+      'native-final',
+      'capability',
+      'close-exhausted',
+    ]);
+    figureReads = 0;
+    const oldPage = await discovery.search('anonymous', { ...request, properties: formerCardProperties }, readContext);
+    expect(oldPage.hits).toEqual(result.hits);
+    expect(oldPage.next).toBe(result.next);
+
+    calls.length = 0;
+    figureReads = 0;
+    updateFigure = true;
+    cardClosing = deferred();
+    const changedCardClose = deferred();
+    holdCardClose = changedCardClose.promise;
+    holdRatingClose = undefined;
+    const changedFigure = discovery.search('anonymous', request, readContext);
+    void changedFigure.catch(() => {});
+    try {
+      await Promise.race([cardClosing.promise, changedFigure]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(calls).toEqual(['freshness', 'card-open', 'rating-open', 'card-close', 'rating-close']);
+    } finally {
+      changedCardClose.resolve();
+      await changedFigure.catch(() => {});
+    }
+    await expect(changedFigure).rejects.toMatchObject({
+      code: 'search_restart_required',
+    });
+    expect(calls).toEqual([
+      'freshness',
+      'card-open',
+      'rating-open',
+      'card-close',
+      'rating-close',
+      'dispose',
+      'close-observation',
+    ]);
+
+    sharePresentation = true;
+    updateFigure = false;
+    for (const input of [request, continuations[0]!]) {
+      calls.length = 0;
+      figureReads = 0;
+      const composed = await discovery.search('anonymous', input, readContext);
+      expect(composed.hits).toEqual(result.hits);
+      expect(composed.next).toEqual(result.next);
+      expect(calls.slice(0, 8)).toEqual([
+        'freshness',
+        'card-open',
+        'rating-open',
+        'card-prepare',
+        'native-final',
+        'card-native',
+        'rating-native',
+        'capability',
+      ]);
+      expect(figureReads).toBe(1);
+    }
+
+    for (const stale of ['card', 'rating']) {
+      changeCard = stale === 'card';
+      updateFigure = stale === 'rating';
+      calls.length = 0;
+      figureReads = 0;
+      await expect(discovery.search('anonymous', continuations[0]!, readContext)).rejects.toMatchObject({
+        code: 'search_restart_required',
+      });
+      expect(calls).not.toContain('capability');
+      expect(calls).toContain('card-native');
+      expect(calls.includes('rating-native')).toBe(stale === 'rating');
+    }
+
+    scope.metadataKinds = ['review'];
+    rankedHits = [];
+    const published = await ownerRegistry.resolveDiscoveryOwnerAdapters(bookProducers, ['review'], 'population');
+    const publishedRegistry = { ...registry(published.ownerAdapters), omittedKinds: published.omittedKinds };
+    const publishedRequest = admitDiscoveryRequest(
+      { ...request, languages: ['en'] },
+      publishedRegistry,
+      bundledRelease,
+    );
+    const publishedCursor = await encodeDiscoveryCursor(
+      keys,
+      { ...binding, request: { ...publishedRequest.bindingRequest, spaceObservation: null } },
+      { ...retained, registry: registryFingerprint(publishedRegistry) },
+      now,
+    );
+
+    for (const input of [request, { ...request, cursor: publishedCursor }]) {
+      const admission = new Admission({ permits: 2, reserved: 0, queue: 8 });
+      const parked = deferred();
+      const lateParked = deferred();
+      const probes = Array.from({ length: 3 }, () => ({ entered: deferred(), complete: deferred() }));
+      let samples = 0;
+      let followers = 0;
+      const before = queries;
+      const previousCalls = calls.length;
+      readReviewSample = async () => {
+        const index = samples++;
+        const probe = probes[index];
+        if (!probe) throw new Error('Unexpected duplicate Review observation');
+        probe.entered.resolve();
+        await probe.complete.promise;
+        return index === 2 ? 'unavailable' : 'ready';
+      };
+      const submit = (term: string) => {
+        const job = { deadline };
+        return admission.run('normal', job, (permit) =>
+          discovery.search('anonymous', input.cursor ? input : { ...input, text: term }, {
+            ...readContext,
+            bookOwnerAdmission: {
+              job,
+              admit: (work) => admission.run('normal', job, work),
+              wait: (work) => {
+                followers++;
+                if (followers === 2) parked.resolve();
+                if (followers === 3) lateParked.resolve();
+                return permit(work);
+              },
+            },
+          }),
+        );
+      };
+      const pending: Promise<unknown>[] = [];
+      try {
+        const leader = submit('book');
+        pending.push(leader);
+        await Promise.race([probes[0]!.entered.promise, leader]);
+        const one = submit('first title');
+        const two = submit('second title');
+        pending.push(one, two);
+        await Promise.race([parked.promise, probes[1]!.entered.promise, one, two]);
+        expect(samples).toBe(1);
+        expect(admission.running.normal).toBe(1);
+        expect(await admission.run('normal', { deadline }, () => 'independent')).toBe('independent');
+        probes[0]!.complete.resolve();
+        await Promise.race([probes[1]!.entered.promise, one, two]);
+        await leader;
+        expect(queries).toBe(before + 1);
+
+        const late = submit('third title');
+        pending.push(late);
+        const refused = expect(late).rejects.toMatchObject({ code: 'index_not_ready' });
+        await Promise.race([lateParked.promise, late]);
+        probes[1]!.complete.resolve();
+        await Promise.all([one, two]);
+        await probes[2]!.entered.promise;
+        expect(queries).toBe(before + 3);
+        probes[2]!.complete.resolve();
+        await refused;
+        expect(samples).toBe(3);
+        expect(queries).toBe(before + 3);
+        expect(calls.slice(previousCalls).filter((call) => call === 'native-final')).toHaveLength(3);
+        expect(calls.slice(previousCalls).filter((call) => call === 'capability')).toHaveLength(3);
+      } finally {
+        for (const probe of probes) probe.complete.resolve();
+        await Promise.allSettled(pending);
+      }
+    }
   } finally {
-    finishFirst.resolve();
-    await Promise.allSettled(requests);
     await discovery.close();
   }
 });

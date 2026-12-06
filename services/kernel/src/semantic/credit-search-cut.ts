@@ -60,19 +60,26 @@ export function digestOf(value: unknown): string {
     .digest('hex');
 }
 
+function workObservationFields(work: WorkHeader) {
+  return [
+    work.id,
+    work.type,
+    work.visibility,
+    work.redirect,
+    work.securityRevision,
+    work.currentRelease,
+    work.current_revision,
+    work.selection_ready,
+  ];
+}
+
 /** Work header plus search canonical generation. Creator names live in nameRevision; paging stays stable. */
-export function observationOf(cut: WorkCut, scope: 'catalogue' | 'empty-selection' = 'catalogue'): string {
-  return digestOf([
-    cut.work.id,
-    cut.work.type,
-    cut.work.visibility,
-    cut.work.redirect,
-    cut.work.securityRevision,
-    cut.work.currentRelease,
-    cut.work.current_revision,
-    cut.work.selection_ready,
-    scope === 'empty-selection' ? ['empty-selection', cut.epoch] : cut.generation,
-  ]);
+export function observationOf(cut: WorkCut): string {
+  return digestOf([...workObservationFields(cut.work), cut.generation]);
+}
+
+export function emptySelectionObservationOf(cut: Pick<WorkCut, 'work' | 'epoch'>): string {
+  return digestOf([...workObservationFields(cut.work), ['empty-selection', cut.epoch]]);
 }
 
 export function selectedCursorOf(row: { property: string; slot_id: string; candidate_id: string }): string {

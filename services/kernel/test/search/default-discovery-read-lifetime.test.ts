@@ -4,6 +4,8 @@ import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { readAdmittedDiscoveryPage } from '../../src/search/default-discovery.ts';
 import type { DiscoveryPage } from '../../src/search/discovery.ts';
 import { SearchUnavailableError } from '../../src/search/opensearch.ts';
+import { observePublicFigureViews, readSubjectPublicFigure } from '../../src/rating/public-figure-http.ts';
+import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -24,6 +26,41 @@ function client(
 }
 
 const pool = (connect: () => Promise<PoolClient>) => ({ connect }) as unknown as Pool;
+
+test('independent public figure observations use one statement and reobserve the current revision', async () => {
+  const id = '018f0000-0000-7000-8000-00a000000001';
+  const statements: string[] = [];
+  let checkouts = 0;
+  let released = 0;
+  let revision = '3';
+  const database = pool(async () => {
+    checkouts++;
+    return client(
+      (config) => {
+        statements.push(config.text ?? '');
+        expect(config.text).toContain('rating.public_figure');
+        expect(config).toMatchObject({ rowMode: 'array', name: 'rating_public_figure_views_v1' });
+        return {
+          rows: [[STANDARD_QUESTION_ID, 'work', '0', '20', '1', id, '5', '7.5', '6.25', '1', revision, 'f']],
+        };
+      },
+      (error) => {
+        expect(error).toBeUndefined();
+        released++;
+      },
+    );
+  });
+  const deadline = Date.now() + 30_000;
+  expect(await observePublicFigureViews(database, [], deadline)).toEqual(new Map());
+  expect(checkouts).toBe(0);
+
+  const initial = (await observePublicFigureViews(database, [id], deadline))?.get(id);
+  expect(initial).toMatchObject({ revision: '3', figure: { mean: 7.5, score: 6.25, state: 'ready' } });
+  revision = '4';
+  const current = await readSubjectPublicFigure(database, id, deadline);
+  expect(current).toEqual({ ...initial, revision: '4' });
+  expect([checkouts, released, statements.length]).toEqual([2, 2, 2]);
+});
 
 test('pool wait and late checkout use the Search deadline without dispatching enrichment SQL', async () => {
   const checkout = deferred<PoolClient>();

@@ -1,6 +1,11 @@
 import type { PoolClient } from 'pg';
 import { memoizedValue } from '../../memoized.ts';
-import { checkMediaObject, checkMediaObjects, type CoverReference } from '../../content/cover-reference-read.ts';
+import {
+  checkMediaObject,
+  checkMediaObjects,
+  checkMediaObjectsInSnapshot,
+  type CoverReference,
+} from '../../content/cover-reference-read.ts';
 import { tupleRoute } from '../../content/imported-contract.ts';
 import type {
   ContentCoverRef,
@@ -36,6 +41,18 @@ function queryClient(client: ContentQueryClient): Pick<PoolClient, 'query'> {
   return client as Pick<PoolClient, 'query'>;
 }
 
+function coverRefs(found: ReadonlyMap<string, CoverReference | null>) {
+  const mapped = new Map<string, ContentCoverRef | null>();
+  for (const [id, cover] of found) mapped.set(id, cover ? coverRef(cover) : null);
+  return mapped;
+}
+
+/** Close cover references on the published Book card's co-located snapshot. */
+export async function checkBookCardCoversInSnapshot(client: ContentQueryClient, ids: readonly string[]) {
+  if (!ids.length) return new Map<string, ContentCoverRef | null>();
+  return coverRefs(await checkMediaObjectsInSnapshot(queryClient(client), ids));
+}
+
 /** Native cover availability and imported-tuple home selection. Composition binds this port. */
 export function nativeContentLifecycle(): ContentLifecyclePort {
   return memoizedValue(nativeContentLifecycle, () =>
@@ -46,10 +63,7 @@ export function nativeContentLifecycle(): ContentLifecyclePort {
       },
       async checkCovers(client: ContentQueryClient, ids: readonly string[]) {
         if (!ids.length) return new Map<string, ContentCoverRef | null>();
-        const found = await checkMediaObjects(queryClient(client), ids, 'cover');
-        const mapped = new Map<string, ContentCoverRef | null>();
-        for (const [id, cover] of found) mapped.set(id, cover ? coverRef(cover) : null);
-        return mapped;
+        return coverRefs(await checkMediaObjects(queryClient(client), ids, 'cover'));
       },
       importedTupleRoute: tupleRoute,
     }),

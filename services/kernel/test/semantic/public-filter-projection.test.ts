@@ -1,18 +1,66 @@
 import { expect, test } from 'bun:test';
 import { releaseDigest } from '@rezics/definitions';
+import { parseText } from '@rezics/search-text';
 import anonymousPermissionRead from '../../src/access/permission-check-anonymous.sql';
+import { runCommand } from '../../src/command/command.ts';
+import { readBatch, type CloudEvent } from '../../src/events/log.ts';
+import readProjectionSuffix from '../../src/events/read-projection-suffix.sql';
+import { createSemanticLocatorEffect } from '../../src/semantic/account-erasure.ts';
+import { canonicalGenerationAnnouncement } from '../../src/semantic/canonical-generation-delivery.ts';
+import {
+  CANONICAL_GENERATION_CONTINUATION,
+  CANONICAL_GENERATION_DELIVERED,
+} from '../../src/semantic/canonical-generation-events.ts';
+import { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED } from '../../src/semantic/erasure-locator-receipt.ts';
+import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
+import identityMappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
+import identityMappingSources from '../../src/semantic/identity-epoch-read-sources.sql';
+import { readIdentitySubjectScope } from '../../src/semantic/identity-subject-scope.ts';
 import identityPoints from '../../src/semantic/public-filter-identity-points.sql';
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
+import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
+import bookTerms from '../../src/semantic/search-candidate-terms.sql';
+import {
+  openingBookTermKeywordPage,
+  openingBookTermRelease,
+  searchCandidatePage,
+} from '../../src/semantic/search-candidate-page.ts';
+import bookStatements from '../../src/semantic/search-candidate-statements.sql';
+import releaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import installedFloors from '../../src/semantic/public-filter-installed-identity-floors.sql';
-import { withConnection, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import {
+  createPool,
+  withBoundedReadOnlyTransaction,
+  withConnection,
+  withoutQueryAccounting,
+  withQueryAccounting,
+} from '../../src/database/pool.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { relationSource } from '../../src/semantic/search-relations.ts';
+import readBookKeywordPrefix from '../../src/semantic/search-book-keyword-prefix.sql';
+import readRelationCursors from '../../src/semantic/search-selected-cursors.sql';
+import { anyCurrentMatch } from '../../src/search/current-filter-plan.ts';
 import { prepareProjectionBuildSql } from '../../src/semantic/public-filter-projection-build-write.ts';
 import { holdsCurrentStatements } from '../../src/search/current-leaf.ts';
 import { readPopulationProjection } from '../../src/search/public-filter-preparation-segment.ts';
 import { readStatementAs } from '../../src/semantic/statement-disclosure.ts';
-import { activeRelease, readRelease } from '../../src/semantic/definition-release-read.ts';
-import { relationSource } from '../../src/semantic/search-relations.ts';
+import {
+  activeRelease,
+  createActiveRelationReleaseObserver,
+  readRelease,
+} from '../../src/semantic/definition-release-read.ts';
+import { checkHits } from '../../src/search/disclosure/check.ts';
+import { currentDiscoveryCandidates } from '../../src/search/discovery-current.ts';
+import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import type { DiscoveryEngineHit } from '../../src/search/discovery.ts';
+import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
+import { subjectSource } from '../../src/semantic/search-source.ts';
+import readRelationSubjects from '../../src/semantic/search-source-subjects.sql';
+import readSelectedProbes from '../../src/semantic/search-selected-probe-batch.sql';
+import writeSelectedProgress from '../../src/semantic/search-selected-progress.sql';
+import rebuildSelection from '../../src/semantic/search-selected-rebuild.sql';
 import { retainedPublicFilterProjectionDependenciesCurrent } from '../../src/semantic/public-filter-projection.ts';
 import {
   capturedStep,
@@ -62,13 +110,921 @@ test('the first fresh Book keyword probe sees a restored selected witness', asyn
   } finally {
     await f.close();
   }
+}, 180_000);
+
+test('native Book card anchors ignore only complete standalone publication notifications', async () => {
+  const f = await fixture({ isolated: true, bookSearchFacets: true });
+  try {
+    const id = await f.create('schema:Book');
+    const other = await f.create('schema:Book');
+    const home = partitionOf(routeOf(id)!);
+    const repairs: string[] = [];
+    const reader = searchCandidatePage(f.db.pool, f.config.routeKey, async (_, pending) => {
+      repairs.push(pending.id);
+    });
+    const first = (await reader.readBookFilterCandidates([id]))!.get(home)!;
+    const before = new Map([[home, { epoch: first.epoch!, position: first.position }]]);
+    let suffixReads = 0;
+    let commands = 0;
+    const read = (baseline = before, ids = [id]) =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(sql, _values, dispatch) {
+            commands++;
+            if (sql === readProjectionSuffix.sql) suffixReads++;
+            return dispatch();
+          },
+        },
+        () => reader.readAnchors(ids, readContext().deadline, baseline),
+      );
+    const stable = (await read()).get(home)!;
+    expect(stable.position).toBe(first.position);
+    expect(stable.epoch).toBe(first.epoch);
+    expect(stable.subjects).toEqual([
+      {
+        id,
+        type: 'schema:Book',
+        visibility: 'visible',
+        redirect: null,
+        securityRevision: first.subjects[0]!.securityRevision,
+      },
+    ]);
+    expect(suffixReads).toBe(0);
+    expect(commands).toBe(3);
+    expect((await read(before, [id, id])).get(home)).toEqual(stable);
+    expect(commands).toBe(6);
+
+    const found = (await reader.readBookFilterCandidates([other, id]))!;
+    const expected = new Map(
+      [...found].map(([partition, { epoch, position }]) => [partition, { epoch: epoch!, position }]),
+    );
+    const paired = await read(expected, [other, id]);
+    expect(commands).toBe(9);
+    expect([...paired.values()].flatMap(({ subjects }) => subjects.map((subject) => subject.id))).toEqual([other, id]);
+
+    let missingHome = (home + 1) % 4096;
+    if (partitionOf(routeOf(other)!) === missingHome) missingHome = (home + 2) % 4096;
+    const missing = newId(missingHome * 16);
+    const empty = (await reader.readBookFilterCandidates([missing]))!.get(missingHome)!;
+    const both = new Map([...before, [missingHome, { epoch: empty.epoch!, position: empty.position }]] as const);
+    const withMissing = await read(both, [missing, id]);
+    expect(withMissing.get(home)).toEqual(stable);
+    expect(withMissing.get(missingHome)).toEqual(empty);
+    const differentEpoch = new Map([[home, { ...before.get(home)!, epoch: first.epoch! + 1 }]]);
+    const beforeDifferentEpoch = commands;
+    expect((await read(differentEpoch)).get(home)).toEqual(stable);
+    expect(commands).toBeGreaterThan(beforeDifferentEpoch + 3);
+    expect(suffixReads).toBe(0);
+
+    await f.db.admin.query('UPDATE semantic.search_selection_state SET ready=false WHERE route=$1 AND subject_id=$2', [
+      routeOf(id),
+      id,
+    ]);
+    try {
+      await expect(read()).rejects.toMatchObject({ reason: 'contention', partition: home });
+      expect(repairs).toEqual([id]);
+    } finally {
+      await f.db.admin.query('UPDATE semantic.search_selection_state SET ready=true WHERE route=$1 AND subject_id=$2', [
+        routeOf(id),
+        id,
+      ]);
+    }
+    await runCommand(f.db.pool, { partition: home }, async (tx) => ({
+      value: null,
+      events: await canonicalGenerationAnnouncement(tx, home, false),
+    }));
+    const continuation = { type: CANONICAL_GENERATION_CONTINUATION, data: { after: home, limit: 200 } };
+    await runCommand(f.db.pool, { partition: home }, async () => ({ value: null, events: [continuation] }));
+    const continued = (await read()).get(home)!;
+    expect(continued).toEqual({ ...stable, position: first.position + 2n, bookUnchangedSince: first.position });
+    expect(suffixReads).toBe(1);
+    const notifyDelivery = (partition: number, generation: string) =>
+      runCommand(f.db.pool, { partition: home }, async () => ({
+        value: null,
+        events: [{ type: CANONICAL_GENERATION_DELIVERED, data: { partition, generation } }],
+      }));
+    await notifyDelivery(home, '1');
+    const delivered = (await read()).get(home)!;
+    expect(delivered).toEqual({ ...continued, position: continued.position + 1n });
+    await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw the Book card' });
+    const withdrawn = (await read()).get(home)!;
+    expect(withdrawn.position).toBeGreaterThan(continued.position);
+    expect(withdrawn.bookUnchangedSince).toBeUndefined();
+    expect(withdrawn.subjects[0]).toMatchObject({ id, visibility: 'hidden' });
+    const afterWithdrawal = new Map([[home, { epoch: withdrawn.epoch!, position: withdrawn.position }]]);
+    await notifyDelivery(missingHome, '1');
+    const foreign = (await read(afterWithdrawal)).get(home)!;
+    expect(foreign.bookUnchangedSince).toBeUndefined();
+    const afterForeign = new Map([[home, { epoch: foreign.epoch!, position: foreign.position }]]);
+    await notifyDelivery(home, '9223372036854775808');
+    expect((await read(afterForeign)).get(home)!.bookUnchangedSince).toBeUndefined();
+    await f.db.admin.query(
+      "UPDATE core.partition SET write_state='moved',moved_to='test-other-node' WHERE partition_no=$1",
+      [missingHome],
+    );
+    await expect(read(both, [missing, id])).rejects.toMatchObject({ reason: 'moved', partition: missingHome });
+  } finally {
+    await f.close();
+  }
+});
+
+test('native Book anchors stay current across another qualified birth on the same home', async () => {
+  const f = await fixture({ bookSearchFacets: true });
+  try {
+    const tag = await f.create('skos:Concept');
+    const facts = {
+      'schema:keywords': [statement('schema:keywords', tag)],
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+    };
+    const id = await f.create('schema:Book', facts);
+    const home = partitionOf(routeOf(id)!);
+    const reader = searchCandidatePage(f.db.pool, f.config.routeKey, async () => {});
+    const deadline = readContext().deadline;
+    const first = (await reader.readBookFilterCandidates([id], deadline))!.get(home)!;
+    const positions = new Map([[home, { epoch: first.epoch!, position: first.position }]]);
+    const before = (await reader.readAnchors([id], deadline, positions)).get(home)!;
+    const borrowed = (ids: readonly string[]) =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) =>
+        (await reader.readBookAnchorsOnSnapshot(client, ids, deadline, positions)).get(home),
+      );
+    expect(await borrowed([id])).toEqual(before);
+    const keywords = await relationSource(f.db.pool, f.config.routeKey).prepareBookKeywords([id], [tag], deadline);
+    expect(keywords.matches).toEqual([true]);
+
+    let suffix = 0;
+    function sameHomeKey() {
+      for (let tries = 0; tries < 65_536; tries++) {
+        const key = '11111111-0000-4000-9000-' + String(++suffix).padStart(12, '0');
+        if (partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, key).route) === home) return key;
+      }
+      throw new Error('Could not allocate a same-home fixture key');
+    }
+    await f.create('schema:Book', {}, sameHomeKey());
+    const born = await f.create('schema:Book', facts, sameHomeKey());
+    expect(partitionOf(routeOf(born)!)).toBe(home);
+    const afterBirth = (await reader.readAnchors([id], deadline, positions)).get(home);
+    expect(afterBirth).toEqual({
+      ...before,
+      position: first.position + 2n,
+      bookUnchangedSince: first.position,
+    });
+    expect(await borrowed([id])).toEqual(afterBirth);
+    expect(await keywords.revalidate()).toBe(true);
+
+    const includesBirth = (await reader.readAnchors([id, born], deadline, positions)).get(home)!;
+    expect(includesBirth.bookUnchangedSince).toBeUndefined();
+    expect(includesBirth.subjects.map(({ id }) => id)).toEqual([id, born]);
+    expect(await borrowed([id, born])).toEqual(includesBirth);
+
+    const birthPoint = [home, String(first.position + 2n), SUBJECT_PAGE_DEPENDENCIES_CHANGED];
+    const original = await f.db.admin.query<{ data: unknown }>(
+      'SELECT data FROM core.outbox WHERE (partition_no,position,type)=($1,$2,$3)',
+      birthPoint,
+    );
+    expect(original.rows).toHaveLength(1);
+    const unmatched = await f.db.admin.query(
+      `UPDATE core.outbox SET data=jsonb_set(data,'{deltas,0,component,key}',to_jsonb($4::text))
+       WHERE (partition_no,position,type)=($1,$2,$3)`,
+      [...birthPoint, newId(0)],
+    );
+    expect(unmatched.rowCount).toBe(1);
+    try {
+      expect((await reader.readAnchors([id], deadline, positions)).get(home)?.bookUnchangedSince).toBeUndefined();
+    } finally {
+      await f.db.admin.query('UPDATE core.outbox SET data=$4 WHERE (partition_no,position,type)=($1,$2,$3)', [
+        ...birthPoint,
+        JSON.stringify(original.rows[0]!.data),
+      ]);
+    }
+    await f.create('schema:Person', {}, sameHomeKey());
+    expect((await reader.readAnchors([id], deadline, positions)).get(home)?.bookUnchangedSince).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});
+
+test('native Book anchors stay current across completed locator delivery for an existing Book', async () => {
+  const f = await fixture({ isolated: true, bookSearchFacets: true });
+  try {
+    const tag = await f.create('skos:Concept');
+    const authorHome = partitionOf(routeOf(f.accounts.editor)!);
+    const key = Array.from({ length: 16 }, (_, index) => `book-locator-anchor-${index}`).find(
+      (key) => partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, key).route) !== authorHome,
+    );
+    if (!key) throw new Error('Could not allocate a Book outside the author home');
+    const { subject } = await f.post(
+      '/v1/subjects',
+      {
+        type: 'schema:Book',
+        labels: { en: 'Book', fr: 'Livre', de: 'Buch', es: 'Libro', nl: 'Boek', ja: '原本' },
+        statements: {
+          'schema:keywords': [statement('schema:keywords', tag)],
+          'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+        },
+      },
+      key,
+    );
+    const id = subject.id as string;
+    const home = partitionOf(routeOf(id)!);
+    expect(home).not.toBe(authorHome);
+    const reader = searchCandidatePage(f.db.pool, f.config.routeKey, async () => {});
+    const events: CloudEvent[] = [];
+    await readBatch(f.db.pool, {
+      partition: home,
+      consumer: 'test_book_anchor_locators',
+      async apply(envelopes) {
+        events.push(...envelopes.flatMap(({ events }) => events));
+      },
+    });
+    const birth = events.find((event) => event.type === 'com.rezics.subject.created.v1' && event.subject === id);
+    if (!birth) throw new Error('Missing native Book creation event');
+    const sourcePosition = BigInt(birth.sequence);
+    const effect = createSemanticLocatorEffect(f.db.pool);
+    await runCommand(f.db.pool, { partition: home }, async () => ({
+      value: null,
+      events: [{ type: CANONICAL_GENERATION_CONTINUATION, data: { after: home, limit: 200 } }],
+    }));
+    const openAnchors = async () => {
+      const opening = (await reader.readBookFilterCandidates([id]))!.get(home)!;
+      const positions = new Map([[home, { epoch: opening.epoch!, position: opening.position }]]);
+      const read = async () => (await reader.readAnchors([id], readContext().deadline, positions)).get(home)!;
+      return { opening, read, initial: await read() };
+    };
+    const original = await openAnchors();
+    const deliver = async () => {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const step = await openAnchors();
+        await effect.run(birth);
+        const terminal = await f.db.admin.query<{ position: string; data: { position: string } }>(
+          `SELECT position::text,data FROM core.outbox
+           WHERE partition_no=$1 AND position>$2 AND type=$3 AND subject IS NULL AND event_count=1`,
+          [home, step.opening.position.toString(), SEMANTIC_LOCATOR_ADVANCED],
+        );
+        if (terminal.rows.length) {
+          expect(attempt).toBeGreaterThan(0);
+          return { ...step, terminal: terminal.rows };
+        }
+        expect((await original.read()).bookUnchangedSince).toBeUndefined();
+      }
+      throw new Error('Native Book locator did not reach its completed delivery');
+    };
+    const { read, initial, opening, terminal } = await deliver();
+    expect(sourcePosition).toBeLessThan(original.opening.position);
+    const terminalPosition = String(opening.position + 1n);
+    expect(terminal).toEqual([{ position: terminalPosition, data: { position: birth.sequence } }]);
+    expect(await original.read()).toEqual({
+      ...original.initial,
+      position: BigInt(terminalPosition),
+      bookUnchangedSince: original.opening.position,
+    });
+    expect(await read()).toEqual({
+      ...initial,
+      position: opening.position + 1n,
+      bookUnchangedSince: opening.position,
+    });
+
+    const setPointer = (position: string, notification = terminalPosition) =>
+      f.db.admin.query(
+        `UPDATE core.outbox SET data=jsonb_build_object('position',$3::text)
+        WHERE (partition_no,position,event_seq)=($1,$2,0)`,
+        [home, notification, position],
+      );
+    const scheduled = await f.db.admin.query<{ position: string }>(
+      `SELECT position::text FROM core.outbox
+       WHERE partition_no=$1 AND position>$2 AND position<$3 AND type=$4
+         AND subject IS NULL AND event_count=1 AND data=jsonb_build_object('position',$5::text)
+       ORDER BY position`,
+      [home, String(original.opening.position), terminalPosition, SEMANTIC_LOCATOR_SCHEDULED, birth.sequence],
+    );
+    expect(scheduled.rows.length).toBeGreaterThan(0);
+    const notification = scheduled.rows[0]!.position;
+    try {
+      expect((await setPointer(original.opening.position.toString(), notification)).rowCount).toBe(1);
+      expect((await original.read()).bookUnchangedSince).toBeUndefined();
+      expect((await read()).bookUnchangedSince).toBe(opening.position);
+    } finally {
+      await setPointer(birth.sequence, notification);
+    }
+    try {
+      await setPointer(sourcePosition.toString());
+      expect((await original.read()).bookUnchangedSince).toBe(original.opening.position);
+      await setPointer(sourcePosition.toString().padStart(18, '0'));
+      expect((await original.read()).bookUnchangedSince).toBeUndefined();
+    } finally {
+      await setPointer(birth.sequence);
+    }
+    const receipt = [home, sourcePosition.toString()];
+    await f.db.admin.query(
+      'UPDATE semantic.erasure_delivery SET complete=false WHERE (partition_no,source_position)=($1,$2)',
+      receipt,
+    );
+    try {
+      expect((await original.read()).bookUnchangedSince).toBeUndefined();
+    } finally {
+      await f.db.admin.query(
+        'UPDATE semantic.erasure_delivery SET complete=true WHERE (partition_no,source_position)=($1,$2)',
+        receipt,
+      );
+    }
+    await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw after the locator completed' });
+    const withdrawn = await original.read();
+    expect(withdrawn.bookUnchangedSince).toBeUndefined();
+    expect(withdrawn.subjects[0]).toMatchObject({ id, visibility: 'hidden' });
+  } finally {
+    await f.close();
+  }
+});
+
+test('native Book keyword any-of gives the same current witness without probing every literal', async () => {
+  const f = await fixture({ bookSearchFacets: true });
+  try {
+    const tag = await f.create('skos:Concept');
+    const subject = await f.create('schema:Book', { 'schema:keywords': [statement('schema:keywords', tag)] });
+    const tags = [...Array.from({ length: 63 }, (_, index) => newId(index)), tag];
+    const source = relationSource(f.db.pool, f.config.routeKey);
+    const individual = () =>
+      source.match(
+        partitionOf(routeOf(subject)!),
+        tags.map((value) => ({
+          subject,
+          value,
+          property: 'schema:keywords',
+          proveAbsence: true,
+        })),
+      );
+    const prepare = () => source.prepareBookKeywords([subject], tags, Date.now() + 5000);
+    const observe = async <T>(run: () => Promise<T>) => {
+      const reads = { prefix: 0, literal: 0 };
+      const result = await withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(sql, values, dispatch) {
+            if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
+            if (sql === readRelationCursors['~standard'].query.text)
+              reads.literal += JSON.parse(values.at(-1) as string).length;
+            return dispatch();
+          },
+        },
+        run,
+      );
+      return { result, reads };
+    };
+    const baseline = await observe(individual);
+    expect(anyCurrentMatch(baseline.result)).toBe(true);
+    expect(baseline.reads).toEqual({ prefix: 0, literal: 64 });
+    const { result: page, reads } = await observe(prepare);
+    expect(page.matches).toEqual([true]);
+    expect(reads).toEqual({ prefix: 1, literal: 1 });
+    expect(await page.revalidate()).toBe(true);
+    await f.post(`/v1/subjects/${tag}:hide`, { reason: 'Withdraw the Book keyword witness' });
+    expect(await page.revalidate()).toBe(false);
+    const unavailable = await prepare();
+    expect(unavailable.matches).toEqual([anyCurrentMatch(await individual())]);
+    expect(unavailable.matches).toEqual(['not_proven']);
+  } finally {
+    await f.close();
+  }
+});
+
+test('a shared Book keyword opening removes the provisional match read and still rechecks current disclosure', async () => {
+  const f = await fixture({ bookSearchFacets: true });
+  try {
+    const tag = await f.create('skos:Concept');
+    const property = 'schema:keywords';
+    const wordCount = [statement('schema:wordCount', { amount: '+100001', unit: '1' })];
+    const first = await f.create('schema:Book', {
+      [property]: [statement(property, tag)],
+      'schema:wordCount': wordCount,
+    });
+    const firstHome = partitionOf(routeOf(first)!);
+    const otherKey = Array.from({ length: 16 }, (_, index) => `positive-keyword-book-${index}`).find((key) => {
+      const { route } = subjectTarget(f.config.routeKey, f.accounts.editor, key);
+      return partitionOf(route) !== firstHome;
+    })!;
+    const second = await f.create('schema:Book', { 'schema:wordCount': wordCount }, otherKey);
+    expect(partitionOf(routeOf(second)!)).not.toBe(firstHome);
+    const adoptTag = async (subject: string) => {
+      const { candidate } = await f.post(`/v1/subjects/${subject}/candidates`, {
+        statement: {
+          ...statement(property, tag),
+          references: [{ parts: [snak('schema:url', 'https://example.test/evidence')] }],
+        },
+      });
+      await f.post(`/v1/subjects/${subject}/candidates/${candidate}:accept`, {
+        context: GLOBAL_CONTEXT,
+        expected_head: null,
+      });
+      await f.post(`/v1/subjects/${subject}:adopt`, {
+        context: GLOBAL_CONTEXT,
+        property,
+        target: tag,
+        mode: 'replace',
+        selection: [{ candidate, rank: 'normal' }],
+        expected_head: null,
+      });
+      return candidate;
+    };
+    const candidate = await adoptTag(second);
+
+    const source = relationSource(f.db.pool, f.config.routeKey);
+    const observe = async <T>(run: () => Promise<T>) => {
+      const reads = {
+        all: 0,
+        checkouts: 0,
+        subjects: 0,
+        subjectBatches: 0,
+        ownerBatches: 0,
+        closingHeaders: 0,
+        tag: 0,
+        routedTag: 0,
+        definitions: 0,
+        selected: 0,
+        selectedInputs: 0,
+        selectedBatches: 0,
+        cursors: 0,
+        cursorBatches: 0,
+        keywordBases: 0,
+        standaloneKeywordBases: 0,
+        keywordMappingPage: 0,
+        mappingSources: 0,
+        prefix: 0,
+        progress: 0,
+        rebuild: 0,
+      };
+      const result = await withQueryAccounting(
+        {
+          connection(dispatch) {
+            reads.checkouts++;
+            return dispatch();
+          },
+          query(sql, values, dispatch) {
+            reads.all++;
+            if (sql === readRelationSubjects['~standard'].query.text) {
+              reads.subjects++;
+              if (values[0] === null) reads.subjectBatches++;
+              if (values.some((operand) => String(operand).includes(tag))) {
+                reads.tag++;
+                if (values[0] === null) reads.routedTag++;
+              }
+            }
+            if (/FROM core\.partition\s+WHERE partition_no = ANY/.test(sql)) reads.ownerBatches++;
+            if (sql.startsWith('/* semantic:book-keyword:closing-headers */')) {
+              reads.closingHeaders++;
+              if (values.some((operand) => String(operand).includes(tag))) {
+                reads.tag++;
+                reads.routedTag++;
+              }
+            }
+            if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
+            if (sql === readSelectedProbes['~standard'].query.text) {
+              reads.selected++;
+              reads.selectedInputs += (JSON.parse(String(values[1])) as unknown[]).length;
+              if (values[0] === null) reads.selectedBatches++;
+            }
+            if (sql === readRelationCursors['~standard'].query.text) {
+              reads.cursors++;
+              if (values[0] === null) reads.cursorBatches++;
+            }
+            const directScope = sql.startsWith('WITH mapping AS MATERIALIZED (') && sql.includes('AS direct_scope');
+            if (sql.includes('FROM semantic.identity_epoch_group g') && sql.includes('g.observed_count::text')) {
+              reads.keywordBases++;
+              if (!directScope) reads.standaloneKeywordBases++;
+            }
+            if (sql === identityMappingPage.sql || directScope) reads.keywordMappingPage++;
+            if (sql === identityMappingSources.sql) reads.mappingSources++;
+            if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
+            if (sql === writeSelectedProgress['~standard'].query.text) reads.progress++;
+            if (sql === rebuildSelection['~standard'].query.text) reads.rebuild++;
+            return dispatch();
+          },
+        },
+        run,
+      );
+      return { reads, result };
+    };
+    const prepare = (subjects = [first, second], provisional = false) =>
+      source.prepareBookKeywords(subjects, [tag], Date.now() + 5000, provisional ? { provisional: true } : undefined);
+    for (const subjects of [[first], [first, second]]) {
+      const control = await observe(async () => {
+        const page = await source.preparePage(
+          subjects.map((subject) => ({ subject, property, value: tag, proveAbsence: true })),
+        );
+        return { matches: await page.match(), current: await page.revalidate() };
+      });
+      const compact = await observe(async () => {
+        const page = await prepare(subjects);
+        return { matches: page.matches, current: await page.revalidate() };
+      });
+      const opened = await observe(async () => {
+        const page = await prepare(subjects, true);
+        return { matches: page.matches, current: await page.revalidate() };
+      });
+      expect(control.result).toEqual({ matches: subjects.map(() => true), current: true });
+      expect(compact.result).toEqual(control.result);
+      expect(opened.result).toEqual(control.result);
+      expect(compact.reads.prefix).toBe(0);
+      expect(compact.reads.progress).toBe(0);
+      expect(compact.reads.rebuild).toBe(0);
+      expect(compact.reads.selected).toBe(subjects.length + 2);
+      expect(compact.reads.selectedBatches).toBe(subjects.length === 1 ? 0 : 2);
+      expect(compact.reads.tag).toBe(3);
+      expect(compact.reads.definitions).toBe(3);
+      expect(opened.reads.selected).toBe(subjects.length + 1);
+      expect(opened.reads.selectedBatches).toBe(subjects.length === 1 ? 0 : 1);
+      expect(opened.reads.tag).toBe(2);
+      expect(opened.reads.subjectBatches).toBe(subjects.length === 1 ? 0 : 2);
+      expect(opened.reads.ownerBatches).toBe(opened.reads.subjectBatches);
+      expect(opened.reads.definitions).toBe(2);
+      expect(opened.reads.checkouts).toBeLessThan(compact.reads.checkouts);
+      expect(opened.reads.all).toBeLessThan(compact.reads.all);
+      expect(opened.reads.progress).toBe(0);
+      expect(opened.reads.rebuild).toBe(0);
+      expect(control.reads.tag).toBe(4 * subjects.length);
+      expect(compact.reads.subjects).toBeLessThan(control.reads.subjects);
+      expect(compact.reads.all).toBeLessThan(control.reads.all);
+    }
+
+    const homes = new Set([firstHome, partitionOf(routeOf(second)!)]);
+    const createWithoutTag = async () => {
+      const key = Array.from({ length: 16 }, (_, index) => `absent-keyword-book-${index}`).find((candidate) => {
+        const { route } = subjectTarget(f.config.routeKey, f.accounts.editor, candidate);
+        return !homes.has(partitionOf(route));
+      })!;
+      const book = await f.create('schema:Book', { 'schema:wordCount': wordCount }, key);
+      homes.add(partitionOf(routeOf(book)!));
+      return book;
+    };
+    const missing = await createWithoutTag();
+    const alsoMissing = await createWithoutTag();
+    expect(homes.size).toBe(4);
+    const mixed = [second, missing, alsoMissing, first];
+    const mixedControl = await observe(async () => {
+      const page = await source.preparePage(
+        mixed.map((subject) => ({ subject, property, value: tag, proveAbsence: true })),
+      );
+      return { matches: await page.match(), current: await page.revalidate() };
+    });
+    const mixedOpening = await observe(async () => {
+      const page = await prepare(mixed, true);
+      expect(await page.revalidate()).toBe(true);
+      return page;
+    });
+    expect(mixedControl.result).toEqual({ matches: [true, false, false, true], current: true });
+    expect(mixedOpening.result.matches).toEqual(mixedControl.result.matches);
+    expect(mixedOpening.reads.definitions).toBe(2);
+    expect(mixedOpening.reads.keywordBases).toBe(2);
+    expect(mixedOpening.reads.standaloneKeywordBases).toBe(0);
+    expect(mixedOpening.reads.keywordMappingPage).toBe(2);
+    expect(mixedOpening.reads.mappingSources).toBe(0);
+    expect(mixedOpening.reads.subjectBatches).toBe(2);
+    expect(mixedOpening.reads.ownerBatches).toBe(2);
+    expect(mixedOpening.reads.selectedBatches).toBe(1);
+    expect(mixedOpening.reads.cursorBatches).toBe(1);
+    expect(mixedOpening.reads.progress).toBe(0);
+    expect(mixedOpening.reads.checkouts).toBeLessThan(mixedControl.reads.checkouts);
+    expect(mixedOpening.reads.all).toBeLessThan(mixedControl.reads.all);
+
+    const { publicFilterSource } = await nativeProducer();
+    const identitySource = publicFilterSource(f.config);
+    const deadline = Date.now() + 30_000;
+    const exactScope = (id: string) =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+        const ordinary = await readIdentitySubjectScope(client, id);
+        expect(await readIdentitySubjectScope(client, id, { coLocatedHomes: true })).toEqual(ordinary);
+        return ordinary.state;
+      });
+    expect(await exactScope(tag)).toBe('ready');
+    expect(await exactScope(newId(routeOf(tag)!))).toBe('missing');
+    const observer = createActiveRelationReleaseObserver(f.db.pool, deadline);
+    const openTerms = (minimum = 100_000, originals = mixed) =>
+      identitySource.readPublicFilterSubjectIdentities!({
+        subjects: originals,
+        context: { deadline },
+        meaning: f.meaning,
+        inputLimit: originals.length,
+        bookTerms: true,
+        bookKeyword: { value: tag, wordCount: { unit: '1', gte: minimum } },
+      });
+    const take = (
+      terms: Awaited<ReturnType<typeof openTerms>>,
+      ids: readonly string[],
+      closing = observer,
+      takeDeadline = deadline,
+      value = tag,
+    ) => {
+      if (terms.status !== 'observed' || !terms.bookTerms) throw new Error('Book terms were unavailable');
+      return openingBookTermKeywordPage(
+        terms.bookTerms,
+        closing,
+        source.prepareBookKeywords,
+        ids,
+        [value],
+        takeDeadline,
+      );
+    };
+    const cutoff = await observe(() => openTerms(100_002));
+    expect(cutoff.reads.selected).toBe(0);
+    expect(take(cutoff.result, mixed)).toBeUndefined();
+    const combined = await observe(() => openTerms());
+    expect(combined.reads.checkouts).toBe(cutoff.reads.checkouts);
+    expect(combined.reads.subjectBatches).toBe(0);
+    expect(combined.reads.progress).toBe(0);
+    expect(combined.reads.cursors).toBe(1);
+    expect(combined.reads.cursorBatches).toBe(1);
+    expect(combined.reads.selected).toBe(1);
+    expect(combined.reads.selectedBatches).toBe(1);
+    expect(combined.reads.selectedInputs).toBe(2);
+    expect(take(combined.result, [first, missing, second, alsoMissing])?.matches).toEqual([true, false, true, false]);
+    expect(take(combined.result, mixed.slice(1))).toBeUndefined();
+    expect(take(combined.result, mixed, async () => observer())).toBeUndefined();
+    expect(take(combined.result, mixed, observer, deadline + 1)).toBeUndefined();
+    expect(take(combined.result, mixed, observer, deadline, newId(routeOf(tag)!))).toBeUndefined();
+    const combinedPage = take(combined.result, mixed)!;
+    const combinedClose = await observe(() => combinedPage.revalidate());
+    expect(combinedClose.result).toBe(true);
+    expect(combinedClose.reads.selected).toBe(1);
+    expect(combinedClose.reads.selectedBatches).toBe(1);
+    expect(combinedClose.reads.cursorBatches).toBe(1);
+    const verifyOnSnapshot = (page: typeof combinedPage) =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, (client) => page.revalidateOnSnapshot!(client));
+    const sameSnapshot = await observe(() => verifyOnSnapshot(combinedPage));
+    expect(sameSnapshot.result).toBe(true);
+    expect(sameSnapshot.reads.tag).toBe(1);
+    expect(sameSnapshot.reads.routedTag).toBe(1);
+    expect(sameSnapshot.reads.closingHeaders).toBe(1);
+    expect(sameSnapshot.reads.subjects).toBe(0);
+    expect(sameSnapshot.reads.ownerBatches).toBe(0);
+    expect(sameSnapshot.reads.selectedBatches).toBe(1);
+    expect(sameSnapshot.reads.cursorBatches).toBe(1);
+    expect(sameSnapshot.reads.keywordMappingPage).toBe(1);
+    expect(sameSnapshot.reads.keywordBases).toBe(1);
+    expect(sameSnapshot.reads.standaloneKeywordBases).toBe(0);
+    expect(sameSnapshot.reads.mappingSources).toBe(0);
+
+    const borrowed = await observe(() =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+        const { digest, head } = (await activeRelease(client))!;
+        return combinedPage.revalidateOnSnapshot!(client, undefined, { digest, head });
+      }),
+    );
+    expect(borrowed.result).toBe(true);
+    // The first consumer read the pointer. The keyword close needs no second read.
+    expect(borrowed.reads.definitions).toBe(sameSnapshot.reads.definitions);
+    expect(borrowed.reads.selectedBatches).toBe(sameSnapshot.reads.selectedBatches);
+    expect(borrowed.reads.cursorBatches).toBe(sameSnapshot.reads.cursorBatches);
+    await withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+      const { digest, head } = (await activeRelease(client))!;
+      expect(await combinedPage.revalidateOnSnapshot!(client, undefined, { digest, head: head + 1 })).toBe(false);
+    });
+
+    const filtered = await f.create('schema:Book', {
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+99999', unit: '1' })],
+    });
+    const raw = [...mixed, filtered];
+    const rawOpening = await openTerms(100_000, raw);
+    const rawPage = take(rawOpening, mixed)!;
+    expect(rawPage.matches).toEqual([true, false, false, true]);
+    if (rawOpening.status !== 'observed' || !rawOpening.bookTerms) throw new Error('Book terms were unavailable');
+    const positions = new Map(
+      [...rawOpening.bookTerms].map(([partition, snapshot]) => [
+        partition,
+        {
+          position: snapshot.position,
+          epoch: snapshot.epoch!,
+        },
+      ]),
+    );
+    const anchorsOnSnapshot = subjectSource(f.db.pool, f.config.routeKey).readBookAnchorsOnSnapshot!;
+    const sharedAnchors = await observe(() =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+        const expected = await anchorsOnSnapshot(client, raw, deadline, positions);
+        let verified = false;
+        const current = await rawPage.revalidateOnSnapshot!(client, {
+          originals: raw,
+          positions,
+          async verify(current) {
+            expect(current).toEqual(expected);
+            expect(current?.get(partitionOf(routeOf(filtered)!))?.subjects.some(({ id }) => id === filtered)).toBe(
+              true,
+            );
+            verified = true;
+          },
+        });
+        expect(verified).toBe(true);
+        return current;
+      }),
+    );
+    expect(sharedAnchors.result).toBe(true);
+    expect(sharedAnchors.reads.closingHeaders).toBe(1);
+
+    const filteredHome = partitionOf(routeOf(filtered)!);
+    const stalePositions = new Map(positions);
+    stalePositions.set(filteredHome, {
+      ...positions.get(filteredHome)!,
+      epoch: positions.get(filteredHome)!.epoch + 1,
+    });
+    await withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+      let fellBack = false;
+      expect(
+        await rawPage.revalidateOnSnapshot!(client, {
+          originals: raw,
+          positions: stalePositions,
+          async verify(current) {
+            expect(current).toBeUndefined();
+            fellBack = true;
+          },
+        }),
+      ).toBe(true);
+      expect(fellBack).toBe(true);
+    });
+
+    const missingRoute = routeOf(missing)!;
+    const [missingSubject] = await readRelationSubjects.run(f.db.admin, {
+      partition_no: partitionOf(missingRoute),
+      routes: [missingRoute],
+      subject_ids: [missing],
+    });
+    const staleCursor = newId(missingRoute);
+    await f.db.admin.query(
+      `INSERT INTO semantic.search_relation_probe (route,subject_id,property,value,revision,after_slot,after_candidate)
+       VALUES ($1,$2,$3,$4,$5,$6,$6)`,
+      [missingRoute, missing, property, tag, missingSubject!.current_revision, staleCursor],
+    );
+    const incomplete = await observe(() => openTerms());
+    expect(take(incomplete.result, mixed)).toBeUndefined();
+    expect(incomplete.reads.progress).toBe(0);
+    const reset = await observe(() => prepare(mixed, true));
+    expect(reset.result.matches).toEqual(mixedControl.result.matches);
+    expect(reset.reads.progress).toBe(1);
+    expect(await reset.result.revalidate()).toBe(true);
+
+    await adoptTag(missing);
+    expect(await mixedOpening.result.revalidate()).toBe(false);
+    expect(await combinedPage.revalidate()).toBe(false);
+    expect(await verifyOnSnapshot(combinedPage)).toBe(false);
+    expect((await prepare(mixed, true)).matches).toEqual([true, true, false, true]);
+
+    const searchSource = subjectSource(f.db.pool, f.config.routeKey);
+    const terms = (await searchSource.readBookFilterCandidates!([first, second]))!;
+    const hits = [first, second].map((id) => {
+      const partition = partitionOf(routeOf(id)!);
+      const row = terms.get(partition)!.subjects.find((subject) => subject.id === id)!;
+      return { id, partition, securityRevision: row.securityRevision, matched: [] };
+    });
+    const runSearch = (pool = f.db.pool, wrapObserver = false, afterEvidence?: () => Promise<void>) => {
+      const deadline = Date.now() + 15_000;
+      const observer = createActiveRelationReleaseObserver(pool, deadline);
+      const current = afterEvidence
+        ? {
+            ...searchSource,
+            async prepareBookKeywords(...input: Parameters<NonNullable<typeof searchSource.prepareBookKeywords>>) {
+              const page = await searchSource.prepareBookKeywords!(...input);
+              return {
+                ...page,
+                async revalidateBeforeReleaseCheck(
+                  ...args: Parameters<NonNullable<typeof page.revalidateBeforeReleaseCheck>>
+                ) {
+                  const current = await page.revalidateBeforeReleaseCheck!(...args);
+                  if (current) await afterEvidence();
+                  return current;
+                },
+              };
+            },
+          }
+        : searchSource;
+      return checkHits(current, hits, new Map(), {
+        filter: {
+          and: [
+            { type: { in: ['schema:Book'] } },
+            { statement: { property, in: [tag] } },
+            { statement: { property: 'schema:wordCount', range: { gte: 100000, unit: '1' } } },
+          ],
+        },
+        relationProperties: [property],
+        allowDefiniteRelationNonmatches: true,
+        candidateTermsDeadline: deadline,
+        currentTextBatch: async (subjects) => subjects.map(() => true),
+        observeRelationRelease: wrapObserver ? () => observer() : observer,
+      });
+    };
+    const independent = await observe(() => runSearch(f.db.pool, true));
+    const shared = await observe(() => runSearch());
+    expect(shared.result.passed.map(({ hit }) => hit.id)).toEqual([first, second]);
+    expect(shared.result).toEqual(independent.result);
+    expect(independent.reads.definitions - shared.reads.definitions).toBe(1);
+    expect(independent.reads.checkouts - shared.reads.checkouts).toBe(1);
+    const otherPool = createPool(f.db.pool.options.connectionString!);
+    try {
+      const foreign = await observe(() => runSearch(otherPool));
+      expect(foreign.result).toEqual(independent.result);
+      expect(foreign.reads.definitions).toBe(independent.reads.definitions);
+      expect(foreign.reads.checkouts).toBe(independent.reads.checkouts);
+    } finally {
+      await otherPool.end();
+    }
+
+    const retained = await prepare([first, second], true);
+    expect(retained.matches).toEqual([true, true]);
+    const disclose = (current: boolean) =>
+      f.db.admin.query(
+        `INSERT INTO semantic.statement_disclosure
+           (route, subject_id, candidate_id, target_id, property, disclosed, source_order_key, target_order_key)
+         VALUES ($1,$2,$3,$4,$5,$6,'','')
+         ON CONFLICT (route,candidate_id) DO UPDATE SET disclosed=EXCLUDED.disclosed`,
+        [routeOf(second), second, candidate, tag, property, current],
+      );
+    await disclose(false);
+    expect(await retained.revalidate()).toBe(false);
+    const withheld = await observe(async () => (await prepare([first, second], true)).matches);
+    expect(withheld.result).toEqual([true, 'not_proven']);
+    expect(withheld.reads.progress).toBe(1);
+    await disclose(true);
+    expect(await retained.revalidate()).toBe(false);
+    const reactivated = await prepare([first, second], true);
+    expect(reactivated.matches).toEqual([true, true]);
+    expect(await reactivated.revalidate()).toBe(true);
+
+    await disclose(false);
+    const stillWithheld = await observe(async () => (await prepare([first, second], true)).matches);
+    expect(stillWithheld.result).toEqual([true, 'not_proven']);
+    expect(stillWithheld.reads.progress).toBe(0);
+    await disclose(true);
+
+    const original = (await activeRelease(f.db.pool))!;
+    const alternate = {
+      ...original.release,
+      catalogue: { id: 'https://example.test/public-filter', version: '3' },
+    };
+    const beforeActivation = take(await openTerms(), mixed)!;
+    expect(beforeActivation.matches).toEqual([true, true, false, true]);
+    const digest = releaseDigest(alternate);
+    await f.post('/v1/definitions/releases', { release: alternate });
+    const changed = await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: original.head });
+    await f.post(`/v1/definitions/releases/${original.digest}:activate`, { expected_head: changed.head });
+    expect(await reactivated.revalidate()).toBe(false);
+    expect(await beforeActivation.revalidate()).toBe(false);
+    expect(await verifyOnSnapshot(beforeActivation)).toBe(false);
+    let changedAfterEvidence = false;
+    const final = await runSearch(f.db.pool, false, async () => {
+      const current = (await activeRelease(f.db.pool))!;
+      const moved = await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: current.head });
+      await f.post(`/v1/definitions/releases/${original.digest}:activate`, { expected_head: moved.head });
+      changedAfterEvidence = true;
+    });
+    expect(changedAfterEvidence).toBe(true);
+    expect(final).toMatchObject({ passed: [], relationRejected: true });
+
+    const beforeHiddenTag = await prepare([first, second, alsoMissing], true);
+    expect(beforeHiddenTag.matches).toEqual([true, true, false]);
+    const nativeBeforeHiddenTag = take(await openTerms(), mixed)!;
+    expect(nativeBeforeHiddenTag.matches).toEqual([true, true, false, true]);
+    await f.post(`/v1/subjects/${tag}:hide`, { reason: 'Withdraw the shared Book keyword target' });
+    expect(await exactScope(tag)).toBe('missing');
+    expect(await beforeHiddenTag.revalidate()).toBe(false);
+    expect(await nativeBeforeHiddenTag.revalidate()).toBe(false);
+    expect(await verifyOnSnapshot(nativeBeforeHiddenTag)).toBe(false);
+    await f.post(`/v1/subjects/${tag}:restore`, { reason: 'Restore the shared Book keyword target' });
+    expect(await beforeHiddenTag.revalidate()).toBe(false);
+    expect((await prepare()).matches).toEqual([true, true]);
+
+    const secondKey = [routeOf(second), second];
+    await f.db.admin.query(
+      `UPDATE semantic.search_selection_state SET ready=false,phase='adoptions',
+        after_slot='ffffffff-ffff-4fff-8000-ffffffffffff',after_seq=2147483647
+        WHERE (route,subject_id)=($1,$2)`,
+      secondKey,
+    );
+    const repaired = await observe(async () => {
+      const page = await prepare([first, second], true);
+      return { matches: page.matches, current: await page.revalidate() };
+    });
+    expect(repaired.reads.rebuild).toBe(1);
+    expect(repaired.reads.progress).toBe(0);
+    expect(repaired.result).toEqual({ matches: ['not_proven', 'not_proven'], current: false });
+    const selection = await f.db.admin.query(
+      'SELECT ready FROM semantic.search_selection_state WHERE (route,subject_id)=($1,$2)',
+      secondKey,
+    );
+    expect(selection.rows).toEqual([{ ready: true }]);
+    expect((await prepare()).matches).toEqual([true, true]);
+  } finally {
+    await f.close();
+  }
 });
 
 test('native public Subject identity batches retain the same anchors without creating projection builds', async () => {
   const { publicFilterSource } = await nativeProducer();
-  const f = await fixture();
+  const f = await fixture({ bookSearchFacets: true });
   try {
-    const subjects = [await f.create('schema:Book'), await f.create('schema:Person')];
+    const tag = await f.create('skos:Concept');
+    const subjects = [
+      await f.create('schema:Book', {
+        'schema:keywords': [statement('schema:keywords', tag)],
+        'schema:wordCount': [statement('schema:wordCount', { amount: '+100001', unit: '1' })],
+      }),
+      await f.create('schema:Person'),
+    ];
     const source = publicFilterSource(f.config);
     const read = (ids: readonly string[], meaning = f.meaning) =>
       source.readPublicFilterSubjectIdentities!({
@@ -109,6 +1065,10 @@ test('native public Subject identity batches retain the same anchors without cre
       });
       expect(page.status).toBe('complete');
       if (page.status !== 'complete') throw new Error('The native projection did not complete');
+      if (subject === subjects[0])
+        expect(page.records.map(({ statement }) => statement.property.id)).toEqual(
+          expect.arrayContaining(['schema:keywords', 'schema:wordCount']),
+        );
       const { terminal, partition, securityRevision, currentRelease } = page.source;
       expected.push({ subject, terminal, partition, securityRevision, currentRelease });
     }
@@ -139,6 +1099,263 @@ test('native public Subject identity batches retain the same anchors without cre
     expect(calls.filter((sql) => sql === identityFloors.sql)).toHaveLength(1);
     expect(calls.filter((sql) => sql === anonymousPermissionRead['~standard'].query.text)).toHaveLength(1);
     const original = subjects[0]!;
+    const termsRead: string[] = [];
+    const termsContext = { deadline: Date.now() + 15_000 };
+    const withTerms = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _values, dispatch) {
+          termsRead.push(sql);
+          return dispatch();
+        },
+      },
+      () =>
+        source.readPublicFilterSubjectIdentities!({
+          subjects: [original],
+          context: termsContext,
+          meaning: { digest, release: retained },
+          inputLimit: 1,
+          bookTerms: true,
+        }),
+    );
+    expect(withTerms.status).toBe('observed');
+    if (withTerms.status !== 'observed') throw new Error('Book identity terms were unavailable');
+    expect(withTerms.rows).toEqual(expected.slice(0, 1));
+    expect([...withTerms.bookTerms!.values()].flatMap(({ subjects }) => subjects)).toMatchObject([
+      {
+        id: original,
+        type: 'schema:Book',
+        statements: [{ property: 'schema:wordCount', facet: { kind: 'quantity', amount: 100001, unit: '1' } }],
+      },
+    ]);
+    expect(termsRead.filter((sql) => sql === identityPoints.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql === bookTerms.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql === bookStatements.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql === releaseBodies.sql)).toHaveLength(0);
+    expect(termsRead.filter((sql) => sql.includes('FROM semantic.definition_activation'))).toEqual([
+      identityPoints.sql,
+    ]);
+    const identityRead = termsRead.indexOf(identityPoints.sql);
+    const statementRead = termsRead.indexOf(bookStatements.sql);
+    expect(identityRead).toBeLessThan(statementRead);
+    expect(termsRead.slice(identityRead, statementRead).some((sql) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/.test(sql))).toBe(
+      false,
+    );
+    expect(withTerms.cost.inputKeys).toBe(1);
+    const separateReads: string[] = [];
+    const separate = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _values, dispatch) {
+          separateReads.push(sql);
+          return dispatch();
+        },
+      },
+      async () => {
+        const identity = await read([original], { digest, release: retained });
+        expect(identity.status === 'observed' && identity.rows).toEqual(withTerms.rows);
+        return searchCandidatePage(f.db.pool, f.config.routeKey, async () => {
+          throw new Error('The control must use a ready selection');
+        }).readBookFilterCandidates([original], termsContext.deadline);
+      },
+    );
+    expect(withTerms.bookTerms).toEqual(separate);
+    expect(separateReads.filter((sql) => sql === candidateAnchors.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql === candidateAnchors.sql)).toHaveLength(0);
+
+    const terms = withTerms.bookTerms!;
+    const candidate: DiscoveryEngineHit = {
+      key: { owner: 'semantic', kind: 'schema:Book', route: routeOf(original)!, id: original },
+      sourcePosition: String(terms.get(expected[0]!.partition)!.position),
+      revision: expected[0]!.securityRevision,
+      index: 'books-discovery-g1',
+      matched: [],
+      sort: [1, original],
+    };
+    const unexpected = async () => {
+      throw new Error('Unexpected Account candidate');
+    };
+    const registry = createDiscoveryRegistry({
+      release: retained,
+      semantic: {
+        source: subjectSource(f.db.pool, f.config.routeKey),
+        async hydrate(ids) {
+          return new Map(
+            ids.map((id) => [
+              id,
+              { id, type: 'schema:Book', types: ['schema:Book'], creativeWork: true, label: null, cover: null },
+            ]),
+          );
+        },
+        icons: Object.fromEntries(Object.keys(retained.types).map((kind) => [kind, 'catalogue'])),
+      },
+      accounts: {
+        source: { read: unexpected, page: unexpected, count: unexpected },
+        hydrate: unexpected,
+        labels: { en: 'Accounts' },
+        icon: 'account',
+      },
+    });
+    const filter: DiscoveryFilterDocument = {
+      and: [
+        { type: { in: ['schema:Book'] } },
+        { statement: { property: 'schema:keywords', in: [tag] } },
+        { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100000 } } },
+      ],
+    };
+    const observeRelease = createActiveRelationReleaseObserver(f.db.pool, termsContext.deadline);
+    const ranked = (initialBookTerms: typeof terms, afterText?: () => Promise<void>) => {
+      const work = { checkouts: 0, releaseReads: 0 };
+      const result = withQueryAccounting(
+        {
+          connection(dispatch) {
+            work.checkouts++;
+            return dispatch();
+          },
+          query(sql, _values, dispatch) {
+            if (sql.includes('FROM semantic.definition_activation')) work.releaseReads++;
+            return dispatch();
+          },
+        },
+        () =>
+          currentDiscoveryCandidates(registry, [candidate], filter, retained, {
+            ...termsContext,
+            actor: { kind: 'anonymous' },
+            access: f.config.access,
+            allowDefiniteRelationNonmatches: true,
+            initialBookTerms,
+            textQuery: parseText('Native public filter'),
+            currentTextMatches: async () => true,
+            currentBookTextBatch: async (subjects) => {
+              await afterText?.();
+              return subjects.map(() => true);
+            },
+            observeRelationRelease: observeRelease,
+          }),
+      );
+      return { result, work };
+    };
+    const independent = ranked(new Map(terms));
+    const independentResult = await independent.result;
+    expect([...independentResult.keys()]).toEqual([candidate]);
+    const shared = ranked(terms);
+    expect(await shared.result).toEqual(independentResult);
+    expect(independent.work.checkouts - shared.work.checkouts).toBe(1);
+    expect(independent.work.releaseReads - shared.work.releaseReads).toBe(1);
+
+    const alternate = { ...retained, catalogue: { id: 'https://example.test/public-filter', version: '2' } };
+    const alternateDigest = releaseDigest(alternate);
+    await f.post('/v1/definitions/releases', { release: alternate });
+    let restored = false;
+    const changedRelease = ranked(terms, () =>
+      withoutQueryAccounting(async () => {
+        const before = (await activeRelease(f.db.pool))!;
+        const moved = await f.post(`/v1/definitions/releases/${alternateDigest}:activate`, {
+          expected_head: before.head,
+        });
+        await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: moved.head });
+        restored = true;
+      }),
+    );
+    await expect(changedRelease.result).rejects.toMatchObject({ code: 'index_not_ready' });
+    expect(restored).toBe(true);
+
+    let callbackHead: number | undefined;
+    const changeBeforeIdentity = publicFilterSource({
+      ...f.config,
+      access: {
+        ...f.config.access,
+        async prepareReadDecisions(input) {
+          const before = (await activeRelease(f.db.pool))!;
+          const moved = await f.post(`/v1/definitions/releases/${alternateDigest}:activate`, {
+            expected_head: before.head,
+          });
+          const current = await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: moved.head });
+          callbackHead = current.head;
+          return f.config.access.prepareReadDecisions!(input);
+        },
+      },
+    });
+    const freshContext = readContext();
+    const afterPreparation = await changeBeforeIdentity.readPublicFilterSubjectIdentities!({
+      subjects: [original],
+      context: freshContext,
+      meaning: { digest, release: retained },
+      inputLimit: 1,
+      bookTerms: true,
+    });
+    expect(afterPreparation.status).toBe('observed');
+    if (afterPreparation.status !== 'observed' || !afterPreparation.bookTerms)
+      throw new Error('The current identity snapshot must own the Book terms');
+    expect(callbackHead).toBeDefined();
+    const freshObserver = createActiveRelationReleaseObserver(f.db.pool, freshContext.deadline);
+    expect(openingBookTermRelease(afterPreparation.bookTerms, freshObserver, freshContext.deadline)).toMatchObject({
+      digest,
+      head: callbackHead,
+    });
+
+    const current = (await activeRelease(f.db.pool))!;
+    const successor = await f.post(`/v1/definitions/releases/${alternateDigest}:activate`, {
+      expected_head: current.head,
+    });
+    const mismatchedReads: string[] = [];
+    const mismatched = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _values, dispatch) {
+          mismatchedReads.push(sql);
+          return dispatch();
+        },
+      },
+      () =>
+        source.readPublicFilterSubjectIdentities!({
+          subjects: [original],
+          context: readContext(),
+          meaning: { digest, release: retained },
+          inputLimit: 1,
+          bookTerms: true,
+        }),
+    );
+    expect(mismatched).toMatchObject({ status: 'observed', rows: expected.slice(0, 1), bookTerms: null });
+    expect(mismatchedReads.filter((sql) => sql.includes('FROM semantic.definition_activation'))).toEqual([
+      identityPoints.sql,
+    ]);
+    expect(mismatchedReads).not.toContain(bookStatements.sql);
+    const historical = await f.create('schema:Book', {
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+    });
+    await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: successor.head });
+    const releaseInputs: (readonly unknown[])[] = [];
+    const mixed = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, values, dispatch) {
+          if (sql === releaseBodies.sql) releaseInputs.push(values);
+          return dispatch();
+        },
+      },
+      () =>
+        searchCandidatePage(f.db.pool, f.config.routeKey, async () => {
+          throw new Error('The mixed release control must use a ready selection');
+        }).readBookFilterCandidates([original, historical]),
+    );
+    const currentById = new Map(
+      [...(mixed?.values() ?? [])].flatMap(({ subjects }) => subjects.map((subject) => [subject.id, subject] as const)),
+    );
+    expect(currentById.get(original)?.statements).toMatchObject([
+      { property: 'schema:wordCount', facet: { kind: 'quantity', amount: 100001, unit: '1' } },
+    ]);
+    expect(currentById.get(historical)?.statements).toMatchObject([
+      { property: 'schema:wordCount', facet: { kind: 'quantity', amount: 100002, unit: '1' } },
+    ]);
+    expect(releaseInputs).toEqual([
+      releaseBodies['~standard'].query.encode({
+        digests: [alternateDigest],
+        missing: [],
+        require_active_home: false,
+      }),
+    ]);
+
     let prepared = 0;
     const changed = publicFilterSource({
       ...f.config,

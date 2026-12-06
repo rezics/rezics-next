@@ -168,8 +168,8 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
     return rows[0]?.position ?? null;
   }
   async function copies() {
-    const { rows } = await admin.query<{ kind: string; deleted: boolean; settled: boolean }>(
-      `SELECT kind,deleted,settled FROM search.discovery_copy
+    const { rows } = await admin.query<{ kind: string; deleted: boolean; settled: boolean; rank: string | null }>(
+      `SELECT kind,deleted,settled,book_rank_revision::text AS rank FROM search.discovery_copy
        WHERE source_id=$1 AND prefix=$2 AND generation=$3 ORDER BY kind`,
       [id, prefix, target.generation],
     );
@@ -228,10 +228,11 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
     expect(await hit(personId)).toBeUndefined();
     expect(await hit(bookId)).toMatchObject({ _source: { kind: 'schema:Book' } });
     expect(await hit(accountId)).toMatchObject({ _source: { kind: 'account' } });
-    expect(await copies()).toEqual([
-      { kind: 'account', deleted: false, settled: true },
-      { kind: 'schema:Book', deleted: false, settled: true },
-      { kind: 'schema:Person', deleted: true, settled: true },
+    const published = await copies();
+    expect(published).toEqual([
+      { kind: 'account', deleted: false, settled: true, rank: null },
+      { kind: 'schema:Book', deleted: false, settled: true, rank: expect.stringMatching(/^[1-9][0-9]*$/) },
+      { kind: 'schema:Person', deleted: true, settled: true, rank: null },
     ]);
     const beforeRetry = bodies.length;
     expect(await relay.run(partition)).toMatchObject({ status: 'read', envelopes: 0, position: end });
@@ -246,6 +247,8 @@ test('mixed replay replaces an old Subject kind and recovers a lost Account writ
     await projection.applyRepair(repaired);
     expect(await hit(personId)).toBeUndefined();
     expect(await hit(bookId)).toMatchObject({ _id: bookId });
+    const repairedBook = (await copies()).find(({ kind }) => kind === 'schema:Book');
+    expect(BigInt(repairedBook!.rank!)).toBeGreaterThan(BigInt(published[1]!.rank!));
     const absent = newId(route);
     const absentKey = discoveryDocumentId(registry, { owner: 'accounts', kind: 'account', route, id: absent });
     const deletedAt = await position();

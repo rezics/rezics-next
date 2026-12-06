@@ -60,6 +60,36 @@ test('the production entry opts only native status probes out of capability page
   expect(metadataProducers.space?.pageCapabilityWitness).toBeUndefined();
 });
 
+test('Review uses status-only readiness for population admission', async () => {
+  const { metadataProducers } = createDiscoveryProducerEntry({
+    clock: () => new Date(),
+    pool: {} as never,
+    routeKey: new Uint8Array(32),
+    access: {} as never,
+    reviewSource: {
+      async populationReadiness(partition: number) {
+        expect(partition).toBe(0);
+        return 'ready';
+      },
+      async pageWithCut() {
+        return {
+          state: 'preparing',
+          partition: 0,
+          position: 0n,
+          reviews: [],
+          next: null,
+          missing: 'lifecycle-invalidation',
+        };
+      },
+    } as never,
+  });
+  expect(await metadataProducers.review!.readiness('population')).toBe('ready');
+  expect(await metadataProducers.review!.readiness()).toBe('preparing');
+  await expect(metadataProducers.review!.page(0, null, null, 1)).rejects.toBeInstanceOf(
+    DiscoveryReviewInvalidationPendingError,
+  );
+});
+
 test('a pending lifecycle invalidation blocks the first Review population page', async () => {
   const producers = createDiscoveryProducerEntry({
     clock: () => new Date(),

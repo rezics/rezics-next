@@ -1,5 +1,12 @@
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
+import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import {
+  openingBookTermContentClose,
+  openingBookTermKeywordPage,
+  openingBookTermRelease,
+} from '../semantic/search-candidate-page.ts';
+import type { BookPageSummaries } from '../semantic/summaries.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
   MAX_ACCOUNT_DISCOVERY_BATCH,
@@ -9,6 +16,7 @@ import {
   type DiscoveryOwnerKey,
   type IndexedAccount,
   type DiscoveryEngineHit,
+  type DiscoveryEngineResult,
   type DiscoveryKey,
   type DiscoveryUnionKey,
   type DiscoveryUnionHit,
@@ -22,15 +30,26 @@ import { discloseOwnerHits, type SearchDisclosureApplication } from './disclosur
 import { currentRelationProperties } from './current-filter-plan.ts';
 import { currentDiscoveryFilter } from './discovery-filter.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
-import { checkHits } from './disclosure/check.ts';
+import { checkHits, type BookKeywordClose } from './disclosure/check.ts';
 import { SearchUnavailableError } from './opensearch.ts';
+import type { BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import {
+  matchesSourceAnchorPosition,
   REQUEST_SOURCE_KEYS,
   validateRequestSourceAnchors,
   validateRequestSourceSnapshot,
 } from './request-source-snapshot.ts';
 import { admitDiscoveryHit } from './discovery-http.ts';
-import type { IndexedSubject, SubjectSnapshot, SubjectSource } from './source.ts';
+import type {
+  BookSourcePosition,
+  BookSourcePositions,
+  IndexedSubject,
+  RetainedBookKeywordPage,
+  RelationFacetMatch,
+  SubjectAnchorSnapshot,
+  SubjectSnapshot,
+  SubjectSource,
+} from './source.ts';
 import { projectCharacterPersonContexts } from './character-person.ts';
 import { publicAliases } from './document-names.ts';
 import { chooseTexts, projectHit } from './hits.ts';
@@ -40,6 +59,7 @@ import type { CreditSearchWitness } from './credit-search.ts';
 import { creditMatchView, verifyCreditedHit } from './credit-hit.ts';
 import { createCurrentSourceReader } from './disclosure/current-source.ts';
 import { bookFilterPredicate } from './book-filter-predicate.ts';
+import { predicateIdentity } from './current-predicate.ts';
 
 function unavailable(): never {
   throw new SearchUnavailableError('Current discovery owner evidence is unavailable or malformed');
@@ -379,12 +399,41 @@ export async function currentDiscoveryPrimaryCandidates(
   );
 }
 
+export type DiscoverySubjectRefusal =
+  | 'relation_unproven'
+  | 'text_unproven'
+  | 'subject_home_position_changed'
+  | 'subject_anchor_changed'
+  | 'subject_values_changed';
+
 /** Membership/summary checking only. Whole-query exclusion/order safety must bracket this operation
  * through the canonical native Source and consumer; returned candidates alone never certify a page.
  */
+export type BookPageSummaryReader = (
+  ids: readonly string[],
+  selection: Readonly<{
+    limit: number;
+    exhausted: boolean;
+    openingTerms?: NonNullable<DiscoveryEngineResult['bookTerms']>;
+  }>,
+  context: DiscoveryReadContext,
+) => Promise<BookPageSummaries & { retainCandidateClose?(check: BookPageDisclosureCheck): void }>;
+
 type CurrentCandidateContext = DiscoveryReadContext & {
   conceptFilter?: ConceptFilterExecution;
   allowDefiniteRelationNonmatches?: true;
+  initialBookTerms?: DiscoveryEngineResult['bookTerms'];
+  /** The retained Book page needs its next usable hit to set the consumed raw boundary. */
+  bookPage?: Readonly<{
+    remaining: number;
+    seen: ReadonlySet<string>;
+    exhausted?: boolean;
+    readSummaries?: BookPageSummaryReader;
+    retainLookahead?: (key: DiscoveryKey) => void;
+  }>;
+  retainBookCandidateClose?(check: BookPageDisclosureCheck): void;
+  currentBookTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
+  observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
 };
 
 type CurrentCandidateInput<Candidate extends DiscoveryCandidate | DiscoveryEngineHit> = Readonly<{
@@ -481,24 +530,71 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
   };
   if (source) {
     const keys = semantic.map(({ key }) => key);
-    const terms = await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead);
+    const observeRelationRelease = context.observeRelationRelease;
+    const terms =
+      context.initialBookTerms !== undefined
+        ? context.initialBookTerms
+        : await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead);
+    const openingRelationRelease =
+      context.initialBookTerms && observeRelationRelease
+        ? openingBookTermRelease(context.initialBookTerms, observeRelationRelease, context.deadline)
+        : undefined;
+    const closeContent =
+      context.initialBookTerms && observeRelationRelease
+        ? openingBookTermContentClose(context.initialBookTerms, observeRelationRelease, context.deadline)
+        : undefined;
+    function requireCurrentContent(current: boolean) {
+      if (current) return;
+      context.observeSubjectRefusal?.('subject_values_changed');
+      throw new SearchOperationError('search_restart_required');
+    }
+    if (context.initialBookTerms && terms?.size !== partitioned(keys).size) unavailable();
+    const bookPositions = new Map<number, BookSourcePosition>();
+    for (const [partition, { epoch, position }] of context.initialBookTerms ?? [])
+      if (epoch !== undefined) bookPositions.set(partition, { epoch, position });
     await readCandidateHomes(
       semantic.map((candidate) => ({ id: candidate.key.id, candidate })),
       async (partition, group) => {
         const ids = [...new Set(group.map(({ id }) => id))];
         const { position, rows } = await readSubjectHome(source, partition, ids, terms);
+        if (context.initialBookTerms && rows.size !== ids.length) unavailable();
         if (group.some(({ candidate }) => 'sourcePosition' in candidate && BigInt(candidate.sourcePosition) > position))
           unavailable();
         snapshots.set(partition, { partition, position, subjects: [...rows.values()] });
       },
       input.admitHomeRead,
     );
+    const prepareBookKeywords = source.prepareBookKeywords;
+    let nativeBookKeywords: RetainedBookKeywordPage | undefined;
     const initialSource = (): SubjectSource => ({
       count: source.count.bind(source),
       ...(terms && source.readAnchors
-        ? { readAnchors: (ids: readonly string[]) => source.readAnchors!(ids, context.deadline) }
+        ? {
+            readAnchors: (ids: readonly string[], _deadline?: number, positions?: BookSourcePositions) =>
+              source.readAnchors!(ids, context.deadline, positions),
+          }
         : {}),
       ...(source.prepareRelationFacets ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) } : {}),
+      ...(prepareBookKeywords && {
+        async prepareBookKeywords(ids, values, deadline, options) {
+          const opening =
+            options?.provisional && context.initialBookTerms && observeRelationRelease
+              ? openingBookTermKeywordPage(
+                  context.initialBookTerms,
+                  observeRelationRelease,
+                  prepareBookKeywords,
+                  ids,
+                  values,
+                  deadline,
+                )
+              : undefined;
+          if (opening) {
+            nativeBookKeywords = opening;
+            return opening;
+          }
+          return prepareBookKeywords.call(source, ids, values, deadline, options);
+        },
+      }),
       ...(source.matchRelationFacets ? { matchRelationFacets: source.matchRelationFacets.bind(source) } : {}),
       read: createCurrentSourceReader({
         current: source.read.bind(source),
@@ -525,6 +621,30 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       else checks.push({ currentFilter, group });
     }
     if (admitted.length) checks.push({ currentFilter: true, group: admitted });
+    const semanticEntry = registry.entries.find((entry) => entry.owner === 'semantic');
+    const hasNativeNegatives = semanticEntry?.hydrateCurrent !== undefined;
+    const page = context.initialBookTerms && hasNativeNegatives ? context.bookPage : undefined;
+    const mayDeferUnproven =
+      page &&
+      context.allowDefiniteRelationNonmatches &&
+      !context.conceptFilter &&
+      checks.length === 1 &&
+      semantic.length === candidates.length &&
+      semantic.every(({ key }) => key.kind === 'schema:Book');
+    type PredicateRefusal = Extract<DiscoverySubjectRefusal, 'relation_unproven' | 'text_unproven'>;
+    function refusePredicate(reason: PredicateRefusal): never {
+      context.observeSubjectRefusal?.(reason);
+      throw new SearchOperationError('index_not_ready');
+    }
+    let deferred: { candidate: Candidate; reason: PredicateRefusal } | undefined;
+    let closeKeyword: BookKeywordClose | undefined;
+    const retainBookClose = mayDeferUnproven && page.readSummaries && page.retainLookahead;
+    const canRetainAllAnchors =
+      retainBookClose &&
+      source.readAnchors &&
+      source.readBookAnchorsOnSnapshot &&
+      bookPositions.size === snapshots.size &&
+      semantic.length <= REQUEST_SOURCE_KEYS;
     const checkedSubjects = new Map<Candidate, IndexedSubject>();
     for (const { currentFilter, group } of checks) {
       const hits = group.map((candidate) => {
@@ -553,32 +673,185 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
                 currentText: (subject: IndexedSubject) => context.currentTextMatches!(subject, context.textQuery!),
               }),
         relationProperties: currentRelationProperties(currentFilter, release),
-        ...(context.allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches: true }),
+        ...(context.currentBookTextBatch && { currentTextBatch: context.currentBookTextBatch }),
+        ...(mayDeferUnproven && { includeUnprovenCandidates: true }),
+        ...(context.allowDefiniteRelationNonmatches && {
+          allowDefiniteRelationNonmatches: true,
+          candidateTermsDeadline: context.deadline,
+        }),
+        ...(bookPositions.size && { bookSourcePositions: bookPositions }),
         ...(context.spoilerThreshold === undefined ? {} : { spoilerThreshold: context.spoilerThreshold }),
-        ...(context.observeRelationRelease === undefined
-          ? {}
-          : { observeRelationRelease: context.observeRelationRelease }),
+        ...(observeRelationRelease && { observeRelationRelease }),
+        ...(openingRelationRelease && { openingRelationRelease }),
+        ...(retainBookClose && { retainBookKeywordClose: true }),
+        ...(canRetainAllAnchors && {
+          retainBookCandidateAnchors: (keywords) => keywords === nativeBookKeywords,
+        }),
         ...(context.conceptFilter ? { conceptFilter: context.conceptFilter } : {}),
       });
+      closeKeyword = checked.bookKeywordClose ?? closeKeyword;
       // A changed credit cut retires this window; unavailable proof removes its candidate, never a positive match.
       if (creditChanged) throw new SearchOperationError('search_restart_required');
-      if (checked.relationRejected || checked.textRejected) throw new SearchOperationError('index_not_ready');
+      if (checked.relationRejected || checked.textRejected) {
+        const reason = checked.relationRejected ? 'relation_unproven' : 'text_unproven';
+        const first = mayDeferUnproven && hits.find((hit) => checked.unprovenCandidates?.has(hit));
+        if (!first || checked.passed.length === 0) refusePredicate(reason);
+        deferred = { candidate: first.candidate, reason };
+      }
       for (const { hit, subject } of checked.passed)
         if (subject.type === hit.candidate.key.kind) checkedSubjects.set(hit.candidate, subject);
     }
     const selectedSemantic = semantic.filter((candidate) => checkedSubjects.has(candidate));
-    const semanticEntry = registry.entries.find((entry) => entry.owner === 'semantic');
+    if (deferred && !selectedSemantic.length) refusePredicate(deferred.reason);
+    const retainedCandidateAnchors = closeKeyword?.originalAnchors === true;
+    const anchorKeys = (retainedCandidateAnchors ? semantic : selectedSemantic).map(({ key }) => key);
+    const anchorIds = [...new Set(anchorKeys.map(({ id }) => id))];
+    const homes = partitioned(anchorKeys);
+    const closingBookPositions = new Map([...bookPositions].filter(([partition]) => homes.has(partition)));
+    const validateClose = async (
+      finalAnchors: ReadonlyMap<number, SubjectAnchorSnapshot> | undefined,
+      batched: boolean,
+    ) => {
+      if (batched && finalAnchors?.size !== homes.size) unavailable();
+      await readCandidateHomes(
+        anchorKeys,
+        async (partition, group) => {
+          const ids = [...new Set(group.map(({ id }) => id))];
+          const anchors = finalAnchors?.get(partition);
+          if (batched && !anchors) unavailable();
+          const { position, rows: currentRows } = anchors
+            ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
+            : await readSubjectHome(source, partition, ids);
+          const baseline = snapshots.get(partition)!;
+          if (!matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, bookPositions.get(partition))) {
+            context.observeSubjectRefusal?.('subject_home_position_changed');
+            throw new SearchOperationError('search_restart_required');
+          }
+          const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
+          for (const id of ids) {
+            const previous = previousRows.get(id);
+            const current = currentRows.get(id);
+            if (
+              !previous ||
+              !current ||
+              current.visibility !== (retainedCandidateAnchors ? previous.visibility : 'visible') ||
+              current.redirect !== (retainedCandidateAnchors ? previous.redirect : null) ||
+              current.securityRevision !== previous.securityRevision ||
+              current.type !== previous.type
+            ) {
+              context.observeSubjectRefusal?.('subject_anchor_changed');
+              throw new SearchOperationError('search_restart_required');
+            }
+          }
+        },
+        input.admitHomeRead,
+      );
+    };
+    let anchorsOnPage = false;
+    let contentOnPage = false;
+    const readCloseAnchors = source.readBookAnchorsOnSnapshot?.bind(source);
+    const closeAnchors =
+      readCloseAnchors &&
+      anchorIds.length <= REQUEST_SOURCE_KEYS &&
+      closingBookPositions.size === homes.size &&
+      anchorKeys.every(({ kind }) => kind === 'schema:Book')
+        ? async (client: AccessClient, current?: ReadonlyMap<number, SubjectAnchorSnapshot>) =>
+            validateClose(
+              current ?? (await readCloseAnchors(client, anchorIds, context.deadline, closingBookPositions)),
+              true,
+            )
+        : undefined;
+    function retainCandidateClose(install: (check: BookPageDisclosureCheck) => void) {
+      const keyword = closeKeyword;
+      install(async (client, confirmOriginalAnchors, activation) => {
+        let anchorsClosed = false;
+        const anchors =
+          closeAnchors && keyword?.originalAnchors
+            ? {
+                originals: anchorIds,
+                positions: closingBookPositions,
+                async verify(current?: ReadonlyMap<number, SubjectAnchorSnapshot>) {
+                  await closeAnchors(client, current);
+                  anchorsClosed = true;
+                },
+              }
+            : undefined;
+        if (!anchors) await closeAnchors?.(client);
+        const keywordCurrent = await keyword?.onSnapshot(client, anchors, activation);
+        if (anchors && !anchorsClosed) await anchors.verify();
+        if (keyword && keywordCurrent !== true) refusePredicate('relation_unproven');
+        if (closeContent) requireCurrentContent(await closeContent.onSnapshot(client, activation));
+        if (anchorsClosed && context.initialBookTerms) confirmOriginalAnchors?.(context.initialBookTerms, anchorIds);
+      });
+      closeKeyword = undefined;
+      anchorsOnPage = closeAnchors !== undefined;
+      contentOnPage = true;
+    }
     if (selectedSemantic.length && semanticEntry) {
       // All catalogue registrations share one native hydrator, independent of selected kind count.
-      const summaries = await completeSummaries(
-        selectedSemantic.map(({ key }) => key.id),
-        (ids) =>
-          semanticEntry.hydrateCurrent
-            ? semanticEntry.hydrateCurrent(ids, context)
-            : semanticEntry.hydrate(ids, context),
-        semanticEntry.hydrateCurrent !== undefined,
+      const hydrate = (ids: readonly string[]) =>
+        semanticEntry.hydrateCurrent ? semanticEntry.hydrateCurrent(ids, context) : semanticEntry.hydrate(ids, context);
+      // A candidate-local refusal can stay unread only beyond a currently usable
+      // lookahead. Selection stops before that lookahead, so neither is consumed.
+      const cardCandidates = deferred
+        ? semantic.slice(0, semantic.indexOf(deferred.candidate)).filter((candidate) => checkedSubjects.has(candidate))
+        : selectedSemantic;
+      const ids = page
+        ? [
+            ...new Set(
+              cardCandidates.filter(({ key }) => !page.seen.has(predicateIdentity(key))).map(({ key }) => key.id),
+            ),
+          ]
+        : cardCandidates.map(({ key }) => key.id);
+      const throughLookahead = page ? page.remaining + 1 : ids.length;
+      if (deferred && ids.length < throughLookahead) refusePredicate(deferred.reason);
+      const first = ids.slice(0, throughLookahead);
+      const exhausted = page?.exhausted === true && first.length === ids.length;
+      const readSummaries = page?.readSummaries;
+      const opening =
+        readSummaries &&
+        page.retainLookahead &&
+        !deferred &&
+        first.length <= 100 &&
+        (exhausted || first.length === throughLookahead)
+          ? await readSummaries(
+              first,
+              {
+                limit: page.remaining,
+                exhausted,
+                ...(closeAnchors &&
+                  closeContent &&
+                  context.initialBookTerms && { openingTerms: context.initialBookTerms }),
+              },
+              context,
+            )
+          : undefined;
+      let summaries = await completeSummaries(
+        first,
+        opening ? async () => opening.summaries : hydrate,
+        hasNativeNegatives,
       );
-      for (const candidate of selectedSemantic) {
+      const lookahead = opening?.lookahead;
+      if (lookahead !== undefined) {
+        const candidate = cardCandidates.find(({ key }) => key.id === lookahead);
+        if (
+          !page?.retainLookahead ||
+          !candidate ||
+          candidate.key.owner !== 'semantic' ||
+          candidate.key.kind !== 'schema:Book' ||
+          lookahead !== first[page.remaining] ||
+          summaries.has(lookahead) ||
+          summaries.size !== page.remaining
+        )
+          unavailable();
+        page.retainLookahead(candidate.key);
+      }
+      // A native negative can move the first usable lookahead into the suffix.
+      // Read the eligible prefix together so its summaries share the ordinary owner observation.
+      if (lookahead === undefined && ids.length > throughLookahead && summaries.size < throughLookahead)
+        summaries = await completeSummaries(ids, hydrate, hasNativeNegatives);
+      if (deferred && summaries.size < throughLookahead) refusePredicate(deferred.reason);
+      for (const candidate of cardCandidates) {
         const summary = summaries.get(candidate.key.id);
         const subject = checkedSubjects.get(candidate);
         if (!summary || !subject) continue;
@@ -646,44 +919,25 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         admitDiscoveryHit(hit);
         passed.set(candidate, hit);
       }
-      // Hydration and context disclosure can cross native I/O. Retire the whole semantic window
-      // if its candidate anchors changed after the first current-source snapshot.
-      const keys = selectedSemantic.map(({ key }) => key);
-      const ids = [...new Set(keys.map(({ id }) => id))];
-      const readAnchors = ids.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
-      const finalAnchors = readAnchors
-        ? await input.admitHomeRead(() => readAnchors(ids, context.deadline))
-        : undefined;
-      if (readAnchors && finalAnchors?.size !== partitioned(keys).size) unavailable();
-      await readCandidateHomes(
-        keys,
-        async (partition, group) => {
-          const ids = [...new Set(group.map(({ id }) => id))];
-          const anchors = finalAnchors?.get(partition);
-          if (finalAnchors && !anchors) unavailable();
-          const { position, rows: currentRows } = anchors
-            ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
-            : await readSubjectHome(source, partition, ids);
-          const baseline = snapshots.get(partition)!;
-          if (position !== baseline.position) throw new SearchOperationError('search_restart_required');
-          const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
-          for (const id of ids) {
-            const previous = previousRows.get(id);
-            const current = currentRows.get(id);
-            if (
-              !previous ||
-              !current ||
-              current.visibility !== 'visible' ||
-              current.redirect !== null ||
-              current.securityRevision !== previous.securityRevision ||
-              current.type !== previous.type
-            )
-              throw new SearchOperationError('search_restart_required');
-          }
-        },
-        input.admitHomeRead,
-      );
+      const installPreparedClose = opening?.retainCandidateClose;
+      if (installPreparedClose && closeAnchors)
+        retainCandidateClose((check) => installPreparedClose.call(opening, check));
     }
+    // Stock cards, empty responses, and refills still close their raw predicates
+    // on the mounted native page, independent of how presentation was obtained.
+    const installPageClose = context.retainBookCandidateClose;
+    if (!contentOnPage && closeContent && installPageClose) retainCandidateClose(installPageClose);
+    if (!anchorsOnPage && anchorKeys.length) {
+      const readAnchors = anchorIds.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
+      const finalAnchors = readAnchors
+        ? await input.admitHomeRead(() =>
+            readAnchors(anchorIds, context.deadline, closingBookPositions.size ? closingBookPositions : undefined),
+          )
+        : undefined;
+      await validateClose(finalAnchors, readAnchors !== undefined);
+    }
+    if (!contentOnPage && closeContent) requireCurrentContent(await closeContent.now());
+    if (closeKeyword && !(await closeKeyword.now())) refusePredicate('relation_unproven');
   }
 }
 

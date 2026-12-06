@@ -1,0 +1,483 @@
+import { expect, test } from 'bun:test';
+import { bundledDigest } from '@rezics/definitions/bundled';
+import { activeRelease, createActiveRelationReleaseObserver } from '../../src/semantic/definition-release-read.ts';
+import {
+  openingBookTermContentClose,
+  openingBookTermMembership,
+  readBookFilterTermsOnIdentitySnapshot,
+} from '../../src/semantic/search-candidate-page.ts';
+import permissionTime from '../../src/access/permission-time.sql';
+import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
+import type { CloudEvent } from '../../src/events/log.ts';
+import { routeOf } from '../../src/route/route.ts';
+import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
+import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
+import { openPublishedBookCards } from '../../src/semantic/book-card-publication.ts';
+import { readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
+import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
+import {
+  createBookCardPublicationEffect,
+  readPublishedBookCards,
+  warmBookCardPublicationPage,
+} from '../../src/semantic/book-card-publication-store.ts';
+import { withBoundedReadOnlyTransaction, withQueryAccounting } from '../../src/database/pool.ts';
+import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
+import fullSummaries from '../../src/semantic/summaries-read.sql';
+import requestedLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
+import relationPreviews from '../../src/semantic/subject-global-link-previews.sql';
+import relationLocators from '../../src/semantic/current-relations-live-candidate.sql';
+import relationCompactFacts from '../../src/semantic/current-relations-compact.sql';
+import relationProvenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
+
+test('native Book card delivery warms locale changes and statement visibility before erasure', async () => {
+  const fixture = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const author = await fixture.create('schema:Person', {}, { en: 'Native author', 'zh-Hant': '繁體作者' });
+    const book = await fixture.create(
+      'schema:Book',
+      { 'schema:author': author, 'schema:inLanguage': 'ja' },
+      { en: 'Initial native Book', ja: '日本語の書名' },
+    );
+    const retained = await fixture.create(
+      'schema:Book',
+      { 'schema:author': author },
+      { en: 'Retained native Book', 'zh-Hans': '简体书名', 'zh-Hant': '繁體書名' },
+    );
+    const historical = [retained];
+    for (let index = 0; index < 4; index++) {
+      historical.push(
+        await fixture.create('schema:Book', { 'schema:author': author }, { en: `Historical Book ${index}` }),
+      );
+    }
+    const evidence = createSemanticCopyWorkEvidencePort();
+    const deps = { ...(await fixture.deps()), coLocatedHomes: true as const };
+    const effect = createBookCardPublicationEffect(deps, evidence);
+    const warm = () => warmBookCardPublicationPage(deps, evidence);
+    const languages = ['en'];
+    const read = (ids: string[]) => readPublishedBookCards(fixture.pool, ids, languages);
+    const event = async (subject: string, type: string) => {
+      const {
+        rows: [native],
+      } = await fixture.db.admin.query<CloudEvent>(
+        `SELECT '1.0' AS specversion,id::text,
+                'urn:rezics:log:'||partition_no||'.'||epoch AS source,type,subject,
+                to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time,
+                'application/json' AS datacontenttype,position::text AS sequence,data
+         FROM core.outbox WHERE subject=$1 AND type=$2
+         ORDER BY position DESC,event_seq DESC LIMIT 1`,
+        [subject, type],
+      );
+      expect(native).toBeDefined();
+      return native!;
+    };
+    const created = 'com.rezics.subject.created.v1';
+    const original = await event(book, created);
+    const bilingual = ['zh-Hant', 'en'];
+    const detail = async (id = book, languages = bilingual, stockRelations = false) => {
+      const trace = observeSql(fixture.pool);
+      try {
+        const read = () =>
+          fixture.call('GET', `/v1/subjects/${id}`, undefined, 'anonymous', {
+            'accept-language': languages.join(','),
+          });
+        const response = stockRelations
+          ? await withQueryAccounting(
+              {
+                connection: (dispatch) => dispatch(),
+                query(sql, operands, dispatch) {
+                  if (sql === relationPreviews['~standard'].query.text) {
+                    const index = relationPreviews.params.indexOf('prove_native');
+                    expect(index).toBeGreaterThanOrEqual(0);
+                    // Send the stock native input on this fixture call alone.
+                    (operands as unknown[])[index] = false;
+                  }
+                  return dispatch();
+                },
+              },
+              read,
+            )
+          : await read();
+        const records = trace.records;
+        const reads = (query: { sql: string; '~standard': { query: { text: string } } }) =>
+          records.filter(({ statement }) => statement === query.sql || statement === query['~standard'].query.text)
+            .length;
+        const nativeBookRead = records.filter(
+          ({ statement, parameters }) =>
+            [fullSummaries, requestedLanguageSummaries].some(
+              (query) => query.sql === statement || query['~standard'].query.text === statement,
+            ) && parameters.some((value) => typeof value === 'string' && value.includes(id)),
+        );
+        return {
+          response,
+          statements: records.length,
+          reconstructed: nativeBookRead.length,
+          published: records.filter(({ statement }) => statement.includes(" - 'result' AS variant")).length,
+          relationPreviews: reads(relationPreviews),
+          relationLocators: reads(relationLocators),
+          relationCompacts: reads(relationCompactFacts),
+          relationSources: reads(relationProvenance),
+        };
+      } finally {
+        await trace.close();
+      }
+    };
+    const stockDetail = await detail();
+    expect(stockDetail.response.status).toBe(200);
+    expect(stockDetail.response.body.summary.label).toEqual({ value: 'Initial native Book', language: 'en' });
+    expect((await detail(book, ['zh-Hant'])).response.body.summary.label).toEqual({
+      value: '日本語の書名',
+      language: 'ja',
+    });
+    expect(stockDetail.reconstructed).toBeGreaterThan(0);
+    expect(stockDetail.published).toBe(0);
+    expect((await read([book, retained])).size).toBe(0);
+    await effect.run(original);
+    const publishedDetail = await detail();
+    expect(publishedDetail.response).toEqual(stockDetail.response);
+    expect(publishedDetail.published).toBe(1);
+    expect(publishedDetail.reconstructed).toBe(0);
+    const previousRelations = await detail(book, bilingual, true);
+    expect(publishedDetail.response).toEqual(previousRelations.response);
+    expect(publishedDetail.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
+    expect(publishedDetail.response.body.subject.statements['schema:inLanguage'][0].value.content).toBe('ja');
+    expect(publishedDetail.relationPreviews).toBe(1);
+    expect(publishedDetail.relationLocators).toBe(0);
+    expect(publishedDetail.relationCompacts).toBe(0);
+    expect(publishedDetail.relationSources).toBe(0);
+    expect(previousRelations.relationLocators).toBe(1);
+    expect(previousRelations.relationCompacts).toBe(1);
+    expect(previousRelations.relationSources).toBe(1);
+    console.info(
+      'Ordinary Book Detail shared summary',
+      JSON.stringify({
+        stockStatements: stockDetail.statements,
+        publishedStatements: publishedDetail.statements,
+        stockReconstructed: stockDetail.reconstructed,
+        publishedReconstructed: publishedDetail.reconstructed,
+        stockRelationStatements: previousRelations.statements,
+        stockRelationReads:
+          previousRelations.relationLocators + previousRelations.relationCompacts + previousRelations.relationSources,
+        nativeRelationReads:
+          publishedDetail.relationLocators + publishedDetail.relationCompacts + publishedDetail.relationSources,
+      }),
+    );
+    expect((await read(historical)).size).toBe(0);
+    await warm();
+    expect((await read(historical)).size).toBe(4);
+    await warm();
+    expect((await read(historical)).size).toBe(5);
+    const loaded = await read([retained, book]);
+    expect(loaded.get(book)?.summary.label?.value).toBe('Initial native Book');
+    expect(loaded.get(retained)?.summary.label?.value).toBe('Retained native Book');
+    const ordered = openPublishedBookCards(deps, [retained, book], { languages, workContext: true }, evidence, loaded);
+    expect(ordered).toBeDefined();
+    expect([...ordered!.facts.keys()]).toEqual([retained, book]);
+    const closingTrace = observeSql(fixture.pool);
+    try {
+      const current = await ordered!.prepare();
+      expect(
+        closingTrace.records.filter(({ statement }) => statement === permissionTime['~standard'].query.text),
+      ).toHaveLength(1);
+      expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
+      expect(
+        closingTrace.records.filter(({ statement }) => statement === anonymousPermission['~standard'].query.text)
+          .length,
+      ).toBeGreaterThanOrEqual(2);
+    } finally {
+      await closingTrace.close();
+    }
+    expect((await readPublishedBookCards(fixture.pool, [book], ['fr'])).size).toBe(0);
+    const localizedOriginals = [retained, book];
+    const simplified = ['zh-Hans', 'zh', 'zh-Hant'];
+    for (const languages of [['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans'], simplified, bilingual]) {
+      const options = { languages, workContext: true };
+      const packets = await readPublishedBookCards(fixture.pool, localizedOriginals, languages);
+      expect(packets.size).toBe(2);
+      const expectedTitle = languages[0] === 'zh-Hans' ? '简体书名' : '繁體書名';
+      expect(packets.get(retained)?.summary.label?.value).toBe(expectedTitle);
+      const localized = openPublishedBookCards(deps, localizedOriginals, options, evidence, packets);
+      expect(await readSubjectSummaries(deps, localizedOriginals, options)).toEqual(localized!.summaries);
+      expect(localized?.facts).toEqual(await readListPresentationFacts(deps, localizedOriginals, options));
+      const close = await localized!.prepare();
+      expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, close)).toBe(true);
+    }
+
+    const publicationVersion = async (id: string) =>
+      (
+        await fixture.db.admin.query<{ position: string; incarnation: string }>(
+          `SELECT source_position::text AS position,incarnation::text
+           FROM semantic.book_card_publication WHERE (route,subject_id)=($1,$2)`,
+          [routeOf(id), id],
+        )
+      ).rows[0];
+    // An existing packet at this exact release and high-water remains readable
+    // until the ordinary sweep upgrades the profile set in place.
+    expect(
+      (
+        await fixture.db.admin.query(
+          `UPDATE semantic.book_card_publication c
+         SET published=jsonb_set(published,'{profileRevision}','"1"') #- ARRAY['variants',$3],
+             source_position=p.position
+         FROM core.partition p
+         WHERE (c.route,c.subject_id)=($1,$2) AND p.partition_no=c.route/16`,
+          [routeOf(retained), retained, bilingual.join(',')],
+        )
+      ).rowCount,
+    ).toBe(1);
+    const legacy = await publicationVersion(retained);
+    expect((await readPublishedBookCards(fixture.pool, [retained], bilingual)).size).toBe(0);
+    expect((await readPublishedBookCards(fixture.pool, [retained], simplified)).size).toBe(1);
+    expect((await read([retained])).get(retained)?.summary.label?.value).toBe('Retained native Book');
+    const legacyDetail = await detail(retained);
+    expect(legacyDetail.response.status).toBe(200);
+    expect(legacyDetail.reconstructed).toBeGreaterThan(0);
+    await warm();
+    await warm();
+    const refreshed = await publicationVersion(retained);
+    expect(refreshed?.position).toBe(legacy?.position);
+    expect(refreshed?.incarnation).not.toBe(legacy?.incarnation);
+    expect(
+      (await readPublishedBookCards(fixture.pool, [retained], bilingual)).get(retained)?.summary.label?.value,
+    ).toBe('繁體書名');
+    const refreshedDetail = await detail(retained);
+    expect(refreshedDetail.response).toEqual(legacyDetail.response);
+    expect(refreshedDetail.published).toBe(1);
+    expect(refreshedDetail.reconstructed).toBe(0);
+    await warm();
+    await warm();
+    expect(await publicationVersion(retained)).toEqual(refreshed);
+
+    const first = await publicationVersion(retained);
+    const old = new Map([[retained, (await read([retained])).get(retained)!]]);
+    await readPublishedBookCards.discard(fixture.pool, old);
+    await effect.run(await event(retained, created));
+    expect((await read([retained])).size).toBe(0);
+    await warm(); // Reach the end of the native key range.
+    await warm(); // Revisit the evicted Book at the same source position.
+    const rebuilt = await publicationVersion(retained);
+    expect(rebuilt?.position).toBe(first?.position);
+    expect(rebuilt?.incarnation).not.toBe(first?.incarnation);
+    await readPublishedBookCards.discard(fixture.pool, old);
+    expect((await read([retained])).get(retained)?.summary.label?.value).toBe('Retained native Book');
+
+    const edited = await fixture.call(
+      'PATCH',
+      `/v1/subjects/${book}/terms`,
+      {
+        labels: { en: 'Revised native Book' },
+      },
+      'editor',
+      { 'if-match': '"1"' },
+    );
+    expect(edited.status).toBe(200);
+    const changedDetail = await detail();
+    expect(changedDetail.response.status).toBe(200);
+    expect(changedDetail.response.body.summary.label.value).toBe('Revised native Book');
+    expect(changedDetail.reconstructed).toBeGreaterThan(0);
+    const revision = await event(book, 'com.rezics.subject.revised.v1');
+    await effect.run(revision);
+    await effect.run(original);
+    await readPublishedBookCards.discard(fixture.pool, new Map([[book, loaded.get(book)!]]));
+    const revised = await read([book]);
+    expect(revised.get(book)?.summary.label?.value).toBe('Revised native Book');
+    await readPublishedBookCards.discard(fixture.pool, revised);
+    await effect.run(revision);
+    expect((await read([book])).size).toBe(0);
+
+    await fixture.hide(book);
+    expect((await detail()).response.status).toBe(404);
+    await effect.run(await event(book, 'com.rezics.subject.visibility_changed.v1'));
+    await effect.run(original);
+    await warm();
+    await warm();
+    const stored = (
+      await fixture.db.admin.query(
+        'SELECT published FROM semantic.book_card_publication WHERE (route,subject_id)=($1,$2)',
+        [routeOf(book), book],
+      )
+    ).rows[0];
+    expect(stored?.published).toBeNull();
+    expect((await read([book])).size).toBe(0);
+
+    const statement = await fixture.propose(retained, 'schema:author', author);
+    await fixture.adopt(retained, 'schema:author', [statement]);
+    const adoptedDetail = await detail(retained);
+    expect(adoptedDetail.response.body.subject.statements['schema:author'][0].id).toBe(statement);
+    expect(adoptedDetail.relationLocators).toBeGreaterThan(0);
+    await effect.run(await event(retained, 'com.rezics.subject.revised.v1'));
+    const moderation = 'com.rezics.subject.statement_visibility_changed.v1';
+    expect(effect.types).toContain(moderation);
+    const beforeHidden = await read([retained]);
+    const beforeClose = await openPublishedBookCards(
+      deps,
+      [retained],
+      { languages, workContext: true },
+      evidence,
+      beforeHidden,
+    )!.prepare();
+    const readFacts = async () =>
+      openPublishedBookCards(
+        deps,
+        [retained],
+        { languages, workContext: true },
+        evidence,
+        await read([retained]),
+      )!.facts.get(retained)?.facts;
+    expect((await readFacts())?.['schema:author']?.length).toBeGreaterThan(0);
+    await fixture.checked('POST', `/v1/subjects/${retained}/candidates/${statement}:hide`, {
+      reason: 'Card moderation test',
+    });
+    await fixture.drain();
+    expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, beforeClose)).toBe(false);
+    const hidden = await event(retained, moderation);
+    await effect.run(hidden);
+    expect((await readFacts())?.['schema:author']).toBeUndefined();
+    await fixture.checked('POST', `/v1/subjects/${retained}/candidates/${statement}:restore`, {
+      reason: 'Card moderation test',
+    });
+    await fixture.drain();
+    await effect.run(await event(retained, moderation));
+    const restored = await publicationVersion(retained);
+    await effect.run(hidden);
+    expect(await publicationVersion(retained)).toEqual(restored);
+    expect((await readFacts())?.['schema:author']?.length).toBeGreaterThan(0);
+
+    const compactBook = historical[1]!;
+    const compact = await detail(compactBook);
+    const compactAuthor = compact.response.body.subject.statements['schema:author'][0].id;
+    expect(compact.relationLocators).toBe(0);
+    await fixture.checked('POST', `/v1/subjects/${compactBook}/candidates/${compactAuthor}:hide`, {
+      reason: 'Withdraw a native compact credit',
+    });
+    await fixture.drain();
+    const hiddenCompact = await detail(compactBook);
+    expect(hiddenCompact.response.status).toBe(200);
+    expect(hiddenCompact.response.body.subject.statements['schema:author']).toBeUndefined();
+    expect(hiddenCompact.response).toEqual((await detail(compactBook, bilingual, true)).response);
+
+    const { id: importedBook, source: provider } = await fixture.imported('schema:author', author);
+    const imported = await detail(importedBook);
+    expect(imported.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
+    expect(imported.relationSources).toBeGreaterThan(0);
+    await fixture.checked('POST', '/v1/sourceFences:takedown', {
+      source: provider.source,
+      externalId: provider.external_id,
+      fieldGroup: provider.field_group,
+      reason: 'Withdraw the provider credit',
+    });
+    const fenced = await detail(importedBook);
+    expect(fenced.response.status).toBe(200);
+    expect(fenced.response.body.subject.statements['schema:author']).toBeUndefined();
+
+    const relatedBook = historical[2]!;
+    await fixture.checked('POST', `/v1/subjects/${author}:hide`, { reason: 'Withhold the related author' });
+    await fixture.drain();
+    const withheldAuthor = await detail(relatedBook);
+    expect(withheldAuthor.response.status).toBe(200);
+    expect(withheldAuthor.response.body.subject.statements['schema:author']).toBeUndefined();
+    expect(withheldAuthor.response.body.related[author]).toBeUndefined();
+    await fixture.checked('POST', `/v1/subjects/${author}:restore`, { reason: 'Restore the related author' });
+    await fixture.drain();
+    const restoredAuthor = await detail(relatedBook);
+    expect(restoredAuthor.response.status).toBe(200);
+    expect(restoredAuthor.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
+    expect(restoredAuthor.response.body.related[author]?.labels.en).toBe('Native author');
+
+    const account = fixture.accounts.editor;
+    const owners = (
+      await fixture.db.admin.query(
+        'SELECT account_id FROM semantic.book_card_publication_account WHERE (route,subject_id)=($1,$2)',
+        [routeOf(retained), retained],
+      )
+    ).rows.map(({ account_id }) => account_id);
+    expect(owners).toContain(account);
+    await fixture.erase();
+    await beginSemanticErasure(fixture.pool, account);
+    expect(await stepSemanticErasure(fixture.pool, account, 'workflow')).toMatchObject({
+      changed: true,
+      localComplete: false,
+      rawKeys: 5,
+    });
+    expect((await read(historical)).size).toBe(0);
+    expect(
+      (
+        await fixture.db.admin.query('SELECT 1 FROM semantic.book_card_publication WHERE (route,subject_id)=($1,$2)', [
+          routeOf(retained),
+          retained,
+        ])
+      ).rowCount,
+    ).toBe(0);
+  } finally {
+    await fixture.close();
+  }
+}, 180_000);
+
+test('native Book candidate content rechecks a discarded scalar even when the opening anchors stay current', async () => {
+  const fixture = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const original = await fixture.create(
+      'schema:Book',
+      {
+        'schema:wordCount': { amount: '+100000', unit: '1' },
+      },
+      { en: 'Native candidate with a scalar' },
+    );
+    const sibling = await fixture.create('schema:Book', {}, { en: 'Independent raw original' });
+    const deps = await fixture.deps();
+    const observer = createActiveRelationReleaseObserver(fixture.pool, deps.deadline);
+    const clientRead = <T>(work: Parameters<typeof withBoundedReadOnlyTransaction<T>>[2]) =>
+      withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, work);
+    type Header = Parameters<typeof readBookFilterTermsOnIdentitySnapshot>[1][number];
+    const headers = () =>
+      fixture.db.admin
+        .query<Header>(
+          `SELECT s.route,s.subject_id::text AS id,s.type,s.visibility,NULL AS redirect,
+              s.security_revision::text AS "securityRevision",s.current_release AS "currentRelease",
+              p.position::text AS "sourcePosition",p.epoch,true AS allowed,1 AS current_revision,true AS selection_ready
+         FROM semantic.subject s JOIN core.partition p ON p.partition_no=s.route/16
+         WHERE s.subject_id=ANY($1::uuid[]) ORDER BY s.subject_id`,
+          [[original, sibling]],
+        )
+        .then(({ rows }) => rows);
+    const selected = (active: boolean) =>
+      fixture.db.admin.query(
+        `UPDATE semantic.search_selected SET active=$3 WHERE (route,subject_id)=($1,$2) AND property='schema:wordCount'`,
+        [routeOf(original), original, active],
+      );
+    const anchored = await headers();
+    const initialHeaders = anchored.map((row) => ({ ...row, allowed: row.id === original }));
+    expect((await selected(false)).rowCount).toBe(1);
+    const open = () =>
+      clientRead(async (client) =>
+        readBookFilterTermsOnIdentitySnapshot(
+          client,
+          initialHeaders,
+          { meaning: bundledDigest, active: await activeRelease(client) },
+          deps.routeKey,
+          { pool: fixture.pool, deadline: deps.deadline, access: deps.access },
+        ),
+      );
+    const initial = await open();
+    expect(initial).toBeTruthy();
+    expect(openingBookTermMembership(initial!, deps, [original])).toBe(true);
+    expect(openingBookTermMembership(initial!, deps, [original, sibling])).toBe(false);
+    expect(openingBookTermMembership(new Map(initial!), deps, [original])).toBe(false);
+    expect(openingBookTermMembership(initial!, { ...deps, deadline: deps.deadline + 1 }, [original])).toBe(false);
+    expect(openingBookTermMembership(initial!, { ...deps, access: { ...deps.access } }, [original])).toBe(false);
+    const originalInputs = [...initial!.values()].flatMap(({ subjects }) => subjects).find(({ id }) => id === original);
+    expect(originalInputs?.statements).toEqual([]);
+    const close = openingBookTermContentClose(initial!, observer, deps.deadline);
+    expect(close).toBeDefined();
+    expect(await clientRead(close!.onSnapshot)).toBe(true);
+    expect((await selected(true)).rowCount).toBe(1);
+    expect(await headers()).toEqual(anchored);
+    expect(await clientRead(close!.onSnapshot)).toBe(false);
+    expect(await close!.now()).toBe(false);
+    const refreshed = await open();
+    const current = openingBookTermContentClose(refreshed!, observer, deps.deadline);
+    expect(await clientRead(current!.onSnapshot)).toBe(true);
+  } finally {
+    await fixture.close();
+  }
+});

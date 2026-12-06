@@ -26,6 +26,7 @@ export {
 const key = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 type Entry = { id: string; id_key: string; release_digest: string; body: TypeDefinition };
 type Head = { catalogue: string; head: number; native: boolean };
+type PropertyRow<Id> = { id: Id; body?: PropertyDefinition };
 
 function localeOf(locale = 'en'): string {
   if (!(TYPE_DIRECTORY_LOCALES as readonly string[]).includes(locale)) throw new ProblemError('invalid_request');
@@ -127,6 +128,39 @@ export function createTypeDirectory(dependencies: { pool: Pool; tokens: KeyRing;
       deadline,
     );
   }
+  async function readExact(
+    typeId: string,
+    authorize: (client: PoolClient) => Promise<boolean>,
+    deadline: number,
+    propertyBodies: boolean,
+  ) {
+    return read(authorize, deadline, async (client, head) => {
+      if (!head) throw new ProblemError('not_found');
+      if (!(await typeDirectoryReady(client, head.catalogue))) throw new ProblemError('semantic_not_ready');
+      const entry = await entryAt(client, head.catalogue, key(typeId));
+      if (!entry || entry.id !== typeId) throw new ProblemError('not_found');
+      const ids = entry.body.properties;
+      const columns = propertyBodies ? 'id,body' : 'id';
+      const properties = head.native
+        ? (
+            await client.query<PropertyRow<Buffer>>(
+              `SELECT ${columns} FROM semantic.definition_catalogue_member WHERE route=0 AND root_digest=$1
+             AND release_digest=$2 AND category='property' AND id_key=ANY($3::text[])`,
+              [head.catalogue, entry.release_digest, ids.map((id) => `sha256:${key(id)}`)],
+            )
+          ).rows.map(({ id, body }) => ({ id: id.toString('utf8'), body }))
+        : (
+            await client.query<PropertyRow<string>>(
+              `SELECT ${columns} FROM semantic.definition_type_property WHERE route=0 AND release_digest=$1 AND id_key=ANY($2::text[])`,
+              [entry.release_digest, ids.map(key)],
+            )
+          ).rows;
+      const required = new Set(ids);
+      if (properties.length !== ids.length || !properties.every(({ id }) => required.delete(id)))
+        throw new ProblemError('semantic_not_ready');
+      return { entry, properties };
+    });
+  }
   return {
     async list(
       input: { query?: string; typeId?: string; locale?: string; limit?: number; cursor?: string },
@@ -201,29 +235,30 @@ export function createTypeDirectory(dependencies: { pool: Pool; tokens: KeyRing;
       deadline: number,
     ) {
       const language = localeOf(locale);
-      return read(authorize, deadline, async (client, head) => {
-        if (head && !(await typeDirectoryReady(client, head.catalogue))) throw new ProblemError('semantic_not_ready');
-        const entry = head ? await entryAt(client, head.catalogue, key(typeId)) : undefined;
-        if (!entry || entry.id !== typeId) throw new ProblemError('not_found');
-        const ids = entry.body.properties;
-        const properties = head!.native
-          ? (
-              await client.query<{ id: Buffer; body: PropertyDefinition }>(
-                `SELECT id,body FROM semantic.definition_catalogue_member WHERE route=0 AND root_digest=$1
-             AND release_digest=$2 AND category='property' AND id_key=ANY($3::text[])`,
-                [head!.catalogue, entry.release_digest, ids.map((id) => `sha256:${key(id)}`)],
-              )
-            ).rows.map((row) => [row.id.toString('utf8'), row.body] as const)
-          : (
-              await client.query<{ id: string; body: PropertyDefinition }>(
-                `SELECT id,body FROM semantic.definition_type_property WHERE route=0 AND release_digest=$1 AND id_key=ANY($2::text[])`,
-                [entry.release_digest, ids.map(key)],
-              )
-            ).rows.map((row) => [row.id, row.body] as const);
-        if (properties.length !== ids.length || properties.some(([id]) => !ids.includes(id)))
-          throw new ProblemError('semantic_not_ready');
-        return { ...summary(entry, language), definition: entry.body, properties: Object.fromEntries(properties) };
-      });
+      const { entry, properties } = await readExact(typeId, authorize, deadline, true);
+      return {
+        ...summary(entry, language),
+        definition: entry.body,
+        properties: Object.fromEntries(properties.map(({ id, body }) => [id, body!])),
+      };
+    },
+    async frame(
+      typeId: string,
+      locale: string | undefined,
+      authorize: (client: PoolClient) => Promise<boolean>,
+      deadline: number,
+    ) {
+      const language = localeOf(locale);
+      const { entry } = await readExact(typeId, authorize, deadline, false);
+      const label = pickText(entry.body.labels, language);
+      const { coverRatio, schemaOrgType } = entry.body;
+      return {
+        typeId: entry.id,
+        label: label.text,
+        language: label.lang,
+        ...(coverRatio === undefined ? {} : { coverRatio }),
+        ...(schemaOrgType === undefined ? {} : { schemaOrgType }),
+      };
     },
   };
 }

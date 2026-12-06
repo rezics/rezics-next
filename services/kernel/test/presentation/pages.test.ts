@@ -11,6 +11,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { readPartition } from '../../src/partition/partition.ts';
+import { bindDispatchDeadline, httpRequestDeadline } from '../../src/request/deadline.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
@@ -255,6 +256,103 @@ test('an ordinary Book overview shares its current Definitions read with the ref
     expect(restored.response.status, JSON.stringify(restored.body)).toBe(200);
     await projectSetup();
   }
+});
+
+test('a canonical guest Book overview carries one current mounted Type frame', async () => {
+  const id = await create('schema:Book', 'Current directory Book');
+  const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(17)]]) };
+  const frames: Request[] = [];
+  let frameStatus = 200;
+  let elapsedAtFrame = 0;
+  let heldViewer: { entered: () => void; release: Promise<void> } | undefined;
+  const app = pageRoutes(createApp({ pool, access: realAccess.access, tokens, writeRate: realAccess.writeRate }), {
+    pool,
+    routeKey: new Uint8Array(32).fill(7),
+    access: realAccess.access,
+    tokens,
+    clock: () => new Date(),
+    deadlineNow: () => Date.now() + elapsedAtFrame,
+    async dispatch(request) {
+      const path = new URL(request.url).pathname;
+      if (path === '/v1/viewerActions' && heldViewer) {
+        heldViewer.entered();
+        await heldViewer.release;
+      }
+      if (path.endsWith('/frame')) {
+        frames.push(request);
+        if (frameStatus === 503) elapsedAtFrame = httpRequestDeadline(request, 30_000) - Date.now() + 1;
+        if (frameStatus !== 200)
+          return Response.json(
+            { code: frameStatus === 404 ? 'not_found' : 'deadline_exceeded' },
+            { status: frameStatus },
+          );
+      }
+      return kernel.handle(request);
+    },
+  }).compile();
+  const overview = async (slug = 'current-directory-book') => {
+    const deadline = Date.now() + 15_000;
+    const request = bindDispatchDeadline(
+      new Request('http://kernel.test/v1/pages:read', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: 'outer=fixture' },
+        body: JSON.stringify({
+          target: { subject: id },
+          overviewAddress: { slug, locale: 'fr', unlabelled: 'Sans titre' },
+        }),
+      }),
+      deadline,
+    );
+    const response = await app.handle(request);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    return { deadline, body: (await response.json()) as Record<string, unknown> };
+  };
+  const standalone = await call('GET', '/v1/definitionTypes/schema%3ABook/frame?locale=fr');
+  expect(standalone.response.status).toBe(200);
+  const { deadline, body } = await overview();
+  expect(body).toMatchObject({ subject: id, overviewTypeFrame: standalone.body });
+  expect(frames).toHaveLength(1);
+  const [frame] = frames;
+  expect(new URL(frame!.url).searchParams.get('locale')).toBe('fr');
+  expect([...frame!.headers.keys()]).toEqual(['accept-language', 'cache-control']);
+  expect(httpRequestDeadline(frame!, 30_000)).toBeLessThan(deadline);
+
+  frameStatus = 404;
+  const refused = await overview();
+  expect(refused.body).toMatchObject({ subject: id, overviewTypeFrame: null });
+  frameStatus = 503;
+  const unavailable = await overview();
+  expect(unavailable.body.subject).toBe(id);
+  expect(elapsedAtFrame).toBeGreaterThan(0);
+  expect(unavailable.body).not.toHaveProperty('overviewTypeFrame');
+  elapsedAtFrame = 0;
+  expect(frames).toHaveLength(3);
+
+  const stale = await overview('old-address');
+  expect(Object.keys(stale.body)).toEqual(['overviewAddress']);
+  expect(frames).toHaveLength(3);
+
+  frameStatus = 200;
+  const viewerEntered = Promise.withResolvers<void>();
+  const releaseViewer = Promise.withResolvers<void>();
+  heldViewer = { entered: viewerEntered.resolve, release: releaseViewer.promise };
+  const pending = overview();
+  let framesWhileHeld: number;
+  try {
+    await viewerEntered.promise;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    framesWhileHeld = frames.length;
+  } finally {
+    heldViewer = undefined;
+    releaseViewer.resolve();
+  }
+  expect((await pending).body).toMatchObject({
+    subject: id,
+    overviewTypeFrame: standalone.body,
+    actions: body.actions,
+  });
+  expect(framesWhileHeld).toBe(4);
 });
 
 test('cold native links retain eventual success and explicit recovery admits the current terminal read', async () => {

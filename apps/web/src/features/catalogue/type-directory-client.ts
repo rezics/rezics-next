@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { parseTypeDirectoryFrame, type TypeDirectoryFrame } from '@rezics/composition';
 import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
 
 type TypeDirectorySummary = {
@@ -32,6 +33,9 @@ type DefinitionTypesApi = {
   }): Promise<ApiResult<{ types: TypeDirectorySummary[]; next: string | null }>>;
   (input: { typeId: string }): {
     get(input: { query: { locale: string }; fetch?: RequestInit }): Promise<ApiResult<TypeDirectoryDescriptor>>;
+    frame: {
+      get(input: { query: { locale: string }; fetch: RequestInit }): Promise<ApiResult<TypeDirectoryFrame>>;
+    };
   };
 };
 
@@ -43,6 +47,25 @@ export function httpStatus(error: unknown): number | undefined {
 /** One adapter for the delivered directory while KernelClient's generated surface catches up. */
 export function definitionTypes(client: KernelClient): DefinitionTypesApi {
   return (client as unknown as { definitionTypes: DefinitionTypesApi }).definitionTypes;
+}
+
+/** Read the current directory frame with the same authority as the exact descriptor. */
+export async function readDirectoryFrame(
+  client: KernelClient,
+  typeId: string,
+  locale: string,
+  signal?: AbortSignal,
+): Promise<TypeDirectoryFrame | undefined> {
+  if (typeof typeId !== 'string' || !typeId.length || typeId.length > 4_194_304) return;
+  try {
+    const { data, error } = await definitionTypes(client)({ typeId }).frame.get({
+      query: { locale },
+      fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
+    });
+    return error ? undefined : parseTypeDirectoryFrame(data, typeId);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Fresh caller-aware metadata: no descriptor outlives an authority or catalogue change. */

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -17,6 +18,10 @@ import { createReleasedDiscoveryFixture, discoveryKey, discoveryStatement } from
 // Cold Source enrollment is measured separately from the first ordinary HTTP response.
 const generationWaitMs = 360_000;
 const bookCutoverWaitMs = 180_000;
+const readWithdrawalEvidence = readFileSync(
+  new URL('../../src/semantic/public-filter-discovery-book-withdrawal-evidence.sql', import.meta.url),
+  'utf8',
+);
 
 async function until<T>(label: string, budgetMs: number, check: () => Promise<T | undefined>): Promise<T> {
   const deadline = performance.now() + budgetMs;
@@ -47,8 +52,10 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   try {
     await fixture.setup.openFeatures(['search', 'search_advanced']);
     const native = fixture.search!;
-    const observations: DiscoveryServingObservation[] = [];
-    const origin = await native.startDefaultSearchServer((observation) => observations.push(observation));
+    const observations: { observation: DiscoveryServingObservation; observedAt: number }[] = [];
+    const origin = await native.startDefaultSearchServer((observation) =>
+      observations.push({ observation, observedAt: performance.now() }),
+    );
     const tag = await fixture.createSubject('skos:Concept', 'Sea stories');
     const other = await fixture.createSubject('skos:Concept', 'Mountain stories');
     const title = '海風航誌';
@@ -115,7 +122,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     } while (performance.now() - publicationStart < generationWaitMs);
     const publicationMs = performance.now() - publicationStart;
 
-    async function diagnosePublication(stage: 'first-request' | 'replacement') {
+    async function diagnosePublication(stage: 'first-request' | 'replacement' | 'withdrawal') {
       const { rows: generations } = await fixture.inspect<{ generation: string; state: string }>(
         `SELECT generation::text,state FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1
@@ -210,10 +217,16 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ...submitted, limit, ...(cursor ? { cursor } : {}) }),
       });
-      const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string } = await response.json();
+      const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string; bookDisclosureChecked?: true } =
+        await response.json();
       const ms = performance.now() - start;
-      const serving = observations.slice(before);
-      const detail = JSON.stringify({ http: response.status, elapsedMs: ms, code: body.code, serving });
+      const timing = observations.slice(before);
+      const serving = timing.map(({ observation }) => observation);
+      const stages = timing.map(({ observation, observedAt }) => ({
+        stage: observation.stage,
+        elapsedMs: observedAt - start,
+      }));
+      const detail = JSON.stringify({ http: response.status, elapsedMs: ms, code: body.code, serving, stages });
       console.info('Published Book filter request', detail);
       return { response, body, serving, ms, detail };
     }
@@ -223,6 +236,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         expect.objectContaining({ stage: 'allocation', result: 'book-view', generation }),
       ]);
       expect(serving).toContainEqual(expect.objectContaining({ stage: 'final', result: 'finished', generation }));
+      expect(body.bookDisclosureChecked).toBe(true);
       expect(Array.isArray(body.hits)).toBe(true);
       return { hits: body.hits!, next: body.next, ms };
     }
@@ -259,6 +273,22 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     if (!view) throw new Error('No physically verified Book publication for the first visitor request');
     const predecessor = view;
     const ordered = [edge.id, longer.id].sort();
+    const assertLiveRankCut = async (filter: DiscoveryFilterDocument) => {
+      const { rows } = await fixture.inspect<{ tracked: boolean }>(
+        `SELECT EXISTS (
+           SELECT FROM semantic.public_filter_read_definition d
+           JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.read_definition)=(d.partition_no,d.read_definition)
+           JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(b.partition_no,b.queried)
+           JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
+           WHERE d.partition_no=0 AND d.release_digest=$1 AND r.physical_target=$2
+             AND semantic.public_filter_native_json(d.capture::jsonb)->'filterDocument'=$3::jsonb
+             AND semantic.discovery_book_view_capture(d.capture) AND o.state='open'
+             AND o.book_rank_copy_cut IS NOT NULL
+         ) AS tracked`,
+        [fixture.release.digest, predecessor.index, JSON.stringify(filter)],
+      );
+      expect(rows).toEqual([{ tracked: true }]);
+    };
     const first = page(initial, predecessor.generation);
     exactHits(first.hits, ordered);
     expect(visible).toBe(ids.length);
@@ -267,6 +297,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const ordinarySplit = page(await send(1), predecessor.generation);
     expect(ordinarySplit.hits).toEqual(first.hits.slice(0, 1));
     expect(ordinarySplit.next).toEqual(expect.any(String));
+    await assertLiveRankCut(request.filter);
     const ordinaryLast = page(await send(1, ordinarySplit.next!), predecessor.generation);
     expect(ordinaryLast.hits).toEqual(first.hits.slice(1));
     expect(ordinaryLast.next).toBeNull();
@@ -276,14 +307,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const split = page(await send(1, undefined, 'editor'), predecessor.generation);
     expect(split.hits).toEqual(editorPage.hits.slice(0, 1));
     expect(split.next).toEqual(expect.any(String));
-    const { rows: groupedProof } = await fixture.inspect<{ eligible: boolean }>(
-      `SELECT semantic.discovery_book_view_capture(capture) AS eligible
-       FROM semantic.public_filter_read_definition
-       WHERE partition_no=0 AND release_digest=$1
-         AND semantic.public_filter_native_json(capture::jsonb)->'filterDocument'=$2::jsonb`,
-      [fixture.release.digest, JSON.stringify(authoredFilter)],
-    );
-    expect(groupedProof).toContainEqual({ eligible: true });
+    await assertLiveRankCut(authoredFilter);
     await until(
       'Subject setup never published its separate alias',
       30_000,
@@ -390,23 +414,42 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await until('Normally created Book never reached the selected physical view', 30_000, async () =>
       (await visibleOn(selected.index, [newBook.id])) === 1 ? true : undefined,
     );
+    const publicationRestarts: { label: string; restarts: number }[] = [];
     async function afterPublication(label: string, expected: string[], previous?: string[]) {
-      return until(label, 30_000, async () => {
+      console.info('Book publication convergence', label);
+      const start = performance.now();
+      let attempts = 0;
+      let restarts = 0;
+      const settled = await until(label, 30_000, async () => {
+        attempts++;
         const result = await send(10);
-        if (result.response.status === 503) {
-          expect(result.body.code, result.detail).toBe('index_not_ready');
+        if (result.response.status === 503 || result.response.status === 409) {
+          const changed = result.response.status === 409;
+          expect(result.body.code, result.detail).toBe(changed ? 'search_restart_required' : 'index_not_ready');
+          expect(result.body.hits).toBeUndefined();
+          expect(result.body.next).toBeUndefined();
+          // Continue observing the transition. The journey still grades repeated restarts.
+          if (changed) restarts++;
+          console.info('Book publication attempt', JSON.stringify({ label, attempts, status: result.response.status }));
           return undefined;
         }
         const current = page(result, selected.generation);
         const actual = current.hits.map(({ key }) => key.id);
         if (previous && actual.length === previous.length) {
           expect(actual).toEqual(previous);
+          console.info('Book publication attempt', JSON.stringify({ label, attempts, status: 'previous' }));
           return undefined;
         }
         exactHits(current.hits, expected);
         expect(current.next).toBeNull();
         return current;
       });
+      console.info(
+        'Book publication settled',
+        JSON.stringify({ label, attempts, restarts, elapsedMs: performance.now() - start }),
+      );
+      publicationRestarts.push({ label, restarts });
+      return settled;
     }
     const withNewBook = [...ordered, newBook.id].sort();
     await afterPublication('Fresh rank never included the normally created Book', withNewBook, ordered);
@@ -425,8 +468,32 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(expanded[0]).toBe(missingCount.id);
     await afterPublication('Fresh rank never included the newly eligible predecessor', expanded, withNewBook);
 
+    const readSelectedParent = async () => {
+      const { rows } = await fixture.inspect<{ registration: string; bootstrap: string }>(
+        `SELECT registration,bootstrap::text FROM search.discovery_book_view
+         WHERE partition_no=0 AND prefix=$1 AND release_digest=$2 AND generation=$3`,
+        [prefix, fixture.release.digest, selected.generation],
+      );
+      return rows[0];
+    };
+    const parentBeforeWithdrawal = await readSelectedParent();
+    expect(parentBeforeWithdrawal).toBeDefined();
+    const beforeWithdrawal = page(await send(1), selected.generation);
+    exactHits(beforeWithdrawal.hits, expanded.slice(0, 1));
+    expect(beforeWithdrawal.next).toEqual(expect.any(String));
+    const withdrawalEvidence = async () => {
+      const {
+        rows: [evidence],
+      } = await fixture.inspect<{
+        status: 'unclassified' | 'awaiting' | 'settled';
+        withdrawals: { id: string; home: number; position: string; command: string }[];
+      }>(readWithdrawalEvidence, [prefix, selected.generation, parentBeforeWithdrawal!.bootstrap]);
+      return evidence!;
+    };
+    const survivors = expanded.filter((id) => id !== edge.id);
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
-    await native.indexing('paused');
+    // A worker shutdown closes its dependency gates. Restart through normal worker boot.
+    await native.backgroundWork('paused');
     try {
       const hidden = await fixture.request(
         'editor',
@@ -438,23 +505,110 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(hidden.status, JSON.stringify(hidden.body)).toBe(200);
       await detail(edge.id, 404);
       expect(await visibleOn(selected.index, [edge.id])).toBe(1);
+      const evidence = await withdrawalEvidence();
+      expect(evidence.status).not.toBe('settled');
+      expect(evidence.withdrawals).toEqual([]);
       const current = await send(10);
       if (current.response.status === 200) {
-        exactHits(
-          page(current, selected.generation).hits,
-          expanded.filter((id) => id !== edge.id),
-        );
+        exactHits(page(current, selected.generation).hits, survivors);
       } else {
-        expect(current.response.status, current.detail).toBe(503);
-        expect(current.body.code).toBe('index_not_ready');
+        expect([
+          [503, 'index_not_ready'],
+          [409, 'search_restart_required'],
+        ]).toContainEqual([current.response.status, current.body.code]);
+        expect(current.body.hits).toBeUndefined();
+        expect(current.body.next).toBeUndefined();
       }
     } finally {
-      await native.indexing('running');
+      await native.backgroundWork('running');
     }
-    await afterPublication(
-      'Normal publication never restored the complete current page',
-      expanded.filter((id) => id !== edge.id),
-    );
+    try {
+      await afterPublication('Normal publication never restored the complete current page', survivors);
+      expect(await readSelectedParent()).toEqual(parentBeforeWithdrawal);
+      const evidence = await withdrawalEvidence();
+      expect(evidence.status).toBe('settled');
+      expect(evidence.withdrawals.map(({ id }) => id)).toEqual([edge.id]);
+      exactHits(page(await send(10, undefined, 'editor'), selected.generation).hits, survivors);
+      let next: string | null | undefined;
+      for (const id of survivors) {
+        const current = page(await send(1, next ?? undefined), selected.generation);
+        exactHits(current.hits, [id]);
+        next = current.next;
+        if (id !== survivors.at(-1)) expect(next).toEqual(expect.any(String));
+      }
+      expect(next).toBeNull();
+      const stale = await send(1, beforeWithdrawal.next!);
+      expect([
+        [409, 'search_restart_required'],
+        [503, 'index_not_ready'],
+      ]).toContainEqual([stale.response.status, stale.body.code]);
+      expect(stale.body.hits).toBeUndefined();
+      expect(stale.body.next).toBeUndefined();
+    } catch (error) {
+      try {
+        await diagnosePublication('withdrawal');
+        const pending = await fixture.inspect(
+          `SELECT kind,revision::text,due_at::text,lease_until::text,locator #>> '{retry,reason}' AS retry_reason
+           FROM search.public_preparation WHERE partition_no=0 AND prefix=$1
+           ORDER BY due_at LIMIT 8`,
+          [prefix],
+        );
+        const home = partitionOf(routeOf(edge.id)!);
+        const parent = await fixture.inspect(
+          `SELECT h.behind,h.relevant_position::text,h.acknowledged_position::text,
+             EXISTS (SELECT FROM semantic.public_filter_effective_homes(v.registration,v.bootstrap,NULL,1)) AS behind_home,
+             EXISTS (SELECT FROM search.public_filter_first_change_v1(r.id,r.coverage_generation)) AS changed_home,
+             EXISTS (SELECT FROM semantic.public_filter_privacy_pending k
+               WHERE k.live AND k.input_key=ANY(d.coverage_keys)) AS pending_privacy,
+             EXISTS (SELECT FROM semantic.public_filter_privacy_head WHERE population_fenced) AS population_fenced
+           FROM search.discovery_book_view v
+           JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,v.registration)
+           JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,v.definition)
+           LEFT JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,$2)
+           WHERE v.partition_no=0 AND v.prefix=$1 AND v.release_digest=$3`,
+          [prefix, home, fixture.release.digest],
+        );
+        const repair = await fixture.inspect(
+          `SELECT v.registration IS NOT NULL AS book_view_registration,v.bootstrap=b.bootstrap AS book_view_baseline,
+             b.state,h.behind,h.acknowledged_execution IS NOT NULL AS acknowledged_execution,
+             s.steps,s.completed,s.verified,s.ack_after
+           FROM search.public_filter_registration r
+           JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
+           JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,h.baseline_bootstrap)
+           JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
+           LEFT JOIN search.discovery_book_view v ON (v.partition_no,v.prefix,v.registration)=(0,$2,r.id)
+           LEFT JOIN LATERAL (
+             SELECT count(*)::int AS steps,bool_or(complete) AS completed,
+                bool_or(verified_root IS NOT NULL AND verified_next IS NULL) AS verified,max(ack_after) AS ack_after
+             FROM semantic.public_filter_repair_step WHERE (partition_no,bootstrap)=(0,b.bootstrap)
+           ) s ON true
+           WHERE r.partition_no=0 AND r.physical_target=$1 AND r.state='active'
+             AND semantic.discovery_book_view_capture(d.capture)
+           ORDER BY book_view_registration DESC,r.id LIMIT 8`,
+          [selected.index, prefix],
+        );
+        const withdrawal = await withdrawalEvidence();
+        console.info(
+          'Book withdrawal recovery observation',
+          JSON.stringify({
+            hiddenOnPhysicalTarget: await visibleOn(selected.index, [edge.id]),
+            localWithdrawal: {
+              status: withdrawal.status,
+              positions: withdrawal.withdrawals.map(({ home, position, command }) => ({ home, position, command })),
+            },
+            pending: pending.rows,
+            parent: parent.rows,
+            repair: repair.rows,
+          }),
+        );
+      } catch (diagnosticError) {
+        console.info(
+          'Book withdrawal recovery observation failed',
+          diagnosticError instanceof Error ? diagnosticError.name : 'unknown',
+        );
+      }
+      throw error;
+    }
     console.info(
       'Book journey checks passed before response-time grading',
       JSON.stringify({
@@ -465,6 +619,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       }),
     );
     expect(first.ms, 'First correct visitor page after the Book view was ready').toBeLessThan(1000);
+    for (const { label, restarts } of publicationRestarts) expect(restarts, label).toBeLessThanOrEqual(1);
   } finally {
     await fixture.close();
   }

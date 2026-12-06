@@ -52,6 +52,8 @@ import type {
   PublicFilterSourceFactory,
 } from './public-filter-source-contract.ts';
 import type { PublicFilterAccessBindingPort } from './source-binding-port.ts';
+import type { SubjectSnapshot } from '../search/source.ts';
+import { readBookFilterTermsOnIdentitySnapshot } from './search-candidate-page.ts';
 import readIdentityFloors from './public-filter-identity-floors.sql';
 import readInstalledIdentityFloors from './public-filter-installed-identity-floors.sql';
 import readIdentityPointsQuery from './public-filter-identity-points.sql';
@@ -672,7 +674,7 @@ async function readPublicIdentities(
     // Each original has at most one successor at each of the eight redirect depths.
     const window = identityWindow(ids, 8 * ids.length);
     const ready = await withCompiledPermissionChecks(() =>
-      readIdentityWindows(config, accessPort, [window], meaning, deadline, time),
+      readIdentityWindows(config, accessPort, [window], meaning, deadline, { time }),
     );
     cost.accessPoints += window.cost.accessPoints;
     cost.dependencyPoints += window.cost.dependencyPoints;
@@ -784,7 +786,18 @@ function identityWindow(ids: readonly string[], inputLimit: number) {
   return { pending: new Set(ids), observed, cost: { ...emptyCost() }, inputLimit, spent: 0 };
 }
 type IdentityWindow = ReturnType<typeof identityWindow>;
-type IdentityPoint = SubjectRow & { epoch: number; privacy_position: string };
+type IdentityPoint = SubjectRow & {
+  epoch: number;
+  privacy_position: string;
+  source_position: string;
+  erased: boolean;
+  book_definition_digest: string | null;
+  book_definition_head: number | null;
+};
+type BookIdentityReader = (
+  client: PoolClient,
+  points: readonly { row: IdentityPoint; allowed: boolean }[],
+) => Promise<void>;
 type IdentityFloor = { id: string; visible: boolean; revision: string };
 
 async function startIdentityWindow(
@@ -825,8 +838,14 @@ async function readIdentityPoints(
   keys: { id: string; route: number }[],
   time: AuthoritativeTime,
   deadline: number,
-  initialFloors?: readonly IdentityFloor[],
-  retain?: (client: PoolClient, points: Map<string, { row: IdentityPoint; allowed: boolean }>) => Promise<boolean>,
+  initialFloors: readonly IdentityFloor[] | undefined,
+  {
+    retain,
+    readBook,
+  }: {
+    retain?: (client: PoolClient, points: Map<string, { row: IdentityPoint; allowed: boolean }>) => Promise<boolean>;
+    readBook?: BookIdentityReader;
+  } = {},
 ) {
   const context = { pool: config.pool, deadline };
   const actor = { kind: 'anonymous' } as const;
@@ -850,7 +869,10 @@ async function readIdentityPoints(
     time,
   });
   const decide = async (client: PoolClient) => {
-    const points = (await nativeSourceQuery(client, readIdentityPointsQuery, input)) as IdentityPoint[];
+    const points = (await nativeSourceQuery(client, readIdentityPointsQuery, {
+      ...input,
+      book_terms: readBook !== undefined,
+    })) as IdentityPoint[];
     const result = new Map<string, { row: IdentityPoint; allowed: boolean }>();
     const eligible = new Map<string, IdentityPoint>();
     for (const row of points) {
@@ -876,6 +898,7 @@ async function readIdentityPoints(
         if (typeof allowed === 'boolean') result.set(id, { row, allowed });
       }
     }
+    if (readBook && result.size === keys.length) await readBook(client, [...result.values()]);
     return result;
   };
   if (!retain) return inSnapshot(config.pool, deadline, decide, true);
@@ -904,9 +927,17 @@ async function readIdentityWindows(
   windows: IdentityWindow[],
   meaning: PublicFilterProjectionMeaning,
   deadline: number,
-  time?: AuthoritativeTime,
-  firstFloors?: readonly IdentityFloor[],
-  retain?: (client: PoolClient, observation: IdentityRead) => Promise<boolean>,
+  {
+    time,
+    firstFloors,
+    retain,
+    readBook,
+  }: {
+    time?: AuthoritativeTime;
+    firstFloors?: readonly IdentityFloor[];
+    retain?: (client: PoolClient, observation: IdentityRead) => Promise<boolean>;
+    readBook?: BookIdentityReader;
+  } = {},
 ) {
   if (!time && !hasVerifiedReleaseDigest(meaning.release, meaning.digest)) {
     const initial = await startIdentityWindow(config, meaning, deadline);
@@ -977,14 +1008,27 @@ async function readIdentityWindows(
       };
       const lastBatch = offset + keys.length === ids.length;
       if (retain && windows.length === 1 && lastBatch) {
-        await readIdentityPoints(config, keys, time, deadline, initialFloors, async (client, result) => {
-          observe(result);
-          const { observed, pending } = windows[0]!;
-          if (!observed.complete || [...pending].some((id) => !observed.states.has(id))) return true;
-          return retain(client, observed);
+        await readIdentityPoints(config, keys, time, deadline, initialFloors, {
+          async retain(client, result) {
+            observe(result);
+            const { observed, pending } = windows[0]!;
+            if (!observed.complete || [...pending].some((id) => !observed.states.has(id))) return true;
+            return retain(client, observed);
+          },
         });
       } else {
-        observe(await readIdentityPoints(config, keys, time, deadline, initialFloors));
+        // Only the complete direct root of one window can supply its initial terms.
+        const direct = depth === 0 && windows.length === 1 && offset === 0 && lastBatch ? readBook : undefined;
+        observe(
+          await readIdentityPoints(
+            config,
+            keys,
+            time,
+            deadline,
+            initialFloors,
+            direct ? { readBook: direct } : undefined,
+          ),
+        );
       }
     }
   }
@@ -1038,6 +1082,49 @@ export async function readPublicFilterSubjectIdentityWindows(
   });
   if (identitySourceSupportRoot() || identitySourceSupportJob())
     return members.map(({ window }) => unready('identity_pending', window.cost));
+  let bookTerms: ReadonlyMap<number, SubjectSnapshot> | null | undefined;
+  const bookRequest = requests.length === 1 && requests[0]!.bookTerms ? requests[0] : undefined;
+  const readBook: BookIdentityReader | undefined = bookRequest
+    ? async (client, points) => {
+        const first = points[0]?.row;
+        if (
+          !first ||
+          points.some(
+            ({ row }) =>
+              row.type !== 'schema:Book' ||
+              row.redirect !== null ||
+              !row.selection_ready ||
+              !row.current_revision ||
+              row.currentRelease !== meaning.digest ||
+              !Number.isSafeInteger(Number(row.securityRevision)),
+          )
+        )
+          return;
+        bookTerms = await readBookFilterTermsOnIdentitySnapshot(
+          client,
+          points.map(({ row, allowed }) => ({
+            ...row,
+            allowed,
+            visibility: row.erased ? 'hidden' : row.visibility,
+            sourcePosition: row.source_position,
+          })),
+          {
+            meaning: meaning.digest,
+            active:
+              first.book_definition_digest === null || first.book_definition_head === null
+                ? null
+                : { digest: first.book_definition_digest, head: first.book_definition_head },
+          },
+          config.routeKey,
+          {
+            pool: config.pool,
+            deadline,
+            access: config.access,
+            ...(bookRequest.bookKeyword && { keyword: bookRequest.bookKeyword }),
+          },
+        );
+      }
+    : undefined;
   try {
     if (config.access.prepareReadDecisions) {
       const ready = await readIdentityWindows(
@@ -1046,6 +1133,7 @@ export async function readPublicFilterSubjectIdentityWindows(
         members.map(({ window }) => window),
         meaning,
         deadline,
+        readBook ? { readBook } : undefined,
       );
       if (!ready) return members.map(({ window }) => unready('metadata_missing', window.cost));
     } else {
@@ -1083,7 +1171,7 @@ export async function readPublicFilterSubjectIdentityWindows(
           terminal: resolveIdentity(subject, observed.states).terminal,
         });
       }
-      return { status: 'observed', rows, cost };
+      return { status: 'observed', rows, ...(bookTerms === undefined ? {} : { bookTerms }), cost };
     });
   } catch (error) {
     if (accessPort.isUnavailable(error))
@@ -2071,16 +2159,11 @@ export async function readPublicFilterProjectionPage(
         const window = identityWindow([...targetIds], targetIds.size * 8);
         delete write.result;
         try {
-          await readIdentityWindows(
-            config,
-            accessPort,
-            [window],
-            meaning,
-            deadline,
-            snapshot.time,
-            snapshot.floors,
-            tupleList.length === 0 ? retain : undefined,
-          );
+          await readIdentityWindows(config, accessPort, [window], meaning, deadline, {
+            time: snapshot.time,
+            ...(snapshot.floors === undefined ? {} : { firstFloors: snapshot.floors }),
+            ...(tupleList.length === 0 ? { retain } : {}),
+          });
           identities = window.observed;
           break;
         } catch (error) {

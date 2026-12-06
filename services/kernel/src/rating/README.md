@@ -203,11 +203,12 @@ figure's pending mark: `ready` at the grain threshold, otherwise `updating` when
 when not. A ready figure remains ready during an apply and retains its last published numbers. No published row
 means count zero; a pending, unpublished row reports `updating`.
 `readPublicFigureViews(client, subjectIds)` reads the standard question and Global population for up to 256
-subjects across partitions in the caller's `REPEATABLE READ READ ONLY` snapshot, without transaction control.
-Non-empty calls use exactly two statements: the question by key and published fields plus pending marks by full
-subject keys. Empty calls use none. Every requested subject receives a view, including unpublished or absent rows;
-the reader shares `publicFigureState` and the mean/score rules with the subject figure route. Realm populations,
-votes and shard totals never enter this read.
+subjects across partitions in one statement. The question scale, published fields and pending marks share that
+statement's snapshot. A caller composing figures with other statements can supply its existing snapshot.
+`observePublicFigureViews(pool, subjectIds, deadline)` owns one bounded standalone observation using the same
+statement, including for a subject's public figure. Empty standalone calls use no connection. Every requested
+subject receives a view when the question exists, including unpublished or absent rows. Realm populations,
+votes and shard totals stay outside this read.
 
 The search adapter `createPublicRatingSource` reads standard-question Global figures in batches of at most 256 anchored subjects.
 

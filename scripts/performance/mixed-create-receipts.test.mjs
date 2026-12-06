@@ -108,6 +108,13 @@ test('refuses missing, duplicate, cross-window, wrong-run or incorrectly scored 
   assert.throws(() => read(first, { ...last, scoredAtMs: 1999 }), /counters/);
 });
 
+test('the ordinary Book journey proves the same Create slots as the capacity mix', () => {
+  const book = { ...report, profile: 'book-journey' };
+  const acks = readMixedAcks([line(first), line(last)].join('\n'), book);
+  assert.equal(proveFreshBirths(acks, native, heads, endHeads, book).durableAckCount, 1);
+  assert.throws(() => readMixedAcks([line(first), line(last)].join('\n'), { ...book, profile: 'extended' }), /capture/);
+});
+
 test('rejects a genuine old 201, a second Create event, and a receipt outside its request', () => {
   const grade = (row, upper = endHeads) => proveFreshBirths(read(), [row, native[1]], heads, upper, report);
   assert.throws(() => grade({ ...native[0], position: '10' }), /outside the native cuts/);

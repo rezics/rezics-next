@@ -2,6 +2,7 @@ import { expect, mock, spyOn, test } from 'bun:test';
 import * as accountDiscovery from '../../src/search/account-discovery.ts';
 import * as generations from '../../src/search/generations.ts';
 import * as indexer from '../../src/search/indexer.ts';
+import * as reviewDiscovery from '../../src/search/review-discovery-receiving.ts';
 import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
 
 const INTERVAL = 60_000;
@@ -14,13 +15,13 @@ const generation = {
   kinds: [] as string[],
 };
 const secondGeneration = { ...generation, generation: 2, uuid: 'g2', incarnation: '2' };
+type RelayOptions = NonNullable<Parameters<typeof import('../../src/events/relays.ts').startRelays>[2]>;
 type RelayControl = {
   paused: boolean;
   stopped: boolean;
   hold: boolean;
   concurrency: number | undefined;
-  maxTransportHomes: number | undefined;
-  maxParkedVisibilityHomes: number | undefined;
+  options: RelayOptions;
   consumers: string[];
   reached: PromiseWithResolvers<void>;
   release: PromiseWithResolvers<void>;
@@ -40,7 +41,7 @@ mock.module('../../src/search/account-discovery.ts', () => ({
       maintenanceReached.resolve();
       await maintenanceRelease.promise;
     }
-    return {};
+    return { ownerAdapters: { review: { readiness: 'ready' } } };
   },
   createDiscoveryProjection: ({ target }: { target: { generation: number } }) => {
     if (failProjectionGeneration === target.generation) throw new Error('Controlled projection failure');
@@ -63,21 +64,20 @@ mock.module('../../src/search/indexer.ts', () => ({
   }),
   createSubjectIndexer: () => ({ consumer: 'search_intent_subjects_g1', run: async () => ({ status: 'busy' }) }),
 }));
+mock.module('../../src/search/review-discovery-receiving.ts', () => ({
+  ...reviewDiscovery,
+  createReviewDiscoveryReceiving: ({ source }: { source: { next(): Promise<void> } }) => source,
+}));
 mock.module('../../src/events/relays.ts', () => ({
   relayConcurrencyForPool: (pool: { options?: { max?: number } }) =>
     Math.min(4, Math.max(1, (pool.options?.max ?? 10) - 1)),
-  startRelays(
-    _pool: unknown,
-    relays: { consumer: string }[],
-    options: Parameters<typeof import('../../src/events/relays.ts').startRelays>[2] = {},
-  ) {
+  startRelays(_pool: unknown, relays: { consumer: string }[], options: RelayOptions = {}) {
     const relay: RelayControl = {
       paused: options.paused ?? false,
       stopped: false,
       hold: false,
       concurrency: options.concurrency,
-      maxTransportHomes: options.maxTransportHomes,
-      maxParkedVisibilityHomes: options.maxParkedVisibilityHomes,
+      options,
       consumers: relays.map(({ consumer }) => consumer),
       reached: Promise.withResolvers(),
       release: Promise.withResolvers(),
@@ -121,9 +121,19 @@ const search = {
   },
 } as RunnerOptions['search'];
 
-function runner(poolMax: number, concurrency?: number, publicPreparation?: RunnerOptions['publicPreparation']) {
+function runner(
+  poolMax: number,
+  concurrency?: number,
+  publicPreparation?: RunnerOptions['publicPreparation'],
+  nextReview?: () => Promise<void>,
+) {
   return startDiscoveryIndexing({
-    pool: { options: { max: poolMax } } as never,
+    pool: {
+      options: { max: poolMax },
+      ...(nextReview && {
+        connect: async () => ({ query: async () => ({ rows: [{}], rowCount: 1 }), release() {} }),
+      }),
+    } as never,
     search,
     source: {} as never,
     listing: {} as never,
@@ -132,6 +142,9 @@ function runner(poolMax: number, concurrency?: number, publicPreparation?: Runne
     intervalMs: INTERVAL,
     ...(concurrency === undefined ? {} : { concurrency }),
     ...(publicPreparation === undefined ? {} : { publicPreparation }),
+    ...(nextReview && {
+      reviewSource: { next: nextReview } as unknown as NonNullable<RunnerOptions['reviewSource']>,
+    }),
   });
 }
 
@@ -261,6 +274,35 @@ test('Home and Book preparations reconcile the current physical generation once 
   }
 });
 
+test('the Discovery runner installs a separate Book visibility budget and its relay observers', async () => {
+  created.length = 0;
+  availableGenerations = [generation];
+  const relayObservers = { observeSchedule: mock(), observeProjection: mock() };
+  const active = startDiscoveryIndexing({
+    pool: { options: { max: 5 } } as never,
+    search,
+    source: {} as never,
+    listing: {} as never,
+    prefix: 'intent-',
+    routeKey: new Uint8Array(32),
+    intervalMs: INTERVAL,
+    relayObservers,
+  });
+  try {
+    await active.refresh();
+    expect(created).toHaveLength(1);
+    expect(created[0]!.options).toMatchObject({
+      concurrency: 4,
+      maxTransportHomes: 4,
+      maxParkedVisibilityHomes: 4,
+    });
+    expect(created[0]!.options.observeSchedule).toBe(relayObservers.observeSchedule);
+    expect(created[0]!.options.observeProjection).toBe(relayObservers.observeProjection);
+  } finally {
+    await active.stop();
+  }
+});
+
 test('Discovery keeps relaying and preparing Book on its exact retiring allocation', async () => {
   created.length = 0;
   availableGenerations = [generation, { ...secondGeneration, state: 'ready' }];
@@ -340,6 +382,51 @@ test('untried Book filters run first after a Home preparation used the turn dead
   }
 });
 
+test('repeated Review failures leave Home and Book preparation eligible on the same physical copy', async () => {
+  availableGenerations = [generation];
+  const review = mock(async () => {
+    throw new Error('Review receiver unavailable');
+  });
+  const prepareDefaultHome = mock(async () => true);
+  const active = runner(5, undefined, { prepareDefaultHome } as RunnerOptions['publicPreparation'], review);
+  try {
+    await expect(active.refresh()).rejects.toThrow('Review receiver unavailable');
+    await expect(active.refresh()).rejects.toThrow('Review receiver unavailable');
+    expect(review).toHaveBeenCalledTimes(2);
+    expect(prepareDefaultHome.mock.calls).toEqual([
+      [generation, expect.any(Number), 'home'],
+      [generation, expect.any(Number), 'book-filters'],
+    ]);
+  } finally {
+    await active.stop();
+  }
+});
+
+test('Review may consume a whole turn without again preceding untried Book preparation', async () => {
+  availableGenerations = [generation];
+  const realNow = Date.now;
+  let offset = 0;
+  const clock = spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+  const review = mock(async () => {
+    offset += 30_001;
+  });
+  const prepareDefaultHome = mock(async () => true);
+  const active = runner(5, undefined, { prepareDefaultHome } as RunnerOptions['publicPreparation'], review);
+  try {
+    await expect(active.refresh()).rejects.toThrow('Search maintenance deadline expired');
+    expect(prepareDefaultHome).not.toHaveBeenCalled();
+    await expect(active.refresh()).rejects.toThrow('Search maintenance deadline expired');
+    expect(prepareDefaultHome.mock.calls).toEqual([
+      [generation, expect.any(Number), 'home'],
+      [generation, expect.any(Number), 'book-filters'],
+    ]);
+    expect(review).toHaveBeenCalledTimes(2);
+  } finally {
+    clock.mockRestore();
+    await active.stop();
+  }
+});
+
 test('discovery relay ownership follows the supplied Pool across failure and generation retirement', async () => {
   created.length = 0;
   availableGenerations = [generation];
@@ -377,8 +464,7 @@ test('discovery relay ownership follows the supplied Pool across failure and gen
     await configuredPool.refresh();
     expect(created[0]).toMatchObject({
       concurrency: 2,
-      maxTransportHomes: 2,
-      maxParkedVisibilityHomes: 2,
+      options: { maxTransportHomes: 2, maxParkedVisibilityHomes: 2 },
     });
   } finally {
     await configuredPool.stop();

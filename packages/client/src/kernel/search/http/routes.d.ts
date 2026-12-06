@@ -224,6 +224,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                         descriptions?: boolean;
                         languages?: string[];
                         properties?: string[];
+                        emptyRecovery?: false;
                         emptyRecoveryActions?: ({
                             kind: "edit-query";
                         } | {
@@ -1269,6 +1270,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                     property: string;
                                 })[];
                             };
+                            bookDisclosureChecked?: true;
                         } | {
                             kinds: {
                                 omitted?: {

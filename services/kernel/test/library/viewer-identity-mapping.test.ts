@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { prepareViewerFactsForRecheck, readViewerFacts, viewerFactsCurrent } from '../../src/library/viewer-facts.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -46,8 +47,37 @@ test('co-located viewer facts recheck native identity after reading the original
       return prepared;
     };
     const prepared = await observe();
-    expect(await viewerFactsCurrent(deps, actor, prepared, deadline())).toBe(true);
+    const snapshots: string[][] = [];
+    const current = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _, dispatch) {
+          if (sql.startsWith('BEGIN ISOLATION LEVEL REPEATABLE READ')) snapshots.push([]);
+          snapshots.at(-1)?.push(sql);
+          return dispatch();
+        },
+      },
+      () => viewerFactsCurrent(deps, actor, prepared, deadline()),
+    );
+    expect(current).toBe(true);
+    const accountSnapshot = snapshots.find((sql) => sql.some((part) => part.includes('FROM access.account')));
+    expect(accountSnapshot?.some((part) => part.includes('FROM library.entry'))).toBe(true);
+    expect(snapshots.filter((sql) => sql.some((part) => part.includes('FROM library.entry')))).toHaveLength(1);
     expect(await viewerFactsCurrent({ pool, access: fixture.access }, actor, prepared, deadline())).toBe(false);
+
+    const beforeEntryChange = await observe();
+    const updateEntry = (state: string, revision: number) =>
+      fixture.database.admin.query(
+        'UPDATE library.entry SET state=$3,revision=$4 WHERE account_id=$1 AND subject_id=$2',
+        [actor.accountId, original, state, revision],
+      );
+    await updateEntry('paused', 2);
+    try {
+      expect(await viewerFactsCurrent(deps, actor, beforeEntryChange, deadline())).toBe(false);
+    } finally {
+      await updateEntry('planned', 3);
+    }
+
     const beforeMerge = await observe();
     await fixture.merge(original, survivor);
     expect(await viewerFactsCurrent(deps, actor, beforeMerge, deadline())).toBe(false);

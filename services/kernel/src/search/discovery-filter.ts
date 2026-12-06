@@ -233,6 +233,7 @@ export function compileDiscoveryConsumerCapture(
   meaning: PublicFilterProjectionMeaning,
   registry: (DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>) | undefined,
 ): Readonly<{
+  capture: DiscoveryConsumerCaptureInput;
   query: Query;
   dependencyKeys: readonly PublicFilterDependencyKey[];
   matchEvidence?: MatchEvidenceQuery;
@@ -303,6 +304,7 @@ export function compileDiscoveryConsumerCapture(
   // Catalogue text keeps its names evidence; credited text is evidenced by the nested credit inner hits.
   const matchEvidence = text && !credited ? compileMatchEvidence(text) : undefined;
   return {
+    capture: plan,
     query: discoveryNativeQuery({
       filter: plan.filter ?? none,
       ...(text ? { query: credited ? text.query : matchEvidence!.query } : {}),

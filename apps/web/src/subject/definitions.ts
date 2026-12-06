@@ -1,11 +1,13 @@
 import type { LibraryProfile, LibraryProfileReference, TypeDefinition } from '@rezics/definitions';
+import type { TypeDirectoryFrame } from '@rezics/composition';
 import type { FilterRelease } from '@rezics/filter';
 import { parseCoverRatio, type CoverRatio } from '@rezics/ui/cover';
-import { configuredKernelOrigin, requestLocale } from '../kernel/client.ts';
+import { configuredKernelOrigin, kernelClient, requestLocale } from '../kernel/client.ts';
 import { relationDefinitions, type RelationDefinition } from './relations.ts';
 import type { KernelClient } from '@rezics/client';
 import { fetchGuideRelease, type GuideRelease } from '../features/catalogue/definition-guide';
-import { readTypeDescriptor, readTypeDescriptors } from '../features/catalogue/type-directory';
+import { readTypeDescriptors } from '../features/catalogue/type-directory';
+import { readDirectoryFrame } from '../features/catalogue/type-directory-client.ts';
 import { createDisplayDefinitionCache } from './display-definition-cache/index.ts';
 
 export type Release = FilterRelease & {
@@ -134,19 +136,26 @@ export async function typeNames(types: Iterable<string>, locale: string): Promis
   );
 }
 
-/** Effective cover inheritance is compiled into the exact descriptor; schema metadata is explicit only. */
+/** Effective cover inheritance is compiled into the directory; schema metadata is explicit only. */
 export async function typeFrame(
   type: string,
   locale: string,
+  signal?: AbortSignal,
 ): Promise<{ label?: string; ratio?: CoverRatio; schemaOrgType?: string }> {
-  const result = await readTypeDescriptor(type, locale);
-  if (!result.ok) return {};
-  const { label, language, definition } = result.descriptor;
-  const ratio = typeof definition.coverRatio === 'string' ? parseCoverRatio(definition.coverRatio) : undefined;
+  return displayTypeFrame(await readDirectoryFrame(kernelClient(locale), type, locale, signal), locale);
+}
+
+export function displayTypeFrame(
+  frame: TypeDirectoryFrame | null | undefined,
+  locale: string,
+): { label?: string; ratio?: CoverRatio; schemaOrgType?: string } {
+  if (!frame) return {};
+  const { label, language, coverRatio } = frame;
+  const ratio = typeof coverRatio === 'string' ? parseCoverRatio(coverRatio) : undefined;
   const schemaOrgType =
-    typeof definition.schemaOrgType === 'string' &&
-    /^https:\/\/schema\.org\/[A-Za-z0-9_-]+$(?![\s\S])/u.test(definition.schemaOrgType)
-      ? definition.schemaOrgType
+    typeof frame.schemaOrgType === 'string' &&
+    /^https:\/\/schema\.org\/[A-Za-z0-9_-]+$(?![\s\S])/u.test(frame.schemaOrgType)
+      ? frame.schemaOrgType
       : undefined;
   return {
     ...(label ? { label: displayTypeLabel(label, language ?? locale) } : {}),

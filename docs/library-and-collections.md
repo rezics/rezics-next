@@ -376,8 +376,9 @@ nonempty standard call pays the following complete composition in addition to it
 - Caller snapshot: one checkout with BEGIN/COMMIT (ROLLBACK on failure), account-home binding and Library account
   point, one Entry statement with at most 2U exact/fallback seeks, then native read's account binding/point and one
   counted-target statement with at most T index seeks and T rows. No foreign-home preparation occurs here.
-- After release: one Library account snapshot; Library also reruns the bounded selected Entry lookup and compares
-  original-exact/terminal-fallback identity, incarnation, state and revision. Native finish repeats its question read, two mapping calls around
+- After release, Library rechecks the account and reruns the bounded selected Entry lookup on one fresh home snapshot.
+  It compares original-exact/terminal-fallback identity, incarnation, state, revision and profile pin.
+  Native finish repeats its question read, two mapping calls around
   Subject disclosure, and a separate account-home snapshot with account point and the same T counted-target seeks.
   Library finally repeats its bounded mapping and visible-question observations. Thus there are five account
   point reads, four question observations, six direct mapping calls plus disclosure's mapping calls, two disclosure

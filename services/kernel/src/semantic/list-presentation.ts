@@ -1,3 +1,9 @@
+import {
+  confirmPublishedFactProofs,
+  publicationFingerprint,
+  publishedFactHomeMatches,
+  type PublishedFactProof,
+} from './book-list-fact-proof.ts';
 import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Release } from '@rezics/definitions';
@@ -9,12 +15,14 @@ import { readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '.
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartitions } from '../partition/partition.ts';
-import { accessCheck, prepareReadDecisions, type AccessClient } from '../request/access.ts';
+import { accessCheck, type AccessClient, type ReadDecisions } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type {
   CopyWorkIndexedStatement,
   CopyWorkListFact,
+  CopyWorkListNativeClose,
+  CopyWorkListOpening,
   CopyWorkListPresentationDependencies,
   CopyWorkListPresentationOptions,
   CopyWorkListPresentationResult,
@@ -29,10 +37,11 @@ import {
   type WorkTarget,
 } from './list-presentation-work-context.ts';
 import { activeRelease, verifiedBaseRelease } from './definition-release-read.ts';
-import { subjectReadEligibility, subjectRevisionEligibility } from './eligibility.ts';
+import { prepareSubjectReadDecisions, subjectReadEligibility, subjectRevisionEligibility } from './eligibility.ts';
 import { fenceKey, sourceTuple } from './fences.ts';
 import {
   observeIdentityMappingsForRecheck,
+  observeListIdentityMappingGroupsInSnapshot,
   observeListIdentityMappingsInSnapshot,
   readIdentityMappings,
 } from './identity-adapters/identity-epoch-read.ts';
@@ -49,8 +58,11 @@ import { indexedStatement } from './search-source.ts';
 import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readLabels } from './subject.ts';
+import { currentReadSnapshot } from './read.ts';
+import { currentBookSummaryListOpening } from './book-summary-list-opening.ts';
 import readFloors from './public-filter-identity-floors.sql';
 import { readOpeningListInput, readGuardedListInput, type ListInputHeader as Header } from './list-input-page.ts';
+import openingFloorsSQL from './list-presentation-opening-floors.sql';
 import subjectsSQL from './list-presentation-subjects.sql';
 import relationsSQL from './list-presentation-relations.sql';
 import relationCheckpointHoldersSQL from './list-relation-checkpoint-holders.sql';
@@ -81,14 +93,20 @@ type ListRelationCheckpointHolder =
   | (ListRelationCheckpoint & { section: 0 })
   | { section: 1; route: number; id: string; has_present: boolean };
 type Selected = { id: string; property: string; fact: FactRow; origin: Origin };
+type SlotInput = { property: string; locators: ListRelationLocator[]; slots: (string | undefined)[] };
 type SubjectObservation = {
   header: Header;
+  slotInputs: SlotInput[];
   selected: Selected[];
   basis: unknown[];
   withheld: string[];
   labels?: Record<string, string>;
 };
 type Account = { id: string; state: string; fenced: boolean; epoch: string };
+type PublishedFacts = {
+  proofs: ReadonlyMap<string, PublishedFactProof>;
+  onConfirmed(ids: ReadonlySet<string>): void;
+};
 
 function unready(): never {
   throw new ProblemError('semantic_not_ready');
@@ -140,45 +158,92 @@ async function snapshot<T>(
   homes: number[],
   work: (client: AccessClient, partitions: ReadonlyMap<number, ListHome>) => Promise<T>,
   readHomes: HomeReader = readPartitions,
+  existing?: AccessClient,
 ) {
-  return withBoundedReadOnlyTransaction(
-    deps.pool,
-    deps.deadline,
-    async (client) => {
-      const partitions = new Map((await readHomes(client, homes)).map((row) => [row.partitionNo, row]));
-      if (homes.some((home) => partitions.get(home)?.writeState !== 'active')) unready();
-      const value = await work(client, partitions);
-      requireAccessDeadline(deps.deadline);
-      return value;
-    },
-    readOptions,
-  );
+  const observe = async (client: AccessClient) => {
+    const partitions = new Map((await readHomes(client, homes)).map((row) => [row.partitionNo, row]));
+    if (homes.some((home) => partitions.get(home)?.writeState !== 'active')) unready();
+    const value = await work(client, partitions);
+    requireAccessDeadline(deps.deadline);
+    return value;
+  };
+  return existing ? observe(existing) : withBoundedReadOnlyTransaction(deps.pool, deps.deadline, observe, readOptions);
+}
+
+async function readListReleasePointer(client: AccessClient) {
+  const {
+    rows: [pointer],
+  } = await client.query<{ digest: string | null; head: number | null }>({
+    name: 'semantic_list_active_home_release_v1',
+    text: `SELECT a.digest, a.head FROM core.partition p
+       LEFT JOIN LATERAL (SELECT digest, head FROM semantic.definition_activation
+         WHERE route=0 ORDER BY head DESC LIMIT 1) a ON true
+       WHERE p.partition_no=0 AND p.write_state='active'`,
+  });
+  if (!pointer) unready();
+  return pointer;
 }
 
 async function observeListRelease(deps: Dependencies) {
   if (deps.coLocatedHomes) {
-    const pointer = await withBoundedReadConnection(
-      deps.pool,
-      deps.deadline,
-      async (client) =>
-        (
-          await client.query<{ digest: string | null; head: number | null }>({
-            name: 'semantic_list_active_home_release_v1',
-            text: `SELECT a.digest, a.head FROM core.partition p
-               LEFT JOIN LATERAL (SELECT digest, head FROM semantic.definition_activation
-                 WHERE route=0 ORDER BY head DESC LIMIT 1) a ON true
-               WHERE p.partition_no=0 AND p.write_state='active'`,
-          })
-        ).rows[0],
-      readOptions,
-    );
-    if (!pointer) unready();
+    const pointer = await withBoundedReadConnection(deps.pool, deps.deadline, readListReleasePointer, readOptions);
     if (pointer.digest === null || pointer.head === null) return null;
     const release = verifiedBaseRelease(pointer.digest);
     if (release) return { digest: pointer.digest, head: pointer.head, release };
   }
   // A cold release must prove its body and the active pointer together.
   return snapshot(deps, [0], (client) => activeRelease(client));
+}
+
+async function observeListOpening(deps: Dependencies, ids: string[]) {
+  const rows = await withBoundedReadConnection(
+    deps.pool,
+    deps.deadline,
+    (client) =>
+      nativeSourceQuery(
+        client,
+        openingFloorsSQL,
+        { routes: ids.map((id) => routeOf(id)!), ids },
+        {
+          name: 'semantic_list_opening_release_floors_v1',
+        },
+      ),
+    readOptions,
+  );
+  const pointer = rows[0];
+  if (!pointer || pointer.digest === null || pointer.head === null) unready();
+  const release = verifiedBaseRelease(pointer.digest);
+  // On a cold body the authoritative pointer may change while the body is read.
+  if (!release) return { active: await snapshot(deps, [0], (client) => activeRelease(client)) };
+  const floors = new Map<string, string>();
+  for (const { id, revision } of rows) {
+    if (id !== null && revision !== null) floors.set(id, revision);
+  }
+  return { active: { digest: pointer.digest, head: pointer.head, release }, floors };
+}
+
+type PreparedListSubjectAccess = Readonly<{ decisions: ReadDecisions; floors: ReadonlyMap<string, string> }>;
+type NativeListClose = PreparedListSubjectAccess & Readonly<{ client: AccessClient }>;
+
+async function prepareListSubjectAccess(
+  deps: Dependencies,
+  ids: string[],
+  floors?: ReadonlyMap<string, string>,
+  prepared: Promise<ReadDecisions> = prepareSubjectReadDecisions(deps),
+): Promise<PreparedListSubjectAccess> {
+  const decisions = await prepared;
+  const captured =
+    floors ??
+    (await withBoundedReadConnection(
+      deps.pool,
+      deps.deadline,
+      async (client) => {
+        const rows = await nativeSourceQuery(client, readFloors, { routes: ids.map((id) => routeOf(id)!), ids });
+        return new Map(rows.filter((row) => row.visible).map((row) => [row.id, row.revision]));
+      },
+      readOptions,
+    ));
+  return { decisions, floors: captured };
 }
 
 async function observeSubjects(
@@ -188,16 +253,25 @@ async function observeSubjects(
   facts: boolean | ReadonlySet<string>,
   options: {
     labels?: boolean | ReadonlySet<string>;
+    openingFloors?: ReadonlyMap<string, string> | undefined;
     workPlan?: ReturnType<typeof createListWorkPlanner> | undefined;
     readHomes?: HomeReader;
-    readInput?: (client: AccessClient, homes: number[], routes: number[], ids: string[]) =>
-      Promise<{ homes: readonly ListHome[]; headers: Header[] | undefined }>;
+    readInput?: (
+      client: AccessClient,
+      homes: number[],
+      routes: number[],
+      ids: string[],
+    ) => Promise<{ homes: readonly ListHome[]; headers: Header[] | undefined }>;
     beforeHeaders?: (client: AccessClient) => Promise<void>;
     afterAdmission?: (
       client: AccessClient,
       admitted: string[],
       partitions: ReadonlyMap<number, ListHome>,
     ) => Promise<void>;
+    reuseFacts?: () => ReadonlyMap<string, SubjectObservation | null> | undefined;
+    publishedFacts?: PublishedFacts;
+    native?: NativeListClose | undefined;
+    summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>;
   } = {},
 ) {
   const { labels = false, workPlan } = options;
@@ -208,24 +282,15 @@ async function observeSubjects(
     const homes = routes.map(partitionOf);
     const context = { pool: deps.pool, deadline: deps.deadline };
     // A derived point adapter can impose additional resource policy.
-    const decisions =
-      deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access
-        ? await prepareReadDecisions(deps.access, { actor: deps.actor, actions: new Set(['subject:read']), context })
-        : undefined;
-    const floors = decisions
-      ? await withBoundedReadConnection(
-          deps.pool,
-          deps.deadline,
-          async (client) => {
-            const rows = await nativeSourceQuery(client, readFloors, { routes, ids: list });
-            return new Map(rows.filter((row) => row.visible).map((row) => [row.id, row.revision]));
-          },
-          readOptions,
-        )
-      : undefined;
+    const prepared = options.summaryOpening
+      ? undefined
+      : (options.native ??
+        (deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access
+          ? await prepareListSubjectAccess(deps, list, options.openingFloors)
+          : undefined));
     // Prepare actual Access evidence with no source checkout. Never retain a verdict across reads.
     const checks = new Map<string, Awaited<ReturnType<typeof accessCheck>>>();
-    if (!decisions)
+    if (!prepared && !options.summaryOpening)
       for (const id of list) {
         const route = routeOf(id)!;
         checks.set(
@@ -250,21 +315,25 @@ async function observeSubjects(
       homes,
       async (client, partitions) => {
         if (options.beforeHeaders) await options.beforeHeaders(client);
-        const rows = pageHeaders ?? (await client.query<Header>({
-          name: 'semantic_list_presentation_subjects_v1',
-          text: subjectsSQL.sql,
-          values: [routes, list],
-        })).rows;
+        const rows =
+          pageHeaders ??
+          (
+            await client.query<Header>({
+              name: 'semantic_list_presentation_subjects_v1',
+              text: subjectsSQL.sql,
+              values: [routes, list],
+            })
+          ).rows;
         const revisions = new Map(
           rows.filter((row) => row.visibility === 'visible').map((row) => [row.id, row.security]),
         );
         const allowed =
-          decisions && floors && revisions.size
-            ? await decisions.decide(client, {
+          prepared && revisions.size
+            ? await prepared.decisions.decide(client, {
                 action: 'subject:read',
                 resourceType: 'semantic.subject',
                 ids: [...revisions.keys()],
-                eligibility: subjectRevisionEligibility(floors, revisions),
+                eligibility: subjectRevisionEligibility(prepared.floors, revisions),
               })
             : undefined;
         const found = new Map(rows.map((row) => [row.id, row]));
@@ -272,10 +341,15 @@ async function observeSubjects(
         for (const id of list) {
           const row = found.get(id);
           if (!row && needsFacts(id)) unready();
-          if (row?.visibility !== 'visible' || !(allowed ? allowed[id]?.allowed : await checks.get(id)!(client)))
-            continue;
+          if (row?.visibility !== 'visible') continue;
+          const readable = options.summaryOpening
+            ? options.summaryOpening.allowed.has(id)
+            : allowed
+              ? allowed[id]?.allowed
+              : await checks.get(id)!(client);
+          if (!readable) continue;
           if (row.revision === null || row.release === null) unready();
-          visible.set(id, { header: row, selected: [], basis: [], withheld: [] });
+          visible.set(id, { header: row, slotInputs: [], selected: [], basis: [], withheld: [] });
         }
         if (options.afterAdmission) await options.afterAdmission(client, [...visible.keys()], partitions);
         if (labels && visible.size) {
@@ -301,19 +375,31 @@ async function observeSubjects(
           }));
         });
         const relations = requested.filter(({ property }) => isRelationProperty(release, property));
+        const publishedFacts = options.publishedFacts;
+        const currentProofs =
+          publishedFacts &&
+          new Map(
+            [...publishedFacts.proofs].filter(([, proof]) =>
+              publishedFactHomeMatches(proof, partitions.get(proof.home)),
+            ),
+          );
         let preparedHeads: ListPageHeads | undefined;
         let locators: ListRelationLocator[] = [];
         if (relations.length) {
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
           const holders = new Map(relations.map(({ route, id }) => [id, route]));
-          const scalarSlots = requested.filter(row => !isRelationProperty(release, row.property))
-            .map(row => ({ subject: row.id, property: row.property }));
-          const packet = await readListPagePacket<ListRelationCheckpointHolder>(client, relationCheckpointHoldersSQL.sql, [
-            relationHomes,
-            'semantic_links',
-            [...holders.values()],
-            [...holders.keys()],
-          ], scalarSlots, relations, workPlan ? 4 : 3);
+          // The published proof reads current locators. Scalar heads are only useful on reconstruction.
+          const scalarSlots = requested
+            .filter(({ id, property }) => !currentProofs?.has(id) && !isRelationProperty(release, property))
+            .map(({ id, property }) => ({ subject: id, property }));
+          const packet = await readListPagePacket<ListRelationCheckpointHolder>(
+            client,
+            relationCheckpointHoldersSQL.sql,
+            [relationHomes, 'semantic_links', [...holders.values()], [...holders.keys()]],
+            scalarSlots.length ? scalarSlots : undefined,
+            relations,
+            workPlan ? 4 : 3,
+          );
           const byHome = new Map<number, ListRelationCheckpoint>();
           const seen = new Set<string>();
           const absent = new Set<string>();
@@ -398,41 +484,77 @@ async function observeSubjects(
           const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
           return { request, observation, relation, allLocators, chosenLocators, slots };
         });
-        const addresses = groups.flatMap(({ request, slots }) =>
-          slots.map((slot) => ({
-            subject: request.id,
-            property: request.property,
-            ...(slot === undefined ? {} : { slot }),
-          })),
-        );
-        const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses, preparedHeads) : [];
-        const selected: { id: string; property: string; fact: FactRow }[] = [];
-        let index = 0;
-        for (const { request, observation, relation, allLocators, chosenLocators, slots } of groups) {
-          observation.basis.push({ property: request.property, locators: relation ? allLocators : [] });
-          for (const slot of slots) {
-            const view = views[index++]!;
-            observation.basis.push(view);
-            if (workPlan) {
-              const basis = view.basis;
-              const count = (Array.isArray(basis) ? basis : (basis?.selection ?? [])).filter(
-                (entry) => entry.rank !== 'deprecated',
-              ).length;
-              if (
-                count >
-                  view.facts.filter((fact) =>
-                    ['normal', 'preferred'].includes((fact.body as { rank?: string }).rank ?? ''),
-                  ).length ||
-                (relation &&
-                  chosenLocators
-                    .filter((row) => row.slot === slot)
-                    .some((row) => !view.facts.some((fact) => fact.statement_id === row.candidate)))
-              )
-                observation.withheld.push(request.property);
-            }
-            for (const fact of view.facts) {
-              if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
-              selected.push({ id: request.id, property: request.property, fact });
+        for (const { request, observation, allLocators, slots } of groups)
+          observation.slotInputs.push({ property: request.property, locators: allLocators, slots });
+        const selected: Omit<Selected, 'origin'>[] = [];
+        const previousFacts = options.reuseFacts?.();
+        const holders = [...visible].filter(([, observation]) => observation.slotInputs.length > 0);
+        const confirmed = currentProofs?.size
+          ? await confirmPublishedFactProofs(
+              currentProofs,
+              partitions,
+              holders,
+              async (keys) => (await client.query<Origin>(provenanceSQL.sql, [json(keys)])).rows,
+            )
+          : undefined;
+        if (confirmed?.size) {
+          publishedFacts?.onConfirmed(confirmed);
+          if (confirmed.size === holders.length) return visible;
+        }
+        const unresolved = confirmed?.size ? holders.filter(([id]) => !confirmed.has(id)) : holders;
+        const reuse =
+          previousFacts &&
+          unresolved.every(([id, current]) => {
+            const previous = previousFacts.get(id);
+            return previous && equal(current.header, previous.header) && equal(current.slotInputs, previous.slotInputs);
+          });
+        if (reuse) {
+          // The clock covers slot bodies and public candidate disclosure. Provenance
+          // still joins the selected rows to live editorial authors below.
+          for (const [id, current] of unresolved) {
+            const previous = previousFacts.get(id)!;
+            current.basis = previous.basis;
+            current.withheld = previous.withheld;
+            for (const { property, fact } of previous.selected) selected.push({ id, property, fact });
+          }
+        } else {
+          const unresolvedGroups = confirmed?.size
+            ? groups.filter(({ request }) => !confirmed.has(request.id))
+            : groups;
+          const addresses = unresolvedGroups.flatMap(({ request, slots }) =>
+            slots.map((slot) => ({
+              subject: request.id,
+              property: request.property,
+              ...(slot === undefined ? {} : { slot }),
+            })),
+          );
+          const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses, preparedHeads) : [];
+          let index = 0;
+          for (const { request, observation, relation, chosenLocators, slots } of unresolvedGroups) {
+            for (const slot of slots) {
+              const view = views[index++]!;
+              observation.basis.push(view);
+              if (workPlan) {
+                const basis = view.basis;
+                const count = (Array.isArray(basis) ? basis : (basis?.selection ?? [])).filter(
+                  (entry) => entry.rank !== 'deprecated',
+                ).length;
+                if (
+                  count >
+                    view.facts.filter((fact) =>
+                      ['normal', 'preferred'].includes((fact.body as { rank?: string }).rank ?? ''),
+                    ).length ||
+                  (relation &&
+                    chosenLocators
+                      .filter((row) => row.slot === slot)
+                      .some((row) => !view.facts.some((fact) => fact.statement_id === row.candidate)))
+                )
+                  observation.withheld.push(request.property);
+              }
+              for (const fact of view.facts) {
+                if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
+                selected.push({ id: request.id, property: request.property, fact });
+              }
             }
           }
         }
@@ -459,11 +581,14 @@ async function observeSubjects(
         }
         return visible;
       },
-      readInput ? async (client, needed) => {
-        const page = await readInput(client, needed, routes, list);
-        pageHeaders = page.headers;
-        return page.homes;
-      } : options.readHomes,
+      readInput
+        ? async (client, needed) => {
+            const page = await readInput(client, needed, routes, list);
+            pageHeaders = page.headers;
+            return page.homes;
+          }
+        : options.readHomes,
+      options.summaryOpening?.client ?? options.native?.client,
     );
     for (const id of list) results.set(id, observed.get(id) ?? null);
   }
@@ -481,6 +606,7 @@ async function readSelectionOwners(
   ids: readonly string[],
   tuples: readonly SourceFenceTuple[],
   active?: { digest: string; head: number },
+  existing?: AccessClient,
 ) {
   const states = new Map<string, Account>();
   const fences = new Map<string, SourceFence>();
@@ -497,32 +623,30 @@ async function readSelectionOwners(
   ) {
     const routes = accounts.map((id) => routeOf(id)!);
     const homes = [...new Set([...routes.map(partitionOf), ...(active ? [0] : [])])];
-    const observation = await withBoundedReadConnection(
-      deps.pool,
-      deps.deadline,
-      async (client) =>
-        (
-          await client.query<{ active_homes: boolean; release_matches: boolean | null; accounts: Account[] }>({
-            name: 'semantic_list_account_observation_v1',
-            text: `WITH homes AS (
-                SELECT count(*)=cardinality($3::integer[]) AS active
-                FROM core.partition WHERE partition_no=ANY($3) AND write_state='active'
-              ), accounts AS (${selectedAccounts})
-              SELECT active AS active_homes,
-                CASE WHEN $4::text IS NOT NULL THEN EXISTS (
-                  SELECT FROM (SELECT digest,head FROM semantic.definition_activation
-                    WHERE route=0 ORDER BY head DESC LIMIT 1) latest
-                  WHERE (latest.digest,latest.head)=($4,$5::bigint)
-                ) END AS release_matches,
-                CASE WHEN active THEN
-                  coalesce((SELECT jsonb_agg(accounts ORDER BY id) FROM accounts),'[]'::jsonb)
-                ELSE '[]'::jsonb END AS accounts
-              FROM homes`,
-            values: [routes, accounts, homes, active?.digest ?? null, active?.head ?? null],
-          })
-        ).rows[0],
-      readOptions,
-    );
+    const read = async (client: AccessClient) =>
+      (
+        await client.query<{ active_homes: boolean; release_matches: boolean | null; accounts: Account[] }>({
+          name: 'semantic_list_account_observation_v1',
+          text: `WITH homes AS (
+              SELECT count(*)=cardinality($3::integer[]) AS active
+              FROM core.partition WHERE partition_no=ANY($3) AND write_state='active'
+            ), accounts AS (${selectedAccounts})
+            SELECT active AS active_homes,
+              CASE WHEN $4::text IS NOT NULL THEN EXISTS (
+                SELECT FROM (SELECT digest,head FROM semantic.definition_activation
+                  WHERE route=0 ORDER BY head DESC LIMIT 1) latest
+                WHERE (latest.digest,latest.head)=($4,$5::bigint)
+              ) END AS release_matches,
+              CASE WHEN active THEN
+                coalesce((SELECT jsonb_agg(accounts ORDER BY id) FROM accounts),'[]'::jsonb)
+              ELSE '[]'::jsonb END AS accounts
+            FROM homes`,
+          values: [routes, accounts, homes, active?.digest ?? null, active?.head ?? null],
+        })
+      ).rows[0];
+    const observation = existing
+      ? await read(existing)
+      : await withBoundedReadConnection(deps.pool, deps.deadline, read, readOptions);
     if (!observation?.active_homes) unready();
     for (const account of observation.accounts) states.set(account.id, account);
     return { states, fences, releaseMatches: observation.release_matches };
@@ -583,12 +707,726 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
   return facet ? { ...statement, facet } : statement;
 }
 
-/** One current original-keyed public batch. No Source snapshot, index document or permission verdict is authority. */
-export async function prepareNativeListPresentationFacts(
+async function readListOpening(
+  deps: Dependencies,
+  valid: string[],
+  workContextRequested: boolean,
+  evidence: CopyWorkSearchEvidencePort,
+  summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>,
+) {
+  const pointer = summaryOpening && (await readListReleasePointer(summaryOpening.client));
+  const sharedHeaders = Boolean(deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access);
+  const nativeSnapshot = Boolean(deps.coLocatedHomes && sharedHeaders);
+  const { active, floors } = summaryOpening
+    ? {
+        active:
+          pointer && pointer.digest === summaryOpening.active.digest && pointer.head !== null
+            ? { ...summaryOpening.active, head: pointer.head }
+            : null,
+        floors: undefined,
+      }
+    : nativeSnapshot && deps.actor.kind === 'anonymous' && !currentReadSnapshot(deps.pool)
+      ? await observeListOpening(deps, valid)
+      : { active: await observeListRelease(deps), floors: undefined };
+  if (!active) unready();
+  const workPlan = workContextRequested ? createListWorkPlanner(active.release, active.digest, evidence) : undefined;
+  let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
+  let guard: MappingGuard | undefined;
+  let openingLineage: string | null = null;
+  const admittedTerminals = new Set<string>();
+  // An admitted original can also be a terminal on this same physical snapshot. The
+  // genuine released mapping determines which of these rows may supply terminal facts.
+  const sources = await observeSubjects(deps, valid, active.release, nativeSnapshot ? admittedTerminals : false, {
+    openingFloors: floors,
+    ...(summaryOpening && { summaryOpening }),
+    workPlan,
+    ...(nativeSnapshot
+      ? {
+          readInput: async (client, homes, routes, ids) => {
+            const page = await readOpeningListInput(client, homes, routes, ids);
+            openingLineage = page.lineage;
+            return page;
+          },
+          afterAdmission: async (client, keys, partitions) => {
+            observedMapping = await observeListIdentityMappingsInSnapshot(client, keys, (evidence) => {
+              guard = makeMappingGuard(evidence, partitions);
+            });
+            if (observedMapping.mappings.some((value) => value.state !== 'mapped')) guard = undefined;
+            const visible = new Set(keys);
+            for (const value of observedMapping.mappings) {
+              if (value.state === 'pending' || value.state === 'unavailable') unready();
+              if (value.state === 'mapped' && visible.has(value.terminal)) admittedTerminals.add(value.terminal);
+            }
+          },
+        }
+      : {}),
+  });
+  return {
+    sharedHeaders,
+    nativeSnapshot,
+    active,
+    workPlan,
+    observedMapping,
+    guard,
+    openingLineage,
+    admittedTerminals,
+    sources,
+  };
+}
+
+function selectionOwnerKeys(
+  deps: Dependencies,
+  sources: ReadonlyMap<string, SubjectObservation | null>,
+  subjects: ReadonlyMap<string, SubjectObservation | null>,
+) {
+  const allSelected = [...subjects.values()].flatMap((value) => value?.selected ?? []);
+  const sourceTuples = allSelected.flatMap(({ origin }) => {
+    const tuple = tupleFor(deps, origin.source);
+    return tuple ? [tuple] : [];
+  });
+  const accountIds = [
+    ...new Set([
+      ...[...sources.values(), ...subjects.values()].flatMap((value) =>
+        value?.header.account ? [value.header.account] : [],
+      ),
+      ...allSelected.flatMap(({ origin }) =>
+        [origin.author, origin.consent_account].filter((id): id is string => id !== null),
+      ),
+    ]),
+  ];
+  return { sourceTuples, accountIds };
+}
+
+type AccountOpening = {
+  ids: readonly string[];
+  observation: Awaited<ReturnType<typeof readSelectionOwners>>;
+};
+
+async function observeListMappings(deps: Dependencies, ids: readonly string[]) {
+  return deps.coLocatedHomes
+    ? observeIdentityMappingsForRecheck(deps.pool, ids)
+    : { basis: null, mappings: await readIdentityMappings(deps.pool, ids) };
+}
+
+type ListMappingObservation = Awaited<ReturnType<typeof observeListMappings>>;
+
+async function observeListRelatedMappings(deps: Dependencies, ids: string[]) {
+  const observations: ListMappingObservation[] = [];
+  for (const group of pages(ids)) observations.push(await observeListMappings(deps, group));
+  return observations;
+}
+
+type ListCloseObservation = {
+  valid: string[];
+  admitted: string[];
+  terminals: string[];
+  relatedIds: string[];
+  itemIds: string[];
+  allFinalIds: string[];
+  admittedTerminals: Set<string>;
+  guard: MappingGuard | undefined;
+  openingLineage: string | null;
+  sharedHeaders: boolean;
+  onePage: boolean;
+  originalMapping: ListMappingObservation;
+  itemObservations: ListMappingObservation[];
+  sources: Map<string, SubjectObservation | null>;
+  subjects: Map<string, SubjectObservation | null>;
+  related: Map<string, SubjectObservation | null>;
+  accountIds: string[];
+  authorStates: Map<string, Account>;
+  sourceTuples: SourceFenceTuple[];
+  fences: Map<string, SourceFence>;
+  result: CopyWorkListPresentationResult;
+};
+
+function sameListSubjects(
+  subjects: Iterable<[string, SubjectObservation | null]>,
+  current: ReadonlyMap<string, SubjectObservation | null>,
+) {
+  for (const [id, expected] of subjects) {
+    const observed = current.get(id);
+    if (expected && observed?.basis === expected.basis) {
+      // The in-request reuse already compared the headers and slot inputs.
+      // Provenance remains independent and comes from the closing snapshot.
+      if (
+        expected.selected.length !== observed.selected.length ||
+        expected.selected.some(({ origin }, index) => !equal(origin, observed.selected[index]!.origin))
+      )
+        return false;
+    } else if (!observed || observed.labels === undefined) {
+      if (!equal(expected, observed)) return false;
+    } else {
+      const { labels: _labels, ...facts } = observed;
+      if (!equal(expected, facts)) return false;
+    }
+  }
+  return true;
+}
+
+function sameListHeaders(
+  expected: Iterable<[string, SubjectObservation | null]>,
+  current: ReadonlyMap<string, SubjectObservation | null>,
+  compareLabels = false,
+) {
+  for (const [id, initial] of expected) {
+    const observed = current.get(id);
+    if (!equal(initial?.header ?? null, observed?.header ?? null)) return false;
+    if (compareLabels && !equal(initial?.labels, observed?.labels)) return false;
+  }
+  return true;
+}
+
+function visitListPresentation(
+  deps: Dependencies,
+  active: { digest: string; head: number; release: Release },
+  workPlan: ReturnType<typeof createListWorkPlanner> | undefined,
+  observed: ListCloseObservation,
+  canShareBookClose: boolean,
+): CopyWorkListPresentationVisit {
+  const {
+    valid,
+    admitted,
+    terminals,
+    relatedIds,
+    itemIds,
+    allFinalIds,
+    admittedTerminals,
+    guard,
+    openingLineage,
+    sharedHeaders,
+    onePage,
+    originalMapping,
+    itemObservations,
+    sources,
+    subjects,
+    related,
+    accountIds,
+    authorStates,
+    sourceTuples,
+    fences,
+    result,
+  } = observed;
+  const finish = (native?: NativeListClose) =>
+    withListPresentationRead(deps.deadline, async () => {
+      // Each role is compared to its original observation across the complete two collections.
+      const closingGuard = guard && !identitySourceSupportJob() ? guard : undefined;
+      let unchanged = false;
+      let closingLineage: string | null = null;
+      const coveredHomes = new Set(closingGuard?.homes.map(({ home }) => home));
+      const terminalsReadAtOpen = terminals.every(
+        (id) => admittedTerminals.has(id) && coveredHomes.has(partitionOf(routeOf(id)!)),
+      );
+      const changedMapping = Symbol('changed list identity mapping');
+      if (!onePage && !equal(originalMapping, await observeListMappings(deps, admitted))) return null;
+      // An original that is also a terminal has one native header and one subject:read
+      // decision on this snapshot. Recheck it with its facts, including visibility and
+      // security revision. Derived Access adapters retain their independent callbacks.
+      const finalOriginals = sharedHeaders ? undefined : await observeSubjects(deps, valid, active.release, false);
+      const finalSubjects = await observeSubjects(
+        deps,
+        onePage ? allFinalIds : sharedHeaders ? [...new Set([...valid, ...terminals])] : terminals,
+        active.release,
+        sharedHeaders ? new Set(terminals) : true,
+        {
+          workPlan,
+          native,
+          ...(onePage &&
+            terminalsReadAtOpen && {
+              reuseFacts: () =>
+                unchanged && openingLineage !== null && openingLineage === closingLineage ? subjects : undefined,
+            }),
+          ...(onePage
+            ? {
+                ...(closingGuard
+                  ? {
+                      ...(itemIds.length === 0 || native !== undefined
+                        ? {
+                            readInput: async (
+                              client: AccessClient,
+                              homes: number[],
+                              routes: number[],
+                              ids: string[],
+                            ) => {
+                              const page = await readGuardedListInput(client, homes, routes, ids, closingGuard);
+                              unchanged = page.same;
+                              closingLineage = page.lineage;
+                              return page;
+                            },
+                          }
+                        : {
+                            readHomes: async (client: AccessClient, homes: number[]) => {
+                              const checked = await readGuardedListHomes(client, homes, closingGuard);
+                              unchanged = checked.same;
+                              closingLineage = checked.lineage;
+                              return checked.rows;
+                            },
+                          }),
+                    }
+                  : {}),
+                labels: new Set(relatedIds),
+                beforeHeaders: async (client) => {
+                  // Uncovered or changed source evidence and related item identities are read on this closing snapshot.
+                  if (
+                    !unchanged &&
+                    !equal(originalMapping, await observeListIdentityMappingsInSnapshot(client, admitted))
+                  )
+                    throw changedMapping;
+                  if (
+                    itemIds.length &&
+                    !equal(itemObservations[0], await observeListIdentityMappingsInSnapshot(client, itemIds))
+                  )
+                    throw changedMapping;
+                },
+              }
+            : {}),
+        },
+      ).catch((error: unknown) => {
+        if (error === changedMapping) return null;
+        throw error;
+      });
+      if (!finalSubjects) return null;
+      if (!sameListSubjects(subjects, finalSubjects) || !sameListHeaders(sources, finalOriginals ?? finalSubjects))
+        return null;
+      if (onePage) {
+        if (!sameListHeaders(related, finalSubjects, true)) return null;
+      } else if (
+        !equal(itemObservations, await observeListRelatedMappings(deps, itemIds)) ||
+        !equal([...related], [...(await observeSubjects(deps, relatedIds, active.release, false, { labels: true }))])
+      )
+        return null;
+      // The account-only observation can read the active pointer on that same native cut.
+      const current = await readSelectionOwners(deps, accountIds, sourceTuples, active, native?.client);
+      if (!equal(entries(authorStates), entries(current.states)) || !equal([...fences], [...current.fences]))
+        return null;
+      if (current.releaseMatches === false) return null;
+      if (current.releaseMatches === null) {
+        const finalActive = native ? await readListReleasePointer(native.client) : await observeListRelease(deps);
+        if (finalActive?.digest !== active.digest || finalActive.head !== active.head) return null;
+      }
+      return result;
+    });
+  return {
+    async finish() {
+      return structuredClone(await finish());
+    },
+    ...(canShareBookClose && {
+      nativeClose() {
+        return {
+          provisional: structuredClone(result),
+          async prepare() {
+            const prepared = await prepareListSubjectAccess(deps, allFinalIds);
+            return async (client: AccessClient) => (await finish({ ...prepared, client })) !== null;
+          },
+        };
+      },
+    }),
+  };
+}
+
+export type BookListPublication = {
+  format: 2;
+  digest: string;
+  head: number;
+  languages: readonly string[];
+  workContext: boolean;
+  observation: Omit<
+    ListCloseObservation,
+    | 'admittedTerminals'
+    | 'guard'
+    | 'sources'
+    | 'subjects'
+    | 'related'
+    | 'authorStates'
+    | 'sourceTuples'
+    | 'fences'
+    | 'result'
+  > & {
+    sources: [string, string][];
+    subjects: [string, string][];
+    related: [string, string][];
+    authorStates: [string, string][];
+    revisions: { id: string; revision: number }[];
+    factProof?: PublishedFactProof;
+    originalMappingGuard?: MappingGuard;
+    result: Parameters<CopyWorkListPresentationResult['set']>[];
+  };
+};
+export type BookListPublicationBasis = Omit<BookListPublication, 'languages' | 'observation'> & {
+  observation: Omit<BookListPublication['observation'], 'result'>;
+};
+export type BookListPublicationResult = BookListPublication['observation']['result'];
+
+const bookListPublicationBytes = 256 * 1024;
+
+/** Native subjects and account roles retained in an owned, trusted publication. */
+export function bookListPublicationOwners({ observation }: BookListPublicationBasis) {
+  return { subjects: observation.allFinalIds, accounts: observation.accountIds, revisions: observation.revisions };
+}
+
+function publicationSubject(value: SubjectObservation | null | undefined) {
+  if (!value) return publicationFingerprint(null);
+  const { labels: _labels, ...facts } = value;
+  return publicationFingerprint(facts);
+}
+
+function publicationRelated(value: SubjectObservation | null | undefined) {
+  return publicationFingerprint([value?.header, value?.labels]);
+}
+
+function publishedFactProof(observation: ListCloseObservation): PublishedFactProof | undefined {
+  const { valid, terminals, admittedTerminals, subjects, sources, guard, openingLineage } = observation;
+  const id = valid[0];
+  if (
+    !id ||
+    valid.length !== 1 ||
+    terminals.length !== 1 ||
+    terminals[0] !== id ||
+    !admittedTerminals.has(id) ||
+    !openingLineage
+  )
+    return;
+  const subject = subjects.get(id);
+  // The mapping guard and original-as-terminal facts were captured on the same opening snapshot.
+  const clock = guard?.homes.find(({ home }) => home === partitionOf(routeOf(id)!));
+  if (
+    !clock ||
+    !subject ||
+    subject !== sources.get(id) ||
+    subject.header.type !== 'schema:Book' ||
+    !subject.slotInputs.length ||
+    subject.selected.length > 256
+  )
+    return;
+  const selected: PublishedFactProof['selected'] = [];
+  for (const { fact } of subject.selected) {
+    if (!fact.statement_id || fact.fact_revision == null) return;
+    selected.push({ candidate: fact.statement_id, revision: fact.fact_revision });
+  }
+  return {
+    ...clock,
+    subject: publicationSubject(subject),
+    inputs: publicationFingerprint([subject.header, subject.slotInputs]),
+    selected,
+    origins: publicationFingerprint(subject.selected.map(({ origin }) => origin)),
+  };
+}
+
+/** Prepare the full List result and its closing inputs for trusted Book publication storage. */
+export async function prepareBookListPublication(
   deps: Dependencies,
   originals: readonly string[],
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
+): Promise<string | undefined> {
+  const prepared = await captureBookListPublications(deps, originals, options, evidence, []);
+  if (!prepared || !(await prepared.finish())) return;
+  const { languages, result } = prepared.variants[0]!;
+  return serializeBookListPacket(bookListPublicationView(prepared.basis, languages, result), true);
+}
+
+export function bookListPublicationView(
+  basis: BookListPublicationBasis,
+  languages: readonly string[],
+  result: BookListPublicationResult,
+): BookListPublication {
+  return { ...basis, languages, observation: { ...basis.observation, result } };
+}
+
+function serializeBookListPacket(packet: BookListPublicationBasis | BookListPublication, includeFactProof: boolean) {
+  // Keep native mapping evidence in its observed field order through PostgreSQL JSONB.
+  const { factProof, originalMappingGuard, ...observation } = packet.observation;
+  const withFacts = includeFactProof && factProof ? { ...observation, factProof } : observation;
+  const bounded = (body: typeof packet.observation) => {
+    const payload = json({ ...packet, observation: body });
+    return Buffer.byteLength(payload) <= bookListPublicationBytes ? payload : undefined;
+  };
+  return (
+    (originalMappingGuard && bounded({ ...withFacts, originalMappingGuard })) ??
+    bounded(withFacts) ??
+    (withFacts !== observation ? bounded(observation) : undefined)
+  );
+}
+
+export function serializedBookListBasis(basis: BookListPublicationBasis, includeFactProof = true) {
+  return serializeBookListPacket(basis, includeFactProof);
+}
+
+export function readBookListPublicationBasis(payload: string): BookListPublicationBasis | undefined {
+  if (Buffer.byteLength(payload) > bookListPublicationBytes) return;
+  try {
+    const value = JSON.parse(payload) as BookListPublicationBasis;
+    if (value?.format === 2 && value.observation?.onePage) return value;
+  } catch {}
+}
+
+/** Capture provisional List inputs for a caller that owns the current closing check. */
+export async function captureBookListPublications(
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+  additionalProfiles: readonly (readonly string[])[],
+) {
+  if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
+  let basis: BookListPublicationBasis | undefined;
+  const variants: { languages: readonly string[]; result: BookListPublicationResult }[] = [];
+  const visit = await prepareListPresentation(
+    deps,
+    originals,
+    options,
+    evidence,
+    undefined,
+    undefined,
+    ({ digest, head }, languages, workContext, observation, render) => {
+      const {
+        admittedTerminals: _admittedTerminals,
+        guard,
+        sources,
+        subjects,
+        related,
+        authorStates,
+        sourceTuples,
+        fences,
+        result,
+        ...rest
+      } = observation;
+      if (sourceTuples.length || fences.size) return;
+      const factProof = publishedFactProof(observation);
+      const revisions = new Map<string, { id: string; revision: number }>();
+      for (const [id, value] of subjects)
+        for (const { fact } of value?.selected ?? [])
+          if (fact.fact_revision != null)
+            revisions.set(`${id}/${fact.fact_revision}`, { id, revision: fact.fact_revision });
+      basis = {
+        format: 2,
+        digest,
+        head,
+        workContext,
+        observation: {
+          ...rest,
+          ...(factProof && { factProof }),
+          ...(guard && { originalMappingGuard: guard }),
+          sources: [...sources].map(([id, value]) => [id, publicationFingerprint(value?.header)]),
+          subjects: [...subjects].map(([id, value]) => [id, publicationSubject(value)]),
+          related: [...related].map(([id, value]) => [id, publicationRelated(value)]),
+          authorStates: [...authorStates].map(([id, value]) => [id, publicationFingerprint(value)]),
+          revisions: [...revisions.values()],
+        },
+      };
+      variants.push({ languages, result: [...result] });
+      for (const languages of additionalProfiles) variants.push({ languages, result: [...render(languages)] });
+    },
+  );
+  if (basis && variants.length) return { basis, variants, finish: visit.finish };
+}
+
+function decodePublishedBookList(
+  originals: readonly string[],
+  languages: readonly string[],
+  workContext: boolean,
+  payload: string | BookListPublication,
+) {
+  let record = payload;
+  if (typeof payload === 'string') {
+    if (Buffer.byteLength(payload) > bookListPublicationBytes) return;
+    try {
+      record = JSON.parse(payload) as BookListPublication;
+    } catch {
+      return;
+    }
+  }
+  if (
+    typeof record !== 'string' &&
+    record?.format === 2 &&
+    Number.isSafeInteger(record.head) &&
+    equal(record.observation?.valid, originals) &&
+    record.observation.onePage &&
+    record.observation.sharedHeaders &&
+    record.observation.openingLineage &&
+    equal(record.languages, languages) &&
+    record.workContext === workContext
+  )
+    return record;
+}
+
+/** The caller retains the ordered originals and owns their final native snapshot. */
+export function openPublishedBookListPage(
+  deps: Dependencies,
+  publications: readonly Readonly<{ originals: readonly string[]; payload: string | BookListPublication }>[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+) {
+  if (
+    deps.actor.kind !== 'anonymous' ||
+    !deps.coLocatedHomes ||
+    !deps.access?.prepareReadDecisions ||
+    accessRoot(deps.access) !== deps.access ||
+    identitySourceSupportJob()
+  )
+    return;
+  const { languages = [] } = evidence.validateHitOptions(options);
+  const workContext = options.workContext === true;
+  const originalCount = publications.reduce((count, entry) => count + entry.originals.length, 0);
+  if (!originalCount || originalCount > 100) return;
+  const observations: BookListPublication['observation'][] = [];
+  let pointer: { digest: string; head: number; lineage: string } | undefined;
+  const provisional: CopyWorkListPresentationResult = new Map();
+  for (const entry of publications) {
+    const record = decodePublishedBookList(entry.originals, languages, workContext, entry.payload);
+    if (!record) return;
+    const observation = record.observation;
+    const version = { digest: record.digest, head: record.head, lineage: observation.openingLineage! };
+    if (pointer && !equal(pointer, version)) return;
+    pointer = version;
+    for (const [id, value] of observation.result) {
+      if (provisional.has(id)) return;
+      provisional.set(id, value);
+    }
+    observations.push(observation);
+  }
+  if (!pointer || provisional.size !== originalCount) return;
+  const { digest, head, lineage } = pointer;
+  const release = verifiedBaseRelease(digest);
+  if (!release) return;
+  const active = { digest, head };
+  const workPlan = workContext ? createListWorkPlanner(release, digest, evidence) : undefined;
+  const ids = [...new Set(observations.flatMap((value) => value.allFinalIds))];
+  const terminals = new Set(observations.flatMap((value) => value.terminals));
+  const labels = new Set(observations.flatMap((value) => value.relatedIds));
+  const accounts = [...new Set(observations.flatMap((value) => value.accountIds))];
+  const proofs = new Map<string, PublishedFactProof>();
+  for (const { valid, terminals, subjects, factProof } of observations) {
+    if (
+      valid.length === 1 &&
+      terminals.length === 1 &&
+      valid[0] === terminals[0] &&
+      factProof &&
+      subjects.length === 1 &&
+      subjects[0]![0] === valid[0] &&
+      subjects[0]![1] === factProof.subject
+    )
+      proofs.set(valid[0]!, factProof);
+  }
+  const originalMappings = observations.map(({ admitted, originalMapping }) => ({
+    ids: admitted,
+    expected: originalMapping,
+  }));
+  const itemMappings = observations.flatMap(({ itemIds, itemObservations }) =>
+    itemIds.length ? [{ ids: itemIds, expected: itemObservations[0] }] : [],
+  );
+  const guards = observations.flatMap(({ originalMappingGuard }) =>
+    originalMappingGuard?.homes.length ? [originalMappingGuard] : [],
+  );
+  const mappingHomes = guards.flatMap(({ homes }) => homes);
+  const mappingDirectories = guards.flatMap(({ directories }) => directories);
+  const mappingGuard =
+    guards.length === observations.length && mappingHomes.length <= 100 && mappingDirectories.length <= 100
+      ? { homes: mappingHomes, directories: mappingDirectories }
+      : undefined;
+  if (ids.length > 100 || accounts.length > 100) return;
+  return {
+    provisional: structuredClone(provisional),
+    async prepare(decisions?: Promise<ReadDecisions>) {
+      const prepared = await prepareListSubjectAccess(deps, ids, undefined, decisions);
+      // A composed Summary close can supply the active home-zero release on this client and snapshot.
+      return (client: AccessClient, activation?: Readonly<typeof active>) =>
+        withListPresentationRead(deps.deadline, async () => {
+          if (activation && (activation.digest !== digest || activation.head !== head)) return false;
+          const changed = Symbol('changed published Book List');
+          const confirmedFacts = new Set<string>();
+          let confirmedOriginalMappings = false;
+          const current = await observeSubjects(deps, ids, release, terminals, {
+            workPlan,
+            labels,
+            ...(proofs.size && {
+              publishedFacts: {
+                proofs,
+                onConfirmed(ids) {
+                  for (const id of ids) confirmedFacts.add(id);
+                },
+              },
+            }),
+            native: { ...prepared, client },
+            async readInput(native, homes, routes, ids) {
+              const page = mappingGuard
+                ? await readGuardedListInput(native, homes, routes, ids, mappingGuard)
+                : await readOpeningListInput(native, homes, routes, ids);
+              if (page.lineage !== lineage) throw changed;
+              confirmedOriginalMappings = page.same;
+              return page;
+            },
+            async beforeHeaders(native) {
+              const mappings = confirmedOriginalMappings ? itemMappings : [...originalMappings, ...itemMappings];
+              if (!mappings.length) return;
+              const present = await observeListIdentityMappingGroupsInSnapshot(
+                native,
+                mappings.map((entry) => entry.ids),
+              );
+              if (!present || mappings.some(({ expected }, index) => !equal(expected, present[index]))) throw changed;
+            },
+          }).catch((error: unknown) => {
+            if (error === changed || (error instanceof ProblemError && error.code === 'semantic_not_ready'))
+              return null;
+            throw error;
+          });
+          if (
+            !current ||
+            observations.some(
+              ({ sources, subjects, related }) =>
+                sources.some(([id, expected]) => publicationFingerprint(current.get(id)?.header) !== expected) ||
+                subjects.some(
+                  ([id, expected]) =>
+                    (confirmedFacts.has(id) ? proofs.get(id)?.subject : publicationSubject(current.get(id))) !==
+                    expected,
+                ) ||
+                related.some(([id, expected]) => publicationRelated(current.get(id)) !== expected),
+            )
+          )
+            return false;
+          const owners = await readSelectionOwners(deps, accounts, [], activation ? undefined : active, client);
+          for (const observation of observations) {
+            if (
+              observation.authorStates.some(
+                ([id, expected]) => publicationFingerprint(owners.states.get(id)) !== expected,
+              )
+            )
+              return false;
+          }
+          if (activation) return true;
+          if (owners.releaseMatches !== null) return owners.releaseMatches;
+          const currentRelease = await readListReleasePointer(client);
+          return currentRelease.digest === digest && currentRelease.head === head;
+        });
+    },
+  };
+}
+
+export function openPublishedBookList(
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+  payload: string | BookListPublication,
+): CopyWorkListNativeClose | undefined {
+  return openPublishedBookListPage(deps, [{ originals, payload }], options, evidence);
+}
+
+/** One current original-keyed public batch. No Source snapshot, index document or permission verdict is authority. */
+async function prepareListPresentation(
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+  preparedOpening?: Awaited<ReturnType<typeof readListOpening>>,
+  accountOpening?: AccountOpening,
+  retain?: (
+    active: { digest: string; head: number },
+    languages: readonly string[],
+    workContext: boolean,
+    observation: ListCloseObservation,
+    render: (languages: readonly string[]) => CopyWorkListPresentationResult,
+  ) => void,
 ): Promise<CopyWorkListPresentationVisit> {
   if (!Array.isArray(originals) || originals.length > 100 || originals.some((id) => typeof id !== 'string'))
     throw new RangeError('List presentation accepts at most 100 raw original IDs');
@@ -596,54 +1434,32 @@ export async function prepareNativeListPresentationFacts(
     throw new TypeError('List presentation requires the trusted route key and finite request deadline');
   const { languages } = evidence.validateHitOptions(options);
   const input = [...new Set(originals)];
-  const result: CopyWorkListPresentationResult = new Map(input.map((id) => [id, null]));
+  const emptyResult: CopyWorkListPresentationResult = new Map(input.map((id) => [id, null]));
   requireAccessDeadline(deps.deadline);
   const workContextRequested = options.workContext === true;
   const empty = {
     async finish() {
       requireAccessDeadline(deps.deadline);
-      return new Map(result);
+      return new Map(emptyResult);
     },
   };
   if (!input.length) return empty;
   return withListPresentationRead(deps.deadline, async () => {
     const valid = input.filter((id) => routeOf(id) !== null);
     if (!valid.length) return empty;
-    const active = await observeListRelease(deps);
-    if (!active) unready();
-    const workPlan = workContextRequested ? createListWorkPlanner(active.release, active.digest, evidence) : undefined;
-    const sharedHeaders = Boolean(deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access);
-    const nativeSnapshot = Boolean(deps.coLocatedHomes && sharedHeaders);
-    let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
-    let guard: MappingGuard | undefined;
-    const admittedTerminals = new Set<string>();
-    // An admitted original can also be a terminal on this same physical snapshot. The
-    // genuine released mapping determines which of these rows may supply terminal facts.
-    const sources = await observeSubjects(deps, valid, active.release, nativeSnapshot ? admittedTerminals : false, {
+    const {
+      sharedHeaders,
+      nativeSnapshot,
+      active,
       workPlan,
-      ...(nativeSnapshot
-        ? {
-            readInput: readOpeningListInput,
-            afterAdmission: async (client, keys, partitions) => {
-              observedMapping = await observeListIdentityMappingsInSnapshot(client, keys, (evidence) => {
-                guard = makeMappingGuard(evidence, partitions);
-              });
-              if (observedMapping.mappings.some((value) => value.state !== 'mapped')) guard = undefined;
-              const visible = new Set(keys);
-              for (const value of observedMapping.mappings) {
-                if (value.state === 'pending' || value.state === 'unavailable') unready();
-                if (value.state === 'mapped' && visible.has(value.terminal)) admittedTerminals.add(value.terminal);
-              }
-            },
-          }
-        : {}),
-    });
+      observedMapping,
+      guard,
+      openingLineage,
+      admittedTerminals,
+      sources,
+    } = preparedOpening ?? (await readListOpening(deps, valid, workContextRequested, evidence));
     const admitted = valid.filter((id) => sources.get(id) !== null);
-    const mapSubjects = async (ids: readonly string[]) =>
-      deps.coLocatedHomes
-        ? observeIdentityMappingsForRecheck(deps.pool, ids)
-        : { basis: null, mappings: await readIdentityMappings(deps.pool, ids) };
-    const originalMapping = observedMapping ?? (await mapSubjects(admitted));
+    const originalMapping = observedMapping ?? (await observeListMappings(deps, admitted));
     const mapping = originalMapping.mappings;
     if (mapping.some((value) => value.state === 'pending' || value.state === 'unavailable')) unready();
     const terminals = [...new Set(mapping.flatMap((value) => (value.state === 'mapped' ? [value.terminal] : [])))];
@@ -657,25 +1473,15 @@ export async function prepareNativeListPresentationFacts(
     const subjects = new Map(
       terminals.map((id) => [id, (admittedTerminals.has(id) ? sources : otherTerminals).get(id)!]),
     );
-    const allSelected = [...subjects.values()].flatMap((value) => value?.selected ?? []);
-    const sourceTuples = allSelected.flatMap(({ origin }) => {
-      const tuple = tupleFor(deps, origin.source);
-      return tuple ? [tuple] : [];
-    });
-    const accountIds = [
-      ...new Set([
-        ...[...sources.values(), ...subjects.values()].flatMap((value) =>
-          value?.header.account ? [value.header.account] : [],
-        ),
-        ...allSelected.flatMap(({ origin }) =>
-          [origin.author, origin.consent_account].filter((id): id is string => id !== null),
-        ),
-      ]),
-    ];
-    const { states: authorStates, fences } = await readSelectionOwners(deps, accountIds, sourceTuples);
+    const { sourceTuples, accountIds } = selectionOwnerKeys(deps, sources, subjects);
+    const { states: authorStates, fences } =
+      accountOpening && !sourceTuples.length && equal(accountOpening.ids, accountIds)
+        ? accountOpening.observation
+        : await readSelectionOwners(deps, accountIds, sourceTuples);
     if (accountIds.some((id) => !authorStates.has(id))) unready();
     const liveAccount = (id: string | null) => id === null || authorStates.get(id)?.state !== 'deleted';
     const workDrafts = new Map<string, ReturnType<typeof prepareListWorkContext>>();
+    const workInputs = new Map<string, { allowed: FactRow[]; withheld: Set<string>; type: string }>();
     const projected = new Map(
       [...subjects].flatMap(([id, subject]) => {
         if (!subject) return [];
@@ -698,7 +1504,8 @@ export async function prepareNativeListPresentationFacts(
           const value = representable(fact, active.release);
           return value ? [value] : [];
         });
-        if (workPlan)
+        if (workPlan) {
+          if (retain) workInputs.set(id, { allowed, withheld, type: subject.header.type });
           workDrafts.set(
             id,
             prepareListWorkContext(
@@ -712,6 +1519,7 @@ export async function prepareNativeListPresentationFacts(
               workPlan,
             ),
           );
+        }
         return [
           [
             id,
@@ -732,12 +1540,7 @@ export async function prepareNativeListPresentationFacts(
       ),
     );
     const itemIds = [...new Set([...[...workDrafts.values()].flatMap(listWorkTargets), ...genericItemIds])];
-    const collectItemMappings = async () => {
-      const observations: Awaited<ReturnType<typeof mapSubjects>>[] = [];
-      for (const group of pages(itemIds)) observations.push(await mapSubjects(group));
-      return observations;
-    };
-    const itemObservations = await collectItemMappings();
+    const itemObservations = await observeListRelatedMappings(deps, itemIds);
     const itemMapping = itemObservations.flatMap((page) => page.mappings);
     if (
       itemMapping.some(
@@ -779,143 +1582,181 @@ export async function prepareNativeListPresentationFacts(
         unready();
       relatedTargets.set(id, { id: identity.terminal, type: terminal.header.type, labels: terminal.labels ?? {} });
     }
-    for (const [index, original] of admitted.entries()) {
-      const identity = mapping[index]!;
-      if (identity.state !== 'mapped') continue;
-      const source = sources.get(original),
-        subject = subjects.get(identity.terminal);
-      if (!source || !subject || !liveAccount(source.header.account) || !liveAccount(subject.header.account)) continue;
-      if (
-        source.header.redirect !== (original === identity.terminal ? null : identity.terminal) ||
-        subject.header.redirect
-      )
-        unready();
-      const facts: Record<string, CopyWorkListFact[]> = {};
-      for (const [property, values] of projected.get(identity.terminal)!) {
-        const disclosed = values.flatMap((value): CopyWorkListFact[] => {
-          if (value.kind !== 'item') return [value];
-          const target = relatedTargets.get(value.id);
-          if (!target) return [];
-          if ('state' in target) return unready();
-          return [
-            {
-              kind: 'item',
-              id: target.id,
-              labels: evidence.chooseTexts(
-                Object.entries(target.labels).map(([language, value]) => ({ language, value })),
-                languages,
-                undefined,
-              ),
-            },
-          ];
-        });
-        if (disclosed.length) facts[property] = disclosed;
-      }
-      const workContext = finishListWorkContext(
-        identity.terminal,
-        workDrafts.get(identity.terminal),
-        relatedTargets,
-        active.release,
-        evidence,
-        languages,
-      );
-      result.set(original, { id: identity.terminal, facts, ...(workContext ? { workContext } : {}) });
-    }
-    const finish = () =>
-      withListPresentationRead(deps.deadline, async () => {
-        // Each role is compared to its original observation across the complete two collections.
-        const allFinalIds = [...new Set([...valid, ...terminals, ...relatedIds])];
-        const onePage = nativeSnapshot && allFinalIds.length <= 100;
-        const closingGuard = guard && !identitySourceSupportJob() ? guard : undefined;
-        let unchanged = false;
-        const changedMapping = Symbol('changed list identity mapping');
-        if (!onePage && !equal(originalMapping, await mapSubjects(admitted))) return null;
-        // An original that is also a terminal has one native header and one subject:read
-        // decision on this snapshot. Recheck it with its facts, including visibility and
-        // security revision. Derived Access adapters retain their independent callbacks.
-        const finalOriginals = sharedHeaders ? undefined : await observeSubjects(deps, valid, active.release, false);
-        const finalSubjects = await observeSubjects(
-          deps,
-          onePage ? allFinalIds : sharedHeaders ? [...new Set([...valid, ...terminals])] : terminals,
-          active.release,
-          sharedHeaders ? new Set(terminals) : true,
-          {
-            workPlan,
-            ...(onePage
-              ? {
-                  ...(closingGuard
-                    ? {
-                        ...(itemIds.length === 0 ? {
-                          readInput: async (client: AccessClient, homes: number[], routes: number[], ids: string[]) => {
-                            const page = await readGuardedListInput(client, homes, routes, ids, closingGuard);
-                            unchanged = page.same;
-                            return page;
-                          },
-                        } : { readHomes: async (client: AccessClient, homes: number[]) => {
-                          const checked = await readGuardedListHomes(client, homes, closingGuard);
-                          unchanged = checked.same;
-                          return checked.rows;
-                        } }),
-                      }
-                    : {}),
-                  labels: new Set(relatedIds),
-                  beforeHeaders: async (client) => {
-                    // Uncovered or changed source evidence and related item identities are read on this closing snapshot.
-                    if (
-                      !unchanged &&
-                      !equal(originalMapping, await observeListIdentityMappingsInSnapshot(client, admitted))
-                    )
-                      throw changedMapping;
-                    if (
-                      itemIds.length &&
-                      !equal(itemObservations[0], await observeListIdentityMappingsInSnapshot(client, itemIds))
-                    )
-                      throw changedMapping;
-                  },
-                }
-              : {}),
-          },
-        ).catch((error: unknown) => {
-          if (error === changedMapping) return null;
-          throw error;
-        });
-        if (!finalSubjects) return null;
-        for (const [id, subject] of subjects) {
-          const observed = finalSubjects.get(id);
-          if (!observed || observed.labels === undefined) {
-            if (!equal(subject, observed)) return null;
-          } else {
-            const { labels: _labels, ...facts } = observed;
-            if (!equal(subject, facts)) return null;
-          }
-        }
-        for (const [id, source] of sources)
-          if (!equal(source?.header ?? null, (finalOriginals ?? finalSubjects).get(id)?.header ?? null)) return null;
-        if (onePage) {
-          for (const [id, initial] of related) {
-            const current = finalSubjects.get(id);
-            if (!equal(initial?.header ?? null, current?.header ?? null) || !equal(initial?.labels, current?.labels))
-              return null;
-          }
-        } else if (
-          !equal(itemObservations, await collectItemMappings()) ||
-          !equal([...related], [...(await observeSubjects(deps, relatedIds, active.release, false, { labels: true }))])
+    const render = (profile: readonly string[] | undefined) => {
+      const result = new Map(emptyResult);
+      for (const [index, original] of admitted.entries()) {
+        const identity = mapping[index]!;
+        if (identity.state !== 'mapped') continue;
+        const source = sources.get(original),
+          subject = subjects.get(identity.terminal);
+        if (!source || !subject || !liveAccount(source.header.account) || !liveAccount(subject.header.account))
+          continue;
+        if (
+          source.header.redirect !== (original === identity.terminal ? null : identity.terminal) ||
+          subject.header.redirect
         )
-          return null;
-        // The account-only observation can read the active pointer on that same native cut.
-        const current = await readSelectionOwners(deps, accountIds, sourceTuples, active);
-        if (!equal(entries(authorStates), entries(current.states)) || !equal([...fences], [...current.fences]))
-          return null;
-        if (current.releaseMatches === false) return null;
-        if (current.releaseMatches === null) {
-          const finalActive = await observeListRelease(deps);
-          if (finalActive?.digest !== active.digest || finalActive.head !== active.head) return null;
+          unready();
+        const facts: Record<string, CopyWorkListFact[]> = {};
+        for (const [property, values] of projected.get(identity.terminal)!) {
+          const disclosed = values.flatMap((value): CopyWorkListFact[] => {
+            if (value.kind !== 'item') return [value];
+            const target = relatedTargets.get(value.id);
+            if (!target) return [];
+            if ('state' in target) return unready();
+            return [
+              {
+                kind: 'item',
+                id: target.id,
+                labels: evidence.chooseTexts(
+                  Object.entries(target.labels).map(([language, value]) => ({ language, value })),
+                  profile,
+                  undefined,
+                ),
+              },
+            ];
+          });
+          if (disclosed.length) facts[property] = disclosed;
         }
-        return structuredClone(result);
-      });
-    return { finish };
+        const input = profile === languages ? undefined : workInputs.get(identity.terminal);
+        const draft = input
+          ? prepareListWorkContext(
+              identity.terminal,
+              input.type,
+              active.release,
+              input.allowed,
+              input.withheld,
+              evidence,
+              profile,
+              workPlan,
+            )
+          : workDrafts.get(identity.terminal);
+        const workContext = finishListWorkContext(
+          identity.terminal,
+          draft,
+          relatedTargets,
+          active.release,
+          evidence,
+          profile,
+        );
+        result.set(original, { id: identity.terminal, facts, ...(workContext ? { workContext } : {}) });
+      }
+      return result;
+    };
+    const result = render(languages);
+    const allFinalIds = [...new Set([...valid, ...terminals, ...relatedIds])];
+    const onePage = nativeSnapshot && allFinalIds.length <= 100;
+    const canShareBookClose =
+      onePage &&
+      deps.actor.kind === 'anonymous' &&
+      terminals.length > 0 &&
+      terminals.every((id) => subjects.get(id)?.header.type === 'schema:Book') &&
+      sourceTuples.length === 0 &&
+      accountIds.length <= 100;
+    const observation: ListCloseObservation = {
+      valid,
+      admitted,
+      terminals,
+      relatedIds,
+      itemIds,
+      allFinalIds,
+      admittedTerminals,
+      guard,
+      openingLineage,
+      sharedHeaders,
+      onePage,
+      originalMapping,
+      itemObservations,
+      sources,
+      subjects,
+      related,
+      accountIds,
+      authorStates,
+      sourceTuples,
+      fences,
+      result,
+    };
+    if (
+      retain &&
+      canShareBookClose &&
+      guard &&
+      openingLineage !== null &&
+      input.every((id) => result.get(id)?.id === id)
+    )
+      retain(active, languages ?? [], workContextRequested, observation, render);
+    return visitListPresentation(deps, active, workPlan, observation, canShareBookClose);
   });
 }
+
+/** Retain the first list observation and release the summary checkout before resolving other owners. */
+export async function openBookListPresentationOnSummary(
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+): Promise<CopyWorkListOpening | undefined> {
+  const summary = currentBookSummaryListOpening(deps);
+  if (
+    !summary ||
+    !deps.coLocatedHomes ||
+    deps.actor.kind !== 'anonymous' ||
+    !originals.length ||
+    originals.length > 100 ||
+    new Set(originals).size !== originals.length ||
+    originals.some((id) => !summary.allowed.has(id))
+  )
+    return;
+  const ids = [...originals];
+  const captured = structuredClone(options);
+  try {
+    const opened = await withListPresentationRead(deps.deadline, () =>
+      readListOpening(deps, ids, captured.workContext === true, evidence, summary),
+    );
+    if (
+      ids.some((id) => {
+        const header = opened.sources.get(id)?.header;
+        return header?.type !== 'schema:Book' || header.redirect !== null;
+      })
+    )
+      return;
+    let accountOpening: AccountOpening | undefined;
+    const mappings = opened.observedMapping?.mappings;
+    if (
+      mappings?.length === ids.length &&
+      mappings.every(
+        (mapping, index) =>
+          mapping.state === 'mapped' &&
+          mapping.terminal === ids[index] &&
+          opened.admittedTerminals.has(mapping.terminal),
+      )
+    ) {
+      const { accountIds, sourceTuples } = selectionOwnerKeys(deps, opened.sources, opened.sources);
+      // Only the colocated account statement can use the Summary lease.
+      if (
+        !sourceTuples.length &&
+        accountIds.length &&
+        accountIds.length <= 100 &&
+        routedIds(accountIds).length === accountIds.length
+      ) {
+        accountOpening = {
+          ids: accountIds,
+          observation: await withListPresentationRead(deps.deadline, () =>
+            readSelectionOwners(deps, accountIds, sourceTuples, undefined, summary.client),
+          ),
+        };
+      }
+    }
+    return () => prepareListPresentation(deps, ids, captured, evidence, opened, accountOpening);
+  } catch (error) {
+    if (!(error instanceof ProblemError && error.code === 'semantic_not_ready')) throw error;
+  }
+}
+
+export const prepareNativeListPresentationFacts = (
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+) => prepareListPresentation(deps, originals, options, evidence);
 
 export async function readNativeListPresentationFacts(
   ...args: Parameters<typeof prepareNativeListPresentationFacts>

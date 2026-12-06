@@ -5,6 +5,8 @@ import { runCommand } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import type { RelayProjectionObservation, RelayScheduleObservation } from '../../src/events/relays.ts';
+import { startRelays } from '../../src/events/relays.ts';
+import { withScheduledRelay } from '../../src/events/scheduled-checkpoints.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -13,6 +15,7 @@ import { createSubjectIndexer, IndexWriteError, type SubjectApplyGuard } from '.
 import { createSubjectIndex, discoveryIndexUuid, subjectIndexName } from '../../src/search/indices.ts';
 import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-participant-physical.ts';
 import { OpenSearchError } from '../../src/search/opensearch.ts';
+import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
 import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { withSubjectScheduleObservation } from '../../src/search/subject-schedule-observation.ts';
@@ -2447,6 +2450,256 @@ test('an acknowledged mixed Subject bulk retains the successful original and rep
   expect(await checkpoint(t)).toBeGreaterThan(previous);
 }, 60_000);
 
+test.each(['available', 'one lookup fails'] as const)(
+  'scheduled Subject births share allocation before independent enrollment when %s',
+  async (mode) => {
+    const prefix = f.fresh();
+    const index = subjectIndexName(prefix, 1);
+    const consumer = subjectConsumer(prefix, 1);
+    await createSubjectIndex(f.search, prefix, 1);
+    const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(f.search, index);
+    await f.admin.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       SELECT partition_no,$1,CASE WHEN position=0 THEN NULL ELSE epoch END,position FROM core.partition`,
+      [consumer],
+    );
+    const births = new Map<number, string>();
+    while (births.size < 2) {
+      const key = crypto.randomUUID();
+      const { route } = subjectTarget(f.routeKey, f.accountId, key);
+      const home = route >>> 4;
+      if (births.has(home)) continue;
+      const result = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: 'Scheduled new Book' } }, key);
+      births.set(home, result.subject.id);
+      expect(subjectPartition(result.subject.id)).toBe(home);
+    }
+    const warm = births.keys().next().value!;
+    await f.admin.query(
+      `INSERT INTO search.identity_writer_gate(partition_no,physical_target,consumer,incarnation,write_alias,owner_epoch)
+       SELECT partition_no,$2,$3,$4,$5,epoch FROM core.partition WHERE partition_no=$1`,
+      [warm, index, consumer, incarnation, writeAlias],
+    );
+    const parked = new Set<number>();
+    const ready = Promise.withResolvers<void>();
+    const terminal = Promise.withResolvers<void>();
+    const outcomes = new Map<number, string>();
+    const enrollers = new Set<number>();
+    let opened = false;
+    let openingReads = 0;
+    const transport: typeof f.search = {
+      ...f.search,
+      async request<T>(...args: Parameters<typeof f.search.request>) {
+        if (!opened && args[0] === 'GET' && args[1] === `/${index}`) {
+          openingReads++;
+          await ready.promise;
+          opened = true;
+          if (mode === 'one lookup fails') throw new Error('Injected initial Subject allocation lookup failure');
+        }
+        return f.search.request<T>(...args);
+      },
+    };
+    const config = {
+      ...f.options(prefix, transport),
+      index,
+      consumer,
+      source: createRatedSubjectSource(f.pool, f.routeKey, createKernelCreditSearchSource(f.pool, f.routeKey)).source,
+    };
+    const relay = createSubjectIndexer({
+      ...config,
+      writer: createSearchWriterGuard({ ...config, recoverRelayEnrollment: true }),
+    });
+    const controller = startRelays(
+      f.pool,
+      [
+        {
+          ...relay,
+          run(home, trace) {
+            return withQueryAccounting(
+              {
+                query(sql, _args, dispatch) {
+                  if (sql.startsWith('/* search:subject:enroll-born */')) enrollers.add(home);
+                  return dispatch();
+                },
+                connection: (dispatch) => dispatch(),
+              },
+              () => relay.run(home, trace),
+            );
+          },
+        },
+      ],
+      {
+        intervalMs: 60_000,
+        concurrency: 2,
+        maxTransportHomes: 2,
+        observeSchedule(edge) {
+          if (edge.kind !== 'release' || !births.has(edge.partition)) return;
+          if (edge.outcome === 'parked') {
+            parked.add(edge.partition);
+            if (parked.size === births.size) ready.resolve();
+          } else {
+            outcomes.set(edge.partition, edge.outcome);
+            if (outcomes.size === births.size) terminal.resolve();
+          }
+        },
+      },
+    );
+    const timeout = setTimeout(() => {
+      ready.resolve();
+      terminal.reject(new Error('The two scheduled Subject births did not complete'));
+    }, 15_000);
+    try {
+      await terminal.promise;
+    } finally {
+      clearTimeout(timeout);
+      await controller.stop();
+    }
+    expect(openingReads).toBe(1);
+    expect([...outcomes.values()].sort()).toEqual(mode === 'available' ? ['read', 'read'] : ['failed', 'read']);
+    expect([...enrollers].sort()).toEqual(
+      [...outcomes]
+        .filter(([, result]) => result === 'read')
+        .map(([id]) => id)
+        .sort(),
+    );
+    const writerTransactions = new Set<string>();
+    for (const [home, id] of births) {
+      const {
+        rows: [row],
+      } = await f.admin.query(
+        `SELECT g.enrollment_generation::text,w.writer_transaction_id::text,w.writer_position::text,
+                w.dispatch_state,e.type,e.epoch,c.position::text AS checkpoint
+         FROM core.consumer_checkpoint c
+         LEFT JOIN search.identity_writer_gate g ON (g.partition_no,g.physical_target)=($1,$2)
+         LEFT JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=($1,$2,$3)
+         LEFT JOIN core.outbox e ON (e.partition_no,e.position,e.event_seq)=(w.partition_no,w.writer_position,0)
+         WHERE (c.partition_no,c.consumer)=($1,$4)`,
+        [home, index, id, consumer],
+      );
+      if (outcomes.get(home) === 'failed') {
+        expect(row.writer_position).toBeNull();
+        continue;
+      }
+      expect(row).toMatchObject({
+        enrollment_generation: '1',
+        dispatch_state: 'settled',
+        type: 'com.rezics.search.identity_writer.changed.v1',
+      });
+      expect(BigInt(row.checkpoint)).toBeGreaterThan(BigInt(row.writer_position));
+      writerTransactions.add(row.writer_transaction_id);
+    }
+    expect(writerTransactions.size).toBe(enrollers.size);
+  },
+  60_000,
+);
+
+test.each(['control', 'combined', 'allocation lost', 'settlement rolled back', 'commit reply lost'] as const)(
+  'scheduled Book terminal custody with %s',
+  async (mode) => {
+    const t = await target();
+    const dirty = await admitTypeCollectionRank(t);
+    const source = createRatedSubjectSource(
+      f.pool,
+      f.routeKey,
+      createKernelCreditSearchSource(f.pool, f.routeKey),
+    ).source;
+    const lost = new Error('Injected failure after an exact Book bulk receipt');
+    const authority = async () =>
+      (
+        await f.admin.query(
+          'SELECT lane,revision::text FROM search.public_filter_repair_authority WHERE physical_target=$1 ORDER BY lane',
+          [t.index],
+        )
+      ).rows;
+    let atBulk: Awaited<ReturnType<typeof authority>> | undefined;
+    let sends = 0;
+    const transport: typeof f.search = {
+      ...f.search,
+      async bulk<T>(...args: Parameters<typeof f.search.bulk>) {
+        const result = await f.search.bulk<T>(...args);
+        atBulk = await authority();
+        sends++;
+        return result;
+      },
+      async request<T>(...args: Parameters<typeof f.search.request>) {
+        if (mode === 'allocation lost' && sends && args[0] === 'GET' && args[1] === `/${t.index}`) throw lost;
+        return f.search.request<T>(...args);
+      },
+    };
+    const relay = (search = transport) => {
+      const options = { ...f.options(t.prefix, search), ...t, source };
+      const writer = createSearchWriterGuard({ ...options, recoverRelayEnrollment: true });
+      return createSubjectIndexer({ ...options, writer: mode === 'control' ? { write: writer.write } : writer });
+    };
+    const nativeRow = async () =>
+      (
+        await f.admin.query(
+          `SELECT writer_token,relay_receipt,relay_intent,dispatch_state,writer_position::text,source_position::text,
+                  settled_position::text,visible_position::text, settled_transaction_id,visible_transaction_id
+           FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
+          [t.partition, t.index, t.id],
+        )
+      ).rows[0]!;
+    let afterBulkCommits = 0;
+    let settling = false;
+    let lostCommit = false;
+    const run = withQueryAccounting(
+      {
+        async query(sql, _args, dispatch) {
+          if (sql.startsWith('/* search:identity-writer:settle */')) settling = true;
+          const result = await dispatch();
+          if (mode === 'settlement rolled back' && sql.startsWith('/* search:identity-writer:settle */')) throw lost;
+          if (sql === 'COMMIT' && sends) {
+            afterBulkCommits++;
+            if (mode === 'commit reply lost' && settling && !lostCommit) {
+              lostCommit = true;
+              throw new Error('Injected loss after the exact Book settlement committed');
+            }
+          }
+          return result;
+        },
+        connection: (dispatch) => dispatch(),
+      },
+      () => withScheduledRelay(f.pool, () => relay().run(t.partition)),
+    );
+    if (mode === 'allocation lost' || mode === 'settlement rolled back') {
+      await expect(run).rejects.toBe(lost);
+      const pending = await nativeRow();
+      expect(pending).toMatchObject({ dispatch_state: 'dispatched', source_position: null });
+      expect(pending.writer_token).toBeString();
+      expect(JSON.parse(pending.relay_receipt).bulk.items[0].index).toMatchObject({ _id: t.id, _index: t.index });
+      expect(await checkpoint(t)).toBe(0n);
+      expect(await dirty()).toBeUndefined();
+      expect(afterBulkCommits).toBe(1);
+      expect((await withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).status).toBe('read');
+    } else {
+      expect((await run).status).toBe('read');
+      expect(afterBulkCommits).toBe(mode === 'control' ? 2 : 1);
+      expect(lostCommit).toBe(mode === 'commit reply lost');
+      expect(await authority()).toEqual(atBulk);
+    }
+    expect(sends).toBe(1);
+    const settled = await nativeRow();
+    expect(settled).toMatchObject({ dispatch_state: 'settled', relay_receipt: null, relay_intent: null });
+    expect(settled.visible_transaction_id).toBe(settled.settled_transaction_id);
+    expect(BigInt(settled.source_position)).toBeGreaterThanOrEqual(BigInt(settled.writer_position));
+    expect(BigInt(settled.visible_position)).toBeGreaterThan(BigInt(settled.source_position));
+    expect(await checkpoint(t)).toBeGreaterThanOrEqual(BigInt(settled.settled_position));
+    expect(await dirty()).toMatchObject({
+      source_position: settled.source_position,
+      rank: { subjectType: 'schema:Book' },
+    });
+    const fresh = await f.search.request<{ hits: { hits: { _id: string; _version: number }[] } }>(
+      'POST',
+      `/${t.index}/_search`,
+      { version: true, query: { ids: { values: [t.id] } } },
+    );
+    expect(fresh.body.hits.hits).toEqual([
+      expect.objectContaining({ _id: t.id, _version: Number(settled.source_position) }),
+    ]);
+  },
+  60_000,
+);
+
 test.each(['open', 'closed', 'previous writer', 'build after receipt', 'build during readback'])(
   'Subject relay settles the retained original receipt with %s',
   async (mode) => {
@@ -2575,8 +2828,7 @@ test.each(['open', 'closed', 'previous writer', 'build after receipt', 'build du
           connection: (dispatch) => dispatch(),
           async query(sql, _operands, dispatch) {
             const result = await dispatch();
-            if (!dirty && sql.includes("relay_receipt::jsonb->>'op'='index' AND EXISTS"))
-              dirty = await admitTypeCollectionRank(t);
+            if (!dirty && sql.includes('AS needs_rank_readback')) dirty = await admitTypeCollectionRank(t);
             return result;
           },
         },
@@ -2656,7 +2908,7 @@ test.each([
             startSearchIndexing({
               ...f.options(t.prefix, transport),
               concurrency: 1,
-              ...(parked ? { maxSubjectTransportHomes: 2 } : {}),
+              ...(parked && { maxSubjectTransportHomes: 'concurrency' as const }),
             }),
           (event) => projection.push(event),
         ),
@@ -2679,12 +2931,28 @@ test.each([
       const prior = schedule.slice(0, eventsBeforeBulk).filter((event) => event.consumer === t.consumer);
       const claim = prior.findLast((event) => event.kind === 'claim' && event.partition === t.partition);
       if (claim?.kind !== 'claim') throw new Error('Subject home was not claimed before sending its bulk');
+      const grants = new Set([claim.sequence]);
+      let priorClaim = claim;
+      while (priorClaim.parkedGrantSequence !== undefined) {
+        const previous = prior.find(
+          (event) =>
+            event.kind === 'claim' &&
+            event.session === priorClaim.session &&
+            event.partition === priorClaim.partition &&
+            event.sequence === priorClaim.parkedGrantSequence,
+        );
+        if (previous?.kind !== 'claim' || previous.sequence >= priorClaim.sequence)
+          throw new Error('A resumed Subject grant has no earlier claim');
+        grants.add(previous.sequence);
+        priorClaim = previous;
+      }
+      expect(grants.size).toBe(parked ? 2 : 1);
       const applying = projection.findLast(
         (event) =>
           event.session === claim.session &&
           event.consumer === t.consumer &&
           event.partition === t.partition &&
-          event.grantSequence === claim.sequence &&
+          grants.has(event.grantSequence) &&
           event.progress.phase === 'apply',
       );
       if (!applying) throw new Error('The transported Subject lacks its projection batch');

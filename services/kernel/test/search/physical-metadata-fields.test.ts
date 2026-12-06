@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { readDiscoveryWriterPhysicalTarget } from '../../src/search/account-discovery.ts';
 import {
   createDiscoveryIndex,
   discoveryIndexName,
@@ -174,5 +175,36 @@ test('a fresh Discovery physical read observes replacement and the original miss
     } catch (error) {
       if (!(error instanceof OpenSearchError && error.status === 404)) throw error;
     }
+  }
+});
+
+test('the Discovery writer reads bounded metadata and still rejects a routed write alias', async () => {
+  const prefix = 'writer-fields-' + randomUUID().slice(0, 8) + '-';
+  const index = discoveryIndexName(prefix, 1);
+  const writeAlias = index + '-write';
+  const allocation = randomUUID();
+  const { client, calls } = measured();
+  await createDiscoveryIndex(search, prefix, 1, allocation);
+  try {
+    const full = await client.request<Record<string, { settings: { index: { uuid: string } } }>>('GET', '/' + index);
+    const uuid = full.body[index]!.settings.index.uuid;
+    const pool = { query: mock().mockResolvedValue({ rows: [{ index_uuid: uuid, incarnation: allocation }] }) };
+    expect(await readDiscoveryWriterPhysicalTarget(pool, client, index)).toEqual({
+      incarnation: uuid,
+      allocation,
+      writeAlias,
+    });
+    expect(calls[1]!.bytes).toBeLessThan(calls[0]!.bytes);
+    expect(calls[1]!.body).toMatchObject({ [index]: { aliases: { [writeAlias]: { is_write_index: true } } } });
+
+    await search.request('POST', '/_aliases', {
+      actions: [{ add: { index, alias: writeAlias, is_write_index: true, index_routing: 'one' } }],
+    });
+    await expect(readDiscoveryWriterPhysicalTarget(pool, client, index)).rejects.toThrow(
+      'Native discovery repair allocation is unavailable',
+    );
+    expect(calls[2]!.body).toMatchObject({ [index]: { aliases: { [writeAlias]: { index_routing: 'one' } } } });
+  } finally {
+    await search.request('DELETE', '/' + index);
   }
 });

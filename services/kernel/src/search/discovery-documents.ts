@@ -25,7 +25,16 @@ import { parseCreditedNameEvidence } from './credit-search-query.ts';
 const MAX_NATIVE_VERSION = 9_223_372_036_854_775_807n;
 const ID_PREFIX = 'discovery-v1:';
 
-/** A complete canonical physical mapping is required before any owner is projected or queried. */
+/** Keep the complete mapping subtrees used by the canonical format predicates. */
+export const DISCOVERY_FORMAT_MAPPING_FIELDS = [
+  '*.mappings._meta',
+  '*.mappings.properties.match_atoms',
+  '*.mappings.properties.facts',
+  '*.mappings.properties.credited_names',
+  '*.mappings.properties.credit_search_complete',
+].join(',');
+
+/** Admit the required physical formats before any owner is projected or queried. */
 export function hasDiscoveryDocumentFormat(mappings: unknown): boolean {
   return (
     record(mappings) &&

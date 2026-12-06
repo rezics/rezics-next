@@ -58,6 +58,9 @@ import { createRealmSubjectSearchSource } from './content/index.ts';
 import { createOpenSearch } from './search/opensearch.ts';
 import { createSearchService } from './search/service.ts';
 import { readSearchConfig, type SearchConfig } from './search/work.ts';
+import { configuredBookRankLifetime, readBookRankReceiverKeys } from './search/config.ts';
+import { createBookRankReceiver, type BookRankReceiverKeys } from './search/book-rank-receiver.ts';
+import { createBookRankWindowReader } from './search/book-rank-window-reader.ts';
 import type { AuthenticationConfig } from './access/authenticate.ts';
 import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntime } from './search/public-runtime.ts';
 import { createPublicPreparationStore } from './search/public-preparation-store.ts';
@@ -72,6 +75,8 @@ import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
 import { Admission, ADMISSION_LIMITS } from './http/admission.ts';
 import { installNativeHistory } from './composition/history.ts';
 import type { SearchNativePorts } from './search/composition.ts';
+import type { BookCardPublicationReader } from './search/book-card-opening.ts';
+import { readPublishedBookCards } from './semantic/book-card-publication-store.ts';
 import type { KernelRuntimeDefaults } from './composition/runtime-defaults.ts';
 
 export { createKernelCreditSearchSource, createKernelRuntimeDefaults };
@@ -93,6 +98,7 @@ export type ServerConfig = {
   footprintSteamKey?: string;
   geo?: GeoServiceConfig;
   searchNativePorts?: SearchNativePorts;
+  bookCardPublications?: BookCardPublicationReader;
   observeDiscoveryServing?(observation: DiscoveryServingObservation): void;
   receiptKeys?: KeyRing;
   commerce: CommerceConfig | null;
@@ -110,6 +116,7 @@ export type ServerConfig = {
   firstPostTrial?: FirstPostTrialConfig;
   content: ContentRuntime & { shelfTitleInputs?: ReturnType<typeof composeNativeContentShelfTitleInputs> };
   search?: SearchConfig;
+  bookRank?: { keys: BookRankReceiverKeys; lifetime: string };
   writeRate?: WriteRateLimiter;
   rateAttribution?: WriteRateStageOptions;
   auth?: AuthenticationConfig;
@@ -146,6 +153,8 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
       throw new ConfigError('KERNEL_NORMAL_QUEUE_LIMIT');
   }
   const search = readSearchConfig(env);
+  const rankLifetime = configuredBookRankLifetime(env, search);
+  const rankKeys = rankLifetime && readBookRankReceiverKeys(env);
   const geo = readGeoServiceConfig(env);
   const commerce = readCommerceConfig(env);
   const footprintSteamKey = env.FOOTPRINT_STEAM_API_KEY;
@@ -192,6 +201,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     moneyPolicy: readCommerceMoneyPolicy(env),
     content: readContentConfig(env),
     ...(search === undefined ? {} : { search }),
+    ...(rankLifetime && rankKeys && { bookRank: { keys: rankKeys, lifetime: rankLifetime } }),
     ...(geo === undefined ? {} : { geo }),
   };
 }
@@ -246,6 +256,16 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
   const moneyPolicy = config.moneyPolicy ?? readCommerceMoneyPolicy(process.env);
   // One client for the process. The server enqueues no index work and runs no relay.
   const openSearch = searchConfig === undefined ? undefined : createOpenSearch(searchConfig.url);
+  const bookRankWindowReader =
+    openSearch &&
+    config.bookRank &&
+    createBookRankWindowReader(
+      pool,
+      config.routeKey,
+      createBookRankReceiver(openSearch, config.bookRank.keys),
+      openSearch,
+      config.bookRank.lifetime,
+    );
   let app: ReturnType<typeof createKernel> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
@@ -441,6 +461,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
             {
               disclosure: defaults.searchDisclosure(openSearch),
               spaceEntryActions: viewerActions,
+              bookCardPublications: config.bookCardPublications ?? readPublishedBookCards,
+              ...(bookRankWindowReader && { readBookRankWindow: bookRankWindowReader }),
               ...(config.observeDiscoveryServing ? { observeServing: config.observeDiscoveryServing } : {}),
               pool,
               routeKey: config.routeKey,

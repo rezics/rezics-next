@@ -134,6 +134,9 @@ test('kind metadata continuation makes one bounded metadata-only call and distin
       text: body.text,
       languages: body.languages,
       filter: body.filter,
+      limit: body.limit,
+      descriptions: body.descriptions,
+      kindCountLeaf: 2,
       emptyRecoveryActions: [
         { kind: 'edit-query' },
         { kind: 'remove-kind', value: 'account' },

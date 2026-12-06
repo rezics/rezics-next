@@ -1,5 +1,9 @@
 import type { Pool, PoolClient } from 'pg';
+import type { AccessClient } from '../request/access.ts';
+import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
+import { encode } from './public-filter-codec.ts';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
+import type { ReleaseActivation, SubjectSnapshot } from './source.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
 import type {
   PublicCanonicalCaptureInput,
@@ -30,11 +34,31 @@ export type PublicFilterCaptureWitness =
       reason: 'observation_has_consumer_work' | 'observation_without_consumer_work';
     }>;
 
+export type BookPageDisclosureCheck = (
+  client: AccessClient,
+  confirmOriginalAnchors?: (terms: ReadonlyMap<number, SubjectSnapshot>, originals: readonly string[]) => void,
+  /** Present only when the native owner has checked this activation on the same transaction. */
+  activation?: ReleaseActivation,
+) => Promise<void>;
+/** Prepare read-only inputs independently of the physical check. The result runs on native FINAL. */
+export type BookPagePresentationClose = (() => Promise<BookPageDisclosureCheck>) & {
+  /** Reassemble the same members after the candidate's FINAL was rolled back. */
+  recover?: () => Promise<void>;
+};
+export class BookCardPresentationStale extends Error {}
+export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
+export type BookRankWait = (delayMs: number) => Promise<void>;
+
 /** Request-local access to the SAME native consumer. This object is never serialized
  * or accepted as permission: every transition resolves the original native rows.
  */
 export type PublicFilterCoveragePage = Readonly<{
   capture(plan: PublicCanonicalCaptureInput, snapshot: 'pit' | 'prepared'): Promise<PublicFilterConsumerCapture>;
+  /** This mounted caller has selected an original first window and will query it on this page. */
+  captureBookFirstWindow?(
+    plan: PublicCanonicalCaptureInput,
+    waitForRank?: BookRankWait,
+  ): Promise<PublicFilterConsumerCapture>;
   captureWitness?(): PublicFilterCaptureWitness | undefined;
   query(
     queried: PublicFilterQueriedObservation,
@@ -44,14 +68,23 @@ export type PublicFilterCoveragePage = Readonly<{
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,
   ): Promise<DiscoveryConsumerQuery>;
+  /** Private mounted Book selection. Finish or refill must settle this first window before publication. */
+  queryBookFirstWindow?(queried: PublicFilterQueriedObservation): Promise<DiscoveryConsumerQuery>;
   /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
   consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
   /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */
-  finish(): Promise<void>;
+  finish(
+    checkBookDisclosure?: BookPageDisclosureCheck,
+    bookDisposition?: BookPageDisposition,
+    prepareBookPresentation?: BookPagePresentationClose,
+  ): Promise<void>;
   /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */
   dispose(): Promise<void>;
-  /** Release this finished page's reference while closing its exhausted observation. */
-  closeExhausted?(): Promise<void>;
+  /** Whether the outer request must still close the exact observation after disposal. */
+  mayCloseObservationOnFailure?(): boolean;
+  /** Release this finished page's reference while closing its exhausted observation.
+   * A lazy page exposes the operation only after opening its native page. */
+  closeExhausted?: (() => Promise<void>) | undefined;
   /** Translate native refusal without treating an unknown serving error as authority. */
   failure(error: unknown): PublicFilterConsumerUnavailable;
 }>;
@@ -121,17 +154,103 @@ export function publicFilterCoverageStart(context: PublicFilterConsumerContext):
   return starts.get(context) ?? null;
 }
 
-const roleClients = new WeakMap<PublicFilterConsumerContext, { pool: Pool; client: PoolClient }>();
+const rankFinalCuts = new WeakMap<
+  PublicFilterConsumerContext,
+  {
+    queried: string;
+    execution: string;
+    cuts: BookRankCopyCuts;
+  }
+>();
 
-/** Only the exact native Source role may join its page's bounded READ COMMITTED transaction. */
+/** Search installs the verdict only for the original observation and sealed execution. */
+export async function withBookRankFinalCuts<T>(
+  context: PublicFilterConsumerContext,
+  queried: PublicFilterQueriedObservation,
+  execution: string,
+  cuts: BookRankCopyCuts,
+  run: () => Promise<T>,
+): Promise<T> {
+  if (rankFinalCuts.has(context) || roleClients.get(context)?.stableRank)
+    throw new TypeError('Concurrent Book rank final roles');
+  rankFinalCuts.set(context, { queried: encode(queried), execution, cuts });
+  try {
+    return await run();
+  } finally {
+    rankFinalCuts.delete(context);
+  }
+}
+
+export function bookRankFinalCuts(
+  context: PublicFilterConsumerContext,
+  queried: PublicFilterQueriedObservation,
+  execution: string,
+): BookRankCopyCuts | undefined {
+  const proof = rankFinalCuts.get(context);
+  return proof?.execution === execution && proof.queried === encode(queried) ? proof.cuts : undefined;
+}
+
+const roleClients = new WeakMap<
+  PublicFilterConsumerContext,
+  {
+    pool: Pool;
+    client: PoolClient;
+    isolation: 'READ COMMITTED' | 'REPEATABLE READ';
+    stableRank?: { queried: string; execution: string; seal: BookRankStableSeal };
+  }
+>();
+
+/** Carry the native stable seal directly into FINAL on the same role lease. */
+export async function withBookRankStableSeal<T>(
+  context: PublicFilterConsumerContext,
+  pool: Pool,
+  client: PoolClient,
+  queried: PublicFilterQueriedObservation,
+  execution: string,
+  seal: BookRankStableSeal,
+  run: () => Promise<T>,
+): Promise<T> {
+  const role = roleClients.get(context);
+  if (
+    role?.pool !== pool ||
+    role.client !== client ||
+    role.isolation !== 'REPEATABLE READ' ||
+    role.stableRank ||
+    rankFinalCuts.has(context) ||
+    queried.snapshot.kind !== 'pit'
+  )
+    throw new TypeError('Invalid Book rank seal lease');
+  role.stableRank = { queried: encode(queried), execution, seal };
+  try {
+    return await run();
+  } finally {
+    delete role.stableRank;
+  }
+}
+
+export function bookRankStableSeal(
+  context: PublicFilterConsumerContext,
+  pool: Pool,
+  client: PoolClient,
+  queried: PublicFilterQueriedObservation,
+  execution: string,
+): BookRankStableSeal | undefined {
+  const role = roleClients.get(context);
+  if (role?.pool !== pool || role.client !== client || role.isolation !== 'REPEATABLE READ') return;
+  const proof = role.stableRank;
+  if (proof?.execution === execution && proof.queried === encode(queried)) return proof.seal;
+}
+
+/** Only the exact native Source role may join its page's bounded transaction. */
 export async function withPublicFilterRoleClient<T>(
   context: PublicFilterConsumerContext,
   pool: Pool,
   client: PoolClient,
   run: () => Promise<T>,
+  isolation: 'READ COMMITTED' | 'REPEATABLE READ' = 'READ COMMITTED',
 ): Promise<T> {
   if (roleClients.has(context)) throw new TypeError('Concurrent native coverage roles');
-  roleClients.set(context, { pool, client });
+  roleClients.set(context, { pool, client, isolation });
   try {
     return await run();
   } finally {
@@ -139,7 +258,11 @@ export async function withPublicFilterRoleClient<T>(
   }
 }
 
-export function publicFilterRoleClient(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined {
+export function publicFilterRoleClient(
+  context: PublicFilterConsumerContext,
+  pool: Pool,
+  isolation?: 'READ COMMITTED' | 'REPEATABLE READ',
+): PoolClient | undefined {
   const lease = roleClients.get(context);
-  return lease?.pool === pool ? lease.client : undefined;
+  return lease?.pool === pool && (isolation === undefined || lease.isolation === isolation) ? lease.client : undefined;
 }

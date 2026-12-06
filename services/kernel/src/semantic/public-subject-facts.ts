@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { chooseLabel, languageRanges } from '@rezics/definitions';
 import { partitionOf, routeOf } from '../route/route.ts';
 import readLabelsStatement from './read-labels.sql';
+import readLinkTargetNamesStatement from './read-link-target-names.sql';
 import readTypesStatement from './read-item-types.sql';
 import readSubjectStatesStatement from './subject-summary-states.sql';
 
@@ -88,6 +89,28 @@ export async function readItemTypes(client: Queryable, ids: readonly string[]): 
   assertBatch(ids, 'An item type check accepts at most 256 ids');
   const details = await readItemDetails(client, ids);
   return new Map([...details].map(([id, detail]) => [id, detail.type]));
+}
+
+type LinkTargetName = { type: string; labels: Record<string, string> };
+
+/** A named link target supplies its visible type and ordering labels on the same owner read. */
+export async function readLinkTargetNames(client: Queryable, ids: readonly string[]) {
+  assertBatch(ids, 'A link target name check accepts at most 256 ids');
+  const targets = new Map<string, LinkTargetName>();
+  await Promise.all(
+    [...groupsOf(ids)].map(async ([partition, group]) => {
+      type Row = LinkTargetName & { id: string };
+      const rows = listed(
+        (await readLinkTargetNamesStatement.run(client, {
+          partition_no: partition,
+          routes: group.map((id) => routeOf(id)!),
+          subject_ids: group,
+        })) as Row[] | Row | null,
+      );
+      for (const { id, type, labels } of rows) targets.set(id, { type, labels });
+    }),
+  );
+  return targets;
 }
 
 export type SubjectPageState = {

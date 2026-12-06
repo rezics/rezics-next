@@ -572,6 +572,8 @@ export type LegacyCommandOptions = {
   partition: number;
   deadline?: number;
   serializationRetryGroup?: symbol;
+  /** Ordinary callers may release their admission during backoff after the attempt has closed. */
+  waitForContentionRetry?: (wait: () => Promise<void>) => Promise<void>;
   basis?: CommandBasis;
   receipt?: CommandReceipt;
   authorization?: CommandAuthorization | undefined;
@@ -680,6 +682,36 @@ export async function runCommand<T>(
   return result;
 }
 
+/** Read a mechanical command's inputs on its bounded checkout before the write snapshot. */
+export async function runCommandWithPreparation<Preparation, T>(
+  pool: Pool,
+  options: Pick<LegacyCommandOptions, 'partition' | 'deadline' | 'basis' | 'clock'>,
+  read: (client: CommandTransaction) => Promise<Preparation>,
+  body: (tx: CommandTransaction, context: CommandContext, prepared: Preparation) => Promise<CommandResult<T>>,
+): Promise<CommandOutcome<T>> {
+  if (currentCommandWorkAssociation()) {
+    // Metered commands keep their separately accounted preparation checkout.
+    const prepared = await read(pool);
+    return runCommand(pool, options, (tx, context) => body(tx, context, prepared));
+  }
+  let prepared: { value: Preparation } | undefined;
+  const result = await runCommandLifetime(
+    pool,
+    options,
+    (tx, context) => {
+      if (!prepared) throw new TypeError('The command has no prepared input');
+      return body(tx, context, prepared.value);
+    },
+    false,
+    async (client) => {
+      // A write retry retains this command's original source observation.
+      prepared ??= { value: await read(client) };
+    },
+  );
+  if (result === receiptNotFound) throw new TypeError('A prepared command cannot return a receipt preflight result');
+  return result;
+}
+
 /**
  * Settle an existing receipt before a command owner performs expensive validation.
  * `undefined` means authorization succeeded and the key is absent; that read-only
@@ -715,6 +747,7 @@ async function runCommandLifetime<T>(
   input: LegacyCommandOptions | PrincipalCommandInput,
   body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>,
   receiptPreflight: boolean,
+  prepareBeforeBegin?: (client: CommandTransaction) => Promise<void>,
 ): Promise<CommandExecution<T>> {
   commandPhase('command_overhead');
   const dispatch = claimCommandDispatchLifetime(pool, input);
@@ -722,7 +755,7 @@ async function runCommandLifetime<T>(
   let succeeded = false;
   try {
     if (dispatch) await dispatch.prepare();
-    const result = await executeCommand(pool, input, body, dispatch, publisher, receiptPreflight);
+    const result = await executeCommand(pool, input, body, dispatch, publisher, receiptPreflight, prepareBeforeBegin);
     dispatch?.checkpoint();
     publisher?.assertLive();
     succeeded = true;
@@ -741,8 +774,16 @@ async function executeCommand<T>(
   dispatch?: CommandDispatchLifetime,
   publisher?: ReturnType<typeof claimPublisherCoordination>,
   receiptPreflight = false,
+  prepareBeforeBegin?: (client: CommandTransaction) => Promise<void>,
 ): Promise<CommandExecution<T>> {
   const options = normalizeOptions(input);
+  const commandWork = currentCommandWorkAssociation();
+  const waitForContentionRetry = dispatch || publisher || commandWork ? undefined : options.waitForContentionRetry;
+  if (
+    prepareBeforeBegin &&
+    (dispatch || publisher || commandWork || options.receipt || options.authorization || 'principal' in input)
+  )
+    throw new TypeError('Checkout preparation requires an ordinary receipt-free mechanical command');
   if (receiptPreflight && !options.receipt) throw new TypeError('Receipt preflight requires a command receipt');
   if (receiptPreflight && !options.authorization)
     throw new TypeError('Receipt preflight requires current command authorization');
@@ -767,7 +808,6 @@ async function executeCommand<T>(
     !authorization &&
     !options.principal &&
     !options.receipt;
-  const commandWork = currentCommandWorkAssociation();
   const declaredDeadline = commandWork
     ? Math.min(options.deadline ?? commandWork.deadline, commandWork.deadline)
     : (options.deadline ?? deadlineFor(DEFAULT_REQUEST_DEADLINE_MS));
@@ -794,6 +834,7 @@ async function executeCommand<T>(
       throw new CommandUnavailableError('contention', partition);
     let time: AuthoritativeTime | undefined;
     let confirmedEffect = false;
+    let preparationFailed = false;
     try {
       let evidence: unknown;
       let attempt: CommandAttempt | undefined;
@@ -851,6 +892,15 @@ async function executeCommand<T>(
           : withConnection(pool, run);
       };
       const result = await checkout(async (client) => {
+        if (prepareBeforeBegin) {
+          commandPhase('command_overhead');
+          try {
+            await prepareBeforeBegin({ query: client.query.bind(client) });
+          } catch (error) {
+            preparationFailed = true;
+            throw error;
+          }
+        }
         commandPhase('transaction_body');
         const tx: CommandTransaction = { query: client.query.bind(client) };
         if (publisher) {
@@ -1208,6 +1258,7 @@ async function executeCommand<T>(
       await measureCommandPhase('writable_wait', () => waitForWritable(pool, partition, deadline));
     } catch (error) {
       if (time) times.delete(time);
+      if (preparationFailed) throw error;
       if (confirmedEffect) throw new AppliedCommandResponseError(error);
       if (dispatch) {
         // Preserve native single-attempt classifications without retrying or
@@ -1237,9 +1288,12 @@ async function executeCommand<T>(
         }
         const maximum = Math.min(100, 5 * 2 ** contentionAttempts++);
         countContentionRetry();
-        await measureCommandPhase('contention_pause', () =>
-          pause(Math.min(Math.random() * maximum, Math.max(0, deadline - Date.now()))),
-        );
+        const backoff = () =>
+          measureCommandPhase('contention_pause', () =>
+            pause(Math.min(Math.random() * maximum, Math.max(0, deadline - Date.now()))),
+          );
+        if (waitForContentionRetry) await measureCommandPhase('retry_admission', () => waitForContentionRetry(backoff));
+        else await backoff();
         if (Date.now() >= deadline) {
           if (error instanceof AccessUnavailableError) throw error;
           throw new CommandUnavailableError('contention', partition);

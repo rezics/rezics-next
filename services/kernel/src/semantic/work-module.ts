@@ -30,6 +30,9 @@ import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
 import roles from '../access/resource-roles.json';
 import { createSubjectPagePublication } from './subject-page-publication.ts';
 import { createSubjectPagePublicationRelay } from './subject-page-publication-relay.ts';
+import { createBookCardPublicationEffect } from './book-card-publication-store.ts';
+import { registerBookCardPublicationWork } from './book-card-publication-work.ts';
+import { createSemanticCopyWorkEvidencePort } from '../search/composition.ts';
 import { registerSubjectPagePublicationWork } from './publication-work.ts';
 import { linkProjection, LINKS_CONSUMER } from './links.ts';
 import { importCatalogueLinkRelayObservers } from './import-catalogue-link-trace.ts';
@@ -106,21 +109,20 @@ export function createSemanticWorkModule(
       // Establish the writer cut before DBOS can resume an old bootstrap delivery.
       if (!context.drainOriginals) await installIdentityEpochBootstrap(context.pool);
       const config = readMembershipWorkConfig(context.env);
-      const names = new Set(Object.values(roles.roles).flat());
-      const actions = new Map(
-        [...names].map((action) => [
-          action,
-          { anonymous: action === 'subject:read' || action === 'definitions:read' || action === 'presentation:read' },
-        ]),
-      );
+      const publicReads = new Set(['subject:read', 'definitions:read', 'presentation:read']);
+      // Public reads need declarations even when no resource role grants them.
+      const names = new Set([...publicReads, ...Object.values(roles.roles).flat()]);
+      const actions = new Map([...names].map((action) => [action, { anonymous: publicReads.has(action) }]));
       const access = createAccess({ actions, auth: config.auth, clock: context.clock });
       const binding = { pool: context.pool, access, clock: context.clock, routeKey: config.routeKey };
+      const bookCardEvidence = createSemanticCopyWorkEvidencePort();
       const publication = createSubjectPagePublication(binding);
       const relay = createSubjectPagePublicationRelay(binding);
       registerSubjectPagePublicationWork(context, publication);
       registerDefinitionCatalogueWork(context);
       const scheduleErasure = registerSemanticErasureWork(context);
       await registerRecordRetentionWork(context);
+      await registerBookCardPublicationWork(context, binding, bookCardEvidence);
       await registerIdentityScopedObservationWork(context);
       registerProviderReviewWork(context);
       const { participants, domain } = installedDomain(composeParticipants(context, searchNativePorts));
@@ -129,6 +131,7 @@ export function createSemanticWorkModule(
       registerIdentityEpochCoordinator(context, participants, domain?.ports.searchCurrentness.prepareCanonicalWriter);
       await registerContextDirectoryWork(context);
       context.addEffects([
+        createBookCardPublicationEffect(binding, bookCardEvidence),
         createCanonicalGenerationWakeEffect(context.pool),
         contextDirectoryEffect(context.pool, context.clock),
         createSemanticErasureEffect(context.pool),

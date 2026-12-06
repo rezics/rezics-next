@@ -24,7 +24,6 @@ import { subjectBody, subjectRead } from './subject-read';
 import { composedSubjectRead } from '../catalogue/music-reader';
 import { readSoftwareCurrentRelease, softwareApplicationType } from '../catalogue/software-releases/model';
 import { isRecord } from './shared';
-import type { SubjectPageData } from './page-model';
 import { loadContextSubject } from './context-subject';
 import {
   readRatings,
@@ -40,8 +39,8 @@ import { readReactionCounts, readOwnReaction, type SubjectOwnReaction } from './
 import { communityOverview, withComposedCommunity } from './subject-community';
 import { projectShareCardPage } from '../../media/share-card-page';
 import { locales } from '../../paraglide/runtime.js';
+import { m } from '../../paraglide/messages.js';
 import { assertSubjectPageReadActive } from './subject-page-read-lifetime';
-import type { KernelClient } from '@rezics/client';
 import { includeReleasedWorkCatalogue } from './subject-page-composition';
 import { enrichVisualNovelCharacters } from './visual-novel-characters/read';
 
@@ -103,6 +102,17 @@ function validateReader(value: unknown): string | null {
   return value;
 }
 
+export const subjectVerification = createServerOnlyFn(async () => {
+  const { env } = await import('cloudflare:workers');
+  const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
+  return {
+    sitekey: config.TURNSTILE_SITE_KEY ?? '',
+    scriptUrl:
+      (import.meta.env.DEV && config.TURNSTILE_SCRIPT_URL) ||
+      'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+  };
+});
+
 const readSubjectPage = createServerFn({ method: 'GET', strict: false })
   .validator((input: unknown) => {
     const value = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
@@ -112,7 +122,13 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
       typeof value.locale !== 'string' ||
       value.locale.length > 35 ||
       (value.subjectType !== undefined && (typeof value.subjectType !== 'string' || value.subjectType.length > 128)) ||
-      (value.view !== undefined && !isView(value.view))
+      (value.view !== undefined && !isView(value.view)) ||
+      (value.overviewSlug !== undefined &&
+        (typeof value.overviewSlug !== 'string' ||
+          value.overviewSlug.length > 128 ||
+          value.view !== undefined ||
+          value.realm !== undefined ||
+          value.board !== undefined))
     )
       throw notFound();
     return {
@@ -122,6 +138,7 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
       realm: validatePageRealm(value.realm),
       board: validatePageBoard(value.board),
       reader: validateReader(value.reader),
+      overviewSlug: typeof value.overviewSlug === 'string' ? value.overviewSlug : undefined,
     };
   })
   .handler(async ({ data }) =>
@@ -136,28 +153,38 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
         data.board,
       );
       assertSubjectPageReadActive(signal);
-      const loaded = await loadSubjectPage(client, data.id, data.view, data.locale, {
-        realm: data.realm,
-        board: data.board,
-        authorization,
-        signal,
-      });
+      const cardLocale = locales.find((locale) => locale === data.locale);
+      const options = { realm: data.realm, board: data.board, authorization, signal };
+      const overview =
+        data.overviewSlug !== undefined && cardLocale !== undefined && authorization === undefined
+          ? {
+              slug: data.overviewSlug,
+              locale: cardLocale,
+              unlabelled: m.subject_value_unlabelled({}, { locale: cardLocale }),
+            }
+          : undefined;
+      const loaded = overview
+        ? await loadSubjectPage(client, data.id, undefined, data.locale, { ...options, overviewAddress: overview })
+        : await loadSubjectPage(client, data.id, data.view, data.locale, options);
       assertSubjectPageReadActive(signal);
+      if (loaded.kind === 'address') return loaded;
+      const verification =
+        overview && loaded.kind === 'page' && loaded.overviewAddress ? await subjectVerification() : undefined;
       // Both branches depend on the admitted Subject, but the current display descriptor does
       // not depend on the historical catalogue release or any subsequent community decoration.
       const subject = loaded.kind === 'page' ? subjectRead(loaded.page) : undefined;
       const type = data.view === undefined && isRecord(subject?.body.related) ? subject?.subject.type : undefined;
+      const overviewTypeFrame = type === 'schema:Book' && loaded.kind === 'page' ? loaded.overviewTypeFrame : undefined;
       const compose = async () => {
         const enriched =
           loaded.kind === 'page'
             ? ({
-                kind: 'page',
+                ...loaded,
                 page: await includeReleasedWorkCatalogue(client, loaded.page, subject?.subject, authorization, signal),
               } as const)
             : loaded;
         assertSubjectPageReadActive(signal);
         if (enriched.kind === 'page') enriched.page.requestedReader = data.reader;
-        const cardLocale = locales.find((locale) => locale === data.locale);
         const shareCard =
           data.realm === undefined && authorization === undefined && cardLocale !== undefined
             ? projectShareCardPage(enriched, { id: data.id, locale: cardLocale })
@@ -193,14 +220,16 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
       const [composed, frame] = await Promise.all([
         compose(),
         type
-          ? import('../../subject/definitions').then(({ typeFrame }) => {
+          ? import('../../subject/definitions').then(({ displayTypeFrame, typeFrame }) => {
               assertSubjectPageReadActive(signal);
-              return typeFrame(type, data.locale);
+              return overviewTypeFrame === undefined
+                ? typeFrame(type, data.locale, signal)
+                : displayTypeFrame(overviewTypeFrame, data.locale);
             })
           : undefined,
       ]);
       assertSubjectPageReadActive(signal);
-      return { ...composed, frame };
+      return { ...composed, frame, ...(verification ? { verification } : {}) };
     }),
   );
 
@@ -717,6 +746,10 @@ export {
   subjectViewPaths,
 } from '../../subject/load-subject';
 
+export async function readPublicSubjectOverview(id: string, slug: string, locale: string, signal: AbortSignal) {
+  return admitPageRead(await readSubjectPage({ data: { id, locale, overviewSlug: slug }, signal }));
+}
+
 export const subjectPageQuery = (
   id: string,
   locale: string,
@@ -733,13 +766,16 @@ export const subjectPageQuery = (
     staleTime: 0,
     queryKey: [...key('subject-page', id, locale, view), realm ?? null, reader, board ?? null],
     retry: false,
-    queryFn: async ({ signal }) =>
-      admitPageRead(
+    queryFn: async ({ signal }) => {
+      const result = admitPageRead(
         await readSubjectPage({
           data: { id, locale, realm, reader, ...(board ? { board } : {}), ...(view !== 'overview' ? { view } : {}) },
           signal,
         }),
-      ),
+      );
+      if (result.kind === 'address') throw new PageReadError('dependency_unavailable', 503);
+      return result;
+    },
   });
 
 export const subjectViewPagesQuery = (

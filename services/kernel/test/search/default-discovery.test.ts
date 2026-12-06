@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import pg from 'pg';
 import { partitionOf, routeOf, newId } from '../../src/route/route.ts';
 import { publicFilterCoverageKey } from '../../src/semantic/public-filter-coverage-pending.ts';
+import { readPublishedBookCards } from '../../src/semantic/book-card-publication-store.ts';
 import { readConfig, startServer } from '../../src/server.ts';
 import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
@@ -73,9 +74,9 @@ test('default Search returns its owner before initial inventory settles and canc
   expect(aborted).toBe(true);
 }, 10_000);
 
-test('default worker registers Search erasure with real producers while indexing is unconfigured', async () => {
+test('default worker publishes and repairs Book cards while Search indexing is unconfigured', async () => {
   const driver = await createSemanticDriver(undefined, { isolatedAuth: true });
-  const { runtime } = driver.fixtures;
+  const { pool, runtime } = driver.fixtures;
   let worker: ReturnType<typeof startOutcomeWorkerProcess> | undefined;
   try {
     const env = workerTestEnv({
@@ -100,6 +101,37 @@ test('default worker registers Search erasure with real producers while indexing
     expect(registrations.registeredModules).toContain('search');
     expect(registrations.searchStarterInvocations).toBe(0);
     expect(registrations.startedServices.semantic).toBeGreaterThan(0);
+
+    const created = await driver.request(
+      'editor',
+      'POST',
+      '/v1/subjects',
+      { type: 'schema:Book', labels: { en: 'Managed Book', 'zh-Hant': '出版測試' } },
+      { 'Idempotency-Key': `"${randomUUID()}"` },
+    );
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const { id } = created.body.subject as { id: string };
+    const languages = ['zh-Hant'];
+    const published = await eventually(async () => {
+      const {
+        rows: [delivery],
+      } = await pool.query<{ status: string }>(
+        `SELECT w.status FROM core.outbox o JOIN dbos.workflow_status w
+           ON w.workflow_uuid='fx:'||o.epoch||':'||o.partition_no||':'||o.position||':'||o.event_seq
+                              ||':semantic_book_card_publication'
+          WHERE o.subject=$1 AND o.type='com.rezics.subject.created.v1'`,
+        [id],
+      );
+      if (delivery?.status !== 'SUCCESS') return;
+      const cards = await readPublishedBookCards(pool, [id], languages);
+      if (cards.has(id)) return cards;
+    });
+    expect(published.get(id)?.summary.label?.value).toBe('出版測試');
+    await readPublishedBookCards.discard(pool, published);
+    const rebuilt = await eventually(async () => (await readPublishedBookCards(pool, [id], languages)).get(id));
+    expect(rebuilt.summary).toEqual(published.get(id)?.summary);
+    await readPublishedBookCards.discard(pool, published);
+    expect((await readPublishedBookCards(pool, [id], languages)).has(id)).toBe(true);
   } finally {
     await worker?.close();
     await driver.close();

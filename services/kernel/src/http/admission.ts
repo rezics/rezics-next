@@ -2,6 +2,7 @@ import { ProblemError } from './problem.ts';
 import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
 
 export const ADMISSION_LIMITS = { permits: 8, reserved: 2, bearer: 4, queue: 32 } as const;
+const MAX_RESERVED_NORMAL_RETURNS = 2;
 
 export type AdmissionLane = 'normal' | 'reserved';
 export type JobContext = { deadline: number; signal?: AbortSignal };
@@ -19,8 +20,11 @@ type Waiter = {
   abort?: () => void;
 };
 
-/** Temporarily releases a permit during an explicit wait, then fairly reacquires it. */
-export type AdmissionYield = <T>(wait: () => Promise<T>) => Promise<T>;
+type AdmissionYieldOptions = { reserveReturn: true };
+/** Temporarily releases a permit during an explicit wait, then fairly reacquires it.
+ * With a reserved return, keep the live permit if the existing queue has no return position.
+ */
+export type AdmissionYield = <T>(wait: () => Promise<T>, options?: AdmissionYieldOptions) => Promise<T>;
 
 function overloaded(): ProblemError {
   return new ProblemError('overloaded', { headers: { 'retry-after': '1' } });
@@ -40,6 +44,7 @@ export class Admission {
   private readonly active = { normal: 0, reserved: 0, bearer: 0 };
   private readonly queue: Waiter[] = [];
   private readonly normalJobs = new WeakMap<AdmissionYield, HeldNormalJob>();
+  private reservedNormalReturns = 0;
 
   constructor(limits: Limits = ADMISSION_LIMITS) {
     this.limits = { ...limits, bearer: limits.bearer ?? ADMISSION_LIMITS.bearer };
@@ -66,8 +71,24 @@ export class Admission {
 
   private requireNormalCapacity(context: JobContext): void {
     requireLiveJob(context);
-    if (!this.available('normal') && this.queue.length >= this.limits.queue && this.lastQueuedBearer() === -1)
-      throw overloaded();
+    if (!this.available('normal') && this.queueFull() && this.lastQueuedBearer() === -1) throw overloaded();
+  }
+
+  private queueFull() {
+    return this.queue.length + this.reservedNormalReturns >= this.limits.queue;
+  }
+
+  private canReserveNormalReturn() {
+    if (this.reservedNormalReturns >= MAX_RESERVED_NORMAL_RETURNS) return false;
+    const queuedNormal = this.queue.filter((waiter) => waiter.lane === 'normal').length;
+    // Releasing this permit drains one normal waiter synchronously. Its queue
+    // position can fund the return even when the queue is currently full.
+    const handoff = queuedNormal > 0 ? 1 : 0;
+    return (
+      this.queue.length + this.reservedNormalReturns - handoff < this.limits.queue &&
+      (this.limits.normalQueue === undefined ||
+        queuedNormal + this.reservedNormalReturns - handoff < this.limits.normalQueue)
+    );
   }
 
   /** A sequential Access preparation may use the enclosing native job's live permit. */
@@ -95,9 +116,15 @@ export class Admission {
     let active = true;
     let finished = false;
     const held: HeldNormalJob | undefined = lane === 'normal' ? { context } : undefined;
-    const yieldPermit: AdmissionYield = async <Value>(wait: () => Promise<Value>) => {
+    const yieldPermit: AdmissionYield = async <Value>(wait: () => Promise<Value>, options?: AdmissionYieldOptions) => {
       if (finished || !active) throw new Error('Admission permit is no longer active');
       if (held?.pending) throw new Error('Cannot yield during Access preparation');
+      const reserveReturn = options?.reserveReturn === true;
+      if (reserveReturn) {
+        requireLiveJob(context);
+        if (lane !== 'normal' || !this.canReserveNormalReturn()) return wait();
+        this.reservedNormalReturns++;
+      }
       active = false;
       this.normalJobs.delete(yieldPermit);
       release();
@@ -109,6 +136,9 @@ export class Admission {
       } catch (error) {
         failure = error;
         failed = true;
+      } finally {
+        // Exchange this position for the FIFO reacquisition in the same turn.
+        if (reserveReturn) this.reservedNormalReturns--;
       }
       if (finished) {
         if (failed) throw failure;
@@ -125,12 +155,13 @@ export class Admission {
           active = true;
           if (held) this.normalJobs.set(yieldPermit, held);
         } catch (error) {
-          if (!failed) {
+          // A native outcome cannot resume fallback work after failed reentry.
+          if (reserveReturn || !failed) {
             failure = error;
             failed = true;
           }
         }
-      } else if (!failed) {
+      } else if (reserveReturn || !failed) {
         failure = abortReason(context.signal);
         failed = true;
       }
@@ -162,12 +193,12 @@ export class Admission {
     if (
       lane === 'normal' &&
       normalQueue !== undefined &&
-      this.queue.length >= normalQueue &&
-      this.queue.filter((waiter) => waiter.lane === 'normal').length >= normalQueue
+      this.queue.length + this.reservedNormalReturns >= normalQueue &&
+      this.queue.filter((waiter) => waiter.lane === 'normal').length + this.reservedNormalReturns >= normalQueue
     ) {
       return Promise.reject(overloaded());
     }
-    if (this.queue.length >= this.limits.queue) {
+    if (this.queueFull()) {
       // An untouched bearer can retry. Keep room for work that already authenticated.
       const lastBearer = lane === 'bearer' ? -1 : this.lastQueuedBearer();
       if (lastBearer === -1) throw overloaded();

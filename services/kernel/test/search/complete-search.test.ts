@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { assertCompleteSearch } from '../../src/search/complete-search.ts';
+import { assertCompleteSearch, exactSearchWindow } from '../../src/search/complete-search.ts';
 import { SearchUnavailableError } from '../../src/search/opensearch.ts';
 
 // Synthetic native protocol fixtures: these prove no source, permission or API outcome facts.
@@ -16,6 +16,14 @@ test('successful can already include skipped shards', () => {
   const body = complete();
   body._shards.skipped = 2;
   expect(assertCompleteSearch(body)).toBeUndefined();
+});
+
+test('a full raw window is complete only when its count is exact and matches all returned hits', () => {
+  expect(exactSearchWindow({ value: 3, relation: 'eq' }, 3)).toBe(true);
+  expect(exactSearchWindow({ value: 4, relation: 'eq' }, 3)).toBe(false);
+  expect(exactSearchWindow({ value: 3, relation: 'gte' }, 3)).toBe(false);
+  expect(exactSearchWindow({ value: '3', relation: 'eq' }, 3)).toBe(false);
+  expect(exactSearchWindow(undefined, 3)).toBe(false);
 });
 
 test('a complete zero-hit response is legitimate, including zero shard counters', () => {

@@ -56,9 +56,10 @@ export async function readFollowDiscovery(
   const route = routeOf(accountId);
   if (route === null || !Number.isSafeInteger(authnEpoch) || authnEpoch <= 0)
     return { state: 'unavailable', reason: 'identity' };
+  const hasTargets = owned.length > 0;
   // Production Access binds prepared checks to the verified actor object.
-  const canFollow = scopes.includes('follow:create');
-  const canUnfollow = scopes.includes('follow:delete');
+  const canFollow = hasTargets && scopes.includes('follow:create');
+  const canUnfollow = hasTargets && scopes.includes('follow:delete');
   const partition = partitionOf(route);
   const snapshot = async () => {
     requireAccessDeadline(deadline);
@@ -74,7 +75,7 @@ export async function readFollowDiscovery(
     let time: Awaited<ReturnType<typeof mintReadTime>> | undefined;
     try {
       return await withFollowDiscoveryReadConnection(dependencies.pool, deadline, async (client) => {
-        time = await mintReadTime(client, dependencies.clock);
+        if (hasTargets) time = await mintReadTime(client, dependencies.clock);
         const home = await readPartition(client, partition);
         if (!home || home.writeState !== 'active' || home.movedTo !== null)
           throw new CommandUnavailableError('fenced', partition);
@@ -88,6 +89,9 @@ export async function readFollowDiscovery(
         ) {
           return null;
         }
+        const placement = { epoch: home.epoch, node: home.node };
+        // The empty overlay still closes against the acting account and its home.
+        if (!hasTargets) return { ...placement, rows: [] };
         const actions = {
           follow: follow ? await follow(client, time) : false,
           unfollow: unfollow ? await unfollow(client, time) : false,
@@ -102,8 +106,7 @@ export async function readFollowDiscovery(
         if (rows.size !== found.rows.length || rows.size > owned.length)
           throw new Error('Follow discovery exceeded its full-key bound');
         const result = {
-          epoch: home.epoch,
-          node: home.node,
+          ...placement,
           rows: owned.map((target) => {
             const row = rows.get(target.targetId);
             if (row && (row.targetType !== target.targetType || !['following', 'unfollowed'].includes(row.state)))

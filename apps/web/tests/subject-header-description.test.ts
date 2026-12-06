@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { Window } from 'happy-dom';
@@ -15,6 +15,7 @@ import { ResultList } from '../src/search/results.tsx';
 import { pageHead } from '../src/shell/head.ts';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { subjectHead } from '../src/features/pages/subject-head.ts';
+import * as subjectSummary from '../src/features/pages/subject-page-summary.ts';
 import { renderSubject, withPageVisitHost } from './helpers/subject-render';
 
 const SubjectPage = withPageVisitHost(SubjectPageContent);
@@ -87,6 +88,31 @@ function aboutOf(html: string) {
   template.innerHTML = html;
   return template.content.querySelector('section[data-slot="subject-summary"]')?.outerHTML ?? '';
 }
+
+test('the ordinary Book body leaves its JSON-LD graph to the route head', () => {
+  const page = loaded();
+  const graph = spyOn(subjectSummary, 'subjectPageJsonLd');
+  try {
+    const overview = render(page);
+    expect(aboutOf(overview)).toContain(summary);
+    expect(overview).not.toContain('application/ld+json');
+    expect(graph).not.toHaveBeenCalled();
+
+    const head = subjectHead(page, {
+      origin: 'https://rezics.com',
+      locale: 'en',
+      path: `/en/subjects/${page.subject}/little-prince`,
+    });
+    expect(head.scripts?.filter(({ type }) => type === 'application/ld+json')).toHaveLength(1);
+    expect(graph).toHaveBeenCalledTimes(1);
+
+    const standalone = renderToString(createElement(SubjectPage, { page, locale: 'en', messages }));
+    expect(standalone).toContain('application/ld+json');
+    expect(graph).toHaveBeenCalledTimes(2);
+  } finally {
+    graph.mockRestore();
+  }
+});
 
 test('the subject page header shows no description, and the recorded paraphrased summary appears once in About', () => {
   const html = render(loaded());

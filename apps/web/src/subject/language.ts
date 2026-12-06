@@ -1,35 +1,17 @@
+import { subjectOriginalLanguage, subjectTitleValues } from '@rezics/composition';
 import type { Subject } from './types.ts';
 
 /** The property whose values are language codes. */
 export const LANGUAGE_PROPERTY = 'schema:inLanguage';
-const NAME_PROPERTY = 'schema:name';
 const LANGUAGE_CODE = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/;
-
-// Partial statements can expose their rank while withholding the value.
-type Statement = { rank: string; value?: { type: string; content?: unknown } };
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function statementValues(subject: Subject, property: string): unknown[] {
-  const all = subject.statements as unknown as Record<string, Statement[]>;
-  if (!Object.hasOwn(all, property)) return [];
-  const statements = (all[property] ?? []).filter(({ value }) => value !== undefined);
-  const preferred = statements.filter((statement) => statement.rank === 'preferred');
-  const selected = preferred.length ? preferred : statements.filter((statement) => statement.rank === 'normal');
-  return selected.flatMap(({ value }) => (value?.type === 'value' ? [value.content] : []));
-}
-
-/** The language a subject was first written in: its original title's, otherwise its `schema:inLanguage`. */
+/** The language a subject was first written in. */
 export function originalLanguage(subject: Subject): string | undefined {
-  for (const content of statementValues(subject, NAME_PROPERTY)) {
-    if (record(content) && typeof content.language === 'string' && LANGUAGE_CODE.test(content.language))
-      return content.language;
-  }
-  for (const content of statementValues(subject, LANGUAGE_PROPERTY)) {
-    if (typeof content === 'string' && LANGUAGE_CODE.test(content)) return content;
-  }
+  return subjectOriginalLanguage(subject.statements);
 }
 
 /** The title the subject was first written under, with its language, when it has one. */
@@ -38,7 +20,7 @@ export function originalTitle(subject: Subject): { text: string; lang: string } 
   if (lang === undefined) return undefined;
   const label = Object.hasOwn(subject.labels, lang) ? subject.labels[lang] : undefined;
   if (label) return { text: label, lang };
-  for (const content of statementValues(subject, NAME_PROPERTY)) {
+  for (const content of subjectTitleValues(subject.statements, 'schema:name')) {
     if (record(content) && content.language === lang && typeof content.text === 'string' && content.text)
       return { text: content.text, lang };
   }

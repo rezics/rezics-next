@@ -397,6 +397,40 @@ test('a subject redirect cannot change operation, origin or canonical URL custod
   }
 });
 
+test('an overview address requires the original and its sole successor to agree with the native redirect', async () => {
+  for (const [from, to, finalId] of [
+    [book, survivor, survivor],
+    [merged, book, survivor],
+    [merged, survivor, book],
+    [merged, survivor, survivor],
+  ]) {
+    const seen: string[] = [];
+    const operation = readPage({
+      incoming: incoming(),
+      session: { ring, scope },
+      reads: { probe: { kind: 'subject', id: merged } },
+      verifyOverviewAddress: true,
+      async dispatch(request) {
+        seen.push(new URL(request.url).pathname);
+        return seen.length === 1
+          ? Response.json(
+              { redirect: { from, to } },
+              { status: 308, headers: { location: `/v1/subjects/${survivor}` } },
+            )
+          : Response.json({ subject: { id: finalId } });
+      },
+    });
+    if (from !== merged || to !== survivor) {
+      expect((await operation).results.probe?.status).toBe(308);
+      expect(seen).toEqual([`/v1/subjects/${merged}`]);
+      continue;
+    }
+    if (finalId !== survivor) await expect(operation).rejects.toMatchObject({ code: 'dependency_unavailable' });
+    else expect((await operation).results.probe).toEqual({ status: 200, body: { subject: { id: survivor } } });
+    expect(seen).toEqual([`/v1/subjects/${merged}`, `/v1/subjects/${survivor}`]);
+  }
+});
+
 test('a second canonical redirect is returned without a third dispatch and preserves both observations', async () => {
   const seen: string[] = [];
   const page = await readPage({

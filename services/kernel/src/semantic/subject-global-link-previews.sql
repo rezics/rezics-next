@@ -2,7 +2,7 @@
 -- so a large property cannot consume another property's preview or sentinel.
 SELECT wanted.property, payload.slot_id::text AS slot, page.statement_id::text AS statement,
        NULLIF(page.target_subject_id, '00000000-0000-0000-0000-000000000000'::uuid)::text AS target,
-       payload.external, payload.value, page.order_key
+       payload.external, payload.value, page.order_key, native.fact AS native_fact
 FROM unnest(:properties::text[]) AS wanted(property)
 CROSS JOIN LATERAL (
   SELECT links.route, links.subject_id, links.statement_id, links.target_subject_id, links.order_key
@@ -25,4 +25,39 @@ JOIN semantic.outbound_link AS payload
  AND (payload.order_key, payload.target_subject_id, payload.statement_id) BETWEEN
      (page.order_key, page.target_subject_id, page.statement_id) AND
      (page.order_key, page.target_subject_id, page.statement_id)
+-- Only an exact compact assertion with one native recording revision and no
+-- proposal can supply its own provenance. The caller still checks disclosure.
+LEFT JOIN LATERAL (
+  SELECT jsonb_build_object('kind', f.kind, 'language', f.language, 'property', f.property,
+    'statement_id', f.statement_id, 'operation', f.operation, 'body', f.body,
+    'fact_release', revision.release, 'fact_revision', revision.revision) AS fact
+  FROM LATERAL (
+    SELECT h.operation FROM semantic.fact h
+    WHERE (h.route,h.subject_id,h.slot_id)=(page.route,page.subject_id,payload.slot_id)
+    ORDER BY h.log_seq DESC LIMIT 1
+  ) head
+  CROSS JOIN LATERAL (
+    SELECT s.kind,s.language,s.property,s.statement_id,s.operation,s.body,s.recorded_transaction_id,s.relation
+    FROM semantic.fact s
+    WHERE (s.route,s.subject_id,s.slot_id,s.statement_id)=
+          (page.route,page.subject_id,payload.slot_id,page.statement_id)
+      AND s.statement_id IS NOT NULL AND s.kind='statement'
+    ORDER BY s.log_seq DESC LIMIT 1
+  ) f
+  CROSS JOIN LATERAL (
+    SELECT min(r.revision) AS revision,min(r.release) AS release
+    FROM (
+      SELECT revision,release,source FROM semantic.revision
+      WHERE (route,subject_id,recorded_transaction_id)=(page.route,page.subject_id,f.recorded_transaction_id)
+      LIMIT 2
+    ) r
+    HAVING count(*)=1 AND bool_and(r.source IS NULL OR r.source='null'::jsonb)
+  ) revision
+  WHERE :prove_native::boolean AND head.operation<>'expand' AND f.operation='assert'
+    AND f.property=wanted.property AND f.relation AND octet_length(f.body::text)<=8192
+    AND EXISTS (SELECT FROM semantic.subject s
+      WHERE (s.route,s.subject_id)=(page.route,page.subject_id) AND s.visibility='visible')
+    AND NOT EXISTS (SELECT FROM semantic.candidate c
+      WHERE (c.route,c.subject_id,c.candidate_id)=(page.route,page.subject_id,page.statement_id))
+) native ON true
 ORDER BY wanted.property, page.order_key, page.target_subject_id, page.statement_id;

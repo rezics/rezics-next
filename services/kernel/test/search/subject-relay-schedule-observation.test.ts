@@ -14,6 +14,166 @@ async function until(observed: () => boolean, detail: string) {
   }
 }
 
+async function reofferNewerHead(caughtUp: boolean) {
+  const consumer = 'search_test_subjects_g1';
+  const partition = 11;
+  const first = { partition_no: partition, position: '9007199254740993' };
+  const newer = { ...first, position: '9007199254740994' };
+  const finishFirst = Promise.withResolvers<void>();
+  const finishDiscovery = Promise.withResolvers<void>();
+  let scans = 0;
+  mock.module('../../src/events/relay-discovery.ts', () => ({
+    createRelayDiscovery: () => async () => {
+      const scan = ++scans;
+      if (scan >= 3) await finishDiscovery.promise;
+      return new Map([[consumer, scan === 1 ? [first] : scan === 2 ? [newer] : []]]);
+    },
+  }));
+  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
+    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
+  }));
+  const { startRelays } = await import('../../src/events/relays.ts');
+  const events: RelayScheduleObservation[] = [];
+  let runs = 0;
+  const scheduler = startRelays(
+    { options: { max: 2 } } as Pool,
+    [
+      {
+        consumer,
+        async run(home) {
+          expect(home).toBe(partition);
+          const run = ++runs;
+          if (run === 1) await finishFirst.promise;
+          return {
+            status: 'read',
+            envelopes: 1,
+            position: BigInt(run > 1 || caughtUp ? newer.position : first.position),
+          };
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 2, observeSchedule: (event) => events.push(event) },
+  );
+  try {
+    await until(
+      () => events.filter(({ kind }) => kind === 'scan').length === 2,
+      'The active owner never saw the newer head',
+    );
+    expect(runs).toBe(1);
+    finishFirst.resolve();
+    if (caughtUp) {
+      await until(() => scans === 3 && events.some(({ kind }) => kind === 'release'), 'The first turn did not finish');
+      expect(runs).toBe(1);
+    } else {
+      await until(() => runs === 2, 'The known newer Book work waited for the next native scan');
+      expect(events.filter(({ kind }) => kind === 'claim')).toMatchObject([
+        { partition, through: first.position },
+        { partition, through: newer.position },
+      ]);
+    }
+  } finally {
+    const done = scheduler.stop();
+    finishFirst.resolve();
+    finishDiscovery.resolve();
+    await done;
+  }
+}
+
+async function resumeCapturedHead(caughtUp: boolean) {
+  const subject = 'search_test_subjects_g1';
+  const discovery = 'search_test_discovery_g1';
+  const partition = 11;
+  const observedHead = 9007199254740993n;
+  const firstBatch = Promise.withResolvers<void>();
+  const secondScan = Promise.withResolvers<void>();
+  const peerBatch = Promise.withResolvers<void>();
+  let scans = 0;
+  mock.module('../../src/events/relay-discovery.ts', () => ({
+    createRelayDiscovery:
+      () =>
+      async ([consumer]: string[]) => {
+        if (consumer === discovery) return new Map([[discovery, [{ partition_no: 22, position: '1' }]]]);
+        if (++scans > 1) {
+          await secondScan.promise;
+          return new Map([[subject, []]]);
+        }
+        return new Map([[subject, [{ partition_no: partition, position: String(observedHead) }]]]);
+      },
+  }));
+  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
+    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
+  }));
+  const { startRelays } = await import('../../src/events/relays.ts');
+  const pool = { options: { max: 2 } } as Pool;
+  const events: RelayScheduleObservation[] = [];
+  const checkpoints: bigint[] = [];
+  let subjectRuns = 0;
+  const subjectScheduler = startRelays(
+    pool,
+    [
+      {
+        consumer: subject,
+        async run(home) {
+          expect(home).toBe(partition);
+          const current = ++subjectRuns;
+          if (current === 1) await firstBatch.promise;
+          const position = current > 1 || caughtUp ? observedHead : observedHead - 1n;
+          checkpoints.push(position);
+          return { status: 'read', envelopes: current === 1 ? 64 : 1, position };
+        },
+      },
+    ],
+    { intervalMs: 2, observeSchedule: (event) => events.push(event) },
+  );
+  const discoveryScheduler = startRelays(
+    pool,
+    [
+      {
+        consumer: discovery,
+        async run() {
+          await peerBatch.promise;
+          return { status: 'read', envelopes: 1, position: 1n };
+        },
+      },
+    ],
+    { intervalMs: 10_000, observeSchedule: (event) => events.push(event) },
+  );
+  const claims = () => events.filter(({ kind }) => kind === 'claim').map(({ consumer }) => consumer);
+  try {
+    await until(
+      () => scans >= 2 && events.some(({ consumer, kind }) => consumer === discovery && kind === 'scan'),
+      'Expected a waiting peer and a blocked follow-up scan',
+    );
+    expect(claims()).toEqual([subject]);
+    firstBatch.resolve();
+    await until(() => claims().length === 2, 'The waiting Discovery home did not receive the first released slot');
+    expect(claims()).toEqual([subject, discovery]);
+    expect(checkpoints).toEqual([caughtUp ? observedHead : observedHead - 1n]);
+    peerBatch.resolve();
+    if (caughtUp) {
+      await until(
+        () => events.some(({ consumer, kind }) => consumer === discovery && kind === 'release'),
+        'The Discovery peer did not finish',
+      );
+      expect(claims()).toEqual([subject, discovery]);
+    } else {
+      await until(() => checkpoints.length === 2, 'The original tail waited for the blocked follow-up scan');
+      expect(claims()).toEqual([subject, discovery, subject]);
+      expect(checkpoints).toEqual([observedHead - 1n, observedHead]);
+      expect(events.filter((event) => event.kind === 'claim' && event.consumer === subject)).toMatchObject([
+        { partition, through: String(observedHead) },
+        { partition, through: String(observedHead) },
+      ]);
+    }
+  } finally {
+    const drains = [subjectScheduler.stop(), discoveryScheduler.stop()];
+    firstBatch.resolve();
+    peerBatch.resolve();
+    secondScan.resolve();
+    await Promise.all(drains);
+  }
+}
+
 async function observeSchedule() {
   const faulted = 11;
   const independent = 22;
@@ -153,6 +313,64 @@ async function observeSchedule() {
   }
 }
 
+async function yieldToQueuedHome(hasPeer: boolean) {
+  const consumer = 'search_test_subjects_g1';
+  const first = { partition_no: 11, position: '65' };
+  const peer = { partition_no: 22, position: '1' };
+  const finishTail = Promise.withResolvers<void>();
+  const nextScan = Promise.withResolvers<void>();
+  let scans = 0;
+  mock.module('../../src/events/relay-discovery.ts', () => ({
+    createRelayDiscovery: () => async () => {
+      if (++scans === 1) return new Map([[consumer, hasPeer ? [first, peer] : [first]]]);
+      await nextScan.promise;
+      return new Map([[consumer, []]]);
+    },
+  }));
+  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
+    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
+  }));
+  const { startRelays } = await import('../../src/events/relays.ts');
+  const events: RelayScheduleObservation[] = [];
+  const starts: [number, bigint][] = [];
+  const checkpoints = new Map<number, bigint>();
+  const scheduler = startRelays(
+    { options: { max: 2 } } as Pool,
+    [
+      {
+        consumer,
+        async run(home) {
+          const checkpoint = checkpoints.get(home) ?? 0n;
+          starts.push([home, checkpoint]);
+          if (checkpoint === 64n) await finishTail.promise;
+          const position = home === peer.partition_no ? 1n : checkpoint === 0n ? 64n : 65n;
+          checkpoints.set(home, position);
+          return { status: 'read', envelopes: Number(position - checkpoint), position };
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 2, observeSchedule: (event) => events.push(event) },
+  );
+  try {
+    await until(() => starts.length >= 2, 'The scheduler did not admit the next batch');
+    expect(starts[1]).toEqual(hasPeer ? [peer.partition_no, 0n] : [first.partition_no, 64n]);
+    if (hasPeer) await until(() => starts.length === 3, 'The captured tail waited for a new scan');
+    expect(starts.at(-1)).toEqual([first.partition_no, 64n]);
+    expect(checkpoints.get(first.partition_no)).toBe(64n);
+    if (hasPeer) expect(checkpoints.get(peer.partition_no)).toBe(1n);
+    expect(events.flatMap((event) => (event.kind === 'claim' ? [event.partition] : []))).toEqual(
+      hasPeer ? [first.partition_no, peer.partition_no, first.partition_no] : [first.partition_no],
+    );
+    finishTail.resolve();
+    await until(() => checkpoints.get(first.partition_no) === 65n, 'The captured tail did not settle');
+  } finally {
+    const stopped = scheduler.stop();
+    finishTail.resolve();
+    nextScan.resolve();
+    await stopped;
+  }
+}
+
 async function observeParkedTransport(control: 'pause' | 'stop') {
   const first = { partition_no: 11, position: '7' };
   const second = { partition_no: 22, position: '8' };
@@ -189,7 +407,7 @@ async function observeParkedTransport(control: 'pause' | 'stop') {
   const projections: RelayProjectionObservation[] = [];
   const started: number[] = [];
   const sending: number[] = [];
-  const replied: number[] = [];
+  const replied = new Map<number, number>();
   const checkpointed: number[] = [];
   const failed: number[] = [];
   const peerStarted: number[] = [];
@@ -256,7 +474,7 @@ async function observeParkedTransport(control: 'pause' | 'stop') {
                   ]);
                   expect(result).toMatchObject({ kind: 'response', items: [expect.any(String)] });
                 } finally {
-                  replied.push(partition);
+                  replied.set(partition, performance.now());
                 }
               });
             } catch (error) {
@@ -338,13 +556,14 @@ async function observeParkedTransport(control: 'pause' | 'stop') {
     expect(sending).toEqual(started);
 
     pendingReplies.get(first.partition_no)!.resolve();
-    await until(() => replied.includes(first.partition_no), 'The first transport reply did not arrive');
+    await until(() => replied.has(first.partition_no), 'The first transport reply did not arrive');
     expect(checkpointed).toEqual([]);
     let drained = false;
     const draining = scheduler[control]().then(() => {
       drained = true;
     });
     expect(drained).toBe(false);
+    const releasedPeerAt = performance.now();
     peerReplies.get(peers[1]!.partition_no)!.resolve();
     await until(
       () => checkpointed.includes(first.partition_no),
@@ -363,6 +582,15 @@ async function observeParkedTransport(control: 'pause' | 'stop') {
       const claims = events.filter((event) => event.kind === 'claim' && event.partition === home.partition_no);
       expect(claims).toHaveLength(2);
       expect(claims[1]).toMatchObject({ resumed: true, parkedGrantSequence: claims[0]!.sequence });
+      const resumed = claims[1]!;
+      if (resumed.kind !== 'claim') throw new Error('Expected a resumed relay grant');
+      const { atMs, transportSettledAtMs } = resumed;
+      expect(transportSettledAtMs).toBeGreaterThanOrEqual(replied.get(home.partition_no)!);
+      expect(transportSettledAtMs).toBeLessThanOrEqual(atMs);
+      if (home === first) {
+        expect(transportSettledAtMs).toBeLessThanOrEqual(releasedPeerAt);
+        expect(atMs).toBeGreaterThanOrEqual(releasedPeerAt);
+      }
       const read = projections.find(
         (event) => event.partition === home.partition_no && event.progress.phase === 'read',
       );
@@ -424,6 +652,24 @@ function isolatedScheduleTest(name: string, exercise: () => Promise<void>) {
 isolatedScheduleTest(
   'ordinary Subject schedule observations preserve independent progress and a two-slot bound',
   observeSchedule,
+);
+isolatedScheduleTest('ordinary Subject reoffers a newer observed head after the active grant', () =>
+  reofferNewerHead(false),
+);
+isolatedScheduleTest('ordinary Subject does not reoffer a newer head already covered by the grant', () =>
+  reofferNewerHead(true),
+);
+isolatedScheduleTest('ordinary Subject reoffers the captured tail after yielding its shared grant', () =>
+  resumeCapturedHead(false),
+);
+isolatedScheduleTest('ordinary Subject does not reoffer a covered tail when yielding its shared grant', () =>
+  resumeCapturedHead(true),
+);
+isolatedScheduleTest('queued Subject home settles before the oldest home starts its captured tail', () =>
+  yieldToQueuedHome(true),
+);
+isolatedScheduleTest('ordinary Subject keeps one grant through a captured tail when no home is waiting', () =>
+  yieldToQueuedHome(false),
 );
 for (const control of ['pause', 'stop'] as const) {
   isolatedScheduleTest(`ordinary Subject parked transport returns its grant and drains on ${control}`, () =>

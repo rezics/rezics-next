@@ -10,7 +10,7 @@ import type {
   PublicRatingSnapshot,
   PublicRatingSource,
 } from '../search/rating-source.ts';
-import { readPublicFigures } from './public-figure.ts';
+import { readPublicFigures, readRoutedPublicFigures } from './public-figure.ts';
 import readPublicRatingEpochSql from './public-rating-source-epoch.sql';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
@@ -63,27 +63,44 @@ function toPublicFigure(figure: Awaited<ReturnType<typeof readPublicFigures>>[nu
 }
 
 export async function readNativeSearchPublicRating(client: Pick<Pool, 'query'>, partition: number, subject: string) {
-  const [figure] = await readPublicFigures(
-    client,
-    {
-      partition,
-      questionId: STANDARD_QUESTION_ID,
-      populationId: GLOBAL_CONTEXT.id,
-      subjectIds: [subject],
-    },
-    'native',
-  );
+  const [figure] = await readPublicFigures(client, {
+    partition,
+    questionId: STANDARD_QUESTION_ID,
+    populationId: GLOBAL_CONTEXT.id,
+    subjectIds: [subject],
+  });
   return figure?.count ? toPublicFigure(figure) : undefined;
 }
 
-async function readSnapshot(client: Pick<Pool, 'query'>, partition: number, subjectIds: readonly string[]) {
+/** Resolve the same released figures with one keyset in the co-located owner snapshot. */
+export async function readBookIndexCohortPublicRatings(client: Pick<Pool, 'query'>, subjectIds: readonly string[]) {
+  const figures = await readRoutedPublicFigures(client, {
+    questionId: STANDARD_QUESTION_ID,
+    populationId: GLOBAL_CONTEXT.id,
+    subjectIds,
+  });
+  return new Map(
+    figures.filter(({ count }) => count !== 0).map((figure) => [figure.subjectId, toPublicFigure(figure)]),
+  );
+}
+
+async function readPartitionPosition(client: Pick<Pool, 'query'>, partition: number): Promise<bigint> {
   const partitionResult = await client.query<{ position: string }>(
     'SELECT "position"::text AS position FROM core.partition WHERE partition_no = $1',
     [partition],
   );
   const partitionRow = partitionResult.rows[0];
   if (!partitionRow) throw new Error('Rating source partition position is unavailable');
+  return BigInt(partitionRow.position);
+}
 
+async function readSnapshot(
+  client: Pick<Pool, 'query'>,
+  partition: number,
+  subjectIds: readonly string[],
+  observedPosition?: bigint,
+) {
+  const position = observedPosition ?? (await readPartitionPosition(client, partition));
   const current = await readPublicFigures(client, {
     partition,
     questionId: STANDARD_QUESTION_ID,
@@ -96,17 +113,22 @@ async function readSnapshot(client: Pick<Pool, 'query'>, partition: number, subj
     const publicFigure = toPublicFigure(figure);
     figures.set(publicFigure.subjectId, publicFigure);
   }
-  return { partition, position: BigInt(partitionRow.position), figures };
+  return { partition, position, figures };
 }
 
-/** Read the Rating owner's figure and position using the Semantic reader's live repeatable-read transaction. */
+/** Read the Rating owner's figures in the live transaction that observed this partition position. */
 export function readPublicRatingSnapshotInTransaction(
   client: Pick<Pool, 'query'>,
   partition: number,
   subjectIds: readonly string[],
+  observation?: Readonly<{ partition: number; position: bigint }>,
 ): Promise<PublicRatingSnapshot> {
   validateRead(partition, subjectIds);
-  return readSnapshot(client, partition, subjectIds);
+  const position =
+    observation?.partition === partition && typeof observation.position === 'bigint' && observation.position >= 0n
+      ? observation.position
+      : undefined;
+  return readSnapshot(client, partition, subjectIds, position);
 }
 
 /** Compose the search rating source from current public figures for the standard question and Global population. */

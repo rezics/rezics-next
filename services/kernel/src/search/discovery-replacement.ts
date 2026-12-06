@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -18,6 +19,41 @@ import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.
 
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type BookViewRenewal = { releaseHead: number; releaseDigest: string; bootstrap: string };
+type BookViewPublicationPin = BookViewRenewal & { settledRegistration?: string };
+type BookViewWrite = 'waiting' | 'rank-writer-busy' | 'superseded' | 'current' | 'changed';
+type BookViewPublishedProof = NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;
+export type BookRankPublicationProof = Pick<
+  BookViewPublishedProof,
+  | 'definition'
+  | 'registration'
+  | 'bootstrap'
+  | 'release_head'
+  | 'release_digest'
+  | 'receiver_receipt'
+  | 'engine_checkpoint'
+  | 'can_replay'
+  | 'retention_current'
+>;
+type ReadBookRankProof = (client: PoolClient) => Promise<BookRankPublicationProof | undefined>;
+export type ReserveBookRank<T> = (
+  client: PoolClient,
+  proof: Readonly<{
+    target: ReplacementCopy;
+    named: DiscoveryCandidateRegistration;
+    published: BookRankPublicationProof;
+  }>,
+) => Promise<T | undefined>;
+type BookViewRank<T> =
+  | Readonly<{ prepare: () => Promise<ReserveBookRank<T> | undefined> }>
+  | Readonly<{ reserve: ReserveBookRank<T>; reattest?: true; readProof?: ReadBookRankProof }>;
+// Write the observed live range proof only alongside the same packed original.
+const bookViewPrivacySource = `FROM (SELECT 1) input
+  LEFT JOIN search.discovery_book_privacy_baseline($7,$9::uuid,$11) cut ON true
+  LEFT JOIN LATERAL (
+    SELECT $14::text AS lineage,$15::bytea AS ranges
+    WHERE (cut.incarnation,cut.continuity)=($12::uuid,$13::bigint)
+      AND $14::text IS NOT NULL AND $15::bytea IS NOT NULL
+  ) live ON true`;
 type ReplacementAttempt = {
   attempt: string;
   generation: number;
@@ -144,14 +180,18 @@ async function lockCurrentDiscoveryPhysicalWriter(
 
 const discoveryPrivacyRevision = '(SELECT coalesce(sum(revision),0)::text FROM search.discovery_privacy_revision)';
 
-/** Move only the Book pointer under the physical, release and receiver fences of the copy. */
+/** Report whether the Book pointer was written or confirmed under the live copy fences. */
 export async function publishDiscoveryBookView(
   client: PoolClient,
   target: ReplacementCopy,
   named: DiscoveryCandidateRegistration,
   openCheckpoint: OpenDiscoveryShardCheckpoint,
-  renewal?: BookViewRenewal,
-): Promise<boolean> {
+  pin?: BookViewPublicationPin,
+  confirmRank?: ReserveBookRank<void>,
+  rankOnly = false,
+  readRankProof?: ReadBookRankProof,
+): Promise<BookViewWrite> {
+  const obsolete = pin?.settledRegistration === undefined ? 'waiting' : 'superseded';
   await lockDiscoveryReplacement(client, target.prefix);
   const {
     rows: [previous],
@@ -166,9 +206,11 @@ export async function publishDiscoveryBookView(
     bootstrap: string;
     receiver_receipt: string;
     original: boolean;
+    privacy_head_lineage: string | null;
+    privacy_head_ranges: Buffer | null;
   }>(
     `SELECT b.generation::float8,b.index_uuid,b.incarnation::text,b.release_head,b.release_digest,
-       b.registration,b.definition::text,b.bootstrap::text,b.receiver_receipt,
+       b.registration,b.definition::text,b.bootstrap::text,b.receiver_receipt,b.privacy_head_lineage,b.privacy_head_ranges,
        EXISTS (SELECT FROM search.public_filter_coverage_home h
          JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(h.partition_no,h.acknowledged_observation)
          WHERE (h.partition_no,h.registration,h.source_home)=(0,b.registration,0)
@@ -177,12 +219,12 @@ export async function publishDiscoveryBookView(
        FROM search.discovery_book_view b WHERE b.prefix=$1`,
     [target.prefix],
   );
-  if (!target.uuid || (previous && previous.generation > target.generation)) return false;
+  if (!target.uuid || (previous && previous.generation > target.generation)) return obsolete;
   if (
     previous?.generation === target.generation &&
     (previous.index_uuid !== target.uuid || previous.incarnation !== target.incarnation)
   )
-    return false;
+    return obsolete;
   const eligible = await client.query(
     `SELECT 1 FROM search.discovery_generation g
      WHERE (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=(0,$1,$2,$3,$4::uuid)
@@ -190,34 +232,38 @@ export async function publishDiscoveryBookView(
          search.discovery_book_view_bound(g.prefix,g.generation,g.index_uuid,g.incarnation))) FOR SHARE`,
     [target.prefix, target.generation, target.uuid, target.incarnation],
   );
-  if (eligible.rowCount !== 1) return false;
+  if (eligible.rowCount !== 1) return 'waiting';
   const {
     rows: [release],
   } = await client.query<{ head: number; digest: string }>(
     'SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1',
   );
-  if (!release || (previous && previous.release_head > release.head)) return false;
-  const original =
-    previous?.generation === target.generation &&
-    previous.release_head === release.head &&
-    previous.definition === named.definition &&
-    previous.original;
+  if (!release || (previous && previous.release_head > release.head)) return 'waiting';
+  const selected = previous?.generation === target.generation && previous.release_head === release.head;
+  const original = selected && previous.definition === named.definition && previous.original;
+  if (rankOnly && (!original || previous.registration !== named.registration)) return 'waiting';
+  if (pin && release.head !== pin.releaseHead) return 'waiting';
+  if (pin && release.digest !== pin.releaseDigest) return obsolete;
+  if (pin?.settledRegistration !== undefined) {
+    if (pin.settledRegistration !== named.registration) return 'superseded';
+    // The ordinary publisher owns replacement of an unavailable same-release original.
+    // A settlement may only renew it, preserving withdrawals while its proof is missing.
+    if (selected && !original) return previous.original ? 'superseded' : 'waiting';
+  }
+  const renewal = pin?.settledRegistration !== undefined && !selected ? undefined : pin;
   if (renewal) {
-    // An explicit recovery renews only the published original it observed.
     if (
       !previous ||
       !original ||
-      release.head !== renewal.releaseHead ||
-      release.digest !== renewal.releaseDigest ||
       previous.release_digest !== renewal.releaseDigest ||
       previous.registration !== named.registration ||
       previous.bootstrap !== renewal.bootstrap
     )
-      return false;
-  } else if (original) return true;
+      return obsolete;
+  } else if (original && !rankOnly) return 'current';
 
   const index = discoveryIndexName(target.prefix, target.generation);
-  if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return false;
+  if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return rankOnly ? 'rank-writer-busy' : 'waiting';
   const check = await openCheckpoint(target);
   await lockDefinitionActivation(client, 'read');
   if (
@@ -225,22 +271,51 @@ export async function publishDiscoveryBookView(
     !(await lockDiscoveryReceiverSnapshot(client, named.registration)) ||
     !(await lockDiscoveryPlacementSnapshot(client, target, named))
   )
-    return false;
-  const proof = await readDiscoveryCandidateCoverage(client, target, named, 'book-view');
-  if (
-    !proof ||
-    proof.release_head !== release.head ||
-    proof.release_digest !== release.digest ||
-    (renewal && proof.bootstrap !== renewal.bootstrap) ||
-    !check(proof, named)
-  )
-    return false;
+    return 'waiting';
+  const finish = async (result: 'changed' | 'current', proof: BookRankPublicationProof) => {
+    await confirmRank?.(client, { target, named, published: proof });
+    return result;
+  };
+  const rankMatches = (proof: BookRankPublicationProof) =>
+    previous?.release_digest === proof.release_digest &&
+    previous.registration === proof.registration &&
+    previous.definition === proof.definition &&
+    previous.bootstrap === proof.bootstrap &&
+    previous.receiver_receipt === proof.receiver_receipt;
+  if (rankOnly && readRankProof) {
+    const retained = await readRankProof(client);
+    if (retained && rankMatches(retained) && check(retained, named)) return finish('current', retained);
+  }
+
+  const proof = await readDiscoveryCandidateCoverage(client, target, named, 'publish-book-view');
+  if (proof && pin && proof.bootstrap !== pin.bootstrap) return renewal ? 'waiting' : obsolete;
+  if (!proof || proof.release_head !== release.head || proof.release_digest !== release.digest || !check(proof, named))
+    return 'waiting';
+  // The supplemental rank turn cannot replace or renew the ordinary pointer.
+  if (rankOnly) return rankMatches(proof) ? finish('current', proof) : 'waiting';
+  const privacy = [
+    proof.privacy_baseline_clock ?? null,
+    proof.privacy_baseline_continuity ?? null,
+    proof.privacy_head_lineage ?? null,
+    proof.privacy_head_ranges ?? null,
+  ];
   if (renewal) {
-    if (previous?.receiver_receipt === proof.receiver_receipt) return true;
+    if (
+      previous?.receiver_receipt === proof.receiver_receipt &&
+      (previous.privacy_head_lineage ?? null) === privacy[2] &&
+      isDeepStrictEqual(previous.privacy_head_ranges ?? null, privacy[3])
+    )
+      return finish('current', proof);
     const renewed = await client.query(
-      `UPDATE search.discovery_book_view SET receiver_receipt=$10
-       WHERE (partition_no,prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap)=
-         (0,$1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid)`,
+      `UPDATE search.discovery_book_view v SET receiver_receipt=$10,
+         withdrawal_generation=CASE WHEN v.receiver_receipt=$10 THEN v.withdrawal_generation END,
+         settled_withdrawal=CASE WHEN v.receiver_receipt=$10 THEN v.settled_withdrawal END,
+         (privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,
+          privacy_baseline_positions,privacy_head_lineage,privacy_head_ranges)=
+         (cut.root,cut.incarnation,cut.continuity,cut.epochs,cut.positions,live.lineage,live.ranges)
+       ${bookViewPrivacySource}
+       WHERE (v.partition_no,v.prefix,v.generation,v.index_uuid,v.incarnation,v.release_head,v.release_digest,
+         v.registration,v.definition,v.bootstrap)=(0,$1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid)`,
       [
         target.prefix,
         target.generation,
@@ -252,9 +327,11 @@ export async function publishDiscoveryBookView(
         named.definition,
         renewal.bootstrap,
         proof.receiver_receipt,
+        proof.enrollment_root,
+        ...privacy,
       ],
     );
-    return renewed.rowCount === 1;
+    return renewed.rowCount === 1 ? finish('changed', proof) : 'waiting';
   }
   // The previous copy can receive updates during the candidate check.
   if (
@@ -262,15 +339,24 @@ export async function publishDiscoveryBookView(
     previous.generation !== target.generation &&
     !(await tryLockDiscoveryPhysicalWriter(client, discoveryIndexName(target.prefix, previous.generation)))
   )
-    return false;
+    return 'waiting';
   const stored = await client.query(
     `INSERT INTO search.discovery_book_view
-       (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)
-     VALUES ($1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid,$10)
+       (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt,
+        privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,
+        privacy_baseline_positions,privacy_head_lineage,privacy_head_ranges)
+     SELECT $1,$2,$3,$4::uuid,$5,$6,$7,$8::uuid,$9::uuid,$10,cut.root,cut.incarnation,cut.continuity,cut.epochs,cut.positions,
+       live.lineage,live.ranges
+     ${bookViewPrivacySource}
      ON CONFLICT (prefix) DO UPDATE SET
-       (generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)=
+       (generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt,
+        privacy_baseline_root,privacy_baseline_clock,privacy_baseline_continuity,privacy_baseline_epochs,privacy_baseline_positions,
+        privacy_head_lineage,privacy_head_ranges)=
        (EXCLUDED.generation,EXCLUDED.index_uuid,EXCLUDED.incarnation,EXCLUDED.release_head,EXCLUDED.release_digest,
-        EXCLUDED.registration,EXCLUDED.definition,EXCLUDED.bootstrap,EXCLUDED.receiver_receipt)
+        EXCLUDED.registration,EXCLUDED.definition,EXCLUDED.bootstrap,EXCLUDED.receiver_receipt,EXCLUDED.privacy_baseline_root,
+        EXCLUDED.privacy_baseline_clock,EXCLUDED.privacy_baseline_continuity,EXCLUDED.privacy_baseline_epochs,
+        EXCLUDED.privacy_baseline_positions,EXCLUDED.privacy_head_lineage,EXCLUDED.privacy_head_ranges),
+       withdrawal_generation=NULL,settled_withdrawal=NULL
      WHERE search.discovery_book_view.generation <= EXCLUDED.generation
        AND search.discovery_book_view.release_head <= EXCLUDED.release_head`,
     [
@@ -284,19 +370,22 @@ export async function publishDiscoveryBookView(
       proof.definition,
       proof.bootstrap,
       proof.receiver_receipt,
+      proof.enrollment_root,
+      ...privacy,
     ],
   );
-  return stored.rowCount === 1;
+  return stored.rowCount === 1 ? finish('changed', proof) : 'waiting';
 }
 
-/** Keep a checkpoint repair locator private until the publication transaction releases its locks. */
-export function publishBookViewAtCheckpoint(
+/** Keep checkpoint repair and rank reservations private until publication commits. */
+export function publishBookViewAtCheckpoint<Rank = never>(
   pool: Pool,
   search: OpenSearch,
   target: ReplacementCopy,
   named: DiscoveryCandidateRegistration,
   deadline: number,
-  renewal?: BookViewRenewal,
+  pin?: BookViewPublicationPin,
+  rankRequest?: BookViewRank<Rank>,
 ) {
   return withBoundedCommandConnection(
     pool,
@@ -304,27 +393,64 @@ export function publishBookViewAtCheckpoint(
     async (client) => {
       await client.query('BEGIN');
       try {
+        const direct = rankRequest && 'reserve' in rankRequest ? rankRequest : undefined;
+        const prepareRank = rankRequest && 'prepare' in rankRequest ? rankRequest.prepare : undefined;
+        let reserveRank = direct?.reserve;
         let repair: PublicFilterConsumerJob | undefined;
-        const published = await publishDiscoveryBookView(
+        let rank: Rank | undefined;
+        const result = await publishDiscoveryBookView(
           client,
           target,
           named,
           async () => {
-            const observed = (await discoveryPhysicalTargetMatches(search, target))
-              ? await observeDiscoveryShardCheckpoint(search, target)
-              : undefined;
+            // Bound planning of the ordered coverage joins before taking the publication admission lock.
+            await client.query('SET LOCAL join_collapse_limit = 1; SET LOCAL from_collapse_limit = 1');
+            const targetMatches = await discoveryPhysicalTargetMatches(search, target);
+            // Capture can overlap the checkpoint read without holding up ordinary publication.
+            if (targetMatches && prepareRank)
+              void Promise.resolve()
+                .then(prepareRank)
+                .then(
+                  (ready) => {
+                    reserveRank = ready;
+                  },
+                  () => {},
+                );
+            const observed = targetMatches ? await observeDiscoveryShardCheckpoint(search, target) : undefined;
             return (proof, registered) => {
               const checked = checkDiscoveryShardCheckpoint(target, proof, registered, observed);
               repair = checked.repair;
               return checked.current;
             };
           },
-          renewal,
+          pin,
+          rankRequest &&
+            (async (tx, proof) => {
+              const ready = reserveRank;
+              if (!ready) return;
+              await tx.query('SAVEPOINT book_rank_reservation');
+              try {
+                rank = await ready(tx, proof);
+              } catch (error) {
+                if (!(error instanceof SearchUnavailableError)) throw error;
+                await tx.query('ROLLBACK TO SAVEPOINT book_rank_reservation');
+              }
+              await tx.query('RELEASE SAVEPOINT book_rank_reservation');
+            }),
+          direct?.reattest,
+          direct?.readProof,
         );
         const committed = await client.query('COMMIT');
         if (committed.command !== 'COMMIT')
           throw new SearchUnavailableError('Discovery Book view publication did not commit');
-        return { published, repair };
+        return {
+          published: result === 'changed' || result === 'current',
+          changed: result === 'changed',
+          superseded: result === 'superseded',
+          rankWriterBusy: result === 'rank-writer-busy',
+          repair,
+          rank,
+        };
       } catch (error) {
         await client.query('ROLLBACK');
         throw error;
@@ -332,6 +458,23 @@ export function publishBookViewAtCheckpoint(
     },
     { deadlineError: () => new ProblemError('deadline_exceeded') },
   );
+}
+
+/** Reattest the same Book pointer for rank issuance without changing ordinary publication. */
+export function reservePublishedBookRankAtCheckpoint<Rank>(
+  pool: Pool,
+  search: OpenSearch,
+  target: ReplacementCopy,
+  named: DiscoveryCandidateRegistration,
+  deadline: number,
+  reserve: ReserveBookRank<Rank>,
+  readRankProof?: ReadBookRankProof,
+) {
+  return publishBookViewAtCheckpoint(pool, search, target, named, deadline, undefined, {
+    reserve,
+    reattest: true,
+    ...(readRankProof && { readProof: readRankProof }),
+  });
 }
 
 /** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */

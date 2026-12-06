@@ -333,6 +333,7 @@ export async function retainPublicFilterRepairVerification(
 /** One original home selected from the independently verified, non-branching
  * captured-window prefix. Batched empty windows retain their range in the step
  * state; no replacement page or producer complete bit supplies this lookup.
+ * The verified terminal identity and predecessor are read with its ACK frontier.
  */
 export async function readPublicFilterRepairHomeSeal(pool: Pool, chain: Chain) {
   return (
@@ -343,12 +344,14 @@ export async function readPublicFilterRepairHomeSeal(pool: Pool, chain: Chain) {
         state: string;
         home: number;
         terminal: string;
+        terminal_predecessor: string | null;
         after: number;
         root: string;
       }>(
         `/* semantic.native-keyed:2:7 */
        SELECT w.step::text,w.predecessor::text,w.state,t.ack_after AS home,
-       t.step::text AS terminal,t.ack_after AS after,t.verified_root AS root
+       t.step::text AS terminal,t.predecessor::text AS terminal_predecessor,
+       t.ack_after AS after,t.verified_root AS root
      FROM semantic.public_filter_repair_step t
      LEFT JOIN LATERAL (
        SELECT candidate.step,candidate.predecessor,candidate.state,candidate.verified_home,
@@ -362,7 +365,7 @@ export async function readPublicFilterRepairHomeSeal(pool: Pool, chain: Chain) {
      ) w ON TRUE
      WHERE (t.partition_no,t.bootstrap,t.execution)=(0,$1,$2)
        AND t.verified_binding=$3 AND t.verified_root IS NOT NULL
-       AND t.verified_next IS NULL AND t.complete`,
+       AND t.verified_ordinal IS NOT NULL AND t.verified_next IS NULL AND t.complete`,
         [chain.bootstrap, chain.execution, chain.binding],
       )
     ).rows[0] ?? null

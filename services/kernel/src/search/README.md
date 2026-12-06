@@ -1243,6 +1243,11 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
   Malformed successful JSON fails unavailable; bounded native 4xx JSON retains internal `OpenSearchError` diagnostic
   metadata, while printable messages omit response payloads and native failures have no credential-bearing cause.
   Gateway failures (502/503/504), network loss, abort and oversized responses remain unavailable.
+- The ordinary single-copy Book publisher can verify an oversized singleton with a dedicated
+  version-constrained, non-realtime document GET after the existing refresh. It parses at most
+  4 KiB of retained response metadata, checks index, ID and version, then compares each chunk
+  against the locally serialized write. The successful raw-source response needs no aggregate
+  response buffer. The request deadline, cancellation and bounded error decoder still apply.
 - Growth check: [native transport acceptance](../../test/search/opensearch.test.ts) checks actual byte counts and
   one native request at three unrelated engine populations, exact/boundary+1 bytes, split multibyte UTF-8, length
   faults, error bodies, deadlines, cancellation, cleanup and subsequent native recovery. Successful query/bulk/search
@@ -2280,6 +2285,92 @@ ordinary relay and erasure custody and is excluded from physical retirement. Ret
 under physical custody before deletion. A continuation can resume on its own copy while the shared alias changes.
 Once Book moves, a continuation from the predecessor requires restart. [Discovery contract](discovery-request.ts) ·
 [Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261201235220_discovery_book_view_admission.sql)
+
+The pinned Search image packages the [Book rank receiver](../../db/search/opensearch/book-rank-receiver).
+It registers its native interfaces only when the engine process receives distinct 32-byte hex keys in
+`REZICS_BOOK_RANK_REQUEST_KEY` and `REZICS_BOOK_RANK_RECEIPT_KEY`. A new engine process creates a new
+receiver boot. Changing those keys requires a new process and grants bound to that boot.
+The receiver qualifies one started local primary with no replicas and concurrent segment search disabled.
+It binds each grant to an actual scoring reader and consumes one signed attempt UUID before dispatch.
+Concurrent Search processes can use the same grant. The receiver remembers at most the grant's slot
+count and refuses an already consumed UUID, including after a lost HTTP response. Ordinary
+OpenSearch query parsing refuses both internal guard builders. The signed rank endpoint returns a receipt
+over the exact admitted request and native response bytes. Authenticated fencing reports drain for the
+original grant and its reader leases. Search still owns the current Source and disclosure proofs, durable
+window adoption, and retirement of the published entitlement.
+A fresh attempt rejected at the slot or concurrency limit receives a signed capacity receipt for that
+exact request. It authorizes ordinary Search fallback before native dispatch. A replay of a consumed
+attempt or an unverified error supplies no such authority.
+A signed window refusal also permits fallback when the native guard detects a changed scoring reader
+or cannot prove the window bound before releasing the scoring query. The receipt binds to the original
+native lease and the attempt remains charged.
+The guard can prove a sparse window from a required title posting and the union of the exact tag and
+tag overflow postings on the admitted reader. It checks the combined posting frequency before scanning
+document IDs. The released query keeps the original rank, word count predicate and matched evidence.
+
+The Book rank grant ledger binds a reservation to the published Book copy, current writer revision,
+scoring reader and receiver boot. Issuance is ordered with Access erasure and late-item writes. The
+initial issuance path requires an empty erasure history. Search ACK checks the ledger independently
+of worker progress, including reservations whose activation response was lost. The receiver's
+original signed fence token and drained receipt settle custody. A verified process-termination receipt
+can settle the same fence. Expiry prevents new admissions.
+After ordinary Search erasure finishes, an acknowledgement refused for unsettled rank custody wakes
+one stale grant for the configured prefix. A keyed worker can settle that grant even in drain mode.
+The durable acknowledgement gate still waits for all stale grants before accepting Search completion.
+The trusted Search receiver client verifies receipt signatures before handing them to the ledger.
+After the first grant, schema changes preserve the ledger and issuer epoch through forward migrations.
+Enabling shared grants requires affinity to the exact receiver, recovery of old-process custody and
+an independently qualified scorer before issuing against a post-erasure Discovery copy.
+
+The Search worker and HTTP server opt into shared rank using the receiver's exact lifetime domain and
+signing keys. The worker activates a grant after qualifying and committing ordinary Book publication.
+The worker reopens the current durable Book pointer when it starts and refreshes its grant independently
+of ordinary publication. It reuses the prior certified checkpoint for a drained grant when the same live
+rank cut, writer, engine history and physical checkpoint still qualify. A changed checkpoint can request
+the original Search repair. Pause and shutdown close the timer and drain its admitted work.
+After retiring a grant, contention on the same physical generation's writer lock triggers 100 ms retries
+for up to one second, followed by the normal backoff. Each attempt rechecks current publication and grant
+custody before it can reserve a successor.
+The anonymous HTTP opener can use a current published grant for relevance-ordered Book title search
+with one tag and a word-count range. The receiver proves a complete raw window of at most 32 hits.
+The normal PIT path remains available when the grant is unavailable or the receiver confirms a
+refusal before scoring. A fresh read-only disclosure snapshot rechecks the Source parent, erasure
+revision, every raw candidate, current Access, and the presentation being published.
+
+During grant turnover the receiver signs a request-bound refusal for an unspent permit on the
+sealed grant or its exact drained predecessor. It retains the charged attempts for that one
+predecessor so a replay cannot acquire fallback authority. HTTP can use independent stock serving
+on that refusal and skip repeat signed opens on the same grant for up to five seconds.
+
+A complete window with a visible successor retains the original ordered raw hits in the existing
+prepared segments. Search commits the exact original grant, attempt, request digest and expiry
+locator before returning the authenticated cursor. Erasure admission and the physical publication
+lock cover adoption through commit. The saved window has its own expiry and can outlive the original
+grant. Its continuation reopens the same rank and exact request. The bounded Book change history
+allows disjoint writes while the fresh disclosure snapshot confirms the current cut and owners. Such
+a continuation preserves the original score order even when new ranking requests see a changed
+scoring corpus. A lost observation, moved Book view, or eligible changed candidate requires
+restart. An unproven change interval returns readiness while the original cursor stays in custody.
+Native retained-copy erasure and the expiry worker scrub the same segments and observation.
+
+Same-host termination requires a single-node Linux x86-64 receiver. Its supervisor keeps one
+nonreplaceable host-local lock file mounted read-only at `/run/rezics-book-rank.lock` for the lifetime
+of the installation. It supplies `REZICS_BOOK_RANK_LIFETIME_DOMAIN` as the host boot UUID, device
+and inode in colon-delimited form. Keep that file outside index restores and VM cloning. A receiver
+captures the domain only after it acquires the exclusive lock. When the original grant's receiver
+has exited, the successor can acquire the same lock and sign a distinct receipt for the exact old
+grant, boot and persisted fence. Both processes must use the same signing authority and pinned
+domain. Host reboot, host replacement and earlier captures without lock evidence require independent
+retirement authority. The image grants the plugin startup reads of the lock and the required procfs
+identity files.
+
+An opt-in allocation after settled erasure records its attempt and restore lineage before the physical
+create. The index metadata echoes that attempt so the worker can recover an exact lost create reply.
+The allocated-to-populating transition can retain an untouched single-primary observation only for its
+own attempt and a current erasure cut. The witness retains the native history, node, primary term and
+checkpoint digest. Population can continue when the optional birth proof is unavailable. A recorded
+birth still requires the full mixed population, relay, ownership and scoring-reader qualification before
+any post-erasure grant can be issued.
 
 Native privacy heads and live pending entries advance a persistent per-home revision in the owner transaction.
 Account and Claim enqueues enter through the same pending table. Coverage admission takes the Terms lock and

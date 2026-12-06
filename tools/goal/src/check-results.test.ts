@@ -51,6 +51,16 @@ afterEach(() => {
 });
 
 describe('check result reuse keys', () => {
+  test('receiver source changes invalidate shared search image receipts', () => {
+    const source = 'services/kernel/db/search/opensearch/book-rank-receiver/src/Rank.java';
+    write(source, 'class Rank {}');
+    commit();
+    const first = key(join(root, 'apps/app'));
+    write(source, 'class Rank { int active; }');
+    commit();
+    expect(key(join(root, 'apps/app'))).not.toBe(first);
+  });
+
   test('keeps exact workspace, root, and unrecognized-cwd keys', () => {
     const commit = command('rev-parse', 'HEAD');
     const toolchain = {

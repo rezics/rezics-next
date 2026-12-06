@@ -1,0 +1,7 @@
+grant {
+    // Read the boot and mount identity of the provisioned receiver lock.
+    permission java.io.FilePermission "/proc/sys/kernel/random/boot_id", "read";
+    permission java.io.FilePermission "/proc/self/mountinfo", "read";
+    permission java.io.FilePermission "/proc/self/fdinfo/*", "read";
+    permission java.io.FilePermission "/run/rezics-book-rank.lock", "read";
+};

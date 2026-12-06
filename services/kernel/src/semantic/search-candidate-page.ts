@@ -1,21 +1,57 @@
-import { relationFacetProperty } from '@rezics/filter';
-import type { Pool } from 'pg';
+import { isDeepStrictEqual } from 'node:util';
+import type { Release } from '@rezics/definitions';
+import { relationFacetProperty, type FilterRelease } from '@rezics/filter';
+import type { Pool, PoolClient } from 'pg';
+import type { Static } from 'typebox';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { readUnaffectingProjectionSuffixes, type Envelope, type ProjectionSuffix } from '../events/log.ts';
 import { readPartitions } from '../partition/partition.ts';
+import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { SUBJECT_CANDIDATE_BATCH, type IndexedSubject, type SubjectSource } from '../search/source.ts';
-import { activeRelease, readBaseReleases, readRelease } from './definition-release-read.ts';
+import { holdsCurrentStatements } from '../search/current-leaf.ts';
+import type { CurrentRelationRelease } from '../search/disclosure/check.ts';
+import {
+  BookAnchorSelectionPending,
+  SUBJECT_CANDIDATE_BATCH,
+  type BookSourcePositions,
+  type IndexedSubject,
+  type ReleaseActivation,
+  type RetainedBookKeywordPage,
+  type SubjectSnapshot,
+  type SubjectSource,
+} from '../search/source.ts';
+import {
+  CANONICAL_GENERATION_COMMITTED,
+  CANONICAL_GENERATION_CONTINUATION,
+  CANONICAL_GENERATION_DELIVERED,
+} from './canonical-generation-events.ts';
+import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED, type SEMANTIC_EVENTS } from './events.ts';
+import {
+  activeRelease,
+  ownsActiveRelationReleaseObserver,
+  readBaseReleases,
+  readRelease,
+  verifiedBaseRelease,
+} from './definition-release-read.ts';
+import {
+  completedLocatorSources,
+  SEMANTIC_LOCATOR_ADVANCED,
+  SEMANTIC_LOCATOR_SCHEDULED,
+} from './erasure-locator-receipt.ts';
 import { withoutFencedEntries } from './fences.ts';
-import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
+import type { PublicFilterBookKeyword } from './public-filter-source-contract.ts';
+import { ownsNativeBookKeywordReader, relationSource } from './search-relations.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 import { currentTerms } from './search-source-terms.ts';
 import { withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import anchors from './search-candidate-anchors.sql';
+import stableBookAnchors from './search-book-stable-anchors.sql';
 import oneHeader from './search-candidate-one-header.sql';
-import oneContent from './search-candidate-one-content.sql';
+import candidateContent from './search-candidate-content.sql';
 import terms from './search-candidate-terms.sql';
 import statements from './search-candidate-statements.sql';
 
@@ -23,6 +59,502 @@ const textProperties = ['schema:name', 'schema:alternateName', 'schema:inLanguag
 const bookFilterProperties = [...textProperties, 'schema:wordCount'];
 const termLimit = 257;
 const statementLimit = 65;
+
+type CandidateHeader = {
+  route: number;
+  id: string;
+  type: string;
+  visibility: string;
+  redirect: string | null;
+  securityRevision: string;
+};
+type BookIdentityHeader = CandidateHeader & {
+  currentRelease: string | null;
+  current_revision: number | null;
+  selection_ready: boolean;
+  allowed: boolean;
+  sourcePosition: string;
+  epoch: number;
+};
+type CandidateSnapshot = SubjectSnapshot & { bookUnchangedSince?: bigint };
+type BookBirth = { id: string; route: number; home: number; epoch: number; position: string };
+
+function unrelatedBookBirth(
+  { partition, epoch, position, events }: Envelope,
+  protectedIds: ReadonlySet<string>,
+): BookBirth | undefined {
+  const [created, ...effects] = events;
+  if (created?.type !== 'com.rezics.subject.created.v1' || !created.subject) return;
+  const id = created.subject;
+  const route = routeOf(id);
+  if (
+    route === null ||
+    partitionOf(route) !== partition ||
+    protectedIds.has(id) ||
+    (created.data as { id: string }).id !== id
+  )
+    return;
+
+  const keywordTargets = new Set<string>();
+  for (const event of effects) {
+    if (event.subject !== id) return;
+    if (event.type === LINKS_CHANGED) {
+      const { subject, revision, security_revision, changes } = event.data as Static<
+        (typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]
+      >;
+      if (subject !== id || revision !== 1 || security_revision !== 0) return;
+      for (const change of changes) {
+        const { property, present, target, statement } = change;
+        if (
+          property !== 'schema:keywords' ||
+          !present ||
+          !target ||
+          protectedIds.has(target) ||
+          change.context_id !== undefined ||
+          change.suppressed ||
+          change.project_outbound !== true ||
+          change.relation !== true
+        )
+          return;
+        keywordTargets.add(JSON.stringify([statement, target]));
+      }
+    } else if (event.type === SUBJECT_PAGE_DEPENDENCIES_CHANGED) {
+      const { deltas } = event.data as Static<(typeof SEMANTIC_EVENTS)[typeof SUBJECT_PAGE_DEPENDENCIES_CHANGED]>;
+      if (
+        deltas.some(
+          ({ subject, present, component, owner }) =>
+            subject.id !== id ||
+            subject.route !== route ||
+            !present ||
+            component.kind !== 'relation' ||
+            owner.kind !== 'subject' ||
+            owner.route !== routeOf(owner.key) ||
+            !keywordTargets.has(JSON.stringify([component.key, owner.key])),
+        )
+      )
+        return;
+    } else return;
+  }
+  return { id, route, home: partition, epoch, position: position.toString() };
+}
+
+async function bookAnchorsUnaffected(
+  client: AccessClient,
+  advances: readonly ProjectionSuffix[],
+  ids: readonly string[],
+  bookHeaders: boolean,
+): Promise<boolean> {
+  const protectedIds = new Set(ids);
+  const openings = new Map(advances.map(({ partition, after }) => [partition, after]));
+  const births: BookBirth[] = [];
+  const scheduledLocators = new Set<string>();
+  const completedLocators = new Map<string, { home: number; epoch: number; source_position: string }>();
+  const complete = await readUnaffectingProjectionSuffixes(client, advances, (envelopes) =>
+    envelopes.every((envelope) => {
+      const { partition, epoch, events } = envelope;
+      const [event] = events;
+      if (events.length === 1 && event && event.subject === undefined) {
+        if (event.type === CANONICAL_GENERATION_CONTINUATION)
+          return (event.data as { after: number }).after === partition;
+        if (event.type === CANONICAL_GENERATION_COMMITTED)
+          return (event.data as { partition: number }).partition === partition;
+        if (bookHeaders && event.type === CANONICAL_GENERATION_DELIVERED) {
+          const delivery = event.data as { partition: number; generation: string };
+          return (
+            delivery.partition === partition &&
+            /^[1-9][0-9]{0,18}$/.test(delivery.generation) &&
+            BigInt(delivery.generation) <= 9223372036854775807n
+          );
+        }
+        if (bookHeaders && (event.type === SEMANTIC_LOCATOR_SCHEDULED || event.type === SEMANTIC_LOCATOR_ADVANCED)) {
+          const { position } = event.data as { position: string };
+          if (!/^\d{1,19}$/.test(position)) return false;
+          const source = BigInt(position);
+          const canonical = source.toString();
+          if (source <= 0n || source > openings.get(partition)!) return false;
+          if (position !== canonical && position !== canonical.padStart(19, '0')) return false;
+          // Each home is visited in event order. A schedule needs a later terminal
+          // event for the same original source in this complete suffix.
+          const key = `${partition}:${epoch}:${canonical}`;
+          if (event.type === SEMANTIC_LOCATOR_SCHEDULED) {
+            if (completedLocators.has(key)) return false;
+            scheduledLocators.add(key);
+          } else {
+            scheduledLocators.delete(key);
+            completedLocators.set(key, { home: partition, epoch, source_position: canonical });
+          }
+          return true;
+        }
+      }
+      // These events can populate the result set. This proof only covers the
+      // existing candidate anchors. Native rank and Source FINAL still close the page.
+      const birth = bookHeaders ? unrelatedBookBirth(envelope, protectedIds) : undefined;
+      if (!birth) return false;
+      births.push(birth);
+      return true;
+    }),
+  );
+  if (!complete || scheduledLocators.size) return false;
+  if (completedLocators.size) {
+    // A completed locator cursor observes an earlier command. Its receipt must
+    // belong to the original source in this home and epoch.
+    const { rows } = await client.query<{ proved: boolean }>({
+      name: 'semantic_search_book_anchor_locators_v1',
+      text: `SELECT NOT EXISTS (
+        SELECT 1 FROM jsonb_to_recordset($1::jsonb) AS wanted(home integer, epoch integer, source_position bigint)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM (${completedLocatorSources}) delivery
+          WHERE (delivery.partition_no,delivery.epoch,delivery.source_position)=
+            (wanted.home,wanted.epoch,wanted.source_position)
+        )
+      ) AS proved`,
+      values: [JSON.stringify([...completedLocators.values()])],
+    });
+    if (!rows[0]?.proved) return false;
+  }
+  if (!births.length) return true;
+  // Bind the envelope to the original authored creation. Imported Subjects
+  // can share the same creation event but do not initialize authored grants.
+  const verified = await client.query<{ id: string }>({
+    name: 'semantic_search_book_anchor_births_v1',
+    text: `SELECT s.subject_id::text AS id
+      FROM jsonb_to_recordset($1::jsonb) AS wanted(route integer, id uuid, home integer, epoch integer, position bigint)
+      JOIN semantic.subject s ON (s.route,s.subject_id)=(wanted.route,wanted.id)
+      JOIN semantic.revision r ON (r.route,r.subject_id,r.revision)=(s.route,s.subject_id,1)
+      JOIN editorial.write_basis b ON (b.partition_no,b.transaction_id)=(wanted.home,r.recorded_transaction_id)
+      JOIN access.resource_initialization a ON (a.route,a.resource_id)=(s.route,s.subject_id)
+      WHERE s.type='schema:Book' AND (wanted.route >> 4)=wanted.home
+        AND r.kind='create' AND r.recorded_transaction_id=s.recorded_transaction_id
+        AND b.epoch=wanted.epoch AND b.position=wanted.position AND b.principal_kind='account'
+        AND a.resource_type='semantic.subject' AND a.creator_id=b.actor_account_id`,
+    values: [JSON.stringify(births)],
+  });
+  return verified.rows.length === births.length;
+}
+
+const bookTermReleases = new WeakMap<
+  ReadonlyMap<number, SubjectSnapshot>,
+  {
+    pool: Pool;
+    deadline: number;
+    release: CurrentRelationRelease;
+    content: BookTermContentClose;
+    membership?: { access: Access; allowed: ReadonlySet<string> };
+    keyword?: {
+      value: string;
+      routeKey: Uint8Array;
+      byId: ReadonlyMap<string, RetainedBookKeywordPage['matches'][number]>;
+      page: RetainedBookKeywordPage;
+    };
+  }
+>();
+
+/** Admit only provisional presentation. The page must independently close live membership and Access. */
+export function openingBookTermMembership(
+  terms: ReadonlyMap<number, SubjectSnapshot>,
+  { pool, deadline, access, actor }: { pool: Pool; deadline: number; access: Access; actor: Actor },
+  originals: readonly string[],
+): boolean {
+  const native = bookTermReleases.get(terms);
+  const membership = native?.membership;
+  return (
+    native?.pool === pool &&
+    native.deadline === deadline &&
+    membership?.access === access &&
+    actor.kind === 'anonymous' &&
+    originals.length > 0 &&
+    originals.every((id) => membership.allowed.has(id))
+  );
+}
+
+export function openingBookTermRelease(
+  terms: ReadonlyMap<number, SubjectSnapshot>,
+  observe: () => Promise<CurrentRelationRelease | null>,
+  deadline: number,
+): CurrentRelationRelease | undefined {
+  const native = bookTermReleases.get(terms);
+  if (native?.deadline === deadline && ownsActiveRelationReleaseObserver(native.pool, observe, deadline))
+    return native.release;
+}
+
+type BookTermContentClose = Readonly<{
+  /** Recheck the complete original content on the supplied closing snapshot. */
+  onSnapshot(client: AccessClient, activation?: ReleaseActivation): Promise<boolean>;
+  now(): Promise<boolean>;
+}>;
+
+export function openingBookTermContentClose(
+  terms: ReadonlyMap<number, SubjectSnapshot>,
+  observe: () => Promise<CurrentRelationRelease | null>,
+  deadline: number,
+): BookTermContentClose | undefined {
+  const native = bookTermReleases.get(terms);
+  if (native?.deadline === deadline && ownsActiveRelationReleaseObserver(native.pool, observe, deadline))
+    return native.content;
+}
+
+export function openingBookTermKeywordPage(
+  terms: ReadonlyMap<number, SubjectSnapshot>,
+  observe: () => Promise<CurrentRelationRelease | null>,
+  reader: NonNullable<SubjectSource['prepareBookKeywords']>,
+  ids: readonly string[],
+  values: readonly string[],
+  deadline: number,
+): RetainedBookKeywordPage | undefined {
+  const native = bookTermReleases.get(terms);
+  const keyword = native?.keyword;
+  if (
+    !native ||
+    !keyword ||
+    native.deadline !== deadline ||
+    !ownsActiveRelationReleaseObserver(native.pool, observe, deadline) ||
+    !ownsNativeBookKeywordReader(native.pool, keyword.routeKey, reader) ||
+    values.length !== 1 ||
+    values[0] !== keyword.value ||
+    ids.length !== keyword.byId.size ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => !keyword.byId.has(id))
+  )
+    return;
+  return { ...keyword.page, matches: ids.map((id) => keyword.byId.get(id)!) };
+}
+
+function candidateSubject(row: CandidateHeader): IndexedSubject {
+  return {
+    id: row.id,
+    type: row.type,
+    visibility: row.redirect ? 'hidden' : (row.visibility as IndexedSubject['visibility']),
+    redirect: row.redirect,
+    securityRevision: Number(row.securityRevision),
+    labels: [],
+    aliases: [],
+    descriptions: [],
+    statements: [],
+  };
+}
+
+async function readCandidateContent(
+  client: AccessClient,
+  headers: readonly Pick<CandidateHeader, 'route' | 'id'>[],
+  subjects: ReadonlyMap<string, IndexedSubject>,
+  properties: readonly string[],
+  routeKey: Uint8Array | undefined,
+  {
+    one,
+    active,
+  }: {
+    one?: { route: number; id: string } | undefined;
+    active?: { digest: string; release: Release } | undefined;
+  } = {},
+): Promise<boolean> {
+  const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
+  const packet =
+    one || properties === bookFilterProperties
+      ? await nativeSourceQuery(
+          client,
+          candidateContent,
+          {
+            ...keys,
+            term_limit: termLimit,
+            properties: [...properties],
+            property_limit: statementLimit,
+          },
+          { name: 'semantic_search_candidate_content_v1' },
+        )
+      : undefined;
+  const termRows = packet
+    ? packet.flatMap(({ stream, subject_id: id, kind, language, operation, body }) => {
+        if (stream !== 0) return [];
+        if (kind === null || operation === null) throw new Error('Incomplete Subject candidate term');
+        return [{ id, kind, language, operation, body }];
+      })
+    : await nativeSourceQuery(client, terms, { ...keys, term_limit: termLimit });
+  const facts = Map.groupBy(termRows, (row) => row.id);
+  if ([...facts.values()].some((rows) => rows.length === termLimit)) return false;
+  for (const [id, rows] of facts) {
+    const subject = id === null ? undefined : subjects.get(id);
+    if (!subject) throw new Error('Unexpected Subject candidate terms');
+    Object.assign(subject, currentTerms(rows));
+  }
+
+  const selected = (
+    packet
+      ? packet.filter(({ stream }) => stream === 1)
+      : await nativeSourceQuery(client, statements, {
+          ...keys,
+          properties: [...properties],
+          property_limit: statementLimit,
+        })
+  ).map((row) => {
+    const { route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count } = row;
+    if (
+      route === null ||
+      subject_id === null ||
+      slot_id === null ||
+      candidate_id === null ||
+      property === null ||
+      ordinal === null ||
+      release === null ||
+      candidate_count === null
+    )
+      throw new Error('Incomplete Subject candidate statement');
+    return { ...row, route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count };
+  });
+  if (selected.some((row) => Number(row.candidate_count) >= statementLimit)) return false;
+  const visible: typeof selected = [];
+  for (let offset = 0; offset < selected.length; offset += 256) {
+    const batch = selected.slice(offset, offset + 256);
+    visible.push(...(routeKey ? await withoutFencedEntries(client, routeKey, batch) : batch));
+  }
+  // The active pointer already proves this immutable base on the same snapshot.
+  const digests = [...new Set(visible.map(({ release }) => release))].filter((digest) => digest !== active?.digest);
+  const releases = await readBaseReleases(client, digests);
+  if (active) releases.set(active.digest, active.release);
+  for (const digest of digests) if (!releases.has(digest)) releases.set(digest, await readRelease(client, digest));
+  const normalized = visible.flatMap((row) => {
+    const release = releases.get(row.release);
+    if (!release) throw new Error(`Statement definition release ${row.release} is missing`);
+    const rank = selectedRank(row.rank) ?? selectedRank((row.body as { rank?: unknown } | null)?.rank);
+    const statement = rank && indexedStatement({ ...row, rank }, release);
+    return statement ? [{ row, release, statement }] : [];
+  });
+  for (const { row, statement } of await withoutErasedStatementAgents(client, normalized))
+    subjects.get(row.subject_id)!.statements.push(statement);
+  return true;
+}
+
+/** Read the first Book predicate on the already admitted identity and Access snapshot. */
+export async function readBookFilterTermsOnIdentitySnapshot(
+  client: PoolClient,
+  headers: readonly BookIdentityHeader[],
+  cut: { meaning: string; active: { digest: string; head: number } | null },
+  routeKey: Uint8Array,
+  owner: { pool: Pool; deadline: number; access?: Access; keyword?: PublicFilterBookKeyword },
+): Promise<ReadonlyMap<number, SubjectSnapshot> | null> {
+  const active = cut.active;
+  if (active?.digest !== cut.meaning) return null;
+  // The identity query observed this pointer on this exact client snapshot.
+  const definitions =
+    verifiedBaseRelease(active.digest) ?? (await readRelease(client, active.digest, { composed: false }));
+  if (!definitions) throw new Error('Active definition release is missing');
+  if (
+    !relationFacetProperty(definitions, 'schema:keywords') ||
+    bookFilterProperties.some((property) => relationFacetProperty(definitions, property))
+  )
+    return null;
+  const subjects = new Map<string, IndexedSubject>();
+  const snapshots = new Map<number, SubjectSnapshot>();
+  for (const row of headers) {
+    const partition = partitionOf(row.route);
+    const position = BigInt(row.sourcePosition);
+    const prior = snapshots.get(partition);
+    if (prior && (prior.position !== position || prior.epoch !== row.epoch)) return null;
+    const snapshot = prior ?? { partition, position, epoch: row.epoch, subjects: [] };
+    const subject = candidateSubject(row);
+    snapshot.subjects.push(subject);
+    snapshots.set(partition, snapshot);
+    subjects.set(subject.id, subject);
+  }
+  const release = { ...active, release: definitions };
+  if (!(await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey, { active: release })))
+    return null;
+  const requestedKeyword = owner.keyword;
+  let keyword;
+  if (requestedKeyword && routeOf(requestedKeyword.value) !== null) {
+    const { value, wordCount } = requestedKeyword;
+    const clause = { facet: 'statement', property: 'schema:wordCount', range: wordCount } as const;
+    const eligible = headers.filter(
+      (row) =>
+        row.allowed &&
+        row.visibility === 'visible' &&
+        holdsCurrentStatements(subjects.get(row.id)!.statements, clause) !== false,
+    );
+    const page = await relationSource(owner.pool, routeKey).prepareBookKeywordOnIdentitySnapshot(
+      client,
+      // Retain exactly the header shape used by the ordinary reader's closing comparison.
+      eligible.map(
+        ({
+          route,
+          id,
+          type,
+          visibility,
+          currentRelease,
+          redirect,
+          securityRevision,
+          current_revision,
+          selection_ready,
+        }) => ({
+          route,
+          id,
+          type,
+          visibility,
+          currentRelease,
+          redirect,
+          securityRevision,
+          current_revision,
+          selection_ready,
+        }),
+      ),
+      value,
+      release,
+      owner.deadline,
+    );
+    if (page)
+      keyword = { value, routeKey, byId: new Map(eligible.map(({ id }, index) => [id, page.matches[index]!])), page };
+  }
+  const openedHeaders = headers.map((header) => ({ ...header }));
+  const initialContent = structuredClone(retainedBookContent(subjects));
+  const onSnapshot = async (closing: AccessClient, activation?: ReleaseActivation) => {
+    const pointer = activation ?? (await activeRelease(closing));
+    if (pointer?.digest !== release.digest || pointer.head !== release.head) return false;
+    const current = new Map(openedHeaders.map((row) => [row.id, candidateSubject(row)]));
+    return (
+      (await readCandidateContent(closing, openedHeaders, current, bookFilterProperties, routeKey, {
+        active: release,
+      })) && isDeepStrictEqual(initialContent, retainedBookContent(current))
+    );
+  };
+  // The opening Definitions head belongs to this exact native candidate packet.
+  bookTermReleases.set(snapshots, {
+    pool: owner.pool,
+    deadline: owner.deadline,
+    ...(owner.access && {
+      membership: {
+        access: owner.access,
+        allowed: new Set(
+          openedHeaders
+            .filter(
+              ({ allowed, visibility, redirect, type }) =>
+                allowed && visibility === 'visible' && redirect === null && type === 'schema:Book',
+            )
+            .map(({ id }) => id),
+        ),
+      },
+    }),
+    ...(keyword && { keyword }),
+    content: {
+      onSnapshot,
+      now: () => withReadTransaction(owner.pool, onSnapshot, owner.deadline),
+    },
+    release: Object.freeze({
+      digest: release.digest,
+      head: release.head,
+      release: release.release as FilterRelease,
+      definitions: release.release,
+    }),
+  });
+  return snapshots;
+}
+
+function retainedBookContent(subjects: ReadonlyMap<string, IndexedSubject>) {
+  return [...subjects.values()].map(({ id, labels, aliases, descriptions, statements }) => ({
+    id,
+    labels,
+    aliases,
+    descriptions,
+    statements,
+  }));
+}
 
 export function searchCandidatePage(
   pool: Pool,
@@ -33,6 +565,8 @@ export function searchCandidatePage(
     input: readonly string[],
     properties: readonly string[] | undefined,
     deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
+    bookPositions?: BookSourcePositions,
+    closeClient?: AccessClient,
   ) {
     if (input.length > SUBJECT_CANDIDATE_BATCH) throw new RangeError('Subject candidate batch exceeds 256 keys');
     const ids = [...new Set(input)];
@@ -42,156 +576,150 @@ export function searchCandidatePage(
       return route;
     });
     const homes = [...new Set(routes.map(partitionOf))];
-    if (!ids.length) return new Map<number, { partition: number; position: bigint; subjects: IndexedSubject[] }>();
-    const inherited = currentReadSnapshot(pool);
-    const result = await withReadTransaction(
-      pool,
-      async (client) => {
-        // Keep all window statements on exact key seeks, including a narrow but
-        // very dense home. An inherited snapshot keeps the owner's planner settings.
-        if (!inherited) await client.query('SET LOCAL enable_seqscan = off');
-        const one = properties === textProperties && ids.length === 1 ? { route: routes[0]!, id: ids[0]!, home: homes[0]! } : undefined;
-        const header = one ? await nativeSourceQuery(client, oneHeader, one) : undefined;
-        if (one && !header) throw new CommandUnavailableError('fenced', one.home);
-        const partitions =
-          header && one
-            ? new Map([[one.home, header]])
-            : new Map((await readPartitions(client, homes)).map((row) => [row.partitionNo, row]));
-        const snapshots = new Map(
-          homes.map((partition) => {
-            const row = partitions.get(partition);
-            if (!row || row.position === null) throw new CommandUnavailableError('fenced', partition);
-            if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
-            return [
-              partition,
-              { partition, position: BigInt(row.position), subjects: [] as IndexedSubject[] },
-            ] as const;
-          }),
-        );
-        const headers = header
-          ? [header].flatMap((row) => {
-              if (row.id === null) return [];
-              const { route, id, type, visibility, securityRevision } = row;
-              if (route === null || type === null || visibility === null || securityRevision === null)
-                throw new Error('Incomplete Subject candidate header');
-              return [{ route, id, type, visibility, securityRevision, redirect: row.redirect, ready: row.ready }];
-            })
-          : await nativeSourceQuery(client, anchors, { routes, subject_ids: ids });
-        const pending = headers.find((row) => !row.ready);
-        if (pending) return { pending } as const;
-
-        const subjects = new Map<string, IndexedSubject>();
-        for (const row of headers) {
-          const subject: IndexedSubject = {
-            id: row.id,
-            type: row.type,
-            visibility: row.redirect ? 'hidden' : (row.visibility as IndexedSubject['visibility']),
-            redirect: row.redirect,
-            securityRevision: Number(row.securityRevision),
-            labels: [],
-            aliases: [],
-            descriptions: [],
-            statements: [],
-          };
-          snapshots.get(partitionOf(row.route))!.subjects.push(subject);
-          subjects.set(subject.id, subject);
+    if (!ids.length) return new Map<number, CandidateSnapshot>();
+    const inherited = closeClient !== undefined || currentReadSnapshot(pool) !== undefined;
+    if ((closeClient || !inherited) && !properties && bookPositions) {
+      const expected = routes.map((route) => bookPositions.get(partitionOf(route)));
+      if (expected.every((cut) => cut !== undefined)) {
+        // The home, selector, redirect and public revision come from one statement.
+        // An incomplete cut still needs the original suffix and repair path.
+        const stable = (client: AccessClient) =>
+          nativeSourceQuery(
+            client,
+            stableBookAnchors,
+            {
+              routes,
+              subject_ids: ids,
+              epochs: expected.map(({ epoch }) => epoch),
+              positions: expected.map(({ position }) => position.toString()),
+            },
+            closeClient ? { name: 'semantic_search_book_final_anchors_v1' } : undefined,
+          );
+        const rows = closeClient ? await stable(closeClient) : await withReadStatement(pool, stable, deadline);
+        if (rows.length === ids.length) {
+          const snapshots = new Map<number, CandidateSnapshot>();
+          for (const row of rows) {
+            const snapshot = snapshots.get(row.home) ?? {
+              partition: row.home,
+              position: BigInt(row.position),
+              epoch: row.epoch,
+              subjects: [],
+            };
+            snapshot.subjects.push(candidateSubject(row));
+            snapshots.set(row.home, snapshot);
+          }
+          return snapshots;
         }
-        if (!properties || !headers.length) return { snapshots } as const;
-
-        // Relational names require the complete relation reader and its fences.
-        const runtime = routeKey && (await activeRelease(client));
-        if (runtime && properties.some((property) => relationFacetProperty(runtime.release, property))) return null;
-        if (
-          properties === bookFilterProperties &&
-          (!runtime || !relationFacetProperty(runtime.release, 'schema:keywords'))
-        )
-          return null;
-        const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
-        const packet = one
-          ? await nativeSourceQuery(client, oneContent, {
-              route: one.route,
-              id: one.id,
-              term_limit: termLimit,
-              properties: textProperties,
-              property_limit: statementLimit,
-            })
+      }
+    }
+    const readSnapshot = async (client: AccessClient) => {
+      // Keep all window statements on exact key seeks, including a narrow but
+      // very dense home. An inherited snapshot keeps the owner's planner settings.
+      if (!inherited) await client.query('SET LOCAL enable_seqscan = off');
+      const one =
+        properties === textProperties && ids.length === 1
+          ? { route: routes[0]!, id: ids[0]!, home: homes[0]! }
           : undefined;
-        const termRows = packet
-          ? packet.flatMap(({ stream, subject_id: id, kind, language, operation, body }) => {
-              if (stream !== 0) return [];
-              if (kind === null || operation === null) throw new Error('Incomplete Subject candidate term');
-              return [{ id, kind, language, operation, body }];
-            })
-          : await nativeSourceQuery(client, terms, { ...keys, term_limit: termLimit });
-        const facts = Map.groupBy(termRows, (row) => row.id);
-        if ([...facts.values()].some((rows) => rows.length === termLimit)) return null;
-        for (const [id, rows] of facts) {
-          const subject = id === null ? undefined : subjects.get(id);
-          if (!subject) throw new Error('Unexpected Subject candidate terms');
-          Object.assign(subject, currentTerms(rows));
-        }
+      const header = one ? await nativeSourceQuery(client, oneHeader, one) : undefined;
+      if (one && !header) throw new CommandUnavailableError('fenced', one.home);
+      const partitions =
+        header && one
+          ? new Map([[one.home, header]])
+          : new Map((await readPartitions(client, homes)).map((row) => [row.partitionNo, row]));
+      const advances: ProjectionSuffix[] = [];
+      const snapshots = new Map<number, CandidateSnapshot>(
+        homes.map((partition) => {
+          const row = partitions.get(partition);
+          if (!row || row.position === null) throw new CommandUnavailableError('fenced', partition);
+          if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
+          const position = BigInt(row.position);
+          const snapshot: CandidateSnapshot = { partition, position, subjects: [] };
+          const before = bookPositions?.get(partition);
+          if ((before || properties === bookFilterProperties) && 'epoch' in row) {
+            snapshot.epoch = row.epoch;
+            if (before && row.writeState === 'active' && row.epoch === before.epoch && position > before.position)
+              advances.push({ partition, epoch: row.epoch, after: before.position, through: position });
+          }
+          return [partition, snapshot];
+        }),
+      );
+      const headers = header
+        ? [header].flatMap((row) => {
+            if (row.id === null) return [];
+            const { route, id, type, visibility, securityRevision } = row;
+            if (route === null || type === null || visibility === null || securityRevision === null)
+              throw new Error('Incomplete Subject candidate header');
+            return [{ route, id, type, visibility, securityRevision, redirect: row.redirect, ready: row.ready }];
+          })
+        : await nativeSourceQuery(client, anchors, { routes, subject_ids: ids });
+      const pending = headers.find((row) => !row.ready);
+      if (pending) return { pending } as const;
 
-        const selected = (
-          packet
-            ? packet.filter(({ stream }) => stream === 1)
-            : await nativeSourceQuery(client, statements, {
-                ...keys,
-                properties: [...properties],
-                property_limit: statementLimit,
-              })
-        ).map((row) => {
-          const { route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count } = row;
-          if (
-            route === null ||
-            subject_id === null ||
-            slot_id === null ||
-            candidate_id === null ||
-            property === null ||
-            ordinal === null ||
-            release === null ||
-            candidate_count === null
-          )
-            throw new Error('Incomplete Subject candidate statement');
-          return { ...row, route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count };
-        });
-        if (selected.some((row) => Number(row.candidate_count) >= statementLimit)) return null;
-        const visible: typeof selected = [];
-        for (let offset = 0; offset < selected.length; offset += 256) {
-          const batch = selected.slice(offset, offset + 256);
-          visible.push(...(routeKey ? await withoutFencedEntries(client, routeKey, batch) : batch));
-        }
-        const digests = [...new Set(visible.map(({ release }) => release))];
-        const releases = await readBaseReleases(client, digests);
-        for (const digest of digests)
-          if (!releases.has(digest)) releases.set(digest, await readRelease(client, digest));
-        const normalized = visible.flatMap((row) => {
-          const release = releases.get(row.release);
-          if (!release) throw new Error(`Statement definition release ${row.release} is missing`);
-          const rank = selectedRank(row.rank) ?? selectedRank((row.body as { rank?: unknown } | null)?.rank);
-          const statement = rank && indexedStatement({ ...row, rank }, release);
-          return statement ? [{ row, release, statement }] : [];
-        });
-        for (const { row, statement } of await withoutErasedStatementAgents(client, normalized))
-          subjects.get(row.subject_id)!.statements.push(statement);
+      const subjects = new Map<string, IndexedSubject>();
+      for (const row of headers) {
+        const subject = candidateSubject(row);
+        snapshots.get(partitionOf(row.route))!.subjects.push(subject);
+        subjects.set(subject.id, subject);
+      }
+      if (!properties || !headers.length) {
+        // Standalone cursor and generation receipts can leave the Book
+        // anchors current. Changes to a protected Subject still retire them.
+        if (
+          advances.length &&
+          (await bookAnchorsUnaffected(
+            client,
+            advances,
+            ids,
+            headers.length === ids.length && headers.every(({ type }) => type === 'schema:Book'),
+          ))
+        )
+          for (const { partition, after } of advances) snapshots.get(partition)!.bookUnchangedSince = after;
         return { snapshots } as const;
-      },
-      deadline,
-    );
+      }
+
+      // Relational names require the complete relation reader and its fences.
+      const runtime = routeKey && (await activeRelease(client));
+      if (runtime && properties.some((property) => relationFacetProperty(runtime.release, property))) return null;
+      if (
+        properties === bookFilterProperties &&
+        (!runtime || !relationFacetProperty(runtime.release, 'schema:keywords'))
+      )
+        return null;
+      if (
+        !(await readCandidateContent(client, headers, subjects, properties, routeKey, {
+          one,
+          active: runtime ?? undefined,
+        }))
+      )
+        return null;
+      return { snapshots } as const;
+    };
+    const result = closeClient
+      ? await readSnapshot(closeClient)
+      : await withReadTransaction(pool, readSnapshot, deadline);
     if (result?.pending) {
-      if (!inherited) await resume(deadline, result.pending);
-      throw new CommandUnavailableError('contention', partitionOf(result.pending.route));
+      const pending = result.pending;
+      const unavailable = new CommandUnavailableError('contention', partitionOf(pending.route));
+      if (closeClient)
+        throw new BookAnchorSelectionPending(async () => {
+          await resume(deadline, pending);
+          throw unavailable;
+        });
+      if (!inherited) await resume(deadline, pending);
+      throw unavailable;
     }
     return result?.snapshots ?? null;
   }
 
-  const readAnchors: NonNullable<SubjectSource['readAnchors']> = async (ids, deadline) => {
-    const result = (await read(ids, undefined, deadline))!;
+  function anchorsOnly(result: ReadonlyMap<number, CandidateSnapshot>) {
     return new Map(
-      [...result].map(([partition, { position, subjects }]) => [
+      [...result].map(([partition, { position, epoch, bookUnchangedSince, subjects }]) => [
         partition,
         {
           partition,
           position,
+          ...(epoch === undefined ? {} : { epoch }),
+          ...(bookUnchangedSince === undefined ? {} : { bookUnchangedSince }),
           subjects: subjects.map(({ id, type, visibility, redirect, securityRevision }) => ({
             id,
             type,
@@ -202,10 +730,18 @@ export function searchCandidatePage(
         },
       ]),
     );
-  };
+  }
+  const readAnchors: NonNullable<SubjectSource['readAnchors']> = async (ids, deadline, bookPositions) =>
+    anchorsOnly((await read(ids, undefined, deadline, bookPositions))!);
+  const readBookAnchorsOnSnapshot: NonNullable<SubjectSource['readBookAnchorsOnSnapshot']> = async (
+    client,
+    ids,
+    deadline,
+    bookPositions,
+  ) => anchorsOnly((await read(ids, undefined, deadline, bookPositions, client))!);
   const readCandidateTerms: NonNullable<SubjectSource['readCandidateTerms']> = (ids, deadline) =>
     read(ids, textProperties, deadline);
   const readBookFilterCandidates: NonNullable<SubjectSource['readBookFilterCandidates']> = (ids, deadline) =>
     read(ids, bookFilterProperties, deadline);
-  return { readAnchors, readCandidateTerms, readBookFilterCandidates };
+  return { readAnchors, readBookAnchorsOnSnapshot, readCandidateTerms, readBookFilterCandidates };
 }

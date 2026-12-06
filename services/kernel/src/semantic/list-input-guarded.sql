@@ -72,5 +72,7 @@ ORDER BY wanted.id
 SELECT CASE WHEN bytes <= 65536 THEN
     coalesce((SELECT jsonb_agg(v) FROM home_rows),'[]'::jsonb) END AS homes,
   CASE WHEN bytes <= 65536 AND (SELECT usable FROM gate) THEN
-    coalesce((SELECT jsonb_agg(v ORDER BY (v->>'id')::uuid) FROM header_rows),'[]'::jsonb) END AS headers
+    coalesce((SELECT jsonb_agg(v ORDER BY (v->>'id')::uuid) FROM header_rows),'[]'::jsonb) END AS headers,
+  (SELECT core.subject_retention_store_v1() || '/' || restore_generation::text
+   FROM dbos.workflow_writer_fence_domain WHERE singleton) AS lineage
 FROM size;

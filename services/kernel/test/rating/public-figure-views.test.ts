@@ -102,7 +102,7 @@ test('batched figure views answer every requested subject across partitions exac
     await expect(snapshot((client) => readPublicFigureViews(client, ids))).rejects.toBeInstanceOf(TypeError);
 }, 180_000);
 
-test('batched figure views use two statements for 1, 64 and 256 subjects across partitions', async () => {
+test('batched figure views use one statement for 1, 64 and 256 subjects across partitions', async () => {
   // Give every measured key a native figure, including the largest batch.
   for (const [index, id] of fixture.subjectIds.entries()) {
     await fixture.vote(id, fixture.globalVoters[1]!, 12);
@@ -115,8 +115,8 @@ test('batched figure views use two statements for 1, 64 and 256 subjects across 
     const measured = await measure(fixture.database, () => snapshot((client) => readPublicFigureViews(client, ids)));
     const evidence = JSON.stringify(measured.cost);
     expect(measured.value?.size).toBe(size);
-    expect(measured.cost.statements, evidence).toBe(2);
-    expect(measured.cost.plans, evidence).toBe(2);
+    expect(measured.cost.statements, evidence).toBe(1);
+    expect(measured.cost.plans, evidence).toBe(1);
     // Only the caller's BEGIN and ROLLBACK; the batched reader adds no transaction control.
     expect(measured.cost.controlStatements, evidence).toBe(2);
     const figures = Object.entries(measured.cost.relations).filter(([name]) => name.endsWith('public_figure'));

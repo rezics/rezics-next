@@ -6,6 +6,11 @@ import {
   PageContinuationError,
   PageReadLimitError,
   planReads,
+  parseTypeDirectoryFrame,
+  type TypeDirectoryFrame,
+  pickText,
+  subjectOriginalLanguage,
+  type SubjectOverviewAddress,
   platformRegistry,
   profileDigest,
   readCost,
@@ -24,7 +29,8 @@ import {
   validateProfileFilters,
 } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
-import type { Pool } from 'pg';
+import { slug } from '@rezics/definitions/slug';
+import type { Pool, PoolClient } from 'pg';
 import { deadlineClient } from '../access/authenticate.ts';
 import { readPublicAccountByAgent } from '../access/public-identity.ts';
 import {
@@ -33,7 +39,7 @@ import {
   CommandUnavailableError,
   requireAccessDeadline,
 } from '../access/unavailable.ts';
-import { cataloguePageMetadata } from './catalogue-page-metadata/index.ts';
+import { createCataloguePageMetadataReader, type CataloguePageMetadata } from './catalogue-page-metadata/index.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError, type FieldError } from '../http/problem-error.ts';
 import { SESSION_HEADER } from '../http/request.ts';
@@ -355,6 +361,16 @@ function survivor(body: unknown): { id: string; type: string } {
   return { id, type };
 }
 
+function subjectOverviewAddress(id: string, body: unknown): SubjectOverviewAddress {
+  if (!isRecord(body) || !isRecord(body.subject) || !isRecord(body.subject.labels))
+    throw new ProblemError('dependency_unavailable');
+  const labels = body.subject.labels;
+  if (Object.values(labels).some((label) => typeof label !== 'string'))
+    throw new ProblemError('dependency_unavailable');
+  const original = subjectOriginalLanguage(body.subject.statements);
+  return { id, labels: labels as Record<string, string>, ...(original && { originalLanguage: original }) };
+}
+
 function accountOf(body: unknown): {
   id: string;
   kind: string;
@@ -433,6 +449,7 @@ export type PageApplication = Readonly<{
   copyWorkDisclosureOverlay: typeof copyWorkDisclosureOverlay;
   semanticPageView: typeof semanticPageView;
   pageViewerActions: typeof pageViewerActions;
+  cataloguePageMetadata: ReturnType<typeof createCataloguePageMetadataReader>;
   readQuotationPageAuthority(deps: {
     pool: Pool;
     access: Access;
@@ -696,6 +713,46 @@ async function preparePublicSemanticPageMetadata(
   };
 }
 
+/** Forward the anonymous overview's optional frame through its mounted owner, after page admission. */
+async function readOverviewTypeFrame(
+  execution: PageExecution,
+  lifetime: PageReadLifetime,
+  budget: PageReadBudget,
+  type: string,
+  locale: string,
+): Promise<TypeDirectoryFrame | null | undefined> {
+  lifetime.check();
+  const now = execution.deadlineNow();
+  // Reserve the other half of the remaining lifetime for publishing the already admitted page.
+  const deadline = Math.floor(now + (lifetime.deadline - now) / 2);
+  if (deadline <= now) return;
+  try {
+    budget.charge(1);
+    const url = new URL(`/v1/definitionTypes/${encodeURIComponent(type)}/frame`, execution.request.url);
+    url.searchParams.set('locale', locale);
+    const request = new Request(url, {
+      headers: { 'accept-language': locale, 'cache-control': 'no-store' },
+      redirect: 'manual',
+      signal: lifetime.signal,
+    });
+    return await withPageReadLifetime(
+      request,
+      deadline,
+      async (read) => {
+        const response = await read.dispatch(execution.dispatch, request);
+        const result = await read.result(response);
+        if (result.status === 503 && isRecord(result.body) && result.body.code === 'deadline_exceeded') return;
+        return result.status === 200 ? (parseTypeDirectoryFrame(result.body, type) ?? null) : null;
+      },
+      execution.deadlineNow,
+    );
+  } catch (error) {
+    lifetime.check();
+    if (error instanceof PageReadError || (error instanceof ProblemError && error.code === 'deadline_exceeded')) return;
+    return null;
+  }
+}
+
 async function answerPage(
   application: PageApplication,
   ports: PageApplicationPorts,
@@ -714,6 +771,8 @@ async function answerPage(
     views: View[] | null;
     subject: string | null;
     subjectType: string | null;
+    overviewAddress?: SubjectOverviewAddress;
+    overviewLocale?: string;
     account: PageAccount | null;
     probes: Map<string, PageReadResult>;
     budget: PageReadBudget;
@@ -725,7 +784,7 @@ async function answerPage(
     continuation?: ConfiguredPageRequest['continuation'];
     stream?: string;
     finalGuard?: (session: string | null) => Promise<string | null>;
-    catalogue?: ReturnType<typeof cataloguePageMetadata>;
+    catalogue?: CataloguePageMetadata;
     overlay?: SemanticPageOverlay;
     viewer?: () => Promise<{
       state: 'anonymous' | 'account';
@@ -941,9 +1000,11 @@ async function answerPage(
         : { kind: 'anonymous' as const }
       : undefined;
   let viewerEnvelope: ReturnType<typeof pageViewerActions> | undefined;
-  if (input.subject) {
+  let overviewTypeFrame: TypeDirectoryFrame | null | undefined;
+  const subjectId = input.subject;
+  if (subjectId) {
     const composed = Object.entries(plan.reads).find(
-      ([, descriptor]) => descriptor.kind === 'subject' && descriptor.id === input.subject,
+      ([, descriptor]) => descriptor.kind === 'subject' && descriptor.id === subjectId,
     );
     const composedBody = composed ? reads[composed[0]!] : undefined;
     const type =
@@ -953,7 +1014,8 @@ async function answerPage(
       typeof composedBody.body.subject.type === 'string'
         ? composedBody.body.subject.type
         : undefined;
-    if (type && !quotationTypeAdmitted(input.release, input.subjectType)) {
+    const readViewerActions = async () => {
+      if (!type || quotationTypeAdmitted(input.release, input.subjectType)) return;
       try {
         lifetime.check();
         input.budget.charge(1);
@@ -965,12 +1027,12 @@ async function answerPage(
           new Request(new URL('/v1/viewerActions', input.execution.request.url), {
             method: 'POST',
             headers,
-            body: JSON.stringify({ resources: [{ type, id: input.subject }] }),
+            body: JSON.stringify({ resources: [{ type, id: subjectId }] }),
           }),
         );
         const result = await lifetime.result(viewerResponse);
         lifetime.check();
-        viewerEnvelope = pageViewerActions(type, input.subject, result);
+        viewerEnvelope = pageViewerActions(type, subjectId, result);
         lifetime.check();
         readSession = mergedSession(
           input.session.ring,
@@ -981,10 +1043,32 @@ async function answerPage(
       } catch (error) {
         lifetime.check();
         if (error instanceof PageReadError || error instanceof SyntaxError)
-          viewerEnvelope = pageViewerActions(type, input.subject, { status: 503, body: null });
+          viewerEnvelope = pageViewerActions(type, subjectId, { status: 503, body: null });
         else throw error;
       }
-    }
+    };
+    if (
+      input.overviewLocale &&
+      input.overviewAddress?.id === subjectId &&
+      input.execution.actor.kind === 'anonymous' &&
+      input.account === null &&
+      input.subjectType === 'schema:Book' &&
+      type === input.subjectType &&
+      isRecord(composedBody?.body) &&
+      isRecord(composedBody.body.subject) &&
+      composedBody.body.subject.id === subjectId &&
+      isRecord(composedBody.body.related)
+    ) {
+      // The frame dispatch is anonymous and independent of the action read's session.
+      // Start the action read first to preserve its priority in the shared budget.
+      const [actions, frame] = await Promise.allSettled([
+        readViewerActions(),
+        readOverviewTypeFrame(input.execution, lifetime, input.budget, type, input.overviewLocale),
+      ]);
+      if (actions.status === 'rejected') throw actions.reason;
+      if (frame.status === 'rejected') throw frame.reason;
+      overviewTypeFrame = frame.value;
+    } else await readViewerActions();
   }
 
   lifetime.check();
@@ -1003,6 +1087,8 @@ async function answerPage(
     200,
     {
       ...(input.subject === null ? {} : { subject: input.subject }),
+      ...(input.overviewAddress ? { overviewAddress: input.overviewAddress } : {}),
+      ...(overviewTypeFrame === undefined ? {} : { overviewTypeFrame }),
       ...(input.account === null ? {} : { account: input.account.id }),
       ...(input.context ? { context: input.context } : {}),
       ...(input.continuation ? { continuation: input.continuation } : {}),
@@ -1043,32 +1129,43 @@ async function readConfiguredPage(
   const captured = execution.capturedProfile;
   const includeEligibility = execution.includeEligibility;
   const { active, definitionRelease: publishedRelease } = await execution.run(async () => {
-    lifetime.check();
-    const admitted = await withBoundedReadConnection(
-      pool,
-      execution.deadline,
-      (client) => {
-        lifetime.check();
-        return execution.admit(client);
-      },
-      pageReadLifetimeOptions,
-    );
-    lifetime.check();
-    if (!admitted) throw new ProblemError(draftPreview ? 'forbidden' : 'not_found');
-    if (!captured)
+    const admit = async (client: PoolClient) => {
+      lifetime.check();
+      const allowed = await execution.admit(client);
+      lifetime.check();
+      if (!allowed) throw new ProblemError(draftPreview ? 'forbidden' : 'not_found');
+    };
+    const readPublication = async (client: PoolClient) => {
+      const active = await application.activeProfile(pool, execution.deadline);
+      lifetime.check();
+      if (!active) return { active, definitionRelease: null };
+      const definitionRelease = await (execution.bookCatalogue
+        ? execution.bookCatalogue.readRelease()
+        : ports.semantic.activeRelease(client, execution.deadline));
+      return { active, definitionRelease };
+    };
+    if (
+      !captured &&
+      !draftPreview &&
+      actor.kind === 'anonymous' &&
+      'subject' in target &&
+      !target.realm &&
+      !target.board &&
+      (target.view === undefined || target.view === 'overview')
+    ) {
+      // These published selections already share one native opening snapshot.
+      // Admit the Global guest there before reading either head or dispatching Subject work.
       return ports.semantic.withReadTransaction(
         pool,
         async (client) => {
-          const active = await application.activeProfile(pool, execution.deadline);
-          lifetime.check();
-          if (!active) return { active, definitionRelease: null };
-          const definitionRelease = await (execution.bookCatalogue
-            ? execution.bookCatalogue.readRelease()
-            : ports.semantic.activeRelease(client, execution.deadline));
-          return { active, definitionRelease };
+          await admit(client);
+          return readPublication(client);
         },
         execution.deadline,
       );
+    }
+    await withBoundedReadConnection(pool, execution.deadline, admit, pageReadLifetimeOptions);
+    if (!captured) return ports.semantic.withReadTransaction(pool, readPublication, execution.deadline);
     const readResource = {
       ...resource(),
       ...(includeEligibility
@@ -1133,6 +1230,7 @@ async function readConfiguredPage(
       deadline: execution.deadline,
       incoming,
       reads: { probe: descriptor as PageRead },
+      ...(request.overviewAddress ? { verifyOverviewAddress: true } : {}),
       session,
       budget,
       ...(languages ? { languages } : {}),
@@ -1150,9 +1248,10 @@ async function readConfiguredPage(
     if (result.status !== 200) return { failed: result } as const;
     const found = survivor(result.body);
     probes.set(canonicalize({ kind: 'subject', id: found.id, ...context })!, result);
-    return { subject: found } as const;
+    return { subject: found, body: result.body } as const;
   };
   let subject: { id: string; type: string } | null = null;
+  let overviewAddress: SubjectOverviewAddress | undefined;
   let account: PageAccount | null = null;
   let resolved: ResolvedTemplate;
   let views: View[] | null = null;
@@ -1226,6 +1325,13 @@ async function readConfiguredPage(
           };
         }
       }
+      if ('subject' in target && request.overviewAddress) {
+        const address = request.overviewAddress;
+        overviewAddress = subjectOverviewAddress(subject.id, probed.body);
+        const label = pickText(overviewAddress.labels, address.locale, overviewAddress.originalLanguage).text;
+        if (subject.id !== target.subject || slug(label || address.unlabelled) !== address.slug)
+          return wire(200, { overviewAddress }, probeSession);
+      }
     }
     const type =
       subject?.type ??
@@ -1261,7 +1367,7 @@ async function readConfiguredPage(
       : [];
   const plannedDocuments = documentRead(resolved.document, subject?.id ?? null, properties, selected?.context.id);
   const pageCatalogue = subject
-    ? cataloguePageMetadata(definitionRelease?.release, definitionRelease?.digest, subject.type)
+    ? application.cataloguePageMetadata(definitionRelease?.release, definitionRelease?.digest, subject.type)
     : undefined;
   const identityOverlay =
     subject && definitionRelease?.release
@@ -1328,6 +1434,8 @@ async function readConfiguredPage(
     views,
     subject: subject?.id ?? null,
     subjectType: subject?.type ?? null,
+    ...(overviewAddress ? { overviewAddress } : {}),
+    ...(request.overviewAddress ? { overviewLocale: request.overviewAddress.locale } : {}),
     account,
     probes,
     budget,
@@ -1406,6 +1514,7 @@ export function createPageApplication(ports: PageApplicationPorts): PageApplicat
     copyWorkDisclosureOverlay,
     semanticPageView,
     pageViewerActions,
+    cataloguePageMetadata: createCataloguePageMetadataReader(ports.semantic.hasVerifiedReleaseDigest),
     readQuotationPageAuthority,
     readPeopleProducerPageAuthority: (deps: { access: Access; pool: Pool }, actor: Actor, deadline: number) =>
       readPeopleProducerPageAuthority(ports, deps, actor, deadline),

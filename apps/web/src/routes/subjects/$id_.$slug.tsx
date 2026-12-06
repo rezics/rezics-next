@@ -23,11 +23,14 @@ import {
   accountHref,
   keepSearch,
   subjectPageQuery,
+  readPublicSubjectOverview,
+  subjectVerification,
   subjectRatingQuery,
   subjectUrlForView,
   readSubjectDocumentLabels,
   subjectLabelUndoFromSearch,
 } from '../../features/pages/subject-queries';
+import { subjectAddressPaths } from '../../subject/load-subject';
 import { labelUndoRevisionParam } from '../../library/labels-address';
 import { submitSubjectLabelForm } from '../../library/subject-slot-form-action';
 import { m } from '../../paraglide/messages.js';
@@ -36,6 +39,7 @@ import { env } from 'cloudflare:workers';
 import type { SessionEnv } from '../../session/client';
 import { pageHeadContext } from '../../shell/head-context';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
+import { PageReadError } from '../../features/pages/page-read-failure';
 import { SubjectOverview } from './-overview';
 
 // Page documents type their props as unknown. The kernel already returned JSON.
@@ -79,6 +83,7 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
     const signal = getRequest().signal;
     signal.throwIfAborted();
     let paths;
+    let publicBook = false;
     if (!data.realm) {
       const { client } = await subjectKernelClient(data.locale, undefined, undefined, signal);
       signal.throwIfAborted();
@@ -91,18 +96,14 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
       if (canonical.value.id !== data.id || canonical.value.slug !== data.slug || canonical.value.href.includes('/@'))
         throw redirect(canonicalRedirect(subjectUrlForView(canonical.value, requestedView), data.search));
       paths = canonical.value.paths;
+      publicBook = 'subject' in canonical.value && canonical.value.subject.type === 'schema:Book';
     }
 
-    const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
-    const verification = {
-      sitekey: config.TURNSTILE_SITE_KEY ?? '',
-      scriptUrl:
-        (import.meta.env.DEV && config.TURNSTILE_SCRIPT_URL) ||
-        'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
-    };
+    const verification = await subjectVerification();
     return {
       verification,
       paths,
+      publicBook,
     };
   });
 
@@ -275,36 +276,80 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
   }),
   loader: async ({ params, deps, location, context, abortController }) => {
     const signal = abortController.signal;
-    const reader = await awaitSubjectRoute(signal, () =>
-      subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
-    );
-    const data = await awaitSubjectRoute(signal, () =>
-      readSubject({
-        data: {
-          realm: deps.realm,
-          reader,
-          id: params.id,
-          slug: params.slug,
-          locale: getLocale(),
-          search: keepSearch('', location.searchStr, location.hash),
-          loadCollections: deps.slot === 'collections',
-          slotResult: deps.slotResult,
-          view: isView(params.slug) && params.slug !== 'overview' ? params.slug : undefined,
-        },
-        signal,
-      }),
-    );
+    const locale = getLocale();
+    const reader =
+      deps.realm || deps.board
+        ? await awaitSubjectRoute(signal, () =>
+            subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
+          )
+        : null;
+    const search = keepSearch('', location.searchStr, location.hash);
+    const canonical = () =>
+      awaitSubjectRoute(signal, () =>
+        readSubject({
+          data: {
+            realm: deps.realm,
+            reader,
+            id: params.id,
+            slug: params.slug,
+            locale,
+            search,
+            loadCollections: deps.slot === 'collections',
+            slotResult: deps.slotResult,
+            view: isView(params.slug) && params.slug !== 'overview' ? params.slug : undefined,
+          },
+          signal,
+        }),
+      );
     const view = 'overview' as const;
-    // Fetch current native proof for both the reading and its permitted share-card projection.
-    const pageQuery = subjectPageQuery(params.id, getLocale(), view, deps.realm, reader, deps.board);
-    const page = await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(pageQuery));
+    const pageQuery = subjectPageQuery(params.id, locale, view, deps.realm, reader, deps.board);
+    const serverRendering = typeof window === 'undefined';
+    const combined =
+      !deps.realm &&
+      !deps.board &&
+      search.length <= subjectRouteSearchLimit(search) &&
+      params.slug.length <= 128 &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(params.id);
+    const readQuestion = () => context.queryClient.prefetchQuery(subjectRatingQuery(params.id, locale, 'question'));
+    // The script-free form's public question is shared by locale and has no Subject operand.
+    let publicQuestion = serverRendering && combined ? readQuestion() : undefined;
+    const cachedPage = combined ? context.queryClient.getQueryState(pageQuery.queryKey) : undefined;
+    const attempt = combined
+      ? await awaitSubjectRoute(signal, () => readPublicSubjectOverview(params.id, params.slug, locale, signal)).then(
+          (result) => ({ result }),
+          (error: unknown) => ({ error }),
+        )
+      : undefined;
     signal.throwIfAborted();
+    const observed = attempt && 'result' in attempt ? attempt.result : undefined;
+    const overviewAddress =
+      observed?.kind === 'page' || observed?.kind === 'address' ? observed.overviewAddress : undefined;
+    const current = overviewAddress ? subjectAddressPaths(overviewAddress, locale) : undefined;
+    if (current && (current.id !== params.id || current.slug !== params.slug)) {
+      const requestedView = current.slug !== params.slug && isView(params.slug) ? params.slug : undefined;
+      throw redirect(canonicalRedirect(subjectUrlForView(current, requestedView), search));
+    }
+    const data =
+      observed?.kind === 'page' && current && observed.verification
+        ? { verification: observed.verification, paths: current.paths, publicBook: false }
+        : await canonical();
+    if (attempt && 'error' in attempt) throw attempt.error;
+    if (observed?.kind === 'address') throw new PageReadError('dependency_unavailable', 503);
+    if (!publicQuestion && serverRendering && data.publicBook && !deps.board) publicQuestion = readQuestion();
+    // Retain only a full reading under the shared page key. The address probe is specific to this route visit.
+    const page = observed ?? (await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(pageQuery)));
+    signal.throwIfAborted();
+    if (observed?.kind === 'page') {
+      const currentPage = context.queryClient.getQueryState(pageQuery.queryKey);
+      if (currentPage === cachedPage && currentPage?.fetchStatus !== 'fetching')
+        context.queryClient.setQueryData(pageQuery.queryKey, observed);
+    }
     if (page.kind === 'redirect') {
       if (page.target === 'account')
-        throw redirect(canonicalRedirect(accountHref(getLocale(), page.id, view), location.searchStr, location.hash));
+        throw redirect(canonicalRedirect(accountHref(locale, page.id, view), location.searchStr, location.hash));
       const survivor = await readSubjectCanonicalQuery(
         context.queryClient,
-        subjectCanonicalQuery(page.id, getLocale(), deps.realm, reader),
+        subjectCanonicalQuery(page.id, locale, deps.realm, reader),
         signal,
       );
       if (survivor.kind === 'missing') throw notFound();
@@ -315,7 +360,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       });
     }
     if (page.kind !== 'page') throw notFound();
-    const address = deps.realm ? contextSubjectAddress(page.page, getLocale()) : undefined;
+    const address = deps.realm ? contextSubjectAddress(page.page, locale) : undefined;
     if (address && address.slug !== params.slug)
       throw redirect(
         canonicalRedirect(
@@ -325,13 +370,12 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
         ),
       );
     const subjectId = page.page.subject!;
-    const locale = getLocale();
     const [documentLabels] = await awaitSubjectRoute(signal, () =>
       Promise.all([
         readSubjectDocumentLabels(subjectId, locale, deps.labelResult, deps.labelUndo, deps.undoKey),
         // The script-free form needs the public question in the HTML. The browser still owns private answers.
-        typeof window === 'undefined' && !page.page.account && !subjectPageRealm(page.page)
-          ? context.queryClient.prefetchQuery(subjectRatingQuery(subjectId, locale, 'question'))
+        serverRendering && !page.page.account && !subjectPageRealm(page.page)
+          ? (publicQuestion ?? context.queryClient.prefetchQuery(subjectRatingQuery(subjectId, locale, 'question')))
           : undefined,
       ]),
     );
@@ -341,7 +385,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     if (reading && !deps.realm && !page.page.account && !tabs.some((tab) => tab.view === 'discussion'))
       tabs.push({ view: 'discussion' });
     return {
-      ...data,
+      verification: data.verification,
       currentHref,
       publicBookReview:
         !deps.realm &&

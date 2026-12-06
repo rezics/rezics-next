@@ -33,6 +33,7 @@ export let currentReadSnapshot: SearchNativePorts['currentReadSnapshot'];
 export let deadlineClient: SearchNativePorts['deadlineClient'];
 export let identityEpochStore: SearchNativePorts['identityEpochStore'];
 export let identityScopeAddress: SearchNativePorts['identityScopeAddress'];
+export let hasNativePublicFilterRepair: SearchNativePorts['hasNativePublicFilterRepair'];
 export let joinNativePublicFilterRepair: SearchNativePorts['joinNativePublicFilterRepair'];
 export let leafProvider: SearchNativePorts['leafProvider'];
 export let publicFilterSource: SearchNativePorts['publicFilterSource'];
@@ -63,6 +64,9 @@ export let readReviewDiscoveryChanges: SearchNativePorts['readReviewDiscoveryCha
 export let readReviewDiscoveryJournalHeads: SearchNativePorts['readReviewDiscoveryJournalHeads'];
 export let readScopeLeafEvidence: SearchNativePorts['readScopeLeafEvidence'];
 export let readSubjectErasureSourceProof: SearchNativePorts['readSubjectErasureSourceProof'];
+export let readBookPageSummaries: SearchNativePorts['readBookPageSummaries'];
+export let openPublishedBookCards: SearchNativePorts['openPublishedBookCards'];
+export let prepareBookCardMembership: SearchNativePorts['prepareBookCardMembership'];
 export let readSubjectSummaries: SearchNativePorts['readSubjectSummaries'];
 export let recordIdentityEpochNativeCommit: SearchNativePorts['recordIdentityEpochNativeCommit'];
 export let recordLateErasureItem: SearchNativePorts['recordLateErasureItem'];
@@ -109,6 +113,7 @@ export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePort
   deadlineClient = port.deadlineClient;
   identityEpochStore = port.identityEpochStore;
   identityScopeAddress = port.identityScopeAddress;
+  hasNativePublicFilterRepair = port.hasNativePublicFilterRepair;
   joinNativePublicFilterRepair = port.joinNativePublicFilterRepair;
   leafProvider = port.leafProvider;
   publicFilterSource = port.publicFilterSource;
@@ -139,6 +144,9 @@ export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePort
   readReviewDiscoveryJournalHeads = port.readReviewDiscoveryJournalHeads;
   readScopeLeafEvidence = port.readScopeLeafEvidence;
   readSubjectErasureSourceProof = port.readSubjectErasureSourceProof;
+  readBookPageSummaries = port.readBookPageSummaries;
+  openPublishedBookCards = port.openPublishedBookCards;
+  prepareBookCardMembership = port.prepareBookCardMembership;
   readSubjectSummaries = port.readSubjectSummaries;
   recordIdentityEpochNativeCommit = port.recordIdentityEpochNativeCommit;
   recordLateErasureItem = port.recordLateErasureItem;

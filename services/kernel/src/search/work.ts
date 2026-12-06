@@ -1,7 +1,10 @@
 import { knowledgeDiscoveryEffect } from './knowledge-discovery-native.ts';
 import { collectionPublicationScopeRuntimes } from './scope-runtime.ts';
 import { startServingPitRetirement } from './public-filter-custody.ts';
-import { readSearchConfig } from './config.ts';
+import { configuredBookRankLifetime, readBookRankReceiverKeys, readSearchConfig } from './config.ts';
+import { createBookRankReceiver } from './book-rank-receiver.ts';
+import { retireBookRankGrant } from './book-rank-grant-custody.ts';
+import { createBookRankPublisher } from './book-rank-publication.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import type { WorkClient } from '../work/client.ts';
@@ -14,7 +17,7 @@ import { createDefaultPublicFilterRuntime } from './public-runtime.ts';
 import { createPublicPreparation, type PublicPreparation } from './public-preparation.ts';
 import { createScopePreparation } from './scope-preparation.ts';
 import { createScopePreparationStore, SCOPE_PREPARATION_WORKFLOW } from './scope-preparation-store.ts';
-import { PUBLIC_PREPARATION_WORKFLOW } from './public-preparation-store.ts';
+import { createPublicPreparationStore, PUBLIC_PREPARATION_WORKFLOW } from './public-preparation-store.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { readMembershipRouteKey } from '../access/membership-work-config.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
@@ -360,11 +363,43 @@ export function createSearchWorkModule(
           },
         };
       });
-      const bindErasureAccess = registerSearchErasure(context, config, composeCreditSearch, nativePorts);
-      if (!preparedSearch) return;
+      const search = config && createOpenSearch(config.url);
+      const rankKeys = config?.provisionBookRank && readBookRankReceiverKeys(context.env);
+      const rankReceiver = search && rankKeys && createBookRankReceiver(search, rankKeys);
+      const bindErasureAccess = registerSearchErasure(
+        context,
+        config && rankReceiver
+          ? {
+              ...config,
+              retireBookRankAtAcknowledgement: (turn) =>
+                retireBookRankGrant(context.pool, rankReceiver, turn, { erasurePrefix: config.prefix }),
+            }
+          : config,
+        composeCreditSearch,
+        nativePorts,
+      );
+      if (!preparedSearch || !search) return;
       const { config: searchConfig, routeKey } = preparedSearch;
+      const rankLifetime = configuredBookRankLifetime(context.env, searchConfig);
+      const bookRankPublisher =
+        !context.drainOriginals && rankReceiver && rankLifetime
+          ? createBookRankPublisher({
+              pool: context.pool,
+              search,
+              receiver: rankReceiver,
+              prefix: searchConfig.prefix,
+              lifetime: rankLifetime,
+              async repair(job, deadline) {
+                const store = createPublicPreparationStore(context.pool, context.client, searchConfig.prefix);
+                await store.retain(
+                  { kind: 'repair', key: JSON.stringify(job), job },
+                  Date.now() + 24 * 60 * 60 * 1000,
+                  deadline,
+                );
+              },
+            })
+          : undefined;
       const creditSearch = composeCreditSearch?.(context.pool, routeKey);
-      const search = createOpenSearch(searchConfig.url);
       context.addService(() => startServingPitRetirement(context.pool, search, searchConfig.prefix));
       const source = createRatedSubjectSource(context.pool, routeKey, creditSearch, nativePorts).source;
       collectionPublicationScopeRuntimes.set(context.pool, {
@@ -451,6 +486,7 @@ export function createSearchWorkModule(
             prefix: searchConfig.prefix,
             clock: context.clock,
             facetAccess: defaults.facetAccess,
+            ...(bookRankPublisher && { bookRankPublisher }),
             ...(searchConfig.subjectSubscriptionProtocol === 1 ? { subjectSubscriptionProtocol: 1 } : {}),
             ...(searchConfig.subjectAckProtocol === undefined
               ? {}
@@ -486,7 +522,7 @@ export function createSearchWorkModule(
         const halt = async () => {
           scopeStopped = true;
           if (scopeTimer) clearInterval(scopeTimer);
-          await scopeTick;
+          await Promise.all([scopeTick, bookRankPublisher?.pause()]);
         };
         const closeGates = () => {
           preparationGate.stop();
@@ -503,6 +539,7 @@ export function createSearchWorkModule(
         });
         try {
           preparationGate.offer(preparation);
+          bookRankPublisher?.resume();
         } catch (error) {
           await halt();
           closeGates();
@@ -518,8 +555,13 @@ export function createSearchWorkModule(
               source,
               listing,
               prefix: searchConfig.prefix,
-              discovery: { routeKey, producers: discoveryProducers },
+              discovery: {
+                routeKey,
+                producers: discoveryProducers,
+                ...(searchConfig.provisionBookRank && { provisionBookRank: true }),
+              },
               publicPreparation: preparation,
+              maxSubjectTransportHomes: 'concurrency',
               ...(searchConfig.discoveryShardCheckpoint && { discoveryShardCheckpoint: true }),
             });
         } catch (error) {
@@ -533,7 +575,17 @@ export function createSearchWorkModule(
           throw error;
         }
         return {
-          ...(runner && { pause: runner.pause, resume: runner.resume, refresh: runner.refresh }),
+          ...(runner && {
+            async pause() {
+              await Promise.all([bookRankPublisher?.pause(), runner.pause()]);
+            },
+            resume() {
+              if (scopeStopped) return;
+              runner.resume();
+              bookRankPublisher?.resume();
+            },
+            refresh: runner.refresh,
+          }),
           async stopAdmission() {
             await Promise.all([halt(), runner?.stopPolling()]);
           },

@@ -12,13 +12,15 @@ import {
   type CommandOutcome,
 } from '../../command/command.ts';
 import { readPartition } from '../../partition/partition.ts';
+import { nativeSourceQuery } from '../../database/native-source-query.ts';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { remaining } from '../deadline.ts';
 import type { AccessClient, AccountActor, AccessContext, Resource } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import { exposureAuthorityActions, isExposureGroup } from '@rezics/access';
-import { withManagementReadSnapshot } from '../management-read-connection.ts';
-import openGroups from './open-groups.sql';
+import { withManagementReadConnection, withManagementReadSnapshot } from '../management-read-connection.ts';
+import openGroupsAtPartition from './open-groups-at-partition.sql';
+import openingAdmission from './opening-admission.sql';
 import openingClose from './opening-close.sql';
 import openingOpen from './opening-open.sql';
 import openingRead from './opening-read.sql';
@@ -102,6 +104,23 @@ export async function readExplicitExposureGrant(
 
 export type ExposureState = { open: boolean; at: string };
 
+/** Opening admission for an anonymous request requiring all of these groups. */
+export async function areExposureGroupsOpen(pool: Pool, groups: readonly string[], at: Date, deadline: number) {
+  if (groups.length === 0 || groups.length > 100 || groups.some((group) => !isExposureGroup(group)))
+    throw new TypeError('Invalid exposure admission groups');
+  const instant = at.toISOString();
+  const opening = await withManagementReadConnection(pool, deadline, (client) =>
+    nativeSourceQuery(
+      client,
+      openingAdmission,
+      { groups: [...groups], at: instant },
+      { name: 'access_opening_admission_v1' },
+    ),
+  );
+  if (typeof opening?.open !== 'boolean') throw new Error('Exposure catalogue read failed');
+  return opening.open && !groups.some(requiresExplicitExposureGrant);
+}
+
 export async function requireExposurePartition(client: AccessClient, home: number) {
   const partition = await readPartition(client, home);
   if (!partition) throw new CommandUnavailableError('overloaded', home);
@@ -120,21 +139,36 @@ export async function readExposureGroups(
 ) {
   if (groups.length > 100 || groups.some((group) => !isExposureGroup(group)))
     throw new TypeError('Invalid exposure group page');
-  const at = authoritativeTimeValue(time);
+  authoritativeTimeValue(time);
   remaining(deadline);
   if (!groups.length) return [];
-  const open = await withManagementReadSnapshot(pool, deadline, async (client) => {
-    await requireExposurePartition(client, partitionOf(GLOBAL_CONTEXT.route));
-    const rows = await openGroups.run(client, { groups: [...groups], at });
-    const opened = new Set<string>();
-    for (const row of rows) {
-      if (typeof row.group !== 'string') throw new Error('Open group read failed');
-      opened.add(row.group);
-    }
-    return opened;
-  });
+  const result = await withManagementReadSnapshot(pool, deadline, (client) =>
+    readExposureGroupsAt(client, groups, time),
+  );
   authoritativeTimeValue(time);
-  return groups.map((group) => ({ group, at, open: !requiresExplicitExposureGrant(group) && open.has(group) }));
+  return result;
+}
+
+/** Observe group openings on the caller's existing snapshot with its native time. */
+export async function readExposureGroupsAt(client: AccessClient, groups: readonly string[], time: AuthoritativeTime) {
+  if (groups.length > 100 || groups.some((group) => !isExposureGroup(group)))
+    throw new TypeError('Invalid exposure group page');
+  const at = authoritativeTimeValue(time);
+  if (!groups.length) return [];
+  const home = partitionOf(GLOBAL_CONTEXT.route);
+  const row = await nativeSourceQuery(
+    client,
+    openGroupsAtPartition,
+    { partition_no: home, groups: [...groups], at },
+    { name: 'access_open_groups_at_partition_v1' },
+  );
+  if (!row) throw new CommandUnavailableError('overloaded', home);
+  if (row.writeState === 'moved') throw new CommandUnavailableError('moved', home, row.movedTo);
+  if (!Array.isArray(row.opened) || row.opened.some((group) => typeof group !== 'string'))
+    throw new Error('Open group read failed');
+  const opened = new Set(row.opened);
+  authoritativeTimeValue(time);
+  return groups.map((group) => ({ group, at, open: !requiresExplicitExposureGrant(group) && opened.has(group) }));
 }
 
 /** The exposure read is a single temporal primary-key probe at the kernel's request T. */

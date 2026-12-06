@@ -61,6 +61,7 @@ import { identityScopeAddress } from '../semantic/identity-scoped-observations.t
 import {
   PublicFilterSourceDefinitionError,
   advanceNativePublicFilterPreparation,
+  hasNativePublicFilterRepair,
   joinNativePublicFilterRepair,
   nativePublicFilterRepairEvidence,
   withNativePublicFilterRepairReadBatch,
@@ -83,7 +84,8 @@ import {
   prepareRetainedIdentitySourceProjections,
 } from '../semantic/search-source.ts';
 import { readScopeLeafEvidence } from '../semantic/scope-leaf-evidence.ts';
-import { readSubjectSummaries } from '../semantic/summaries.ts';
+import { readBookPageSummaries, readSubjectSummaries } from '../semantic/summaries.ts';
+import { openPublishedBookCards, prepareBookCardMembership } from '../semantic/book-card-publication.ts';
 import { bindSearchNativeCapabilities, type SearchNativePorts } from '../search/composition.ts';
 import { createKernelActionCatalogue } from '../http/kernel.ts';
 import type { Access } from '../request/access.ts';
@@ -148,6 +150,7 @@ export function composeSearchNativePorts(): SearchNativePorts {
     hasVerifiedReleaseDigest,
     identityEpochStore,
     identityScopeAddress,
+    hasNativePublicFilterRepair,
     joinNativePublicFilterRepair,
     leafProvider,
     publicFilterSource,
@@ -178,6 +181,9 @@ export function composeSearchNativePorts(): SearchNativePorts {
     readReviewDiscoveryJournalHeads,
     readScopeLeafEvidence,
     readSubjectErasureSourceProof,
+    readBookPageSummaries,
+    openPublishedBookCards,
+    prepareBookCardMembership,
     readSubjectSummaries,
     recordIdentityEpochNativeCommit,
     recordLateErasureItem,

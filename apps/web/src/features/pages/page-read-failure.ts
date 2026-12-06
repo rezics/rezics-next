@@ -9,7 +9,7 @@ export type NativePageBody = Extract<
 
 /** Route identity does not supply subject action advice. Preserve only the native subject envelope. */
 export function cataloguePageBody(native: NativePageBody) {
-  const { account: _account, viewer, actions, ...page } = native;
+  const { account: _account, overviewAddress: _address, overviewTypeFrame: _frame, viewer, actions, ...page } = native;
   return {
     ...page,
     subject: page.subject ?? null,

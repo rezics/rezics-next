@@ -83,7 +83,9 @@ test.each(['present', 'missing', 'changed', 'oversized'] as const)(
       async request<T>(method: string, path: string, body?: unknown) {
         assert.equal(method, 'POST');
         assert.equal(path, `/${index}/_search`);
-        const ids = (body as { query: { ids: { values: string[] } } }).query.ids.values;
+        const request = body as { seq_no_primary_term?: boolean; query: { ids: { values: string[] } } };
+        const ids = request.query.ids.values;
+        assert.equal(request.seq_no_primary_term, ids.includes(first.id) ? true : undefined);
         calls.push(ids);
         if (calls.length === 1 && peer === 'oversized')
           throw new OpenSearchResponseTooLargeError('Combined Book source is too large');
@@ -94,6 +96,8 @@ test.each(['present', 'missing', 'changed', 'oversized'] as const)(
             _index: index,
             _id: id,
             _version: 501,
+            _seq_no: id === first.id ? 7 : 101,
+            _primary_term: 2,
             _source: { id: peer === 'changed' && id === peerAction.id ? 'replacement' : id },
           }));
         return {
@@ -105,9 +109,15 @@ test.each(['present', 'missing', 'changed', 'oversized'] as const)(
         assert.fail('A visibility readback does not write documents');
       },
     };
+    const firstWrite = { sequence: 7, primaryTerm: 2 };
+    const writes = new Map([
+      [first.id, firstWrite],
+      [second.id, { sequence: 8, primaryTerm: 2 }],
+    ]);
     const outcomes = await Promise.allSettled(
-      verifyDiscoveryBookBirthGroups(search, index, [[first, second], [peerAction]]),
+      verifyDiscoveryBookBirthGroups(search, index, [{ actions: [first, second], writes }, { actions: [peerAction] }]),
     );
+    assert.deepEqual(outcomes[0], { status: 'fulfilled', value: new Map([[first.id, firstWrite]]) });
     const peerVisible = peer === 'present' || peer === 'oversized';
     assert.deepEqual(
       outcomes.map(({ status }) => status),
@@ -307,18 +317,24 @@ test('a wide home batch proves exact Book winners after the same refresh on publ
     searches.length = 0;
     const receipt = await writeDiscoveryActions(engine, registry, index, actions, true);
     assert.ok(receipt?.visibilityPending);
+    assert.equal(receipt.bookWrites?.has(all[0]!), false);
+    assert.equal(receipt.bookWrites?.size, all.length - 1);
     assert.equal(refreshes, 1);
     assert.deepEqual(searches, []);
     await createDiscoveryBookRefresh(engine, index)();
-    await verifyDiscoveryBookBirthVisibility(engine, index, actions);
+    await verifyDiscoveryBookBirthVisibility(engine, index, actions, receipt.bookWrites);
     assert.deepEqual(searches, split);
 
     stale = true;
     searches.length = 0;
-    assert.ok((await writeDiscoveryActions(engine, registry, index, actions, true))?.visibilityPending);
+    const staleReceipt = await writeDiscoveryActions(engine, registry, index, actions, true);
+    assert.ok(staleReceipt?.visibilityPending);
     assert.deepEqual(searches, []);
     await createDiscoveryBookRefresh(engine, index)();
-    await assert.rejects(verifyDiscoveryBookBirthVisibility(engine, index, actions), /winner changed/);
+    await assert.rejects(
+      verifyDiscoveryBookBirthVisibility(engine, index, actions, staleReceipt.bookWrites),
+      /winner changed/,
+    );
     assert.deepEqual(searches, split);
     assert.deepEqual([writes, refreshes], [2, 3]);
   } finally {
@@ -446,10 +462,11 @@ test('a single oversized Book proves the complete refreshed source on publicatio
     await verifyDiscoveryBookBirthVisibility(engine, index, [action]);
     assert.deepEqual(calls.splice(0), ['refresh', 'search', 'source']);
 
-    assert.ok((await writeDiscoveryActions(engine, registry, index, [action], true))?.visibilityPending);
+    const replay = await writeDiscoveryActions(engine, registry, index, [action], true);
+    assert.ok(replay?.visibilityPending);
     assert.deepEqual(calls, ['bulk']);
     await createDiscoveryBookRefresh(engine, index)();
-    await verifyDiscoveryBookBirthVisibility(engine, index, [action]);
+    await verifyDiscoveryBookBirthVisibility(engine, index, [action], replay.bookWrites);
     assert.deepEqual(calls.splice(0), ['bulk', 'refresh', 'search', 'source']);
 
     for (const changed of ['version', 'id', 'index', 'source', 'truncated', 'trailing'] as const) {
@@ -461,7 +478,6 @@ test('a single oversized Book proves the complete refreshed source on publicatio
     await server.stop(true);
   }
 });
-
 test('a refreshed Book source cannot replace a large integer string with a JSON number', async () => {
   const index = 'book-typed-discovery-g1';
   const position = '9007199254740997';

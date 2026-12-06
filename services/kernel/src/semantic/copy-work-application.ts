@@ -284,6 +284,11 @@ export function createSemanticCopyWorkApplication(port: CopyWorkReaderPort) {
       originals: readonly string[],
       options: CopyWorkListPresentationOptions = {},
     ) => port.prepareListPresentationFacts(deps, originals, options, port.searchEvidence),
+    openBookListPresentationOnSummary: async (
+      deps: CopyWorkListPresentationDependencies,
+      originals: readonly string[],
+      options: CopyWorkListPresentationOptions,
+    ) => port.openBookListPresentationOnSummary?.(deps, originals, options, port.searchEvidence),
     readListPresentationFacts: (
       deps: CopyWorkListPresentationDependencies,
       originals: readonly string[],
@@ -319,6 +324,10 @@ export const createFacetPopulationSource = (
 export const prepareListPresentationFacts = (
   ...args: Parameters<SemanticCopyWorkApplication['prepareListPresentationFacts']>
 ) => semanticCopyWorkApplication().prepareListPresentationFacts(...args);
+
+export const openBookListPresentationOnSummary = (
+  ...args: Parameters<SemanticCopyWorkApplication['openBookListPresentationOnSummary']>
+) => semanticCopyWorkApplication().openBookListPresentationOnSummary(...args);
 
 export const readListPresentationFacts = (
   ...args: Parameters<SemanticCopyWorkApplication['readListPresentationFacts']>

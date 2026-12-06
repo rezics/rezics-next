@@ -510,6 +510,16 @@ owner. At the separate generation check it now reads Space, every bound kind, an
 which can supply a witness. A missing, changed or newly appearing witness still fails that check.
 Per-page native owner fences, permissions and the whole-query FINAL are independent of this change.
 
+The one-result native readiness read now captures the root cut with the candidate selection when
+the raw prefix is empty. In the PostgreSQL control, the empty sample used two data statements
+instead of three. A home advance between the opening and closing reads still changed the native
+page. Native population admission needs only status. Its empty sample now uses one statement and
+one read transaction. A sample with candidates still runs the same dependency, owner and closing
+checks. Regular readiness and actual pages still reobserve the empty cut. The fraction of serving
+requests whose sample home is empty and the installed latency effect remain unmeasured.
+[Content source contract](../../../services/kernel/src/content/README.md#public-review-discovery) ·
+[Native request-order control](../../../services/kernel/test/content/review-discovery.test.ts)
+
 On the same fixture and reader as the atomic-handoff control, changing only capability selection
 preserved 144/144 correct raw title searches. Review cut reads fell from six to two per request.
 The two passes issued 12,618 and 12,090 PostgreSQL commands, compared with 13,914 and 13,388

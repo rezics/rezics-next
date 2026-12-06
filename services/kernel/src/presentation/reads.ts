@@ -661,6 +661,7 @@ async function executeRead(
   dispatch: (request: Request) => Promise<Response>,
   lifetime: PageReadLifetime,
   includeReviewTotals = false,
+  verifyOverviewAddress = false,
 ): Promise<DispatchResult> {
   const descriptor = read.descriptor;
   const initialPath =
@@ -679,6 +680,7 @@ async function executeRead(
   let response = await dispatch(requestFor(new URL(initialPath, origin), descriptor, credentials, includeReviewTotals));
   lifetime.check();
   readToken(response, tokens);
+  let expectedSubject = descriptor.kind === 'subject' ? descriptor.id : undefined;
 
   if (descriptor.kind === 'subject' && response.status === 308) {
     const location = response.headers.get('location');
@@ -699,7 +701,14 @@ async function executeRead(
         // URL parsing normalizes dot segments and empty query/fragment markers; refuse those too.
         (location === target.pathname || location === `${origin}${target.pathname}`)
       ) {
-        await lifetime.close(response);
+        if (verifyOverviewAddress) {
+          const observed = await lifetime.result(response);
+          const redirect = isObject(observed.body) ? observed.body.redirect : undefined;
+          const to = target.pathname.slice('/v1/subjects/'.length);
+          if (!isObject(redirect) || redirect.from !== descriptor.id || redirect.to !== to || to === descriptor.id)
+            return { result: observed, tokens };
+          expectedSubject = to;
+        } else await lifetime.close(response);
         lifetime.check();
         response = await dispatch(requestFor(target, read.descriptor, credentials));
         lifetime.check();
@@ -708,7 +717,12 @@ async function executeRead(
     }
   }
 
-  return { result: await lifetime.result(response), tokens };
+  const result = await lifetime.result(response);
+  if (verifyOverviewAddress && expectedSubject && result.status === 200) {
+    const subject = isObject(result.body) ? result.body.subject : undefined;
+    if (!isObject(subject) || subject.id !== expectedSubject) throw new ProblemError('dependency_unavailable');
+  }
+  return { result, tokens };
 }
 
 /** The same search canonical used by `readPage`, including language overlay and admitted limit. */
@@ -738,6 +752,8 @@ export async function readPage(options: {
   reads: Record<string, PageRead>;
   /** Set only by the configured literary Subject page after resolving its native identity. */
   includeReviewTotals?: boolean;
+  /** Bind the original and its sole successor before using a Subject for a canonical address. */
+  verifyOverviewAddress?: boolean;
   session: SessionKeys;
   languages?: readonly string[];
   documents?: PageDocumentRead;
@@ -899,6 +915,7 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
       },
       lifetime,
       options.includeReviewTotals,
+      options.verifyOverviewAddress,
     );
   };
   if (descriptor) {

@@ -47,6 +47,14 @@ are projected only after current source and disclosure checks; review opening te
 read from current owner summaries. Private membership, curator predicates, private producer fields and inaccessible
 parent text cannot affect matching, exclusion, ranking or displayed summaries.
 
+The first page of an exact Book query on a published Book view admits the view's metadata owners before capture.
+It observes other metadata owners while the native reader captures and ranks the page. Their current omission
+states and order still enter the response and the registry digest carried by both cursor types. A request with a
+cursor checks the full current registry before using its retained observation. Within each Book serving group the
+fixed Collection, Review and Space readiness reads can overlap. Search settles the whole group and classifies its
+results in the declared kind order before using them. A failed observation still refuses the page. Maintenance
+keeps its existing observation schedule.
+
 `kind` applies to every registered kind. `type` and semantic statement predicates apply to Subject kinds only.
 For a kind outside a leaf's declared domain, both truth polarities remain unproved: a Subject-only leaf and its
 `NOT` cannot admit a Collection, review, Space or Account complement. An independently true applicable `OR` branch
@@ -62,6 +70,14 @@ filter, sort, limit, language and presentation options are admitted and bound as
 inside that tree. The hit cursor is bound to the principal, admitted request, registry and native observation; the
 metadata cursor pages the fixed configured-kind directory independently and never removes unshown kinds from hit
 search.
+
+The ordinary anonymous Book submission with a literal title, top-level Book type, tags and word-count range
+can omit display properties. Mixed Book cards obtain their released facts through current native disclosure.
+When an omitted request continues a page previously issued with the Web card defaults, Search can authenticate
+the retained token with that exact same-release ordered list. It preserves the actor, predicates, all other
+options, release and registry checks. Explicit property lists still use their own strict binding. An authenticated
+continuation with a changed release still restarts. Newly issued cursors use the properties from the current
+request, including omission.
 
 A filter picker can send `kindPage: { metadataOnly: true, limit, cursor? }` with the Discovery representation and
 optional languages. The Search gate and current read authorization apply on each page. The directory reads the

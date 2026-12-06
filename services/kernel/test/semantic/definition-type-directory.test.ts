@@ -10,7 +10,7 @@ import {
   valueSchema,
   type Release,
 } from '@rezics/definitions';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { typeDirectorySort } from '../../src/semantic/definition-type-directory-stage.ts';
@@ -18,12 +18,14 @@ import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 
+const tagValue = () => valueSchema('string', { pattern: '^[A-Za-z0-9]+$' });
+
 function release(shard: number, size: number): Release {
   const types: Release['types'] = {};
   for (let i = 0; i < size; i++) {
     const id = `test:T${shard}${String(i).padStart(3, '0')}`;
     types[id] = {
-      iri: `https://types.example/${id}`,
+      iri: `https://types.example/${id.slice('test:'.length)}`,
       labels: { en: 'Shared Type', ja: '型' },
       descriptions: { en: 'A short description.' },
       mappings: [],
@@ -47,7 +49,7 @@ function release(shard: number, size: number): Release {
         datatype: 'string',
         multivalued: true,
         qualifiers: [],
-        value: valueSchema('string'),
+        value: tagValue(),
       },
     },
   };
@@ -104,14 +106,22 @@ test('mounted current Type pages and descriptors span releases, survive staging 
     }
     const shards = [release(0, 24), release(1, 24), release(2, 24)];
     const longId = `test:${'z'.repeat(4096)}`;
-    shards[2]!.types[longId] = { ...shards[2]!.types['test:T2000']!, iri: `https://types.example/${longId}` };
+    shards[2]!.types[longId] = {
+      ...shards[2]!.types['test:T2000']!,
+      iri: `https://types.example/${longId.slice('test:'.length)}`,
+    };
     // Original Release1 activation is also a usable, bounded directory and retains historical reads.
-    expect((await call('/v1/definitions/releases', { release: shards[0] })).status).toBe(201);
+    const published = await call('/v1/definitions/releases', { release: shards[0] });
+    expect(published.status, JSON.stringify(published.body)).toBe(201);
     const legacyDigest = releaseDigest(shards[0]!);
     expect((await call(`/v1/definitions/releases/${legacyDigest}:activate`, { expected_head: null })).status).toBe(200);
     expect((await call('/v1/definitionTypes?locale=fr&limit=2')).body.types[0]).toMatchObject({
       label: 'Shared Type',
       language: 'en',
+    });
+    expect(await call('/v1/definitionTypes/test%3AT0001/frame?locale=fr')).toEqual({
+      status: 200,
+      body: { typeId: 'test:T0001', label: 'Shared Type', language: 'en' },
     });
     const objects = new Map<string, Uint8Array>();
     const store = {
@@ -172,8 +182,63 @@ test('mounted current Type pages and descriptors span releases, survive staging 
       language: 'ja',
       parents: ['test:T1000'],
       definition: { facets: ['test:tag'], listPresentation: { imageAspect: 'square' } },
-      properties: { 'test:tag': { datatype: 'string', value: valueSchema('string') } },
+      properties: { 'test:tag': { datatype: 'string', value: tagValue() } },
     });
+    const framePath = '/v1/definitionTypes/test%3AT1001/frame?locale=ja';
+    const propertyStatements: string[] = [];
+    const frame = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _operands, dispatch) {
+          if (sql.includes("category='property'")) propertyStatements.push(sql);
+          return dispatch();
+        },
+      },
+      () => call(framePath),
+    );
+    expect(frame).toEqual({
+      status: 200,
+      body: {
+        typeId: descriptor.body.typeId,
+        label: descriptor.body.label,
+        language: descriptor.body.language,
+      },
+    });
+    expect(propertyStatements).toHaveLength(1);
+    expect(propertyStatements[0]).toContain('SELECT id FROM semantic.definition_catalogue_member');
+    expect((await call('/v1/definitionTypes/test%3Aunknown/frame')).status).toBe(404);
+    expect((await call('/v1/definitionTypes/test%3AT1001/frame?locale=invalid')).status).toBe(400);
+    expect(
+      (
+        await kernel.handle(
+          new Request(`http://kernel.test${framePath}`, { headers: { authorization: 'Bearer invalid' } }),
+        )
+      ).status,
+    ).toBe(401);
+    const setReady = (complete: boolean) =>
+      pool.query('UPDATE semantic.definition_type_build SET complete=$2 WHERE route=0 AND catalogue=$1', [
+        first.rootDigest,
+        complete,
+      ]);
+    await setReady(false);
+    try {
+      expect((await call(framePath)).body.code).toBe('semantic_not_ready');
+    } finally {
+      await setReady(true);
+    }
+    const changePropertyId = (from: string, to: string) =>
+      pool.query(
+        `UPDATE semantic.definition_catalogue_member SET id=$4
+           WHERE route=0 AND root_digest=$1 AND release_digest=$2 AND category='property' AND id=$3`,
+        [first.rootDigest, descriptor.body.releaseDigest, Buffer.from(from), Buffer.from(to)],
+      );
+    expect((await changePropertyId('test:tag', 'test:wrong')).rowCount).toBe(1);
+    try {
+      expect((await call(framePath)).body.code).toBe('semantic_not_ready');
+      expect((await call('/v1/definitionTypes/test%3AT1001?locale=ja')).body.code).toBe('semantic_not_ready');
+    } finally {
+      await changePropertyId('test:wrong', 'test:tag');
+    }
     expect((await call('/v1/definitionTypes?typeId=test%3AT1001')).body.types).toHaveLength(1);
     expect((await call('/v1/definitionTypes/test%3Aunknown')).status).toBe(404);
     expect((await call('/v1/definitionTypes?limit=21')).status).toBe(400);
@@ -214,14 +279,16 @@ test('mounted current Type pages and descriptors span releases, survive staging 
       next = page.body.next;
     }
     expect(all).toEqual(shards.flatMap((release) => Object.keys(release.types)).sort());
-    // Retiring a release through a smaller active catalogue also invalidates its pages.
-    expect((await call(`/v1/definitions/catalogues/${first.rootDigest}:activate`, { expected_head: 2 })).status).toBe(
+    // Publish a new smaller root. A previously retired root cannot be reactivated.
+    const smaller = await build([{ ...shards[0]!, catalogue: { ...shards[0]!.catalogue, version: '2' } }, shards[1]!]);
+    expect((await call(`/v1/definitions/catalogues/${smaller.rootDigest}:activate`, { expected_head: 2 })).status).toBe(
       200,
     );
     expect(
       (await call(`/v1/definitionTypes?query=Shared&cursor=${encodeURIComponent(current.body.next)}`)).status,
     ).toBe(409);
     expect((await call('/v1/definitionTypes/test%3AT2000')).status).toBe(404);
+    expect((await call('/v1/definitionTypes/test%3AT2000/frame')).status).toBe(404);
     expect((await call(`/v1/definitions/releases/${legacyDigest}`)).body.release).toEqual(shards[0]);
     // At both catalogue sizes, the actual next-edge plan uses a range index and a fixed lookahead.
     for (const catalogue of [first.rootDigest, grown.rootDigest]) {

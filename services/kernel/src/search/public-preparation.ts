@@ -4,9 +4,14 @@ import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import type { WorkClient } from '../work/client.ts';
 import { activeRelease } from '../semantic/definitions.ts';
 import type { SubjectSourceKeyTraversal as SubjectSourceKeyPages } from '../semantic/subject-source-key-pages.ts';
-import type { PublicFilterConsumerJob, PublicFilterConsumerUnavailable } from './public-filter-consumer-contract.ts';
+import type {
+  BookViewSettlement,
+  PublicFilterConsumerJob,
+  PublicFilterConsumerUnavailable,
+} from './public-filter-consumer-contract.ts';
 import type { GenerationPublicationJob } from './generation-publication.ts';
 import type { DefaultPublicFilterRuntime } from './public-runtime.ts';
+import { stepRetainedObservationErasure } from './public-filter-custody.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { INDEX_UUID_QUERY, SearchUnavailableError } from './opensearch.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -18,6 +23,7 @@ import {
   createPublicPreparationStore,
   readPublicClose,
   readExpiredPreparedRepair,
+  retireScrubbedBookRankWindow,
   PUBLIC_PREPARATION_BUDGET_MS,
   type PopulationFrontier,
   type PreparationLocator,
@@ -39,8 +45,6 @@ export type PublicPreparationOptions = {
 const publicationTurnsPerDelivery = 4;
 // Reserve time inside the delivery for the frontier commit and successor enqueue.
 const preparationHandoffMs = 1000;
-// The ordinary Discovery supervisor revisits the allocation on a 30-second cadence.
-const bookPublicationRetryWindowMs = 30_000;
 
 const databaseLifetimeOptions = {
   deadlineError: () => new SearchUnavailableError('Public preparation database deadline expired'),
@@ -139,10 +143,10 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       error instanceof SearchUnavailableError || (error instanceof ProblemError && error.code === 'deadline_exceeded')
     );
   }
-  async function observeBookPublication(target: DiscoveryTarget, deadline: number) {
+  async function observeBookPublication(target: DiscoveryTarget, deadline: number, settlement?: BookViewSettlement) {
     if (paused || stopped || deadline <= Date.now()) return { status: 'waiting' } as const;
     try {
-      return await track(deadline, () => options.runtime.publishBookView(target, { deadline }));
+      return await track(deadline, () => options.runtime.publishBookView(target, { deadline }, settlement));
     } catch (error) {
       if (bookPublicationUnavailable(error)) return { status: 'waiting' } as const;
       throw error;
@@ -173,9 +177,11 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     publication: NonNullable<typeof locator.bookView>,
     deadline: number,
   ) {
+    const verificationDeadline = deadline - preparationHandoffMs;
     const result = await observeBookPublication(
       publication.target,
-      Math.min(Date.now() + 3_000, deadline - preparationHandoffMs),
+      publication.settlement ? verificationDeadline : Math.min(Date.now() + 3_000, verificationDeadline),
+      publication.settlement,
     );
     if (result.status === 'waiting') {
       const retry = retryAfter(locator, 'book-publication');
@@ -474,7 +480,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 bookView
                   ? {
                       ...locator,
-                      bookView: { target: bookView, retryUntil: Date.now() + bookPublicationRetryWindowMs },
+                      bookView: { ...bookView, retryUntil: Number(record.expires_at) },
                     }
                   : completed
                     ? null
@@ -508,8 +514,40 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
           while (!paused && !stopped && Date.now() < closeDeadline) {
             const receipt = await claimDuePublicClose(options.pool, options.prefix, closeDeadline);
             if (!receipt) break;
+            const window = receipt.locator.bookWindow;
+            if (window) {
+              let removed = false;
+              while (!paused && !stopped && Date.now() < closeDeadline) {
+                const result = await stepRetainedObservationErasure(
+                  options.pool,
+                  {
+                    partition: 0,
+                    observation: receipt.locator.observation,
+                    registration: window.registration,
+                    incarnation: window.incarnation,
+                    expiry: { queriedDigest: receipt.locator.key, expiresAt: window.expiresAt },
+                  },
+                  undefined,
+                  { deadline: closeDeadline },
+                );
+                if (result.state === 'more') continue;
+                removed = result.state === 'removed';
+                break;
+              }
+              if (removed && (await retireScrubbedBookRankWindow(options.pool, window, closeDeadline)))
+                await receipt.complete();
+              continue;
+            }
             const queried = await readPublicClose(options.pool, receipt.locator, closeDeadline);
-            if (queried) await options.runtime.closeRetainedObservation(queried, { deadline: closeDeadline });
+            if (queried) {
+              await options.runtime.closeRetainedObservation(
+                queried,
+                { deadline: closeDeadline },
+                receipt.locator.book,
+              );
+            } else if (receipt.locator.book) {
+              throw new Error('Exact fenced Book close was not found');
+            }
             await receipt.complete();
             failures.delete('close');
           }

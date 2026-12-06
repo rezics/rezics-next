@@ -221,6 +221,14 @@ returns the existing Work record to that repair. A different original job is ret
 The native publication checks remain the authority for selecting the view. This handoff has source review and a
 regression case. Its real cold start and replacement outcomes remain unmeasured.
 
+The maintenance turn now gives due Home and Book preparation a place in the same serial order as current Review
+receiving. A receiver that fails quickly still reports its failure after the turn offers the other eligible work.
+If it uses the entire turn, previously untried work takes priority next time. Preparation keeps its existing
+30-second attempt interval per physical allocation and family. The bounded runner controls reproduced zero Book
+attempts under repeated Review failure and deadline exhaustion, then observed Book preparation on the same live
+allocation after the change. Native Book publication still requires its receiver and exact physical proof.
+[Runner controls](../../../services/kernel/test/search/discovery-runner-control-intent.test.ts)
+
 An isolated Discovery read reproduced a separate refusal after candidate selection. The engine can nominate a
 Book on its relation overflow marker even when its title and word count match and the requested tag is absent.
 The ranked Book traversal now consumes that raw ordinal if the current owner proves the predicate false.

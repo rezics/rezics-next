@@ -4841,12 +4841,16 @@ ALTER TABLE core.operational_work_selection ENABLE ALWAYS TRIGGER operational_wo
 
 CREATE TRIGGER partition_coverage_change AFTER INSERT OR DELETE OR UPDATE OF partition_no, node, write_state, moved_to, epoch ON core.partition FOR EACH ROW EXECUTE FUNCTION core.capture_partition_coverage();
 
+ALTER TABLE core.partition ENABLE ALWAYS TRIGGER partition_coverage_change;
+
 
 --
 -- Name: partition partition_coverage_truncate; Type: TRIGGER; Schema: core; Owner: -
 --
 
 CREATE TRIGGER partition_coverage_truncate AFTER TRUNCATE ON core.partition FOR EACH STATEMENT EXECUTE FUNCTION core.clear_partition_coverage();
+
+ALTER TABLE core.partition ENABLE ALWAYS TRIGGER partition_coverage_truncate;
 
 
 --

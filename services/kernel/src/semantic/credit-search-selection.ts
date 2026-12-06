@@ -1,14 +1,19 @@
 import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
+import { jsonParameter } from '../database/json.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CreditSearchQualifier } from '../search/credit-search.ts';
+import { BOOK_INDEX_COHORT_WIDTH } from '../search/source.ts';
 import { hasVerifiedReleaseDigest, readBaseReleases, readRelease } from './definition-release-read.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { workCreditProperties, workDirections } from './list-presentation-work-context.ts';
 import { semanticCopyWorkApplication } from './copy-work-application.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
+import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
 import {
   ZERO_UUID,
+  emptySelectionObservationOf,
   installedLimits,
   isRecord,
   observationOf,
@@ -18,11 +23,18 @@ import {
   type WorkCut,
   type WorkHeader,
 } from './credit-search-cut.ts';
-import { inSearchSnapshot, readPartition, readSearchCanonicalGeneration } from './search-source.ts';
+import {
+  inSearchSnapshot,
+  readBookIndexCohortHeaders,
+  readPartition,
+  readSearchCanonicalGeneration,
+} from './search-source.ts';
+import readPosition from './search-source-position.sql';
 import readSubjects from './search-source-subjects.sql';
 import rebuildSelection from './search-selected-rebuild.sql';
 import readCreditPage from './credit-search-page.sql';
 import readNonemptyCreditKeys from './credit-search-empty-keys.sql';
+import closeEmptyBookCredit from './credit-search-empty-book-close.sql';
 import readCreditStatement from './credit-search-statement.sql';
 
 export type SelectedCredit = {
@@ -85,61 +97,200 @@ export async function workCut(pool: Pool, workId: string): Promise<WorkCut | 'un
   });
 }
 
+type EmptyCreditSelection = { id: string; route: number; observation: string; properties: readonly string[] };
+const nativeBookCreditOpenings = new WeakMap<object, EmptyCreditSelection & { pool: Pool }>();
+
+function retainEmptyBookCredit(pool: Pool, selection: EmptyCreditSelection) {
+  const opening = {};
+  nativeBookCreditOpenings.set(opening, { pool, ...selection });
+  return opening;
+}
+
+/** Prove the released credit selection on the same snapshot as the work header. */
+export async function emptyBookCreditOpening(
+  pool: Pool,
+  client: PoolClient,
+  work: WorkHeader,
+  epoch: number,
+  releases: ReadonlyMap<string, Release>,
+  noActiveStatements: boolean,
+) {
+  if (currentReadSnapshot(pool) !== client) return;
+  const cut = { work, epoch, ready: work.selection_ready && work.current_revision !== null };
+  if (work.type !== 'schema:Book') return;
+  const empty = await emptyCreditSelections(client, partitionOf(work.route), [cut], releases, noActiveStatements);
+  const selection = empty.get(work.id);
+  return selection && retainEmptyBookCredit(pool, selection);
+}
+
+/** Keep each Book's admitted property plan under the original Source snapshot. */
+export async function emptyBookCreditCohortOpenings(
+  pool: Pool,
+  client: PoolClient,
+  cuts: readonly Pick<WorkCut, 'work' | 'epoch' | 'ready'>[],
+  releases: ReadonlyMap<string, Release>,
+) {
+  if (currentReadSnapshot(pool) !== client) return new Map<string, object>();
+  const selected = await emptyCreditSelections(client, null, cuts, releases);
+  return new Map([...selected].map(([id, proof]) => [id, retainEmptyBookCredit(pool, proof)]));
+}
+
+function readEmptyBookCreditClose(client: PoolClient, openings: readonly EmptyCreditSelection[]) {
+  const books = openings.map(({ id, route, properties }) => ({ home: partitionOf(route), route, id, properties }));
+  return nativeSourceQuery(
+    client,
+    closeEmptyBookCredit,
+    { books: jsonParameter(books) },
+    { name: 'semantic_empty_book_credit_close_v2' },
+  );
+}
+
+export async function confirmEmptyBookCredit(
+  pool: Pool,
+  partition: number,
+  id: string,
+  opening: object,
+): Promise<boolean | undefined> {
+  const native = nativeBookCreditOpenings.get(opening);
+  if (!native || native.pool !== pool || native.id !== id || partitionOf(native.route) !== partition) return;
+  if (currentReadSnapshot(pool)) return;
+  const [current] = await withReadStatement(pool, (client) => readEmptyBookCreditClose(client, [native]));
+  if (
+    !current ||
+    !current.no_credit_keys ||
+    emptySelectionObservationOf({ work: current, epoch: current.epoch }) !== native.observation
+  )
+    return false;
+  if (current.has_base_release) return true;
+  // An immutable composed plan needs its existing native custody checks.
+  return (await emptyCreditObservations(pool, partition, [id])).get(id) === native.observation;
+}
+
+/** Recheck all admitted Books on one current native snapshot. */
+export async function confirmEmptyBookCreditCohort(pool: Pool, openings: ReadonlyMap<string, object>) {
+  if (currentReadSnapshot(pool)) return;
+  const accepted = new Set<string>();
+  if (!openings.size || openings.size > BOOK_INDEX_COHORT_WIDTH) return accepted;
+  const expected = new Map<string, EmptyCreditSelection>();
+  for (const [id, opening] of openings) {
+    const native = nativeBookCreditOpenings.get(opening);
+    if (native?.pool === pool && native.id === id) expected.set(id, native);
+  }
+  if (!expected.size || new Set([...expected.values()].map(({ route }) => partitionOf(route))).size !== expected.size)
+    return accepted;
+  return withReadTransaction(pool, async (client) => {
+    const current = await readEmptyBookCreditClose(client, [...expected.values()]);
+    const composed: string[] = [];
+    for (const row of current) {
+      const opening = expected.get(row.id);
+      if (
+        !row.active_home ||
+        !row.no_credit_keys ||
+        !opening ||
+        emptySelectionObservationOf({ work: row, epoch: row.epoch }) !== opening.observation
+      )
+        continue;
+      if (row.has_base_release) accepted.add(row.id);
+      else composed.push(row.id);
+    }
+    if (composed.length) {
+      // A composed release still needs its native context custody on this closing snapshot.
+      const selected = await readBookIndexCohortHeaders(client, composed);
+      if (!selected?.cuts.length) return accepted;
+      const releases = await loadReleases(
+        client,
+        selected.cuts.flatMap(({ work }) => (work.currentRelease ? [work.currentRelease] : [])),
+      );
+      const rechecked = await emptyCreditSelections(client, null, selected.cuts, releases);
+      for (const { id, observation } of rechecked.values()) {
+        if (expected.get(id)?.observation === observation) accepted.add(id);
+      }
+    }
+    return accepted;
+  });
+}
+
 /** One home snapshot for the work headers, released plans and raw selected-key seeks. */
 export async function emptyCreditObservations(pool: Pool, partition: number, ids: readonly string[]) {
-  const routes = ids.map(routeOf);
   const empty = new Map<string, string>();
-  if (routes.some((route) => route === null || partitionOf(route) !== partition)) return empty;
+  const routes: number[] = [];
+  for (const id of ids) {
+    const route = routeOf(id);
+    if (route === null || partitionOf(route) !== partition) return empty;
+    routes.push(route);
+  }
+  const subjectIds = [...ids];
+  const singleton = ids.length === 1;
   return inSearchSnapshot(pool, async (client) => {
-    const home = await readPartition(client, partition);
+    const home = await nativeSourceQuery(client, readPosition, {
+      partition_no: partition,
+      singleton_routes: singleton ? routes : [],
+      singleton_ids: singleton ? subjectIds : [],
+      observe_title_inputs: false,
+    });
     if (!home || home.writeState === 'moved') return empty;
-    const generation = await readSearchCanonicalGeneration(client);
     const rows = (await readSubjects.run(client, {
       partition_no: partition,
-      routes: routes as number[],
-      subject_ids: [...ids],
+      routes,
+      subject_ids: subjectIds,
     })) as WorkHeader[];
     const cuts = rows
-      .map((work) => ({
-        work,
-        epoch: home.epoch,
-        generation,
-        ready: work.selection_ready && work.current_revision !== null,
-      }))
+      .map((work) => ({ work, epoch: home.epoch, ready: work.selection_ready && work.current_revision !== null }))
       .filter(publicWorkCut);
     const releases = await loadReleases(
       client,
       cuts.flatMap(({ work }) => (work.currentRelease ? [work.currentRelease] : [])),
     );
-    const plans = new Map<Release, Map<string, string[]>>();
-    const requests = [];
-    for (const cut of cuts) {
-      const { work } = cut;
-      const release = work.currentRelease && releases.get(work.currentRelease);
-      if (!release) continue;
-      let types = plans.get(release);
-      if (!types) plans.set(release, (types = new Map()));
-      let properties = types.get(work.type);
-      if (!properties) {
-        properties = [...creditSearchProperties(release, work.type, work.currentRelease)];
-        types.set(work.type, properties);
-      }
-      if (!properties.length) continue;
-      requests.push({ route: work.route, subject_id: work.id, properties });
-      empty.set(work.id, observationOf(cut, 'empty-selection'));
-    }
-    if (requests.length) {
-      const nonempty = await readNonemptyCreditKeys.run(client, {
-        partition_no: partition,
-        requests,
-      });
-      for (const { id } of nonempty) {
-        if (id === null) return new Map<string, string>();
-        empty.delete(id);
-      }
-    }
-    return empty;
+    const selected = await emptyCreditSelections(
+      client,
+      partition,
+      cuts,
+      releases,
+      singleton && home.no_active_statements === true,
+    );
+    return new Map([...selected].map(([id, proof]) => [id, proof.observation]));
   });
+}
+
+/** Raw selected keys and header stamps come from the same owner snapshot. */
+async function emptyCreditSelections(
+  client: PoolClient,
+  partition: number | null,
+  candidates: readonly Pick<WorkCut, 'work' | 'epoch' | 'ready'>[],
+  releases: ReadonlyMap<string, Release>,
+  noActiveStatements = false,
+) {
+  const empty = new Map<string, EmptyCreditSelection>();
+  const cuts = candidates.filter(publicWorkCut);
+  const plans = new Map<Release, Map<string, string[]>>();
+  const requests = [];
+  for (const cut of cuts) {
+    const { work } = cut;
+    const release = work.currentRelease && releases.get(work.currentRelease);
+    if (!release) continue;
+    let types = plans.get(release);
+    if (!types) plans.set(release, (types = new Map()));
+    let properties = types.get(work.type);
+    if (!properties) {
+      properties = [...creditSearchProperties(release, work.type, work.currentRelease)];
+      types.set(work.type, properties);
+    }
+    if (!properties.length) continue;
+    requests.push({ route: work.route, subject_id: work.id, properties });
+    empty.set(work.id, { id: work.id, route: work.route, properties, observation: emptySelectionObservationOf(cut) });
+  }
+  // Both this snapshot's witness and the property-specific seek require an active selection.
+  if (requests.length && !noActiveStatements) {
+    const nonempty = await readNonemptyCreditKeys.run(client, {
+      partition_no: partition,
+      requests,
+    });
+    for (const { id } of nonempty) {
+      if (id === null) return new Map<string, EmptyCreditSelection>();
+      empty.delete(id);
+    }
+  }
+  return empty;
 }
 
 export async function resumeSelection(pool: Pool, work: WorkHeader): Promise<void> {
@@ -278,7 +429,7 @@ export async function parsePage(
   return parsed;
 }
 
-export function publicWorkCut(cut: WorkCut): boolean {
+export function publicWorkCut(cut: Pick<WorkCut, 'work' | 'ready'>): boolean {
   return cut.work.visibility === 'visible' && !cut.work.redirect && cut.ready;
 }
 

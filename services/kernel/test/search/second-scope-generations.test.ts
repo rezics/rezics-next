@@ -147,6 +147,84 @@ test('query registration omits unavailable kinds and waits for the published gen
   expect(resolved.ownerAdapters.space).toEqual({ readiness: 'unavailable' });
 });
 
+test('Book registration overlaps native observations and keeps the published directory order', async () => {
+  const reviewStarted = Promise.withResolvers<void>();
+  const spaceStarted = Promise.withResolvers<void>();
+  const releaseReview = Promise.withResolvers<void>();
+  const releaseSpace = Promise.withResolvers<void>();
+  const witness = {
+    state: 'ready',
+    generation: 'space-A',
+    cut: 'space-cut-A',
+    capabilities: { context: 'connected', media: 'connected', exposure: 'connected', 'source-fence': 'connected' },
+  } as const;
+  const producers = {
+    ownerAdapters: {
+      collection: { readiness: 'ready', adapter: {} },
+      review: { readiness: 'ready', adapter: {} },
+      space: { readiness: 'ready', adapter: {} },
+    },
+    metadataProducers: {
+      collection: {
+        kind: 'collection',
+        owner: 'commerce',
+        async readiness() {
+          return 'ready';
+        },
+      },
+      review: {
+        kind: 'review',
+        owner: 'content',
+        async readiness(purpose: unknown) {
+          expect(purpose).toBe('population');
+          reviewStarted.resolve();
+          await releaseReview.promise;
+          return 'preparing';
+        },
+      },
+      space: {
+        kind: 'space',
+        owner: 'content',
+        async readiness(purpose: unknown) {
+          expect(purpose).toBe('population');
+          spaceStarted.resolve();
+          await releaseSpace.promise;
+          return witness;
+        },
+      },
+    },
+  } as unknown as DiscoveryProducerEntry;
+
+  let published = false;
+  const read = resolveDiscoveryOwnerAdapters(producers, ['space'], 'population', 'overlap').then((resolution) => {
+    published = true;
+    return resolution;
+  });
+  try {
+    await Promise.race([reviewStarted.promise, read]);
+    const observed = await Promise.race([
+      spaceStarted.promise.then(() => true),
+      new Promise<false>((resolve) => setImmediate(() => resolve(false))),
+    ]);
+    expect(observed).toBe(true);
+    releaseSpace.resolve();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(published).toBe(false);
+  } finally {
+    releaseReview.resolve();
+    releaseSpace.resolve();
+    await read;
+  }
+  const resolved = await read;
+  expect(Object.keys(resolved.metadataProducers)).toEqual(['space']);
+  expect(resolved.capabilityWitnesses).toEqual({ space: witness });
+  expect(resolved.capabilityWitnesses.space).not.toBe(witness);
+  expect(resolved.omittedKinds).toMatchObject([
+    { id: 'review', state: 'preparing' },
+    { id: 'collection', state: 'preparing' },
+  ]);
+});
+
 test('default native owner readers register through the canonical slots without certifying population', async () => {
   let connections = 0;
   const pool = {
@@ -310,6 +388,7 @@ test('an allocated review owner omitted later retires the generation instead of 
         const sql = typeof statement === 'string' ? statement : statement.text;
         statements.push(sql);
         if (sql === DISCOVERY_LIVE_GENERATIONS_SQL) return { rows: [target] };
+        if (sql.startsWith('SELECT pg_try_advisory_xact_lock')) return { rows: [{ locked: true }] };
         if (sql.includes('SELECT partition_no AS partition,owner'))
           return {
             rows: [
@@ -337,7 +416,12 @@ test('an allocated review owner omitted later retires the generation instead of 
     search: {
       request: async () => ({
         status: 200,
-        body: { 'searchdiscovery-g1': { settings: { index: { uuid: target.uuid } }, mappings: { _meta: { incarnation: target.incarnation } } } },
+        body: {
+          'searchdiscovery-g1': {
+            settings: { index: { uuid: target.uuid } },
+            mappings: { _meta: { incarnation: target.incarnation } },
+          },
+        },
       }),
     } as unknown as OpenSearch,
     prefix: target.prefix,

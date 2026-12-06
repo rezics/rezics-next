@@ -241,6 +241,65 @@ show that a Book eventually became visible even when its visibility deadline exp
 Keep each visibility observation's clock and upper bound. An unobserved edge or an unbounded clock
 leaves the corresponding rate or age open. [Worked late-ACK and probe example](../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/joint-grade/README.md)
 
+### Ordinary Book journeys under mixed traffic
+
+Use `MIXED_PROFILE=book-journey` for the ordinary anonymous Book search with a tag and an inclusive
+minimum word count. Set `MIXED_BOOK_JOURNEY_FIXTURE` to an absolute JSON path and
+`MIXED_BOOK_JOURNEY_SHA256` to the independently frozen SHA-256 of that file. Use the same bytes,
+ordered Auth accounts, offered arrival schedule and initial database and index state in both arms.
+The existing native Create receipt audit can bind the successful writer slots through
+`MIXED_ACK_CAPTURE_ID`.
+
+The fixture contains a `cases` array. Each entry has the following fields:
+
+- `tag` is the ID of an existing public Concept used by `schema:keywords`.
+- `minimumWordCount` is the inclusive lower bound for `schema:wordCount` in unit `1`.
+- The exact `text`, the ordered Book IDs in `first` and `second`, and
+  `detailSha256` for the complete anonymous Detail body of the first Book in `second`.
+  Capture it with `Accept-Language: zh-Hant,en`. Use ten first-page IDs to match the Web default.
+  Smaller first pages can force an exact continuation in a controlled fixture. The reference
+  must have exactly two pages at that size. Include known wrong-tag and out-of-range Books when
+  preparing the reference so a dropped predicate changes the expected order or membership.
+  In the expected cases supplied to the reference capture, optionally pin `detailEnglishTitle`
+  independently of the Search text.
+- `evidenceSha256` maps every expected Book ID to the SHA-256 of its exact Search reasons.
+  Use the compact JSON from `bookJourneyEvidenceText`, which preserves the order of fields,
+  languages, text and highlight spans while excluding observational positions.
+
+For a controlled catalogue, establish the ordered IDs from the seed manifest before using Search.
+Within each case, use a title term that generated Create labels never use. Give eligible Books the
+same indexed scoring fields on one shard so changes in corpus statistics keep their scores tied.
+Place them in the serving ID tie order. Seed otherwise matching Books with a wrong tag, too few
+words and an absent count. A corpus with different scoring inputs needs an independent reference
+that covers its possible scoring changes during the mixed window.
+
+On the verified reference deployment, supply those cases with `tag`, `minimumWordCount`, `text`,
+`first` and `second`. Keep the reference catalogue quiet during this capture.
+
+```sh
+node scripts/performance/book-journey-fixture.mjs "$REFERENCE_ORIGIN" "$EXPECTED_BOOK_CASES" \
+  > "$FROZEN_BOOK_JOURNEY_FIXTURE.new" &&
+  mv -- "$FROZEN_BOOK_JOURNEY_FIXTURE.new" "$FROZEN_BOOK_JOURNEY_FIXTURE" &&
+  sha256sum "$FROZEN_BOOK_JOURNEY_FIXTURE"
+```
+
+The capture follows the real continuation, requires current Book disclosure and checks the full
+anonymous Detail representation. It exits on any order, membership or representation mismatch.
+
+This profile schedules fifteen Detail reads, three Search journeys and two Creates per twenty
+arrivals. A Search journey counts once after both ranked pages pass native Book disclosure,
+exact order and current match evidence, and the visitor can open the expected complete Detail.
+The report includes step latencies and failures and counts only complete actions before cutoff
+in `successfulRps`. Compare that field across runs of the same profile and fixture.
+The HTTP first-page budget counts exact pages returned within 200 ms against all offered Search
+arrivals, including failed and undispatched work. Browser timing still needs a browser observation.
+
+Signed Creates rotate through the same case tags and word counts. The existing visibility probe
+records acknowledgement to exact public results and checks exact receipt replay after observing
+visibility. Compare this publication delay separately from the mixed arrival rates and the
+visitor's first-page, continuation and Detail latencies. Use the same fixture on independent
+starting states for the reference and candidate.
+
 ## Database controls
 
 Run the PostgreSQL control on the test host with Docker. The script starts a private, disk-backed instance,

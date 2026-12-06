@@ -944,7 +944,11 @@ async function acknowledgeSearchErasureTurn(pool: Pool, accountId: string, turn:
 
 export function registerSearchErasure(
   context: WorkContext,
-  configuration?: { url: string; prefix: string },
+  configuration?: {
+    url: string;
+    prefix: string;
+    retireBookRankAtAcknowledgement?: (context: SearchErasureContext) => Promise<unknown>;
+  },
   composeCreditSearch?: (pool: Pool, routeKey: Uint8Array) => import('./credit-search.ts').CreditSearchSource,
   nativePorts?: SearchNativePorts,
 ) {
@@ -993,11 +997,21 @@ export function registerSearchErasure(
     },
     { name: 'search.erasure.step', retriesAllowed: true, maxAttempts: 10 },
   );
-  const acknowledge = DBOS.registerStep((accountId: string) => acknowledgeSearchErasure(context.pool, accountId), {
-    name: 'search.erasure.acknowledge',
-    retriesAllowed: true,
-    maxAttempts: 10,
-  });
+  const acknowledge = DBOS.registerStep(
+    async (accountId: string) => {
+      try {
+        await acknowledgeSearchErasure(context.pool, accountId);
+      } catch (error) {
+        const retireBookRank = configuration?.retireBookRankAtAcknowledgement;
+        if (retireBookRank && object(error) && error.code === 'RX001') {
+          await retireBookRank({ deadline: Date.now() + 2_000 });
+          return 'rank-readers-pending' as const;
+        }
+        throw error;
+      }
+    },
+    { name: 'search.erasure.acknowledge', retriesAllowed: true, maxAttempts: 10 },
+  );
   const enqueue = async (accountId: string, segment: number, delaySeconds = 0) => {
     await context.client.enqueue(
       {
@@ -1027,8 +1041,9 @@ export function registerSearchErasure(
       for (let n = 0; n < (yieldPending ? 256 : 16); n++) {
         const result = await step(accountId);
         if (result.state === 'complete') {
-          await acknowledge(accountId);
-          return;
+          if ((await acknowledge(accountId)) !== 'rank-readers-pending') return;
+          delaySeconds = 1;
+          break;
         }
         if (result.state === 'pending') {
           delaySeconds =

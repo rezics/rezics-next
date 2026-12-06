@@ -2,8 +2,9 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { KernelClient } from '@rezics/client';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { createSearchApplication } from '../src/search/search-application';
+import { applySearchFacetState, createSearchApplication } from '../src/search/search-application';
 import { searchLoaderDeps } from '../src/search/search-params';
+import { validateSearchInput } from '../src/search/search-query-input';
 import type { SearchRequestParams } from '../src/search/search-query-contract';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
 import type { FacetRequest } from '../src/search/refinement/request';
@@ -65,6 +66,169 @@ test.each([false, true])('ordinary catalogue Search overlaps display definitions
   expect(searches).toEqual(submitted);
 });
 
+test.each([
+  [undefined, true],
+  ['retained-book-page', true],
+  [undefined, false],
+] as const)(
+  'filtered Book first result with held display Definitions, cursor = %s, checked = %s',
+  async (cursor, checked) => {
+    const release = Promise.withResolvers<typeof bundledRelease>();
+    const searches: Array<Parameters<KernelClient['subjects']['$search']['post']>[0]> = [];
+    const app = createSearchApplication({
+      readRelease: () => release.promise,
+      requestLanguages: () => ['en'],
+      createClient: () =>
+        ({
+          subjects: {
+            $search: {
+              async post(body: (typeof searches)[number]) {
+                searches.push(body);
+                return {
+                  status: 200,
+                  data: {
+                    ...discoveryExample,
+                    hits: discoveryExample.hits.filter(({ key }) => key.kind === 'schema:Book'),
+                    applicability: { type: 'all', statement: 'all' },
+                    next: cursor ? null : 'retained-book-page',
+                    ...(checked ? { bookDisclosureChecked: true } : {}),
+                  },
+                };
+              },
+            },
+          },
+        }) as unknown as KernelClient,
+    });
+    const page = app.read(
+      validateSearchInput({
+        query: 'Atlas',
+        type: 'schema:Book',
+        locale: 'en',
+        facetValues: { 'schema:keywords': ['01a1a000-0000-7000-8000-000000000821'] },
+        ranges: { 'schema:wordCount': { unit: '1', gte: 90_000 } },
+        ...(cursor ? { cursor } : {}),
+        deferBookFacets: true,
+        bookFamilyRecovery: true,
+      }),
+      { signal: new AbortController().signal },
+    );
+    const early = await Promise.race([page, new Promise<undefined>((resolve) => setImmediate(resolve))]);
+    const submitted = searches.slice();
+    release.resolve(bundledRelease);
+    const shown = await page;
+    expect(shown).toMatchObject({
+      discovery: { status: 'ready', page: { next: cursor ? null : 'retained-book-page' } },
+    });
+    if (checked) {
+      expect(early).toBe(shown);
+      expect(early?.conditionMetadata).toBeUndefined();
+      expect(early?.discovery).toMatchObject({
+        status: 'ready',
+        page: { hits: discoveryExample.hits.filter(({ key }) => key.kind === 'schema:Book') },
+      });
+      const presentation = await early?.bookPresentation;
+      expect(presentation).toMatchObject({
+        facetsAvailable: true,
+        conditionMetadata: { properties: { 'schema:wordCount': expect.anything() } },
+        refinement: { deferred: expect.arrayContaining([{ property: 'schema:keywords', size: 10 }]) },
+      });
+      expect(presentation).not.toHaveProperty('discovery');
+    } else {
+      expect(early).toBeUndefined();
+      expect(shown.conditionMetadata).toBeDefined();
+      expect(shown.bookPresentation).toBeUndefined();
+    }
+    expect(submitted).toHaveLength(1);
+    if (cursor) expect(submitted[0]).not.toHaveProperty('emptyRecovery');
+    else expect(submitted[0]).toMatchObject({ emptyRecovery: false });
+    expect(searches).toEqual(submitted);
+  },
+);
+
+test.each([
+  { cursor: 'retained-book-page', status: 409, code: 'search_restart_required', recovery: 'restart' },
+  { cursor: 'retained-book-page', status: 503, code: 'semantic_not_ready', recovery: 'source-not-ready' },
+  { cursor: undefined, status: 503, code: 'semantic_not_ready', recovery: 'source-not-ready' },
+  { cursor: undefined, status: 403, code: 'platform_closed', recovery: 'closed' },
+] as const)('filtered Book exposes $recovery while display Definitions are held (cursor: $cursor)', async (reply) => {
+  const release = Promise.withResolvers<typeof bundledRelease>();
+  const response = Promise.withResolvers<void>();
+  const retryAfter = new Date(Date.now() + 60_000).toUTCString();
+  const searches: Parameters<KernelClient['subjects']['$search']['post']>[0][] = [];
+  const options: FacetRequest[] = [];
+  const app = createSearchApplication({
+    readRelease: () => release.promise,
+    requestLanguages: () => ['en'],
+    createClient: () =>
+      ({
+        subjects: {
+          $search: {
+            async post(body: (typeof searches)[number]) {
+              searches.push(body);
+              await response.promise;
+              return {
+                status: reply.status,
+                error: { code: reply.code },
+                ...(reply.status === 503 ? { response: { headers: new Headers({ 'retry-after': retryAfter }) } } : {}),
+              };
+            },
+          },
+          $facets: {
+            post(body: FacetRequest) {
+              options.push(body);
+              throw new Error('A failed Book search cannot request facet options.');
+            },
+          },
+        },
+      }) as unknown as KernelClient,
+  });
+  const keyword = '01a1a000-0000-7000-8000-000000000821';
+  const ranges = { 'schema:wordCount': { unit: '1', gte: 90_000 } };
+  const page = app.read(
+    validateSearchInput({
+      query: 'Atlas',
+      type: 'schema:Book',
+      locale: 'en',
+      facetValues: { 'schema:keywords': [keyword] },
+      ranges,
+      ...(reply.cursor ? { cursor: reply.cursor } : {}),
+      deferBookFacets: true,
+      bookFamilyRecovery: true,
+    }),
+    { signal: new AbortController().signal },
+  );
+  await Bun.sleep(0);
+  const submitted = searches.slice();
+  response.resolve();
+  const early = await Promise.race([page, new Promise<undefined>((resolve) => setImmediate(resolve))]);
+  release.resolve(bundledRelease);
+  const shown = await page;
+
+  expect(early).toBe(shown);
+  expect(shown).toMatchObject({
+    queryState: { query: 'Atlas', facets: { 'schema:keywords': [keyword] }, ranges },
+    recovery: {
+      status: reply.recovery,
+      problem: { code: reply.code },
+      ...(reply.status === 503 ? { retryAt: Date.parse(retryAfter) } : {}),
+    },
+  });
+  expect(shown.queryState.cursor).toBe(reply.cursor);
+  expect(shown.discovery).toBeUndefined();
+  expect(shown.refinement).toBeUndefined();
+  expect(shown.conditionMetadata).toBeUndefined();
+  const presentation = await shown.bookPresentation;
+  expect(presentation?.conditionMetadata?.properties['schema:wordCount']).toBeDefined();
+  expect(presentation?.refinement).toBeUndefined();
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0]?.cursor).toBe(reply.cursor);
+  expect(submitted[0]).toMatchObject({ text: 'Atlas' });
+  if (reply.cursor) expect(submitted[0]).not.toHaveProperty('emptyRecovery');
+  else expect(submitted[0]).toMatchObject({ emptyRecovery: false });
+  expect(searches).toEqual(submitted);
+  expect(options).toEqual([]);
+});
+
 test('filtered Book windows request visible facet options and retain native refusal', async () => {
   const keyword = '01a1a000-0000-7000-8000-000000000821';
   const request: SearchRequestParams = {
@@ -77,6 +241,7 @@ test('filtered Book windows request visible facet options and retain native refu
   const searches: NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>[] = [];
   const options: FacetRequest[] = [];
   let refuse = false;
+  let proved = false;
   const app = createSearchApplication({
     readRelease: async () => bundledRelease,
     requestLanguages: () => ['en'],
@@ -93,6 +258,7 @@ test('filtered Book windows request visible facet options and retain native refu
                   hits: discoveryExample.hits.filter(({ key }) => key.kind === 'schema:Book'),
                   applicability: { type: 'all', statement: 'all' },
                   next: body.cursor ? null : 'book-cursor',
+                  ...(proved ? { bookDisclosureChecked: true } : {}),
                 },
               };
             },
@@ -133,8 +299,25 @@ test('filtered Book windows request visible facet options and retain native refu
   expect(options[0]!.facets).toEqual(visible.filter(({ property }) => property !== 'type'));
 
   refuse = true;
-  const denied = await app.read({ ...request, cursor: 'book-cursor' }, { signal });
+  const denied = await app.read({ ...request, cursor: 'book-cursor', deferBookFacets: true }, { signal });
   expect(options).toHaveLength(4);
   expect(denied.recovery).toMatchObject({ status: 'denied' });
   expect(denied.discovery).toBeUndefined();
+
+  proved = true;
+  for (const inputs of [request, { ...request, cursor: 'book-cursor' }]) {
+    const deferred = await app.read({ ...inputs, deferBookFacets: true }, { signal });
+    expect(options).toHaveLength(4);
+    expect(deferred.discovery).toMatchObject({ status: 'ready' });
+    expect(deferred.refinement?.deferred).toEqual(options[0]!.facets);
+    expect(deferred.refinement?.initial).toBeUndefined();
+    expect(applySearchFacetState(deferred, first.refinement?.initial, 'en')).toMatchObject({
+      selectedFacetLabels: first.selectedFacetLabels,
+      resourceLanguage: first.resourceLanguage,
+      refinement: { initial: first.refinement?.initial },
+    });
+  }
+  const document = await app.read(request, { signal });
+  expect(options).toHaveLength(5);
+  expect(document.recovery).toMatchObject({ status: 'denied' });
 });

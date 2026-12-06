@@ -1,10 +1,12 @@
 import { afterAll, expect, test } from 'bun:test';
-import { runCommand } from '../../src/command/command.ts';
+import { runCommand, type CommandEvent } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
+import type { ProjectionTrace } from '../../src/events/log.ts';
 import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import type { DiscoveryProjection } from '../../src/search/account-discovery.ts';
 import type { DiscoveryKey } from '../../src/search/discovery.ts';
+import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
 import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -44,10 +46,20 @@ test('credit invalidations project every dependent in its own home before the so
       expect(query.staleRelease).toBe(release);
       return [first, local];
     },
-    async project(home: number, keys: readonly DiscoveryKey[], floor: bigint) {
+    async project(
+      home: number,
+      keys: readonly DiscoveryKey[],
+      floor: bigint,
+      repair?: boolean,
+      births?: ReadonlySet<string>,
+    ) {
       expect(readingWithoutGrant).toBe(false);
       requests.push({ home, keys, floor });
       expect(keys.every((key) => partitionOf(key.route) === home)).toBe(true);
+      if (home === partition) {
+        expect(repair).toBe(false);
+        expect([...(births ?? [])]).toEqual([creator]);
+      } else expect(births).toBeUndefined();
       if (home === partition + 2 && fail) throw new Error('Last dependent pending');
     },
   } as unknown as DiscoveryProjection;
@@ -100,6 +112,72 @@ test('credit invalidations project every dependent in its own home before the so
     await pool.query('DELETE FROM core.outbox WHERE partition_no=$1 AND position=$2', [
       partition,
       String(event.position),
+    ]);
+  }
+});
+
+test('Discovery checkpoints an identity-writer notification without applying a projection', async () => {
+  const partition = 763;
+  const consumer = `discovery_writer_notice_${crypto.randomUUID().replaceAll('-', '')}`;
+  const release = 'sha256:' + 'b'.repeat(64);
+  const positions: bigint[] = [];
+  const staleReleases: string[] = [];
+  const projected: bigint[] = [];
+  let appendAfterCapture: (() => Promise<void>) | undefined;
+  const projection = {
+    target: { prefix: 'writer-notice-', generation: 1 },
+    async creditDependents({ staleRelease }: { staleRelease: string }) {
+      staleReleases.push(staleRelease);
+      const later = appendAfterCapture;
+      appendAfterCapture = undefined;
+      await later?.();
+      return [];
+    },
+    async project(_home: number, _keys: readonly DiscoveryKey[], through: bigint) {
+      projected.push(through);
+    },
+  } as unknown as DiscoveryProjection;
+  const relay = createDiscoveryIndexer(pool, projection, consumer);
+  const append = async (events: CommandEvent[]) => {
+    const result = await runCommand(pool, { partition }, async () => ({ value: null, events }));
+    positions.push(result.position);
+    return result.position;
+  };
+  const trace: ProjectionTrace[] = [];
+  try {
+    const idle = await append(searchIdentityWriterChanged());
+    expect(await relay.run(partition, (edge) => trace.push(edge))).toMatchObject({ status: 'read', position: idle });
+    expect(trace.map(({ phase }) => phase)).toEqual(['read', 'read_complete']);
+    expect(trace[1]).toMatchObject({ fastCheckpointCommitted: true });
+    expect(projected).toEqual([]);
+
+    const effect = { type: 'com.rezics.definitions.activated.v1', data: { digest: release, head: 1 } };
+    const mixed = await append([...searchIdentityWriterChanged(), effect]);
+    let covered: bigint | undefined;
+    let nextEffect: bigint | undefined;
+    appendAfterCapture = async () => {
+      covered = await append(searchIdentityWriterChanged());
+      nextEffect = await append([...searchIdentityWriterChanged(), effect]);
+    };
+    trace.length = 0;
+    const result = await relay.run(partition, (edge) => trace.push(edge));
+    expect(covered).toBeDefined();
+    expect(nextEffect).toBeDefined();
+    expect(result).toMatchObject({ status: 'read', position: covered, envelopes: 2 });
+    expect(trace.at(-1)).toMatchObject({ phase: 'checkpoint_advanced', committedThrough: String(covered) });
+    expect(staleReleases).toEqual([release]);
+    expect(projected).toEqual([mixed]);
+    expect(await relay.run(partition)).toMatchObject({ status: 'read', position: nextEffect, envelopes: 1 });
+    expect(staleReleases).toEqual([release, release]);
+    expect(projected).toEqual([mixed, nextEffect]);
+  } finally {
+    await pool.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [
+      consumer,
+      partition,
+    ]);
+    await pool.query('DELETE FROM core.outbox WHERE partition_no=$1 AND position=ANY($2::bigint[])', [
+      partition,
+      positions,
     ]);
   }
 });

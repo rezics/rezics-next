@@ -148,6 +148,13 @@ const typeDescriptor = t.Object({
   definition: releaseObject,
   properties: t.Record(t.String(), releaseObject),
 });
+const typeFrame = t.Object({
+  typeId: t.String(),
+  label: t.String(),
+  language: t.Union([t.String(), t.Null()]),
+  coverRatio: t.Optional(t.String()),
+  schemaOrgType: t.Optional(t.String()),
+});
 function writeHeaders() {
   return memoizedValue(writeHeaders, () =>
     t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) }),
@@ -352,6 +359,24 @@ export function definitionRoutes(
         });
         return admission.run('normal', job, () =>
           types.exact(params.typeId, query.locale, (client) => check(client), job.deadline),
+        );
+      },
+    )
+    .get(
+      '/v1/definitionTypes/:typeId/frame',
+      {
+        params: t.Object({ typeId: t.String({ maxLength: 4194304 }) }),
+        query: t.Object({ locale: t.Optional(t.UnionEnum(TYPE_DIRECTORY_LOCALES)) }),
+        response: { 200: typeFrame, ...typeReadResponses },
+        detail: catalogueReadDetail('definition_types.read_frame'),
+      },
+      async ({ params, query, authorize, admission, job }) => {
+        const check = await authorize({
+          ...resource(),
+          ...(includeEligibility ? { eligibility: globalReadEligibility('definitions:read') } : {}),
+        });
+        return admission.run('normal', job, () =>
+          types.frame(params.typeId, query.locale, (client) => check(client), job.deadline),
         );
       },
     )

@@ -246,13 +246,12 @@ test('definition ratios reach Cover unchanged and invalid ratios use the subject
     types: Record<string, { labels?: Record<string, string>; bases?: string[]; coverRatio?: string }>;
     properties: Record<string, unknown>;
   };
-  let digest = '';
   globalThis.fetch = async (input) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
-    const typeId = decodeURIComponent(url.pathname.slice('/v1/definitionTypes/'.length));
+    const typeId = decodeURIComponent(url.pathname.slice('/v1/definitionTypes/'.length, -'/frame'.length));
     const definition = release.types[typeId];
-    if (url.pathname.startsWith('/v1/definitionTypes/') && definition)
-      return Response.json({ typeId, releaseDigest: digest, label: 'poster', language: 'en', definition });
+    if (url.pathname.startsWith('/v1/definitionTypes/') && url.pathname.endsWith('/frame') && definition)
+      return Response.json({ typeId, label: 'poster', language: 'en', coverRatio: definition.coverRatio });
     return new Response(null, { status: 404 });
   };
 
@@ -270,7 +269,6 @@ test('definition ratios reach Cover unchanged and invalid ratios use the subject
 
   try {
     for (const [index, ratio] of ['5:7', '9:16'].entries()) {
-      digest = `cover-test-release-${index}`;
       workerEnv.KERNEL_ORIGIN = `https://definitions-cover-${index}.invalid`;
       release = {
         types: { 'example:Poster': { labels: { en: 'Poster' }, coverRatio: ratio } },
@@ -282,7 +280,6 @@ test('definition ratios reach Cover unchanged and invalid ratios use the subject
     }
 
     workerEnv.KERNEL_ORIGIN = 'https://definitions-cover-invalid.invalid';
-    digest = 'cover-test-release-invalid';
     release = { types: { 'schema:Book': { labels: { en: 'Book' }, coverRatio: '65:1' } }, properties: {} };
     const invalid = await typeFrame('schema:Book', 'en');
     expect(invalid.ratio).toBeUndefined();

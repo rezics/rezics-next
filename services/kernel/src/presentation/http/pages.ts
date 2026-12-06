@@ -8,11 +8,12 @@ import {
   parseSubjectReviewQuery,
   type SubjectReviewQuery,
   type PageContinuation,
+  type SubjectOverviewAddressRequest,
   type View,
 } from '@rezics/composition';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import { PageResponseSchema, extendPageResponseSchema } from './page-contract.ts';
+import { extendPageResponseSchema } from './page-contract.ts';
 import type { createApp } from '../../http/app.ts';
 import { customMethod, customMethodPath } from '../../http/custom-method.ts';
 import { ProblemError, problemSchema, type FieldError } from '../../http/problem.ts';
@@ -45,7 +46,33 @@ function unauthorized() {
   return memoizedValue(unauthorized, () => problemSchema('authentication_required', 'invalid_credentials'));
 }
 function pageResponse() {
-  return memoizedValue(pageResponse, () => PageResponseSchema);
+  return memoizedValue(pageResponse, () => {
+    const address = t.Object(
+      { id: t.String(), labels: t.Record(t.String(), t.String()), originalLanguage: t.Optional(t.String()) },
+      closed,
+    );
+    return t.Union([
+      extendPageResponseSchema({
+        overviewAddress: t.Optional(address),
+        overviewTypeFrame: t.Optional(
+          t.Union([
+            t.Object(
+              {
+                typeId: t.String(),
+                label: t.String(),
+                language: t.Union([t.String(), t.Null()]),
+                coverRatio: t.Optional(t.String()),
+                schemaOrgType: t.Optional(t.String()),
+              },
+              closed,
+            ),
+            t.Null(),
+          ]),
+        ),
+      }),
+      t.Object({ overviewAddress: address }, closed),
+    ]);
+  });
 }
 function draftResponse() {
   return memoizedValue(draftResponse, () =>
@@ -79,7 +106,13 @@ function targetOf(body: unknown): PageTarget {
   const errors: FieldError[] = [];
   if (!isRecord(body)) reject([{ pointer: '', code: 'invalid_type' }]);
   for (const key of Object.keys(body)) {
-    if (key !== 'target' && key !== 'languages' && key !== 'continuation' && key !== 'stream')
+    if (
+      key !== 'target' &&
+      key !== 'languages' &&
+      key !== 'continuation' &&
+      key !== 'stream' &&
+      key !== 'overviewAddress'
+    )
       errors.push({ pointer: `/${segment(key)}`, code: 'unknown_field' });
   }
   if (!Object.hasOwn(body, 'target')) {
@@ -211,6 +244,23 @@ function streamOf(body: unknown): string | undefined {
   return body.stream as string;
 }
 
+function overviewAddressOf(body: unknown): SubjectOverviewAddressRequest | undefined {
+  if (!isRecord(body) || !Object.hasOwn(body, 'overviewAddress')) return;
+  const value = body.overviewAddress;
+  if (
+    !isRecord(value) ||
+    Object.keys(value).some((key) => key !== 'locale' && key !== 'slug' && key !== 'unlabelled') ||
+    typeof value.locale !== 'string' ||
+    !/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i.test(value.locale) ||
+    typeof value.slug !== 'string' ||
+    value.slug.length > 128 ||
+    typeof value.unlabelled !== 'string' ||
+    value.unlabelled.length > 128
+  )
+    reject([{ pointer: '/overviewAddress', code: 'invalid_format' }]);
+  return { locale: value.locale, slug: value.slug, unlabelled: value.unlabelled };
+}
+
 function languagesOf(body: unknown): readonly string[] | undefined {
   if (!isRecord(body) || !Object.hasOwn(body, 'languages')) return undefined;
   return validateHitOptions({ languages: body.languages }).languages;
@@ -237,7 +287,7 @@ function respond(result: PageWireResult, request: Request): Response {
   return new Response(JSON.stringify(result.body), { status: result.status, headers });
 }
 
-function nativePageRoute<App, const Path extends string>(
+function nativePageRoute<App, const Path extends string, const Draft extends boolean>(
   app: App,
   {
     pool,
@@ -260,17 +310,20 @@ function nativePageRoute<App, const Path extends string>(
     deadlineNow: () => number;
   },
   path: Path,
-  draftPreview: boolean,
+  draftPreview: Draft,
 ) {
   // A direct Access override without prepare owns its full decision and cannot evaluate domain floors.
   const includeEligibility = !access || typeof access === 'function' || typeof access.prepare === 'function';
+  const ok = (draftPreview ? draftResponse() : pageResponse()) as Draft extends true
+    ? ReturnType<typeof draftResponse>
+    : ReturnType<typeof pageResponse>;
   const routed = (app as ReturnType<typeof createApp>).post(
     path,
     {
       body: t.Any(),
       query: t.Object({ target: t.Optional(t.String()) }),
       response: {
-        200: withHeaders(draftPreview ? draftResponse() : pageResponse(), { 'cache-control': t.String() }),
+        200: withHeaders(ok, { 'cache-control': t.String() }),
         202: withHeaders(t.Object({ preparing: t.Literal(true) }, closed), { 'retry-after': t.String() }),
         308: withHeaders(pageRedirect, { location: t.String() }),
         400: problemSchema('invalid_request'),
@@ -350,6 +403,21 @@ function nativePageRoute<App, const Path extends string>(
       if (stream && continuation && stream !== continuation.node)
         reject([{ pointer: '/stream', code: 'invalid_format' }]);
 
+      const overviewAddress = overviewAddressOf(body);
+      if (
+        overviewAddress &&
+        (draftPreview ||
+          caller.kind !== 'anonymous' ||
+          !('subject' in target) ||
+          target.realm ||
+          target.board ||
+          (target.view !== undefined && target.view !== 'overview') ||
+          continuation ||
+          stream ||
+          encodedTarget !== null)
+      )
+        reject([{ pointer: '/overviewAddress', code: 'unsupported' }]);
+
       const pageFloor = !draftPreview && includeEligibility ? globalReadEligibility('presentation:read') : undefined;
       const searchFloor =
         bookSearch?.includeEligibility && !draftPreview ? globalReadEligibility('subject:read') : undefined;
@@ -409,6 +477,7 @@ function nativePageRoute<App, const Path extends string>(
           ...(captured ? { capturedProfile: captured, draftReaders: [caller, actor] } : {}),
         },
         target,
+        ...(overviewAddress ? { overviewAddress } : {}),
         ...(languages === undefined ? {} : { languages }),
         ...(continuation ? { continuation } : {}),
         ...(stream ? { stream } : {}),

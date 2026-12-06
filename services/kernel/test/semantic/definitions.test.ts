@@ -3,6 +3,13 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { releaseDigest, valueSchema, type Release } from '@rezics/definitions';
+import {
+  applyExtension,
+  extensionDigest,
+  EXTENSION_FORMAT,
+  termPrefix,
+  type Extension,
+} from '@rezics/definitions/extension';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
@@ -15,8 +22,11 @@ import {
   activeGlobalRelease,
   activeRelease,
   boundedActiveRelease,
+  layeredRelease,
+  readSubjectRevisionReleases,
 } from '../../src/semantic/definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../../src/semantic/contract/subject-values.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -143,6 +153,10 @@ test('a steward publishes a release once and anyone reads it by digest, immutabl
   const read = await call('GET', `/v1/definitions/releases/${digest}`);
   expect(read.response.status).toBe(200);
   expect(read.body).toEqual({ digest, release: body.release });
+  expect(await readSubjectRevisionReleases(pool, digest, GLOBAL_CONTEXT, true)).toEqual({
+    active: null,
+    layer: { digest, release: body.release },
+  });
   expect(read.response.headers.get('etag')).toBe(`"${digest}"`);
   expect(read.response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
   expect((await call('GET', `/v1/definitions/releases/sha256:${'0'.repeat(64)}`)).response.status).toBe(404);
@@ -296,4 +310,89 @@ test('dedicated page-data reconciliation retains the historical release and does
   expect((await admin.query('SELECT count(*)::integer AS n FROM semantic.definition_activation')).rows).toEqual(
     count.rows,
   );
+});
+
+test('Global Subject revision reads bind both heads while keeping their historical release', async () => {
+  const current = (await activeRelease(pool))!;
+  const nextRelease = release('4.0.0');
+  const nextDigest = releaseDigest(nextRelease);
+  expect((await publish({ release: nextRelease })).response.status).toBe(201);
+  const term = `${termPrefix(GLOBAL_CONTEXT)}:relatedPerson`;
+  async function installExtension(head: number, label: string) {
+    const extension: Extension = {
+      format: EXTENSION_FORMAT,
+      context: GLOBAL_CONTEXT,
+      terms: {
+        [term]: {
+          description: { en: 'A related person' },
+          labels: { en: label },
+          domain: ['schema:Person'],
+          targets: ['schema:Person'],
+          multivalued: true,
+          relation: { group: 'association' },
+        },
+      },
+    };
+    const digest = extensionDigest(extension);
+    await admin.query(
+      'INSERT INTO semantic.context_extension(route,context_id,digest,body,recorded_transaction_id) VALUES (0,$1,$2,$3,$4)',
+      [GLOBAL_CONTEXT, digest, extension, randomUUID()],
+    );
+    await admin.query(
+      'INSERT INTO semantic.context_extension_activation(route,context_id,head,digest,recorded_transaction_id) VALUES (0,$1,$2,$3,$4)',
+      [GLOBAL_CONTEXT, head, digest, randomUUID()],
+    );
+    return extension;
+  }
+  const firstExtension = await installExtension(1, 'First relationship');
+  const firstLayer = applyExtension(current.release, firstExtension);
+  // Warm the extension body. Each following observation still has to read the heads.
+  await readSubjectRevisionReleases(pool, current.digest, GLOBAL_CONTEXT, true);
+  const statements: string[] = [];
+  const observe = <T>(run: () => Promise<T>) =>
+    withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _operands, dispatch) {
+          if (sql.includes('semantic.definition_activation') || sql.includes('semantic.context_extension_head'))
+            statements.push(sql);
+          return dispatch();
+        },
+      },
+      run,
+    );
+  await observe(() =>
+    withReadTransaction(pool, async (snapshot) => {
+      const active = (await activeRelease(snapshot))!;
+      const control = { active, layer: await layeredRelease(snapshot, active, GLOBAL_CONTEXT) };
+      expect(statements).toHaveLength(2);
+      statements.length = 0;
+      const held = await readSubjectRevisionReleases(snapshot, current.digest, GLOBAL_CONTEXT, true);
+      expect(held).toEqual(control);
+      expect(held.layer.release).toEqual(firstLayer);
+      expect(statements).toHaveLength(1);
+      expect(statements[0]).toContain('semantic.definition_activation');
+      expect(statements[0]).toContain('semantic.context_extension_head');
+    }),
+  );
+
+  const snapshot = await admin.connect();
+  try {
+    await snapshot.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const held = await readSubjectRevisionReleases(snapshot, current.digest, GLOBAL_CONTEXT, true);
+    const secondExtension = await installExtension(2, 'Second relationship');
+    expect((await activate(nextDigest, current.head)).response.status).toBe(200);
+    expect(await readSubjectRevisionReleases(snapshot, current.digest, GLOBAL_CONTEXT, true)).toEqual(held);
+    const second = await readSubjectRevisionReleases(pool, current.digest, GLOBAL_CONTEXT, true);
+    expect(second.active).toEqual({ digest: nextDigest, head: current.head + 1, release: nextRelease });
+    expect(second.layer.release).toEqual(applyExtension(current.release, secondExtension));
+    expect(await readSubjectRevisionReleases(pool, current.digest, GLOBAL_CONTEXT, false)).toEqual({
+      active: null,
+      layer: second.layer,
+    });
+    expect(second.layer.digest).not.toBe(held.layer.digest);
+  } finally {
+    await snapshot.query('ROLLBACK');
+    snapshot.release();
+  }
 });

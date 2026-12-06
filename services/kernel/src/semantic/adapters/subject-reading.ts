@@ -1,11 +1,7 @@
-import type { Pool, PoolClient } from 'pg';
-import type { Release } from '@rezics/definitions';
-import type { ContentCoverRef, ContentQueryClient } from '../contract/domain-ports.ts';
-import type { SubjectReadingNativePort, SubjectReadingFence, SubjectReadingFenceTuple } from '../contract/index.ts';
-import type { ContextRecord } from '../context.ts';
+import type { Pool } from 'pg';
+import type { ContentQueryClient } from '../contract/domain-ports.ts';
 import { contextSnapshot } from '../context.ts';
-import { activeRelease, readRelease } from '../definition-release-read.ts';
-import { layeredRelease } from '../definition-release-read.ts';
+import { activeRelease, layeredRelease, readRelease, readSubjectRevisionReleases } from '../definition-release-read.ts';
 import {
   readCurrentContentDocument,
   type CurrentContentDocumentRuntime,
@@ -13,38 +9,22 @@ import {
 import { nativeContentLifecycle } from './content-lifecycle.ts';
 import { readCharacterPublicDocuments } from '../character-public-reading-documents.ts';
 import type { Item } from '../item.ts';
-import {
-  createSubjectReadingApplication,
-  type SubjectReadingPorts,
-  type SubjectReadingRuntime,
-} from '../subject-reading-application.ts';
+import { createSubjectReadingApplication, type SubjectReadingPorts } from '../subject-reading-application.ts';
 import type { SubjectReadingApplication } from '../subject-reading-application.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from '../contract/subject-values.ts';
 import { readAnchoredFences, readCurrentSourceFences } from '../fences.ts';
 
-type Connection = Pool | Pick<PoolClient, 'query'>;
-type NativeFenceTuple = SubjectReadingFenceTuple & { field_group: 'facts' | 'summary' | 'cover' };
-type NativeFence = SubjectReadingFence & { field_group: 'facts' | 'summary' | 'cover' };
-type CurrentDocumentRead = Awaited<ReturnType<typeof readCurrentContentDocument>>;
-type CharacterDocumentsRead = Awaited<ReturnType<typeof readCharacterPublicDocuments>>;
-
 /** Native Content and Semantic producers used by the ordinary Subject reading composition. */
-export function createNativeSubjectReadingPort(): SubjectReadingNativePort<
-  SubjectReadingRuntime,
-  Connection,
-  Release,
-  ContextRecord,
-  CurrentDocumentRead,
-  CharacterDocumentsRead,
-  ContentCoverRef,
-  NativeFenceTuple,
-  NativeFence
-> {
+export function createNativeSubjectReadingPort(): SubjectReadingPorts {
   const content = nativeContentLifecycle();
   return Object.freeze({
     readContextSnapshot(connection, context) {
       if (context === GLOBAL_SUBJECT_CONTEXT) return Promise.resolve(null);
       return contextSnapshot(connection as Pool, context);
+    },
+    async readPublishedBookSummary(runtime, original, languages, digest) {
+      const { readPublishedBookSummary } = await import('../book-card-publication-store.ts');
+      return readPublishedBookSummary({ ...runtime, coLocatedHomes: true }, original, languages, digest);
     },
     async readActiveRelease(connection) {
       const active = await activeRelease(connection as Parameters<typeof activeRelease>[0]);
@@ -52,6 +32,14 @@ export function createNativeSubjectReadingPort(): SubjectReadingNativePort<
     },
     readRelease(connection, digest) {
       return readRelease(connection as Parameters<typeof readRelease>[0], digest);
+    },
+    readSubjectRevisionReleases(connection, digest, context, includeActive) {
+      return readSubjectRevisionReleases(
+        connection as Parameters<typeof readSubjectRevisionReleases>[0],
+        digest,
+        context,
+        includeActive,
+      );
     },
     layerRelease(connection, release, context) {
       return layeredRelease(connection as Parameters<typeof layeredRelease>[0], release, context);
@@ -114,6 +102,6 @@ export function installNativeSubjectReadingApplication(
 /** Compatibility clients share the application installed by composition, creating it lazily for old hosts. */
 export function nativeSubjectReadingApplication(): SubjectReadingApplication {
   return installNativeSubjectReadingApplication(() =>
-    createSubjectReadingApplication(createNativeSubjectReadingPort() as SubjectReadingPorts),
+    createSubjectReadingApplication(createNativeSubjectReadingPort()),
   );
 }

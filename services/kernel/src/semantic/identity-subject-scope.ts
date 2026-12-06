@@ -1,8 +1,18 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { routeOf } from '../route/route.ts';
-import { readReleasedIdentityMappingsInSnapshot } from './identity-adapters/identity-epoch-read.ts';
+import {
+  readReleasedIdentityMappingPointInSnapshot,
+  readReleasedIdentityMappingsInSnapshot,
+  type IdentityMappingReadOptions,
+} from './identity-adapters/identity-epoch-read.ts';
 import { comparableIdentityEvidence } from './identity-core/index.ts';
+import {
+  identityScopeGroup,
+  identityScopeSubjects,
+  type IdentityScopeGroup,
+  type IdentityScopeSubject,
+} from './identity-subject-scope-queries.ts';
 
 const PAGE_ORIGINALS = 16;
 export const IDENTITY_SUBJECT_SCOPE_MAX_ORIGINALS = 4096;
@@ -24,13 +34,6 @@ type ScopePage = Readonly<{
   visibleOriginals: readonly string[];
   next: IdentitySubjectScopeFrontier | null;
 }>;
-type Group = {
-  generation: string;
-  version: string;
-  closure_incarnation: string;
-  observed_count: string;
-};
-type SubjectState = { id: string; visibility: string; security_revision: string };
 type Client = Pick<PoolClient, 'query'>;
 
 function fingerprint(value: unknown): string {
@@ -38,25 +41,26 @@ function fingerprint(value: unknown): string {
 }
 
 async function subjectStates(client: Client, ids: readonly string[]) {
-  return (
-    await client.query<SubjectState>(
-      `SELECT s.subject_id AS id,s.visibility,s.security_revision::text
-       FROM unnest($1::uuid[],$2::integer[]) requested(id,route)
-       JOIN LATERAL (
-         SELECT subject_id,visibility,security_revision FROM semantic.subject
-         WHERE (route,subject_id)=(requested.route,requested.id) LIMIT 1
-       ) s ON true ORDER BY s.subject_id`,
-      [ids, ids.map(routeOf)],
-    )
-  ).rows;
+  return (await client.query<IdentityScopeSubject>(identityScopeSubjects('$1', '$2'), [ids, ids.map(routeOf)])).rows;
 }
 
 /**
  * The caller supplies an owned repeatable-read snapshot and applies current
  * Access decisions before reading members of the resolved terminal.
  */
-export async function readIdentitySubjectScope(client: Client, requested: string): Promise<ScopeResult> {
-  const selected = await readReleasedIdentityMappingsInSnapshot(client, [requested]);
+export async function readIdentitySubjectScope(
+  client: Client,
+  requested: string,
+  options?: IdentityMappingReadOptions,
+): Promise<ScopeResult> {
+  const readMapping = (
+    original: string,
+    withDirectScope = false,
+  ): ReturnType<typeof readReleasedIdentityMappingPointInSnapshot> =>
+    options?.coLocatedHomes
+      ? readReleasedIdentityMappingPointInSnapshot(client, original, withDirectScope)
+      : readReleasedIdentityMappingsInSnapshot(client, [original]);
+  const selected = await readMapping(requested, true);
   const original = selected.mappings[0];
   if (original?.state === 'absent') return { state: 'missing' };
   if (original?.state !== 'mapped') return { state: 'unavailable' };
@@ -65,8 +69,7 @@ export async function readIdentitySubjectScope(client: Client, requested: string
   // A split can keep a restored terminal's group in the prior group's control home.
   const home = selected.evidence.sourceRows[0]?.control_partition;
   if (home == null || routeOf(terminal) === null) return { state: 'unavailable' };
-  const canonical =
-    terminal === requested ? selected : await readReleasedIdentityMappingsInSnapshot(client, [terminal]);
+  const canonical = terminal === requested ? selected : await readMapping(terminal);
   const target = canonical.mappings[0];
   if (
     target?.state !== 'mapped' ||
@@ -77,27 +80,21 @@ export async function readIdentitySubjectScope(client: Client, requested: string
     return { state: 'unavailable' };
 
   const endpoints = [...new Set([requested, terminal])];
-  const states = await subjectStates(client, endpoints);
+  const direct = terminal === requested ? selected.directScope : undefined;
+  const states = direct ? direct.subjects : await subjectStates(client, endpoints);
   if (states.length !== endpoints.length || states.some((state) => state.visibility !== 'visible'))
     return { state: 'missing' };
 
-  const group = (
-    await client.query<Group>(
-      `SELECT g.generation,g.version::text,g.closure_incarnation,g.observed_count::text
-       FROM semantic.identity_epoch_group g
-       WHERE (g.partition_no,g.terminal)=($1,$2) AND g.ready AND g.closure_state='open'
-         AND g.pending_job IS NULL AND g.pending_epoch IS NULL AND g.published_epoch=$3
-         AND NOT EXISTS (
-           SELECT 1 FROM unnest($4::uuid[]) requested(original)
-           WHERE NOT EXISTS (
-             SELECT 1 FROM semantic.identity_epoch_original m
-             WHERE (m.partition_no,m.generation,m.terminal,m.original)=(g.partition_no,g.generation,g.terminal,requested.original)
-               AND m.present
-           )
-         )`,
-      [home, terminal, original.epoch.toString(), endpoints],
-    )
-  ).rows[0];
+  const group = direct
+    ? direct.group
+    : (
+        await client.query<IdentityScopeGroup>(identityScopeGroup('$1', '$2', '$3', '$4'), [
+          home,
+          terminal,
+          original.epoch.toString(),
+          endpoints,
+        ])
+      ).rows[0];
   const count = Number(group?.observed_count);
   if (!group || !Number.isSafeInteger(count) || count < 1 || count > IDENTITY_SUBJECT_SCOPE_MAX_ORIGINALS)
     return { state: 'unavailable' };

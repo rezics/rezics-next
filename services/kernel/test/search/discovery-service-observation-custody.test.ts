@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
-import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import { createDiscoveryRegistry, discoveryKindDirectory } from '../../src/search/discovery-registry.ts';
 import { admitDiscoveryRequest } from '../../src/search/discovery-request.ts';
 import { encodeSearchCursor } from '../../src/search/cursor.ts';
 import {
@@ -72,18 +72,19 @@ async function fixture(captureStatus: 'captured' | 'preparing' = 'captured', clo
     snapshot: { kind: 'pit', observation: 'observation-2', pit: 'pit-2' },
   };
   const repair: PublicFilterConsumerJob = { consumer: newConsumer, job: 'repair-2' };
-  const request = { representation: 'discovery-v1' as const, limit: 1, kindPage: { limit: 1 } };
+  const request = { representation: 'discovery-v1' as const, limit: 1, kindPage: { limit: 1 }, languages: ['en'] };
   const admitted = admitDiscoveryRequest(request, registry, bundledRelease);
+  const directory = discoveryKindDirectory(registry);
   const registryDigest = createHash('sha256')
     .update(
-      canonicalize(
-        registry.entries.map((entry) => ({
-          owner: entry.owner,
-          kind: entry.kind,
-          domains: entry.domains,
-          metadata: entry.metadata,
+      canonicalize({
+        directory: directory.map(({ kind, metadata }) => ({
+          kind,
+          domains: registry.domains?.(kind) ?? registry.entries.find((entry) => entry.kind === kind)?.domains,
+          metadata,
         })),
-      )!,
+        omitted: registry.omittedKinds ?? [],
+      })!,
     )
     .digest('hex');
   const cursor = await encodeSearchCursor(
@@ -91,11 +92,11 @@ async function fixture(captureStatus: 'captured' | 'preparing' = 'captured', clo
     {
       operation: 'subjects.search.discovery-v1.kinds',
       principal: 'anonymous',
-      request: admitted.bindingRequest,
+      request: { ...admitted.bindingRequest, spaceObservation: null },
     },
     {
       generation: 1,
-      after: [bundledDigest, registryDigest, registry.entries[0]!.kind, canonicalize(oldConsumer)!],
+      after: [bundledDigest, registryDigest, directory[0]!.kind, canonicalize(oldConsumer)!],
     },
     now,
   );

@@ -28,7 +28,12 @@ export {
   StaleEditorialHeadError,
 } from './contract/definition-values.ts';
 export { freeze } from './core/freeze.ts';
-export { activeRelease, boundedActiveRelease, readRelease } from './definition-release-read.ts';
+export {
+  activeRelease,
+  boundedActiveRelease,
+  createActiveRelationReleaseObserver,
+  readRelease,
+} from './definition-release-read.ts';
 import { stageReleaseTypeDirectory } from './definition-type-directory-stage.ts';
 import { assertSelectedFollowsReleaseHoldFree } from './selected-follows-identity-hold.ts';
 

@@ -6,7 +6,7 @@ import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
 import { fenceKey, sourceTuple, readAnchoredFences } from './fences.ts';
-import { runSemanticCopyCommand, semanticCopyRoles } from './erasure-producer.ts';
+import { runSemanticCopyCommand } from './erasure-producer.ts';
 import { privateLinks, refreshStatementReaderAuthorization } from './statement-disclosure.ts';
 import { currentRelationFacts, currentRelationKey } from './current-relations.ts';
 import { readWorkReleaseCards, workReleaseCardLimit, type WorkReleaseCards } from './work-release-cards.ts';
@@ -15,7 +15,7 @@ import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import { activeRelease, readRelease } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
-import { readItemTypes, readLabels } from './subject.ts';
+import { readItemTypes, readLinkTargetNames } from './public-subject-facts.ts';
 import { readRelated } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import { holderFacts, labelOrderKey, readHolderKeys } from './link-keys.ts';
@@ -314,9 +314,6 @@ async function applyChangesAtHome(pool: Pool, partition: number, changes: Stored
   // A command checks each target under the same partition fence as its upserts.
   for (let offset = 0; offset < changes.length; offset += 100) {
     const page = changes.slice(offset, offset + 100);
-    const roles = await Promise.all(
-      page.map((change) => semanticCopyRoles(pool, change.sourceSubjectId, change.statementId)),
-    );
     const quotations = new Map<string, string>();
     const quotationIds = [
       ...new Set(
@@ -334,8 +331,12 @@ async function applyChangesAtHome(pool: Pool, partition: number, changes: Stored
       const source = await quotationOriginalPublication.run(pool, { route: routeOf(id)!, subject_id: id });
       if (source?.published_at) quotations.set(id, source.published_at);
     }
-    const options = { partition, clientId: LINK_PROJECTION_CLIENT };
-    const command = await runSemanticCopyCommand(pool, options, async (tx, transactionId) => {
+    const roleSources = page.map(({ sourceSubjectId, statementId }) => ({
+      subjectId: sourceSubjectId,
+      candidateId: statementId,
+    }));
+    const options = { partition, clientId: LINK_PROJECTION_CLIENT, roleSources };
+    const command = await runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
       const forwarded: StoredChange[] = [];
       const local: StoredChange[] = [];
       for (const change of page) {
@@ -408,8 +409,12 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
       const typeTargets = page.flatMap((change) =>
         change.target && change.targetType === undefined ? [change.target] : [],
       );
-      const nameTargets = page.flatMap((change) =>
-        change.target && change.targetOrderKey === undefined && change.outboundOrder === 'name' ? [change.target] : [],
+      const nameTargets = new Set(
+        page.flatMap((change) =>
+          change.target && change.targetOrderKey === undefined && change.outboundOrder === 'name'
+            ? [change.target]
+            : [],
+        ),
       );
       const dateTargets = [
         ...new Set(
@@ -420,25 +425,25 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
           ),
         ),
       ];
-      const [types, labels] = await Promise.all([
-        readItemTypes(pool, [...new Set(typeTargets)]),
-        readLabels(pool, [...new Set(nameTargets)]),
+      const [types, namedTargets] = await Promise.all([
+        readItemTypes(pool, [...new Set(typeTargets.filter((target) => !nameTargets.has(target)))]),
+        readLinkTargetNames(pool, [...nameTargets]),
       ]);
       const dateKeys = new Map(
         await Promise.all(
           dateTargets.map(async (target) => [target, (await readHolderKeys(pool, target)).date] as const),
         ),
       );
-      const roles = await Promise.all(
-        page.map((change) => semanticCopyRoles(pool, change.subjectId, change.statementId)),
-      );
+      const roleSources = page.map(({ subjectId, statementId }) => ({ subjectId, candidateId: statementId }));
       const partition = partitionOf(route);
-      await runSemanticCopyCommand(pool, { partition, clientId: LINK_PROJECTION_CLIENT }, async (tx, transactionId) => {
+      const options = { partition, clientId: LINK_PROJECTION_CLIENT, roleSources };
+      await runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
         await upsertOutboundLinks.run(tx, {
           route,
           transaction_id: transactionId,
           changes: page.map((change) => {
             const target = change.target;
+            const namedTarget = target === null ? undefined : namedTargets.get(target);
             const unresolved = target === null;
             const external = change.external;
             const targetOrder =
@@ -446,7 +451,7 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
               (unresolved
                 ? `Z${change.outboundOrderKey}\u0001${external ?? ''}`
                 : change.outboundOrder === 'name'
-                  ? labelOrderKey(labels.get(target) ?? {})
+                  ? labelOrderKey(namedTarget?.labels ?? {})
                   : change.outboundOrder === 'position'
                     ? change.outboundOrderKey
                     : change.outboundOrder === 'date'
@@ -470,7 +475,7 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
               source_revision: change.sourceRevision,
               source_security_revision: change.sourceSecurityRevision,
               target_revision: change.targetRevision ?? 0,
-              target_type: change.targetType ?? (target ? (types.get(target) ?? '') : ''),
+              target_type: change.targetType ?? namedTarget?.type ?? (target === null ? '' : (types.get(target) ?? '')),
               external,
               value: change.value,
               present: change.present,

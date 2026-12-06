@@ -126,3 +126,84 @@ test('a job ending during an outstanding yield cannot leak a reacquired permit',
   expect(admission.running.normal).toBe(0);
   expect(admission.waiting).toBe(0);
 });
+
+test('a reserved return trades an occupied queue position and keeps older normal work ahead', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 1, normalQueue: 1 });
+  const startWait = gate();
+  const external = gate();
+  const finishEarlier = gate();
+  const holding = gate();
+  const earlierEntered = gate();
+  const order: string[] = [];
+  const holder = admission.run('normal', later(), async (yieldPermit) => {
+    holding.open();
+    await startWait.opened;
+    await yieldPermit(
+      async () => {
+        await external.opened;
+      },
+      { reserveReturn: true },
+    );
+    order.push('original resumed');
+  });
+  await holding.opened;
+  const earlier = admission.run('normal', later(), async () => {
+    order.push('earlier admitted');
+    earlierEntered.open();
+    await finishEarlier.opened;
+  });
+  expect(admission.waiting).toBe(1);
+  startWait.open();
+  await earlierEntered.opened;
+  await expect(admission.run('normal', later(), async () => {})).rejects.toMatchObject({ code: 'overloaded' });
+  external.open();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(order).toEqual(['earlier admitted']);
+  finishEarlier.open();
+  await Promise.all([holder, earlier]);
+  expect(order).toEqual(['earlier admitted', 'original resumed']);
+  expect(admission.running.normal).toBe(0);
+  expect(admission.waiting).toBe(0);
+});
+
+test('the reserved wait keeps a live permit when admission cannot fund a return position', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 0 });
+  const context = later();
+  await admission.run('normal', context, (yieldPermit) =>
+    yieldPermit(
+      async () => {
+        expect(admission.running.normal).toBe(1);
+        expect(await admission.prepare(context, async () => 1, yieldPermit)).toBe(1);
+      },
+      { reserveReturn: true },
+    ),
+  );
+  expect(admission.running.normal).toBe(0);
+});
+
+test('a reserved return is bounded separately from the total available queue', async () => {
+  const admission = new Admission({ permits: 3, reserved: 1, queue: 5 });
+  const work = gate();
+  const entered = [gate(), gate(), gate()];
+  const activeAtWait = [0, 0, 0];
+  const requests = entered.map((barrier, index) =>
+    admission.run('normal', later(), (yieldPermit) =>
+      yieldPermit(
+        async () => {
+          activeAtWait[index] = admission.running.normal;
+          barrier.open();
+          await work.opened;
+        },
+        { reserveReturn: true },
+      ),
+    ),
+  );
+  await Promise.all(entered.map((barrier) => barrier.opened));
+  expect(activeAtWait).toEqual([2, 1, 1]);
+  expect(admission.running.normal).toBe(1);
+  work.open();
+  await Promise.all(requests);
+  expect(admission.running.normal).toBe(0);
+  expect(admission.waiting).toBe(0);
+});

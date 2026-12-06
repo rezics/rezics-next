@@ -1,6 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import type { Pool } from 'pg';
-import type { Access, AccessCheck, Actor } from '../request/access.ts';
+import type { Access, AccessCheck, AccessClient, Actor } from '../request/access.ts';
 import type { SessionComponent } from '../tokens/session.ts';
 import type { SourceFenceTuple } from '../content/index.ts';
 import type { CopyWorkDisclosureObservation, CopyWorkDisclosureState } from './copy-work-disclosure-contract.ts';
@@ -99,7 +99,16 @@ export type CopyWorkListPresentationResult = Map<
   { id: string; facts: Record<string, CopyWorkListFact[]>; workContext?: CopyWorkWorkContext } | null
 >;
 
-export type CopyWorkListPresentationVisit = Readonly<{ finish(): Promise<CopyWorkListPresentationResult | null> }>;
+export type CopyWorkListNativeClose = Readonly<{
+  provisional: CopyWorkListPresentationResult;
+  /** Prepare outside each attempt's co-located repeatable-read checkout. */
+  prepare(): Promise<(client: AccessClient) => Promise<boolean>>;
+}>;
+
+export type CopyWorkListPresentationVisit = Readonly<{
+  finish(): Promise<CopyWorkListPresentationResult | null>;
+  nativeClose?(): CopyWorkListNativeClose;
+}>;
 
 /** Search-owned hit formatting and admission. Semantic consumes only this structural evidence port. */
 export type CopyWorkSearchEvidencePort = Readonly<{
@@ -257,6 +266,7 @@ export type CopyWorkListReader = (
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
 ) => Promise<CopyWorkListPresentationResult>;
+export type CopyWorkListOpening = () => Promise<CopyWorkListPresentationVisit>;
 
 /** Effectful native operations installed by the process composition root. */
 export type CopyWorkReaderPort = Readonly<{
@@ -266,4 +276,5 @@ export type CopyWorkReaderPort = Readonly<{
   createFacetPopulationSource: FacetPopulationSourceFactory;
   readListPresentationFacts: CopyWorkListReader;
   prepareListPresentationFacts(...args: Parameters<CopyWorkListReader>): Promise<CopyWorkListPresentationVisit>;
+  openBookListPresentationOnSummary?(...args: Parameters<CopyWorkListReader>): Promise<CopyWorkListOpening | undefined>;
 }>;

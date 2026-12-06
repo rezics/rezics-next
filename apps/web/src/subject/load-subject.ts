@@ -1,5 +1,5 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import { pickText } from '@rezics/composition';
+import { pickText, type SubjectOverviewAddress } from '@rezics/composition';
 import type { PagePaths } from '../shell/head';
 import { m } from '../paraglide/messages.js';
 import { locales, type Locale } from '../paraglide/runtime.js';
@@ -30,17 +30,18 @@ export type LoadedSubject = {
 
 export type SubjectLoad = { kind: 'missing' } | { kind: 'subject'; value: LoadedSubject };
 
-function subjectLabel(subject: Subject, locale: Locale): string {
-  return pickText(subject.labels, locale, originalLanguage(subject)).text || m.subject_value_unlabelled({}, { locale });
-}
-
-function pathsFor(subject: Subject): PagePaths {
-  return Object.fromEntries(
-    locales.map((locale) => {
-      const href = subjectHref({ id: subject.id, label: subjectLabel(subject, locale) }, locale).href;
-      return [locale, href.slice(`/${locale}`.length)];
-    }),
+export function subjectAddressPaths(address: SubjectOverviewAddress, locale: Locale) {
+  const labelFor = (lang: Locale) =>
+    pickText(address.labels, lang, address.originalLanguage).text || m.subject_value_unlabelled({}, { locale: lang });
+  const label = labelFor(locale);
+  const canonical = subjectHref({ id: address.id, label }, locale);
+  const paths = Object.fromEntries(
+    locales.map((lang) => [
+      lang,
+      subjectHref({ id: address.id, label: labelFor(lang) }, lang).href.slice(`/${lang}`.length),
+    ]),
   ) as PagePaths;
+  return { id: address.id, label, slug: canonical.params.slug, href: canonical.href, paths };
 }
 
 function isAgentType(read: SubjectRead): boolean {
@@ -110,25 +111,29 @@ export async function loadSubject(
   if (result.status !== 200 || result.error || !result.data?.subject) throw new Error('Subject read failed');
 
   const subject = result.data.subject as Subject;
-  const label = subjectLabel(subject, locale);
+  const original = originalLanguage(subject);
+  const address = subjectAddressPaths(
+    { id: subject.id, labels: subject.labels, ...(original && { originalLanguage: original }) },
+    locale,
+  );
   signal?.throwIfAborted();
   const handle = await verifiedHandle(client, result.data, signal);
   signal?.throwIfAborted();
-  const href = handle ? accountHref(locale, handle) : subjectHref({ id: subject.id, label }, locale).href;
+  const href = handle ? accountHref(locale, handle) : address.href;
   return {
     kind: 'subject',
     value: {
       id: subject.id,
       subject,
       read: result.data,
-      label,
-      slug: subjectHref({ id: subject.id, label }, locale).params.slug,
+      label: address.label,
+      slug: address.slug,
       href,
       paths: handle
         ? (Object.fromEntries(
             locales.map((language) => [language, accountHref(language, handle).slice(`/${language}`.length)]),
           ) as PagePaths)
-        : pathsFor(subject),
+        : address.paths,
     },
   };
 }

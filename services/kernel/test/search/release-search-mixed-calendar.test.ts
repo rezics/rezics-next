@@ -7,7 +7,13 @@ import {
   validateDiscoveryDocument,
 } from '../../src/search/discovery-documents.ts';
 import { documentActions } from '../../src/search/document.ts';
-import { createDiscoveryIndex, requireDiscoveryIndexFormat } from '../../src/search/indices.ts';
+import {
+  createDiscoveryIndex,
+  matchDiscoveryPhysicalTarget,
+  readDiscoveryPhysicalIdentity,
+  requireDiscoveryIndexFormat,
+} from '../../src/search/indices.ts';
+import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectPartition, type IndexedSubject } from '../../src/search/source.ts';
 import { routeOf } from '../../src/route/route.ts';
 
@@ -81,4 +87,100 @@ test('new physical discovery generations allocate one complete canonical mapping
     throw new Error('Expected a versioned mixed mapping');
   expect(hasDiscoveryDocumentFormat(definition.mappings)).toBe(true);
   await expect(requireDiscoveryIndexFormat(search as never, index)).resolves.toBeUndefined();
+});
+
+test('canonical Discovery target reads keep every format witness at bounded response size', async () => {
+  const target = { prefix: 'test-', generation: 2, uuid: 'native-uuid', incarnation: 'allocation' };
+  const index = 'test-discovery-g2';
+  const mapping = () => {
+    const { mappings } = discoveryIndexDefinition();
+    const metadata: Record<string, unknown> = { ...mappings._meta, incarnation: target.incarnation };
+    return { ...mappings, _meta: metadata };
+  };
+  let current = mapping();
+  let uuid = target.uuid;
+  let bytes = 0;
+  let requestBytes = 0;
+  let requests = 0;
+  const settings = () => ({ index: { uuid, number_of_shards: '1', number_of_replicas: '0' } });
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(request) {
+      const url = new URL(request.url);
+      expect(request.method).toBe('GET');
+      expect(url.pathname).toBe('/' + index);
+      requests++;
+      const fields = new Set(url.searchParams.get('filter_path')?.split(','));
+      const mappings = fields.has('*.mappings')
+        ? current
+        : {
+            ...(fields.has('*.mappings._meta') && { _meta: current._meta }),
+            properties: Object.fromEntries(
+              Object.entries(current.properties).filter(([name]) => fields.has(`*.mappings.properties.${name}`)),
+            ),
+          };
+      const result = JSON.stringify({ [index]: { settings: settings(), mappings } });
+      bytes = Buffer.byteLength(result);
+      requestBytes = Buffer.byteLength(url.pathname + url.search);
+      return new Response(result, { headers: { 'content-type': 'application/json' } });
+    },
+  });
+  try {
+    const search = createOpenSearch(server.url.href);
+    const qualify = () => matchDiscoveryPhysicalTarget(search, target, 'canonical');
+    expect(await qualify()).toMatchObject({ uuid: target.uuid, incarnation: target.incarnation });
+    const reference = { bytes, requestBytes };
+    await search.request('GET', '/' + index, undefined, {
+      query: { filter_path: '*.settings.index.uuid,*.mappings,error,status' },
+    });
+    expect(reference.bytes + reference.requestBytes).toBeLessThan(bytes + requestBytes);
+    for (let width = 0; width < 64; width++) current.properties[`extra_${width}`] = { type: 'keyword' };
+    expect(await qualify()).toMatchObject({ uuid: target.uuid, incarnation: target.incarnation });
+    expect({ bytes, requestBytes }).toEqual(reference);
+
+    expect(
+      await readDiscoveryPhysicalIdentity(search, index, undefined, {
+        requireDiscoveryFormat: true,
+        lexical: true,
+        servingCopies: true,
+      }),
+    ).toMatchObject({ oneServingCopy: true, searchTextMapping: current.properties.search_text });
+
+    const damagedFormats: ((mappings: ReturnType<typeof mapping>) => void)[] = [
+      ({ _meta }) => {
+        _meta.comparator = 'unknown';
+      },
+      ({ properties }) => {
+        delete properties.match_atoms;
+      },
+      ({ properties }) => {
+        const fields = properties.facts!.properties as Record<string, unknown>;
+        delete fields.time_lower;
+      },
+      ({ properties }) => {
+        delete properties.credited_names;
+      },
+      ({ properties }) => {
+        delete properties.credit_search_complete;
+      },
+    ];
+    for (const damage of damagedFormats) {
+      current = mapping();
+      damage(current);
+      expect(hasDiscoveryDocumentFormat(current)).toBe(false);
+      expect(await qualify()).toBeNull();
+    }
+    current = mapping();
+    delete current.properties.match_atoms;
+    delete current._meta.match_atom_format;
+    expect(hasDiscoveryDocumentFormat(current)).toBe(true);
+    expect(await qualify()).toMatchObject({ uuid: target.uuid, incarnation: target.incarnation });
+    current = mapping();
+    uuid = 'replaced-native-uuid';
+    expect(await qualify()).toBeNull();
+    expect(requests).toBe(11);
+  } finally {
+    server.stop(true);
+  }
 });
