@@ -1,9 +1,34 @@
 import { expect, mock, test } from 'bun:test';
+import { QueryClient } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://site.test' } }));
 import { addressLease, readLease, operationLease } from '../src/session';
+import { sessionQueryKey, subscribeBrowserSession } from '../src/reader/lifetime';
+
+test('observing session state before a reader mounts still starts one session read', () => {
+  const client = new QueryClient();
+  const session = { state: 'signed-in', subject: 'reader-a', csrfToken: null } as const;
+  let reads = 0;
+  const read = async () => {
+    reads += 1;
+    client.setQueryData(sessionQueryKey, session);
+  };
+  const notify = () => {};
+  const releaseObserver = subscribeBrowserSession(client, notify, undefined, true);
+  const releaseReader = subscribeBrowserSession(client, notify, read, true);
+  const releaseOtherReader = subscribeBrowserSession(client, notify, read, true);
+  try {
+    expect(reads).toBe(1);
+    expect(client.getQueryData(sessionQueryKey)).toEqual(session);
+  } finally {
+    releaseOtherReader();
+    releaseReader();
+    releaseObserver();
+    client.clear();
+  }
+});
 
 test('read, address and operation admission remain independent and retired addresses never revive', () => {
   let addressCurrent = true;
