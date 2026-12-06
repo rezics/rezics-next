@@ -148,6 +148,13 @@ was exercised, Back after the owner's change withheld that listing, and the sepa
 opened at its original URL. Its journal and cleanup were verified. Profile Web owns the separate persisted Back
 witness on the published fix.
 
+Host B `mx7b7lnv-97d82378` on published `1d45f4fb59e8` opened both anonymous views and the exact cursor before
+withdrawal. Back made two new documents. The named view redirected to the overview, which hid the former row and
+Next. The original public Collection URL still returned HTTP 200. Chromium reported no-store on the overview and
+on a script-initiated network response. The returned journal and cleanup were verified. The cold-return result
+passed those observations. The persisted-document case was inconclusive because Chromium restored neither original
+document. Profile Web owns the remaining persisted Back witness.
+
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
 Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
