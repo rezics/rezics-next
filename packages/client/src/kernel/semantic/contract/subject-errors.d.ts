@@ -14,6 +14,9 @@ export declare class SubjectProjectionPreparingError extends Error {
 }
 export declare class EditorialConflictError extends Error {
 }
+/** The assembled Detail lost current authority for an imported contribution. */
+export declare class SubjectSourceDisclosureChangedError extends Error {
+}
 export declare class SubjectRedirectError extends Error {
     readonly from: string;
     readonly to: string;

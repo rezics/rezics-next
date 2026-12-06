@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { readSummaryWitness, summaryPositionRegion } from './summary-currentness.ts';
 import type { AccessWorkAccounting } from '../access/work.ts';
 import type { Release } from '@rezics/definitions';
+import type { Source } from '@rezics/definitions/bulk';
 import { readNativeCalendarDate } from '@rezics/filter';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
 import type { Pool, PoolClient } from 'pg';
@@ -17,7 +18,7 @@ import type {
   SubjectReadingFence,
 } from './contract/index.ts';
 import type { ContextRecord } from './context.ts';
-import { fencedIds, fenceKey, withoutFencedEntries, type CandidateSource } from './fences.ts';
+import { FencePending, fencedIds, fenceKey, withoutFencedEntries, type CandidateSource } from './fences.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { accessRoot } from '../access/derived-access.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
@@ -58,6 +59,7 @@ import { withBookSummaryListOpening } from './book-summary-list-opening.ts';
 import {
   SubjectProjectionPreparingError,
   SubjectRedirectError,
+  SubjectSourceDisclosureChangedError,
   type SubjectLinkWaitReason,
 } from './contract/subject-errors.ts';
 import {
@@ -1305,6 +1307,11 @@ function currentTerms(facts: FactRow[]): FactRow[] {
 }
 
 type SupportedFact = { fact: FactRow; source: CandidateSource | null };
+type SourceHolder = {
+  row: Pick<SubjectReadRow, 'id' | 'redirect' | 'revision' | 'security_revision'>;
+  epoch: number;
+};
+type SubjectSourceDisclosure = { sources: readonly Source[]; holders: readonly SourceHolder[] };
 
 /** Exact immutable revision locators for the final terms and selected statements only. */
 async function supportedFacts(
@@ -1536,7 +1543,11 @@ async function readSubjectNative(
   context = GLOBAL_SUBJECT_CONTEXT,
   routeKey: Uint8Array,
   summaries: SubjectReadOptions = {},
-): Promise<{ result: SubjectReadResult; activeRevisionRelease: Release | undefined } | null> {
+): Promise<{
+  result: SubjectReadResult;
+  activeRevisionRelease: Release | undefined;
+  sourceDisclosure?: SubjectSourceDisclosure;
+} | null> {
   const route = routeOf(id);
   if (route === null) return null;
   const contextRecord = context === GLOBAL_SUBJECT_CONTEXT ? null : await ports.readContextSnapshot(pool, context);
@@ -1897,14 +1908,17 @@ async function readSubjectNative(
   const termKeys = new Map<string, unknown>();
   const factKeys = new Map<string, number>();
   const displayed: FactRow[] = [];
-  const proof: SupportedFact[] = [];
+  const importedSources: Source[] = [];
+  const publicDetail = summaries.anonymousDetail && context === GLOBAL_SUBJECT_CONTEXT;
+  const sourceHolders: SourceHolder[] = [];
   const key = (fact: FactRow) => {
     if (fact.kind !== 'statement')
       return JSON.stringify([fact.kind, fact.language, fact.kind === 'alias' ? fact.body : null]);
     const body = fact.body as Record<string, unknown>;
     return JSON.stringify([fact.property, body.value, body.qualifiers, body.references]);
   };
-  const add = (entries: SupportedFact[], original = false) => {
+  const add = (entries: SupportedFact[], holder: SubjectReadRow, epoch: number, original = false) => {
+    const firstSource = importedSources.length;
     for (const entry of entries) {
       const fact = entry.fact;
       const identity = key(fact);
@@ -1920,10 +1934,12 @@ async function readSubjectNative(
         factKeys.set(identity, displayed.length);
         displayed.push(fact);
       }
-      proof.push(entry);
+      if (entry.source && 'source' in entry.source && typeof entry.source.source === 'string')
+        importedSources.push(entry.source);
     }
+    if (publicDetail && original && importedSources.length > firstSource) sourceHolders.push({ row: holder, epoch });
   };
-  add(supported);
+  add(supported, rows[0]!, component.epoch);
   for (const member of snapshot.members) {
     const original = await readSnapshot(member, id);
     if (!original) continue;
@@ -1936,6 +1952,8 @@ async function readSubjectNative(
         summaries.prepareSummaryBatch,
         deadline,
       ),
+      original.rows[0]!,
+      original.component.epoch,
       true,
     );
   }
@@ -1947,14 +1965,7 @@ async function readSubjectNative(
     resolution,
     relationCounts,
   });
-  if (routeKey)
-    subject.sourceRecords = await readSourceRecords(
-      pool,
-      routeKey,
-      proof.flatMap((row) =>
-        row.source && 'source' in row.source && typeof row.source.source === 'string' ? [row.source] : [],
-      ),
-    );
+  if (routeKey) subject.sourceRecords = await readSourceRecords(pool, routeKey, importedSources);
   // A missing private card on the holder snapshot can only skip the accelerator.
   // The native Summary still reads its current data and authorization.
   const publishedSummary =
@@ -1964,7 +1975,7 @@ async function readSubjectNative(
     !snapshot.members.length
       ? await summaries.readPublishedBookSummary?.(id, active.digest)
       : undefined;
-  const summary =
+  let summary =
     publishedSummary ??
     (active
       ? ((
@@ -1985,6 +1996,25 @@ async function readSubjectNative(
           )
         ).get(id) ?? null)
       : null);
+  if (publicDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value) {
+    // Summary's independent term-head read cannot reintroduce a label excluded by Detail disclosure.
+    const languageValues = subject.statements['schema:inLanguage'] ?? [];
+    const original =
+      languageValues.find(
+        ({ value, rank }) => rank === 'preferred' && value.type === 'value' && typeof value.content === 'string',
+      ) ??
+      languageValues.find(
+        ({ value, rank }) => rank === 'normal' && value.type === 'value' && typeof value.content === 'string',
+      );
+    summary = {
+      ...summary,
+      label: chooseLabel(
+        subject.labels,
+        summaries.languages ?? [],
+        original?.value.type === 'value' ? (original.value.content as string) : undefined,
+      ),
+    };
+  }
   // The display projection is independent of the fenced statement view. Recheck
   // its selected media's exact source home before disclosing the cover metadata.
   if (summary?.cover && routeKey) {
@@ -2086,6 +2116,15 @@ async function readSubjectNative(
   }
   return {
     activeRevisionRelease: active?.digest === layerDigest ? active.release : undefined,
+    ...(publicDetail && importedSources.length
+      ? {
+          sourceDisclosure: {
+            sources: importedSources,
+            // A merged original contributes only through the current terminal holder.
+            holders: [{ row: rows[0]!, epoch: component.epoch }, ...sourceHolders],
+          },
+        }
+      : {}),
     result: {
       ...(selectedSynopsis ? { selectedSynopsis } : {}),
       ...(summaries.reviewIdentity ? { reviewedIdentity: snapshot.reviewedIdentity } : {}),
@@ -2433,6 +2472,48 @@ async function readSubjectPage(
     ...(documentRead ? { documents: documentRead.documents } : {}),
     ...(currentViewerActions ? { viewerActions: currentViewerActions } : {}),
   };
+  if (read.sourceDisclosure) {
+    const { sources, holders } = read.sourceDisclosure;
+    await input
+      .runNative(async (permit) => {
+        const checks: AccessCheck[] = [];
+        for (const { row } of holders) checks.push(await input.authorization.prepareDetail(row.id, permit));
+        await withReadTransaction(
+          pool,
+          async (client) => {
+            for (const [index, { row, epoch }] of holders.entries()) {
+              const identity = await readAuthorizedSubjectIdentity(
+                pool,
+                client,
+                routeOf(row.id)!,
+                row.id,
+                checks[index]!,
+              );
+              if (
+                !identity ||
+                identity.epoch !== epoch ||
+                identity.redirect !== row.redirect ||
+                identity.revision !== row.revision ||
+                identity.securityRevision !== row.security_revision
+              )
+                throw new SubjectSourceDisclosureChangedError();
+            }
+            const withdrawn = await fencedIds(
+              client,
+              routeKey,
+              sources.map((source, index) => ({ id: String(index), source })),
+              true,
+            );
+            if (withdrawn.size) throw new SubjectSourceDisclosureChangedError();
+          },
+          deadline,
+        );
+      })
+      .catch((error: unknown) => {
+        if (error instanceof FencePending) throw new SubjectSourceDisclosureChangedError();
+        throw error;
+      });
+  }
   return {
     kind: 'answer',
     answer,

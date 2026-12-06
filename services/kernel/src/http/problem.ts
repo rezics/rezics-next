@@ -32,7 +32,10 @@ import {
 } from '../command/command.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import { RealmLastOwnerError } from '../access/resource-access-errors.ts';
-import { SubjectProjectionPreparingError } from '../semantic/contract/subject-errors.ts';
+import {
+  SubjectProjectionPreparingError,
+  SubjectSourceDisclosureChangedError,
+} from '../semantic/contract/subject-errors.ts';
 
 import { extensionMembers, fieldErrorCodes } from './problem-schema.ts';
 export { problemSchema } from './problem-schema.ts';
@@ -164,7 +167,7 @@ export function problemResponse(
 
   if (error instanceof RealmLastOwnerError) {
     code = 'realm_last_owner';
-  } else if (error instanceof SubjectProjectionPreparingError) {
+  } else if (error instanceof SubjectProjectionPreparingError || error instanceof SubjectSourceDisclosureChangedError) {
     code = 'semantic_not_ready';
     headers.set('retry-after', '1');
     headers.set('cache-control', 'private, no-store');

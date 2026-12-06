@@ -2250,6 +2250,17 @@ the same snapshot resolves the compact or expanded facts and applies disclosure.
 - Bound: Rows O(F + 12 × p), where F is at most 512 descriptive facts and p is the number of relation properties on the type (at most 64); each property range reads one extra sentinel row to continue the preview. Blocks are O((F + 13p + related) log N). Semantic statements are O(p + related partitions), plus one visibility probe per candidate id in each Access eligibility phase, grouped by touched partition, and Access decision batches of at most 200 ids. Independent of the number of relations held and of U×t. The display fills add O((i + 1) × (labels + 65)) rows for i ≤ 256 related ids and O(subject, edition and media partitions) statements. Permission remains the existing `subject:read` decision for each disclosed related id.
 - Growth check: `test/semantic/growth-relations.test.ts`: `A subject read examines the same rows whatever the number of relations it holds`; `test/semantic/growth-reads.test.ts`: `Anchored subject read stays within its bound as the subject's history grows`.
 
+Anonymous Global Detail rechecks its admitted imported support and its holders in one final native snapshot after
+assembly. The final cut includes terms whose SourceRecord metadata is absent. If a selected tuple was taken down
+or its holder evidence changed, Detail returns retryable `503 semantic_not_ready` with `Retry-After: 1`. A fresh
+request returns the current `200` with the withdrawn text and attribution removed, including the self-summary
+label when it used that text. For one holder and one Source tuple the guard adds four logical reads: one Access
+preparation point on a released connection, then the holder identity, batched Source-home state and exact fence
+reads in the final transaction. Detail without admitted imported support skips the guard. The mounted regression
+(`mxc6uiiv-9899a3e7`, 61 assertions) holds native SourceRecord hydration across a committed takedown and preserves
+byte-identical responses across an unrelated takedown.
+[Mounted withdrawal case](../../test/semantic/subject-detail-source-withdrawal.test.ts)
+
 ### Forward relation page
 
 - Touches: one outbound index range (`limit + 1`, or at most `4 × limit + 1` under a type filter), one counter probe, the selected slot views, and one target-label read per page partition. Each target adds one `fact_pkey` range for the original-language slot (at most 33 fact rows); an expanded slot adds its current Global adoption and at most 32 selected candidates and hidden-candidate probes, all in that same statement. The type-filtered count has its own sample of at most 1,000 projection rows.
