@@ -3,7 +3,7 @@ import { releaseDigest, validateRelease, type Release } from '@rezics/definition
 import type { FilterRelease } from '@rezics/filter';
 import { Pool } from 'pg';
 import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
-import { currentCommand, runCommand, type CommandTransaction } from '../command/command.ts';
+import { currentCommand, noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
@@ -25,7 +25,47 @@ import read from './extension-read.sql';
 import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
-const releases = new Map<string, Release>();
+/** Immutable bodies are cheap to reuse, but the process owns only its recent working set. */
+class RecentBodies<T> {
+  private readonly bodies = new Map<string, T>();
+
+  constructor(private readonly capacity: number) {}
+
+  get(key: string): T | undefined {
+    const body = this.bodies.get(key);
+    if (body !== undefined) {
+      this.bodies.delete(key);
+      this.bodies.set(key, body);
+    }
+    return body;
+  }
+
+  set(key: string, body: T): void {
+    this.bodies.delete(key);
+    this.bodies.set(key, body);
+    if (this.bodies.size > this.capacity) this.bodies.delete(this.bodies.keys().next().value!);
+  }
+}
+
+const releases = new RecentBodies<Release>(16);
+const extensions = new RecentBodies<Extension>(64);
+const composed = new RecentBodies<ReleaseBody>(16);
+const verifiedDigests = new WeakMap<Release, string>();
+
+/** A published release uses its own digest. A derived layer carries the exact published base used to build it. */
+export type DefinitionReleaseSelection = { digest: string; release: Release; baseDigest?: string };
+type ReleaseBody = Pick<DefinitionReleaseSelection, 'digest' | 'release'>;
+type Layer = Required<DefinitionReleaseSelection>;
+
+function verifyBody(release: Release, digest: string): void {
+  freeze(release);
+  verifiedDigests.set(release, digest);
+}
+
+function baseLayer(digest: string, release: Release): Layer {
+  return { digest, release, baseDigest: digest };
+}
+
 /** Reuse a verified base body after the caller observes its stored digest or active pointer in its snapshot. */
 export function verifiedBaseRelease(digest: string): Release | undefined {
   return releases.get(digest);
@@ -43,22 +83,32 @@ export async function readRelease(
   digest: string,
   options: { composed?: boolean } = {},
 ): Promise<Release | null> {
+  return (await readReleaseLayer(pool, digest, options))?.release ?? null;
+}
+
+/** Recover the exact published base through the stored parent chain as part of the same native observation. */
+export async function readReleaseLayer(
+  db: Db,
+  digest: string,
+  options: { composed?: boolean } = {},
+): Promise<Layer | null> {
   if (DIGEST.exec(digest)?.[0] !== digest) return null;
   const cached = releases.get(digest);
   if (cached) {
-    const exists = (db: Db) =>
-      nativeSourceQuery(db, releaseExists, { route: 0, digest }, { name: 'semantic_release_exists_v1' });
-    const found = await (pool instanceof Pool ? withReadStatement(pool, exists) : exists(pool));
-    return found ? cached : null;
+    const exists = (client: Db) =>
+      nativeSourceQuery(client, releaseExists, { route: 0, digest }, { name: 'semantic_release_exists_v1' });
+    const found = await (db instanceof Pool ? withReadStatement(db, exists) : exists(db));
+    if (found) return baseLayer(digest, cached);
+    return options.composed === false ? null : readComposedLayer(db, digest);
   }
-  return definitionRead(pool, async (db) => {
-    const row = await nativeSourceQuery(db, releaseRead, { route: 0, digest });
-    if (!row) return options.composed === false ? null : readComposedRelease(db, digest);
+  return definitionRead(db, async (client) => {
+    const row = await nativeSourceQuery(client, releaseRead, { route: 0, digest });
+    if (!row) return options.composed === false ? null : readComposedLayer(client, digest);
     const release = validated(row.body);
     if (releaseDigest(release) !== digest) throw new Error('Stored definition release digest mismatch');
-    freeze(release);
+    verifyBody(release, digest);
     releases.set(digest, release);
-    return release;
+    return baseLayer(digest, release);
   });
 }
 
@@ -85,7 +135,7 @@ export async function readBaseReleases(
         try {
           const release = validated(body);
           if (releaseDigest(release) === digest) {
-            freeze(release);
+            verifyBody(release, digest);
             releases.set(digest, release);
             found = release;
           }
@@ -181,34 +231,19 @@ export async function boundedActiveRelease(pool: Pool, deadline: number, deadlin
   return withBoundedReadOnlyTransaction(pool, deadline, activeRelease, options);
 }
 
-type Layer = { digest: string; release: Release };
 type Db = Pool | CommandTransaction;
 /** Pool reads inherit one deadline and snapshot; caller-owned transactions and clients keep their custody. */
 function definitionRead<T>(db: Db, read: (client: Db) => Promise<T>, deadline?: number): Promise<T> {
   return db instanceof Pool ? withReadTransaction(db, read, deadline) : read(db);
 }
 
-/** Extension bodies by digest; a body embeds its Context and is immutable. */
-const extensions = new Map<string, Extension>();
-/** Composed releases by their own digest, and the digest each (parent, extension) pair composes to. */
-const composed = new Map<string, Release>();
 /** Reuse this validated immutable base body after observing its exact (route 0, digest) row. */
 export function verifiedBaseReleaseBody(digest: string): Release | undefined {
   return releases.get(digest);
 }
 /** Identify the immutable body already digest-checked by the Definitions owner. This grants no current read. */
 export function hasVerifiedReleaseDigest(release: Release, digest: string): boolean {
-  return releases.get(digest) === release || composed.get(digest) === release;
-}
-const pairs = new Map<string, string>();
-/** The published release each composed digest builds on. */
-const bases = new Map<string, string>();
-/** Composed digests this process has registered, so a stored digest resolves in any process. */
-const registered = new Set<string>();
-
-/** Compatibility cache probe. Current Context custody requires the asynchronous native read below. */
-export function composedRelease(_digest: string): Release | null {
-  return null;
+  return verifiedDigests.get(release) === digest;
 }
 
 export function contextRoute(context: string): number | null {
@@ -235,7 +270,7 @@ export async function readPublishedExtension(db: Db, context: string, digest: st
   });
 }
 
-/** Current availability and head are point probes; the immutable body is read once per digest per process. */
+/** Current availability and head are point probes; a cached body supplies immutable meaning. */
 export async function activeExtension(
   db: Db,
   context: string,
@@ -264,65 +299,97 @@ export async function storedActiveExtension(db: Db, route: number, context: stri
   });
 }
 
-async function compose(db: Db, parent: Layer, digest: string, extension: Extension, persist: boolean): Promise<Layer> {
-  const key = `${parent.digest}|${digest}`;
-  let result = pairs.get(key);
-  let release = result === undefined ? undefined : composed.get(result);
-  if (result === undefined || release === undefined) {
-    release = applyExtension(parent.release, extension);
-    result = releaseDigest(release);
-    freeze(release);
-    composed.set(result, release);
-    pairs.set(key, result);
-    if (result !== parent.digest) bases.set(result, bases.get(parent.digest) ?? parent.digest);
+function compositionKey(parent: string, extension: string): string {
+  return `${parent}|${extension}`;
+}
+
+function composeBody(parent: Release, extension: Extension, expectedDigest?: string): ReleaseBody {
+  const release = applyExtension(parent, extension);
+  const digest = releaseDigest(release);
+  if (expectedDigest !== undefined && digest !== expectedDigest)
+    throw new Error('Stored composed release digest mismatch');
+  verifyBody(release, digest);
+  return { digest, release };
+}
+
+async function compose(
+  db: Db,
+  parent: Layer,
+  digest: string,
+  extension: Extension,
+  persist: boolean,
+  deadline?: number,
+): Promise<Layer> {
+  const key = compositionKey(parent.digest, digest);
+  let body = composed.get(key);
+  if (!body) {
+    body = composeBody(parent.release, extension);
+    composed.set(key, body);
   }
-  // Only a digest that a write stores needs a row; reads may run in a read-only transaction.
-  if (persist && !registered.has(result)) {
+  // An ineffective extension has the parent's identity and needs no new registration.
+  if (body.digest === parent.digest) return parent;
+  if (persist) {
     const input = {
-      digest: result,
+      digest: body.digest,
       parent_digest: parent.digest,
       extension_route: contextRoute(extension.context)!,
       extension_context_id: extension.context,
       extension_digest: digest,
     };
     if (db instanceof Pool) {
-      // A persisted derived key belongs to the extension home, with its own committed source event.
-      await runCommand(db, { partition: partitionOf(input.extension_route) }, async (tx) => {
-        const owner = await activeExtension(tx, extension.context);
-        if (!owner || owner.digest !== digest) throw new DefinitionNotFoundError();
-        await registerComposite.run(tx, input);
-        return {
-          value: null,
-          events: [
-            {
-              type: 'com.rezics.semantic.composite.registered.v1',
-              data: { context: extension.context, digest: result },
-            },
-          ],
-        };
-      });
+      const exists = (client: Db) => readComposite(client, input.digest);
+      // Only a committed row in this store can let another command reuse the digest.
+      if (!(await withReadStatement(db, exists, deadline))) {
+        await runCommand(
+          db,
+          { partition: partitionOf(input.extension_route), ...(deadline === undefined ? {} : { deadline }) },
+          async (tx) => {
+            const owner = await activeExtension(tx, extension.context);
+            if (!owner || owner.digest !== digest) {
+              if (await exists(tx)) return noEffect(null);
+              throw new DefinitionNotFoundError();
+            }
+            if (!(await nativeSourceQuery(tx, registerComposite, input))) return noEffect(null);
+            return {
+              value: null,
+              events: [
+                {
+                  type: 'com.rezics.semantic.composite.registered.v1',
+                  data: { context: extension.context, digest: input.digest },
+                },
+              ],
+            };
+          },
+        );
+      }
     } else {
       if (currentCommand(db).partition !== partitionOf(input.extension_route))
         throw new TypeError('Composite registration requires its extension home');
-      await registerComposite.run(db, input);
+      await nativeSourceQuery(db, registerComposite, input);
     }
-    registered.add(result);
   }
-  return { digest: result, release };
+  return { ...body, baseDigest: parent.baseDigest };
 }
 
 /**
- * `base` as `context` sees it: Global's extension, then the Context's own. Without an extension the base comes back
- * unchanged, so a warm request pays each Context's current availability and extension head probes.
+ * Apply Global's extension and the Context's own to the selected published base. Each layer carries that base
+ * through to the caller even if its cached body is evicted.
  */
-export async function layeredRelease(db: Db, base: Layer, context: string, persist = false): Promise<Layer> {
-  if (db instanceof Pool && !persist) return definitionRead(db, (client) => layeredRelease(client, base, context));
-  let layer = base;
+export async function layeredRelease(
+  db: Db,
+  base: DefinitionReleaseSelection,
+  context: string,
+  persist = false,
+  deadline?: number,
+): Promise<Layer> {
+  if (db instanceof Pool && !persist)
+    return definitionRead(db, (client) => layeredRelease(client, base, context), deadline);
+  let layer: Layer = { digest: base.digest, release: base.release, baseDigest: base.baseDigest ?? base.digest };
   const global = await activeExtension(db, GLOBAL_CONTEXT);
-  if (global) layer = await compose(db, layer, global.digest, global.extension, persist);
+  if (global) layer = await compose(db, layer, global.digest, global.extension, persist, deadline);
   if (context !== GLOBAL_CONTEXT) {
     const own = await activeExtension(db, context);
-    if (own) layer = await compose(db, layer, own.digest, own.extension, persist);
+    if (own) layer = await compose(db, layer, own.digest, own.extension, persist, deadline);
   }
   return layer;
 }
@@ -356,9 +423,8 @@ export function readSubjectRevisionReleases(db: Db, digest: string, context: str
   return definitionRead(db, async (client) => {
     const global = includeActive && context === GLOBAL_CONTEXT ? await readGlobalParts(client, true) : null;
     const active = global?.active ?? (includeActive && context !== GLOBAL_CONTEXT ? await activeRelease(client) : null);
-    const release = active?.digest === digest ? active.release : await readRelease(client, digest);
-    if (!release) throw new Error('Subject revision release is missing');
-    const base = { digest, release };
+    const base = active?.digest === digest ? baseLayer(digest, active.release) : await readReleaseLayer(client, digest);
+    if (!base) throw new Error('Subject revision release is missing');
     if (!global) return { active, layer: await layeredRelease(client, base, context) };
     const { extension } = global;
     return { active, layer: extension ? await compose(client, base, extension.digest, extension.body, false) : base };
@@ -372,7 +438,8 @@ export async function activeGlobalRelease(db: Db, persist = false, deadline?: nu
   if (parts === undefined) parts = await definitionRead(db, (client) => readGlobalParts(client, true), deadline);
   if (!parts) return null;
   const { active, extension } = parts;
-  const global = extension ? await compose(db, active, extension.digest, extension.body, persist) : active;
+  const base = baseLayer(active.digest, active.release);
+  const global = extension ? await compose(db, base, extension.digest, extension.body, persist, deadline) : base;
   return { active, global };
 }
 
@@ -385,16 +452,16 @@ export async function effectiveRelease(
   context: string = GLOBAL_CONTEXT,
   persist = false,
   deadline?: number,
-): Promise<{ digest: string; head: number; release: Release } | null> {
+): Promise<(Layer & { head: number }) | null> {
   if (context === GLOBAL_CONTEXT) {
     const result = await activeGlobalRelease(pool, persist, deadline);
     return result && { head: result.active.head, ...result.global };
   }
   const resolve = async (db: Db) => {
-    const active = await activeRelease(db);
+    const active = await activeRelease(db, undefined, deadline);
     if (!active) return null;
-    const layer = await layeredRelease(db, active, context, persist);
-    return { ...active, digest: layer.digest, release: layer.release };
+    const layer = await layeredRelease(db, active, context, persist, deadline);
+    return { head: active.head, ...layer };
   };
   if (persist) return resolve(pool);
   return definitionRead(pool, resolve, deadline);
@@ -405,20 +472,16 @@ export function propertyContext(property: string): string | null {
   return termContext(property);
 }
 
-/**
- * The published release a digest builds on. A subject's own revisions record this one, so reading the subject in
- * another Context never picks up the relation types of the Context that last edited it.
- */
-export function baseOf(digest: string): string {
-  return bases.get(digest) ?? digest;
+function readComposite(db: Db, digest: string) {
+  return nativeSourceQuery(db, composite, { digest }, { name: 'semantic_release_composite_v1' });
 }
 
-/** Resolve a stored composed digest again, in a process that has not composed it yet. */
-export async function readComposedRelease(db: Db, digest: string): Promise<Release | null> {
+/** Resolve a native composed row and every parent under the same visibility and lineage observation. */
+async function readComposedLayer(db: Db, digest: string): Promise<Layer | null> {
   return definitionRead(db, async (client) => {
-    const row = await composite.run(client, { digest });
+    const row = await readComposite(client, digest);
     if (!row) return null;
-    const parent = await readRelease(client, row.parent_digest);
+    const parent = await readReleaseLayer(client, row.parent_digest);
     if (!parent) return null;
     const context = row.extension_context_id;
     if (context !== GLOBAL_CONTEXT) {
@@ -436,17 +499,18 @@ export async function readComposedRelease(db: Db, digest: string): Promise<Relea
       );
       if (!eligible.rowCount) return null;
     }
-    const cached = composed.get(digest);
-    if (cached) return cached;
-    const extension =
-      extensions.get(row.extension_digest) ??
-      (await loadExtension(client, row.extension_route, context, row.extension_digest));
-    if (!extension) return null;
-    const release = applyExtension(parent, extension);
-    if (releaseDigest(release) !== digest) throw new Error('Stored composed release digest mismatch');
-    freeze(release);
-    composed.set(digest, release);
-    bases.set(digest, bases.get(row.parent_digest) ?? row.parent_digest);
-    return release;
+    const key = compositionKey(row.parent_digest, row.extension_digest);
+    let body = composed.get(key);
+    if (!body) {
+      const extension =
+        extensions.get(row.extension_digest) ??
+        (await loadExtension(client, row.extension_route, context, row.extension_digest));
+      if (!extension) return null;
+      body = composeBody(parent.release, extension, digest);
+      composed.set(key, body);
+    } else if (body.digest !== digest) {
+      throw new Error('Stored composed release digest mismatch');
+    }
+    return { ...body, baseDigest: parent.baseDigest };
   });
 }

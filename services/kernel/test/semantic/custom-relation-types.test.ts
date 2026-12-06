@@ -9,11 +9,17 @@ import {
   type Extension,
   type TermDefinition,
 } from '@rezics/definitions/extension';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { effectiveRelease } from '../../src/semantic/definition-release-read.ts';
+import {
+  effectiveRelease,
+  hasVerifiedReleaseDigest,
+  readReleaseLayer,
+  readSubjectRevisionReleases,
+  verifiedBaseRelease,
+} from '../../src/semantic/definition-release-read.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { readSubject } from '../../src/semantic/subject.ts';
 import { createRealAccess } from './real-access.ts';
@@ -378,6 +384,89 @@ test("a community Context's custom relation type shows in Global only after Glob
   expect((await links(pupils[0]!, mentorOf, null)).body).not.toHaveProperty('count');
   // The Realm still shows its own third statement.
   expect((await relations(mentor, mentorOf, realm)).body).not.toHaveProperty('count');
+});
+
+test('a mounted write keeps fact meaning and the exact base across release eviction', async () => {
+  const held = (await effectiveRelease(pool, GLOBAL_CONTEXT, true))!;
+  const layered = (await effectiveRelease(pool, realm, true))!;
+  expect(layered.digest).not.toBe(held.digest);
+  expect(held.digest).not.toBe(baseDigest);
+  expect(held.baseDigest).toBe(baseDigest);
+  expect(layered.baseDigest).toBe(baseDigest);
+
+  const churn = Array.from({ length: 18 }, (_, index) => ({
+    ...base,
+    catalogue: { ...base.catalogue, version: `eviction-${index}` },
+  }));
+  const digests = churn.map(releaseDigest);
+  await admin.query(
+    `INSERT INTO semantic.definition_release(route,digest,body,recorded_transaction_id)
+     SELECT 0,publication.digest,publication.body,gen_random_uuid()
+     FROM unnest($1::text[],$2::jsonb[]) AS publication(digest,body)`,
+    [digests, churn.map((release) => JSON.stringify(release))],
+  );
+
+  let evicted = false;
+  const created = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      async query(sql, operands, dispatch) {
+        if (!evicted && sql.includes('FROM semantic.release_composite') && operands.includes(held.digest)) {
+          evicted = true;
+          await withoutQueryAccounting(async () => {
+            for (const digest of digests) await readSubjectRevisionReleases(admin, digest, realm, false);
+          });
+          expect(verifiedBaseRelease(baseDigest)).toBeUndefined();
+          expect(hasVerifiedReleaseDigest(held.release, held.digest)).toBeTrue();
+          expect(hasVerifiedReleaseDigest(layered.release, layered.digest)).toBeTrue();
+        }
+        return dispatch();
+      },
+    },
+    async () =>
+      call('POST', '/v1/subjects', {
+        type: 'ex:Character',
+        labels: { en: 'Held release author' },
+        statements: { [mentorOf]: [(await proposalBody(mentorOf, pupils[0]!, 1)).statement] },
+      }),
+  );
+  expect(evicted).toBeTrue();
+  const subject = created.subject.id as string;
+  const route = routeOf(subject)!;
+  const { rows } = await admin.query(
+    `SELECT s.current_release, r.release AS revision_release, f.release AS fact_release, f.statement_id
+     FROM semantic.subject s JOIN semantic.revision r USING(route,subject_id)
+     JOIN semantic.fact f USING(route,subject_id)
+     WHERE s.route=$1 AND s.subject_id=$2 AND r.revision=1 AND f.property=$3`,
+    [route, subject, mentorOf],
+  );
+  expect(rows).toEqual([
+    {
+      current_release: baseDigest,
+      revision_release: baseDigest,
+      fact_release: held.digest,
+      statement_id: expect.any(String),
+    },
+  ]);
+
+  const reloaded = await readReleaseLayer(pool, layered.digest);
+  expect(reloaded).toEqual({ digest: layered.digest, release: layered.release, baseDigest });
+  expect(reloaded!.release).not.toBe(layered.release);
+  expect(hasVerifiedReleaseDigest(reloaded!.release, layered.digest)).toBeTrue();
+  expect(hasVerifiedReleaseDigest(layered.release, layered.digest)).toBeTrue();
+
+  await call('POST', `/v1/subjects/${subject}/candidates/${rows[0].statement_id}:accept`, {
+    context: GLOBAL_CONTEXT,
+    expected_head: null,
+  });
+  const revisions = await admin.query(
+    'SELECT kind,release FROM semantic.revision WHERE route=$1 AND subject_id=$2 ORDER BY revision',
+    [route, subject],
+  );
+  expect(revisions.rows).toEqual([
+    { kind: 'create', release: baseDigest },
+    { kind: 'accept', release: baseDigest },
+  ]);
 });
 
 test('a custom relation type without a meaning, domain or range is refused', async () => {

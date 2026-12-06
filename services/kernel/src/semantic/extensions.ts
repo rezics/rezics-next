@@ -20,14 +20,11 @@ import publish from './extension-publish.sql';
 import read from './extension-read.sql';
 
 export {
-  composedRelease,
   readPublishedExtension,
   activeExtension,
   layeredRelease,
   effectiveRelease,
   propertyContext,
-  baseOf,
-  readComposedRelease,
 } from './definition-release-read.ts';
 
 type Db = Pool | CommandTransaction;

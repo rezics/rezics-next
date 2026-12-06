@@ -899,7 +899,7 @@ function subjectRoutes(
               idempotencyKey: key,
               digest: requestDigest('subject.create', account, body),
               item: body,
-              release: { digest: active.digest, release: active.release },
+              release: active,
               authorization,
               deadline: job.deadline,
               clock,

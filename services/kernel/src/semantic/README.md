@@ -1017,6 +1017,11 @@ A Context's custom relation types are one term extension: an immutable body addr
 - A later extension of the same Context may add terms, change labels and deprecate a term with `deprecated.replacedBy`. It may not drop a term or change a term's description, domain, targets, multiplicity, group, acyclicity or direction, nor lift a deprecation; activation refuses it with the field named. At most 64 terms, deprecated ones included.
 - Global's extension follows the same rules, and a term of another Context may appear in it only as a copy of that Context's active term (same CURIE and body). Until then Global does not know the property, and refuses to accept its candidates.
 - The release a Context sees is the Global release plus Global's extension plus the Context's own, composed into one release by `applyExtension` and addressed by its own digest (`semantic.release_composite` maps it back to its parent and extension). Candidates and the link relay keep the composed digest; a subject's own revisions keep the published release, so reading a subject in another Context never picks up this Context's terms. Proposals, acceptance, adoption, relation and link pages, previews and counts, and the subject read resolve through it. Bulk writes, merges, search source reads and summaries use the published release or resolve a stored digest.
+- The process caches at most 16 published release bodies, 64 extension bodies and 16 compositions. Eviction
+  removes cache ownership. Callers retain digest verification on the frozen body and the published base in the
+  selected layer. A stored composite read follows the native parent chain and current extension eligibility.
+  Writers reuse a committed composite row in their store or register it in the extension home before persisting
+  the digest elsewhere. Subject revisions, including creation, retain the base. Facts retain their selected release.
 - The graph read is the relation and link pages: there is no separate graph endpoint.
 
 ## Search

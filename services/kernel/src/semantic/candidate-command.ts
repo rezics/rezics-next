@@ -1,5 +1,4 @@
 import type { CommandTransaction } from '../command/command.ts';
-import { baseOf } from './definition-release-read.ts';
 import insertEditorialRevision from './candidates-insert-editorial-revision.sql';
 import updateSubjectRelease from './update-subject-release.sql';
 
@@ -28,7 +27,7 @@ export async function appendEditorialRevision(
     subject: string;
     route: number;
     revision: number;
-    release: string;
+    baseDigest: string;
     kind: 'accept' | 'reject' | 'adopt';
     transactionId: string;
   },
@@ -38,13 +37,13 @@ export async function appendEditorialRevision(
     subject_id: input.subject,
     revision: input.revision,
     kind: input.kind,
-    release: baseOf(input.release),
+    release: input.baseDigest,
     transaction_id: input.transactionId,
   });
   await updateSubjectRelease.run(tx, {
     route: input.route,
     subject_id: input.subject,
-    release: baseOf(input.release),
+    release: input.baseDigest,
   });
 }
 

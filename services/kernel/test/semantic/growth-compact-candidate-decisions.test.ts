@@ -137,7 +137,12 @@ for (const property of ['schema:inLanguage', 'schema:author'] as const) {
       };
       const operation = async (scale: number) => {
         const row = await readCompactCandidate.run(db.pool, params);
-        expect(row).toEqual({ ...metadata, revision: axis === 'history' ? scale : 2, release: bundledDigest });
+        expect(row).toEqual({
+          ...metadata,
+          revision: axis === 'history' ? scale : 2,
+          release: bundledDigest,
+          base_release: bundledDigest,
+        });
         return row;
       };
       const report = await checkGrowth(db, {
@@ -170,7 +175,7 @@ for (const property of ['schema:inLanguage', 'schema:author'] as const) {
             `COMPACT_DECISION_PLAN ${JSON.stringify({ property, axis, scale: sample.scale, repetition, occurrence })}`,
           );
           const label = `${property} compact statement at ${axis} scale ${sample.scale}, repetition ${repetition}: ${occurrence.statement}`;
-          expect(occurrence.statement, label).toContain('SELECT latest.revision, r.release');
+          expect(occurrence.statement, label).toContain('SELECT latest.revision, f.release, r.release AS base_release');
           expect(occurrence.planDocuments, `${label}: retained native occurrence plan`).toHaveLength(1);
           const document = occurrence.planDocuments[0] as { Plan: PlanNode };
           const planNodes = nodes(document.Plan);
@@ -235,6 +240,7 @@ for (const property of ['schema:inLanguage', 'schema:author'] as const) {
         ...metadata,
         revision: axis === 'history' ? scales.at(-1)! : 2,
         release: bundledDigest,
+        base_release: bundledDigest,
       });
     }, 180_000);
   }
