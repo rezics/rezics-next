@@ -1117,6 +1117,11 @@ function restoreDefinition(
   };
 }
 const handoffServingPit = readFileSync(new URL('./public-filter-source-handoff-pit.sql', import.meta.url), 'utf8');
+const mixedReconciliation = readFileSync(new URL('./public-filter-mixed-reconcile.sql', import.meta.url), 'utf8');
+const mixedPendingOriginal = readFileSync(
+  new URL('./public-filter-mixed-pending-original.sql', import.meta.url),
+  'utf8',
+);
 const retireSplitObservations = readFileSync(
   new URL('./public-filter-source-retire-split.sql', import.meta.url),
   'utf8',
@@ -3561,18 +3566,15 @@ export function createNativePublicFilterSourceBinding(
       if (usePublishedCoverage && !existing) {
         const mixed = 'representation' in capture;
         if (mixed && usePublishedCoverage === 'reconcile') {
-          // A background caller needs only the original population job. A
-          // settled baseline is enough; the request owns any new serving cut.
-          const covered = await db.query(
-            `/* semantic.native-keyed:1:4 */
-             SELECT 1 FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$4)`,
-            [
-              consumer.physicalTarget,
-              consumer.incarnation,
-              resolved.definition.readDefinition,
-              ports.search.encodeConsumer(consumer),
-            ],
-          );
+          // The exact-scope fallback can retain a settled original with newer
+          // native work. An unpublished Book view needs a fresh enrollment
+          // when that original can no longer pass the publication proof.
+          const covered = await db.query(mixedReconciliation, [
+            consumer.physicalTarget,
+            consumer.incarnation,
+            resolved.definition.readDefinition,
+            ports.search.encodeConsumer(consumer),
+          ]);
           if (covered.rowCount) throw new BindingError('owner_unavailable');
         }
         const bookList = !mixed && snapshot === 'pit' && 'bookTypeList' in capture && capture.bookTypeList === true;
@@ -3967,36 +3969,14 @@ export function createNativePublicFilterSourceBinding(
           // A second read must not replace the baseline while its original repair
           // is scanning, verifying writers or acknowledging the receiver homes. The
           // adopted job owns its evidence after the preparation PIT expires.
-          const pending = await db.query<{ bootstrap: string; complete: boolean }>(
-            `/* semantic.native-keyed:9:12 */
-             SELECT b.bootstrap::text,coalesce(seal.ready,false) AS complete FROM search.public_filter_coverage_home h
-             JOIN search.public_filter_coverage_preparation c ON
-               (c.partition_no,c.registration,c.bootstrap)=(h.partition_no,h.registration,h.baseline_bootstrap) AND c.ack_protocol=0
-             JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,h.baseline_bootstrap)
-             JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,b.queried)
-             LEFT JOIN LATERAL (
-               SELECT true AS ready FROM semantic.public_filter_repair_step s
-               WHERE (s.partition_no,s.bootstrap,s.execution)=(0,b.bootstrap,h.acknowledged_execution)
-                 AND s.verified_root IS NOT NULL AND s.verified_next IS NULL AND s.complete AND s.ack_after=4096
-             ) seal ON true
-             WHERE (h.partition_no,h.registration,h.source_home)=(0,$1,0)
-               AND b.state='adopted' AND b.consumer=$2 AND b.read_definition=$3 AND b.coverage_publication IS NULL
-               AND o.registration=h.registration AND o.consumer_bootstrap='0:'||b.bootstrap::text
-               AND o.state='open' AND o.consumer_work IS NOT NULL AND (seal.ready IS NULL
-                 OR (seal.ready AND EXISTS (
-                   SELECT 1 FROM search.discovery_generation g
-                   WHERE g.partition_no=0 AND g.prefix=regexp_replace($4,'discovery-g[1-9][0-9]*$','')
-                     AND g.prefix||'discovery-g'||g.generation::text=$4 AND g.index_uuid=$5
-                     AND g.state IN ('populating','replaying','reconciling','ready')
-                 )))`,
-            [
-              registration.registration.id,
-              encode(consumer),
-              resolved.definition.readDefinition,
-              consumer.physicalTarget,
-              consumer.incarnation,
-            ],
-          );
+          const pending = await db.query<{ bootstrap: string; complete: boolean }>(mixedPendingOriginal, [
+            registration.registration.id,
+            encode(consumer),
+            resolved.definition.readDefinition,
+            consumer.physicalTarget,
+            consumer.incarnation,
+            usePublishedCoverage === 'reconcile',
+          ]);
           // A completed preparation holds its original baseline through alias publication, even after its PIT expires.
           if (pending.rows[0]?.complete) throw new BindingError('owner_unavailable');
           if (pending.rows[0])
