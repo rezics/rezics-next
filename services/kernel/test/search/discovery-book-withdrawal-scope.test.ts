@@ -3,7 +3,7 @@ import pg from 'pg';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { newId } from '../../src/route/route.ts';
-import { decode, encode, encodeRetainedWindow } from '../../src/search/public-filter-codec.ts';
+import { decode, encode, encodeRetainedWindow, tree } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import {
   bookReservedWindowDispatch,
@@ -48,6 +48,77 @@ import {
   discoveryBookWithdrawalScope,
 } from '../../src/semantic/public-filter-discovery-book-withdrawals.ts';
 import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
+
+test('native Discovery shape preserves mixed page eligibility and capture refusals', async () => {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL must name the migrated test database');
+  const pool = new pg.Pool({ connectionString: url, max: 1 });
+  const tag = newId(16);
+  const makeCapture = (size: number | string, pageSize: number) => ({
+    representation: 'discovery-v1',
+    comparator: 'mixed-public-v1',
+    sort: 'relevance',
+    size,
+    pageSize,
+    text: { kind: 'term', value: 'night train' },
+    query: { match: { search_text: { _name: 't0', operator: 'and', query: 'night train' } } },
+    filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, { match_all: {} }] } },
+    filterDocument: {
+      and: [
+        { type: { in: ['schema:Book'] } },
+        { statement: { property: 'schema:keywords', in: [tag] } },
+        { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
+      ],
+    },
+    overflowProperties: ['schema:keywords', 'schema:wordCount'],
+  });
+  const encodeCapture = (size: number | string, pageSize: number) =>
+    JSON.stringify(tree(makeCapture(size, pageSize), 'value'));
+  const withLeadingSize = (size: number | string) => {
+    const [encoding, members] = tree(makeCapture(21, 10), 'value');
+    return JSON.stringify([encoding, [['size', ['value', size]], ...(members as unknown[])]]);
+  };
+  const withMalformedQuery = (size: number) => {
+    const [encoding, members] = tree(makeCapture(size, 10), 'value');
+    return JSON.stringify([
+      encoding,
+      (members as [string, unknown][]).map((member) => (member[0] === 'query' ? ['query', ['object', false]] : member)),
+    ]);
+  };
+  try {
+    const { rows } = await pool.query(
+      `SELECT shape.domain, shape.rank_predicate
+       FROM unnest($1::text[]) WITH ORDINALITY AS inputs(capture,ordinal)
+       LEFT JOIN LATERAL semantic.discovery_book_view_shape(inputs.capture,true) shape ON true
+       ORDER BY ordinal`,
+      [
+        [
+          encodeCapture(21, 10),
+          encodeCapture(200, 100),
+          encodeCapture(201, 100),
+          encodeCapture('21', 10),
+          encodeCapture(3, 0),
+          withLeadingSize(22),
+          withLeadingSize(20),
+          withLeadingSize('22'),
+          withMalformedQuery(22),
+        ],
+      ],
+    );
+    const admitted = {
+      domain: { kinds: ['schema:Book'], complete: true },
+      rank_predicate: { keywords: [tag], wordCount: { unit: '1', gte: 100 } },
+    };
+    const refused = { domain: null, rank_predicate: null };
+    assert.deepEqual(rows, [admitted, admitted, refused, refused, refused, refused, admitted, admitted, refused]);
+    await assert.rejects(
+      pool.query('SELECT * FROM semantic.discovery_book_view_shape($1,true)', [withMalformedQuery(21)]),
+      { code: '22023' },
+    );
+  } finally {
+    await pool.end();
+  }
+});
 
 async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ COMMITTED') {
   const url = process.env.DATABASE_URL;
