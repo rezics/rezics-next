@@ -80,6 +80,35 @@ wait slots. Split the ingress reservation budget while preserving the per-reques
 durability enabled. Stop the comparison on a fixture mismatch or failed durable replay audit. Credit a topology
 gain only when correct completions improve and neither publication lane loses its freshness bound.
 
+### Matched listener topology diagnostic
+
+Managed A run `mxbyi0a2-fb6d95fe` compared one and two instrumented HTTP listeners on application revision
+`e8d23b5260182` with the same diagnostic overlay. Each arm restored the same six Book and 100 actor seed,
+rebuilt both ordinary publication lanes with one publisher and verified zero opening backlog and identical
+ordered Search and Detail reference bytes. Both arms held the caps above. The 42 tested HTTP database
+sessions were assigned as 42 (one listener) or 21 + 21 (two listeners). Each listener received Detail,
+Search and Create traffic in the two-listener arm. Neither arm refused a body reservation.
+
+| Correct in the 20-second window at 250 offered originals/s | One listener | Two listeners |
+| --- | ---: | ---: |
+| Standalone Detail | 1,660 | 1,487 |
+| Ordered Search with continuation and Detail | 5 | 53 |
+| Native-audited durable Create | 22 | 31 |
+| Total | **1,687 (84.35/s)** | **1,571 (78.55/s)** |
+| First Search page within 200 ms | 0 | 0 |
+
+There were 3,245 and 3,380 HTTP 503 failures, respectively, and zero wrong results reported by the issuer.
+The first arm refused both replay probes, and the second refused its one replay probe. Both publication
+lanes observed each acknowledged probe. The first arm had two observations and the second had one.
+This pair establishes a useful route-level tradeoff: two listeners completed more Search journeys and
+durable Creates, with fewer Details and 6.9% fewer completed originals in aggregate. A two-listener
+default and a capacity increase remain unqualified. This is one controlled comparison, with reverse-order
+and sustained acceptance still open.
+[Managed run](../../../.temp/neon-performance-audit/book-topology-matched.log#L137) ·
+[One-listener issuer](../../../.temp/neon-performance-audit/book-topology-matched-result/1-http/mixed.json) ·
+[Two-listener issuer](../../../.temp/neon-performance-audit/book-topology-matched-result/2-http/mixed.json) ·
+[Diagnostic overlay](../../../.temp/neon-performance-audit/book-topology-harness/source-overlay.patch)
+
 ### Admission queue work
 
 Native, reserved and bearer waiters each use a FIFO, with one shared waiting budget. Removing a
