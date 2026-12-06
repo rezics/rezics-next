@@ -1792,6 +1792,8 @@ async function readSubjectNative(
               if (view.resolution) resolution[property] = view.resolution;
               continue;
             }
+            // The bulk preview covers all Global relation properties, and this reader has no private links.
+            if (publicGlobal && !globalPages.has(property)) continue;
             const groupedSelection = group?.selected.get(property);
             const { selected, facts: current } =
               groupedSelection && groupedFacts
