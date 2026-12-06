@@ -354,6 +354,8 @@ Seven alternating Bun pairs used an immediate database delegate to isolate appli
 BEGIN and COMMIT, alarm creation fell from 100 to one and median wrapper CPU fell from 133.42 to 108.36 μs
 per transaction. With an equal-deadline Access delegate, the same counts fell from 196 to one and CPU from
 234.59 to 170.24 μs. These prices exclude PostgreSQL execution and the network.
+Approved run `mxc86n3s-94cc647c` passed all five focused files, including native statement cancellation,
+transaction cleanup, the List reader, and the mounted Detail Source withdrawal race.
 [Application alarm probes](../../../.temp/neon-performance-audit/side-effects-wave-2/read-lease-alarm) ·
 [Database lifetime](../../../services/kernel/src/database/bounded-read-lifetime.ts) ·
 [Access deadline](../../../services/kernel/src/access/deadline.ts)
@@ -366,6 +368,25 @@ against two separate exchanges. Before adopting this exchange on the mounted Sea
 timeouts, both statements' work admission, snapshot semantics, restored session settings, and safe handoff or
 discard on each error. The extended-protocol prototype corrupted prepared-statement name reuse after an error.
 [Native cancellation and exchange probe](../../../.temp/neon-performance-audit/side-effects-wave-1/single-statement-deadline-probe.log)
+
+## Derive Context relation overlays from current Global changes
+
+Global adoption currently reads the before and after view of every registered Context in the command.
+Each stored layer is a difference from Global. If Global adds a target while a Context continues to suppress
+the slot, the Context still owes a new suppression for that target. Skipping Contexts with the same local
+selection would leak Global links into their inverse views. The command also collects record-source meaning
+from visible facts during these reads.
+
+Batch the exact Context facts, defaults, and acceptances as a control for the current event protocol. To remove
+the foreground fanout, give the relation index a Global slot delta and independently stored per-Context
+override intent. Apply explicit replace, suppress, and per-candidate rejection against the exact Global head at
+read time. A worker may materialize affected layers in bounded pages behind a cursor, with a live head
+comparison or a restart when a selected index is behind the changed slot. Keep record-source custody for facts
+that actually contributed to a command artifact. Prove sparse layers and exact holder and target paging against
+suppress, replace, inherit, newer local edits, deleted Context creators, replay, and withdrawal before switching.
+[Global adoption](../../../services/kernel/src/semantic/candidate-adoption.ts) ·
+[Slot disclosure](../../../services/kernel/src/semantic/slots.ts) ·
+[Sparse relation deltas](../../../services/kernel/src/semantic/link-changes.ts)
 
 ## Smaller shortcuts and execution order
 
