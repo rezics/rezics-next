@@ -52,7 +52,8 @@ test('collection editing stays within its bound as the collection grows', async 
           expect(request.headers.get('authorization')).toBe('Bearer access-token');
           if (unrelated.some((id) => url.pathname.includes(id)))
             throw new Error(`unrelated id was read at scale ${size}`);
-          if (request.method !== 'GET') expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+          if (request.method !== 'GET')
+            expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
           if (request.method === 'POST' && url.pathname === '/v1/collections') {
             return Response.json({ collection: { id: collectionId } }, { status: 201 });
           }

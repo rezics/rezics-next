@@ -4,6 +4,7 @@ import { cleanupAll, withCleanup } from './support/server-custody.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { idempotencyKeyOf } from '../../../services/kernel/src/http/idempotency-key.ts';
 
 import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
 
@@ -526,7 +527,15 @@ const fake = Bun.serve({
         body = raw;
       }
     }
-    const key = request.headers.get('idempotency-key');
+    const header = request.headers.get('idempotency-key');
+    let key: string | null = null;
+    if (header !== null) {
+      try {
+        key = idempotencyKeyOf(header);
+      } catch {
+        return json(problem(400, 'invalid_request'), 400, true);
+      }
+    }
     calls.push({
       method: request.method,
       path: url.pathname,

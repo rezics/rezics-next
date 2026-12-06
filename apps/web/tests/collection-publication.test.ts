@@ -174,7 +174,7 @@ test('the installed generated operation sends the exact selected request; unknow
     expect(new URL(call.url).pathname).toBe('/v1/collections/saved-dynamic:publishSelected');
     expect(new URL(call.url).search).toBe('');
     expect(call.headers.get('authorization')).toBe('Bearer owner-token');
-    expect(call.headers.get('idempotency-key')).toBe(key);
+    expect(call.headers.get('idempotency-key')).toBe(JSON.stringify(key));
     expect(await call.json()).toEqual({ revision: 7, subjectIds: ['canonical-a'] });
   }
   const refusedClient = createKernelClient('https://kernel.test', {

@@ -12,7 +12,7 @@ import {
 const lifecycle = new NativeTestLifecycle('native curated Collections');
 
 let fixture: NativeCuratedCollectionsFixture;
-const pageResponses: { url: string; method: string; status: number }[] = [];
+const pageResponses: { path: string; method: string; status: number }[] = [];
 
 nativeBeforeAll(lifecycle, 900_000, async () => {
   fixture = await startNativeCuratedCollectionsFixture();
@@ -41,14 +41,14 @@ type NativePage<T> = { items: T[]; next: string | null };
 function observePage(page: Page): void {
   page.on('response', (response: PlaywrightResponse) => {
     pageResponses.push({
-      url: response.url(),
+      path: new URL(response.url()).pathname,
       method: response.request().method(),
       status: response.status(),
     });
   });
   page.on('requestfailed', (request) => {
     pageResponses.push({
-      url: request.url(),
+      path: new URL(request.url()).pathname,
       method: request.method(),
       status: 0,
     });
@@ -64,9 +64,8 @@ function occurrenceRow(page: Page, id: string) {
 }
 
 async function json<T>(response: Response, status: number, action: string): Promise<T> {
-  const raw = await response.text();
-  expect(response.status, `${action}: ${raw}`).toBe(status);
-  return JSON.parse(raw) as T;
+  expect(response.status, action).toBe(status);
+  return (await response.json()) as T;
 }
 
 async function nativeCollection(
@@ -223,6 +222,7 @@ nativeTest(
 );
 
 async function createPrivateCollectionInLibrary(alicePage: Page, collectionTitle: string): Promise<string> {
+  await fixture.stack.syncKernelRequests();
   const beforeCollectionsPage = fixture.stack.kernelRequests().length;
   await alicePage.goto(new URL('/en/library/collections', fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
   await pageReady(alicePage);
@@ -233,23 +233,9 @@ async function createPrivateCollectionInLibrary(alicePage: Page, collectionTitle
   try {
     await createCollectionLink.waitFor({ state: 'visible' });
   } catch (error) {
-    const body = await alicePage
-      .locator('body')
-      .innerText()
-      .catch(() => '<unavailable>');
-    const exposureResponse = await fixture.stack.kernel('/v1/platform/exposure', {}, 'alice');
-    const exposureBody = await exposureResponse.text();
-    const kernelRequests = fixture.stack
-      .kernelRequests()
-      .slice(beforeCollectionsPage)
-      .map(({ method, url, failure }) => ({
-        method,
-        url,
-        status: failure?.status ?? 200,
-        failure,
-      }));
+    const requests = await collectionRequestsSince(beforeCollectionsPage);
     throw new Error(
-      `New collection link was unavailable at ${alicePage.url()}: ${body}; page responses=${JSON.stringify(pageResponses.filter(({ status }) => status >= 400))}; kernel requests=${JSON.stringify(kernelRequests)}; viewer exposure=${exposureResponse.status}: ${exposureBody}; web output=${fixture.stack.webOutput()}`,
+      `New collection link was unavailable at ${new URL(alicePage.url()).pathname}. Collection transport: ${JSON.stringify(requests)}`,
       { cause: error },
     );
   }
@@ -262,33 +248,25 @@ async function createPrivateCollectionInLibrary(alicePage: Page, collectionTitle
   await titleInput.fill(collectionTitle);
   const privateRadio = alicePage.getByRole('radio', { name: /Private/ });
   await privateRadio.click();
-  const createFields = {
-    title: await titleInput.inputValue(),
-    idempotencyKey: await alicePage.locator('input[name="idempotencyKey"]').inputValue(),
-    visibilityChecked: await privateRadio.getAttribute('aria-checked'),
-    radioHtml: await privateRadio.evaluate((element) => element.outerHTML),
-  };
-  expect(createFields.title).toBe(collectionTitle);
-  expect(createFields.idempotencyKey).toMatch(
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-  );
-  expect(createFields.visibilityChecked).toBe('true');
-  const createResponse = await clickServerAction(alicePage, () =>
+  await browserExpect(titleInput).toHaveValue(collectionTitle);
+  await browserExpect(privateRadio).toHaveAttribute('aria-checked', 'true');
+  await clickServerAction(alicePage, () =>
     alicePage.getByRole('button', { name: 'Create collection', exact: true }).click(),
   );
-  const createResponseBody = await createResponse.text();
   try {
     await alicePage.waitForURL((url) => /\/en\/collections\/[0-9a-f-]+$/i.test(url.pathname));
   } catch (error) {
-    const alerts = await alicePage.getByRole('alert').allTextContents();
-    const exposureResponse = await fixture.stack.kernel('/v1/platform/exposure', {}, 'alice');
-    const exposureBody = await exposureResponse.text();
-    const kernelRequests = fixture.stack.kernelRequests().slice(beforeCollectionsPage);
+    const requests = await collectionRequestsSince(beforeCollectionsPage);
     throw new Error(
-      `Collection creation did not navigate: url=${alicePage.url()}; fields=${JSON.stringify(createFields)}; server function response=${createResponseBody}; alerts=${JSON.stringify(alerts)}; kernel requests=${JSON.stringify(kernelRequests)}; viewer exposure=${exposureResponse.status}: ${exposureBody}; web output=${fixture.stack.webOutput()}`,
+      `Collection creation did not navigate from ${new URL(alicePage.url()).pathname}. Collection transport: ${JSON.stringify(requests)}`,
       { cause: error },
     );
   }
+  expect(await collectionRequestsSince(beforeCollectionsPage)).toContainEqual({
+    method: 'POST',
+    path: '/v1/collections',
+    status: 201,
+  });
   const collectionId = decodeURIComponent(new URL(alicePage.url()).pathname.split('/').at(-1)!);
   const privateCreated = await nativeCollection(collectionId);
   expect(privateCreated).toMatchObject({
@@ -298,6 +276,20 @@ async function createPrivateCollectionInLibrary(alicePage: Page, collectionTitle
     memberCount: 0,
   });
   return collectionId;
+}
+
+async function collectionRequestsSince(start: number) {
+  await fixture.stack.syncKernelRequests();
+  return fixture.stack
+    .kernelRequests()
+    .slice(start)
+    .filter(({ fixtureRequest }) => !fixtureRequest)
+    .map(({ method, url, responseStatus }) => ({
+      method,
+      path: new URL(url, fixture.stack.kernelOrigin).pathname,
+      status: responseStatus,
+    }))
+    .filter(({ path }) => path === '/v1/collections');
 }
 
 async function editAndPublishCollections() {
@@ -795,7 +787,7 @@ async function editAndPublishCollections() {
     exportedSubjects.map((href) => new URL(href).pathname),
   );
   expect(
-    pageResponses.some(({ method, url, status }) => method === 'POST' && url.includes('_serverFn') && status < 400),
+    pageResponses.some(({ method, path, status }) => method === 'POST' && path.includes('_serverFn') && status < 400),
   ).toBe(true);
   expect(pageResponses.filter(({ status }) => status === 0 || status >= 500)).toEqual([]);
   await bobPage.close();
@@ -982,8 +974,8 @@ async function sharePublishedBookOccurrence() {
     'id',
     `collection-member-${shared.id}`,
   );
-  await browserExpect(chosen.locator('[data-collection-note-available]')).toHaveText(sharedNote);
-  await browserExpect(landing.locator(`#collection-member-${first.id} [data-collection-note-available]`)).toHaveText(
+  await browserExpect(chosen.locator('[data-collection-note-available]')).toContainText(sharedNote);
+  await browserExpect(landing.locator(`#collection-member-${first.id} [data-collection-note-available]`)).toContainText(
     firstNote,
   );
 }

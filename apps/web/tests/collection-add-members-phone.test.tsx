@@ -369,7 +369,7 @@ test('actual selected subject, note, error and footer preserve full text and cor
     expect(new URL(native.url).pathname).toBe('/v1/collections/alpha/members');
     expect(native.method).toBe('POST');
     expect(native.headers.get('authorization')).toBe('Bearer native-test');
-    expect(native.headers.get('idempotency-key')).toBe(ui.calls[0]!.data.idempotencyKey);
+    expect(native.headers.get('idempotency-key')).toBe(JSON.stringify(ui.calls[0]!.data.idempotencyKey));
     expect(native.headers.get('X-CSRF-Token')).toBe(csrfOne);
     expect(await native.json()).toEqual({ subjectId: subject.id, note: exactNote });
     expect(ui.submit().getAttribute('aria-busy')).toBe('true');
@@ -434,7 +434,7 @@ test('unavailable or thrown uncertainty retains exact input/key; accepted recove
       expect(ui.calls[1]!.csrf).toBe(csrfOne);
       expect(ui.calls[1]!.sender).toBe('original');
       expect(ui.calls[1]!.request!.headers.get('X-CSRF-Token')).toBe(csrfOne);
-      expect(ui.calls[1]!.request!.headers.get('idempotency-key')).toBe(exact.idempotencyKey);
+      expect(ui.calls[1]!.request!.headers.get('idempotency-key')).toBe(JSON.stringify(exact.idempotencyKey));
       await ui.outcome(1, success);
       expect(ui.reloads).toHaveLength(1);
       await ui.withdraw();

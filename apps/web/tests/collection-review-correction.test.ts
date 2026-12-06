@@ -380,7 +380,7 @@ test('selected removal and transfer each send one native request with exact IDs,
   for (const request of requests) {
     expect(request.method).toBe('POST');
     expect(request.headers.get('authorization')).toBe('Bearer owner');
-    expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
   }
   for (const memberIds of [[], ['one', 'one'], Array.from({ length: 101 }, (_, index) => String(index))])
     expect(() => collectionSelection({ ...selection, memberIds })).toThrow();
