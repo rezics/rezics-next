@@ -547,6 +547,21 @@ The inline suffix reader keeps its payload budget. An exact projector retry can 
 origin envelope by active home, epoch and position under the event-count cap. A complete validated
 envelope is required in both cases.
 
+The deferred relay applies the ordinary prefix, then resumes one native publication stage at the
+first dependent origin. It sends the origin's marked Global changes on their own, since a later
+reversal in the same batch would otherwise replace those changes during link coalescing. The
+same ownership check gates each receiving write. The outward check addresses the original target
+and the inward check addresses the terminal reached by receiving redirects. It requires the live
+rows for additions to match the originating membership version. Removals require observed absence.
+A restarted relay resumes the recorded stage before it advances the projection checkpoint. A
+minimized envelope forces a durable pending-origin check, including when it would otherwise
+qualify for a fast checkpoint.
+Mounted run `mxcgth8y-0ba4f840` passed the relay, receiver and Context adoption controls. The
+adoption case paused between receiving deliveries, reopened the first Global origin after the
+second native edit had committed, and kept the relay before that origin until its repair settled.
+It also verified that a direct identity redirect could not change an armed receiving terminal.
+[Mounted relay and receiver evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-relay/native-relay-exact.log)
+
 The command's delta reducer uses one unchanged Context intent for both Global inputs. Ordered
 historical replay would have to preserve the triggering editorial and security revisions and seek the
 local heads at that revision. A newer key refresh or a security-only edit can otherwise outrank an
@@ -558,6 +573,19 @@ published, with a current authorized Context observation. A later editorial Glob
 exist while its own mirrors remain uncommitted. Using that later selection as the earlier overlay's
 base would drop a still-selected Context edge. Keep the earlier hold until its cut is proved, or
 transfer every obligation to a later armed cut that covers the same keys.
+
+Use the triggering Global revision and security revision for its deferred membership writes while
+the source relay remains behind the origin. A newer native Context observation can determine the
+desired membership without assigning its later editorial revision to the write. The PostgreSQL
+control assigned revision 22 to the repair of cut 21, then applied the cut 22 removal. The inverse
+retained the earlier row because both writes had the same membership version. Writing the first
+repair at revision 21 let the cut 22 removal clear both mirrors.
+Capture each page's normalized membership choices and their Source observation before sending
+either page. Retain those choices through retries of the same version. In the same PostgreSQL
+control, changing the suppression at an equal version split the mirrors. Repeating one fixed
+choice preserved suppression on both. If Source is withdrawn after planning, retire the
+outstanding delivery with the withdrawal receipts while the receivers remain held.
+[Overlapping membership version probe](../../../.temp/neon-performance-audit/side-effects-wave-3/context-relay/cut-versions.log)
 
 The receiving read observes both homes in one native snapshot. It addresses the full mirror
 key, including the Context, statement and qualifier filter, and returns the live membership's

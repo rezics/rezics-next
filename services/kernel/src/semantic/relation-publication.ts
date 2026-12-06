@@ -8,7 +8,12 @@ import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS, SEMANTIC_EVENTS } from '.
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { withReadTransaction } from './read.ts';
 import { redirectOf } from './subject-redirect.ts';
-import { armRelationReceiver, settleRelationReceiver, type ReceiverRange } from './relation-receiver-coverage.ts';
+import {
+  armRelationReceiver,
+  RelationReceiverStaleError,
+  settleRelationReceiver,
+  type ReceiverRange,
+} from './relation-receiver-coverage.ts';
 import ackDelivery from './ack-relation-publication-delivery.sql';
 import advancePublication from './advance-relation-publication.sql';
 import checkpointPublication from './checkpoint-relation-publication.sql';
@@ -23,6 +28,21 @@ type PublicationOrigin = Pick<Envelope, 'partition' | 'epoch' | 'position'>;
 export type RelationPublicationAttempt = Readonly<PublicationOrigin & { id: string; generation: number }>;
 type PublicationTransition = 'armed' | 'projected' | 'settling' | 'retiring' | 'abandoned' | 'complete';
 type RelationSourceEvent = Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
+export type RelationPublicationSource = NonNullable<ReturnType<typeof relationPublicationSource>>;
+export type RepairProjectedRelation = (
+  envelope: Envelope,
+  source: RelationPublicationSource,
+  attempt: RelationPublicationAttempt,
+  afterContext: string | null,
+) => Promise<boolean>;
+
+export function isRelationPublicationEvent(event: Envelope['events'][number]): boolean {
+  return event.type === LINKS_CHANGED && (event.data as RelationSourceEvent).context_repair !== undefined;
+}
+
+export function mayHaveMinimizedRelationPublication(envelope: Envelope): boolean {
+  return envelope.events.some(({ type }) => type === 'com.rezics.history.minimized.v1');
+}
 
 function originInput(origin: PublicationOrigin) {
   return { partition: origin.partition, epoch: origin.epoch, position: origin.position.toString() };
@@ -61,6 +81,18 @@ export function readRelationPublication(client: Pick<PoolClient, 'query'>, origi
 /** Keep the earliest unfinished origin visible even when its outbox payload has been minimized. */
 export function readNextRelationPublication(client: Pick<PoolClient, 'query'>, partition: number) {
   return readNextPublication.run(client, { partition });
+}
+
+/** A minimized event can hide the marker. Locate pending work before accepting that prefix. */
+export async function relationPublicationIndex(pool: Pool, envelopes: readonly Envelope[]): Promise<number> {
+  const marker = envelopes.findIndex((envelope) => envelope.events.some(isRelationPublicationEvent));
+  const through = marker === -1 ? envelopes.length : marker;
+  if (!envelopes.slice(0, through).some(mayHaveMinimizedRelationPublication)) return marker;
+  const pending = await readNextRelationPublication(pool, envelopes[0]!.partition);
+  if (!pending) return marker;
+  const position = BigInt(pending.origin_position);
+  const hidden = envelopes.findIndex((envelope) => envelope.position >= position);
+  return hidden !== -1 && hidden < through ? hidden : marker;
 }
 
 /** The retained envelope owns the dirty keys. A partly minimized envelope cannot prove coverage. */
@@ -117,6 +149,32 @@ export function relationPublicationSource(
   };
 }
 
+/** Resolve each receiving target on the same logical-home snapshot as its caller. */
+export async function relationPublicationTargets(client: PoolClient, source: RelationPublicationSource) {
+  const terminals = new Map<string, string>();
+  for (const { target } of source.changes) {
+    if (!target || terminals.has(target)) continue;
+    let terminal = target;
+    const visited = new Set<string>();
+    for (;;) {
+      const known = terminals.get(terminal);
+      if (known) {
+        terminal = known;
+        break;
+      }
+      const route = routeOf(terminal);
+      if (route === null || visited.has(terminal)) throw new Error('Invalid relation publication target');
+      visited.add(terminal);
+      const home = await partitionReadClient(client, partitionOf(route));
+      const redirect = await redirectOf(home, terminal);
+      if (!redirect) break;
+      terminal = redirect;
+    }
+    for (const member of visited) terminals.set(member, terminal);
+  }
+  return terminals;
+}
+
 /** Resolve origin ranges on a read snapshot, then reserve them before any receiving command. */
 export async function prepareRelationPublication(pool: Pool, envelope: Envelope) {
   const prepared = await withReadTransaction(pool, async (client) => {
@@ -133,7 +191,7 @@ export async function prepareRelationPublication(pool: Pool, envelope: Envelope)
     if (work.phase !== 'queued') return { attempt, ranges: [] };
     const source = relationPublicationSource(envelope, work);
     if (!source) throw new Error('The retained relation publication input is unavailable');
-    const terminals = new Map<string, string>();
+    const terminals = await relationPublicationTargets(client, source);
     const ranges: ReceiverRange[] = [];
     for (const edge of source.changes) {
       if (edge.project_outbound)
@@ -144,21 +202,7 @@ export async function prepareRelationPublication(pool: Pool, envelope: Envelope)
           property: edge.property,
         });
       if (!edge.target) continue;
-      let terminal = terminals.get(edge.target);
-      if (!terminal) {
-        terminal = edge.target;
-        const visited = new Set<string>();
-        for (;;) {
-          const route = routeOf(terminal);
-          if (route === null || visited.has(terminal)) throw new Error('Invalid relation publication target');
-          visited.add(terminal);
-          const home = await partitionReadClient(client, partitionOf(route));
-          const redirect = await redirectOf(home, terminal);
-          if (!redirect) break;
-          terminal = redirect;
-        }
-        for (const member of visited) terminals.set(member, terminal);
-      }
+      const terminal = terminals.get(edge.target)!;
       ranges.push({ route: routeOf(terminal)!, subject: terminal, inbound: true, property: edge.property });
     }
     return { attempt, ranges };
@@ -172,6 +216,64 @@ export async function prepareRelationPublication(pool: Pool, envelope: Envelope)
     });
   }
   return attempt;
+}
+
+/** Resume one durable stage while the link checkpoint remains before this origin. */
+export async function stepRelationPublication(
+  pool: Pool,
+  envelope: Envelope,
+  project: (source: RelationPublicationSource, attempt: RelationPublicationAttempt) => Promise<boolean>,
+  repair: RepairProjectedRelation,
+): Promise<boolean> {
+  const work = await readRelationPublication(pool, envelope);
+  if (!work) return false;
+  if (work.phase === 'complete') return true;
+  const attempt = {
+    partition: envelope.partition,
+    epoch: envelope.epoch,
+    position: envelope.position,
+    id: work.publication_id,
+    generation: work.generation,
+  };
+  const transition = async (action: PublicationTransition) =>
+    (
+      await runCommand(pool, { partition: attempt.partition }, async (tx) => {
+        if (!(await advanceRelationPublication(tx, attempt, action))) return noEffect(false);
+        return { value: true, events: [publicationProgress(attempt)] };
+      })
+    ).value;
+  // Finishing native deliveries only needs the exact receiving plan, even if History removed the original payload.
+  if (work.phase === 'retiring' || work.phase === 'settling') {
+    if ((await deliverRelationPublicationPage(pool, attempt, 'settle')) !== 'idle') return false;
+    if (work.phase === 'settling') return transition('complete');
+    await transition('abandoned');
+    return false;
+  }
+  const source = relationPublicationSource(envelope, work);
+  if (!source) return false;
+  try {
+    switch (work.phase) {
+      case 'queued':
+        await prepareRelationPublication(pool, envelope);
+        break;
+      case 'arming':
+        if ((await deliverRelationPublicationPage(pool, attempt, 'arm')) === 'idle') await transition('armed');
+        break;
+      case 'armed':
+        if (await project(source, attempt)) await transition('projected');
+        break;
+      case 'projected':
+        if (await repair(envelope, source, attempt, work.after_context)) await transition('settling');
+        break;
+    }
+  } catch (error) {
+    if (!(error instanceof RelationReceiverStaleError)) throw error;
+    const latest = await readRelationPublication(pool, envelope);
+    // A concurrent projector may already have moved the source. A lost hold on
+    // the same attempt needs recovery before this origin can advance.
+    if (latest?.generation === work.generation && latest.phase === work.phase) throw error;
+  }
+  return false;
 }
 
 async function planRelationPublication(

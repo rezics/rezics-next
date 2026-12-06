@@ -61,11 +61,22 @@ import listInboundLinksByProperty from './list-inbound-links-by-property.sql';
 import listInboundLinks from './list-inbound-links.sql';
 import { PageCursorError } from './page.ts';
 import {
+  relationReceiverMemberships,
   requireCurrentRelationReceiver,
   requireRelationRanges,
+  type ReceiverMemberKey,
   type RelationPublication,
   type RelationRange,
 } from './relation-receiver-coverage.ts';
+import {
+  isRelationPublicationEvent,
+  mayHaveMinimizedRelationPublication,
+  relationPublicationIndex,
+  relationPublicationTargets,
+  stepRelationPublication,
+  type RelationPublicationSource,
+  type RepairProjectedRelation,
+} from './relation-publication.ts';
 import { pendingMergeSources, waitForSubjectLinks } from './link-freshness.ts';
 export { waitForSubjectLinks } from './link-freshness.ts';
 import readVisibility from './read-visibility.sql';
@@ -866,6 +877,74 @@ export async function applyRelationProjection(
   await applyChanges(pool, newestChanges(envelopes), publication);
 }
 
+/** Apply one isolated Global cut and observe its actual membership on both receiving homes. */
+async function applyGlobalRelationCut(
+  pool: Pool,
+  envelope: Envelope,
+  source: RelationPublicationSource,
+  attempt: RelationPublication,
+): Promise<boolean> {
+  const event = envelope.events.find(isRelationPublicationEvent)!;
+  await applyRelationProjection(
+    pool,
+    [{ ...envelope, events: [{ ...event, data: { ...(event.data as LinksChanged), changes: source.changes } }] }],
+    attempt,
+  );
+  return withReadTransaction(pool, async (client) => {
+    const terminals = await relationPublicationTargets(client, source);
+    const probes: { key: ReceiverMemberKey; present: boolean }[] = [];
+    for (const edge of source.changes) {
+      const common = { property: edge.property, statement: edge.statement, filter: edge.filter_value ?? NIL_UUID };
+      if (edge.project_outbound)
+        probes.push({
+          key: {
+            ...common,
+            route: routeOf(source.subject)!,
+            subject: source.subject,
+            inbound: false,
+            slot: source.slot,
+            opposite: edge.target ?? NIL_UUID,
+          },
+          present: edge.present,
+        });
+      if (edge.target) {
+        const terminal = terminals.get(edge.target)!;
+        probes.push({
+          key: {
+            ...common,
+            route: routeOf(terminal)!,
+            subject: terminal,
+            inbound: true,
+            opposite: source.subject,
+          },
+          present: edge.present,
+        });
+      }
+    }
+    for (let offset = 0; offset < probes.length; offset += 100) {
+      const page = probes.slice(offset, offset + 100);
+      const received = await relationReceiverMemberships(
+        client,
+        GLOBAL_CONTEXT,
+        page.map(({ key }) => key),
+      );
+      for (const [index, { present }] of page.entries()) {
+        const member = received[index];
+        if (
+          present
+            ? !member ||
+              member.suppressed ||
+              member.revision !== source.revision ||
+              member.securityRevision !== BigInt(source.securityRevision)
+            : member !== undefined
+        )
+          return false;
+      }
+    }
+    return true;
+  });
+}
+
 async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promise<void> {
   await applyRelationProjection(pool, envelopes);
   const merges = envelopes.flatMap((envelope) =>
@@ -918,7 +997,8 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
   }
 }
 
-export function linkProjection(pool: Pool): Relay {
+/** The sparse repair owns completion once a deferred projection has applied the Global cut. */
+export function linkProjection(pool: Pool, repair?: RepairProjectedRelation): Relay {
   return {
     consumer: LINKS_CONSUMER,
     scanPriority: (client) => scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER }),
@@ -926,8 +1006,31 @@ export function linkProjection(pool: Pool): Relay {
       projectBatch(pool, {
         consumer: LINKS_CONSUMER,
         partition,
-        noEffects: linksUnaffected,
-        apply: (envelopes) => applyLinkBatch(pool, envelopes),
+        noEffects: (envelopes) =>
+          linksUnaffected(envelopes) && (!repair || !envelopes.some(mayHaveMinimizedRelationPublication)),
+        apply: async (envelopes) => {
+          if (!repair) return applyLinkBatch(pool, envelopes);
+          const next = await relationPublicationIndex(pool, envelopes);
+          if (next === -1) return applyLinkBatch(pool, envelopes);
+          if (next > 0) {
+            await applyLinkBatch(pool, envelopes.slice(0, next));
+            return { appliedEnvelopes: next };
+          }
+          const origin = envelopes[0]!;
+          if (
+            !(await stepRelationPublication(
+              pool,
+              origin,
+              (source, attempt) => applyGlobalRelationCut(pool, origin, source, attempt),
+              repair,
+            ))
+          )
+            return { appliedEnvelopes: 0 };
+          await applyLinkBatch(pool, [
+            { ...origin, events: origin.events.filter((event) => !isRelationPublicationEvent(event)) },
+          ]);
+          return { appliedEnvelopes: 1 };
+        },
         ...(trace ? { trace } : {}),
       }),
   };

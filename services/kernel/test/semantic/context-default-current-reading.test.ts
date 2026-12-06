@@ -1,14 +1,22 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import type { Static } from 'typebox';
 import { withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
 import { noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { SubjectNotFoundError } from '../../src/semantic/contract/subject-errors.ts';
-import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS } from '../../src/semantic/events.ts';
-import { listSubjectLinks, listSubjectRelations } from '../../src/semantic/links.ts';
+import { SubjectNotFoundError, SubjectProjectionPreparingError } from '../../src/semantic/contract/subject-errors.ts';
+import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS, SEMANTIC_EVENTS } from '../../src/semantic/events.ts';
+import {
+  applyRelationProjection,
+  LINKS_CONSUMER,
+  linkProjection,
+  listSubjectLinks,
+  listSubjectRelations,
+} from '../../src/semantic/links.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { mergeSubjectsInCommand } from '../../src/semantic/merges.ts';
 import {
   advanceRelationPublication,
   checkpointRelationPublication,
@@ -16,8 +24,10 @@ import {
   prepareRelationPublication,
   readNextRelationPublication,
   readRelationPublication,
+  relationPublicationIndex,
   relationPublicationSource,
   type RelationPublicationAttempt,
+  type RepairProjectedRelation,
 } from '../../src/semantic/relation-publication.ts';
 import { settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
@@ -334,12 +344,8 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     (await candidates(GLOBAL_CONTEXT)).candidates.find((row: { id: string }) => row.id === replacement)?.rank,
   ).toBe('preferred');
 
-  // A later edit leaves both origins addressable, including the first edit's removed key.
-  await select(GLOBAL_CONTEXT, 'replace', original);
-  const nextOrigin = await latestOrigin();
-  expect(nextOrigin.position > origin.position).toBe(true);
+  // The exact origin remains addressable after the legacy projection has caught up.
   expect(await readRelationPublication(f.admin, origin)).toMatchObject({ dirty_keys: 2, phase: 'queued' });
-  expect(await readRelationPublication(f.admin, nextOrigin)).toMatchObject({ dirty_keys: 2, phase: 'queued' });
   expect(await readNextRelationPublication(f.admin, partition)).toMatchObject({ publication_id: origin.id });
 
   const outward = { route, subject, property, inbound: false };
@@ -389,6 +395,106 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   for (let page = 0; page < homes; page++)
     expect(await deliverRelationPublicationPage(f.pool, secondAttempt, 'settle')).toBe('delivered');
   expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'complete'))).toBe(true);
-  expect(await readRelationPublication(f.admin, nextOrigin)).toMatchObject({ generation: 1, phase: 'queued' });
+
+  await select(GLOBAL_CONTEXT, 'replace', original);
+  const nextOrigin = await latestOrigin();
+  await select(GLOBAL_CONTEXT, 'replace', replacement);
+  const laterOrigin = await latestOrigin();
+  expect(laterOrigin.position > nextOrigin.position).toBe(true);
   expect(await readNextRelationPublication(f.admin, partition)).toMatchObject({ publication_id: nextOrigin.id });
+  const nextEnvelope = (await readCommittedProjectionEnvelope(f.admin, nextOrigin, 64, 'projector'))!;
+  const minimized = {
+    ...nextEnvelope,
+    events: nextEnvelope.events.map((event) =>
+      event.type === LINKS_CHANGED ? { ...event, type: 'com.rezics.history.minimized.v1', data: {} } : event,
+    ),
+  };
+  expect(await relationPublicationIndex(f.pool, [minimized])).toBe(0);
+
+  let releaseSparseRepair = false;
+  let repairEntries = 0;
+  const repair: RepairProjectedRelation = async (current, _source, attempt) => {
+    repairEntries++;
+    if (!releaseSparseRepair) return false;
+    await applyRelationProjection(
+      f.pool,
+      [
+        {
+          ...current,
+          events: current.events.flatMap((event) => {
+            if (event.type !== LINKS_CHANGED) return [];
+            const data = event.data as Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
+            return [
+              {
+                ...event,
+                data: {
+                  ...data,
+                  changes: data.changes.filter(({ context_id }) => context_id && context_id !== GLOBAL_CONTEXT),
+                },
+              },
+            ];
+          }),
+        },
+      ],
+      attempt,
+    );
+    return true;
+  };
+  async function advanceUntil(relay: ReturnType<typeof linkProjection>, expected: string, point = nextOrigin) {
+    for (let iteration = 0; iteration < 24; iteration++) {
+      if ((await readRelationPublication(f.admin, point))?.phase === expected) return;
+      await relay.run(partition);
+    }
+    throw new Error(`Relation projection did not reach ${expected}`);
+  }
+  async function checkpoint() {
+    const { rows } = await f.admin.query<{ position: string }>(
+      'SELECT position::text FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2',
+      [partition, LINKS_CONSUMER],
+    );
+    return BigInt(rows[0]!.position);
+  }
+  async function globalMembership() {
+    return (
+      await f.admin.query<{ statement: string }>(
+        `SELECT statement_id::text AS statement FROM semantic.outbound_link
+       WHERE route=$1 AND subject_id=$2 AND context_id=$3 AND property=$4 AND present`,
+        [route, subject, GLOBAL_CONTEXT, property],
+      )
+    ).rows.map(({ statement }) => statement);
+  }
+  const beforeRestart = linkProjection(f.pool, repair);
+  await advanceUntil(beforeRestart, 'arming');
+  await beforeRestart.run(partition);
+  expect(await checkpoint()).toBe(nextOrigin.position - 1n);
+  expect(await globalMembership()).toEqual([replacement]);
+  expect(repairEntries).toBe(0);
+  const restartedRelay = linkProjection(f.pool, repair);
+  await advanceUntil(restartedRelay, 'armed');
+  expect(await globalMembership()).toEqual([replacement]);
+  const survivor = await f.person('Relation publication merge destination');
+  const redirect = () =>
+    runCommand(f.pool, { partition: partitionOf(routeOf(target)!) }, (tx, { transactionId }) =>
+      mergeSubjectsInCommand(tx, transactionId, {
+        survivor,
+        redirected: target,
+        release: { digest: nextRelease, release: bundledRelease },
+      }),
+    );
+  await expect(redirect()).rejects.toBeInstanceOf(SubjectProjectionPreparingError);
+  await advanceUntil(restartedRelay, 'projected');
+  expect(await globalMembership()).toEqual([original]);
+  expect(await checkpoint()).toBe(nextOrigin.position - 1n);
+  expect(await restartedRelay.run(partition)).toEqual({ status: 'busy' });
+  expect(repairEntries).toBe(1);
+  expect(await readRelationPublication(f.admin, laterOrigin)).toMatchObject({ phase: 'queued' });
+
+  releaseSparseRepair = true;
+  await advanceUntil(restartedRelay, 'complete');
+  expect(await checkpoint()).toBe(nextOrigin.position);
+  expect(await globalMembership()).toEqual([original]);
+  expect(await readRelationPublication(f.admin, laterOrigin)).toMatchObject({ phase: 'queued' });
+  await advanceUntil(restartedRelay, 'complete', laterOrigin);
+  expect(await globalMembership()).toEqual([replacement]);
+  expect(await checkpoint()).toBe(laterOrigin.position);
 }, 60_000);

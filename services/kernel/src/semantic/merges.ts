@@ -20,6 +20,7 @@ import insertRevision from './merges-insert-revision.sql';
 import readLatestRevision from './merges-read-latest-revision.sql';
 import readVisible from './merges-read-visible.sql';
 import { AccountAgentVerificationError, accountAgentsForSubjects } from './agents.ts';
+import { requireRelationRanges } from './relation-receiver-coverage.ts';
 import markProjectionPending from './merge-mark-projection-pending.sql';
 
 export { SubjectRedirectError } from './contract/subject-errors.ts';
@@ -270,8 +271,14 @@ export async function mergeSubjectsInCommand(
     allowAccountAgent?: boolean;
   },
 ) {
-  await admitIdentityTerminalCapture(tx, [options.redirected]);
   if (options.survivor === options.redirected) throw new EditorialConflictError();
+  const route = routeOf(options.redirected);
+  if (route === null) throw new SubjectNotFoundError();
+  await requireRelationRanges(tx, [
+    { route, subject: options.redirected, inbound: false, property: null },
+    { route, subject: options.redirected, inbound: true, property: null },
+  ]);
+  await admitIdentityTerminalCapture(tx, [options.redirected]);
   const kept = await mergeSubject(tx, options.survivor);
   const gone = await mergeSubject(tx, options.redirected);
   const linked = await accountAgentsForSubjects(tx, [options.survivor, options.redirected]);
@@ -286,8 +293,6 @@ export async function mergeSubjectsInCommand(
     if (linked.has(options.survivor) || linked.has(options.redirected)) throw new EditorialConflictError();
     if (gone.type !== kept.type) throw new EditorialConflictError();
   }
-  const route = routeOf(options.redirected);
-  if (route === null) throw new SubjectNotFoundError();
   const latest = (await readLatestRevision.run(tx, { route, subject_id: options.redirected }))!;
   const revision = latest.revision + 1;
   await insertRevision.run(tx, {
