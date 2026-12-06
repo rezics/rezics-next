@@ -59,8 +59,8 @@ type EntryFinish = Readonly<{
     anchors: readonly AnchoredPosition[];
 }>;
 export declare function projectSubjectThreadCreateAdvice(actor: Actor, participation: BoardEntryAdvice, allowed: boolean): BoardEntryAdvice;
-/** Prepares advice only for the caller's exact selected Board. The final read reuses
- * the Board page's read/action evidence factories after Subject cards and media work. */
+/** An ordinary Realm discussion visit uses its default destination. Explicit
+ * selections keep their exact Subject association. Both renew posting evidence. */
 export declare function prepareSubjectThreadEntry(dependencies: SubjectThreadEntryDependencies, subjectContext: SubjectThreadContext, selectedBoardId: string | undefined, context: ReadContext): Promise<Readonly<{
     initial: SubjectThreadEntry;
     finish(): Promise<EntryFinish>;

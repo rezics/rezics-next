@@ -136,10 +136,6 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   if (
     !input ||
     typeof input !== 'object' ||
-    !('boardId' in input) ||
-    typeof input.boardId !== 'string' ||
-    !input.boardId ||
-    input.boardId.length > 128 ||
     !('title' in input) ||
     typeof input.title !== 'string' ||
     !input.title.trim() ||
@@ -152,6 +148,33 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   if ('poll' in input && (!poll || visibility === 'draft' || ('kind' in input && input.kind !== undefined)))
     throw new Error('Invalid community poll');
   const draft = validateDraft(input, { allowEmptyBody: poll !== null });
+  if ('realmId' in input) {
+    if (
+      typeof input.realmId !== 'string' ||
+      !uuid.test(input.realmId) ||
+      !('subjectId' in input) ||
+      typeof input.subjectId !== 'string' ||
+      !uuid.test(input.subjectId) ||
+      'boardId' in input ||
+      ('kind' in input && input.kind !== undefined) ||
+      'voteCitation' in input ||
+      'voteCitations' in input
+    )
+      throw new Error('Invalid Realm discussion draft');
+    const subjectIds = discussionSubjectIds(input);
+    return {
+      ...draft,
+      title: input.title,
+      realmId: input.realmId,
+      subjectId: input.subjectId,
+      ...(subjectIds.length ? { subjectIds } : {}),
+      ...(licence === undefined ? {} : { licence }),
+      ...(visibility === undefined ? {} : { visibility }),
+      ...(poll ? { poll } : {}),
+    };
+  }
+  if (!('boardId' in input) || typeof input.boardId !== 'string' || !input.boardId || input.boardId.length > 128)
+    throw new Error('Invalid thread draft');
   const base = { ...draft, boardId: input.boardId, title: input.title };
   if ('kind' in input && input.kind === 'rules') {
     if (

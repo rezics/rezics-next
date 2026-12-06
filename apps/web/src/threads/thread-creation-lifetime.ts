@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { getLocale } from '../paraglide/runtime.js';
 import { sessionQueryKey } from '../reader/lifetime/index';
-import { subjectVisitReturn } from '../features/pages/subject-visit-navigation';
+import { subjectCommunityVisitReturn, subjectVisitReturn } from '../features/pages/subject-visit-navigation';
 import { admittedBoardReturn } from './board-navigation';
 import type { AuthoringLocation } from './authoring-departure';
 
@@ -41,14 +41,35 @@ export function threadCreationPreset(
   };
 }
 
-/** Include the preset intent while leaving unrelated queries and anchors alone. */
-export function threadCreationNavigationContext({ pathname, search }: AuthoringLocation): string {
-  return JSON.stringify([pathname, threadCreationPreset(search).subject ?? null]);
+/** The ordinary Realm Discussion return determines whether this preset is the required root. */
+export function threadCreationSubjectRealm(
+  subject: string | undefined,
+  returnTo: string | undefined,
+  locale = getLocale(),
+): string | undefined {
+  const accepted = subjectCommunityVisitReturn(returnTo, locale);
+  if (!subject || !accepted) return;
+  const url = new URL(accepted, 'https://rezics.invalid');
+  const [, , area, id, , view] = url.pathname.split('/');
+  const realm = url.searchParams.get('realm');
+  if (area === 'subjects' && id === subject && view === 'discussion' && !url.searchParams.has('board') && realm)
+    return realm;
 }
 
-/** Only a committed board/preset transition starts a replacement editor. */
-export function threadCreationEditorKey(boardId: string, presetSubject: string | undefined): string {
-  return JSON.stringify([boardId, presetSubject ?? null]);
+/** Include the preset and required root intent while leaving unrelated queries and anchors alone. */
+export function threadCreationNavigationContext({ pathname, search }: AuthoringLocation): string {
+  const { subject, returnTo, boardReturn } = threadCreationPreset(search);
+  const realm = boardReturn ? undefined : threadCreationSubjectRealm(subject, returnTo);
+  return JSON.stringify([pathname, subject ?? null, realm ?? null]);
+}
+
+/** A committed change of Board, preset or required root starts a replacement editor. */
+export function threadCreationEditorKey(
+  boardId: string,
+  presetSubject: string | undefined,
+  subjectRoot?: string,
+): string {
+  return JSON.stringify([boardId, presetSubject ?? null, subjectRoot ?? null]);
 }
 
 export type ThreadCreationSession = {

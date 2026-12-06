@@ -21,6 +21,7 @@ import {
 } from './space-page-lifetime';
 import type { SpacePageLifetime } from './space-page-lifetime';
 import type { Located, SpacePageData } from './space';
+import type { RealmCategoryIdentity } from './contract/visit';
 
 export type SpacePageQueryResult = { page: SpacePageData; admission: SpacePageAdmission };
 export type RealmPageQueryResult = {
@@ -53,6 +54,7 @@ export function useShelfList<T extends { id: string }>(
   const queryClient = useQueryClient();
   const [page, setPage] = useState({
     ...initial,
+    category: null as RealmCategoryIdentity | null,
     cursors: new Map(initial.items.map((item) => [item.id, null as string | null])),
     continuation: null as ShelfContinuationResult | null,
   });
@@ -83,6 +85,7 @@ export function useShelfList<T extends { id: string }>(
     active.current = null;
     setPage({
       ...start,
+      category: null,
       cursors: new Map(start.items.map((item) => [item.id, null as string | null])),
       continuation: null,
     });
@@ -149,7 +152,7 @@ export function useShelfList<T extends { id: string }>(
       if (result.kind !== 'page') {
         fail(result.kind);
         if (result.kind === 'denied' && owns())
-          setPage((previous) => (owns() ? { ...previous, items: [], unavailable: 0 } : previous));
+          setPage((previous) => (owns() ? { ...previous, items: [], unavailable: 0, category: null } : previous));
         return;
       }
       setFailedRead((previous) => (owns() ? null : previous));
@@ -173,6 +176,7 @@ export function useShelfList<T extends { id: string }>(
           items: [...items.values()],
           cursors,
           next: result.next,
+          category: result.category ?? null,
           unavailable: (restart ? 0 : previous.unavailable) + result.unavailable,
           continuation: { intent, cursor, firstId, count, current },
         };
@@ -206,7 +210,7 @@ export function useShelfList<T extends { id: string }>(
     setPage((previous) => {
       if (!mounted.current) return previous;
       if (lifetime && (ticket === undefined || !lifetime.owns(ticket))) return previous;
-      return { ...change(previous), cursors: previous.cursors, continuation: null };
+      return { ...change(previous), category: previous.category, cursors: previous.cursors, continuation: null };
     });
   }
   return { ...page, failure: failedRead?.kind ?? null, busy, load, restore, retry, update };

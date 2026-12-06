@@ -109,7 +109,7 @@ export function RealmDiscussionFeed({
   const unavailableMessage = m.realm_board_recent_unavailable();
 
   function itemPresentation({ board, thread }: { board: RealmBoard; thread: RealmBoardRecentThread }) {
-    const boardHref = boardRequestHref(locale, board.id, { returnTo: home });
+    const boardHref = board.defaultDiscussion ? home : boardRequestHref(locale, board.id, { returnTo: home });
     const date = thread.createdAt && Date.parse(thread.createdAt);
     return realmDiscussionRow({
       thread,
@@ -119,9 +119,11 @@ export function RealmDiscussionFeed({
       origin: sourceOrigin,
       context: (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <a href={boardHref} className="font-semibold text-foreground underline-offset-4 hover:underline">
-            {board.title ?? m.threads_untitled()}
-          </a>
+          {!board.defaultDiscussion ? (
+            <a href={boardHref} className="font-semibold text-foreground underline-offset-4 hover:underline">
+              {board.title ?? m.threads_untitled()}
+            </a>
+          ) : null}
           {typeof date === 'number' && Number.isFinite(date) ? (
             <time dateTime={thread.createdAt}>{dates.format(date)}</time>
           ) : null}

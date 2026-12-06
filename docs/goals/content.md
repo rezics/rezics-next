@@ -14,6 +14,12 @@ boards, threads, posts, media, Spaces and Realms.
   [document package](../../packages/document/README.md). Persistent board pins never grant visibility; active, hot
   and newest continuations skip pinned threads without losing sparse-page progress under current container-chain
   disclosure.
+- In a Realm, readers can open a Character, work or Concept from a category, read its discussions, start a
+  discussion and follow that Subject. Category membership is scoped to the category's curated or configured
+  population, and a category subscription receives newly published discussions matching current members.
+  Realm or Global publication authority governs each discussion. Retire Board creation, selection and browsing
+  after their moderation, visibility, pin, posting-frequency and subscription outcomes have native replacements.
+  [Subject discussions and retirement acceptance](../../services/kernel/src/content/README.md#realm-subject-discussion)
 - People with an explicit platform grant save a discussion or post from its ordinary page, edit a private note,
   change its order, remove it, and open the current source from another signed-in device. Source revocation keeps
   the owner's record and withholds source metadata. [Private Content favorites](../../services/kernel/src/content/private-favorites.md)

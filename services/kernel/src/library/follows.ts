@@ -134,7 +134,8 @@ function asTarget(value: FollowTarget): FollowTarget {
     (value.targetType !== 'subject' &&
       value.targetType !== 'collection' &&
       value.targetType !== 'space' &&
-      value.targetType !== 'zone')
+      value.targetType !== 'zone' &&
+      value.targetType !== 'realm_category')
   ) {
     throw new LibraryNotFoundError();
   }
@@ -175,7 +176,7 @@ export function createFollowCommands(config: FollowDeps) {
     deadline: number,
     attempt?: CommandAttempt,
   ): Promise<FollowTarget | null> {
-    if (target.targetType === 'zone') {
+    if (target.targetType === 'zone' || target.targetType === 'realm_category') {
       const adapter = config.followTargets?.find((entry) => entry.targetType === target.targetType);
       if (!adapter) return null;
       const observation = await adapter.observe(actor, target.targetId, deadline);
@@ -230,7 +231,10 @@ export function createFollowCommands(config: FollowDeps) {
   ): Promise<FollowTarget> {
     const candidates: FollowTarget[] =
       typeof input === 'string'
-        ? (['collection', 'subject', 'space', 'zone'] as const).map((targetType) => ({ targetId: input, targetType }))
+        ? (['collection', 'subject', 'space', 'zone', 'realm_category'] as const).map((targetType) => ({
+            targetId: input,
+            targetType,
+          }))
         : [asTarget(input)];
     for (const target of candidates) {
       const resolved = await readable(actor, target, deadline, attempt);

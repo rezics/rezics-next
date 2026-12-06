@@ -194,6 +194,12 @@ export type ThreadInput = Readonly<{
     voteCitations?: ReviewVoteCitation[];
     poll?: import('./community-poll-store.ts').CommunityPollInput;
 }>;
+export type RealmSubjectThreadInput = Omit<ThreadInput, 'boardId' | 'kind' | 'subjectIds' | 'voteCitation' | 'voteCitations'> & Readonly<{
+    kind?: 'discussion';
+    realmId: string;
+    subjectId: ContentId;
+    subjectIds?: readonly ContentId[];
+}>;
 export type PostInput = Readonly<{
     threadId: ThreadId;
     visibility?: 'published' | 'draft' | 'protected';

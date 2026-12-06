@@ -16,10 +16,15 @@ import {
 } from '../src/features/pages/subject-community-navigation';
 import type { CommunityRegion } from '../src/features/pages/subject-community';
 import { subjectCommunityVisitReturn } from '../src/features/pages/subject-visit-navigation';
-import { threadCreationPreset } from '../src/threads/thread-creation-lifetime';
+import { threadCreationPreset, threadCreationSubjectRealm } from '../src/threads/thread-creation-lifetime';
 import { boardPreparedSearch } from '../src/threads/board-navigation';
 import type { CommunityEntry, CommunityThread, SubjectCommunity } from '../src/features/pages/subject-community';
 import { m } from '../src/paraglide/messages.js';
+import {
+  createSearchLibraryActionHost,
+  isolatedSearchLibraryActionPort,
+  SearchLibraryActionProvider,
+} from '../src/search/library-action-port';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const [
@@ -41,7 +46,7 @@ const boardId = '01a17a3b-0884-721b-91ef-d7ffd7bb58e6';
 const threadId = '01a17a3b-0884-721b-91ef-d7ffd7bb58e7';
 const cursor = 'opaque:/+?=&版%';
 
-function mountedCommunity(paged: boolean): SubjectCommunity {
+function mountedCommunity(paged: boolean, board?: string): SubjectCommunity {
   const region: CommunityRegion = {
     state: 'ready',
     threads: [
@@ -68,6 +73,7 @@ function mountedCommunity(paged: boolean): SubjectCommunity {
       place: realmId,
       threadKind: 'discussion',
       limit: 20,
+      ...(board ? { board } : {}),
       ...(paged ? { cursor } : {}),
     },
   };
@@ -75,10 +81,15 @@ function mountedCommunity(paged: boolean): SubjectCommunity {
 }
 
 async function mountedReturn(entry: string, paged: boolean): Promise<string | null> {
-  const section = await mountedSection(mountedCommunity(paged), entry, paged);
+  const section = await mountedSection(mountedCommunity(paged, boardId), entry, paged);
   const href = section.match(/href="([^"]*\/boards\/[^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
   return href ? new URL(href, 'https://site.test').searchParams.get('returnTo') : null;
 }
+
+const followHost = createSearchLibraryActionHost({
+  ...isolatedSearchLibraryActionPort,
+  FollowTarget: ({ targetId }) => createElement('button', { 'data-follow-target': targetId }, 'Follow'),
+});
 
 async function mountedSection(
   community: SubjectCommunity,
@@ -115,7 +126,12 @@ async function mountedSection(
     history: createMemoryHistory({ initialEntries: [entry] }),
   });
   await router.load();
-  const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
+  const html = renderToStaticMarkup(
+    createElement(SearchLibraryActionProvider, {
+      host: followHost,
+      children: createElement(RouterProvider, { router }),
+    }),
+  );
   return new RegExp(`<section id="subject-community-${node}"[\\s\\S]*?<\\/section>`).exec(html)?.[0] ?? '';
 }
 
@@ -124,7 +140,7 @@ test('the creation entry renders each native state distinctly and offers the com
   const composer = `/en/boards/${boardId}/new`;
   const options = { locale: 'en' } as const;
   const render = async (creation?: CommunityEntry) => {
-    const community = mountedCommunity(false);
+    const community = mountedCommunity(false, boardId);
     const region = community.regions.discussion;
     if (region?.state !== 'ready') throw new Error('Expected a ready region');
     const next = { ...region, ...(creation ? { entry: creation } : {}) };
@@ -163,6 +179,50 @@ test('the creation entry renders each native state distinctly and offers the com
   expect(unavailable).toContain('data-state="unavailable"');
   expect(unavailable).toContain(m.subject_section_retry({}, options));
   expect(unavailable).not.toContain(composer);
+});
+
+test('ordinary Realm Discussion exposes starting and following even in an empty community', async () => {
+  const community = mountedCommunity(true);
+  const region = community.regions.discussion;
+  if (region?.state !== 'ready') throw new Error('Expected a ready region');
+  const address = `/en/subjects/${subjectId}/subject/discussion?realm=${realmId}`;
+  const render = (entry: CommunityEntry, populated = false) => {
+    const next = { ...region, entry, threads: populated ? region.threads : [] };
+    return mountedSection({ ...community, regions: { discussion: next }, nodes: { threads: next } }, address, true);
+  };
+  const native = {
+    state: 'current' as const,
+    board: { id: boardId, title: 'Realm destination' },
+    action: 'allowed' as const,
+  };
+  const html = await render(native);
+  expect(html).toContain('data-state="empty"');
+  expect(html).toContain(`data-follow-target="${subjectId}"`);
+  expect(html).toContain(m.board_start_thread({}, { locale: 'en' }));
+  const href = /data-slot="community-entry-start"[^>]*href="([^"]+)"/.exec(html)?.[1]?.replaceAll('&amp;', '&');
+  expect(href).toBeDefined();
+  const composer = new URL(href!, 'https://site.test');
+  expect(composer.pathname).toBe(`/en/realms/${realmId}/subjects/${subjectId}/new-discussion`);
+  const preset = threadCreationPreset(Object.fromEntries(composer.searchParams), 'en');
+  expect(preset.subject).toBeUndefined();
+  expect(preset.returnTo).toBe(
+    `${address}&cursor=${encodeURIComponent(cursor)}&node=threads#subject-community-threads`,
+  );
+  expect(threadCreationSubjectRealm(subjectId, preset.returnTo, 'en')).toBe(realmId);
+  expect(threadCreationSubjectRealm(boardId, preset.returnTo, 'en')).toBeUndefined();
+  expect(
+    threadCreationSubjectRealm(subjectId, preset.returnTo?.replace('#', `&board=${boardId}#`), 'en'),
+  ).toBeUndefined();
+  const signIn = await render({ ...native, action: 'sign-in' });
+  expect(signIn).toContain(`/auth/sign-in?return_to=${encodeURIComponent(href!)}`);
+  const unavailable = await render({ ...native, action: 'unavailable' });
+  expect(unavailable).toContain('data-state="unavailable"');
+  expect(unavailable).toContain('data-slot="retry"');
+  expect(unavailable).toContain(m.subject_section_retry({}, { locale: 'en' }));
+  expect(unavailable).not.toContain('data-slot="community-entry-start"');
+  const populated = await render(native, true);
+  expect(populated).toContain('Mounted discussion');
+  expect(populated).not.toContain(m.subject_community_board({}, { locale: 'en' }));
 });
 
 test('a Board visit and its composer keep the current Subject region return', async () => {

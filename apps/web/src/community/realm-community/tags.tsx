@@ -15,9 +15,11 @@ import {
 } from 'react';
 import { operationIsAdmitted, useOperationAdmission } from '../../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
+import { FollowTargetControl } from '../../library/follow-target-control';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
+import { subjectViewHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import type { RealmHome } from '../space';
 import { useSpacePageLifetime } from '../space-page-lifetime';
@@ -216,9 +218,23 @@ function RealmTagPage({
       ) : null}
       {selected ? (
         <section aria-labelledby={headingId} className="min-w-0">
-          <h2 id={headingId} className="border-b border-border pb-3 text-lg font-semibold">
-            {selected.name}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <h2 id={headingId} className="text-lg font-semibold">
+              <a
+                className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                href={subjectViewHref(
+                  { id: selected.id, label: selected.name },
+                  locale,
+                  'discussion',
+                  new URLSearchParams({ realm: page.realmId }).toString(),
+                )}
+                onClick={visit}
+              >
+                {selected.name}
+              </a>
+            </h2>
+            <FollowTargetControl key={selected.id} targetId={selected.id} disabled={!current()} />
+          </div>
           {selected.discussions.length ? (
             <ul role="list" className="divide-y divide-border">
               {selected.discussions.map((discussion) => {

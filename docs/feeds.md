@@ -206,9 +206,9 @@ the private page boundary or anonymous discovery's native freshness timestamp.
 
 ## Activity, delivery and current authority
 
-The default Content registration adds committed thread/review/reply creation, Realm
-subject adoption, and currently public Collection listing/member/update effects to the
-same shared effects runtime. A catalogue-valid event must match its exact outbox event,
+The default Content registration adds committed thread/review/reply creation, discussion opening publication,
+Realm subject adoption, and currently public Collection listing/member/update effects to the same shared effects
+runtime. Subject and Realm category reasons for a discussion come from the opening's first published revision. A catalogue-valid event must match its exact outbox event,
 partition, epoch, position and actual event index. Subject references retain the native
 maximum of 128. Realm content additionally carries its actual Space. Activities contain
 only source/target/object locators and time, never bodies, titles, grants or permission
@@ -228,7 +228,9 @@ still rechecked. The HTTP composite cursor supplies the viewer/session lifetime.
 `pageRecipients(target,{cursor?,limit?},deadline)` returning `{recipients:[{accountId}],next}`,
 and `checkCurrentFollowSupport(actor,{targets},deadline)` returning
 `[{target,status:'following'|'not_following'|'unavailable'}]`, with at most three targets.
-Subject, Collection and Space are supported. Recipient keysets advance on examined
+Subject, Collection, Space and Realm category are supported. A Characters category matches exact opening
+references to readable Characters currently adopted by the same Realm. Following stores one category
+subscription and rechecks membership, opening and Realm authority at disclosure. Recipient keysets advance on examined
 inverse candidates, including stale/ineligible accounts. The indexed positive inverse
 and its current terminal/epoch/readiness are candidate support only. Every positive
 disclosure independently reads current actor-home follows, explicit negatives, lifecycle

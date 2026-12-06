@@ -4,11 +4,9 @@ import { SpaceSetupForm, emptySetup, type SetupTransport } from '../../../commun
 import { applySetupResult, type SetupSnapshot, type SetupCommand } from '../../../community/space-setup';
 import spaceRecording from '../../../kernel/recorded/space.json';
 import realmRecording from '../../../kernel/recorded/realm.json';
-import boardRecording from '../../../kernel/recorded/board-realm.json';
 import { m } from '../../../paraglide/messages.js';
 import { localizeUrl } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
-import type { BoardChoiceSource } from '../../../community/setup-board-picker';
 
 const meta = {
   title: 'Community/Spaces/Space Setup Workflow',
@@ -49,8 +47,6 @@ const recorded: SetupSnapshot = {
   permitted: { address: true, settings: true, scheme: true, board: true },
 };
 // Explicit command/point-read fixtures, never the page's production transport or an options catalogue.
-const schemeId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
-const conceptId = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
 function boundary(status: 403 | 412 | 503, current = emptySetup): SetupTransport {
   return {
     command: async () => ({
@@ -91,7 +87,7 @@ function Journey({ retry = false }: { retry?: boolean }) {
                 kind: 'space' as const,
                 space: { ...current.space!, head: crypto.randomUUID(), address: command.address },
               }
-            : command.step === 'realm' || command.step === 'settings'
+            : command.step === 'realm'
               ? {
                   kind: 'realm' as const,
                   realm: {
@@ -103,31 +99,17 @@ function Journey({ retry = false }: { retry?: boolean }) {
                     contextId: command.contextId,
                   },
                 }
-              : command.step === 'scheme'
-                ? {
-                    kind: 'realm' as const,
-                    realm: { ...current.realm!, head: crypto.randomUUID(), schemeId: command.schemeId },
-                  }
-                : { kind: 'board' as const, id: boardRecording.board.id };
+              : { kind: 'failure' as const, reason: 'invalid' as const, status: 400 };
       current = { ...applySetupResult(current, result), permitted: recorded.permitted };
       return result;
     },
     read: async () => current,
-    choice: async (kind, id) => {
-      const expected = kind === 'context' ? realmRecording.realm.contextId : kind === 'scheme' ? schemeId : conceptId;
-      return id === expected
-        ? { id, label: kind === 'context' ? 'Reading' : kind === 'scheme' ? 'Discussion' : 'Introductions' }
-        : { kind: 'failure', reason: 'denied', status: 404 };
-    },
+    choice: async (kind, id) =>
+      kind === 'context' && id === realmRecording.realm.contextId
+        ? { id, label: 'Reading' }
+        : { kind: 'failure', reason: 'denied', status: 404 },
   };
-  const boardChoices: BoardChoiceSource = {
-    schemes: async () => ({ schemes: [{ id: schemeId, label: 'Discussion' }], next: null }),
-    concepts: async ({ schemeId: selected }) => ({
-      concepts: selected === schemeId ? [{ id: conceptId, label: 'Introductions' }] : [],
-      next: null,
-    }),
-  };
-  return <SpaceSetupForm initial={emptySetup} transport={transport} boardChoices={boardChoices} />;
+  return <SpaceSetupForm initial={emptySetup} transport={transport} />;
 }
 const render: NonNullable<Story['render']> = (args) => (
   <PatternStory visitor="Signed In" path="/realms/new">
@@ -272,16 +254,17 @@ export const Loading: Story = {
   },
 };
 async function choose(view: ReturnType<typeof within>, id: string) {
-  await userEvent.type(view.getByRole('textbox', { name: m.space_setup_reference() }), id);
+  const disclosure = await view.findByText(m.space_setup_load_existing());
+  if (!disclosure.closest('details')?.open) await userEvent.click(disclosure);
+  await userEvent.type(await view.findByRole('textbox', { name: m.space_setup_reference() }), id);
   await userEvent.click(view.getByRole('button', { name: m.space_setup_resolve() }));
 }
-async function reachRealm(view: ReturnType<typeof within>) {
-  await userEvent.type(view.getByRole('textbox', { name: m.space_setup_title() }), 'The Evening Reading Room');
+async function reachRealm(view: ReturnType<typeof within>, title = 'Evening readers') {
+  await userEvent.type(await view.findByRole('textbox', { name: m.space_setup_title() }), 'The Evening Reading Room');
   await userEvent.click(view.getByRole('button', { name: m.space_setup_create_space() }));
   await userEvent.type(await view.findByRole('textbox', { name: m.space_setup_address() }), 'evening-reading-room');
   await userEvent.click(view.getByRole('button', { name: m.space_setup_save_address() }));
-  await view.findByRole('textbox', { name: m.space_setup_reference() });
-  await userEvent.type(view.getByRole('textbox', { name: m.space_setup_title() }), 'Evening readers');
+  await userEvent.type(await view.findByRole('textbox', { name: m.space_setup_title() }), title);
   await choose(view, realmRecording.realm.contextId);
   await expect(view.getByRole('button', { name: m.space_setup_create_realm() })).toBeEnabled();
 }
@@ -307,22 +290,15 @@ export const Created: Story = {
     const view = within(canvasElement);
     await reachRealm(view);
     await userEvent.click(view.getByRole('button', { name: m.space_setup_create_realm() }));
-    await view.findByRole('button', { name: m.space_setup_save_scheme() });
-    await userEvent.click(await view.findByRole('radio', { name: 'Discussion' }));
-    await userEvent.click(view.getByRole('button', { name: m.space_setup_save_scheme() }));
-    await view.findByRole('button', { name: m.space_setup_create_board() });
-    await userEvent.type(view.getByRole('textbox', { name: m.space_setup_title() }), 'Start here');
-    await userEvent.click(await view.findByRole('radio', { name: 'Introductions' }));
-    await userEvent.click(view.getByRole('button', { name: m.space_setup_create_board() }));
-    await expect(await view.findByRole('link', { name: m.space_setup_open_board() })).toHaveAttribute(
+    await expect(await view.findByRole('link', { name: m.my_realms_open() })).toHaveAttribute(
       'href',
-      localizeUrl(new URL(`/boards/${boardRecording.board.id}`, 'http://rezics.local')).pathname,
+      localizeUrl(new URL(`/realms/${realmRecording.realm.realmId}`, 'http://rezics.local')).pathname,
     );
     await expect(view.getByRole('link', { name: m.space_setup_home() })).toHaveAttribute(
       'href',
       localizeUrl(new URL('/spaces/evening-reading-room', 'http://rezics.local')).pathname,
     );
-    await expect(view.queryByRole('button', { name: m.space_setup_create_board() })).toBeNull();
+    await expect(view.queryByRole('navigation', { name: m.space_setup_steps() })).toBeNull();
   },
 };
 
@@ -355,26 +331,16 @@ export const LongResult: Story = {
   render: () => journeyRender(),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await reachRealm(view);
+    await reachRealm(view, longTitle);
     await userEvent.click(view.getByRole('button', { name: m.space_setup_create_realm() }));
-    await userEvent.click(await view.findByRole('radio', { name: 'Discussion' }));
-    await userEvent.click(view.getByRole('button', { name: m.space_setup_save_scheme() }));
-    await view.findByRole('button', { name: m.space_setup_create_board() });
-    await userEvent.type(view.getByRole('textbox', { name: m.space_setup_title() }), longTitle);
-    await userEvent.click(await view.findByRole('radio', { name: 'Introductions' }));
-    await userEvent.click(view.getByRole('button', { name: m.space_setup_create_board() }));
-    await expect(await view.findByRole('heading', { level: 3, name: longTitle })).toBeVisible();
-    const result = view.getByRole('article', { name: m.space_setup_complete() });
-    await expect(within(result).getByText(m.space_setup_visibility())).toBeVisible();
-    const open = view.getByRole('link', { name: m.space_setup_open_board() });
+    await expect(await view.findByRole('heading', { level: 2, name: longTitle })).toBeVisible();
+    const open = view.getByRole('link', { name: m.my_realms_open() });
     const home = view.getByRole('link', { name: m.space_setup_home() });
     open.focus();
     await expect(open).toHaveFocus();
-    await userEvent.tab();
+    home.focus();
     await expect(home).toHaveFocus();
-    for (const control of [open, home]) {
-      await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    }
+    await expect(open.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };

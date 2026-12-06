@@ -21,12 +21,14 @@ import { readPartition } from '../partition/partition.ts';
 import type { AccessCheck, AccessClient, Actor, Resource } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { SpaceDependencies } from './space.ts';
 import type { CommunityAmbient } from './ambient.ts';
 import { allowRealmRead, realmReadEligibility } from './realm-read.ts';
 import { readContainerBinding, revalidateContainerBinding } from './container-lifecycle.ts';
 import { realmGovernanceAuthorization } from './realm-governance.ts';
+import type { RealmCategory } from './realm-categories.ts';
 import { writePublicationDecision } from './publication-decision.ts';
 import realmActive from './publication-realm.sql';
 import pageHeads from './publication-page.sql';
@@ -394,6 +396,7 @@ export async function preparePublicationPage(
   realmId: string,
   context: PublicationReadContext,
   query: PublicationQuery = {},
+  category?: RealmCategory,
 ): Promise<PublicationSelection | null> {
   const route = routeOf(realmId);
   if (route === null || !open(context.deadline, deps.deadlineNow)) return null;
@@ -407,11 +410,22 @@ export async function preparePublicationPage(
       viewer: context.actor.kind === 'account' ? context.actor.accountId : 'anonymous',
     },
   };
+  // Category windows can advance past an undisclosed Subject. Keep its seek key encrypted.
+  const categoryBinding: ListCursorBinding | undefined =
+    category === undefined
+      ? undefined
+      : {
+          route: 'community.publication.category',
+          viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
+          query: { realmId, category, limit },
+        };
   let afterAt = FIRST_AT;
   let afterSubject = FIRST_SUBJECT;
   let cursorEpoch: number | null = null;
   if (query.cursor !== undefined) {
-    const decoded = decodeCursor(ring(deps.routeKey), binding, query.cursor);
+    const decoded = categoryBinding
+      ? await decodeListCursor(ring(deps.routeKey), categoryBinding, query.cursor, deps.clock())
+      : decodeCursor(ring(deps.routeKey), binding, query.cursor);
     if (!decoded.ok) throw new PublicationCursorError(decoded.reason);
     const [at, subject] = decoded.after;
     if (
@@ -469,13 +483,13 @@ export async function preparePublicationPage(
       items.push(view(realmId, row.subjectId, head.publicationId, head.publishedAt));
     }
     const last = window.at(-1);
-    const next =
-      more && last
-        ? encodeCursor(ring(deps.routeKey), binding, {
-            epoch: partition.epoch,
-            after: [last.publishedAt, last.subjectId],
-          })
-        : null;
+    let next = null;
+    if (more && last) {
+      const position = { epoch: partition.epoch, after: [last.publishedAt, last.subjectId] };
+      next = categoryBinding
+        ? await encodeListCursor(ring(deps.routeKey), categoryBinding, position, deps.clock())
+        : encodeCursor(ring(deps.routeKey), binding, position);
+    }
     return { items, next };
   });
   if (!result) return null;

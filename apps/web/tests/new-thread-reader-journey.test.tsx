@@ -29,6 +29,8 @@ type Entry = {
   page: LoadedPage;
   presetSubject?: string;
   presetSubjectTitle?: string;
+  realmSubjectId?: string;
+  returnTo?: string;
 };
 
 let Composition: typeof import('../src/routes/boards/$id_.new').NewThreadComposition | undefined;
@@ -45,6 +47,8 @@ function CompositionHost({ entries }: { entries: Entry[] }) {
           readerAdmission={entry.page.readerAdmission}
           {...(entry.presetSubject ? { presetSubject: entry.presetSubject } : {})}
           {...(entry.presetSubjectTitle ? { presetSubjectTitle: entry.presetSubjectTitle } : {})}
+          {...(entry.realmSubjectId ? { realmSubjectId: entry.realmSubjectId } : {})}
+          {...(entry.returnTo ? { returnTo: entry.returnTo } : {})}
         />
       ))}
     </>
@@ -605,6 +609,146 @@ test.each(['discussion', 'reviews'] as const)(
     }
   },
 );
+
+test('a Realm Subject discussion publishes through its Realm and canonical Subject', async () => {
+  const client = await queryClientWith(ownerA);
+  const [{ loadAdmittedThreadComposer }, { loadRealmSubjectThreadPage }] = await Promise.all([
+    import('../src/routes/boards/$id_.new'),
+    import('../src/threads/new-thread-read'),
+  ]);
+  const board = { ...boardFor(id(8), 'discussion', 'Reading Realm'), visibility: 'published' };
+  const realmId = board.realmId!;
+  const subject = id(30);
+  const seen: string[] = [];
+  let createThread = 'denied';
+  const kernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      seen.push(`${url.pathname}${url.search}`);
+      expect(request.headers.get('authorization')).toBe(`Bearer server-access-${ownerA.subject}`);
+      if (url.pathname === `/v1/boards/${board.id}`) return Response.json({ board });
+      return Response.json({
+        threads: [],
+        next: null,
+        reactionsAsOf: null,
+        context: {
+          subject: {
+            id: subject,
+            label: { value: 'Faye Valentine', language: 'en' },
+            source: { partition: 0, epoch: 1, position: '1' },
+          },
+          place: { kind: 'realm', id: realmId, title: 'Reading Realm', spaceId: id(700), headRevisionId: id(701) },
+          kind: 'discussion',
+        },
+        entry: {
+          state: 'current',
+          request: { subjectId: subject, placeId: realmId, kind: 'discussion', selectedBoardId: board.id },
+          board,
+          actions: { createThread },
+        },
+      });
+    }) as typeof fetch,
+  });
+  const prepare = () => {
+    const session = preparedSession(ownerA.subject);
+    return loadAdmittedThreadComposer(client, (expectedReaderSubject) =>
+      loadRealmSubjectThreadPage(kernel, session.request, session.env, {
+        realmId,
+        subjectId: subject,
+        expectedReaderSubject,
+      }),
+    );
+  };
+  const expectedRead = `/v1/subjects/${subject}/threads?place=${realmId}&kind=discussion&limit=1`;
+  await expect(prepare()).rejects.toMatchObject({ isNotFound: true });
+  expect(seen).toEqual([expectedRead]);
+  createThread = 'allowed';
+  const page = await prepare();
+  expect(seen).toEqual([expectedRead, expectedRead, `/v1/boards/${board.id}`]);
+  const returnTo = `/en/subjects/${subject}/faye-valentine/discussion?realm=${realmId}#subject-community-threads`;
+  const browser = await mountCompositions(client, [
+    {
+      key: 'scoped-discussion',
+      page,
+      presetSubject: page.subject.id,
+      presetSubjectTitle: page.subject.label ?? '',
+      realmSubjectId: page.subject.id,
+      returnTo,
+    },
+  ]);
+  try {
+    await browser.render();
+    await browser.settle(() => !!browser.title() && !!browser.editor());
+    expect(browser.host.querySelector('[data-slot="discussion-root-subject"] dd')?.textContent).toBe('Faye Valentine');
+    expect(browser.host.querySelector('[data-slot="thread-create-return"]')?.getAttribute('href')).toBe(returnTo);
+    expect(browser.host.querySelector('a[href*="/boards/"]')).toBeNull();
+    expect(browser.host.querySelector('button[aria-label*="Faye Valentine"]')).toBeNull();
+    await browser.fill('A question about Faye', 'Where does her story begin?');
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    const write = browser.writes[0]!;
+    expect(write.data).toMatchObject({ realmId: page.board.realmId, subjectId: subject, subjectIds: [] });
+    expect(write.data).not.toHaveProperty('boardId');
+    await act(async () => {
+      write.work.resolve({
+        ok: true,
+        thread: { id: id(50), title: 'A question about Faye' },
+      } as Awaited<ReturnType<typeof startThread>>);
+      await Promise.resolve();
+    });
+    await browser.settle(() => browser.navigation.length === 1);
+    const thread = new URL(browser.navigation[0]!, 'https://site.test');
+    const destination = new URL(thread.searchParams.get('boardReturn')!, 'https://site.test');
+    expect(destination.searchParams.get('returnTo')).toBe(returnTo);
+  } finally {
+    await browser.dispose();
+    client.clear();
+  }
+}, 15_000);
+
+test('the scoped composer dispatches the installed thread command with only Realm and Subject destination operands', async () => {
+  const [{ startThreadRequest }, { fromPlainText }] = await Promise.all([
+    import('../src/threads/post-writes'),
+    import('@rezics/document'),
+  ]);
+  const session = preparedSession(ownerA.subject);
+  const seen: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      seen.push(request);
+      return Response.json({ thread: { id: id(51), title: 'Direct opening' } }, { status: 201 });
+    }) as typeof fetch,
+  });
+  const draft = {
+    realmId: id(1),
+    subjectId: id(2),
+    subjectIds: [id(3)],
+    title: 'Direct opening',
+    idempotencyKey: crypto.randomUUID(),
+    body: fromPlainText('A response in the same Realm.'),
+    mediaIds: [id(4)],
+  };
+  expect(
+    await startThreadRequest(draft, session.request, session.env, client, () => ({ ok: false, reason: 'unavailable' })),
+  ).toMatchObject({ ok: true, thread: { id: id(51) } });
+  expect(seen).toHaveLength(1);
+  const call = seen[0]!;
+  expect(call.method).toBe('POST');
+  expect(new URL(call.url).pathname).toBe('/v1/threads');
+  expect(call.headers.get('idempotency-key')).toBe(JSON.stringify(draft.idempotencyKey));
+  const body = await call.json();
+  expect(body).toMatchObject({
+    realmId: draft.realmId,
+    subjectId: draft.subjectId,
+    subjectIds: draft.subjectIds,
+    mediaIds: draft.mediaIds,
+    body: draft.body,
+    visibility: 'published',
+  });
+  expect(body).not.toHaveProperty('boardId');
+});
 
 test('observer and fetch notifications keep the original visit; equal replacement fences delayed work from a fresh owner', async () => {
   const client = await queryClientWith(ownerA);

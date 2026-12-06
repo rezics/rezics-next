@@ -1579,7 +1579,7 @@ export async function readRealmRecentActionEvidence(
   selections: readonly BoardActionSelection[],
   context: ReadContext,
 ): Promise<BoardPageActionEvidence['threads']> {
-  if (selections.length > 20 || selections.some(({ threadIds }) => threadIds.length > 3))
+  if (selections.length > 21 || selections.some(({ threadIds }) => threadIds.length > 3))
     throw new RangeError('Realm Home action advice exceeds the selected window');
   const evidence = await readBoardActions(dependencies, selections, context, false);
   return evidence.threads;

@@ -8,12 +8,11 @@ import type { EditFailure, RevisedPost, WriteFailure } from './actions';
 import type { CommunityPollInput } from './community-poll-draft';
 
 type Refusal = (status: number, headers: HeadersInit | undefined, body?: unknown) => WriteFailure;
-type StartedThread = NonNullable<Awaited<ReturnType<KernelClient['threads']['post']>>['data']>['thread'];
+export type StartedThread = NonNullable<Awaited<ReturnType<KernelClient['threads']['post']>>['data']>['thread'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const nativeSubjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 type StartThreadBase = {
-  boardId: string;
   title: string;
   body: DocumentSnapshot;
   idempotencyKey: string;
@@ -21,30 +20,42 @@ type StartThreadBase = {
 };
 
 export type VoteCitation = { questionId: string; units: number; revision: number };
+type DiscussionFields = {
+  kind?: undefined;
+  voteCitation?: undefined;
+  licence?: string;
+  visibility?: 'published' | 'draft';
+  poll?: CommunityPollInput;
+};
 export type StartThreadInput = StartThreadBase &
   (
-    | {
-        kind: 'review';
-        subjectId: string;
-        subjectIds?: never;
-        voteCitation?: VoteCitation;
-        voteCitations?: VoteCitation[];
-      }
-    | { kind: 'rules'; licence: 'LicenseRef-rezics-terms'; subjectIds?: never; subjectId?: never; voteCitation?: never }
-    | ({
-        kind?: undefined;
-        voteCitation?: undefined;
-        licence?: string;
-        visibility?: 'published' | 'draft';
-        poll?: CommunityPollInput;
-      } & ({ subjectIds: string[]; subjectId?: never } | { subjectId?: string; subjectIds?: never }))
+    | ({ boardId: string; realmId?: never } & (
+        | {
+            kind: 'review';
+            subjectId: string;
+            subjectIds?: never;
+            voteCitation?: VoteCitation;
+            voteCitations?: VoteCitation[];
+          }
+        | {
+            kind: 'rules';
+            licence: 'LicenseRef-rezics-terms';
+            subjectIds?: never;
+            subjectId?: never;
+            voteCitation?: never;
+          }
+        | (DiscussionFields &
+            ({ subjectIds: string[]; subjectId?: never } | { subjectId?: string; subjectIds?: never }))
+      ))
+    | (DiscussionFields & { boardId?: never; realmId: string; subjectId: string; subjectIds?: string[] })
   );
 
 /** Validate without coercion, deduplication or truncation; order is part of the command intent. */
 export function discussionSubjectIds(input: object): string[] {
   if ('subjectIds' in input) {
     const ids = input.subjectIds;
-    if ('subjectId' in input || !Array.isArray(ids) || ids.length > 128) throw new Error('Invalid discussion subjects');
+    if (('subjectId' in input && !('realmId' in input)) || !Array.isArray(ids) || ids.length > 128)
+      throw new Error('Invalid discussion subjects');
     const seen = new Set<string>();
     for (const id of ids) {
       if (typeof id !== 'string' || !nativeSubjectId.test(id) || seen.has(id))
@@ -53,6 +64,7 @@ export function discussionSubjectIds(input: object): string[] {
     }
     return [...ids];
   }
+  if ('realmId' in input) return [];
   // Keep the original single-preset caller contract; the native command repeats reference validation.
   if (!('subjectId' in input) || input.subjectId === undefined) return [];
   if (typeof input.subjectId !== 'string' || !uuid.test(input.subjectId)) throw new Error('Invalid discussion subject');
@@ -80,9 +92,30 @@ export async function startThreadRequest(
   const authorization = viewerCredential(request);
   if (!authorization) throw new Error('A signed-in session is required to post.');
   try {
+    const destination =
+      input.realmId !== undefined
+        ? {
+            realmId: input.realmId,
+            subjectId: input.subjectId,
+            ...(subjectIds.length > 0 ? { subjectIds } : {}),
+            ...(input.poll ? { poll: input.poll } : {}),
+          }
+        : input.kind === 'review'
+          ? {
+              boardId: input.boardId,
+              kind: 'review' as const,
+              subjectIds,
+              ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
+              ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
+            }
+          : {
+              boardId: input.boardId,
+              subjectIds,
+              ...(input.kind === undefined && input.poll ? { poll: input.poll } : {}),
+            };
     const result = await client.threads.post(
       {
-        boardId: input.boardId,
+        ...destination,
         title: input.title,
         body: input.body,
         licence:
@@ -91,14 +124,6 @@ export async function startThreadRequest(
             : 'licence' in input
               ? (input.licence ?? 'LicenseRef-rezics-terms')
               : 'LicenseRef-rezics-terms',
-        ...(input.kind === 'review'
-          ? {
-              kind: 'review' as const,
-              subjectIds,
-              ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
-              ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
-            }
-          : { subjectIds, ...(input.kind === undefined && input.poll ? { poll: input.poll } : {}) }),
         visibility: input.kind === undefined ? (input.visibility ?? 'published') : 'published',
         ...(input.mediaIds === undefined || input.mediaIds.length === 0 ? {} : { mediaIds: input.mediaIds }),
       },

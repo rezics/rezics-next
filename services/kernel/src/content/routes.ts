@@ -1054,7 +1054,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             try {
               result = await createThread(dependencies, actor, body, context);
             } catch (error) {
-              if (!(error instanceof ReviewConflictError)) throw error;
+              if (!(error instanceof ReviewConflictError) || !('boardId' in body)) throw error;
               const row = await withConnection(dependencies.pool, (client) =>
                 readLiveReview.run(client, {
                   route: routeOf(actor.accountId)!,

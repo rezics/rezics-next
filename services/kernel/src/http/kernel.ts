@@ -43,7 +43,7 @@ import {
 } from '../command/receipt-key.ts';
 import { randomBytes } from 'node:crypto';
 import { pickZoneName, zoneRoutes, requireZoneResourceRuntime } from '../zones/index.ts';
-import { createZoneFollowTargetAdapter } from '../library/domain.ts';
+import { createRealmCategoryFollowTargetAdapter, createZoneFollowTargetAdapter } from '../library/domain.ts';
 import { zoneViewerActionResource } from '../zones/viewer-actions.ts';
 import type { Elysia } from 'elysia';
 import { ProblemError } from './problem.ts';
@@ -70,6 +70,8 @@ import {
   type CommunityDeclaration,
 } from '../community/declaration.ts';
 import { followingSpaceTargets } from '../community/following-space-targets.ts';
+import { readRealmCategoryById } from '../community/realm-category-identity.ts';
+import { readRealm } from '../community/realm-read.ts';
 import { accessRoutes } from '../access/routes.ts';
 import { erasureStatusRoutes } from '../access/erasure-status-route.ts';
 import { exposureRoutes } from '../access/gates/routes.ts';
@@ -1098,6 +1100,25 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     clock,
     access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
     followTargets: [
+      createRealmCategoryFollowTargetAdapter(async (actor, id, deadline) => {
+        const category = await readRealmCategoryById(dependencies.pool, id, deadline);
+        if (!category) return null;
+        const realm = await readRealm(
+          { pool: dependencies.pool, access: resolveAccess({ actions: actionCatalogue(community), realmRoleReader }) },
+          actor,
+          category.realmId,
+          { deadline },
+        );
+        return realm
+          ? {
+              id: category.id,
+              realmId: realm.realmId,
+              category: category.key,
+              revision: realm.headRevisionId,
+              label: realm.title,
+            }
+          : null;
+      }),
       createZoneFollowTargetAdapter(async (actor, id, deadline) => {
         try {
           const runtime = requireZoneResourceRuntime({

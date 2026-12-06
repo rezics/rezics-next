@@ -259,7 +259,9 @@ export function FollowingInspection({
                     ? m.following_reading_collection_id()
                     : follow.targetType === 'zone'
                       ? m.following_reading_zone_id()
-                      : m.following_reading_subject_id()
+                      : follow.targetType === 'realm_category'
+                        ? m.library_follow_count_context_id_label()
+                        : m.following_reading_subject_id()
               }
               value={follow.targetId}
               current={selection.current}

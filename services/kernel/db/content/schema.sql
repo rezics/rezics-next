@@ -2138,7 +2138,7 @@ CREATE TABLE content.authored_field_purge (
 CREATE TABLE content.board (
     route integer NOT NULL,
     board_id uuid NOT NULL,
-    subject_id uuid NOT NULL,
+    subject_id uuid,
     title text NOT NULL,
     visibility text NOT NULL,
     security_revision bigint NOT NULL,
@@ -2150,6 +2150,7 @@ CREATE TABLE content.board (
     CONSTRAINT board_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
     CONSTRAINT board_pin_revision_check CHECK ((pin_revision >= 0)),
     CONSTRAINT board_purpose_check CHECK ((purpose = ANY (ARRAY['discussion'::text, 'reviews'::text]))),
+    CONSTRAINT board_realm_default_scope CHECK (((subject_id IS NOT NULL) OR ((realm_id IS NOT NULL) AND (purpose = 'discussion'::text)))),
     CONSTRAINT board_realm_id_routed_check CHECK (((realm_id IS NULL) OR (((realm_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text) AND (route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))))),
     CONSTRAINT board_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT board_security_revision_check CHECK ((security_revision > 0)),
@@ -2681,7 +2682,7 @@ CREATE TABLE content.feed_activity (
     CONSTRAINT feed_activity_activity_id_check CHECK ((octet_length(activity_id) <= 512)),
     CONSTRAINT feed_activity_check CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT feed_activity_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT feed_activity_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'space'::text])))
+    CONSTRAINT feed_activity_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'space'::text, 'realm_category'::text])))
 );
 
 
@@ -5980,9 +5981,11 @@ CREATE TABLE content.thread (
     answer_selection_id uuid,
     accepted_answer_post_id uuid,
     accepted_answer_revision_id uuid,
+    discussion_subject_id uuid,
     CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),
     CONSTRAINT thread_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
+    CONSTRAINT thread_discussion_subject_check CHECK (((discussion_subject_id IS NULL) OR (kind = 'discussion'::text))),
     CONSTRAINT thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
     CONSTRAINT thread_review_route_check CHECK (((kind <> 'review'::text) OR (route = ((get_byte(uuid_send(author_account_id), 10) * 256) + get_byte(uuid_send(author_account_id), 11))))),
     CONSTRAINT thread_review_subject_check CHECK ((((kind = 'review'::text) AND (review_subject_id IS NOT NULL)) OR ((kind = 'discussion'::text) AND (review_subject_id IS NULL)))),
@@ -7801,10 +7804,17 @@ CREATE UNIQUE INDEX board_one_realm_reviews_idx ON content.board USING btree (ro
 
 
 --
+-- Name: board_realm_default_discussion_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX board_realm_default_discussion_idx ON content.board USING btree (route, realm_id) WHERE (subject_id IS NULL);
+
+
+--
 -- Name: board_realm_page; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_realm_page ON content.board USING btree (route, realm_id, board_id DESC) WHERE (realm_id IS NOT NULL);
+CREATE INDEX board_realm_page ON content.board USING btree (route, realm_id, board_id DESC) WHERE ((realm_id IS NOT NULL) AND (subject_id IS NOT NULL));
 
 
 --
@@ -9485,7 +9495,7 @@ CREATE TRIGGER subject_thread_identity BEFORE UPDATE ON content.subject_thread F
 -- Name: thread thread_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at');
+CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id');
 
 
 --

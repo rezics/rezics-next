@@ -1689,7 +1689,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           operationId: 'realm.create',
           'x-exposure': 'public',
           'x-action': 'realm:create',
-          'x-resource-types': ['community.realm'],
+          'x-resource-types': ['community.realm', 'content.board'],
           'x-rate-limit': writeRate(),
           security: writeSecurity,
         },

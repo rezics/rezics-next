@@ -14,7 +14,7 @@ import { threadLocation } from '../../threads/thread-href';
 import { boardPreparedSearch, boardRequestHref, boardReturnMatches } from '../../threads/board-navigation';
 import { draftFetch, PostComposer } from '../../threads/composer';
 import { ReviewFields } from '../../threads/review-fields';
-import type { VoteCitation } from '../../threads/post-writes';
+import type { StartedThread, VoteCitation } from '../../threads/post-writes';
 import { readNewThreadPage } from '../../threads/reads';
 import { PageHeading } from '../../shell/page-heading';
 import { canSubmitThread } from '../../threads/review-policy';
@@ -64,26 +64,34 @@ export async function loadAdmittedNewThreadPage(
   id: string,
   read: (expectedReaderSubject: string) => Promise<Awaited<ReturnType<typeof readNewThreadPage>>>,
 ): Promise<Awaited<ReturnType<typeof readNewThreadPage>> & { readerAdmission: ThreadCreationReaderAdmission }> {
+  return loadAdmittedThreadComposer(client, async (subject) => {
+    const page = await read(subject);
+    if (page.board.id !== id) throw notFound();
+    return page;
+  });
+}
+
+export async function loadAdmittedThreadComposer<Page extends { readerSubject: string }>(
+  client: QueryClient,
+  read: (expectedReaderSubject: string) => Promise<Page>,
+): Promise<Page & { readerAdmission: ThreadCreationReaderAdmission }> {
   const observation = observeThreadCreationReader(client);
   if (!observation) throw notFound();
   const page = await read(observation.subject);
-  if (
-    page.board.id !== id ||
-    page.readerSubject !== observation.subject ||
-    !threadCreationReaderObservationMatches(client, observation, page.readerSubject)
-  )
-    throw notFound();
+  if (!threadCreationReaderObservationMatches(client, observation, page.readerSubject)) throw notFound();
   return { ...page, readerAdmission: { observation, actualSubject: page.readerSubject } };
 }
 
 function NewThreadPage() {
   const { board, idempotencyKey, readerAdmission } = Route.useLoaderData();
   const { subject: presetSubject, subjectTitle: presetSubjectTitle, returnTo, boardReturn } = Route.useSearch();
+  const { credentialMode } = Route.useRouteContext();
   return (
     <NewThreadComposition
       board={board}
       idempotencyKey={idempotencyKey}
       readerAdmission={readerAdmission}
+      credentialMode={credentialMode}
       {...(returnTo ? { returnTo } : {})}
       {...(boardReturn ? { boardReturn } : {})}
       {...(presetSubject ? { presetSubject } : {})}
@@ -100,17 +108,20 @@ type NewThreadCompositionProps = {
   boardReturn?: string;
   presetSubject?: string;
   presetSubjectTitle?: string;
+  realmSubjectId?: string;
+  credentialMode?: 'anonymous' | 'session' | undefined;
 };
 
 export function NewThreadComposition(props: NewThreadCompositionProps) {
-  const context = threadCreationEditorKey(props.board.id, props.presetSubject);
+  const subjectRoot = props.realmSubjectId;
+  const context = threadCreationEditorKey(props.board.id, props.presetSubject, subjectRoot);
   const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
   if (editor.context !== context) {
     // Search navigation can reuse loader data. A replacement must never borrow the retired intent's key.
     setEditor({ context, key: crypto.randomUUID() });
     return null;
   }
-  return <NewThreadEditor key={editor.context} {...props} idempotencyKey={editor.key} />;
+  return <NewThreadEditor key={editor.context} {...props} idempotencyKey={editor.key} subjectRoot={subjectRoot} />;
 }
 
 function NewThreadEditor({
@@ -121,7 +132,9 @@ function NewThreadEditor({
   boardReturn,
   presetSubject,
   presetSubjectTitle,
-}: NewThreadCompositionProps) {
+  subjectRoot,
+  credentialMode,
+}: NewThreadCompositionProps & { subjectRoot: string | undefined }) {
   // Loader refreshes and display-hint changes keep the original draft and immutable command key.
   const [origin] = useState(() => {
     const locale = getLocale();
@@ -134,10 +147,12 @@ function NewThreadEditor({
     return {
       board: { id: board.id, title: board.title, purpose: board.purpose },
       boardId: board.id,
+      realmId: board.realmId,
       purpose: board.purpose,
       idempotencyKey,
       presetSubject: presetSubject ?? null,
       presetSubjectTitle: presetSubjectTitle ?? null,
+      subjectRoot,
       returnTo: boardSearch.returnTo,
       boardSearch,
       boardReturn: exactBoardReturn ?? (returnTo ? boardRequestHref(locale, board.id, boardSearch) : undefined),
@@ -153,7 +168,6 @@ function NewThreadEditor({
     readerAdmission,
   );
   const { lifetime, ticket, current, bound } = visit;
-  const { credentialMode } = Route.useRouteContext();
   const slowModeSource = useMemo(() => {
     const identity = board;
     let admitted = false;
@@ -192,10 +206,14 @@ function NewThreadEditor({
   const review = origin.purpose === 'reviews';
   const [subjectId, setSubjectId] = useState<string | null>(origin.presetSubject);
   const [discussionSubjects, setDiscussionSubjects] = useState(() =>
-    origin.presetSubject
+    origin.presetSubject && !origin.subjectRoot
       ? [contentSubjectPreset(origin.presetSubject, origin.presetSubjectTitle ?? m.thread_discussion_subject())]
       : [],
   );
+  const discussionSubjectIds = [
+    ...(origin.subjectRoot ? [origin.subjectRoot] : []),
+    ...discussionSubjects.map(({ id }) => id),
+  ];
   const [pollDraft, setPollDraft] = useState<CommunityPollDraft | null>(null);
   const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
   const [voteCitations, setVoteCitations] = useState<VoteCitation[]>([]);
@@ -234,6 +252,7 @@ function NewThreadEditor({
   const liveSubmissionContext: ThreadSubmissionContext | undefined = bound
     ? review
       ? {
+          boardId: origin.boardId,
           kind: 'review',
           subjectId: subjectId ?? '',
           ...(voteCitations.length === 1
@@ -243,7 +262,10 @@ function NewThreadEditor({
               : {}),
         }
       : {
-          subjectIds: discussionSubjects.map((subject) => subject.id),
+          ...(origin.subjectRoot && origin.realmId
+            ? { realmId: origin.realmId, subjectId: origin.subjectRoot }
+            : { boardId: origin.boardId }),
+          subjectIds: discussionSubjects.map(({ id }) => id),
           ...(poll === null ? {} : { poll }),
         }
     : undefined;
@@ -291,10 +313,17 @@ function NewThreadEditor({
                   key={compositionDestinationPanelKey(destination)}
                   destination={destination}
                   isCurrent={destinationIsCurrent}
+                  realmDiscussion={Boolean(origin.subjectRoot)}
                 />
               </aside>
             ) : null}
             <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1" inert={!editable}>
+              {bound && origin.subjectRoot && (
+                <dl data-slot="discussion-root-subject" className="min-w-0 text-sm [overflow-wrap:anywhere]">
+                  <dt className="text-muted-foreground">{m.thread_discussion_subject()}</dt>
+                  <dd className="font-semibold">{origin.presetSubjectTitle ?? m.subject_value_unlabelled()}</dd>
+                </dl>
+              )}
               {bound ? (
                 review ? (
                   <ReviewFields
@@ -312,8 +341,10 @@ function NewThreadEditor({
                     key={searchScope}
                     value={discussionSubjects}
                     onValueChange={(items) => {
-                      if (lifetime.isEditable(ticket)) setDiscussionSubjects(items);
+                      if (lifetime.isEditable(ticket))
+                        setDiscussionSubjects(items.filter(({ id }) => id !== origin.subjectRoot));
                     }}
+                    {...(origin.subjectRoot ? { requiredSubjectId: origin.subjectRoot } : {})}
                     disabled={!editable}
                     searchScope={searchScope}
                   />
@@ -330,7 +361,7 @@ function NewThreadEditor({
                   isEditable={() => lifetime.isEditable(ticket)}
                 />
               ) : null}
-              <PostComposer
+              <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                 initialKey={origin.idempotencyKey}
                 titleRequired
                 allowEmptyBody={!review && poll !== null}
@@ -345,7 +376,7 @@ function NewThreadEditor({
                           key={searchScope}
                           boardId={origin.boardId}
                           title={title}
-                          topicIds={discussionSubjects.map((subject) => subject.id)}
+                          topicIds={discussionSubjectIds}
                           locale={getLocale()}
                           isCurrent={() => lifetime.isEditable(ticket)}
                           focusTitle={focusTitle}
@@ -365,7 +396,7 @@ function NewThreadEditor({
                   getLocale(),
                   credentialMode,
                 ])}
-                slowModeCredentialMode={credentialMode}
+                {...(credentialMode === undefined ? {} : { slowModeCredentialMode: credentialMode })}
                 slowModeSource={slowModeSource}
                 submissionContext={submissionContext}
                 onIntentLockChange={handleIntentLockChange}
@@ -379,7 +410,6 @@ function NewThreadEditor({
                   if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
                   const result = await startThread({
                     data: {
-                      boardId: origin.boardId,
                       title,
                       body,
                       idempotencyKey: key,
@@ -403,7 +433,7 @@ function NewThreadEditor({
               />
             </div>
           </div>
-          {bound ? (
+          {bound && !origin.subjectRoot ? (
             <Link
               to="/boards/$id"
               params={{ id: origin.boardId }}
@@ -420,19 +450,24 @@ function NewThreadEditor({
 }
 
 type ThreadSubmissionContext =
-  | { kind: 'review'; subjectId: string; voteCitation?: VoteCitation; voteCitations?: VoteCitation[] }
-  | { subjectIds: string[]; poll?: CommunityPollInput };
+  | { boardId: string; kind: 'review'; subjectId: string; voteCitation?: VoteCitation; voteCitations?: VoteCitation[] }
+  | (({ boardId: string } | { realmId: string; subjectId: string }) & {
+      subjectIds: string[];
+      poll?: CommunityPollInput;
+    });
 
 function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): ThreadSubmissionContext | undefined {
   if (!context) return undefined;
   if ('subjectIds' in context) {
     const poll = context.poll;
     return {
+      ...context,
       subjectIds: [...context.subjectIds],
       ...(poll ? { poll: { ...poll, options: poll.options.map((option) => ({ ...option })) } } : {}),
     };
   }
   return {
+    boardId: context.boardId,
     kind: 'review',
     subjectId: context.subjectId,
     ...(context.voteCitations ? { voteCitations: context.voteCitations.map((vote) => ({ ...vote })) } : {}),

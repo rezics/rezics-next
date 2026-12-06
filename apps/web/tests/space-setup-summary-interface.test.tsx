@@ -31,6 +31,7 @@ const globals = {
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   matchMedia: window.matchMedia.bind(window),
+  scrollTo: () => {},
   IS_REACT_ACT_ENVIRONMENT: true,
 };
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -229,6 +230,8 @@ test('supplied saved title uses the shared heading; Realm warning, missing choic
     },
   });
   const title = host.querySelector('h3[data-content-item-slot="title"]')!;
+  expect(button(m.space_setup_scheme()).disabled).toBe(false);
+  expect(button(m.space_setup_board()).disabled).toBe(false);
   expect(title.textContent).toBe(longTitle);
   expect(title.closest('article')?.textContent).toContain(saved.space!.summary);
   expect(title.closest('a')).toBeNull();
@@ -252,6 +255,72 @@ test('supplied saved title uses the shared heading; Realm warning, missing choic
   expect(commands).toHaveLength(0);
   await click(button(m.space_setup_back()));
   expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.space_setup_identity());
+});
+
+test('ordinary setup finishes at the accepted Realm and retries the same uncertain create command', async () => {
+  const commands: SetupCommand[] = [];
+  let current = emptySetup;
+  let reads = 0;
+  await mount(emptySetup, {
+    ...boundary(emptySetup),
+    command: async (command) => {
+      commands.push(command);
+      if (command.step === 'space') {
+        const space = { ...saved.space!, title: command.title, address: null, realmId: null };
+        current = { ...emptySetup, space, permitted: { ...emptySetup.permitted, address: true } };
+        return { kind: 'space', space };
+      }
+      if (command.step === 'address') {
+        const space = { ...current.space!, head: id(9), address: command.address };
+        current = { ...current, space };
+        return { kind: 'space', space };
+      }
+      if (command.step === 'realm') {
+        if (commands.filter(({ step }) => step === 'realm').length === 1) return unavailable;
+        const realm = { ...saved.realm!, title: command.title, schemeId: null };
+        return { kind: 'realm', realm };
+      }
+      throw new Error(`Unexpected ordinary setup command ${command.step}`);
+    },
+    read: async () => {
+      reads++;
+      if (reads > 2) throw new Error('Setup reread would delay the confirmed Realm destination');
+      return current;
+    },
+  });
+  expect([...host.querySelectorAll('nav button')].map((node) => node.textContent?.trim())).toEqual([
+    m.space_setup_identity(),
+    m.space_setup_realm(),
+  ]);
+  await edit(host.querySelector('input')!, 'Reading Space');
+  await submit();
+  await edit(host.querySelector('input')!, 'reading-space');
+  await submit();
+  expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.space_setup_realm());
+  await edit(host.querySelector('input:not([type="search"])')!, 'Reading Realm');
+  const advanced = [...host.querySelectorAll('details')].find((node) =>
+    node.textContent?.includes(m.space_setup_reference()),
+  )!;
+  if (!advanced.open) await click(advanced.querySelector('summary')!);
+  await edit(advanced.querySelector('input')!, context.id);
+  await click(button(m.space_setup_resolve()));
+  await submit();
+  expect(host.querySelector(`a[href*="/realms/${saved.realm!.id}"]`)).toBeNull();
+  const retry = button(m.space_setup_retry());
+  retry.focus();
+  retry.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await click(retry);
+
+  expect(commands.map(({ step }) => step)).toEqual(['space', 'address', 'realm', 'realm']);
+  expect(commands[2]).toEqual(commands[3]);
+  expect(reads).toBe(2);
+  const heading = host.querySelector('section h2')!;
+  expect(heading.textContent).toBe('Reading Realm');
+  expect(window.document.activeElement).toBe(heading);
+  const open = [...host.querySelectorAll('a')].find((node) => node.textContent?.trim() === m.my_realms_open())!;
+  expect(open.getAttribute('href')).toBe(`/realms/${saved.realm!.id}`);
+  expect(host.querySelector('form')).toBeNull();
+  expect(host.textContent).not.toContain(m.space_setup_saved_hint());
 });
 
 test('result keeps supplied context, placement and visibility with independent Open board and home destinations in RTL', async () => {

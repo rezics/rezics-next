@@ -11,6 +11,7 @@ import type { ContentCommandDependencies } from './commands.ts';
 import { ContentNotFoundError, readBoard, readBoardPageActionEvidence, type ContentReadDependencies } from './reads.ts';
 import { withSubjectDiscussionReadSnapshot } from './subject-discussion-read-connection.ts';
 import type { SubjectThreadContext } from './subject-threads-context.ts';
+import { readRealmDiscussionDestination } from './realm-discussion-destination.ts';
 import readSelectedBoard from './subject-entry-board.sql';
 
 export type BoardEntryAdvice = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
@@ -49,7 +50,7 @@ export type SubjectThreadEntryDependencies = ContentReadDependencies &
 
 type SelectedBoardSource = Readonly<{
   boardId: string;
-  subjectId: string;
+  subjectId: string | null;
   realmId: string | null;
   purpose: 'discussion' | 'reviews';
   anchor: AnchoredPosition;
@@ -94,11 +95,12 @@ function exactSelection(
   source: SelectedBoardSource,
   context: SubjectThreadContext,
   selectedBoardId: string,
+  useRealmDefault: boolean,
 ): boolean {
   return (
     board.id === selectedBoardId &&
     source.boardId === selectedBoardId &&
-    source.subjectId === context.subject.id &&
+    source.subjectId === (useRealmDefault ? null : context.subject.id) &&
     source.realmId === (context.place.kind === 'realm' ? context.place.id : null) &&
     boardPlaceMatches(board, context.place) &&
     boardPurposeMatches(board, context.kind)
@@ -203,6 +205,7 @@ async function observe(
   dependencies: SubjectThreadEntryDependencies,
   boardId: string,
   subjectContext: SubjectThreadContext,
+  useRealmDefault: boolean,
   context: ReadContext,
 ): Promise<
   Readonly<{
@@ -221,7 +224,7 @@ async function observe(
     anchors.push(source.anchor);
     if (
       !samePosition(selected.anchor, source.anchor) ||
-      !exactSelection(selected.value, source, subjectContext, boardId)
+      !exactSelection(selected.value, source, subjectContext, boardId, useRealmDefault)
     )
       return { observation: null, state: 'concealed', anchors };
     const participation = await participationAdvice(dependencies, context.actor, selected.value, context.deadline);
@@ -256,15 +259,20 @@ function matchesObservation(left: PreparedObservation, right: PreparedObservatio
   );
 }
 
-/** Prepares advice only for the caller's exact selected Board. The final read reuses
- * the Board page's read/action evidence factories after Subject cards and media work. */
+/** An ordinary Realm discussion visit uses its default destination. Explicit
+ * selections keep their exact Subject association. Both renew posting evidence. */
 export async function prepareSubjectThreadEntry(
   dependencies: SubjectThreadEntryDependencies,
   subjectContext: SubjectThreadContext,
   selectedBoardId: string | undefined,
   context: ReadContext,
 ): Promise<Readonly<{ initial: SubjectThreadEntry; finish(): Promise<EntryFinish> }>> {
-  if (selectedBoardId === undefined) {
+  const useRealmDefault =
+    selectedBoardId === undefined && subjectContext.place.kind === 'realm' && subjectContext.kind === 'discussion';
+  const destination = useRealmDefault
+    ? await readRealmDiscussionDestination(dependencies.pool, subjectContext.place.id, context.deadline)
+    : selectedBoardId;
+  if (destination === undefined) {
     const selectedRequest = request(subjectContext, undefined);
     const initial: SubjectThreadEntry = { state: 'not_selected', request: selectedRequest };
     return {
@@ -275,8 +283,8 @@ export async function prepareSubjectThreadEntry(
     };
   }
 
-  const selectedRequest = request(subjectContext, selectedBoardId);
-  const initialRead = await observe(dependencies, selectedBoardId, subjectContext, context);
+  const selectedRequest = request(subjectContext, destination);
+  const initialRead = await observe(dependencies, destination, subjectContext, useRealmDefault, context);
   if (!initialRead.observation) {
     const initial = unavailableEntry(initialRead.state ?? 'unavailable', selectedRequest);
     return {
@@ -308,7 +316,7 @@ export async function prepareSubjectThreadEntry(
   return {
     initial,
     async finish() {
-      const finalRead = await observe(dependencies, selectedBoardId, subjectContext, context);
+      const finalRead = await observe(dependencies, destination, subjectContext, useRealmDefault, context);
       const anchors = [...initialRead.anchors, ...finalRead.anchors];
       if (!finalRead.observation) {
         return {

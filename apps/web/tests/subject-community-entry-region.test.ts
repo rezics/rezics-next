@@ -7,6 +7,7 @@ import { threadCreationPreset } from '../src/threads/thread-creation-lifetime';
 const subject = '01a17a3b-0884-721b-91ef-d7ffd7bb58e4';
 const board = '01a17a3b-0884-721b-91ef-d7ffd7bb58e5';
 const otherBoard = '01a17a3b-0884-721b-91ef-d7ffd7bb58e6';
+const realm = '01a17a3b-0884-721b-91ef-d7ffd7bb58e7';
 const plain: CommunityRequest = {
   kind: 'subjectThreads',
   id: subject,
@@ -90,4 +91,35 @@ test('a supplied Board without its explicit entry, or with another Board, fails 
     'unavailable',
   );
   expect(composedCommunityRegion(page(current('allowed')), plain).state).toBe('unavailable');
+});
+
+test('an ordinary Realm discussion uses the native destination for its exact Subject, Realm and purpose', () => {
+  const realmContext = {
+    ...context,
+    place: { kind: 'realm', id: realm, title: 'Reading Realm', spaceId: realm, headRevisionId: otherBoard },
+  };
+  const expected = { ...plain, place: realm };
+  const entry = {
+    ...current('allowed'),
+    request: { ...requestOf(board), placeId: realm },
+    board: { id: board, title: 'Discussions', purpose: 'discussion', realmId: realm },
+  };
+  const response = (entry: unknown) => {
+    const read = page(entry);
+    return { ...read, body: { ...read.body, context: realmContext } };
+  };
+  for (const action of ['allowed', 'sign-in', 'denied', 'unavailable'])
+    expect(composedCommunityRegion(response({ ...entry, actions: { createThread: action } }), expected)).toMatchObject({
+      state: 'ready',
+      entry: { state: 'current', board: { id: board, title: 'Discussions' }, action },
+      request: expected,
+    });
+  for (const mismatch of [
+    { ...entry, request: { ...entry.request, subjectId: otherBoard } },
+    { ...entry, request: { ...entry.request, placeId: otherBoard } },
+    { ...entry, request: { ...entry.request, selectedBoardId: otherBoard } },
+    { ...entry, board: { ...entry.board, purpose: 'reviews' } },
+    { ...entry, board: { ...entry.board, realmId: otherBoard } },
+  ])
+    expect(composedCommunityRegion(response(mismatch), expected).state).toBe('unavailable');
 });

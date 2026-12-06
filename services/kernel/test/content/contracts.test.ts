@@ -73,7 +73,10 @@ type ReadRevisionFields = Omit<model.RevisionView, 'availability' | 'body' | 'sh
 function publishedSignatures(): void {
   same<Equal<typeof commands.threadTarget, (key: Uint8Array, accountId: string, idempotencyKey: string) => Resource>>();
   same<
-    Equal<typeof commands.createThread, Command<model.ThreadInput & Readonly<{ mediaIds?: readonly string[] }>, Ids>>
+    Equal<
+      typeof commands.createThread,
+      Command<(model.ThreadInput | model.RealmSubjectThreadInput) & Readonly<{ mediaIds?: readonly string[] }>, Ids>
+    >
   >();
   same<Equal<typeof commands.createPost, Command<model.PostInput, Ids>>>();
   same<Equal<typeof commands.revisePost, Command<model.RevisionInput, Ids>>>();

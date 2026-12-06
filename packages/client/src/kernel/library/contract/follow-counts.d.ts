@@ -2,7 +2,7 @@ import type { LibraryAccountActor, LibraryActor } from './actors.ts';
 import type { FollowTargetType } from './follow-targets.ts';
 export type { FollowTargetType } from './follow-targets.ts';
 export type FollowCountTarget = Readonly<{
-    targetType: Exclude<FollowTargetType, 'zone'>;
+    targetType: Exclude<FollowTargetType, 'zone' | 'realm_category'>;
     targetId: string;
 }>;
 export type CountKey = Readonly<{

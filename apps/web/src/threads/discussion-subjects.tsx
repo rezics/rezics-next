@@ -13,6 +13,7 @@ export function DiscussionSubjects({
   onValueChange: (items: EntityPickerSubject[]) => void;
   searchScope: string;
   disabled?: boolean;
+  requiredSubjectId?: string;
 }) {
   return (
     <DiscussionSubjectsVisit
@@ -20,6 +21,7 @@ export function DiscussionSubjects({
       value={props.value}
       onValueChange={props.onValueChange}
       {...(props.disabled === undefined ? {} : { disabled: props.disabled })}
+      {...(props.requiredSubjectId ? { requiredSubjectId: props.requiredSubjectId } : {})}
     />
   );
 }
@@ -28,15 +30,17 @@ function DiscussionSubjectsVisit({
   value,
   onValueChange,
   disabled = false,
+  requiredSubjectId,
 }: {
   value: readonly EntityPickerSubject[];
   onValueChange: (items: EntityPickerSubject[]) => void;
   disabled?: boolean;
+  requiredSubjectId?: string;
 }) {
   const countId = useId();
   const [overLimit, setOverLimit] = useState(false);
   const visit = useThreadCreationVisit();
-  const limit = 128;
+  const limit = requiredSubjectId ? 127 : 128;
 
   function choose(items: EntityPickerSubject[]) {
     if (disabled || !visit.isEditable()) return;
@@ -57,7 +61,12 @@ function DiscussionSubjectsVisit({
       <EntityPicker
         multiple
         label={m.thread_discussion_subjects()}
-        search={searchContentSubjects}
+        search={
+          requiredSubjectId
+            ? async (text, signal) =>
+                (await searchContentSubjects(text, signal)).filter(({ id }) => id !== requiredSubjectId)
+            : searchContentSubjects
+        }
         src={coverSrc}
         value={value}
         disabled={disabled}

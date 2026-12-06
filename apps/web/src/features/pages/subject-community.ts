@@ -79,7 +79,7 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
 };
 export type CommunityEntryAction = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
 /**
- * The native creation entry for the supplied Board, decoded from the installed `entry`.
+ * The native creation entry for the explicit or Realm-selected destination.
  * Advice only presents the composer link; the composer and thread command stay authoritative.
  */
 export type CommunityEntry =
@@ -265,33 +265,42 @@ function communityReactionFreshness(value: unknown): CommunityReactionFreshness 
 const entryActions = new Set<string>(['allowed', 'denied', 'sign-in', 'unavailable']);
 
 /**
- * Decode the closed entry against the exact request it answers. A response without `entry` is the
- * no-Board answer, which is `not_selected`; a supplied Board must receive an explicit entry.
+ * Bind native advice to the exact Subject, place and kind. A Realm discussion can receive
+ * a server-selected destination when the request omitted a Board.
  */
 function communityEntry(value: unknown, expected: CommunityRequest): CommunityEntry | undefined {
   if (value === undefined) return expected.board === undefined ? { state: 'not_selected' } : undefined;
   if (!isRecord(value) || !isRecord(value.request)) return undefined;
   const request = value.request;
+  const selectedBoardId = request.selectedBoardId;
+  const realmDestination =
+    expected.board === undefined && expected.place !== GLOBAL && expected.threadKind === 'discussion';
   if (
     request.subjectId !== expected.id ||
     request.placeId !== expected.place ||
     request.kind !== expected.threadKind ||
-    request.selectedBoardId !== expected.board
+    (!realmDestination && selectedBoardId !== expected.board)
   )
     return undefined;
-  if (value.state === 'not_selected') return expected.board === undefined ? { state: 'not_selected' } : undefined;
-  if (expected.board === undefined) return undefined;
+  if (value.state === 'not_selected') return selectedBoardId === undefined ? { state: 'not_selected' } : undefined;
+  if (!nativeId(selectedBoardId)) return undefined;
   if (value.state === 'concealed') return { state: 'concealed' };
   if (value.state === 'unavailable') return { state: 'unavailable' };
   if (value.state !== 'current') return undefined;
   const board = value.board;
   const actions = value.actions;
-  if (!isRecord(board) || board.id !== expected.board || !isRecord(actions)) return undefined;
+  if (
+    !isRecord(board) ||
+    board.id !== selectedBoardId ||
+    (realmDestination && (board.realmId !== expected.place || board.purpose !== 'discussion')) ||
+    !isRecord(actions)
+  )
+    return undefined;
   const action = actions.createThread;
   const title = board.title;
   if (typeof action !== 'string' || !entryActions.has(action)) return undefined;
   if (title !== null && (typeof title !== 'string' || title.length > COMMUNITY_TEXT_LIMIT)) return undefined;
-  return { state: 'current', board: { id: expected.board, title }, action: action as CommunityEntryAction };
+  return { state: 'current', board: { id: selectedBoardId, title }, action: action as CommunityEntryAction };
 }
 
 function communityReactionCounts(value: unknown): CommunityReactionCounts | null {

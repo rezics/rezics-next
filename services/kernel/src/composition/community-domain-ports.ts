@@ -39,6 +39,7 @@ import * as nativeHttpRequest from '../http/request.ts';
 import * as nativeContentMedia from '../content/media.ts';
 import * as nativeContentSchemas from '../content/schemas.ts';
 import * as nativeContentBoards from '../content/boards.ts';
+import { prepareRealmDiscussionDestination } from '../content/realm-discussion-destination.ts';
 import * as nativeAccessHandleHolder from '../access/handle-holder.ts';
 import * as nativeLibraryFollows from '../library/follows.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
@@ -84,6 +85,7 @@ export function composeCommunityDomainPorts(): void {
     ResourceAccessWriteDeniedError: nativeAccessResourceDenials.ResourceAccessWriteDeniedError,
     resourceAuthorization: nativeAccessIndex.resourceAuthorization,
     createResourcePublicEligibility: nativeAccessIndex.createResourcePublicEligibility,
+    createResourceCreationManifest: nativeAccessIndex.createResourceCreationManifest,
     initializeResourceGrants: nativeAccessIndex.initializeResourceGrants,
     parentCreationAuthorization: nativeAccessIndex.parentCreationAuthorization,
     approveRealmClaim: nativeAccessIndex.approveRealmClaim,
@@ -134,6 +136,7 @@ export function composeCommunityDomainPorts(): void {
     ContentIdSchema: nativeContentSchemas.ContentIdSchema,
     ContentRealmImageSchema: nativeContentSchemas.RealmPresentationImageSchema,
     sitemapPageSchema: nativeContentSchemas.sitemapPageSchema,
+    prepareRealmDiscussionDestination,
     listRealmBoards: nativeContentBoards.listRealmBoards,
     handleHolder: nativeAccessHandleHolder.handleHolder,
     createFollowCommands: nativeLibraryFollows.createFollowCommands,

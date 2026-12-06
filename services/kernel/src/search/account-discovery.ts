@@ -1045,7 +1045,7 @@ export function createDiscoveryProjection(options: {
           actions,
           repair,
           null,
-          !repair && actions.length > 0 ? { ordinaryHome: partition, births } : {},
+          !repair && actions.length > 0 ? { ordinaryHome: partition, ...(births === undefined ? {} : { births }) } : {},
         );
       }
     }

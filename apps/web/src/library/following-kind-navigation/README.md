@@ -1,6 +1,6 @@
 # Following kind navigation
 
-The URL `kind` names all, subject, collection, space or zone. Omission means all; unknown or malformed values are invalid.
+The URL `kind` names all, subject, collection, space, zone or realm_category. Omission means all. Unknown or malformed values are invalid.
 Kind links start without a cursor. Browser history retains the kind and opaque cursor together. Read provenance,
 query identity and visit retirement include the kind; changing the address retires inspection and late row callbacks.
 The list remains bounded to twenty FULL rows with native order, locale and destination/action projections unchanged.

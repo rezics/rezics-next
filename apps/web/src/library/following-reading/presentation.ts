@@ -4,6 +4,7 @@ import { displayLibraryTitle } from '../title';
 import { suppliedDestination } from './destinations';
 
 export function followingTargetKind(follow: MineFollow): string {
+  if (follow.targetType === 'realm_category') return m.subject_characters();
   return follow.targetType === 'subject'
     ? m.library_follow_count_context_subject()
     : follow.targetType === 'collection'

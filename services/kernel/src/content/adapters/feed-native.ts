@@ -6,6 +6,7 @@ import {
   discloseThreads,
   readBoard,
   readPost,
+  readThreadSearchMetadata,
   readCitationDisclosure,
   type PostEntry,
   type ThreadView,
@@ -31,6 +32,7 @@ import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
 import { openFollowingSpace, type FollowingSpace } from '../feed-space.ts';
 import { openSpaceSubjectPopulation, type SpaceSubjectPopulation } from '../feed-subject-scope.ts';
+import { prepareRealmCategoryMatch } from '../realm-category-match.ts';
 import type { FeedDependencies, FeedProducerCapabilities } from './feed-capabilities.ts';
 export type { FeedDependencies } from './feed-capabilities.ts';
 import { isDiscoveryReview, isFollowingPost, isFollowingThread } from '../core/index.ts';
@@ -139,6 +141,7 @@ export function createNativeFeedPorts(
   const content = { ...deps, access: deps.contentAccess };
   const contextSources = new Map<string, Readonly<{ thread: ThreadView; post?: PostEntry }>>();
   const activitySources = new Map<string, ActivityRef>();
+  const categoryMatches = new Map<string, NonNullable<Awaited<ReturnType<typeof prepareRealmCategoryMatch>>>>();
   const contextWitnesses = new Map<string, string>();
   let contextReferences: Array<FeedContentContextReference & { source: 'discovery' | 'following' }> = [];
   let initialActivity: Awaited<ReturnType<ReturnType<typeof createConversationActivityBatch>['select']>> = [];
@@ -151,6 +154,23 @@ export function createNativeFeedPorts(
       ?.status;
     if (status === 'unavailable') throw new ProblemError('dependency_unavailable');
     return status === 'following';
+  }
+
+  async function categoryCurrent(item: FeedItem, actor: Actor, deadline: number): Promise<boolean> {
+    if (activitySources.get(item.id)?.target.type !== 'realm_category') return true;
+    const match = categoryMatches.get(item.id);
+    const original = contextSources.get(item.id)?.thread.firstPost;
+    if (!match || original?.availability !== 'available') return false;
+    const current = await readThreadSearchMetadata(content, original.threadId, {
+      actor,
+      deadline,
+      authorRealmId: match.realmId,
+    });
+    return (
+      current.value?.openingId === original.id &&
+      current.value.openingRevisionId === original.revisionId &&
+      (await match.current())
+    );
   }
 
   async function hydrate(
@@ -175,6 +195,20 @@ export function createNativeFeedPorts(
         !thread.subjectIds.includes(activity.target.id)
       )
         return null;
+      if (activity.target.type === 'realm_category') {
+        if (object.kind !== 'thread' || thread.kind !== 'discussion') return null;
+        const match = await prepareRealmCategoryMatch(
+          content,
+          actor,
+          { categoryId: activity.target.id },
+          thread.subjectIds,
+          deadline,
+        );
+        if (!match) return null;
+        const board = (await readBoard(content, thread.boardId, { actor, deadline })).value;
+        if (board?.realmId !== match.realmId) return null;
+        categoryMatches.set(activity.id, match);
+      }
       if (activity.target.type === 'space') {
         if (followingSpace && activity.target.id !== followingSpace.spaceId) return null;
         if (followingSpace) {
@@ -558,6 +592,7 @@ export function createNativeFeedPorts(
       },
       async contentContext(items, actor, languages, deadline) {
         const live = asPlatformActor(actor, liveActor());
+        const discussionSubjects = new Map<string, string>();
         contextReferences = [];
         contextWitnesses.clear();
         for (const item of items) {
@@ -571,6 +606,9 @@ export function createNativeFeedPorts(
             });
           } else if (isFollowingThread(item)) {
             const source = contextSources.get(item.id);
+            const target = activitySources.get(item.id)?.target;
+            if (source?.thread.kind === 'discussion' && target?.type === 'subject')
+              discussionSubjects.set(item.id, target.id);
             contextReferences.push({
               key: item.id,
               source: item.source,
@@ -608,6 +646,9 @@ export function createNativeFeedPorts(
             },
           );
           const composed = await composition.finish();
+          const visibleSubjects = discussionSubjects.size
+            ? await publicSummary.read(actor, [...new Set(discussionSubjects.values())], languages, deadline)
+            : null;
           const concealed = new Set<string>();
           for (const reference of contextReferences) {
             const item = items.find((candidate) => candidate.id === reference.key);
@@ -615,11 +656,19 @@ export function createNativeFeedPorts(
             if (context)
               contextWitnesses.set(reference.key, JSON.stringify({ thread: context.thread, post: context.post }));
             const thread = context?.thread;
+            const discussionSubject = discussionSubjects.get(reference.key);
+            const original = contextSources.get(reference.key)?.thread;
             if (
               !item ||
               !thread ||
               thread.availability !== 'available' ||
-              thread.firstPost.availability !== 'available'
+              thread.firstPost.availability !== 'available' ||
+              (discussionSubject !== undefined &&
+                (!visibleSubjects?.has(discussionSubject) || !thread.subjectIds.includes(discussionSubject))) ||
+              (categoryMatches.has(reference.key) &&
+                (original?.firstPost.availability !== 'available' ||
+                  thread.boardId !== original.boardId ||
+                  thread.firstPost.revisionId !== original.firstPost.revisionId))
             ) {
               concealed.add(reference.key);
               continue;
@@ -777,7 +826,9 @@ export function createNativeFeedPorts(
           const currentFollowing = await Promise.all(
             selectedFollowing.map(async (item) => ({
               id: item.id,
-              current: await supported(activitySources.get(item.id)!, live, deadline),
+              current:
+                (await categoryCurrent(item, live, deadline)) &&
+                (await supported(activitySources.get(item.id)!, live, deadline)),
             })),
           );
           const withdrawn = new Set(currentFollowing.filter(({ current }) => !current).map(({ id }) => id));
@@ -812,7 +863,7 @@ export function createNativeFeedPorts(
             languages,
           )
         ).finish();
-        return items.filter((item) => {
+        const current = items.filter((item) => {
           if (!contextWitnesses.has(item.id)) return true;
           const context = finalContexts.contexts.get(item.id);
           return (
@@ -820,6 +871,16 @@ export function createNativeFeedPorts(
             JSON.stringify({ thread: context.thread, post: context.post }) === contextWitnesses.get(item.id)
           );
         });
+        const stillFollowing = await Promise.all(
+          current.map(async (item) => {
+            const activity = activitySources.get(item.id);
+            return (
+              activity?.target.type !== 'realm_category' ||
+              ((await categoryCurrent(item, live, deadline)) && (await supported(activity, live, deadline)))
+            );
+          }),
+        );
+        return current.filter((_, index) => stillFollowing[index]);
       },
     },
     classifyFailure: (error) => sourceState(error, capabilities),

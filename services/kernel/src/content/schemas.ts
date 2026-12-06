@@ -504,22 +504,38 @@ export function BoardViewSchema() {
   );
 }
 export function ThreadInputSchema() {
-  return memoizedValue(ThreadInputSchema, () =>
-    t.Object(
-      {
-        kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
-        title: t.String({ minLength: 1, maxLength: 1024 }),
-        body: document(),
-        ...references,
-        visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
-        mediaIds: t.Optional(media),
-        voteCitation: t.Optional(voteCitation()),
-        voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
-        poll: t.Optional(CommunityPollInputSchema),
-      },
-      closed,
-    ),
-  );
+  return memoizedValue(ThreadInputSchema, () => {
+    const content = {
+      title: t.String({ minLength: 1, maxLength: 1024 }),
+      body: document(),
+      visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
+      mediaIds: t.Optional(media),
+      poll: t.Optional(CommunityPollInputSchema),
+    };
+    return t.Union([
+      t.Object(
+        {
+          ...content,
+          ...references,
+          kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
+          voteCitation: t.Optional(voteCitation()),
+          voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
+        },
+        closed,
+      ),
+      t.Object(
+        {
+          ...content,
+          kind: t.Optional(t.Literal('discussion')),
+          licence,
+          realmId: ContentIdSchema,
+          subjectId: ContentIdSchema,
+          subjectIds: t.Optional(subjects),
+        },
+        closed,
+      ),
+    ]);
+  });
 }
 export function PostInputSchema() {
   return memoizedValue(PostInputSchema, () =>

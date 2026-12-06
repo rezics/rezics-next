@@ -47,7 +47,7 @@ export const FOLLOW_ROW_BYTES = size({
   route: 65535,
   accountId: uuid,
   targetId: uuid,
-  targetType: 'collection',
+  targetType: 'realm_category',
   state: 'unfollowed',
   reason: 'membership',
   createdAt: timestamp,

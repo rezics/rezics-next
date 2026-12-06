@@ -343,21 +343,28 @@ export function createDefaultDiscoverySearch(
       if (enrollmentOnly && (request.cursor || request.kindPage?.cursor))
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
       const ownerAdmission = actor.kind === 'anonymous' ? context.bookOwnerAdmission : undefined;
-      const sharedOpening =
+      const ownerAdapters =
         ownerAdmission &&
-        book?.metadataKinds.includes('review') &&
-        producers.metadataProducers.review?.pageCapabilityWitness === 'none';
-      const ownerAdapters = sharedOpening
-        ? await bookOwners.observe(
-            JSON.stringify([generation, book.uuid, book.incarnation, current.digest, current.head, book.metadataKinds]),
-            book.metadataKinds,
-            ownerAdmission,
-          )
-        : await resolveDiscoveryOwnerAdapters(
-            producers,
-            activeGeneration.metadataKinds,
-            enrollmentOnly || book ? 'population' : undefined,
-          );
+        book &&
+        book.metadataKinds.includes('review') &&
+        producers.metadataProducers.review?.pageCapabilityWitness === 'none'
+          ? await bookOwners.observe(
+              JSON.stringify([
+                generation,
+                book.uuid,
+                book.incarnation,
+                current.digest,
+                current.head,
+                book.metadataKinds,
+              ]),
+              book.metadataKinds,
+              ownerAdmission,
+            )
+          : await resolveDiscoveryOwnerAdapters(
+              producers,
+              activeGeneration.metadataKinds,
+              enrollmentOnly || book ? 'population' : undefined,
+            );
       const missingKinds = activeGeneration.metadataKinds.filter((kind) => !ownerAdapters.metadataProducers[kind]);
       if (missingKinds.length) {
         observe('capability', missingKinds.includes('space') ? 'published_space_reader_missing' : 'capability_changed');

@@ -235,25 +235,14 @@ export declare function BoardViewSchema(): import("typebox").TUnsafe<Readonly<{
     availability: import("./model.ts").Availability;
     createdAt: string;
 }>>;
-export declare function ThreadInputSchema(): import("typebox").TObject<{
+export declare function ThreadInputSchema(): import("typebox").TUnion<[import("typebox").TObject<{
     licence: import("typebox").TString;
     subjectIds: import("typebox").TArray<import("typebox").TString>;
     boardId: import("typebox").TString;
-    kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;
     title: import("typebox").TString;
     body: import("typebox").TUnsafe<DocumentSnapshot>;
     visibility: import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>;
     mediaIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
-    voteCitation: import("typebox").TOptional<import("typebox").TObject<{
-        questionId: import("typebox").TString;
-        units: import("typebox").TInteger;
-        revision: import("typebox").TInteger;
-    }>>;
-    voteCitations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-        questionId: import("typebox").TString;
-        units: import("typebox").TInteger;
-        revision: import("typebox").TInteger;
-    }>>>;
     poll: import("typebox").TOptional<import("typebox").TObject<{
         question: import("typebox").TString;
         options: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
@@ -265,7 +254,39 @@ export declare function ThreadInputSchema(): import("typebox").TObject<{
         }>]>>;
         closesAt: import("typebox").TOptional<import("typebox").TString>;
     }>>;
-}>;
+    kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;
+    voteCitation: import("typebox").TOptional<import("typebox").TObject<{
+        questionId: import("typebox").TString;
+        units: import("typebox").TInteger;
+        revision: import("typebox").TInteger;
+    }>>;
+    voteCitations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+        questionId: import("typebox").TString;
+        units: import("typebox").TInteger;
+        revision: import("typebox").TInteger;
+    }>>>;
+}>, import("typebox").TObject<{
+    title: import("typebox").TString;
+    body: import("typebox").TUnsafe<DocumentSnapshot>;
+    visibility: import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>;
+    mediaIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
+    poll: import("typebox").TOptional<import("typebox").TObject<{
+        question: import("typebox").TString;
+        options: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
+            kind: import("typebox").TLiteral<"text">;
+            label: import("typebox").TString;
+        }>, import("typebox").TObject<{
+            kind: import("typebox").TLiteral<"subject">;
+            subjectId: import("typebox").TString;
+        }>]>>;
+        closesAt: import("typebox").TOptional<import("typebox").TString>;
+    }>>;
+    kind: import("typebox").TOptional<import("typebox").TLiteral<"discussion">>;
+    licence: import("typebox").TString;
+    realmId: import("typebox").TString;
+    subjectId: import("typebox").TString;
+    subjectIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
+}>]>;
 export declare function PostInputSchema(): import("typebox").TObject<{
     visibility: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>>;
     body: import("typebox").TUnsafe<DocumentSnapshot>;

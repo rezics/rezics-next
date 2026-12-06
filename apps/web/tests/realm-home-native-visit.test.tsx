@@ -107,7 +107,13 @@ mock.module('../src/community/space-actions', () => ({
     return membershipAction();
   },
 }));
-mock.module('../src/library/follow-target-control', () => ({ FollowTargetControl: () => null }));
+const followTargets: string[] = [];
+mock.module('../src/library/follow-target-control', () => ({
+  FollowTargetControl: ({ targetId }: { targetId: string }) => {
+    followTargets.push(targetId);
+    return null;
+  },
+}));
 mock.module('../src/accounts/resource-access/link', () => ({ ResourceAccessLink: () => null }));
 mock.module('../src/community/space-setup-page', () => ({
   SpaceSetupEntry: () => null,
@@ -357,6 +363,7 @@ test('Realm Home and shelves use the installed root-derived client transport wit
     path: string;
     languages: string[];
     cursor: string | null;
+    category: string | null;
     authorization: string | null;
     cache: RequestCache;
   }[] = [];
@@ -369,6 +376,7 @@ test('Realm Home and shelves use the installed root-derived client transport wit
         path: url.pathname,
         languages: url.searchParams.getAll('languages'),
         cursor: url.searchParams.get('cursor'),
+        category: url.searchParams.get('category'),
         authorization: request.headers.get('authorization'),
         cache: request.cache,
       });
@@ -378,7 +386,12 @@ test('Realm Home and shelves use the installed root-derived client transport wit
   const bound = bindNativeRealmHomeOperations(client, { headers: { authorization: 'Bearer prepared' } });
   const home = await bound.home({ realmId: id(1), languages: ['zh-Hant', 'en'] });
   const boards = await bound.boardShelf({ realmId: id(1), cursor: 'boards-raw' });
-  const publications = await bound.publicationShelf({ realmId: id(1), languages: ['ja'], cursor: 'publications-raw' });
+  const publications = await bound.publicationShelf({
+    realmId: id(1),
+    languages: ['ja'],
+    cursor: 'publications-raw',
+    category: 'characters',
+  });
   expect([home.status, boards.status, publications.status]).toEqual([200, 200, 200]);
   expect(home.data?.realm.realmId).toBe(id(1));
   expect(requests).toEqual([
@@ -387,6 +400,7 @@ test('Realm Home and shelves use the installed root-derived client transport wit
       path: `/v1/realms/${id(1)}/home`,
       languages: ['zh-Hant', 'en'],
       cursor: null,
+      category: null,
       authorization: 'Bearer prepared',
       cache: 'no-store',
     },
@@ -395,6 +409,7 @@ test('Realm Home and shelves use the installed root-derived client transport wit
       path: `/v1/realms/${id(1)}/boardShelf`,
       languages: [],
       cursor: 'boards-raw',
+      category: null,
       authorization: 'Bearer prepared',
       cache: 'no-store',
     },
@@ -403,6 +418,7 @@ test('Realm Home and shelves use the installed root-derived client transport wit
       path: `/v1/realms/${id(1)}/publicationShelf`,
       languages: ['ja'],
       cursor: 'publications-raw',
+      category: 'characters',
       authorization: 'Bearer prepared',
       cache: 'no-store',
     },
@@ -514,6 +530,7 @@ async function paint(page: SpacePageData, source = operations, admission?: Space
 }
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  followTargets.length = 0;
   visitLocale = 'en';
   joinAdviceReads.length = 0;
   membershipActionCalls.length = 0;
@@ -794,6 +811,65 @@ test('native sparse continuation retries the same board cursor and leaves public
     unavailable: 0,
   });
   expect(calls.at(-1)).toBe('publications:publications-one');
+});
+
+test('Characters continue through a sparse category page and open Discussion with the supplying window as the return', async () => {
+  const page = await readNativeRealmHome(operations, input);
+  page.realm!.boards.push({ id: id(80), title: 'Existing Board', purpose: 'discussion', visibility: 'published' });
+  const character = fixture(1).publications.items[0]!;
+  character.summary = {
+    ...character.summary,
+    type: 'wd:Q95074',
+    types: ['wd:Q95074'],
+    label: { value: 'Adopted character', language: 'en' },
+  };
+  const identity = { id: id(55), key: 'characters' } as const;
+  const reads: { realmId: string; cursor?: string; category?: string }[] = [];
+  const source: NativeRealmHomeOperations = {
+    ...operations,
+    publicationShelf: async (input) => {
+      reads.push(input);
+      return {
+        status: 200,
+        data: input.cursor
+          ? { items: [character], next: null, category: identity }
+          : { items: [], next: 'continue-characters', category: identity },
+      };
+    },
+  };
+  router.history.push('/en/spaces/realm?view=categories');
+  await router.load();
+  await paint(page, source, undefined, true);
+  const category = host.querySelector('[data-slot="realm-community-characters"]')!;
+  const boards = host.querySelector('[data-slot="realm-community-boards"]')!;
+  expect(Array.from(category.parentElement!.children).indexOf(category)).toBeLessThan(
+    Array.from(category.parentElement!.children).indexOf(boards),
+  );
+  expect(boards.textContent).toContain('Existing Board');
+  expect(category.textContent).toContain(m.character_person_page_empty());
+  expect(followTargets).toContain(identity.id);
+  expect(reads).toMatchObject([{ realmId: id(1), category: 'characters' }]);
+
+  await settle(() => category.querySelector('button')!.click());
+  expect(reads).toMatchObject([
+    { realmId: id(1), category: 'characters' },
+    { realmId: id(1), category: 'characters', cursor: 'continue-characters' },
+  ]);
+  const link = category.querySelector<HTMLAnchorElement>('a[href*="/discussion"]')!;
+  const destination = new URL(link.href);
+  expect(destination.pathname).toBe(`/en/subjects/${character.summary.id}/adopted-character/discussion`);
+  expect(destination.searchParams.get('realm')).toBe(id(1));
+  const back = destination.searchParams.get('via')!;
+  expect(back).toBe(
+    `/en/spaces/realm?node=characters&cursor=continue-characters#realm-character-${character.summary.id}`,
+  );
+  await act(async () => {
+    router.history.push(back);
+    await router.load();
+  });
+  await settle(() => {});
+  expect(reads.at(-1)).toMatchObject({ realmId: id(1), category: 'characters', cursor: 'continue-characters' });
+  expect(document.activeElement?.id).toBe(`realm-character-${character.summary.id}`);
 });
 
 test('presentation replacement and credential, account or reader retirement discard pending rows and private presentation', async () => {

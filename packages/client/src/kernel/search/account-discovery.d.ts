@@ -90,7 +90,7 @@ export declare function createDiscoveryProjection(options: {
     target: DiscoveryTarget;
     metadataProducers?: DiscoveryMetadataProducers;
 }): {
-    project: (partition: number, input: readonly DiscoveryKey[], atLeast?: bigint, repair?: boolean) => Promise<void>;
+    project: (partition: number, input: readonly DiscoveryKey[], atLeast?: bigint, repair?: boolean, births?: ReadonlySet<string>) => Promise<void>;
     creditDependents: (query: CreditDependentQuery) => Promise<DiscoveryKey[]>;
     prepareRepair: (id: string, obligation: bigint, owner?: DiscoveryKey['owner']) => Promise<DiscoveryIndexAction[]>;
     applyRepair: (actions: readonly DiscoveryIndexAction[]) => Promise<Readonly<{

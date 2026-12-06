@@ -89,12 +89,7 @@ export function RealmCommunityBoards({
 }) {
   const locale = getLocale();
   return (
-    <RealmShelfSection
-      node="boards"
-      title={directory ? m.realm_view_categories() : m.realm_boards_heading()}
-      focus={focus}
-      continuation={continuation}
-    >
+    <RealmShelfSection node="boards" title={m.realm_boards_heading()} focus={focus} continuation={continuation}>
       {directory ? null : (
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.community_boards_description()}</p>
       )}
@@ -103,7 +98,7 @@ export function RealmCommunityBoards({
           aria-hidden="true"
           className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-8 border-b border-border pb-2 text-xs font-medium text-muted-foreground md:grid"
         >
-          <span>{m.realm_category_column()}</span>
+          <span>{m.realm_boards_heading()}</span>
           <span>{m.realm_board_recent()}</span>
         </div>
       ) : null}

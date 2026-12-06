@@ -3422,7 +3422,14 @@ Zone replacements use the existing source hook, owner outgoing counter, negative
 terminal-follower cleanup. Their internal target total is initialized at its first native delivery, so existing
 partition bootstrap coverage is unchanged. The private target-count HTTP vocabulary remains Subject,
 Collection and Space; Zones add no public counts, recommendation or ranking projection.
-Zone follows do not enqueue activity backfill; the existing activity inventory remains Subject, Collection and Space.
+Zone follows do not enqueue activity backfill.
+
+A Realm Characters category has its own routed Follow identity. FULL exposes its current native label and
+`destination: {kind: "realm_category", realmId, category: "characters"}`. The Realm owner admits each
+observation, and Library compares the exact identity, Realm, category, revision and label before returning it.
+An unavailable category retains the private edge and its remove action. Category edges use the standard Follow
+activity inventory and inverse delivery. Their internal total is initialized on first delivery for fanout and
+erasure. The target follower-count APIs continue to admit Subject, Collection and Space.
 
 Focused deferred acceptance: native publish/follow/replay, selected-kind and mixed FULL pages with bounded
 cursors, current label changes, revoked/private/withheld/deleted concealment, unfollow after read loss,
@@ -3582,7 +3589,7 @@ identity/custody and cost proof is pending; source typing does not certify these
 
 ### Follow page
 
-- Decision: the optional `/v1/follows` selector is `targetType` with `subject`, `collection`, `space` and `zone`; omission selects all native kinds.
+- Decision: the optional `/v1/follows` selector is `targetType` with `subject`, `collection`, `space`, `zone` and `realm_category`; omission selects all native kinds.
 - Touches: All-kind keysets use `follow_account_page` `(route, account_id, state, updated_at DESC, target_id)`. A selected kind uses `follow_account_kind_page` `(route, account_id, target_type, state, updated_at DESC, target_id)`. Both updated-time branches apply the same kind predicate before ordering and limit, so a selected population is sought in the index instead of filtered from an all-kind page. The command page is one statement. The HTTP page also reads the partition epoch. Its first fetch is `min(100, s + 1)`; when `s` is 100 and that fetch does not show another row, a second limit-1 call checks the same kind. A sealed cursor binds `follow.list`, the exact account, selected kind or all mode, `state = following`, and the native partition epoch.
 - Bound: The page statement is `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1. HTTP at `s` = 100 adds the probe, so `S` is 1 or 2, plus the partition read. No command envelope. Both modes read current rows; follow or unfollow changes between pages follow the existing keyset consistency rule and add no snapshot authority.
 - Growth evidence: Existing all-kind measurements remain in `test/library/follows.test.ts` and `test/library/follow-store.test.ts`. `test/library/following-kind-growth.test.ts` now captures the whole HTTP selected-kind path with a fixed 102-edge Subject neighborhood while unrelated owner follows grow at 64, 512 and 4096, then keeps that population fixed while receipt, outbox and write-basis history grow independently. It records the first and deep FULL pages, empty and denied results, native page SQL/derived binds/plans, rows, buffers, statements and bytes against `follow-operation-bounds.ts`; native measurement execution remains post-integration.

@@ -1,3 +1,4 @@
+import { SearchUnavailableError } from './operation-outcomes.ts';
 export { SearchUnavailableError } from './operation-outcomes.ts';
 export declare const INDEX_UUID_QUERY: Readonly<{
     filter_path: "*.settings.index.uuid,error,status";
@@ -34,6 +35,13 @@ export type OpenSearch = {
         timeoutMs?: number;
         signal?: AbortSignal;
     }): Promise<T>;
+    /** Exact original JSON source proof for a keyed write already behind a refresh barrier. */
+    verifyRefreshedSource?(expected: Readonly<{
+        index: string;
+        id: string;
+        version: bigint;
+        source: string;
+    }>, options?: Pick<SearchRequestOptions, 'timeoutMs' | 'signal'>): Promise<void>;
 };
 export declare class OpenSearchError extends Error {
     status: number;
@@ -42,6 +50,10 @@ export declare class OpenSearchError extends Error {
     body: unknown;
     constructor(status: number, body: unknown);
 }
+/** A successful HTTP response crossed the bounded native transport allowance. */
+export declare class OpenSearchResponseTooLargeError extends SearchUnavailableError {
+}
+export declare function parseOpenSearchJson(text: string): unknown;
 export declare function createOpenSearch(url: string, options?: {
     timeoutMs?: number;
     /** Internal tests may only lower the hard ceiling. */ maxResponseBytes?: number;

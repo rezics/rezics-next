@@ -2,15 +2,20 @@ import { locales } from '../paraglide/runtime.js';
 
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const realmShelfHeading = { boards: 'realm-boards-heading', publications: 'realm-published-heading' } as const;
+export const realmShelfHeading = {
+  boards: 'realm-boards-heading',
+  publications: 'realm-published-heading',
+  characters: 'realm-characters-heading',
+} as const;
+const realmShelfRow = { boards: 'board', publications: 'publication', characters: 'character' } as const;
 export const realmReadingScheduleHeading = 'realm-reading-schedule';
 export type RealmReadingNode = keyof typeof realmShelfHeading;
 export type RealmReadingSearch = { node?: RealmReadingNode; cursor?: string };
 
-/** Only these two native shelf readers consume a Realm page's node and cursor. */
+/** Only a native shelf reader can consume a Realm page's node and cursor. */
 export function realmReadingSearch(value: Record<string, unknown>): RealmReadingSearch {
   const node = value.node;
-  if (node !== 'boards' && node !== 'publications') return {};
+  if (node !== 'boards' && node !== 'publications' && node !== 'characters') return {};
   const cursor = value.cursor;
   return {
     node,
@@ -56,12 +61,11 @@ export function realmReadingReturn(value: unknown, locale?: string): string | un
       (input.cursor !== undefined && input.cursor !== search.cursor)
     )
       return;
-    const selected = /^#realm-(board|publication)-([0-9a-f-]{36})$/i.exec(url.hash);
+    const selected = /^#realm-(board|publication|character)-([0-9a-f-]{36})$/i.exec(url.hash);
     if (
       url.hash &&
-      url.hash !== `#${realmShelfHeading.boards}` &&
-      url.hash !== `#${realmShelfHeading.publications}` &&
-      !(selected && uuid.test(selected[2]!) && search.node === (selected[1] === 'board' ? 'boards' : 'publications'))
+      !Object.values(realmShelfHeading).some((heading) => url.hash === `#${heading}`) &&
+      !(selected && uuid.test(selected[2]!) && search.node && selected[1] === realmShelfRow[search.node])
     )
       return;
     if (search.node && url.hash && !selected && url.hash !== `#${realmShelfHeading[search.node]}`) return;
@@ -86,9 +90,7 @@ export function realmShelfReturn(input: {
   url.searchParams.set('node', input.node);
   if (input.cursor) url.searchParams.set('cursor', input.cursor);
   url.hash =
-    input.id && uuid.test(input.id)
-      ? `realm-${input.node === 'boards' ? 'board' : 'publication'}-${input.id}`
-      : realmShelfHeading[input.node];
+    input.id && uuid.test(input.id) ? `realm-${realmShelfRow[input.node]}-${input.id}` : realmShelfHeading[input.node];
   return realmReadingReturn(`${url.pathname}${url.search}${url.hash}`, input.locale);
 }
 

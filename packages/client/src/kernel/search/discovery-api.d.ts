@@ -9,6 +9,7 @@ import type { SpaceDiscoveryDependencyReadiness, SpaceEntryPage, SpaceEntryPrese
 import type { Fact } from './hits.ts';
 import type { MatchEvidence, MatchEvidenceQuery } from './match-evidence.ts';
 import type { SearchRequest } from './service-contract.ts';
+import type { BookOwnerAdmission } from './book-owner-readiness.ts';
 import type { SearchFreshness } from './search-context.ts';
 import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
 import type { IndexedSubject, RelationFacetMatch, SubjectSource } from './source.ts';
@@ -291,6 +292,8 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
     kindCountLeaf?: number;
 };
 export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'actor' | 'deadline'> & {
+    /** Mounted Book requests can share an opening owner observation and yield while waiting. */
+    bookOwnerAdmission?: BookOwnerAdmission;
     languages?: readonly string[];
     collectionQuery?: import('../library/collection-discovery-source.ts').CollectionDiscoveryQuery;
     descriptions?: boolean;
