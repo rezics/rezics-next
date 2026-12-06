@@ -12,6 +12,7 @@ import {
   type NativeEffect,
 } from '../../src/events/effects.ts';
 import type { CloudEvent, Envelope } from '../../src/events/log.ts';
+import { withConnection, withQueryAccounting } from '../../src/database/pool.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -20,6 +21,7 @@ if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test data
 const relayPool = new pg.Pool({ connectionString: databaseUrl, max: 1, idleTimeoutMillis: 300_000 });
 const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
 const CREATED = 'com.rezics.subject.created.v1';
+const REVISED = 'com.rezics.subject.revised.v1';
 const CONTEXT_CREATED = 'com.rezics.semantic.context.created.v1';
 
 const UNOBSERVED = 'com.rezics.economy.market.repair_accepted.v1';
@@ -68,7 +70,7 @@ const ownerEffect: Effect = {
 
 const legacyEffect: Effect = {
   name: 'legacy_record',
-  types: [CREATED],
+  types: [CREATED, REVISED],
   async run(event) {
     legacyRuns.push(event.id);
   },
@@ -376,6 +378,51 @@ test.serial(
     expect(new Set(legacyRuns)).toEqual(new Set(work));
   },
 );
+
+test.serial('pure effect receipts enter in bounded native batches and replay the same rows', async () => {
+  const partition = freshPartition();
+  const position = 1n;
+  const events = Array.from({ length: 130 }, () => ({
+    ...eventFor(crypto.randomUUID(), new Date().toISOString()),
+    type: REVISED,
+  }));
+  const envelope = { ...envelopeAt(partition, 1, position), events };
+  let inserts = 0;
+  await withQueryAccounting(
+    {
+      async query(sql, _operands, dispatch) {
+        if (sql.startsWith('INSERT INTO core.history_event_consumer')) inserts++;
+        return dispatch();
+      },
+      connection: (dispatch) => dispatch(),
+    },
+    () =>
+      withConnection(relayPool, async (client) => {
+        await client.query('BEGIN');
+        try {
+          for (let attempt = 0; attempt < 2; attempt++) await effects.admit!(client, [envelope]);
+          await client.query('COMMIT');
+        } catch (error) {
+          await client.query('ROLLBACK');
+          throw error;
+        }
+      }),
+  );
+  const { rows } = await admin.query(
+    `SELECT event_seq,consumer,workflow_id,state FROM core.history_event_consumer
+     WHERE partition_no=$1 AND position=$2 ORDER BY event_seq`,
+    [partition, position.toString()],
+  );
+  expect(inserts).toBe(4);
+  expect(rows).toEqual(
+    events.map((_event, event_seq) => ({
+      event_seq,
+      consumer: 'legacy_record',
+      workflow_id: effectWorkflowId(envelope, event_seq, 'legacy_record'),
+      state: 'open',
+    })),
+  );
+});
 
 test.serial('lost CAS and crash replay keep processed owner items and deterministic workflow identity', async () => {
   const lostCasPartition = freshPartition();

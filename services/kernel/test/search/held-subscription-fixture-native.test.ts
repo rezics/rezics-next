@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
 import { subjectAlias } from '../../src/search/indices.ts';
 import { createOpenSearch, INDEX_UUID_QUERY } from '../../src/search/opensearch.ts';
-import { createReleasedDiscoveryFixture, discoveryKey } from '../support/released-discovery.ts';
+import { createReleasedDiscoveryFixture } from '../support/released-discovery.ts';
 
-test('the owned Search worker activates its original held Subject subscription on the target incarnation', async () => {
+test('the owned Search worker activates a 33-key cold Subject cut without a second physical pass', async () => {
   const fixture = await createReleasedDiscoveryFixture({
     version: 1,
     search: 'native',
     searchWorker: 'owned-child',
     subjectSubscriptionProtocol: 1,
+    writeRateOverrides: JSON.stringify({ 'new-account': { write: { maximum: 128, seconds: 60 } } }),
   });
   try {
     const current = await fixture.inspect(
@@ -16,18 +17,17 @@ test('the owned Search worker activates its original held Subject subscription o
         AND NOT fenced AS enforcing FROM core.subject_retention_domain WHERE singleton`,
     );
     expect(current.rows[0]?.enforcing).toBe(true);
+    await fixture.search!.backgroundWork('paused');
+    const ids: string[] = [];
+    for (let ordinal = 0; ordinal < 33; ordinal++) {
+      const subject = await fixture.createSubject('schema:Book', `Native held retention book ${ordinal}`);
+      ids.push(subject.id);
+    }
     await fixture.setup.openFeatures(['search']);
     const prefix = fixture.search!.indexPrefix;
-    const result = await fixture.request(
-      'editor',
-      'POST',
-      '/v1/subjects',
-      { type: 'schema:Book', labels: { en: 'Native held retention fixture' } },
-      discoveryKey(),
-    );
-    expect(result.status).toBe(201);
-    const acknowledgedAt = performance.now();
-    const enrollmentDeadline = acknowledgedAt + 60_000;
+    await fixture.search!.backgroundWork('running');
+    const publicationStartedAt = performance.now();
+    const enrollmentDeadline = publicationStartedAt + 60_000;
     type Original = { job: string; target: string; incarnation: string };
     let original: Original;
     for (;;) {
@@ -51,12 +51,13 @@ test('the owned Search worker activates its original held Subject subscription o
         original = { job, target, incarnation };
         break;
       }
-      if (performance.now() >= enrollmentDeadline) throw new Error('Owned worker did not enroll the held Subject subscription');
+      if (performance.now() >= enrollmentDeadline)
+        throw new Error('Owned worker did not enroll the held Subject subscription');
       await Bun.sleep(250);
     }
     const activated = async () => {
       const result = await fixture.inspect(
-        `SELECT j.job::text AS job
+        `SELECT j.job::text AS job, j.subject_fenced_cut IS NOT NULL AS exact_cut
          FROM search.generation_publication j
          JOIN core.subject_subscription_v1 m ON (m.job,m.physical_target,m.incarnation,m.generation,m.consumer)=
            (j.job,j.physical_target,j.native_incarnation,j.generation,j.consumer)
@@ -87,26 +88,37 @@ test('the owned Search worker activates its original held Subject subscription o
       return result.rows;
     };
     // The installed Web case owns the 30-second public deadline. This diagnostic follows the enrolled job.
-    const activationDeadline = acknowledgedAt + 360_000;
+    const activationDeadline = publicationStartedAt + 360_000;
     while (!(await activated()).length) {
-      if (performance.now() >= activationDeadline) throw new Error(`Original held Subject job did not activate: ${original.job}`);
+      if (performance.now() >= activationDeadline)
+        throw new Error(`Original held Subject job did not activate: ${original.job}`);
       await Bun.sleep(1_000);
     }
     const search = createOpenSearch(process.env.OPENSEARCH_URL!);
     const alias = subjectAlias(prefix);
     const aliasResult = await search.request<Record<string, { aliases: Record<string, unknown> }>>(
-      'GET', `/_alias/${alias}`, undefined, { timeoutMs: 5_000 },
+      'GET',
+      `/_alias/${alias}`,
+      undefined,
+      { timeoutMs: 5_000 },
     );
     expect(aliasResult.status).toBe(200);
     expect(Object.keys(aliasResult.body)).toEqual([original.target]);
     expect(Object.hasOwn(aliasResult.body[original.target]!.aliases, alias)).toBe(true);
     const identity = await search.request<Record<string, { settings: { index: { uuid: string } } }>>(
-      'GET', `/${alias}/_settings`, undefined, { query: INDEX_UUID_QUERY, timeoutMs: 5_000 },
+      'GET',
+      `/${alias}/_settings`,
+      undefined,
+      { query: INDEX_UUID_QUERY, timeoutMs: 5_000 },
     );
     expect(identity.status).toBe(200);
     expect(Object.keys(identity.body)).toEqual([original.target]);
     expect(identity.body[original.target]?.settings.index.uuid).toBe(original.incarnation);
-    expect(await activated()).toEqual([{ job: original.job }]);
+    const authors = await search.request<{ count: number; _shards: { failed: number } }>('POST', `/${alias}/_count`, {
+      query: { ids: { values: ids } },
+    });
+    expect(authors.body).toMatchObject({ count: 33, _shards: { failed: 0 } });
+    expect(await activated()).toEqual([{ job: original.job, exact_cut: true }]);
   } finally {
     await fixture.close();
   }

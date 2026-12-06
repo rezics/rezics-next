@@ -58,6 +58,32 @@ export function effectWorkflowId(envelope: Envelope, eventSeq: number, name: str
   return `fx:${envelope.epoch}:${envelope.partition}:${envelope.position}:${eventSeq}:${name}`;
 }
 
+type ConsumerReceipt = [partition: number, position: string, sequence: number, name: string, workflow: string];
+const maxReceiptBatch = 128;
+const insertConsumerReceipt =
+  'INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id)';
+
+async function insertConsumerReceipts(client: PoolClient, receipts: ConsumerReceipt[]): Promise<void> {
+  if (receipts.length === 1) {
+    await client.query(`${insertConsumerReceipt} VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, receipts[0]);
+  } else if (receipts.length > 1) {
+    await client.query(
+      `${insertConsumerReceipt}
+       SELECT partition_no,position,event_seq,consumer,workflow_id
+       FROM unnest($1::integer[],$2::bigint[],$3::integer[],$4::text[],$5::text[])
+       WITH ORDINALITY AS items(partition_no,position,event_seq,consumer,workflow_id,ordinal)
+       ORDER BY ordinal ON CONFLICT DO NOTHING`,
+      [
+        receipts.map(([partition]) => partition),
+        receipts.map(([, position]) => position),
+        receipts.map(([, , sequence]) => sequence),
+        receipts.map(([, , , name]) => name),
+        receipts.map(([, , , , workflow]) => workflow),
+      ],
+    );
+  }
+}
+
 let compatibilityPool: Pool | undefined;
 
 export function registerEffects(effects: RegisteredEffect[], pool?: Pool): RegisteredEffects {
@@ -123,30 +149,43 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
         if (left.envelope.position > right.envelope.position) return 1;
         return left.index - right.index;
       });
+    const pending: ConsumerReceipt[] = [];
     for (const { envelope } of orderedEnvelopes) {
+      const position = envelope.position.toString();
       for (const [eventSeq, event] of envelope.events.entries()) {
         for (const effect of subscribers.get(event.type) ?? []) {
-          await client.query(
-            `INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id)
-                 VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
-            [
-              envelope.partition,
-              envelope.position.toString(),
-              eventSeq,
-              effect.name,
-              effectWorkflowId(envelope, eventSeq, effect.name),
-            ],
-          );
-          if (effect.admit) await effect.admit(client, event);
+          const receipt: ConsumerReceipt = [
+            envelope.partition,
+            position,
+            eventSeq,
+            effect.name,
+            effectWorkflowId(envelope, eventSeq, effect.name),
+          ];
+          if (!effect.admit) {
+            pending.push(receipt);
+            if (pending.length === maxReceiptBatch) {
+              await insertConsumerReceipts(client, pending);
+              pending.length = 0;
+            }
+            continue;
+          }
+          // The callback sees all preceding receipts and its own row before it can transfer native custody.
+          if (pending.length) {
+            await insertConsumerReceipts(client, pending);
+            pending.length = 0;
+          }
+          await insertConsumerReceipts(client, [receipt]);
+          await effect.admit(client, event);
           if (effect.delivery === 'native')
             await client.query(
               `UPDATE core.history_event_consumer SET state='transferred'
                  WHERE partition_no=$1 AND position=$2 AND event_seq=$3 AND consumer=$4 AND state='open'`,
-              [envelope.partition, envelope.position.toString(), eventSeq, effect.name],
+              [envelope.partition, position, eventSeq, effect.name],
             );
         }
       }
     }
+    if (pending.length) await insertConsumerReceipts(client, pending);
   };
 
   // Independent native source and receiving commands finish before the generic consumer
