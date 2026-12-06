@@ -963,8 +963,9 @@ async function sharePublishedBookOccurrence() {
   await owner.getByRole('link', { name: 'More', exact: true }).click();
   await browserExpect(owner).toHaveURL((url) => url.searchParams.has('cursor'));
   await pageReady(owner);
-  await browserExpect(occurrenceRow(owner, shared.id)).toBeVisible();
+  await browserExpect(owner.locator(`#collection-member-${shared.id}`)).toBeVisible();
   // The public shell's More actions can render before the owner session is admitted.
+  await browserExpect(owner.getByText('Filter by applied subject', { exact: true })).toBeVisible({ timeout: 15_000 });
   await browserExpect(owner.getByRole('button', { name: 'Add items', exact: true })).toBeEnabled();
   await openCollectionEditor(owner);
   await moveToCollectionBoundary(owner, shared, 'start');
