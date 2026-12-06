@@ -737,3 +737,13 @@ writes and settlements retain the ordinary limit. A failed or ambiguous effect l
 the checkpoint behind the original work so the normal retry can finish it.
 [Visibility control](../../../services/kernel/test/search/discovery-projection-custody.test.ts) ·
 [Relay admission control](../../../services/kernel/test/relays-order.test.ts)
+
+### Shared transport and distinct search corpora
+
+On private OpenSearch 3.10.1, two indexes used the shipped Subject analyzer and mapping plus a keyword lane
+filter. Two fixed Books tied at 0.3151 and the ID tie-break placed the first Book ahead. After adding eight
+non-Subject documents containing just the first Book's matching term to the other index, the lane filter still
+returned exactly the same two Books, but their order reversed at scores 0.9057 and 0.0666. A shared physical
+corpus with a type filter therefore fails exact existing Subject ranking. Continue sharing Source and transport
+where their proofs agree. Reopen physical sharing when a qualified scoring representation retains the expected
+corpus statistics and exact rank alongside the separate publication receipts.
