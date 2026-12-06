@@ -938,7 +938,22 @@ async function sharePublishedBookOccurrence() {
   await browserExpect(landing.getByText(sharedNote, { exact: true })).toHaveCount(1);
   await browserExpect(landing.getByText(firstNote, { exact: true })).toHaveCount(0);
   const bookLink = chosen.getByRole('link', { name: book.label, exact: true });
-  await bookLink.click();
+  const bookTitle = chosen.getByRole('heading', { name: book.label, exact: true });
+  await bookTitle.scrollIntoViewIfNeeded();
+  // The row's stretched link leaves its independent Inspect button above the center of the row.
+  const titleTarget = await bookTitle.evaluate((heading) => {
+    const text = heading.ownerDocument.createRange();
+    text.selectNodeContents(heading);
+    const bounds = text.getClientRects()[0];
+    if (!bounds?.width || !bounds.height) return null;
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    const link = heading.ownerDocument.elementFromPoint(x, y)?.closest('a');
+    return { x, y, href: link?.getAttribute('href') };
+  });
+  if (!titleTarget?.href) throw new Error('The visible Book title does not reach the share row link');
+  expect(titleTarget.href).toBe(await bookLink.getAttribute('href'));
+  await reader.touchscreen.tap(titleTarget.x, titleTarget.y);
   await browserExpect(reader).toHaveURL(
     (url) => url.pathname === book.href && url.searchParams.get('via') === returnAddress,
   );
