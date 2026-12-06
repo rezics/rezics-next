@@ -9,10 +9,12 @@ import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import listOutboundKeyReemit from '../../src/semantic/list-outbound-key-reemit.sql';
 import listOutboundPage from '../../src/semantic/list-outbound-links-by-property.sql';
 import listInboundPage from '../../src/semantic/list-inbound-links-by-property.sql';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
+configureTestReceiptKeys(pool);
 const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
 afterAll(async () => {
   await pool.end();
@@ -567,7 +569,15 @@ test('native relation seeks merge equal keys, skip suppressions and exhaust ever
             const page =
               direction === 'outbound'
                 ? await listOutboundPage.run(pool, { ...parameters, after_target: after[1]! })
-                : await listInboundPage.run(pool, { ...parameters, after_source: after[1]! });
+                : (await listInboundPage.run(pool, { ...parameters, after_source: after[1]! }))
+                    .filter((row) => !row.metadata_only)
+                    .map(({ property, subject, statement, type, order_key }) => ({
+                      property,
+                      subject,
+                      statement,
+                      type,
+                      order_key,
+                    }));
             const expected = visible
               .filter((row) => compare(tuple(row), after) > 0)
               .slice(0, pageLimit)

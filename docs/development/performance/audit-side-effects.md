@@ -435,11 +435,11 @@ conflict. Both failures were also present in the first candidate run, before the
 
 ## Derive Context relation overlays from current Global changes
 
-Global adoption captures registered Context defaults before the edit in 64-key native pages. It observes each
-Context's unchanged adoption and rejection intent once against both disclosed Global views. The command reads
-each distinct replacement within a page once, retains its candidate disclosure and Source membership, and skips
-the sparse diff when the Context inherits both Global views without a rejection. Synchronous changes still commit
-in the original holder command and use the same ordered link events. With 74 registered Contexts, the paired
+The initial batch change captured Context defaults before Global adoption in 64-key native pages. It read each
+Context's unchanged adoption and rejection intent once against both disclosed Global views. It loaded each
+distinct replacement once per page and retained its candidate disclosure and Source membership. It skipped the
+sparse diff when the Context inherited both Global views without a rejection. The holder command carries the
+sparse deltas in its ordered link events. With 74 registered Contexts, the paired
 mounted Global adoption dispatched 1,411 SQL statements on the control and 105 on the candidate. The candidate
 used two registration/default pages and two overlay pages. Both arms checked exact sparse rows, including a live
 suppression after the first page, and checked forward and inverse results after contribution withdrawal and
@@ -466,6 +466,14 @@ Inbound SQL took 48.8 ms versus 0.55 ms, with 1,879,160 versus 824 WAL bytes. Ou
 row and updated the Global count from 1 to 0. This statement probe uses production columns,
 indexes and SQL with synthetic data. It excludes triggers, connection custody and request throughput.
 [SQL and WAL receipt](../../../.temp/neon-performance-audit/side-effects-wave-3/context-counts/native-sql-wal.log)
+
+The Global command now computes the bounded set of changed, disclosed edge keys before walking
+the registry. A rank-only adoption with the same projected edges skips the registry and intent reads.
+For affected keys, a Context supplies selected candidate IDs, rejection IDs or a suppress policy. The
+command reuses the disclosed edge payload, including unresolved and inbound-only qualifier keys,
+and checks Context grants at the authoritative command time. A 327,680-case comparison matched
+the previous sparse delta implementation. Native SQL verified the grant expiry boundary.
+[Edge and command-time evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-counts/receipt.md)
 
 Moving the remaining fanout requires a completeness check before ordered selection. An explicit
 replacement may select the same candidate as Global. When Global drops that candidate, the community

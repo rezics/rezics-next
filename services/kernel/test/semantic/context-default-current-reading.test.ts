@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { withQueryAccounting } from '../../src/database/pool.ts';
+import { withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { SubjectNotFoundError } from '../../src/semantic/contract/subject-errors.ts';
 import { listSubjectLinks, listSubjectRelations } from '../../src/semantic/links.ts';
@@ -139,23 +139,22 @@ test('persisted Context defaults agree across correction readings and rebuilt re
 
   const latestGlobal = await candidates(GLOBAL_CONTEXT);
   const scopes: string[] = [];
-  await withQueryAccounting(
-    {
-      connection: (dispatch) => dispatch(),
-      query(sql, _operands, dispatch) {
-        scopes.push(sql);
-        return dispatch();
-      },
+  const accounting: QueryAccounting = {
+    connection: (dispatch) => dispatch(),
+    query(sql, _operands, dispatch) {
+      scopes.push(sql);
+      return dispatch();
     },
-    () =>
-      request('POST', `/v1/subjects/${subject}:adopt`, {
-        context: GLOBAL_CONTEXT,
-        property,
-        target,
-        mode: 'replace',
-        expected_head: latestGlobal.adoption.head,
-        selection: [{ candidate: replacement, rank: 'normal' }],
-      }),
+  };
+  await withQueryAccounting(accounting, () =>
+    request('POST', `/v1/subjects/${subject}:adopt`, {
+      context: GLOBAL_CONTEXT,
+      property,
+      target,
+      mode: 'replace',
+      expected_head: latestGlobal.adoption.head,
+      selection: [{ candidate: replacement, rank: 'normal' }],
+    }),
   );
   const registrations = scopes.filter((sql) => sql.includes('semantic.relation_context_slot'));
   const overrides = scopes.filter((sql) => sql.includes('AS wanted(context_id, default_suppressed)'));
@@ -189,6 +188,17 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     { context: late.id, candidate: replacement, suppressed: true },
   ];
   await layer(selectedLayer);
+  const custody = await f.admin.query(
+    `SELECT link.context_id::text AS context FROM semantic.inbound_link link
+     JOIN semantic.erasure_locator receipt ON receipt.partition_no=link.route/16
+       AND receipt.store='inbound_link' AND receipt.record_key=link.erasure_key
+     WHERE link.route=$1 AND link.subject_id=$2 AND link.source_subject_id=$3 AND link.property=$4
+       AND link.present AND receipt.account_id=$5 AND receipt.role='actor'
+       AND (link.context_id,link.statement_id) IN (($6::uuid,$7::uuid),($8::uuid,$9::uuid))
+     ORDER BY link.context_id`,
+    [routeOf(target), target, subject, property, f.accounts.owner, overridden.id, original, suppressed.id, replacement],
+  );
+  expect(custody.rows.map((row) => row.context)).toEqual([overridden.id, suppressed.id].sort());
   await request('DELETE', `${candidatePath}/${replacement}`);
   await layer([local]);
   await request('POST', `${candidatePath}/${replacement}:restoreDeleted`, {});
@@ -257,4 +267,12 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       }
     }
   }
+
+  scopes.length = 0;
+  await withQueryAccounting(accounting, () => select(GLOBAL_CONTEXT, 'replace', replacement, 'preferred'));
+  expect(scopes.some((sql) => sql.includes('semantic.relation_context_slot'))).toBe(false);
+  expect(scopes.some((sql) => sql.includes('AS wanted(context_id, default_suppressed)'))).toBe(false);
+  expect(
+    (await candidates(GLOBAL_CONTEXT)).candidates.find((row: { id: string }) => row.id === replacement)?.rank,
+  ).toBe('preferred');
 }, 60_000);

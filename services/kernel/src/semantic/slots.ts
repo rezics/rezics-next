@@ -5,6 +5,7 @@ import { AccessUnavailableError } from '../access/unavailable.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import { statementAudience } from './statement-disclosure.ts';
+import type { ContextLinkIntent } from './link-changes.ts';
 import { writeFacts } from './write-facts.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { StaleEditorialHeadError } from './contract/definition-values.ts';
@@ -278,20 +279,16 @@ export async function slotView(
   return disclosedSlotView(tx, subject, property, context, defaults, slot, head);
 }
 
-/** Global adoption changes only the Global heads. Resolve unchanged Context intent once
- * against both disclosed Global views and collect each visible replacement Source.
- */
-export async function* contextSlotAdoptionViews(
+/** Read unchanged Context intent for the already disclosed edges affected by a Global edit. */
+export async function* contextLinkIntents(
   tx: CommandTransaction,
   subject: string,
   property: string,
   slot: string,
-  before: { facts: readonly FactRow[]; expanded: boolean },
-  after: readonly FactRow[],
+  globalCandidates: string[],
   defaults: ReadonlyMap<string, Readonly<Record<string, 'inherit' | 'suppress'>>>,
-) {
+): AsyncGenerator<{ context: string; intent: ContextLinkIntent }> {
   const route = routeOf(subject)!;
-  const globalCandidates = [...new Set([...before.facts, ...after].map((fact) => fact.statement_id!))];
   const contexts = defaults.keys();
   for (;;) {
     const page: string[] = [];
@@ -315,55 +312,16 @@ export async function* contextSlotAdoptionViews(
       { name: 'semantic_context_slot_overlays_v1' },
     );
     const overlays = new Map(rows.map((row) => [row.context_id, row]));
-    const selections = new Map<string, Adoption['selection']>();
-    const wanted = new Set<string>();
     for (const context of page) {
       const row = overlays.get(context)!;
-      if (row.mode !== 'replace') continue;
-      const selection = row.selection as Adoption['selection'];
-      selections.set(context, selection);
-      for (const entry of selection) wanted.add(entry.candidate);
-    }
-    const keys = [...wanted];
-    const visible = new Map<string, Candidate>();
-    for (let offset = 0; offset < keys.length; offset += 256) {
-      const candidates = await selectedCandidates(
-        tx,
-        subject,
-        keys.slice(offset, offset + 256).map((candidate) => ({ candidate, rank: 'normal' })),
-      );
-      const hidden = await hiddenCandidateKeys(
-        tx,
-        candidates.map((row) => ({ route, subject_id: subject, candidate_id: row.candidate_id })),
-      );
-      const batch = candidates.filter((row) => !hidden.has(`${subject}\n${row.candidate_id}`));
-      for (const row of batch) visible.set(row.candidate_id, row);
-      await collectSemanticRecordFacts(
-        tx,
-        subject,
-        batch.map((row) => candidateFact(property, row)),
-      );
-    }
-    for (const context of page) {
-      const row = overlays.get(context)!;
-      const suppressedByDefault = defaults.get(context)![property] === 'suppress';
-      const selection = selections.get(context);
-      const local = selection
-        ? selection.flatMap(({ candidate, rank }) => {
-            const value = visible.get(candidate);
-            return value ? [candidateFact(property, value, rank)] : [];
-          })
-        : row.mode === 'suppress' || (row.mode === null && suppressedByDefault)
-          ? []
-          : undefined;
-      const rejected = new Set(row.rejected);
-      if (local === undefined && rejected.size === 0 && (before.expanded || !suppressedByDefault)) continue;
-      const inherited = (facts: readonly FactRow[]) => facts.filter((fact) => !rejected.has(fact.statement_id!));
-      yield {
-        context,
-        before: before.expanded ? (local ?? inherited(before.facts)) : suppressedByDefault ? [] : before.facts,
-        after: local ?? inherited(after),
-      };
+      if (row.mode === 'replace') {
+        const selection = row.selection as Adoption['selection'];
+        yield { context, intent: { mode: 'replace', selected: new Set(selection.map((entry) => entry.candidate)) } };
+      } else if (row.mode === 'suppress' || (row.mode === null && defaults.get(context)![property] === 'suppress')) {
+        yield { context, intent: { mode: 'suppress' } };
+      } else if (row.rejected?.length) {
+        yield { context, intent: { mode: 'inherit', rejected: new Set(row.rejected) } };
+      }
     }
   }
 }

@@ -18,7 +18,7 @@ LEFT JOIN LATERAL (
        AND account.account_id = role.subject_id
       WHERE role.route = context.route AND role.resource_id = context.context_id
         AND role.subject_kind = 'identity' AND role.subject_role = ''
-        AND role.grant_role = 'semantic.context.owner' AND role.valid @> statement_timestamp()
+        AND role.grant_role = 'semantic.context.owner' AND role.valid @> :at::timestamptz
         AND account.state = 'active' AND NOT account.authn_fenced
     ))
 ) AS current_context ON true

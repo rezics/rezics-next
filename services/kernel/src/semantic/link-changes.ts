@@ -270,6 +270,59 @@ export function linkChanges(
   return changes;
 }
 
+type RelationEdge = Omit<LinkChange, 'present'>;
+
+export type ContextLinkIntent =
+  | { mode: 'replace'; selected: ReadonlySet<string> }
+  | { mode: 'inherit'; rejected: ReadonlySet<string> }
+  | { mode: 'suppress' };
+
+type GlobalRelationChange = { statement: string; before?: RelationEdge; after?: RelationEdge };
+
+/** A Global edit can only change a community overlay at a changed Global edge key. */
+export function changedGlobalRelationEdges(
+  before: readonly LinkFact[],
+  after: readonly LinkFact[],
+  dataTypes: Readonly<Record<string, string>>,
+  metadata: { subject: string; release: Release; type: string; identityFacts?: readonly FactRow[] },
+): GlobalRelationChange[] {
+  const previous = linksOf(before, dataTypes, metadata);
+  const next = linksOf(after, dataTypes, metadata);
+  const changed: GlobalRelationChange[] = [];
+  for (const [key, edge] of previous) {
+    const following = next.get(key);
+    if (!following || JSON.stringify(edge) !== JSON.stringify(following))
+      changed.push({ statement: edge.statement, before: edge, ...(following ? { after: following } : {}) });
+  }
+  for (const [key, edge] of next) if (!previous.has(key)) changed.push({ statement: edge.statement, after: edge });
+  return changed;
+}
+
+/** Derive a community's sparse delta from its intent and already disclosed Global edge payloads. */
+export function contextChangesForGlobalEdges(
+  edges: readonly GlobalRelationChange[],
+  context: string,
+  intent: ContextLinkIntent,
+): LinkChange[] {
+  const changes: LinkChange[] = [];
+  for (const { statement, before, after } of edges) {
+    const edge = (after ?? before)!;
+    const selected = intent.mode === 'replace' && intent.selected.has(statement);
+    const rejected = intent.mode === 'inherit' && intent.rejected.has(statement);
+    const overlay = (base: RelationEdge | undefined): LinkChange | undefined => {
+      const hasBase = base !== undefined;
+      const chosen = intent.mode === 'inherit' ? hasBase && !rejected : selected;
+      if (hasBase === chosen) return undefined;
+      return { ...(base ?? edge), context_id: context, present: true, suppressed: hasBase };
+    };
+    const previous = overlay(before);
+    const next = overlay(after);
+    if (next) changes.push(next);
+    else if (previous) changes.push({ ...previous, present: false });
+  }
+  return changes;
+}
+
 /** Changes to a Context's sparse layer, relative to the same Global slot snapshot. */
 export function contextLinkChanges(
   global: readonly LinkFact[],

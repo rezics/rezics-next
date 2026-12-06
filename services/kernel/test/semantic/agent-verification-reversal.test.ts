@@ -20,10 +20,12 @@ import { readSubject, createSubject } from '../../src/semantic/subject.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { createRealAccess } from './real-access.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
+configureTestReceiptKeys(pool);
 const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
 const route = 0x3460;
 const catalogueRoute = route + 32;

@@ -1,6 +1,12 @@
 import { enrollResourceRecordSources } from './record-purge-custody.ts';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, runCommand, type CommandAuthorization } from '../command/command.ts';
+import {
+  authoritativeTimeValue,
+  currentCommand,
+  runCommand,
+  type CommandAuthorization,
+  type CommandTransaction,
+} from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readPartition } from '../partition/partition.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
@@ -223,21 +229,22 @@ export async function readContextDefaults(client: ContextQueryClient, id: string
   return (await readContextDefaultsSnapshot(client, id)) ?? {};
 }
 
-/** Capture the registered Context defaults on the writer's snapshot before changing the Global slot. */
+/** Capture registered Context defaults at the writer's authoritative attempt time. */
 export async function readRelationProjectionDefaults(
-  client: ContextQueryClient,
+  tx: CommandTransaction,
   route: number,
   subject: string,
   slot: string,
 ): Promise<Map<string, ContextRecord['defaults']>> {
+  const at = authoritativeTimeValue(currentCommand(tx).time);
   const defaults = new Map<string, ContextRecord['defaults']>();
   let after = '00000000-0000-0000-0000-000000000000';
   for (;;) {
     const rows = await nativeSourceQuery(
-      client,
+      tx,
       readContextProjectionDefaults,
-      { route, subject_id: subject, slot_id: slot, after },
-      { name: 'semantic_context_projection_defaults_v1' },
+      { route, subject_id: subject, slot_id: slot, after, at },
+      { name: 'semantic_context_projection_defaults_v2' },
     );
     for (const row of rows)
       defaults.set(row.id, routeOf(row.id) !== null ? ((row.defaults as ContextRecord['defaults'] | null) ?? {}) : {});

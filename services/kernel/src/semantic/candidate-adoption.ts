@@ -14,7 +14,13 @@ import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from './events.ts';
 import { recordPrivacyReduction } from './public-filter-source.ts';
 import { factDataTypes, isRelationProperty, SubjectInputError } from './item.ts';
 import { holderFacts } from './link-keys.ts';
-import { contextLinkChanges, linkChangeEvents, linkChanges } from './link-changes.ts';
+import {
+  changedGlobalRelationEdges,
+  contextChangesForGlobalEdges,
+  contextLinkChanges,
+  linkChangeEvents,
+  linkChanges,
+} from './link-changes.ts';
 import { contextSnapshot, readRelationProjectionDefaults } from './context.ts';
 import registerRelationContext from './relation-context-register.sql';
 import changeCurrentFacts from './change-current-facts.sql';
@@ -26,7 +32,7 @@ import {
   stagedFollowsReservationEnabled,
 } from './selected-follows-adoption-reservation.ts';
 import {
-  contextSlotAdoptionViews,
+  contextLinkIntents,
   currentAcceptance,
   expandSlot,
   insertAdoption,
@@ -151,10 +157,6 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           ? beforeFacts
           : (await slotView(tx, options.subject, options.property, GLOBAL_CONTEXT, {}, slot)).facts;
       const identity = await holderFacts(tx, options.subject, options.release.release);
-      const contextDefaults =
-        relation && options.context === GLOBAL_CONTEXT
-          ? await readRelationProjectionDefaults(tx, route, options.subject, slot)
-          : null;
       if (relation && options.context !== GLOBAL_CONTEXT)
         await registerRelationContext.run(tx, {
           route,
@@ -277,27 +279,22 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
             options.context === GLOBAL_CONTEXT
               ? linkChanges(beforeFacts, afterFacts, dataTypes, metadata)
               : contextLinkChanges(globalFacts, beforeFacts, afterFacts, dataTypes, metadata, options.context);
-          if (contextDefaults)
-            for await (const { context, before, after } of contextSlotAdoptionViews(
-              tx,
-              options.subject,
-              options.property,
-              slot,
-              { facts: beforeFacts, expanded: state.expanded },
-              afterFacts,
-              contextDefaults,
-            ))
-              changes.push(
-                ...contextLinkChanges(
-                  globalFacts,
-                  before,
-                  after,
-                  factDataTypes(options.release.release, [...globalFacts, ...afterFacts, ...before, ...after]),
-                  metadata,
-                  context,
-                  afterFacts,
-                ),
-              );
+          if (relation && options.context === GLOBAL_CONTEXT && state.expanded && changes.length) {
+            const edges = changedGlobalRelationEdges(beforeFacts, afterFacts, dataTypes, metadata);
+            if (edges.length) {
+              const contextDefaults = await readRelationProjectionDefaults(tx, route, options.subject, slot);
+              const candidates = [...new Set(edges.map((edge) => edge.statement))];
+              for await (const { context, intent } of contextLinkIntents(
+                tx,
+                options.subject,
+                options.property,
+                slot,
+                candidates,
+                contextDefaults,
+              ))
+                changes.push(...contextChangesForGlobalEdges(edges, context, intent));
+            }
+          }
           events.push(...linkChangeEvents(options.subject, revision, Number(subject.security_revision), changes));
           if (options.context === GLOBAL_CONTEXT && options.property === 'schema:datePublished') {
             for (const direction of ['holder', 'target'] as const)

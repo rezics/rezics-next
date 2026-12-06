@@ -1181,6 +1181,7 @@ export async function listSubjectLinks(
     return withReadTransaction<{
       page: SubjectLinksPage;
       scannedMembers: string[];
+      defaults: ContextRecord['defaults'];
     }>(
       pool,
       async (client) => {
@@ -1376,6 +1377,7 @@ export async function listSubjectLinks(
             component: { partition: identity.partitionNo, epoch: identity.epoch, position: BigInt(identity.position) },
           },
           scannedMembers,
+          defaults,
         };
       },
       deadline,
@@ -1519,7 +1521,7 @@ export async function listSubjectLinks(
             routeKey: options.routeKey,
             subject: options.subject,
             context,
-            defaults,
+            defaults: snapshot.defaults,
             links,
             caughtUp: page.freshness.caught_up,
             release: summaryRelease,
