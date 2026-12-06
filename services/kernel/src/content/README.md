@@ -2091,8 +2091,10 @@ discussion-popularity counts continue to exclude reviews.
 The one-result first page used by Search's readiness probe reads the raw candidate prefix and, when
 it is empty, the root home's cut in the same SQL statement. An empty raw prefix has no candidate
 dependency homes. The opening still checks the root write state and pending lifecycle invalidation.
-A separate native snapshot reobserves the same cut before publishing the empty page. A nonempty
-prefix retains the original dependency, owner hydration, cut and continuation checks.
+A separate native snapshot reobserves the same cut before publishing the empty page. Population
+admission can use that opening alone for current status when the raw prefix is empty. The status
+supplies no page, position or coverage witness. A nonempty prefix retains the original dependency,
+owner hydration, cut and continuation checks.
 
 #### Retained census installation
 

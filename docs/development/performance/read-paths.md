@@ -513,8 +513,10 @@ Per-page native owner fences, permissions and the whole-query FINAL are independ
 The one-result native readiness read now captures the root cut with the candidate selection when
 the raw prefix is empty. In the PostgreSQL control, the empty sample used two data statements
 instead of three. A home advance between the opening and closing reads still changed the native
-page. A sample with candidates still runs the same dependency and owner checks. The fraction of
-serving requests whose sample home is empty and the installed latency effect remain unmeasured.
+page. Native population admission needs only status. Its empty sample now uses one statement and
+one read transaction. A sample with candidates still runs the same dependency, owner and closing
+checks. Regular readiness and actual pages still reobserve the empty cut. The fraction of serving
+requests whose sample home is empty and the installed latency effect remain unmeasured.
 [Content source contract](../../../services/kernel/src/content/README.md#public-review-discovery) ·
 [Native request-order control](../../../services/kernel/test/content/review-discovery.test.ts)
 

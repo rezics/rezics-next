@@ -121,6 +121,8 @@ export type ReviewDiscoverySource = Readonly<{
   ): Promise<ReviewDiscoveryPage | ReviewDiscoveryIncompletePage>;
   /** Scheduling hint from Content's lifecycle fence. A false observation grants no coverage. */
   populationInvalidationPending?(): Promise<boolean>;
+  /** Status for admission only. The observation carries no page or coverage witness. */
+  populationReadiness?(partition: number): Promise<'ready' | 'preparing' | 'unavailable'>;
   /** Coherent native population pages; legacy `page` keys cannot carry this coverage proof. */
   pageWithCut?(
     partition: number,
@@ -134,6 +136,7 @@ export type ReviewDiscoverySource = Readonly<{
 export type NativeReviewDiscoverySource = ReviewDiscoverySource &
   Readonly<{
     populationInvalidationPending: NonNullable<ReviewDiscoverySource['populationInvalidationPending']>;
+    populationReadiness: NonNullable<ReviewDiscoverySource['populationReadiness']>;
     pageWithCut: NonNullable<ReviewDiscoverySource['pageWithCut']>;
     readEmptyPositions: NonNullable<ReviewDiscoverySource['readEmptyPositions']>;
     maintainCensus(partition: number): Promise<ReviewCensusStep>;
@@ -918,13 +921,32 @@ export function createReviewDiscoverySource(
     return { position: native.position, hydrated };
   }
 
+  type CoherentPage = ReviewDiscoveryPopulationPage & {
+    census?: { cut: ReviewCensusCut; episodes: ReviewCensusEpisode[] };
+  };
+  type CensusOptions = { retainEpisodes: true; censusDeadline: number };
+  type ReadinessOption = { populationReadiness: true };
+
+  function coherentPage(
+    partition: number,
+    after: ReviewDiscoveryPageKey | ReviewDiscoveryContinuation | null,
+    limit: number,
+    options: ReadinessOption,
+  ): Promise<CoherentPage | 'empty-ready'>;
+  function coherentPage(
+    partition: number,
+    after: ReviewDiscoveryPageKey | ReviewDiscoveryContinuation | null,
+    limit: number,
+    options?: CensusOptions,
+  ): Promise<CoherentPage>;
   async function coherentPage(
     partition: number,
     after: ReviewDiscoveryPageKey | ReviewDiscoveryContinuation | null,
     limit: number,
-    retainEpisodes = false,
-    censusDeadline?: number,
-  ): Promise<ReviewDiscoveryPopulationPage & { census?: { cut: ReviewCensusCut; episodes: ReviewCensusEpisode[] } }> {
+    options?: CensusOptions | ReadinessOption,
+  ): Promise<CoherentPage | 'empty-ready'> {
+    const retainEpisodes = options !== undefined && 'retainEpisodes' in options;
+    const censusDeadline = retainEpisodes ? options.censusDeadline : undefined;
     assertPartition(partition);
     if (!Number.isInteger(limit) || limit < 1 || limit > REVIEW_DISCOVERY_PAGE_LIMIT)
       throw new RangeError(`Review discovery page limit must be from 1 to ${REVIEW_DISCOVERY_PAGE_LIMIT}`);
@@ -998,6 +1020,7 @@ export function createReviewDiscoverySource(
     );
     if (native.state !== 'ready')
       return failedPopulationPage(partition, native.state, native.missing ?? 'native-population', native.position);
+    if (options && 'populationReadiness' in options && native.candidates.length === 0) return 'empty-ready';
     const reviews: IndexedReview[] = [];
     const episodes: ReviewCensusEpisode[] = [];
     let examined = 0;
@@ -1073,7 +1096,10 @@ export function createReviewDiscoverySource(
 
   const census = createReviewCensus(dependencies.pool, {
     async page(partition, after, deadline) {
-      const page = await coherentPage(partition, after, REVIEW_CENSUS_PAGE_SIZE, true, deadline);
+      const page = await coherentPage(partition, after, REVIEW_CENSUS_PAGE_SIZE, {
+        retainEpisodes: true,
+        censusDeadline: deadline,
+      });
       if (page.state !== 'ready') return page;
       if (!page.census) throw new Error('Review census native observation unavailable');
       return {
@@ -1300,6 +1326,12 @@ export function createReviewDiscoverySource(
           (await client.query<{ pending: boolean }>(`SELECT ${pendingInvalidation} AS pending`)).rows[0]!.pending,
         Math.min(deadline, deadlineFor(Math.max(1, deadline - Date.now()))),
       );
+    },
+    async populationReadiness(partition) {
+      const sample = await coherentPage(partition, null, 1, { populationReadiness: true });
+      if (sample === 'empty-ready' || sample.state === 'ready' || sample.state === 'changed') return 'ready';
+      if (sample.state === 'unavailable') return 'unavailable';
+      return sample.missing === 'lifecycle-invalidation' ? 'ready' : 'preparing';
     },
     pageWithCut: coherentPage,
   };

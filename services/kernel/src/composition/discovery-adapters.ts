@@ -280,6 +280,7 @@ function createReviewPopulationProducer(
     async readiness(purpose) {
       if (!source?.pageWithCut) return 'unavailable';
       try {
+        if (purpose === 'population' && source.populationReadiness) return await source.populationReadiness(0);
         const page = await source.pageWithCut(0, null, 1);
         if (page.state === 'ready') return 'ready';
         if (page.state === 'unavailable') return 'unavailable';

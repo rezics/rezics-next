@@ -302,29 +302,24 @@ test('coherent review pages restart when a hidden lower key becomes eligible or 
       request(),
     );
   const partition = partitionOf(routeOf(author.accountId)!);
-  const hiddenSubject = newId(0x6b40);
-  const visibleSubject = newId(0x6b41);
-  const upperSubject = newId(0x6b42);
+  const subjects = [newId(0x6b40), newId(0x6b41), newId(0x6b42)];
   await fixture.reader.query(
     `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
-     VALUES ($1,$2,'schema:Book',$2,'hidden',1),($3,$4,'schema:Book',$4,'visible',1),
+     VALUES ($1,$2,'schema:Book',$2,'visible',1),($3,$4,'schema:Book',$4,'visible',1),
             ($5,$6,'schema:Book',$6,'visible',1)`,
-    [
-      routeOf(hiddenSubject),
-      hiddenSubject,
-      routeOf(visibleSubject),
-      visibleSubject,
-      routeOf(upperSubject),
-      upperSubject,
-    ],
+    subjects.flatMap((subject) => [routeOf(subject), subject]),
   );
-  const hidden = await create(hiddenSubject, 'Hidden lower review');
-  const visible = await create(visibleSubject, 'Visible middle review');
-  const later = await create(upperSubject, 'Visible upper review');
-  const ordered = [hidden.value.threadId, visible.value.threadId, later.value.threadId];
-  expect(ordered.map((id) => partitionOf(routeOf(id)!))).toEqual([partition, partition, partition]);
-  expect(ordered).toEqual([...ordered].sort());
-  for (const outcome of [hidden, visible, later]) await invalidate(outcome, 'com.rezics.content.thread.created.v1');
+  const reviews = [];
+  for (const [index, subject] of subjects.entries()) {
+    const outcome = await create(subject, `Review ${index + 1}`);
+    const id = outcome.value.threadId;
+    reviews.push({ subject, id, route: routeOf(id)! });
+    await invalidate(outcome, 'com.rezics.content.thread.created.v1');
+  }
+  expect(reviews.map(({ route }) => partitionOf(route))).toEqual([partition, partition, partition]);
+  reviews.sort((a, b) => a.route - b.route || a.id.localeCompare(b.id));
+  const [hidden, visible] = reviews;
+  await invalidate(await subjectGate(hidden!.subject, 'hidden'), 'com.rezics.subject.revised.v1');
 
   const source = createReviewDiscoverySource({ ...deps, tokens }, () => ({
     actor: { kind: 'anonymous' },
@@ -333,18 +328,18 @@ test('coherent review pages restart when a hidden lower key becomes eligible or 
   const empty = await source.pageWithCut!(0xfff, null, 1);
   expect(empty).toMatchObject({ state: 'ready', reviews: [], next: null });
   const first = await source.pageWithCut!(partition, null, 1);
-  expect(first).toMatchObject({ state: 'ready', reviews: [{ id: visible.value.threadId }] });
+  expect(first).toMatchObject({ state: 'ready', reviews: [{ id: visible!.id }] });
   if (first.state !== 'ready' || first.next === null) throw new Error('Expected a signed review continuation');
 
-  const opened = await subjectGate(hiddenSubject, 'visible');
+  const opened = await subjectGate(hidden!.subject, 'visible');
   await invalidate(opened, 'com.rezics.subject.revised.v1');
   const stale = await source.pageWithCut!(partition, first.next, 1);
   expect(stale).toMatchObject({ state: 'changed', missing: 'population-cut', reviews: [], next: null });
   const restarted = await source.pageWithCut!(partition, null, 1);
-  expect(restarted).toMatchObject({ state: 'ready', reviews: [{ id: hidden.value.threadId }] });
+  expect(restarted).toMatchObject({ state: 'ready', reviews: [{ id: hidden!.id }] });
 
   const probe = observeSql(fixture.pool);
-  await source.pageWithCut!(partition, null, 1);
+  expect(await source.populationReadiness(partition)).toBe('ready');
   const candidateStatement = probe.records.find(
     ({ statement }) =>
       statement.includes("WHERE t.kind = 'review'") && statement.includes('ORDER BY t.route, t.thread_id LIMIT $5'),
@@ -357,7 +352,7 @@ test('coherent review pages restart when a hidden lower key becomes eligible or 
     const closed = await (async () => {
       try {
         await barrier.entered;
-        return await subjectGate(hiddenSubject, 'hidden', fixture.reader);
+        return await subjectGate(hidden!.subject, 'hidden', fixture.reader);
       } finally {
         barrier.release();
       }
@@ -376,14 +371,25 @@ test('the empty Review readiness page captures its opening cut in the candidate 
     () => ({ actor: { kind: 'anonymous' }, deadline: Date.now() + 30_000 }),
   );
   const observer = observeSql(fixture.pool);
+  const dataReads = ({ statement }: { statement: string }) =>
+    statement.includes('ORDER BY t.route, t.thread_id LIMIT $5') ||
+    statement.includes('content.review_discovery_frontier');
   try {
+    expect(await source.populationReadiness(0)).toBe('ready');
+    const admissionReads = observer.records.filter(dataReads);
+    expect(admissionReads).toHaveLength(1);
+
+    await fixture.reader.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=0");
+    try {
+      expect(await source.populationReadiness(0)).toBe('unavailable');
+    } finally {
+      await fixture.reader.query("UPDATE core.partition SET write_state='active' WHERE partition_no=0");
+    }
+
+    const beforePage = observer.records.length;
     const first = await source.pageWithCut(0, null, 1);
     expect(first).toMatchObject({ state: 'ready', reviews: [], next: null });
-    const reads = observer.records.filter(
-      ({ statement }) =>
-        statement.includes('ORDER BY t.route, t.thread_id LIMIT $5') ||
-        statement.includes('content.review_discovery_frontier'),
-    );
+    const reads = observer.records.slice(beforePage).filter(dataReads);
     expect(reads).toHaveLength(2);
 
     const barrier = observer.hold({ statement: reads[0]!.statement }, 'after');
