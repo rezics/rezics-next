@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
 import { test, type TestContext } from 'node:test';
 import type { Pool, PoolClient } from 'pg';
 import { deadlineClient, within } from '../../src/access/deadline.ts';
@@ -20,7 +19,7 @@ const source = readFileSync(new URL('../../src/semantic/list-presentation.ts', i
 const start = source.indexOf('type Dependencies =');
 const end = source.indexOf('\nexport { readListPresentationFacts }');
 assert.ok(start >= 0 && end > start);
-const body = stripTypeScriptTypes(source.slice(start, end).replaceAll('export async function ', 'async function '));
+const body = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end).replace(/^export /gm, ''));
 type Reader = (
   deps: { pool: Pool; routeKey: Uint8Array; deadline: number },
   originals: readonly string[],
