@@ -47,6 +47,21 @@ It also takes the changed-row path through the purge hold check and schedules de
 The label batch intentionally emits a signal for each mutation. Any replacement must compare those exact
 effects for ordinary Create and Terms edits, then verify the published name and receiver acknowledgement.
 
+Multi-label mutations now perform one normal canonical Subject update and group the remaining change signals.
+That update takes the live row and purge guards, schedules erasure and advances the title witness. The batch
+advances the Kind Type, identity and Search generations by their original counts. It removes repeated physical
+Subject updates and identical deferred captures for the other labels in the same statement.
+
+A PostgreSQL 19 migrated fixture compared the original and candidate in original/candidate/candidate/original
+order, with six observations per arm at each width. At 510 withdrawn labels the holder updates and erasure
+trigger calls each went from 510 to one. The name, Kind Type, home and traversal generations, identity writer
+and dirty witness, and title revision matched. Median execution of the native term statement moved from
+139.83 to 12.60 ms at that width and from 30.78 to 30.70 ms at two labels. The fixture seeding bypassed
+triggers, the comparison executed the installed body and real triggers, and each sample rolled back.
+These timings exclude COMMIT and the separate flush of deferred capture, and give no mixed throughput credit.
+[Native width regression](../../../services/kernel/test/semantic/record-source-set.test.ts) ·
+[Book record and replay regression](../../../services/kernel/test/semantic/subject-erasure-source.test.ts)
+
 Another isolated candidate read current-transaction erasure provenance in the same native statement as the
 role list. Four blocks in reference/candidate/candidate/reference order created 48 Books. The recorded
 locator and source membership counts matched by role and store for each input, and all four sampled

@@ -160,15 +160,30 @@ test('One native bounded source set enrolls every actual old current contributio
   native.status(ceiling, 201);
   const ceilingId = ceiling.body.subject.id as string;
   const owner = [routeOf(ceilingId), ceilingId];
-  const canonicalState = `SELECT s.canonical_name, p.canonical_generation FROM semantic.subject s
-    JOIN semantic.partition_subjects p ON p.partition_no=s.route/16 WHERE s.route=$1 AND s.subject_id=$2`;
+  const canonicalState = `SELECT s.canonical_name, p.canonical_generation,
+      k.version AS kind_version,w.revision AS writer_revision,d.revision AS dirty_revision,t.revision AS title_revision
+    FROM semantic.subject s
+    JOIN semantic.partition_subjects p ON p.partition_no=s.route/16
+    JOIN semantic.kind_type_anchor_fence k ON (k.route,k.subject_id)=(s.route,s.subject_id)
+    JOIN semantic.identity_public_writer w ON w.partition_no=p.partition_no
+    JOIN semantic.identity_public_dirty d ON (d.partition_no,d.original)=(p.partition_no,s.subject_id)
+    JOIN semantic.title_input_home_revision t ON t.partition_no=p.partition_no
+    WHERE s.route=$1 AND s.subject_id=$2`;
   const before = (await f.db.admin.query(canonicalState, owner)).rows[0];
   expect(before.canonical_name).toBe('Name 0');
+  expect(before.writer_revision).toBeDefined();
   const client = await f.db.admin.connect();
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL track_functions='pl'");
-    // Withdraw the first 510 current heads together. Each signals the home twice.
+    const holderWrites = async () =>
+      (
+        await client.query<{ updates: number }>(
+          `SELECT n_tup_upd::int AS updates FROM pg_stat_xact_user_tables WHERE relid='semantic.subject'::regclass`,
+        )
+      ).rows[0]!.updates;
+    const beforeHolderWrites = await holderWrites();
+    // Withdraw the first 510 current heads together and preserve their exact signals.
     const withdrawn = await client.query(
       `UPDATE semantic.term_head SET active=false WHERE route=$1 AND subject_id=$2 AND kind='label' AND language<>'en-x-510'`,
       owner,
@@ -177,12 +192,17 @@ test('One native bounded source set enrolls every actual old current contributio
     expect((await client.query(canonicalState, owner)).rows[0]).toEqual({
       canonical_name: 'Name 510',
       canonical_generation: String(BigInt(before.canonical_generation) + 1020n),
+      kind_version: String(BigInt(before.kind_version) + 510n),
+      writer_revision: String(BigInt(before.writer_revision) + 510n),
+      dirty_revision: String(BigInt(before.writer_revision) + 510n),
+      title_revision: String(BigInt(before.title_revision) + 1n),
     });
     const refreshes = await client.query(
       `SELECT calls::int FROM pg_stat_xact_user_functions
        WHERE funcid='semantic.refresh_canonical_subject_name(integer,uuid)'::regprocedure`,
     );
     expect(refreshes.rows).toEqual([{ calls: 1 }]);
+    expect((await holderWrites()) - beforeHolderWrites).toBe(1);
   } finally {
     await client.query('ROLLBACK');
     client.release();

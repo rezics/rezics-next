@@ -219,18 +219,20 @@ test('a new Book and its replay retain each native record role and just one orig
     'revision',
     'subject',
   ];
-  const expected = [
-    ...stores.flatMap((store) => ['actor', 'operator'].map((role) => `${store}/${role}`)),
-    'write_basis/actor',
-  ].sort();
   const revisionRoles = () =>
     f.db.admin.query(
       "SELECT record_key FROM semantic.erasure_locator WHERE account_id=$1 AND role='operator' AND store='revision'",
       [actor.accountId],
     );
   expect((await revisionRoles()).rows).toHaveLength(0);
-  for (const label of ['First native Book', 'Second native Book']) {
-    const body = { type: 'schema:Book', labels: { en: label } };
+  const labelVariants = [{ en: 'First native Book' }, { fr: 'Second livre', en: 'Second native Book' }];
+  for (const labels of labelVariants) {
+    const originalStores = labels.fr ? [...stores, 'fact', 'record_source_set_member'] : stores;
+    const expected = [
+      ...originalStores.flatMap((store) => ['actor', 'operator'].map((role) => `${store}/${role}`)),
+      'write_basis/actor',
+    ].sort();
+    const body = { type: 'schema:Book', labels };
     const headers = { 'idempotency-key': JSON.stringify(crypto.randomUUID()) };
     const created = await f.call(actor, 'POST', '/v1/subjects', body, headers);
     expect(created.status, JSON.stringify(created.body)).toBe(201);
