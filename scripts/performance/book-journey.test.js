@@ -6,6 +6,7 @@ import {
   bookJourneyCreateStatements,
   bookJourneyEvidenceText,
   bookJourneySearchBody,
+  isBookPublicationRestart,
   matchesBookJourneyPage,
   validateBookJourneyFixture,
 } from './book-journey.js';
@@ -86,6 +87,17 @@ test('Book journey rejects generic pages, reopened cursors, stale evidence and s
   assert(!matchesBookJourneyPage({ ...lastPage, hits: [{ ...hit(second), matchEvidence: null }] }, [second], true));
   assert(!matchesBookJourneyPage({ ...lastPage, hits: [hit(second), hit(first)] }, [first, second], true));
   assert.equal(bookJourneyEvidenceText(firstPage.hits[0]), '[["title","en","The open book",[[4,8]]]]');
+});
+
+test('Book publication can retry only an opaque rank restart', () => {
+  const problem = { code: 'search_restart_required' };
+  assert(isBookPublicationRestart(409, problem));
+  assert(!isBookPublicationRestart(200, problem));
+  assert(!isBookPublicationRestart(409, { code: 'conflict' }));
+  assert(!isBookPublicationRestart(409, { ...problem, hits: [] }));
+  assert(!isBookPublicationRestart(409, { ...problem, next: null }));
+  assert(!isBookPublicationRestart(409, { ...problem, cursor: 'partial' }));
+  assert(!isBookPublicationRestart(409, null));
 });
 
 const expected = { cases: [{ tag, minimumWordCount: 100_000, text: bookCase.text, first: [first], second: [second] }] };

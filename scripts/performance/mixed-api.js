@@ -11,6 +11,7 @@ import {
   bookJourneyCreateStatements,
   bookJourneyEvidenceText,
   bookJourneySearchBody,
+  isBookPublicationRestart,
   matchesBookJourneyPage,
   validateBookJourneyFixture,
 } from './book-journey.js';
@@ -191,7 +192,7 @@ const probeCreates = new Rate('index_probe_created');
 const probeMs = new Trend('index_probe_ms', true);
 const probeSearches = new Counter('index_probe_searches');
 const probeOutcomes = Object.fromEntries(
-  ['visible', 'missing', 'unavailable', 'rate_limited', 'transport', 'other'].map((name) => [
+  ['visible', 'missing', 'unavailable', 'restart_required', 'rate_limited', 'transport', 'other'].map((name) => [
     name,
     new Counter(`index_probe_search_${name}`),
   ]),
@@ -477,19 +478,23 @@ async function observeFamily(family, account, book, ack, deadline, measured) {
     const response = await http.asyncRequest(...args);
     const receivedAt = Date.now();
     status = response.status;
+    const namedBookPage = namedBook ? value(response) : undefined;
+    const restart = namedBook && isBookPublicationRestart(status, namedBookPage);
     const found =
       receivedAt <= deadline &&
-      (!namedBook || value(response)?.bookDisclosureChecked === true) &&
+      (!namedBook || namedBookPage?.bookDisclosureChecked === true) &&
       containsSubject(response, book, discovery, undefined, capacityProfile);
     if (measured) {
       probeSearches.add(1);
       const outcome = found
         ? 'visible'
-        : ({ 0: 'transport', 200: 'missing', 429: 'rate_limited', 503: 'unavailable' }[status] ?? 'other');
+        : restart
+          ? 'restart_required'
+          : ({ 0: 'transport', 200: 'missing', 429: 'rate_limited', 503: 'unavailable' }[status] ?? 'other');
       probeOutcomes[outcome].add(1);
     }
     if (found) return { family, ms: receivedAt - ack, status };
-    if (![0, 200, 429, 503].includes(status)) break;
+    if (!restart && ![0, 200, 429, 503].includes(status)) break;
     const delay = Math.min(250, deadline - Date.now());
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
   }

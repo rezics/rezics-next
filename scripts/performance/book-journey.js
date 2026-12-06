@@ -91,6 +91,17 @@ export function matchesBookJourneyPage(page, ids, terminal) {
   );
 }
 
+/** A fresh publication probe can reopen an opaque rank restart before its deadline. */
+export function isBookPublicationRestart(status, body) {
+  return (
+    status === 409 &&
+    body?.code === 'search_restart_required' &&
+    !Object.hasOwn(body, 'hits') &&
+    !Object.hasOwn(body, 'next') &&
+    !Object.hasOwn(body, 'cursor')
+  );
+}
+
 export function bookJourneyEvidenceText(hit) {
   return JSON.stringify(
     hit.matchEvidence.reasons.map(({ field, language, text, spans }) => [
