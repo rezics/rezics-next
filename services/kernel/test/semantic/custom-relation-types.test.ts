@@ -23,6 +23,7 @@ import {
 import { linkProjection } from '../../src/semantic/links.ts';
 import { readSubject } from '../../src/semantic/subject.ts';
 import { createRealAccess } from './real-access.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
 const url = process.env.DATABASE_URL;
@@ -43,6 +44,7 @@ const actions = [
 const access = await createRealAccess(admin, { editor }, actions);
 const ring = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(51)]]) };
 const kernel = createKernel({
+  receiptKeys: testReceiptKeys(),
   pool,
   access: access.access,
   writeRate: access.writeRate,

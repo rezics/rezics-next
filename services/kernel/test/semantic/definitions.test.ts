@@ -157,7 +157,7 @@ test('a steward publishes a release once and anyone reads it by digest, immutabl
   expect(read.body).toEqual({ digest, release: body.release });
   expect(await readSubjectRevisionReleases(pool, digest, GLOBAL_CONTEXT, true)).toEqual({
     active: null,
-    layer: { digest, release: body.release },
+    layer: { digest, release: body.release, baseDigest: digest },
   });
   expect(read.response.headers.get('etag')).toBe(`"${digest}"`);
   expect(read.response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
