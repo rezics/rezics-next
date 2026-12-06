@@ -44,6 +44,7 @@ function fixture() {
     catalogue: missing,
     children: missing,
     navigate: missing,
+    partPath: missing,
     resolve: missing,
     metadata: async () => ({ state: 'ready', value: row }),
     body: async (catalogueId, occurrenceId, query) => {

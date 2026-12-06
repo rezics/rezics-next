@@ -48,6 +48,19 @@ const pageSchema = v.strictObject({
   nextCursor: v.nullable(v.pipe(v.string(), v.maxLength(4096))),
 });
 const metadataSchema = v.strictObject({ ...revision, occurrence });
+const publishedRevision = { ...revision, kind: v.literal('publication') };
+const partPathSchema = v.variant('state', [
+  v.strictObject({
+    ...publishedRevision,
+    state: v.literal('available'),
+    parts: v.pipe(
+      v.array(v.strictObject({ occurrenceId: hostedId, parentId: v.nullable(hostedId), title })),
+      v.minLength(1),
+      v.maxLength(16),
+    ),
+  }),
+  v.strictObject({ ...publishedRevision, state: v.literal('unavailable') }),
+]);
 const resolutionSchema = v.strictObject({
   ...metadataSchema.entries,
   document: v.nullable(
@@ -66,6 +79,7 @@ export type HostedRevision = NonNullable<Awaited<ReturnType<CatalogueResource['g
 export type HostedPage = NonNullable<Awaited<ReturnType<CatalogueResource['children']['get']>>['data']>;
 export type HostedMetadata = NonNullable<Awaited<ReturnType<OccurrenceResource['metadata']['get']>>['data']>;
 export type HostedResolution = NonNullable<Awaited<ReturnType<OccurrenceResource['get']>>['data']>;
+export type HostedPartPath = NonNullable<Awaited<ReturnType<OccurrenceResource['partPath']['get']>>['data']>;
 export type HostedBodyResolution = HostedResolution & { selectedLanguage: string | null };
 export type HostedLanguagePage = {
   catalogueId: string;
@@ -106,6 +120,7 @@ export type HostedCatalogueApi = Readonly<{
   children(id: string, query: HostedQuery): Promise<HostedRead<HostedPage>>;
   outline?(id: string, query: Pick<HostedQuery, 'kind' | 'revisionId' | 'limit'>): Promise<HostedRead<HostedPage>>;
   metadata(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedMetadata>>;
+  partPath(id: string, occurrenceId: string, revisionId: string): Promise<HostedRead<HostedPartPath>>;
   resolve(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedResolution>>;
   navigate(
     id: string,
@@ -196,6 +211,18 @@ export function createHostedCatalogueApi(
             .occurrences({ occurrenceId })
             .metadata.get({ ...options, query }),
         decodeMetadata,
+      ),
+    partPath: (id, occurrenceId, revisionId) =>
+      read(
+        () =>
+          client
+            .hostedCatalogues({ id })
+            .occurrences({ occurrenceId })
+            .partPath.get({ ...options, query: { revisionId } }),
+        (data) => {
+          const result = v.safeParse(partPathSchema, data);
+          return result.success ? result.output : null;
+        },
       ),
     resolve: (id, occurrenceId, query) =>
       read(

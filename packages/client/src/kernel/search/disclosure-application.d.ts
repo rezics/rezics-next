@@ -47,6 +47,7 @@ export declare function createSearchDisclosureApplication(ports: SearchDisclosur
     prepareConceptFilter: typeof prepareConceptDisclosure;
     currentText: (index: string) => {
         matchesText: (subject: import("./source.ts").IndexedSubject, query: import("@rezics/search-text").TextNode) => Promise<import("./source.ts").RelationFacetMatch>;
+        matchesTexts: (subjects: readonly import("./source.ts").IndexedSubject[], query: import("@rezics/search-text").TextNode) => Promise<import("./source.ts").RelationFacetMatch[]>;
         matchesPrefix: (subject: import("./source.ts").IndexedSubject, prefix: string) => Promise<import("./source.ts").RelationFacetMatch>;
     };
 };

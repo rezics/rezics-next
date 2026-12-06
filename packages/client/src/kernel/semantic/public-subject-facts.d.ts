@@ -13,6 +13,12 @@ export declare function readItemDetails(client: Queryable, ids: readonly string[
 /** The validated write can name more targets than one native home read accepts. */
 export declare function readWriteItemDetails(client: Queryable, ids: readonly string[]): Promise<Map<string, ItemTypeDetails>>;
 export declare function readItemTypes(client: Queryable, ids: readonly string[]): Promise<Map<string, string>>;
+type LinkTargetName = {
+    type: string;
+    labels: Record<string, string>;
+};
+/** A named link target supplies its visible type and ordering labels on the same owner read. */
+export declare function readLinkTargetNames(client: Queryable, ids: readonly string[]): Promise<Map<string, LinkTargetName>>;
 export type SubjectPageState = {
     id: string;
     visibility: string;

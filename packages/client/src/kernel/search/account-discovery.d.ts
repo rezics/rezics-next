@@ -1,3 +1,4 @@
+import { type BookBirthAdmission, type BookBirthDisposition, type BookBirthWrite } from './discovery-book-dispatch.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import type { DiscoveryIndexAction, DiscoveryKey, DiscoveryOwnerAdapterSlots, DiscoveryRegistry } from './discovery.ts';
@@ -90,7 +91,12 @@ export declare function createDiscoveryProjection(options: {
     target: DiscoveryTarget;
     metadataProducers?: DiscoveryMetadataProducers;
 }): {
-    project: (partition: number, input: readonly DiscoveryKey[], atLeast?: bigint, repair?: boolean, births?: ReadonlySet<string>) => Promise<void>;
+    project: (partition: number, input: readonly DiscoveryKey[], atLeast?: bigint, repair?: boolean, births?: ReadonlySet<string>, admission?: BookBirthAdmission) => Promise<void>;
+    createBookBirthAdmission: () => (home: number) => {
+        grouped: () => boolean;
+        skip(): void;
+        dispatch(write: Omit<BookBirthWrite, 'home'>): Promise<BookBirthDisposition>;
+    };
     creditDependents: (query: CreditDependentQuery) => Promise<DiscoveryKey[]>;
     prepareRepair: (id: string, obligation: bigint, owner?: DiscoveryKey['owner']) => Promise<DiscoveryIndexAction[]>;
     applyRepair: (actions: readonly DiscoveryIndexAction[]) => Promise<Readonly<{

@@ -1,5 +1,6 @@
 import type { SpaceDiscoveryDependencyReadiness } from '../community/index.ts';
 import type { DiscoveryMetadataKind, DiscoveryMetadataProducers } from './discovery-api.ts';
+export type DiscoveryReadinessSchedule = 'serial' | 'overlap';
 export type DiscoveryCapabilityWitnesses = Readonly<Record<string, Extract<SpaceDiscoveryDependencyReadiness, {
     state: 'ready';
 }>>>;
@@ -10,7 +11,7 @@ export type DiscoveryProducerOmission = Readonly<{
 /** Required public metadata kinds for a complete second-scope discovery generation. */
 export declare const SECOND_SCOPE_PUBLIC_METADATA_KINDS: readonly ["collection", "review", "space"];
 /** Classify each native metadata producer without turning one absent source into global unavailability. */
-export declare function classifyDiscoveryMetadataProducers(producers: DiscoveryMetadataProducers, purpose?: 'population'): Promise<{
+export declare function classifyDiscoveryMetadataProducers(producers: DiscoveryMetadataProducers, purpose?: 'population', kinds?: readonly DiscoveryMetadataKind[], schedule?: DiscoveryReadinessSchedule): Promise<{
     availableKinds: DiscoveryMetadataKind[];
     omittedKinds: DiscoveryProducerOmission[];
     witnesses: DiscoveryCapabilityWitnesses;

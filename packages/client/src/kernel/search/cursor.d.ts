@@ -49,6 +49,7 @@ export type DiscoveryCursorState = {
     retained?: {
         execution: string;
         consumed: number;
+        kind?: 'complete-book-window';
     };
     repair?: PublicFilterConsumerJob;
 };

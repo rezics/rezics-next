@@ -223,6 +223,8 @@ export type LegacyCommandOptions = {
     partition: number;
     deadline?: number;
     serializationRetryGroup?: symbol;
+    /** Ordinary callers may release their admission during backoff after the attempt has closed. */
+    waitForContentionRetry?: (wait: () => Promise<void>) => Promise<void>;
     basis?: CommandBasis;
     receipt?: CommandReceipt;
     authorization?: CommandAuthorization | undefined;
@@ -231,6 +233,8 @@ export type LegacyCommandOptions = {
 };
 export declare function runCommand<T>(pool: Pool, options: LegacyCommandOptions, body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>): Promise<CommandOutcome<T>>;
 export declare function runCommand<T>(pool: Pool, options: PrincipalCommandInput, body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>): Promise<CommandOutcome<T>>;
+/** Read a mechanical command's inputs on its bounded checkout before the write snapshot. */
+export declare function runCommandWithPreparation<Preparation, T>(pool: Pool, options: Pick<LegacyCommandOptions, 'partition' | 'deadline' | 'basis' | 'clock'>, read: (client: CommandTransaction) => Promise<Preparation>, body: (tx: CommandTransaction, context: CommandContext, prepared: Preparation) => Promise<CommandResult<T>>): Promise<CommandOutcome<T>>;
 /**
  * Settle an existing receipt before a command owner performs expensive validation.
  * `undefined` means authorization succeeded and the key is absent; that read-only

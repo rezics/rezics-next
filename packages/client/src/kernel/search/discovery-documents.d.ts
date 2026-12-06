@@ -1,6 +1,8 @@
 import { DISCOVERY_DOCUMENT_FORMAT, type DiscoveryIndexAction, type DiscoveryIndexDefinition, type DiscoveryKey, type DiscoveryUnionKey, type DiscoveryRegistry, type DiscoverySnapshot, type IndexedDiscoveryDocument } from './discovery.ts';
 import type { DiscoveryMetadataRecord, DiscoveryOwnerKey } from './discovery-api.ts';
-/** A complete canonical physical mapping is required before any owner is projected or queried. */
+/** Keep the complete mapping subtrees used by the canonical format predicates. */
+export declare const DISCOVERY_FORMAT_MAPPING_FIELDS: string;
+/** Admit the required physical formats before any owner is projected or queried. */
 export declare function hasDiscoveryDocumentFormat(mappings: unknown): boolean;
 /** Distinct owner kinds share the canonical document format and identity. */
 export type SecondScopeDiscoveryKey = DiscoveryOwnerKey;

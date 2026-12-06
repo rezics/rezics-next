@@ -955,9 +955,11 @@ test.each(['nested', 'moved'] as const)(
             })
           : url.pathname.endsWith('/metadata')
             ? await api.metadata(ids.catalogue, occurrence!, query)
-            : occurrence
-              ? await api.resolve(ids.catalogue, occurrence, query)
-              : await api.catalogue(ids.catalogue, query);
+            : url.pathname.endsWith('/partPath')
+              ? await api.partPath(ids.catalogue, occurrence!, query.revisionId!)
+              : occurrence
+                ? await api.resolve(ids.catalogue, occurrence, query)
+                : await api.catalogue(ids.catalogue, query);
       return Response.json(
         result.state === 'ready'
           ? { ...result.value, ...(url.pathname.endsWith('/body') ? { selectedLanguage: null } : {}) }
@@ -1021,7 +1023,24 @@ test.each(['nested', 'moved'] as const)(
     expect(
       urls.filter((url) => url.pathname.endsWith('/navigation')).map((url) => url.searchParams.get('limit')),
     ).toEqual(['1', '1']);
-    expect(urls.every((url) => url.searchParams.get('kind') === 'publication')).toBe(true);
+    const partReads = urls.filter((url) => url.pathname.endsWith('/partPath'));
+    expect(partReads.map((url) => [url.pathname, url.search])).toEqual([
+      [
+        `/v1/hostedCatalogues/${ids.catalogue}/occurrences/${state === 'moved' ? ids.part : ids.nested}/partPath`,
+        `?revisionId=${state === 'moved' ? ids.currentRelease : ids.release}`,
+      ],
+    ]);
+    expect(result.page.ancestors.map(({ occurrenceId }) => occurrenceId)).toEqual(
+      state === 'moved' ? [ids.part] : [ids.part, ids.nested],
+    );
+    expect(
+      urls.filter((url) => url.pathname.endsWith('/metadata')).every((url) => url.pathname.includes(ids.first)),
+    ).toBe(true);
+    expect(
+      urls
+        .filter((url) => !url.pathname.endsWith('/partPath'))
+        .every((url) => url.searchParams.get('kind') === 'publication'),
+    ).toBe(true);
     urls.length = 0;
     await native.children(ids.catalogue, {
       kind: 'publication',

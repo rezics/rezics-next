@@ -149,6 +149,22 @@ export const HostedPageSchema = t.Object(
   closed,
 );
 export const HostedOccurrenceMetadataSchema = t.Object({ ...revision, occurrence, selectedLanguage }, closed);
+export const HostedPartPathQuerySchema = t.Object({ revisionId: HostedIdSchema }, closed);
+const publicationRevision = { ...revision, kind: t.Literal('publication') };
+export const HostedPartPathSchema = t.Union([
+  t.Object(
+    {
+      ...publicationRevision,
+      state: t.Literal('available'),
+      parts: t.Array(t.Object({ occurrenceId: HostedIdSchema, parentId: nullableId, title }, closed), {
+        minItems: 1,
+        maxItems: HOSTED_DEPTH_LIMIT,
+      }),
+    },
+    closed,
+  ),
+  t.Object({ ...publicationRevision, state: t.Literal('unavailable') }, closed),
+]);
 export const HostedResolutionSchema = t.Object(
   {
     ...revision,

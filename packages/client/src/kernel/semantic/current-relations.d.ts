@@ -1,5 +1,17 @@
 import type { CommandTransaction } from '../command/command.ts';
 import type { FactRow } from './item.ts';
+import globalLinkPreviews from './subject-global-link-previews.sql.d.ts';
+export type GlobalRelationPreview = {
+    property: string;
+    slot: string;
+    statement: string;
+    target: string | null;
+    external: string | null;
+    value: 'value' | 'somevalue' | 'novalue';
+    order_key: string;
+};
+/** Keep native compact provenance on the preview read's transaction only. */
+export declare function readGlobalRelationPreviews(client: CommandTransaction, input: Parameters<typeof globalLinkPreviews.run>[1]): Promise<GlobalRelationPreview[]>;
 export type CurrentRelationCandidate = {
     subject: string;
     property: string;
@@ -22,4 +34,5 @@ export declare function currentRelationKey(candidate: Pick<CurrentRelationCandid
  */
 export declare function currentRelationFacts(client: CommandTransaction, routeKey: Uint8Array | undefined, candidates: readonly CurrentRelationCandidate[], options?: {
     sourceFences?: 'caller';
+    previews?: readonly GlobalRelationPreview[];
 }): Promise<Map<string, FactRow>>;

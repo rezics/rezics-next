@@ -250,12 +250,12 @@ export declare function lockPublicIdentityOutputCaptureCurrent(tx: CommandTransa
         bindingDigest: string;
     }>;
     committedRevision: bigint;
-    work: import("../library/collection-source-work.ts").WorkReceipt;
+    work: import("../search/scope-execution.ts").WorkReceipt;
 } | {
     status: "changed" | "unavailable";
     reason: "binding" | "closure" | "continuation" | "current" | "fenced" | "foreign_closure_missing" | "provenance";
     dependency?: string;
-    work: import("../library/collection-source-work.ts").WorkReceipt;
+    work: import("../search/scope-execution.ts").WorkReceipt;
 }>;
 export declare function readPublicIdentityOutputCaptureCurrent(pool: Pool, selection: T.PublicIdentityOutputCapture | IdentityScopeKey, options: T.PublicIdentityOutputWork, nativeOutput: NativePublicOutputPort): Promise<{
     status: "current" | "retained";
@@ -284,12 +284,12 @@ export declare function readPublicIdentityOutputCaptureCurrent(pool: Pool, selec
         bindingDigest: string;
     }>;
     committedRevision: bigint;
-    work: import("../library/collection-source-work.ts").WorkReceipt;
+    work: import("../search/scope-execution.ts").WorkReceipt;
 } | {
     status: "changed" | "unavailable";
     reason: "binding" | "closure" | "continuation" | "current" | "fenced" | "foreign_closure_missing" | "provenance";
     dependency?: string;
-    work: import("../library/collection-source-work.ts").WorkReceipt;
+    work: import("../search/scope-execution.ts").WorkReceipt;
 }>;
 export type PublicOutputOriginalKey = Readonly<{
     terminal: string;
@@ -312,12 +312,12 @@ export declare function readSelectedPublicIdentityOutput(pool: Pool, selection: 
         original: string;
     }>[];
     more: boolean;
-    work: import("../library/collection-source-work.ts").WorkReceipt;
+    work: import("../search/scope-execution.ts").WorkReceipt;
     reason?: never;
 } | {
     status: "changed" | "unavailable";
     reason: "binding" | "closure" | "continuation" | "current" | "fenced" | "foreign_closure_missing" | "provenance";
-    work: import("../library/collection-source-work.ts").WorkReceipt;
+    work: import("../search/scope-execution.ts").WorkReceipt;
 }>;
 /** Original pre-arm receipts invalidate even a stale retained output; they never grant fresh eligibility. */
 export declare function receivePublicIdentityOutputCapturePrearm(pool: Pool, selection: import('./identity-epoch-prearm-contract.ts').IdentityPrearmTicketLocator, options: T.PublicIdentityOutputWork, cancellation?: IdentityNativeReceipt): Promise<{
@@ -328,11 +328,11 @@ export declare function receivePublicIdentityOutputCapturePrearm(pool: Pool, sel
         position: bigint;
         transactionId: string;
     }>;
-    work: import("../library/collection-source-work.ts").WorkReceipt;
+    work: import("../search/scope-execution.ts").WorkReceipt;
 } | {
     status: "changed" | "unavailable";
     reason: "binding" | "closure" | "continuation" | "current" | "fenced" | "foreign_closure_missing" | "provenance";
     dependency?: string;
-    work: import("../library/collection-source-work.ts").WorkReceipt;
+    work: import("../search/scope-execution.ts").WorkReceipt;
 }>;
 export {};

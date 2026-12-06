@@ -178,6 +178,7 @@ export type SearchRetainedCopy = Readonly<{
 }>;
 export type SearchWriterGuard = Readonly<{
     write(partition: number, ids: readonly string[], obligation: bigint): Promise<void>;
+    writeBornSubject?(partition: number, id: string, obligation: bigint): Promise<void>;
 }>;
 export type SearchIdentityWriterAdmission = Readonly<{
     incarnation: string;

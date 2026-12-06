@@ -10,6 +10,11 @@ export type Relay = {
     scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
 };
 type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted' | 'parked';
+type RelayResume = {
+    resumed: true;
+    parkedGrantSequence: number;
+    transportSettledAtMs: number;
+};
 type RelayScheduleEdge = {
     consumer: string;
 } & ({
@@ -18,13 +23,11 @@ type RelayScheduleEdge = {
         partition: number;
         through: string;
     }[];
-} | {
+} | ({
     kind: 'claim';
     partition: number;
     through: string;
-    resumed?: true;
-    parkedGrantSequence?: number;
-} | {
+} & Partial<RelayResume>) | {
     kind: 'release';
     partition: number;
     outcome: RelayRelease;

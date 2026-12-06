@@ -11,7 +11,7 @@ export declare function subjectAlias(prefix: string): string;
 export declare function subjectIndexDefinition(): SubjectIndexDefinition;
 export declare function createSubjectIndex(search: OpenSearch, prefix: string, generation: number, signal?: AbortSignal): Promise<void>;
 /** Allocation only; source exhaustion, replay, exact-key reconciliation and custody precede activation. */
-export declare function createDiscoveryIndex(search: OpenSearch, prefix: string, generation: number, incarnation?: string): Promise<void>;
+export declare function createDiscoveryIndex(search: OpenSearch, prefix: string, generation: number, incarnation?: string, provisionBookRank?: boolean, birthAttempt?: string): Promise<void>;
 /** Admit the canonical physical mapping; callers bind its persisted UUID separately. */
 export declare function requireDiscoveryIndexFormat(search: OpenSearch, index: string): Promise<void>;
 export declare function discoveryIndexName(prefix: string, generation: number): string;
@@ -23,12 +23,15 @@ export type DiscoveryPhysicalIdentity = Readonly<{
     calendarFormat: number | null;
     searchTextMapping?: unknown;
     oneServingCopy?: true;
+    bookRankBirth?: string;
 }>;
 /** Read both native identity components from one physical index observation. */
 declare function readPhysicalSearchIdentity(search: OpenSearch, index: string, alias?: string, options?: {
     work?: SearchRequestWork;
     lexical?: boolean;
+    requireDiscoveryFormat?: true;
     servingCopies?: true;
+    bookRankBirth?: true;
 }): Promise<DiscoveryPhysicalIdentity | null>;
 export declare const readDiscoveryPhysicalIdentity: typeof readPhysicalSearchIdentity;
 /** Bind the calendar coordinate version to the same physical observation as the native UUID. */
@@ -38,13 +41,13 @@ export declare function discoveryPhysicalTargetMatches(search: OpenSearch, targe
     generation: number;
     uuid: string;
     incarnation: string;
-}>, mode?: 'current' | 'historical'): Promise<boolean>;
+}>, mode?: 'current' | 'historical' | 'canonical'): Promise<boolean>;
 export declare function matchDiscoveryPhysicalTarget(search: OpenSearch, target: Readonly<{
     prefix: string;
     generation: number;
     uuid: string;
     incarnation: string;
-}>, mode?: 'current' | 'historical', servingCopies?: true): Promise<DiscoveryPhysicalIdentity | null>;
+}>, mode?: 'current' | 'historical' | 'canonical', servingCopies?: true): Promise<DiscoveryPhysicalIdentity | null>;
 /** Read the bounded name-sort writer format from one physical generation's native mapping metadata. */
 export declare function readSubjectSortFormat(search: OpenSearch, prefix: string, generation: number): Promise<number | null>;
 type SubjectMappingObservation = {

@@ -30,6 +30,7 @@ export declare let currentReadSnapshot: SearchNativePorts['currentReadSnapshot']
 export declare let deadlineClient: SearchNativePorts['deadlineClient'];
 export declare let identityEpochStore: SearchNativePorts['identityEpochStore'];
 export declare let identityScopeAddress: SearchNativePorts['identityScopeAddress'];
+export declare let hasNativePublicFilterRepair: SearchNativePorts['hasNativePublicFilterRepair'];
 export declare let joinNativePublicFilterRepair: SearchNativePorts['joinNativePublicFilterRepair'];
 export declare let leafProvider: SearchNativePorts['leafProvider'];
 export declare let publicFilterSource: SearchNativePorts['publicFilterSource'];
@@ -60,6 +61,9 @@ export declare let readReviewDiscoveryChanges: SearchNativePorts['readReviewDisc
 export declare let readReviewDiscoveryJournalHeads: SearchNativePorts['readReviewDiscoveryJournalHeads'];
 export declare let readScopeLeafEvidence: SearchNativePorts['readScopeLeafEvidence'];
 export declare let readSubjectErasureSourceProof: SearchNativePorts['readSubjectErasureSourceProof'];
+export declare let readBookPageSummaries: SearchNativePorts['readBookPageSummaries'];
+export declare let openPublishedBookCards: SearchNativePorts['openPublishedBookCards'];
+export declare let prepareBookCardMembership: SearchNativePorts['prepareBookCardMembership'];
 export declare let readSubjectSummaries: SearchNativePorts['readSubjectSummaries'];
 export declare let recordIdentityEpochNativeCommit: SearchNativePorts['recordIdentityEpochNativeCommit'];
 export declare let recordLateErasureItem: SearchNativePorts['recordLateErasureItem'];

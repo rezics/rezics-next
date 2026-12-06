@@ -16,6 +16,16 @@ export type SubjectReadingNativePort<Runtime, Connection, Release, Context, Docu
         release: Release;
     } | null>;
     readRelease(connection: Connection, digest: string): Promise<Release | null>;
+    readSubjectRevisionReleases(connection: Connection, digest: string, context: string, includeActive: boolean): Promise<{
+        active: {
+            digest: string;
+            release: Release;
+        } | null;
+        layer: {
+            digest: string;
+            release: Release;
+        };
+    }>;
     layerRelease(connection: Connection, release: {
         digest: string;
         release: Release;

@@ -172,6 +172,12 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
             }>, import("typebox").TObject<{
                 status: import("typebox").TLiteral<"denied">;
             }>]>>;
+        } & {
+            draft: import("typebox").TObject<{
+                digest: import("typebox").TString;
+                target: import("typebox").TAny;
+                advice: import("typebox").TLiteral<"allowed">;
+            }>;
         }> & {
             headers: {
                 readonly 'cache-control': import("typebox").TString;
@@ -388,6 +394,11 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
             } | {
                 status: "denied";
             };
+            draft: {
+                digest: string;
+                target: any;
+                advice: "allowed";
+            };
         };
         202: {
             preparing: true;
@@ -557,6 +568,11 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
                 status: "unavailable";
             } | {
                 status: "denied";
+            };
+            draft: {
+                digest: string;
+                target: any;
+                advice: "allowed";
             };
         };
         202: {
@@ -733,6 +749,12 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
                 }>, import("typebox").TObject<{
                     status: import("typebox").TLiteral<"denied">;
                 }>]>>;
+            } & {
+                draft: import("typebox").TObject<{
+                    digest: import("typebox").TString;
+                    target: import("typebox").TAny;
+                    advice: import("typebox").TLiteral<"allowed">;
+                }>;
             }> & {
                 headers: {
                     readonly 'cache-control': import("typebox").TString;
@@ -989,6 +1011,12 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
             }>, import("typebox").TObject<{
                 status: import("typebox").TLiteral<"denied">;
             }>]>>;
+        } & {
+            draft: import("typebox").TObject<{
+                digest: import("typebox").TString;
+                target: import("typebox").TAny;
+                advice: import("typebox").TLiteral<"allowed">;
+            }>;
         }> & {
             headers: {
                 readonly 'cache-control': import("typebox").TString;
@@ -1150,7 +1178,7 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
         target: import("typebox").TOptional<import("typebox").TString>;
     }>;
     response: {
-        200: import("typebox").TObject<{
+        200: import("typebox").TUnion<[import("typebox").TObject<{
             subject: import("typebox").TOptional<import("typebox").TString>;
             account: import("typebox").TOptional<import("typebox").TString>;
             context: import("typebox").TOptional<import("typebox").TObject<{
@@ -1253,7 +1281,26 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
             }>, import("typebox").TObject<{
                 status: import("typebox").TLiteral<"denied">;
             }>]>>;
-        }> & {
+        } & {
+            overviewAddress: import("typebox").TOptional<import("typebox").TObject<{
+                id: import("typebox").TString;
+                labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
+                originalLanguage: import("typebox").TOptional<import("typebox").TString>;
+            }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
+        }>, import("typebox").TObject<{
+            overviewAddress: import("typebox").TObject<{
+                id: import("typebox").TString;
+                labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
+                originalLanguage: import("typebox").TOptional<import("typebox").TString>;
+            }>;
+        }>]> & {
             headers: {
                 readonly 'cache-control': import("typebox").TString;
             };
@@ -1367,6 +1414,12 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
     };
     status: import("elysia").SelectiveStatus<{
         200: {
+            overviewAddress: {
+                id: string;
+                labels: Record<string, string>;
+                originalLanguage?: string;
+            };
+        } | {
             subject?: string;
             account?: string;
             context?: {
@@ -1469,6 +1522,18 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
             } | {
                 status: "denied";
             };
+            overviewAddress?: {
+                id: string;
+                labels: Record<string, string>;
+                originalLanguage?: string;
+            };
+            overviewTypeFrame?: {
+                typeId: string;
+                label: string;
+                language: string | null;
+                coverRatio?: string;
+                schemaOrgType?: string;
+            } | null;
         };
         202: {
             preparing: true;
@@ -1537,6 +1602,12 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
     }>;
     problem: import("elysia").SelectiveProblem<{
         200: {
+            overviewAddress: {
+                id: string;
+                labels: Record<string, string>;
+                originalLanguage?: string;
+            };
+        } | {
             subject?: string;
             account?: string;
             context?: {
@@ -1639,6 +1710,18 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
             } | {
                 status: "denied";
             };
+            overviewAddress?: {
+                id: string;
+                labels: Record<string, string>;
+                originalLanguage?: string;
+            };
+            overviewTypeFrame?: {
+                typeId: string;
+                label: string;
+                language: string | null;
+                coverRatio?: string;
+                schemaOrgType?: string;
+            } | null;
         };
         202: {
             preparing: true;
@@ -1711,7 +1794,7 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
             target: import("typebox").TOptional<import("typebox").TString>;
         }>;
         response: {
-            200: import("typebox").TObject<{
+            200: import("typebox").TUnion<[import("typebox").TObject<{
                 subject: import("typebox").TOptional<import("typebox").TString>;
                 account: import("typebox").TOptional<import("typebox").TString>;
                 context: import("typebox").TOptional<import("typebox").TObject<{
@@ -1814,7 +1897,26 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
                 }>, import("typebox").TObject<{
                     status: import("typebox").TLiteral<"denied">;
                 }>]>>;
-            }> & {
+            } & {
+                overviewAddress: import("typebox").TOptional<import("typebox").TObject<{
+                    id: import("typebox").TString;
+                    labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
+                    originalLanguage: import("typebox").TOptional<import("typebox").TString>;
+                }>>;
+                overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                    typeId: import("typebox").TString;
+                    label: import("typebox").TString;
+                    language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                    coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                    schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+                }>, import("typebox").TNull]>>;
+            }>, import("typebox").TObject<{
+                overviewAddress: import("typebox").TObject<{
+                    id: import("typebox").TString;
+                    labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
+                    originalLanguage: import("typebox").TOptional<import("typebox").TString>;
+                }>;
+            }>]> & {
                 headers: {
                     readonly 'cache-control': import("typebox").TString;
                 };
@@ -1967,7 +2069,7 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
         target: import("typebox").TOptional<import("typebox").TString>;
     }>;
     response: {
-        200: import("typebox").TObject<{
+        200: import("typebox").TUnion<[import("typebox").TObject<{
             subject: import("typebox").TOptional<import("typebox").TString>;
             account: import("typebox").TOptional<import("typebox").TString>;
             context: import("typebox").TOptional<import("typebox").TObject<{
@@ -2070,7 +2172,26 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
             }>, import("typebox").TObject<{
                 status: import("typebox").TLiteral<"denied">;
             }>]>>;
-        }> & {
+        } & {
+            overviewAddress: import("typebox").TOptional<import("typebox").TObject<{
+                id: import("typebox").TString;
+                labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
+                originalLanguage: import("typebox").TOptional<import("typebox").TString>;
+            }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
+        }>, import("typebox").TObject<{
+            overviewAddress: import("typebox").TObject<{
+                id: import("typebox").TString;
+                labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
+                originalLanguage: import("typebox").TOptional<import("typebox").TString>;
+            }>;
+        }>]> & {
             headers: {
                 readonly 'cache-control': import("typebox").TString;
             };
@@ -7608,6 +7729,105 @@ export declare function profileRoutes(app: ReturnType<typeof definitionRoutes>, 
                         };
                     };
                     error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        definitionTypes: {
+            ":typeId": {
+                frame: {
+                    get: {
+                        body: unknown;
+                        params: {
+                            typeId: string;
+                        };
+                        query: {
+                            locale?: "de" | "en" | "es" | "fr" | "ja" | "ko" | "zh-Hans" | "zh-Hant";
+                        };
+                        headers: unknown;
+                        response: {
+                            200: {
+                                typeId: string;
+                                label: string;
+                                language: string | null;
+                                coverRatio?: string;
+                                schemaOrgType?: string;
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            409: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: 'validation';
+                                code: 'validation';
+                                title: 'Validation Error';
+                                status: 422;
+                                detail?: string;
+                                on: string;
+                                found?: unknown;
+                                property?: string;
+                                expected?: unknown;
+                                errors?: {
+                                    message?: string;
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
                 };
             };
         };

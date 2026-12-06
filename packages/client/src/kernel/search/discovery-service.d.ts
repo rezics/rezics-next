@@ -1,14 +1,16 @@
-import type { FilterRelease } from '@rezics/filter';
+import { type FilterRelease } from '@rezics/filter';
 import { type TextNode } from './text.ts';
 import type { PublicFilterSource } from '../semantic/index.ts';
 import type { KeyRing } from '../tokens/seal.ts';
+import { type BookPageSummaryReader, type DiscoverySubjectRefusal } from './discovery-current.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { type MixedDiscoveryRequest } from './discovery-request.ts';
-import type { DiscoveryPage, DiscoveryReadContext, DiscoveryRegistry, DiscoveryOwnerRegistry, DiscoveryUnionHit, DiscoveryEngineHit, DiscoveryKey } from './discovery.ts';
+import type { DiscoveryPage, DiscoveryReadContext, DiscoveryRegistry, DiscoveryOwnerRegistry, DiscoveryOmittedKind, DiscoveryUnionHit, DiscoveryEngineHit, DiscoveryEngineResult, DiscoveryKey } from './discovery.ts';
 import type { DiscoverySearch } from './discovery-api.ts';
 import type { IndexedSubject, RelationFacetMatch } from './source.ts';
 import type { PublicFilterConsumerJob, PublicDiscoveryConsumerOperations, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import { type SearchDisclosureApplication } from './disclosure-application.ts';
+import { type BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 type Principal = 'anonymous' | `account:${string}`;
 export type { DiscoverySearch } from './discovery-api.ts';
 export type RetainedDiscoveryRead = Readonly<{
@@ -19,6 +21,20 @@ export type RetainedDiscoveryRead = Readonly<{
     close(): Promise<void>;
 }>;
 export type RetainedDiscoverySearch = (principal: Principal, request: MixedDiscoveryRequest, context: DiscoveryReadContext) => Promise<RetainedDiscoveryRead>;
+export type BookRankWindowCursor = Readonly<{
+    queried: PublicFilterQueriedObservation;
+    execution: string;
+    consumed: number;
+}>;
+export type RankedBookWindow = Readonly<{
+    hits: readonly DiscoveryEngineHit[];
+    bookTerms: NonNullable<DiscoveryEngineResult['bookTerms']>;
+    consumer: import('../semantic/public-filter-source-contract.ts').PublicFilterConsumer;
+    physicalTarget: string;
+    incarnation: string;
+    retain(consumed: number): BookRankWindowCursor;
+    finish(check: BookPageDisclosureCheck): Promise<void>;
+}>;
 type DiscoveryConfiguration = {
     disclosure?: SearchDisclosureApplication;
     consumer: PublicDiscoveryConsumerOperations;
@@ -28,6 +44,7 @@ type DiscoveryConfiguration = {
         registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>;
         release: FilterRelease;
         digest: string;
+        observeOmittedKinds?(): Promise<readonly DiscoveryOmittedKind[]>;
     }>;
     readTerminal?(plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput, pinnedBootstrap?: string): Promise<{
         hits: readonly DiscoveryEngineHit[];
@@ -37,6 +54,9 @@ type DiscoveryConfiguration = {
         incarnation: string;
         finish(): Promise<boolean>;
     } | undefined>;
+    readBookRankWindow?(plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput, resume?: BookRankWindowCursor, ownerReadsFinished?: () => boolean): Promise<(Omit<RankedBookWindow, 'finish'> & {
+        finishBook(): Promise<void>;
+    }) | undefined>;
     terminalAsOf?(physical: {
         physicalTarget: string;
         incarnation: string;
@@ -52,7 +72,11 @@ type DiscoveryConfiguration = {
     }>): Promise<ConceptFilterExecution | undefined>;
     /** The installed text matcher only consumes public names, aliases and descriptions. */
     currentTextProjection?: 'terms';
+    observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
     currentTextMatches?: (physicalTarget: string, subject: IndexedSubject, query: TextNode) => Promise<RelationFacetMatch>;
+    currentBookTextMatches?: (physicalTarget: string, subjects: readonly IndexedSubject[], query: TextNode) => Promise<readonly RelationFacetMatch[]>;
+    readBookPageSummaries?: BookPageSummaryReader;
+    bookCandidateChecksForPage?(checks: readonly BookPageDisclosureCheck[]): void;
     prepare?(job: PublicFilterConsumerJob): Promise<void>;
 };
 /** The public completed search and retained readers use the same native execution. The

@@ -1,7 +1,7 @@
 import type { Source } from '@rezics/definitions/bulk';
 import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
-import { type CommandAuthorization, type CommandTransaction } from '../command/command.ts';
+import { type CommandAuthorization, type CommandTransaction, type LegacyCommandOptions } from '../command/command.ts';
 import type { AccessCheck, AccountActor, Resource } from '../request/access.ts';
 import { type AgentSelfSource as CandidateAgentSelfSource } from './fences.ts';
 import { type Item } from './item.ts';
@@ -39,12 +39,14 @@ export declare function createSubject(pool: Pool, options: {
     authorization?: CommandAuthorization;
     deadline?: number;
     clock?: () => Date;
+    waitForContentionRetry?: LegacyCommandOptions['waitForContentionRetry'];
 }): Promise<CreateSubjectResult>;
-/** The same creation work for individual writes and imported records. */
-export declare function writeSubject(tx: CommandTransaction, transactionId: string, options: Pick<Parameters<typeof createSubject>[1], 'target' | 'item' | 'release'> & {
+type SubjectWriteOptions = Pick<Parameters<typeof createSubject>[1], 'target' | 'item' | 'release'> & {
     source?: Source | AgentSelfSource;
     routeKey?: Uint8Array;
-}): Promise<{
+};
+/** The same creation work for individual writes and imported records. */
+export declare function writeSubject(tx: CommandTransaction, transactionId: string, options: SubjectWriteOptions): Promise<{
     value: import("./contract/item-values.ts").Item;
     events: {
         type: string;

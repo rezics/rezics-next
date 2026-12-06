@@ -85,8 +85,32 @@ export type ProjectionSuffix = {
     after: bigint;
     through: bigint;
 };
+/** Read one complete envelope from its active owner without establishing consumer coverage. */
+export declare function readCommittedProjectionEnvelope(client: Pick<PoolClient, 'query'>, { partition, epoch, position }: {
+    partition: number;
+    epoch: number;
+    position: bigint;
+}, maximum: number): Promise<Envelope | undefined>;
 /** Certify complete per-home suffixes on one snapshot within a single shared event budget. */
 export declare function readUnaffectingProjectionSuffixes(client: Pick<PoolClient, 'query'>, suffixes: readonly ProjectionSuffix[], noEffects: (envelopes: readonly Envelope[]) => boolean): Promise<boolean>;
+type CheckpointLogRow = LogRow & {
+    checkpoint_epoch: number | null;
+    checkpoint_position: bigint;
+};
+declare function captureCheckpointLog(rows: CheckpointLogRow[], partition: number): {
+    envelopes: Envelope[];
+    reason?: StopReason;
+    checkpoint: {
+        epoch: number | null;
+        position: bigint;
+    };
+    rows: CheckpointLogRow[];
+} | undefined;
+type LogSnapshot = NonNullable<ReturnType<typeof captureCheckpointLog>>;
+type RelayIntake = (partition: number, limit: number) => Promise<LogSnapshot | undefined> | undefined;
+/** Coalesce ready work already holding its own scheduler grant. Never wait for
+ * another home to become ready, and return uncaptured homes to ordinary intake. */
+export declare function createProjectionIntake(pool: Pool, consumer: string): RelayIntake;
 /**
  * Reads and applies one short transactional batch. `apply` runs inside the open transaction, whose
  * session becomes idle in a transaction after five seconds, so effects should only record or enqueue work.
@@ -109,4 +133,5 @@ export declare function projectBatch(pool: Pool, options: {
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
     /** An empty singleton event owned by this consumer that can extend a successful checkpoint. */
     checkpointMaintenanceEvent?: string;
+    intake?: RelayIntake;
 }): Promise<BatchResult>;

@@ -4,6 +4,7 @@ import type { CommandTransaction } from '../../command/command.ts';
 import type { Partition } from '../../partition/partition.ts';
 import type { IdentityNativeReaders, NativeIdentityCapabilities } from '../identity-adapter-port.ts';
 import type { IdentityIntent, IdentityJobRef, IdentityMapping } from './identity-epoch-contract.ts';
+import { type IdentityScopeGroup, type IdentityScopeSubject } from '../identity-subject-scope-queries.ts';
 export type { IdentityRatingControlLocator, IdentityRatingReviewOperand, IdentityRatingReviewResult, IdentityRatingReviewUnavailableReason, IdentityRatingNativeEvidence, };
 type Queryable = Readonly<{
     query: (text: string, values?: unknown[]) => Promise<{
@@ -55,6 +56,14 @@ export declare function observeListIdentityMappingsInSnapshot(client: Pick<PoolC
     basis: null;
     mappings: IdentityMapping[];
 }>;
+/** Read the union once and return the same evidence each original group would have observed. */
+export declare function observeListIdentityMappingGroupsInSnapshot(client: Pick<PoolClient, 'query'>, groups: readonly (readonly string[])[]): Promise<({
+    basis: null;
+    mappings: IdentityMapping[];
+} | {
+    basis: string;
+    mappings: IdentityMapping[];
+})[] | undefined>;
 /** One observation for a caller that compares complete native evidence again before publication. */
 export declare function observeIdentityMappingsForRecheck(pool: Pool, originals: readonly string[]): Promise<{
     basis: string;
@@ -76,6 +85,21 @@ export declare function readReleasedIdentityMappingsInSnapshot(client: Queryable
         pendingRows: readonly IdentityPendingEvidence[];
         currentRows: readonly IdentityControlEvidence[];
     }>;
+}>;
+/** The caller owns one snapshot of the physical pool that serves the source and control homes. */
+export declare function readReleasedIdentityMappingPointInSnapshot(client: Pick<PoolClient, 'query'>, original: string, withDirectScope?: boolean): Promise<{
+    evidence: Readonly<{
+        sourceOwners: readonly IdentityOwnerEvidence[];
+        sourceRows: readonly IdentitySourceEvidence[];
+        controlOwners: readonly IdentityOwnerEvidence[];
+        pendingRows: readonly IdentityPendingEvidence[];
+        currentRows: readonly IdentityControlEvidence[];
+    }>;
+    mappings: IdentityMapping[];
+    directScope?: {
+        subjects: IdentityScopeSubject[];
+        group: IdentityScopeGroup | null;
+    };
 }>;
 /** Recheck the exact admitted job on the caller's same-Pool support snapshot. */
 export declare function readIdentitySupportMappingsInSnapshot(client: Queryable, originals: readonly string[], job: IdentityJobRef, observedOwners?: ReadonlyMap<number, Partition>): Promise<IdentityMapping[]>;

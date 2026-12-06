@@ -1,5 +1,6 @@
 import { type Extension } from '@rezics/definitions/extension';
 import { type Release } from '@rezics/definitions';
+import type { FilterRelease } from '@rezics/filter';
 import { Pool } from 'pg';
 import { type CommandTransaction } from '../command/command.ts';
 /** Reuse a verified base body after the caller observes its stored digest or active pointer in its snapshot. */
@@ -16,6 +17,14 @@ type ActiveRelease = {
     release: Release;
 };
 export declare function activeRelease(pool: Pool | CommandTransaction, mode?: 'native', deadline?: number): Promise<ActiveRelease | null>;
+/** Create a live relation-release reader whose native owner can be checked at close. */
+export declare function createActiveRelationReleaseObserver(pool: Pool, deadline: number): () => Promise<Readonly<{
+    digest: string;
+    head: number;
+    release: FilterRelease;
+    definitions: Release;
+}> | null>;
+export declare function ownsActiveRelationReleaseObserver(pool: Pool, observe: object, deadline: number): boolean;
 /** A Search observation retains its caller's deadline and uncertain-connection policy on both paths. */
 export declare function boundedActiveRelease(pool: Pool, deadline: number, deadlineError: () => Error): Promise<ActiveRelease | null>;
 type Layer = {
@@ -49,6 +58,11 @@ export declare function storedActiveExtension(db: Db, route: number, context: st
  * unchanged, so a warm request pays each Context's current availability and extension head probes.
  */
 export declare function layeredRelease(db: Db, base: Layer, context: string, persist?: boolean): Promise<Layer>;
+/** Resolve Subject facts against their stored revision and summaries against the current base. */
+export declare function readSubjectRevisionReleases(db: Db, digest: string, context: string, includeActive: boolean): Promise<{
+    active: ActiveRelease | null;
+    layer: Layer;
+}>;
 /** The base release and its Global interpretation share the same observed pointers. */
 export declare function activeGlobalRelease(db: Db, persist?: boolean, deadline?: number): Promise<{
     active: {

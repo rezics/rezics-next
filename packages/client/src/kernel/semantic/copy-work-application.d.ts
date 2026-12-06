@@ -41,7 +41,9 @@ export declare function createSemanticCopyWorkApplication(port: CopyWorkReaderPo
     }>;
     prepareListPresentationFacts: (deps: CopyWorkListPresentationDependencies, originals: readonly string[], options?: CopyWorkListPresentationOptions) => Promise<Readonly<{
         finish(): Promise<import("./copy-work-reader-port.ts").CopyWorkListPresentationResult | null>;
+        nativeClose?(): import("./copy-work-reader-port.ts").CopyWorkListNativeClose;
     }>>;
+    openBookListPresentationOnSummary: (deps: CopyWorkListPresentationDependencies, originals: readonly string[], options: CopyWorkListPresentationOptions) => Promise<import("./copy-work-reader-port.ts").CopyWorkListOpening | undefined>;
     readListPresentationFacts: (deps: CopyWorkListPresentationDependencies, originals: readonly string[], options?: CopyWorkListPresentationOptions) => Promise<import("./copy-work-reader-port.ts").CopyWorkListPresentationResult>;
 }>;
 export type SemanticCopyWorkApplication = ReturnType<typeof createSemanticCopyWorkApplication>;
@@ -58,6 +60,8 @@ export declare const createFacetPopulationSource: (...args: Parameters<SemanticC
 }>;
 export declare const prepareListPresentationFacts: (...args: Parameters<SemanticCopyWorkApplication['prepareListPresentationFacts']>) => Promise<Readonly<{
     finish(): Promise<import("./copy-work-reader-port.ts").CopyWorkListPresentationResult | null>;
+    nativeClose?(): import("./copy-work-reader-port.ts").CopyWorkListNativeClose;
 }>>;
+export declare const openBookListPresentationOnSummary: (...args: Parameters<SemanticCopyWorkApplication['openBookListPresentationOnSummary']>) => Promise<import("./copy-work-reader-port.ts").CopyWorkListOpening | undefined>;
 export declare const readListPresentationFacts: (...args: Parameters<SemanticCopyWorkApplication['readListPresentationFacts']>) => Promise<import("./copy-work-reader-port.ts").CopyWorkListPresentationResult>;
 export type { CopyWorkSearchEvidencePort, CopyWorkReaderPort } from './copy-work-reader-port.ts';

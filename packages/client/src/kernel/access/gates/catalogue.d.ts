@@ -27,12 +27,20 @@ export type ExposureState = {
     open: boolean;
     at: string;
 };
+/** Opening admission for an anonymous request requiring all of these groups. */
+export declare function areExposureGroupsOpen(pool: Pool, groups: readonly string[], at: Date, deadline: number): Promise<boolean>;
 export declare function requireExposurePartition(client: AccessClient, home: number): Promise<void>;
 /**
  * Read a bounded page of temporal openings with its Global partition witness.
  * The caller owns the native time through the end of the snapshot.
  */
 export declare function readExposureGroups(pool: Pool, groups: readonly string[], time: AuthoritativeTime, deadline: number): Promise<{
+    group: string;
+    at: string;
+    open: boolean;
+}[]>;
+/** Observe group openings on the caller's existing snapshot with its native time. */
+export declare function readExposureGroupsAt(client: AccessClient, groups: readonly string[], time: AuthoritativeTime): Promise<{
     group: string;
     at: string;
     open: boolean;

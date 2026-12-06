@@ -1,7 +1,16 @@
 import { type ResourceEligibility } from '../access/eligibility.ts';
 import type { ResourceEligibilityVerifyContext } from '../access/public-eligibility.ts';
 import type { Pool, PoolClient } from 'pg';
-import type { AccessCheck, ReadDecisionEligibility, Resource } from '../request/access.ts';
+import { type Access, type AccessCheck, type Actor, type ReadDecisionEligibility, type Resource } from '../request/access.ts';
+export declare function prepareSubjectReadDecisions(deps: {
+    access: Access;
+    actor: Actor;
+    pool: Pool;
+    deadline: number;
+}): Promise<Readonly<{
+    prepareAccountAuthority?(ids: readonly string[]): Promise<import("../request/access.ts").AccountAuthority>;
+    decide(client: import("../request/access.ts").AccessClient, input: import("../request/access.ts").ReadDecisionInput, time?: import("../command/command.ts").AuthoritativeTime): Promise<Readonly<Record<string, import("../request/access.ts").AccessDecision>>>;
+}>>;
 type Identity = {
     route: number;
     id: string;

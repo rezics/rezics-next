@@ -38,6 +38,7 @@ import { createHostedVersionDraftMoveNativeAdapter } from './hosted-version-draf
 import { updateHostedDraftPoint } from './hosted-version-draft-update-command.ts';
 import {
   readHostedCatalogue,
+  readHostedPublicationPartPath,
   listHostedChildren,
   listHostedAuthorOutline,
   navigateHostedChapters,
@@ -74,6 +75,8 @@ import {
   HostedPageSchema,
   HostedResolutionSchema,
   HostedOccurrenceMetadataSchema,
+  HostedPartPathQuerySchema,
+  HostedPartPathSchema,
   HostedCatalogueQuerySchema,
   HostedSelectionSchema,
   HostedChildrenQuerySchema,
@@ -539,6 +542,28 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
           session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
         set.headers['cache-control'] = 'private, no-store';
         return result.value;
+      },
+    )
+    .get(
+      '/v1/hostedCatalogues/:id/occurrences/:occurrenceId/partPath',
+      {
+        params: occurrenceParams(),
+        query: strictContentSchema(HostedPartPathQuerySchema),
+        response: { 200: withHeaders(strictContentSchema(HostedPartPathSchema), responseHeaders), ...failures() },
+        detail: { ...readDetail, operationId: 'hosted_catalogue.part_path' },
+      },
+      async ({ actor, params: { id, occurrenceId }, query, admission, job, session, set }) => {
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            readHostedPublicationPartPath(deps, id, query.revisionId, occurrenceId, { actor, deadline: job.deadline }),
+          ),
+        );
+        for (const anchor of result.anchors)
+          session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value.state === 'available'
+          ? { ...result.value, kind: 'publication' as const, parts: [...result.value.parts] }
+          : { ...result.value, kind: 'publication' as const };
       },
     )
     .get(

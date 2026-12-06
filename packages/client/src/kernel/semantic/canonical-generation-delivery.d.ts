@@ -30,7 +30,9 @@ export declare function readCanonicalGenerationDeliveryPage(pool: Pool, input: C
     after: number | null;
 }>>;
 /** Announce the retained native generation in the same command as its marker. Recovery also
- * redelivers announced generations until the receiver commits the delivered watermark. */
+ * redelivers announced generations until the receiver commits the delivered watermark.
+ * Book discovery treats this announcement as publication-only when it is the sole event.
+ * Callers making other changes must include their own event in the same command. */
 export declare function canonicalGenerationAnnouncement(tx: CommandTransaction, partition: number, unannouncedOnly: boolean): Promise<{
     type: "com.rezics.semantic.canonical-generation.committed.v1";
     data: {

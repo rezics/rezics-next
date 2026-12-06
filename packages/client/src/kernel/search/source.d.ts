@@ -1,5 +1,6 @@
 import type { FilterQualifier, SpoilerThreshold } from '@rezics/filter';
 import type { CalendarDate } from '@rezics/filter';
+import type { AccessClient } from '../request/access.ts';
 import type { PublicRatingFigure } from './rating-source.ts';
 import type { CreditSearchIndexProjection, CreditSearchSource } from './credit-search.ts';
 import type { DocumentTextProjection } from './document-text.ts';
@@ -9,6 +10,7 @@ export type LanguageValue = {
 };
 export declare const MAX_RELATION_FACET_VALUES = 128;
 export declare const MAX_RELATION_FACET_PROBES = 256;
+export declare const BOOK_KEYWORD_PREFIX_LIMIT = 8;
 /** Adopted Global relation membership; all qualifiers constrain the same native statement. */
 export type RelationFacetProbe = {
     subject: string;
@@ -22,6 +24,30 @@ export type RelationFacetProbe = {
 };
 /** `true` and `false` are definitive; `not_proven` is bounded witness uncertainty and never `false`. */
 export type RelationFacetMatch = boolean | 'not_proven';
+export type ReleaseActivation = Readonly<{
+    digest: string;
+    head: number;
+}>;
+export type BookKeywordReleaseCheck = Readonly<{
+    opening: ReleaseActivation;
+    observe: () => Promise<ReleaseActivation | null>;
+}>;
+export type BookKeywordAnchorClose = Readonly<{
+    originals: readonly string[];
+    positions: BookSourcePositions;
+    /** A missing shared observation invokes the ordinary anchor close on the same snapshot. */
+    verify(current?: ReadonlyMap<number, SubjectAnchorSnapshot>): Promise<void>;
+}>;
+/** One shared positive keyword set over a retained window of Book originals. */
+export type RetainedBookKeywordPage = Readonly<{
+    /** Provisional openings require a successful revalidation before disclosure. */
+    matches: readonly RelationFacetMatch[];
+    revalidate(): Promise<boolean>;
+    /** The caller must still observe and compare its opening activation before disclosure. */
+    revalidateBeforeReleaseCheck?(check: BookKeywordReleaseCheck): Promise<boolean>;
+    /** The exact native opening can recheck its full cut and activation on the caller's FINAL snapshot. */
+    revalidateOnSnapshot?(client: AccessClient, anchors?: BookKeywordAnchorClose, activation?: ReleaseActivation): Promise<boolean>;
+}>;
 /** Complete current work-link evidence. Concealed or malformed values carry no identity. */
 export type NativeWorkLinkValue = {
     kind: 'work';
@@ -113,17 +139,33 @@ export type IndexedSubject = {
 export type SubjectSnapshot = {
     partition: number;
     position: bigint;
+    /** Active home epoch retained by the published Book terms reader. */
+    epoch?: number;
     subjects: IndexedSubject[];
     /** Complete creator projections are attached only by the private index-input read. */
     creditSearch?: ReadonlyMap<string, CreditSearchIndexProjection>;
 };
 export declare const SUBJECT_CANDIDATE_BATCH = 256;
+export declare const BOOK_INDEX_COHORT_WIDTH = 4;
 export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
+export type BookSourcePosition = Readonly<{
+    epoch: number;
+    position: bigint;
+}>;
+export type BookSourcePositions = ReadonlyMap<number, BookSourcePosition>;
 export type SubjectAnchorSnapshot = Readonly<{
     partition: number;
     position: bigint;
+    epoch?: number;
+    /** Every position since this point was a standalone canonical generation notification. */
+    bookUnchangedSince?: bigint;
     subjects: readonly SubjectAnchor[];
 }>;
+/** Run the ordinary selection repair after the caller has released its closing snapshot. */
+export declare class BookAnchorSelectionPending extends Error {
+    readonly repair: () => Promise<never>;
+    constructor(repair: () => Promise<never>);
+}
 /** A page retains its source cuts and complete per-pool authorization until disclosure finishes. */
 export type RetainedRelationFacetPage = Readonly<{
     bounds: readonly Readonly<{
@@ -137,7 +179,9 @@ export interface SubjectSource {
     /** Unknown ids are omitted. Every id must route to `partition`. */
     read(partition: number, ids: readonly string[]): Promise<SubjectSnapshot>;
     /** Exact current identity and source position, without presentation or ranking data. */
-    readAnchors?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
+    readAnchors?(ids: readonly string[], deadline?: number, bookPositions?: BookSourcePositions): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
+    /** Close the retained Book candidates on the caller's native FINAL snapshot. */
+    readBookAnchorsOnSnapshot?(client: AccessClient, ids: readonly string[], deadline: number, bookPositions: BookSourcePositions): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
     /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
     readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
     /** Current Book names, text, language and word count. Positive tags require separate live relation evidence. */
@@ -148,6 +192,8 @@ export interface SubjectSource {
     readBookCandidateNames?(ids: readonly string[]): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
     /** Index-only complete input. Ordinary reader observations must not pay for creator projection. */
     readForIndex?(partition: number, ids: readonly string[]): Promise<SubjectSnapshot>;
+    /** Optional ordinary writer source for distinct homes. Omitted members still use the stock reader. */
+    readBookIndexCohort?(ids: readonly string[]): Promise<ReadonlyMap<string, SubjectSnapshot>>;
     /** Exact current native support for one bounded credited-name projection. */
     creditSearch?: CreditSearchSource;
     /** Visible, non-redirected subjects of the partition and its position, in one snapshot. */
@@ -175,6 +221,9 @@ export interface SubjectSource {
      */
     /** Gather all indexed keys and current cuts before authorizing any page witness dispatch. */
     prepareRelationFacets?(probes: readonly RelationFacetProbe[]): Promise<RetainedRelationFacetPage>;
+    prepareBookKeywords?(subjects: readonly string[], keywords: readonly string[], deadline: number, options?: Readonly<{
+        provisional: true;
+    }>): Promise<RetainedBookKeywordPage>;
     matchRelationFacets?(partition: number, probes: readonly RelationFacetProbe[]): Promise<RelationFacetMatch[]>;
     /** Read the complete adopted Global exampleOfWork selection for current visible releases. */
     readCompleteWorkLinks?(partition: number, ids: readonly string[], options?: Readonly<{

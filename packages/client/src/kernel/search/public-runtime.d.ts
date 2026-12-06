@@ -4,18 +4,20 @@ import { type RetainedUsefulPage } from './useful-page.ts';
 import type { Pool } from 'pg';
 import type { DiscoveryRegistry, DiscoveryConsumerCaptureInput, DiscoveryEngineHit } from './discovery.ts';
 import type { DiscoveryProducerEntry } from './discovery-api.ts';
+import { readBookDiscoveryScope } from './discovery-owner-registry.ts';
 import { type DiscoveryTarget } from './account-discovery.ts';
 import type { GenerationPublicationJob, SearchGenerationPublication } from './generation-publication.ts';
 import type { Access } from '../request/access.ts';
 import type { KernelClock } from '../clock.ts';
 import { type PublicSuggestionOperations } from './public-suggestion.ts';
-import type { PublicFilterConsumerCapture, PublicFilterConsumerCaptureInput, PublicFilterConsumerContext, PublicFilterConsumerJob, PublicFilterConsumerOperations, PublicDiscoveryConsumerOperations, PublicFilterConsumerUnavailable, PublicFilterQueriedObservation, PublicSuggestionCaptureInput } from './public-filter-consumer-contract.ts';
+import type { BookViewSettlement, PublicFilterConsumerCapture, PublicFilterConsumerCaptureInput, PublicFilterConsumerContext, PublicFilterConsumerJob, PublicFilterConsumerOperations, PublicDiscoveryConsumerOperations, PublicFilterConsumerUnavailable, PublicFilterQueriedObservation, PublicSuggestionCaptureInput } from './public-filter-consumer-contract.ts';
 import { type OpenSearch } from './opensearch.ts';
 import type { CreditSearchSource } from './credit-search.ts';
 import type { FacetDiscoveryProvider } from './facet-discovery-native.ts';
 import type { FacetAccessObservationPort } from './facet-access-port.ts';
 import { type QueryPrivacyConsumer } from './query-privacy-consumer.ts';
 import { type BookCandidateCoverage, type DiscoveryCandidateRegistration } from './discovery-candidate-coverage.ts';
+import type { BookRankPublisher } from './book-rank-publication.ts';
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
     pool: Pool;
     routeKey: Uint8Array;
@@ -29,6 +31,8 @@ export type DefaultPublicFilterRuntimeConfig = Readonly<{
     discoveryProducers?: DiscoveryProducerEntry;
     /** Composition-bound Access observation; omitted fixtures keep throwing through. */
     facetAccess?: FacetAccessObservationPort;
+    /** An injected worker services the exact published Book pointer outside ordinary publication. */
+    bookRankPublisher?: BookRankPublisher;
 }>;
 export type BoundPublicRequest = Readonly<{
     operations: PublicFilterConsumerOperations;
@@ -36,20 +40,21 @@ export type BoundPublicRequest = Readonly<{
 }>;
 type DiscoveryPopulation = 'home' | 'book-filters';
 type DiscoveryOpenMode = 'shared' | 'enrollment' | 'book-view';
+type BookDiscoverySelection = NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>;
 type BookViewPublication = {
-    status: 'published' | 'waiting';
+    status: 'published' | 'waiting' | 'superseded';
 } | {
     status: 'repair';
     job: PublicFilterConsumerJob;
 };
 export type DefaultPublicFilterRuntime = Readonly<{
     /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
-    openDiscovery(registry: DiscoveryRegistry, scope: DiscoveryTarget, digest: string, context: PublicFilterConsumerContext, queried?: PublicFilterQueriedObservation, mode?: DiscoveryOpenMode): Promise<PublicDiscoveryConsumerOperations>;
+    openDiscovery(registry: DiscoveryRegistry, scope: DiscoveryTarget, digest: string, context: PublicFilterConsumerContext, queried?: PublicFilterQueriedObservation, mode?: DiscoveryOpenMode, bookSelection?: BookDiscoverySelection): Promise<PublicDiscoveryConsumerOperations>;
     prepareDefaultHome(target: DiscoveryTarget, context: PublicFilterConsumerContext, population?: DiscoveryPopulation): Promise<PublicFilterConsumerJob | undefined>;
     resolveDefaultHomeCandidateRegistration(target: DiscoveryTarget, registry: DiscoveryRegistry, context: PublicFilterConsumerContext): Promise<DiscoveryCandidateRegistration | undefined>;
     /** Observe the named Book receipt and physical checkpoint. Publication must revalidate under its own custody. */
     readBookCandidateCoverage(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<BookCandidateCoverage>;
-    publishBookView(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<BookViewPublication>;
+    publishBookView(target: DiscoveryTarget, context: PublicFilterConsumerContext, settlement?: BookViewSettlement): Promise<BookViewPublication>;
     publication: SearchGenerationPublication;
     enrollPublication(job: GenerationPublicationJob, context: PublicFilterConsumerContext, active: () => boolean): Promise<{
         status: 'progress' | 'reconciled';
@@ -90,7 +95,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
         finish(): Promise<boolean>;
     } | undefined>;
     releaseExhausted(operations: PublicFilterConsumerOperations, queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, dispose: () => Promise<void>): Promise<void>;
-    closeRetainedObservation(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext): Promise<void>;
+    closeRetainedObservation(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, book?: true): Promise<void>;
     /** Typed currentness and aggregate proofs over retained capture/query/repair. */
     privacy(operations: PublicFilterConsumerOperations): QueryPrivacyConsumer;
     /** Trusted native facet composition; omitted generation or meaning stays closed. */

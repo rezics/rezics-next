@@ -71,7 +71,7 @@ export async function hostedChaptersFixture() {
           body: fromPlainText('Catalogue post'),
           licence: 'MIT',
           subjectIds: [],
-          boardId: native.board.id,
+          placeId: native.realm.realmId,
           visibility: 'published',
         },
         { key },
@@ -135,7 +135,7 @@ export async function hostedChaptersFixture() {
           body: fromPlainText('Protected chapter'),
           licence: 'MIT',
           subjectIds: [],
-          boardId: native.board.id,
+          placeId: native.realm.realmId,
           visibility: 'protected',
         });
         return target(created.thread as ThreadPost);

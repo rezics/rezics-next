@@ -172,6 +172,26 @@ test('publishes an ordered frozen catalogue while preserving Post disclosure and
   expect(root.value.items[3]).not.toHaveProperty('title');
   expect(root.value.items[3]).not.toHaveProperty('target');
 
+  const partPath = (occurrenceId: string, revisionId: string) =>
+    f.native.call('GET', `${path}/occurrences/${occurrenceId}/partPath?revisionId=${revisionId}`, undefined, {
+      anonymous: true,
+    });
+  const ancestry = await partPath(partId, published.value.revisionId);
+  expect(ancestry.status).toBe(200);
+  expect(ancestry.value).toEqual({
+    catalogueId: f.catalogueId,
+    kind: 'publication',
+    revisionId: published.value.revisionId,
+    sourceRevisionId: created.value.revisionId,
+    state: 'available',
+    parts: [{ occurrenceId: partId, parentId: null, title: 'Part One' }],
+  });
+  const chapterPath = await partPath(protectedId, published.value.revisionId);
+  expect(chapterPath.status).toBe(200);
+  expect(chapterPath.value.state).toBe('unavailable');
+  expect(chapterPath.value).not.toHaveProperty('parts');
+  expect((await partPath(partId, created.value.revisionId)).status).toBe(404);
+
   const childPage = await f.native.call('GET', `${path}/children?parentId=${partId}`, undefined, { anonymous: true });
   expect(childPage.value.items).toMatchObject([
     { occurrenceId: firstId, parentId: partId, position: 0, availability: 'available', target: first },

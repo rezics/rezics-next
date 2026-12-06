@@ -99,6 +99,8 @@ export type ReviewDiscoverySource = Readonly<{
     page(partition: number, after: ReviewDiscoveryPageKey | null, limit: number, cut?: bigint): Promise<ReviewDiscoveryPage | ReviewDiscoveryIncompletePage>;
     /** Scheduling hint from Content's lifecycle fence. A false observation grants no coverage. */
     populationInvalidationPending?(): Promise<boolean>;
+    /** Status for admission only. The observation carries no page or coverage witness. */
+    populationReadiness?(partition: number): Promise<'ready' | 'preparing' | 'unavailable'>;
     /** Coherent native population pages; legacy `page` keys cannot carry this coverage proof. */
     pageWithCut?(partition: number, after: ReviewDiscoveryPageKey | ReviewDiscoveryContinuation | null, limit: number): Promise<ReviewDiscoveryPopulationPage>;
 }>;
@@ -106,6 +108,7 @@ export type ReviewDiscoverySource = Readonly<{
  * candidate installation does not grant it anonymous eligibility coverage. */
 export type NativeReviewDiscoverySource = ReviewDiscoverySource & Readonly<{
     populationInvalidationPending: NonNullable<ReviewDiscoverySource['populationInvalidationPending']>;
+    populationReadiness: NonNullable<ReviewDiscoverySource['populationReadiness']>;
     pageWithCut: NonNullable<ReviewDiscoverySource['pageWithCut']>;
     readEmptyPositions: NonNullable<ReviewDiscoverySource['readEmptyPositions']>;
     maintainCensus(partition: number): Promise<ReviewCensusStep>;

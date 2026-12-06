@@ -7,6 +7,7 @@ export declare const CURRENT_TEXT_LIMITS: Readonly<{
     scanBytes: number;
     batchBytes: number;
     batchesPerSubject: 9;
+    subjectsPerGroup: 16;
     concurrency: 16;
     retainedValues: 4096;
     retainedBytes: number;
@@ -14,5 +15,6 @@ export declare const CURRENT_TEXT_LIMITS: Readonly<{
 /** Analyze current native text with the same analyzer installed on the queried Search generation. */
 export declare function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis): {
     matchesText: (subject: IndexedSubject, query: TextNode) => Promise<RelationFacetMatch>;
+    matchesTexts: (subjects: readonly IndexedSubject[], query: TextNode) => Promise<RelationFacetMatch[]>;
     matchesPrefix: (subject: IndexedSubject, prefix: string) => Promise<RelationFacetMatch>;
 };

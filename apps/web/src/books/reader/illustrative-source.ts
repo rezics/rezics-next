@@ -344,6 +344,20 @@ export function createIllustrativeHostedBook(state: IllustrativeBookState = 'nes
             : row;
         return { state: 'ready', value: { ...revision, occurrence } };
       },
+      async partPath(_id, occurrenceId, revisionId) {
+        const revision = revisionId === ids.release ? release : current;
+        const parts: { occurrenceId: string; parentId: string | null; title: string }[] = [];
+        let id: string | null = occurrenceId;
+        while (id !== null) {
+          const row: HostedOccurrence | undefined = occurrences.find((item) => item.occurrenceId === id);
+          if (!row) return { state: 'not-found' };
+          if (row.kind !== 'part' || row.availability !== 'available')
+            return { state: 'ready', value: { ...revision, kind: 'publication', state: 'unavailable' } };
+          parts.unshift({ occurrenceId: row.occurrenceId, parentId: row.parentId, title: row.title });
+          id = row.parentId;
+        }
+        return { state: 'ready', value: { ...revision, kind: 'publication', state: 'available', parts } };
+      },
       async resolve(id, occurrenceId, query) {
         const metadata = await api.metadata(id, occurrenceId, query);
         if (metadata.state !== 'ready') return metadata;

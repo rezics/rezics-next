@@ -38,6 +38,43 @@ export type SourceBindingRepairSettlementRequest = Readonly<{
     commitReceiverManifest?: true;
     retainedSourceTerminal?: RetainedSourceRepairTerminal;
 }>;
+export type BookRankCopyCuts = Readonly<{
+    original: Readonly<Record<string, unknown>>;
+    current: Readonly<Record<string, unknown>>;
+}>;
+export type BookRankStableSeal = Readonly<{
+    page: string;
+    transaction: string;
+    cut: BookRankCopyCuts['original'];
+}>;
+/** Bounds one call to Search's native managed Book cut reader. */
+export declare const DISCOVERY_BOOK_RANK_CUT_KEYS = 9;
+/** The indexed three-row candidate prefix and its immutable query definition. */
+export declare const DISCOVERY_BOOK_RANK_SCOPED_KEYS = 4;
+/** Native claim keys, including one strict Book cut. */
+export declare const DISCOVERY_BOOK_RANK_CLAIM_KEYS: number;
+/** Bounded native opening history in four authority rows and one retained definition. */
+export declare const DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS = 5;
+/** The exact first-page retain, including its publication lock and reference keys. */
+export declare const DISCOVERY_BOOK_RANK_RETENTION_KEYS = 19;
+export type RankedBookPitOwner = Readonly<{
+    consumer: string;
+    cut: BookRankCopyCuts['original'];
+}>;
+/** Exact Source and Search bindings for adopting the original during PIT retention. */
+export type BookPitAdoptionBinding = Readonly<{
+    source_consumer: string;
+    read_definition: string;
+    publication: string;
+    generation: string;
+    release_digest: string;
+    capture: string;
+    dependency_keys: readonly PublicFilterDependencyKey[];
+    route_digest: string;
+    source_id: string;
+    configuration: string;
+    registered_definition: string;
+}>;
 export type PublicFilterConsumerUnavailable = Readonly<{
     status: 'unready' | 'unavailable';
     reason: 'registration_missing' | 'incarnation_changed' | 'observation_lost' | 'source_pending' | 'routing_incomplete' | 'deadline' | 'dependency_unavailable';
@@ -89,6 +126,8 @@ export type SourceBindingCustodyResult = Readonly<{
 export type SourceBindingGenerationResult = Readonly<{
     /** Exact Search encoding compared during a grouped registration replay. */
     registeredDefinition?: string;
+    /** Placement hint for an existing settled Book withdrawal, without admission authority. */
+    bookWithdrawalReadyPlacement?: boolean;
     definition: SourceBindingRetainedDefinition;
     registration: Readonly<{
         partition: number;
@@ -97,6 +136,15 @@ export type SourceBindingGenerationResult = Readonly<{
     queried: PublicFilterQueriedObservation | null;
     cost: PublicFilterCost;
 }> | SourceBindingFailure;
+/** Search bytes from an exact replay. Source must compare them to live custody when attaching a cut. */
+export type SourceBindingBookRegistrationReplay = Readonly<{
+    registration: Readonly<{
+        partition: number;
+        id: string;
+    }>;
+    registeredDefinition: string;
+    bookWithdrawalReadyPlacement?: boolean;
+}>;
 export type SourceBindingSettlementResult = Readonly<{
     status: 'settled';
     definition: SourceBindingRetainedDefinition;
@@ -135,8 +183,10 @@ export type PublicFilterSearchBindingPort = Readonly<{
     encodeState(value: unknown): string;
     encodedStateByteLength(value: unknown): number;
     decodeState<T>(value: string): T;
-    coverageRoleClient?(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined;
+    coverageRoleClient?(context: PublicFilterConsumerContext, pool: Pool, isolation?: 'READ COMMITTED' | 'REPEATABLE READ'): PoolClient | undefined;
     coverageStart(context: PublicFilterConsumerContext): string | null;
+    bookRankFinalCuts?(context: PublicFilterConsumerContext, queried: PublicFilterQueriedObservation, execution: string): BookRankCopyCuts | undefined;
+    bookRankStableSeal?(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient, queried: PublicFilterQueriedObservation, execution: string): BookRankStableSeal | undefined;
     readConsumerCustody(pool: Pool, request: Readonly<{
         queried: PublicFilterQueriedObservation;
         execution?: string;
@@ -145,7 +195,7 @@ export type PublicFilterSearchBindingPort = Readonly<{
         consumer: PublicFilterConsumer;
         definition: SourceBindingCustodyDefinition;
     }[], context: PublicFilterConsumerContext): Promise<readonly SourceBindingGenerationResult[]>;
-    readGenerationPublicationCustody(pool: Pool, consumer: PublicFilterConsumer, sourceHome: number | undefined, context: PublicFilterConsumerContext, observation?: string, recovery?: 'registration' | Readonly<{
+    readGenerationPublicationCustody(pool: Pool, consumer: PublicFilterConsumer, sourceHome: number | undefined, context: PublicFilterConsumerContext, observation?: string, recovery?: 'registration' | 'discovery-book-registration' | Readonly<{
         bootstrap: PrivacyReductionStart;
         snapshot: 'pit' | 'prepared';
     }>): Promise<SourceBindingGenerationResult>;

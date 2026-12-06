@@ -14,6 +14,10 @@ export type SearchRequestOptions = {
     query?: SearchQuery;
     timeoutMs?: number;
     work?: SearchRequestWork;
+    /** Lower the native response byte ceiling for a contract with a smaller reply. */
+    maxResponseBytes?: number;
+    /** Check the exact successful bytes before the native response is parsed. */
+    verifySuccessfulResponse?: (headers: Headers, body: Uint8Array) => void;
     /** Internal owner cancellation; callers still await the request's terminal result. */
     signal?: AbortSignal;
 };

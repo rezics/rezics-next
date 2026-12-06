@@ -161,6 +161,7 @@ export declare function checkDiscoveryCutBatch(pool: Pool, chunk: readonly Disco
     };
 })[]>;
 type AdvanceDiscoveryOptions = SearchTurnContext & {
+    provisionBookRank?: true;
     pool: Pool;
     search: OpenSearch;
     prefix: string;

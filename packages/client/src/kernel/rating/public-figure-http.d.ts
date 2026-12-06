@@ -16,13 +16,17 @@ export declare const PublicFigureSchema: import("typebox").TObject<{
     score: import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TNull]>;
 }>;
 export type PublicFigureView = Static<typeof PublicFigureSchema>;
-/** Two Global-only point reads within the caller's REPEATABLE READ READ ONLY snapshot; no transaction control. */
-export declare function readPublicFigureViews(client: Queryable, subjectIds: readonly string[]): Promise<ReadonlyMap<string, Readonly<{
+type PublicFigureViews = ReadonlyMap<string, Readonly<{
     figure: PublicFigureView;
     revision: string;
-}>> | null>;
+}>>;
+/** Read the standard scale and Global figures in the caller's snapshot. */
+export declare function readPublicFigureViews(client: Queryable, subjectIds: readonly string[]): Promise<PublicFigureViews | null>;
+/** Read one independent figure observation. The single native statement owns its snapshot. */
+export declare function observePublicFigureViews(pool: Pool, subjectIds: readonly string[], deadline: number): Promise<PublicFigureViews | null>;
 /** Only published Global data and its pending mark enter the consumer snapshot. */
 export declare function readSubjectPublicFigure(pool: Pool, subjectId: string, deadline: number): Promise<Readonly<{
     figure: PublicFigureView;
     revision: string;
 }> | null>;
+export {};

@@ -285,6 +285,23 @@ export async function readHostedBook(
       }
       return path.reverse();
     }
+    async function chapterAncestors(parentId: string | null, revision: HostedRevision): Promise<BookAncestor[]> {
+      if (parentId === null) return [];
+      const path = await read(() => api.partPath(publication.id, parentId, revision.revisionId));
+      requireCondition(sameRevision(path, revision) && path.state === 'available');
+      const parts = path.parts;
+      requireCondition(
+        parts.length <= request.ancestorLimit &&
+          parts.at(-1)?.occurrenceId === parentId &&
+          new Set(parts.map(({ occurrenceId }) => occurrenceId)).size === parts.length &&
+          parts.every((part, index) => part.parentId === (index === 0 ? null : parts[index - 1]!.occurrenceId)),
+      );
+      return parts.map(({ occurrenceId, title }) => ({
+        occurrenceId,
+        title,
+        contents: contents(publication, occurrenceId, address.selection, address.languagePreference),
+      }));
+    }
     async function selectedOccurrence(selection: BookSelection, exact: HostedMetadata) {
       requireCondition(sameSelection(bookSelectionFromNative(exact.occurrence), selection));
       const currentOccurrence = sameRevision(now, frozen)
@@ -339,9 +356,7 @@ export async function readHostedBook(
           return { state: 'unavailable' };
         }
       }
-      const pathRead = currentLocationUnavailable
-        ? ancestors(row.parentId, frozen, selectedQuery)
-        : ancestors(row.parentId);
+      const pathRead = chapterAncestors(row.parentId, currentLocationUnavailable ? frozen : now);
       // The ancestor chain and both frozen neighbors are independent after body admission.
       // Keep the earlier ancestor failure precedence even when a neighbor fails first.
       const [path, [previous, next]] = await parallelInOrder(

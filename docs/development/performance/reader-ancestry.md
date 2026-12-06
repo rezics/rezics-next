@@ -2,9 +2,10 @@
 
 [Runtime performance index](README.md) · [Read-path evidence](read-paths.md)
 
-**Candidate, not mounted.** Detached commit `8527d048290b57b4523805859c11a9a5c0e56bf3` adds the owner seam
-and a no-database walker regression (3 tests, 11 assertions). No schema, generated client, Web behavior or
-measured latency changed. Integrate only with the current generated-declaration owner and a mounted proof.
+Chapter breadcrumbs use the mounted Content Part-path read. The native hosted-catalogue fixture returned the exact
+root Part, refused a draft revision and returned no Parts for a protected chapter. The Web transport fixture kept
+frozen chapter bytes and used one exact Part-path request for both an unchanged and a moved current placement.
+The complete Reader and Narrata Web suites passed 61 cases. These checks count calls and verify output.
 
 ## Owner seam and disclosure boundary
 
@@ -26,21 +27,16 @@ not found, rejects a cross-route selector as invalid, and can return an unavaila
 for a chapter, cycle, or depth violation. The Content depth limit is 16, lower than the Reader's defensive
 24-item limit. Existing draft/metadata/body/navigation routes are unchanged.
 
-## Next mounted increment
+## Mounted chapter breadcrumb read
 
-1. Add a strict exact-only `GET /v1/hostedCatalogues/:id/occurrences/:occurrenceId/partPath?revisionId=…`.
-   The path anchor is inclusive and must be a Part. Use existing registered `post:read` route metadata,
-   normal request admission and deadline, session anchors and `private, no-store`. Response is the existing
-   revision identity plus either a complete array of 1–16 `{occurrenceId,parentId,title}` Parts or explicit
-   unavailable with no path. No privileged, fallback-to-latest, chapter metadata or new authority branch.
-2. Generate the Kernel client against the integrated source. Add its exact schema to the Reader native decoder.
-   Change only the chapter mapper's breadcrumb branch first: skip the call if parent is null; otherwise keep the
-   exact current-or-frozen choice, validate revision, first/root parent null, all links and unique IDs, and require
-   the last Part to be the admitted parent. Reuse the existing title validator and error mapping. Do not fallback
-   to scalar reads after a refusal. Keep earlier chapter/neighbor failure precedence, current abort/lifetime checks,
-   body digest/language pinning, and both terminal release observations. Leave Contents unchanged until qualified.
+`GET /v1/hostedCatalogues/:id/occurrences/:occurrenceId/partPath` requires an exact `revisionId`. The route uses
+registered `post:read` metadata, normal admission, the caller's deadline, session anchors and `private, no-store`.
+The response includes the pinned revision identity and either 1–16 complete Parts or an unavailable state without a
+path. The mounted Reader skips a root chapter's call, validates the exact revision and each parent edge, and keeps
+its established chapter/neighbor failure order, frozen body selection and terminal release observations. Contents
+continues to use its separate location read.
 
-## Falsifiable checks before promotion
+## Depth and latency checks
 
 - With real mounted Content authority, reuse the hosted chapter fixture to publish a root-only chapter; a 3-Part
   chain; and a maximum-depth chapter with 15 Parts. Attach an unrelated private/sibling title. Compare the new
@@ -58,7 +54,7 @@ for a chapter, cycle, or depth violation. The Content depth limit is 16, lower t
   sequence at those depths, separately from a native count of catalogue/permission/snapshot SQL. The new owner
   function still walks `d` exact point memberships and can hold one connection longer; measure checkout and
   transaction-occupancy cost, full HTTP p50/p95/p99 and correct outcomes from matching warm and cold fixtures
-  before making any latency claim. No result exists for the unmounted call path.
+  before making any latency claim.
 
 ## Separate depth, catalogue size, and retained history
 

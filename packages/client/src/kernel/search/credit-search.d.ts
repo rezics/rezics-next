@@ -1,3 +1,4 @@
+import type { Pool } from 'pg';
 import type { LanguageValue } from './source.ts';
 /** Limits are passed to the native reader BEFORE it expands credits or creator labels. */
 export declare const CREDIT_SEARCH_LIMITS: Readonly<{
@@ -52,6 +53,10 @@ export interface CreditSearchSource {
     projectForIndex?(workId: string): Promise<CreditSearchIndexProjection>;
     /** Prove empty selections where possible. Missing keys still require ordinary projection. */
     projectEmptyForIndex?(partition: number, workIds: readonly string[]): Promise<ReadonlyMap<string, CreditSearchIndexProjection>>;
+    /** Recheck each admitted work independently on one fresh native owner snapshot. */
+    confirmEmptyBookIndexCohort?(pool: Pool, openings: ReadonlyMap<string, object>): Promise<ReadonlySet<string> | undefined>;
+    /** Confirm the native Source's singleton Book opening. An unbound producer declines reuse. */
+    confirmEmptyBookForIndex?(pool: Pool, partition: number, workId: string, opening: object): Promise<boolean | undefined>;
     page(input: Readonly<{
         workId: string;
         after: string | null;

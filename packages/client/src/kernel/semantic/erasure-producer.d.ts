@@ -13,8 +13,6 @@ export type SemanticCopyRole = {
     role: string;
 };
 export declare const bindSemanticProducerRolesSql = "INSERT INTO semantic.erasure_source_role(partition_no,transaction_id,account_id,role)\n      SELECT $1,$2,account_id,role FROM unnest($3::uuid[],$4::text[]) AS input(account_id,role) ON CONFLICT DO NOTHING";
-/** Exact source/provenance join before opening the receiving home. */
-export declare function semanticCopyRoles(pool: import('pg').Pool, subjectId: string, candidateId: string): Promise<SemanticCopyRole[]>;
 export declare const identityErasureRolesSql = "SELECT l.account_id::text,l.role FROM semantic.identity_epoch_job j\n     JOIN semantic.erasure_locator l\n       ON l.partition_no=j.partition_no AND l.store='identity_epoch_job' AND l.record_key=j.erasure_key\n     WHERE j.partition_no=$1 AND j.job_id=$2 ORDER BY l.account_id,l.role LIMIT 9";
 export declare const identityErasureRolePairSql = "SELECT l.account_id::text,l.role FROM semantic.identity_epoch_job j\n     JOIN semantic.erasure_locator l\n       ON l.partition_no=j.partition_no AND l.store='identity_epoch_job' AND l.record_key=j.erasure_key\n     WHERE j.partition_no=$1 AND j.job_id=$2 ORDER BY l.account_id,l.role LIMIT 2";
 /** Bounded real job-home provenance, loaded before a receiving-home command is opened. */
@@ -36,7 +34,11 @@ export declare function recordSemanticSourceCommit(tx: CommandTransaction, trans
 /** Fence newly received copies under their own transaction, leaving inherited origins intact. */
 export declare function runSemanticCopyCommand<T>(pool: Pool, options: Pick<LegacyCommandOptions, 'partition' | 'clock'> & {
     clientId: string;
-}, body: (tx: CommandTransaction, transactionId: string) => Promise<CommandResult<T>>): Promise<import("../command/command.ts").CommandOutcome<T>>;
+    roleSources?: readonly {
+        subjectId: string;
+        candidateId: string;
+    }[];
+}, body: (tx: CommandTransaction, transactionId: string, roles: SemanticCopyRole[][]) => Promise<CommandResult<T>>): Promise<import("../command/command.ts").CommandOutcome<T>>;
 /** Recheck real payload and minimizer custody in the actual same-home command. Missing
  * payload is accepted only with its real native removal receipt, never by absence alone.
  */

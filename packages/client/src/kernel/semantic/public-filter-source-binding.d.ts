@@ -5,7 +5,7 @@ import type { Access } from '../access/index.ts';
 import { type AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type { DiscoveryConsumerCaptureInput, PublicCanonicalCaptureInput, PublicFilterConsumerCaptureInput, PublicSuggestionCaptureInput } from '../search/index.ts';
 import type { PublicFilterCost, PublicFilterDependencyKey, PublicFilterProjectionMeaning, PublicFilterSource, PublicFilterConsumer, PublicFilterProjectionObservation, PublicFilterProjectionPage, PublicFilterRepairLocator, PrivacyReductionStart, PrivacyReductionObservation, PrivacyReductionObservationRequest } from './public-filter-source-contract.ts';
-import type { NativeSourceBindingPorts, PublicFilterConsumerContext, PublicFilterConsumerUnavailable, PublicFilterQueriedObservation, SourceBindingCustodyDefinition, SourceBindingCustodyExecution, SourceBindingRepairSettlement, SourceBindingFailureReason } from './source-binding-port.ts';
+import type { BookPitAdoptionBinding, NativeSourceBindingPorts, PublicFilterConsumerContext, PublicFilterConsumerUnavailable, PublicFilterQueriedObservation, SourceBindingBookRegistrationReplay, SourceBindingCustodyDefinition, SourceBindingCustodyExecution, SourceBindingRepairSettlement, SourceBindingFailureReason, RankedBookPitOwner } from './source-binding-port.ts';
 /** Agreed additive native binding handoff. The Source producer owns all implementation. */
 export type JoinedPopulationRequest = Readonly<{
     kind: 'queried';
@@ -56,7 +56,7 @@ export type PublicFilterSourceDefinition = Readonly<{
 export type PublicFilterBindingFailure = Readonly<{
     status: 'unready' | 'unavailable';
     reason: SourceBindingFailureReason;
-    /** Fixed native Book withdrawal diagnostic. It does not affect admission. */
+    /** Fixed native Book withdrawal reason, including a recognized pending copy. */
     withdrawalGate?: string;
     cost: PublicFilterCost;
 }>;
@@ -88,6 +88,42 @@ export type PublicFilterSourceBinding = Readonly<{
         start: object;
         observe(receipt: object): Promise<(() => Promise<boolean>) | undefined>;
     }> | undefined>;
+    /** Attach a visitor request and qualify its sole opener before releasing the transaction. */
+    beginBookRequest?(request: Readonly<{
+        source: PublicFilterSource;
+        meaning: PublicFilterProjectionMeaning;
+        capture: DiscoveryConsumerCaptureInput;
+        target: Readonly<{
+            prefix: string;
+            generation: number;
+            uuid: string;
+            incarnation: string;
+        }>;
+        prepareOpen(registration: string, bootstrap: PublicSourceBootstrap, attachedInputKeys: number): Readonly<{
+            work: string;
+            scoped: boolean;
+            retryPendingRank?: true;
+        } | {
+            reason: PublicFilterConsumerUnavailable['reason'];
+        }>;
+    }>, context: PublicFilterConsumerContext): Promise<(Extract<NativePublicFilterPreparation, {
+        status: 'begun';
+    }> & {
+        rankedOpen: Readonly<({
+            rankedOwner: RankedBookPitOwner;
+        } | {
+            retry: () => Promise<RankedBookOpen | PublicFilterBindingFailure>;
+        }) & {
+            cost: PublicFilterCost;
+        }>;
+    }) | Readonly<{
+        status: 'not_covered';
+        cost: PublicFilterCost;
+    }> | Readonly<{
+        status: 'rank_unavailable';
+        reason: PublicFilterConsumerUnavailable['reason'];
+        cost: PublicFilterCost;
+    }> | PublicFilterBindingFailure>;
     /** Read an already retained definition through the current Source owner. */
     readDefinition?(request: Readonly<{
         source: PublicFilterSource;
@@ -111,6 +147,7 @@ export type PublicFilterSourceBinding = Readonly<{
     }>, context: PublicFilterConsumerContext): Promise<Readonly<{
         status: 'joined';
         bookPopulation?: string;
+        bookRequest?: BoundBookRequest;
         definition: PublicFilterSourceDefinition;
         queried: PublicFilterQueriedObservation;
         covered: PrivacyReductionStart;
@@ -119,6 +156,10 @@ export type PublicFilterSourceBinding = Readonly<{
     }> | PublicFilterBindingFailure>;
 }>;
 /** Source-owned bootstrap state; the consumer and retained observation remain Search-owned. */
+type BoundBookRequest = Readonly<{
+    capture: DiscoveryConsumerCaptureInput;
+    encoded: string;
+}>;
 export type PublicSourceBootstrap = Readonly<{
     id: string;
     definition: PublicFilterSourceDefinition;
@@ -129,6 +170,7 @@ export type PublicSourceBootstrap = Readonly<{
     coveragePublication?: string;
     /** Scheduling hint only. Grouped Source roles independently verify all persisted controls. */
     bookPopulation?: string;
+    bookRequest?: BoundBookRequest;
 }>;
 export type PublicSourceBootstrapResult = Readonly<{
     status: 'begun';
@@ -356,10 +398,20 @@ type SubjectEnrollment = Readonly<{
     };
     capturingOnly?: true;
 }>;
+type PublishedCoverageMode = true | 'reconcile' | 'independent-pit' | 'discovery-book-pit' | 'discovery-book-attach-only';
+type RankedBookWorkParts = (claim: string) => readonly [string, string] | undefined;
+type RankedBookOpen = Readonly<{
+    unopened: boolean;
+    cost: PublicFilterCost;
+    rankPending?: true;
+    rankedOwner?: RankedBookPitOwner;
+}>;
 type NativePreparationInput = (Parameters<PublicFilterSourceBootstrapBinding['begin']>[0] & Readonly<{
     inputLimit?: number;
-    usePublishedCoverage?: true | 'reconcile' | 'independent-pit';
+    usePublishedCoverage?: PublishedCoverageMode;
     definition?: PublicFilterSourceDefinition;
+    bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
+    rankedBookWorkParts?: RankedBookWorkParts;
 }>) | Readonly<{
     bootstrap: string;
     inputLimit?: number;
@@ -367,10 +419,26 @@ type NativePreparationInput = (Parameters<PublicFilterSourceBootstrapBinding['be
     coldEnrollment?: ColdEnrollmentRequest;
     recovery?: PublicSourceBootstrapRecovery;
 }>;
-type FreshPitTransfer = (queried: PublicFilterQueriedObservation, previousWork: string, adoptedWork: string) => Promise<{
+export type FreshPitTransfer = (queried: PublicFilterQueriedObservation, previousWork: string, adoptedWork: string, page?: Readonly<{
+    context: PublicFilterConsumerContext;
+    plan(handoffCost: PublicFilterCost): Promise<void>;
+}>) => Promise<{
     transferred: boolean;
     cost: PublicFilterCost;
+    started?: PrivacyReductionObservation;
 } | PublicFilterBindingFailure>;
+export type FreshPitBookAdoption = Readonly<{
+    binding: BookPitAdoptionBinding;
+    start(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext): Promise<PrivacyReductionObservation>;
+}>;
+export declare const openRankedBookPitClaim: {
+    name: string;
+    text: string;
+};
+export declare const openScopedBookPitClaim: {
+    name: string;
+    text: string;
+};
 export type NativePublicFilterPreparation = (Extract<PublicSourceBootstrapResult, {
     status: 'begun';
 }> & {
@@ -378,10 +446,10 @@ export type NativePublicFilterPreparation = (Extract<PublicSourceBootstrapResult
     freshPit?: Readonly<{
         independent?: true;
         transfer?: FreshPitTransfer;
-        unopened(initialWork?: string): Promise<{
-            unopened: boolean;
-            cost: PublicFilterCost;
-        } | PublicFilterBindingFailure>;
+        bookAdoption?: FreshPitBookAdoption;
+        withdrawnDiscoveryBooks?: readonly string[];
+        attachedRank?: RankedBookOpen;
+        unopened(initialWork?: string, rankedBook?: true | 'scoped'): Promise<RankedBookOpen | PublicFilterBindingFailure>;
         adopt(queried: PublicFilterQueriedObservation): ReturnType<PublicFilterSourceBootstrapBinding['adopt']>;
     }>;
 }) | PublicFilterBindingFailure | Readonly<{
@@ -431,15 +499,17 @@ type RepairAccountReadPlan = Readonly<{
  * Each Source step still checks its predecessor, owner data and current cut.
  */
 export declare function withNativePublicFilterRepairReadBatch<T>(binding: PublicFilterSourceBinding, input: Omit<NativeSourceRepairStepRead, 'predecessor'>, context: PublicFilterConsumerContext, read: () => Promise<T>, accounts?: RepairAccountReadPlan): Promise<T>;
+export declare function hasNativePublicFilterRepair(binding: PublicFilterSourceBinding): boolean;
 export declare function joinNativePublicFilterRepair(binding: PublicFilterSourceBinding, request: Parameters<PublicFilterSourceBinding['join']>[0], context: PublicFilterConsumerContext): Promise<Readonly<{
     status: 'unready' | 'unavailable';
     reason: SourceBindingFailureReason;
-    /** Fixed native Book withdrawal diagnostic. It does not affect admission. */
+    /** Fixed native Book withdrawal reason, including a recognized pending copy. */
     withdrawalGate?: string;
     cost: PublicFilterCost;
 }> | Readonly<{
     status: 'joined';
     bookPopulation?: string;
+    bookRequest?: BoundBookRequest;
     definition: PublicFilterSourceDefinition;
     queried: PublicFilterQueriedObservation;
     covered: PrivacyReductionStart;
@@ -507,6 +577,8 @@ export declare function readNativePublicFilterSourceDefinition(id: string, db: C
     definition: PublicFilterSourceDefinition;
     bytes: number;
 }>>;
+export declare const handoffDiscoveryBookPitForPage: string;
+export declare const handoffCleanDiscoveryBookPitForPage: string;
 /** Native Source-owned registration; the origin association only locates the constructor configuration. */
 export declare function createNativePublicFilterSourceBinding(pool: Pool, routing: Uint8Array, access: Access, ports: NativeSourceBindingPorts): PublicFilterSourceBootstrapBinding;
 export {};

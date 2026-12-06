@@ -63,7 +63,13 @@ export declare function readPublicFigures(client: Queryable, input: {
     questionId: string;
     populationId: string;
     subjectIds: readonly string[];
-}, mode?: 'native'): Promise<PublicFigure[]>;
+}): Promise<PublicFigure[]>;
+/** Native Search already owns the routed Subject and its anchor in this snapshot. */
+export declare function readRoutedPublicFigures(client: Queryable, input: {
+    questionId: string;
+    populationId: string;
+    subjectIds: readonly string[];
+}): Promise<PublicFigure[]>;
 /** Page published figures for one question and population in anchor-subject order with one statement. */
 export declare function pagePublicFigures(client: Queryable, input: {
     partition: number;

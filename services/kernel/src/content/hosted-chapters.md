@@ -720,6 +720,7 @@ New insertions behind its frontier are covered by their native pending obligatio
 | `hosted_catalogue.children`         | `GET /v1/hostedCatalogues/{id}/children`                              | selection, optional `parentId`, `limit`, `cursor` |
 | `hosted_catalogue.resolve`          | `GET /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}`            | selection                                         |
 | `hosted_catalogue.resolve_metadata` | `GET /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/metadata`   | selection                                         |
+| `hosted_catalogue.part_path`        | `GET /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/partPath`   | required publication `revisionId`                 |
 | `hosted_catalogue.navigate`         | `GET /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/navigation` | selection, `direction`, `limit`, `cursor`         |
 | `hosted_catalogue.for_subject`      | `GET /v1/subjects/{id}/hostedCatalogues`                              | optional `limit`, `cursor`                        |
 
@@ -727,6 +728,9 @@ Selection accepts optional `revisionId` and `kind` (`structure` or `publication`
 current release. `kind=structure` chooses the current draft head, including a catalogue that has never released.
 An exact revision remains addressable after moves, removals, later releases or withdrawal; an accompanying kind
 must match it. Private structures require current `post:revise` as well as ordinary catalogue Post disclosure.
+
+A Part path uses an exact publication and returns the inclusive root-to-Part chain in order. The owner closes the
+same catalogue Post disclosure before returning. A chapter, invalid chain or unqualified Part path carries no titles.
 Metadata contains `catalogueId`, selected `revisionId`, `kind` and nullable `sourceRevisionId`.
 
 Decision: `hosted_catalogue.get` accepts the exact opt-in `includeTitle=1` and may add optional `title` to that
