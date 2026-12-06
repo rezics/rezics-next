@@ -23,7 +23,11 @@ import {
   type SubjectSnapshot,
   type SubjectSource,
 } from '../search/source.ts';
-import { CANONICAL_GENERATION_COMMITTED, CANONICAL_GENERATION_CONTINUATION } from './canonical-generation-events.ts';
+import {
+  CANONICAL_GENERATION_COMMITTED,
+  CANONICAL_GENERATION_CONTINUATION,
+  CANONICAL_GENERATION_DELIVERED,
+} from './canonical-generation-events.ts';
 import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED, type SEMANTIC_EVENTS } from './events.ts';
 import {
   activeRelease,
@@ -154,6 +158,14 @@ async function bookAnchorsUnaffected(
           return (event.data as { after: number }).after === partition;
         if (event.type === CANONICAL_GENERATION_COMMITTED)
           return (event.data as { partition: number }).partition === partition;
+        if (bookHeaders && event.type === CANONICAL_GENERATION_DELIVERED) {
+          const delivery = event.data as { partition: number; generation: string };
+          return (
+            delivery.partition === partition &&
+            /^[1-9][0-9]{0,18}$/.test(delivery.generation) &&
+            BigInt(delivery.generation) <= 9223372036854775807n
+          );
+        }
         if (bookHeaders && (event.type === SEMANTIC_LOCATOR_SCHEDULED || event.type === SEMANTIC_LOCATOR_ADVANCED)) {
           const { position } = event.data as { position: string };
           if (!/^\d{1,19}$/.test(position)) return false;

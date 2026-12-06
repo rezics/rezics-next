@@ -7,7 +7,10 @@ import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import readProjectionSuffix from '../../src/events/read-projection-suffix.sql';
 import { createSemanticLocatorEffect } from '../../src/semantic/account-erasure.ts';
 import { canonicalGenerationAnnouncement } from '../../src/semantic/canonical-generation-delivery.ts';
-import { CANONICAL_GENERATION_CONTINUATION } from '../../src/semantic/canonical-generation-events.ts';
+import {
+  CANONICAL_GENERATION_CONTINUATION,
+  CANONICAL_GENERATION_DELIVERED,
+} from '../../src/semantic/canonical-generation-events.ts';
 import { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED } from '../../src/semantic/erasure-locator-receipt.ts';
 import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
 import identityMappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
@@ -157,11 +160,26 @@ test('native Book card anchors ignore only complete standalone publication notif
     const continued = (await read()).get(home)!;
     expect(continued).toEqual({ ...stable, position: first.position + 2n, bookUnchangedSince: first.position });
     expect(suffixReads).toBe(1);
+    const notifyDelivery = (partition: number, generation: string) =>
+      runCommand(f.db.pool, { partition: home }, async () => ({
+        value: null,
+        events: [{ type: CANONICAL_GENERATION_DELIVERED, data: { partition, generation } }],
+      }));
+    await notifyDelivery(home, '1');
+    const delivered = (await read()).get(home)!;
+    expect(delivered).toEqual({ ...continued, position: continued.position + 1n });
     await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw the Book card' });
     const withdrawn = (await read()).get(home)!;
     expect(withdrawn.position).toBeGreaterThan(continued.position);
     expect(withdrawn.bookUnchangedSince).toBeUndefined();
     expect(withdrawn.subjects[0]).toMatchObject({ id, visibility: 'hidden' });
+    const afterWithdrawal = new Map([[home, { epoch: withdrawn.epoch!, position: withdrawn.position }]]);
+    await notifyDelivery(missingHome, '1');
+    const foreign = (await read(afterWithdrawal)).get(home)!;
+    expect(foreign.bookUnchangedSince).toBeUndefined();
+    const afterForeign = new Map([[home, { epoch: foreign.epoch!, position: foreign.position }]]);
+    await notifyDelivery(home, '9223372036854775808');
+    expect((await read(afterForeign)).get(home)!.bookUnchangedSince).toBeUndefined();
     await f.db.admin.query(
       "UPDATE core.partition SET write_state='moved',moved_to='test-other-node' WHERE partition_no=$1",
       [missingHome],
