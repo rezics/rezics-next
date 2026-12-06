@@ -25,6 +25,15 @@ and actual PIT adoption on the original bootstrap. The initial capture request i
 figures. Later consumer repair still fails the one-frontier bound or exhausts the existing small fixture's
 256-turn loop. The isolated enrollment proof does not qualify full repair or steady-state Book indexing.
 
+## Subject Detail admission
+
+The mounted Subject Detail read shares its live normal permit with sequential Access preparation. The earlier path
+released the permit, prepared through a separate admission, then reacquired to continue the same read. The existing
+Access preparation API can share an active permit from the same request. Explicit waits for unrelated work still
+use the separate yield boundary. On disposable PostgreSQL 19, the anonymous Book HTTP regression returned the
+expected Subject with one normal admission and released all permits. The measurement covers the single request's
+composition. Mixed-load queue time and throughput need their own paired run.
+
 ## Source-level mechanisms
 
 **Repeated presentation and proof.** [Discovery currentness](../../../services/kernel/src/search/discovery-current.ts)

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { createPool } from '../../src/database/pool.ts';
@@ -521,13 +521,17 @@ test('a public subject read completes its permission checks with one normal perm
   const id = created.body.subject.id as string;
   await catchUpLinks(id);
   const admission = new Admission({ permits: 1, reserved: 1, queue: 2 });
+  const prepare = spyOn(admission, 'prepare');
+  const run = spyOn(admission, 'run');
   const app = createKernel({ pool, access: realAccess.access, tokens, routeKey, admission });
   const result = await app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
   expect(result.status).toBe(200);
   expect((await result.json()).subject.id).toBe(id);
+  expect(prepare.mock.calls[0]?.[2]).toEqual(expect.any(Function));
+  expect(run.mock.calls.filter(([lane]) => lane === 'normal')).toHaveLength(1);
   expect(admission.running.normal).toBe(0);
   expect(admission.waiting).toBe(0);
-});
+}, 60_000);
 
 test('a read returns the subject, its session token and the labels of its properties and readable subjects', async () => {
   const soseki = (await create({ type: 'schema:Person', labels: { en: 'Natsume Sōseki' } })).body.subject.id as string;

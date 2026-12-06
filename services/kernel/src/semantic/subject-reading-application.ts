@@ -153,6 +153,8 @@ export type SubjectReadingPorts = SubjectReadingNativePort<
 type SubjectFenceTuple = SubjectReadingFenceTuple & { field_group: ContentImportedFieldGroup };
 type SubjectFence = SubjectReadingFenceTuple & { field_group: ContentImportedFieldGroup } & SubjectReadingFence;
 
+type YieldSubjectAdmission = <T>(wait: () => Promise<T>) => Promise<T>;
+
 export type SubjectReadOptions = {
   anonymousDetail?: boolean;
   readPublishedBookSummary?: (original: string, digest: string) => Promise<SubjectSummary | undefined>;
@@ -168,7 +170,7 @@ export type SubjectReadOptions = {
   prepareAuthorization?: () => Promise<AccessCheck>;
   prepareAuthorize?: (id: string) => Promise<AccessCheck>;
   readAs?: <T>(read: () => Promise<T>) => Promise<T>;
-  yieldAdmission?: <T>(wait: () => Promise<T>) => Promise<T>;
+  yieldAdmission?: YieldSubjectAdmission;
 };
 export type SubjectReadResult = {
   selectedSynopsis?: SelectedSynopsisResult;
@@ -188,12 +190,10 @@ export type SubjectReadingPageRequest = {
   subject: string;
   context: string;
   languages: readonly string[];
-  authorization: SubjectReadingAuthorizationPort<AccessCheck> & {
+  authorization: SubjectReadingAuthorizationPort<AccessCheck, YieldSubjectAdmission> & {
     prepareSummaryBatch: () => Promise<SubjectSummaryBatchAuthorizer>;
   };
-  runNative: <T>(
-    read: (yieldAdmission?: <Value>(wait: () => Promise<Value>) => Promise<Value>) => Promise<T>,
-  ) => Promise<T>;
+  runNative: <T>(read: (yieldAdmission?: YieldSubjectAdmission) => Promise<T>) => Promise<T>;
   readAs: <T>(read: () => Promise<T>) => Promise<T>;
   seen: readonly SubjectComponent[];
   observeMissingCheckpoint?: boolean;
@@ -2255,11 +2255,8 @@ async function readSubjectPage(
         ...(yieldAdmission ? { yieldAdmission } : {}),
         deadline,
         prepareSummaryBatch: input.authorization.prepareSummaryBatch,
-        // Permission preparation has its own admission stage. Release the reader's permit
-        // while it runs, then reacquire before opening the next subject snapshot.
-        prepareAuthorize: yieldAdmission
-          ? (id) => yieldAdmission(() => input.authorization.prepareDetail(id))
-          : input.authorization.prepareDetail,
+        // Sequential Access preparation can share this read's live normal permit.
+        prepareAuthorize: (id) => input.authorization.prepareDetail(id, yieldAdmission),
         readAs: input.readAs,
       }),
     )
