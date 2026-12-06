@@ -368,9 +368,6 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       ...(geoSpatial ? { geoSpatial } : {}),
       ...(config.firstPostTrial === undefined ? {} : { achievementNode: config.firstPostTrial.credit.node }),
       ...(contributionTrialView === undefined ? {} : { contributionTrialView }),
-      ...(config.normalQueueLimit === undefined
-        ? {}
-        : { admission: new Admission({ ...ADMISSION_LIMITS, normalQueue: config.normalQueueLimit }) }),
       ...(economyConfig === undefined
         ? {}
         : {
@@ -394,7 +391,11 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       moneyPolicy,
       pool,
       healthPool,
-      admission: new Admission({ ...ADMISSION_LIMITS, permits: httpPermits }),
+      admission: new Admission({
+        ...ADMISSION_LIMITS,
+        permits: httpPermits,
+        ...(config.normalQueueLimit === undefined ? {} : { normalQueue: config.normalQueueLimit }),
+      }),
       routeKey: config.routeKey,
       subjectReading: defaults.subjectReading,
       tokens: defaults.tokens,
