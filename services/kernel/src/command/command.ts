@@ -572,6 +572,8 @@ export type LegacyCommandOptions = {
   partition: number;
   deadline?: number;
   serializationRetryGroup?: symbol;
+  /** Ordinary callers may release their admission during backoff after the attempt has closed. */
+  waitForContentionRetry?: (wait: () => Promise<void>) => Promise<void>;
   basis?: CommandBasis;
   receipt?: CommandReceipt;
   authorization?: CommandAuthorization | undefined;
@@ -776,6 +778,7 @@ async function executeCommand<T>(
 ): Promise<CommandExecution<T>> {
   const options = normalizeOptions(input);
   const commandWork = currentCommandWorkAssociation();
+  const waitForContentionRetry = dispatch || publisher || commandWork ? undefined : options.waitForContentionRetry;
   if (
     prepareBeforeBegin &&
     (dispatch || publisher || commandWork || options.receipt || options.authorization || 'principal' in input)
@@ -1285,9 +1288,12 @@ async function executeCommand<T>(
         }
         const maximum = Math.min(100, 5 * 2 ** contentionAttempts++);
         countContentionRetry();
-        await measureCommandPhase('contention_pause', () =>
-          pause(Math.min(Math.random() * maximum, Math.max(0, deadline - Date.now()))),
-        );
+        const backoff = () =>
+          measureCommandPhase('contention_pause', () =>
+            pause(Math.min(Math.random() * maximum, Math.max(0, deadline - Date.now()))),
+          );
+        if (waitForContentionRetry) await measureCommandPhase('retry_admission', () => waitForContentionRetry(backoff));
+        else await backoff();
         if (Date.now() >= deadline) {
           if (error instanceof AccessUnavailableError) throw error;
           throw new CommandUnavailableError('contention', partition);

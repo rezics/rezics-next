@@ -108,6 +108,7 @@ export async function createSubject(
     authorization?: CommandAuthorization;
     deadline?: number;
     clock?: () => Date;
+    waitForContentionRetry?: LegacyCommandOptions['waitForContentionRetry'];
   },
 ): Promise<CreateSubjectResult> {
   const release = { ...options.release };
@@ -130,6 +131,7 @@ export async function createSubject(
     partition,
     serializationRetryGroup: createSerializationRetries[partition % createSerializationRetries.length]!,
     ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
+    ...(options.waitForContentionRetry === undefined ? {} : { waitForContentionRetry: options.waitForContentionRetry }),
     receipt: {
       actorAccountId: options.actor.accountId,
       kind: CREATE_SUBJECT,

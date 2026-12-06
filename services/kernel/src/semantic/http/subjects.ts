@@ -875,7 +875,7 @@ function subjectRoutes(
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         const account: AccountActor = actor;
         try {
-          const result = await admission.run('normal', job, async () => {
+          const result = await admission.run('normal', job, async (permit) => {
             const active = await effectiveRelease(pool, GLOBAL_CONTEXT, true, job.deadline);
             if (!active) throw new ProblemError('semantic_not_ready');
             const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
@@ -903,6 +903,21 @@ function subjectRoutes(
               authorization,
               deadline: job.deadline,
               clock,
+              ...(body.type === 'schema:Book' && {
+                async waitForContentionRetry(wait: () => Promise<void>) {
+                  try {
+                    await permit(wait, { reserveReturn: true });
+                  } catch (error) {
+                    // The executor already classifies an expired retry using its original attempt.
+                    if (
+                      job.signal.aborted ||
+                      Date.now() < job.deadline ||
+                      !(error instanceof ProblemError && error.code === 'overloaded')
+                    )
+                      throw error;
+                  }
+                },
+              }),
             });
           });
           session.record(result.component);
