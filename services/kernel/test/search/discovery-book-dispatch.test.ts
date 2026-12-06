@@ -47,8 +47,7 @@ test('freeze four already-admitted homes, skip withdrawn members and immediately
   assert.deepEqual(batches, [[0, 2]]);
 });
 
-// The held home cannot finish preparation until the ready originals have received their dispositions.
-test.each([1, 2])('the admission cutoff releases %i ready Books while one peer remains pending', async (count) => {
+test.each([1, 2])('the ready turn releases %i Books while one peer remains pending', async (count) => {
   const batches: number[][] = [];
   const admit = createBookBirthAdmission(async (writes) => {
     batches.push(writes.map(({ home }) => home));
@@ -56,8 +55,15 @@ test.each([1, 2])('the admission cutoff releases %i ready Books while one peer r
   });
   const ready = Array.from({ length: count }, (_, home) => ({ home, admitted: admit(home) }));
   const held = admit(count);
-  const dispositions = await Promise.all(ready.map(({ home, admitted }) => admitted.dispatch(write(home))));
+  const dispositions: unknown[] = [];
+  const readyWrites = Promise.all(
+    ready.map(async ({ home, admitted }) => {
+      dispositions[home] = await admitted.dispatch(write(home));
+    }),
+  );
+  await new Promise<void>((resolve) => setImmediate(resolve));
   assert.deepEqual(dispositions, count === 1 ? ['ordinary'] : [{ refresh: undefined }, { refresh: undefined }]);
+  await readyWrites;
   assert.equal(await held.dispatch(write(count)), 'ordinary');
   assert.deepEqual(batches, count === 1 ? [] : [[0, 1]]);
 });

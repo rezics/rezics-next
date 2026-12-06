@@ -1,5 +1,4 @@
 import type { PoolClient } from 'pg';
-import { DISCOVERY_BOOK_REFRESH_SPACING_MS } from './discovery-book-visibility.ts';
 import type { BookBirthIntent } from './discovery-copy-intent.ts';
 import type { AnyDiscoveryIndexAction } from './discovery-documents.ts';
 import type { BookWriteCoordinates } from './write-actions.ts';
@@ -18,86 +17,67 @@ type Dispatch = (writes: BookBirthWrite[]) => Promise<PromiseSettledResult<BookB
 export const MAX_BOOK_BIRTH_ITEM_BYTES = 64 * 1024;
 const maxHomes = 4;
 
-/** Freeze membership at validated relay intake, before the independent source reads.
- * Only already-admitted homes participate. A failed or ineligible preparation withdraws its place. */
+/** Nominate compatible homes at relay intake and dispatch only the writes ready on the first ready turn. */
 export function createBookBirthAdmission(dispatch: Dispatch) {
   type Member = {
-    ready: PromiseWithResolvers<BookBirthWrite | undefined>;
     result: PromiseWithResolvers<BookBirthDisposition>;
-    submitted: boolean;
+    write?: BookBirthWrite;
+    skipped?: true;
   };
-  type Group = { members: Map<number, Member>; deadline: number };
+  type Group = { members: Map<number, Member>; scheduled?: true; sealed?: true };
   let open: Group | undefined;
 
-  // Only original admissions that finished their own source work can take physical custody.
-  // An unfinished home keeps its normal reads and can park or resume independently.
-  function detachUnprepared({ members }: Group) {
-    for (const member of members.values()) {
-      if (member.submitted) continue;
-      member.ready.resolve(undefined);
-      member.result.resolve('ordinary');
-    }
-  }
-
   async function flush(group: Group) {
-    if (group === open) open = undefined;
-    const { members, deadline } = group;
-    if (members.size === 1) {
-      for (const { result } of members.values()) result.resolve('ordinary');
+    group.sealed = true;
+    const prepared: { write: BookBirthWrite; result: Member['result'] }[] = [];
+    for (const { write, result } of group.members.values()) {
+      if (write) prepared.push({ write, result });
+      else result.resolve('ordinary');
+    }
+    if (prepared.length < 2) {
+      prepared[0]?.result.resolve('ordinary');
       return;
     }
-    const remaining = Math.ceil(deadline - performance.now());
-    const timer = remaining > 0 ? setTimeout(() => detachUnprepared(group), remaining) : undefined;
-    if (!timer) detachUnprepared(group);
-    const prepared = await Promise.all([...members.values()].map(({ ready }) => ready.promise));
-    clearTimeout(timer);
-    const writes = prepared.filter((write) => write !== undefined);
     try {
-      if (writes.length < 2) {
-        for (const write of writes) members.get(write.home)!.result.resolve('ordinary');
-        return;
-      }
-      const outcomes = await dispatch(writes);
-      if (outcomes.length !== writes.length) throw new Error('Missing Discovery Book disposition');
-      for (const [i, write] of writes.entries()) {
-        const { result } = members.get(write.home)!;
+      const outcomes = await dispatch(prepared.map(({ write }) => write));
+      if (outcomes.length !== prepared.length) throw new Error('Missing Discovery Book disposition');
+      for (const [i, { result }] of prepared.entries()) {
         const outcome = outcomes[i]!;
         if (outcome.status === 'rejected') result.reject(outcome.reason);
         else result.resolve(outcome.value);
       }
     } catch (error) {
-      for (const write of writes) members.get(write.home)!.result.reject(error);
+      for (const { result } of prepared) result.reject(error);
     }
   }
 
   return (home: number) => {
     if (!open || open.members.size === maxHomes || open.members.has(home)) {
-      const group = (open = {
-        members: new Map<number, Member>(),
-        deadline: performance.now() + DISCOVERY_BOOK_REFRESH_SPACING_MS,
+      const group = (open = { members: new Map<number, Member>() });
+      queueMicrotask(() => {
+        if (open === group) open = undefined;
       });
-      queueMicrotask(() => void flush(group));
     }
     const group = open;
-    const ready = Promise.withResolvers<BookBirthWrite | undefined>();
-    const result = Promise.withResolvers<BookBirthDisposition>();
-    const member = { ready, result, submitted: false };
+    const member: Member = { result: Promise.withResolvers<BookBirthDisposition>() };
     group.members.set(home, member);
     return {
-      grouped: () => group.members.size > 1 && performance.now() < group.deadline,
+      grouped: () => group.members.size > 1 && !group.sealed && !member.skipped,
       skip() {
-        if (!member.submitted) {
-          ready.resolve(undefined);
-          result.resolve('ordinary');
+        if (!member.write) {
+          member.skipped = true;
+          member.result.resolve('ordinary');
         }
       },
       dispatch(write: Omit<BookBirthWrite, 'home'>) {
-        if (performance.now() >= group.deadline) detachUnprepared(group);
-        else {
-          member.submitted = true;
-          ready.resolve({ ...write, home });
+        if (!group.sealed && !member.skipped && !member.write) {
+          member.write = { ...write, home };
+          if (!group.scheduled) {
+            group.scheduled = true;
+            setImmediate(() => void flush(group));
+          }
         }
-        return result.promise;
+        return member.result.promise;
       },
     };
   };

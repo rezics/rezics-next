@@ -711,6 +711,18 @@ refresh, the writer reacquires original home and generation custody and checks t
 source, external version, UUID and serving copy. Settlement requires every original
 attempt to remain current. Other batches use the refresh-visible write path.
 
+An admitted set of up to four homes sends the writes already prepared on the first ready turn. A home still
+preparing proceeds through its ordinary custody when ready. This removes the old preparation wait of up to
+100 ms before the already-prepared siblings get their disposition. The existing pacing of physical refresh
+remains. In eleven portable trials per arm with two ready writes and one withheld peer, median prepared
+disposition went from 100.19 to 0.02 ms with the same two-item bulk and late singleton. Three immediately ready
+writes stayed one bulk. When the third became ready 10 ms later, the new policy sent two requests and released
+the first two about 10 ms earlier. This comparison prices scheduling rather than end-to-end publication.
+The approved native check passed the affected 89 cases across bulk visibility, refresh cohorts, dispatch,
+Book visibility and projection custody.
+[Ready dispatch](../../../services/kernel/src/search/discovery-book-dispatch.ts) ·
+[Held sibling regression](../../../services/kernel/test/search/discovery-book-dispatch.test.ts)
+
 Only this refresh wait has its own bounded relay admission. Normal source reads, bulk
 writes and settlements retain the ordinary limit. A failed or ambiguous effect leaves
 the checkpoint behind the original work so the normal retry can finish it.
