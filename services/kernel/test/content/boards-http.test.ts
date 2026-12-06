@@ -76,8 +76,9 @@ async function thread(boardId: string, text = 'current searchable sentinel', at 
   const body = Buffer.from(JSON.stringify(fromPlainText(text)));
   await runCommand(db.pool, { partition: partitionOf(threadRoute) }, async (tx) => {
     await tx.query(
-      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at)
-     VALUES ($1,$2,$3,$4,'Current title','published',1,$2,$5,$6)`,
+      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at, publication_place_id, publication_audience_id)
+     VALUES ($1,$2,$3,$4,'Current title','published',1,$2,$5,$6,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [threadRoute, id, fixture.actor, boardId, post, at],
     );
     await tx.query(
@@ -422,8 +423,9 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
           [boardRoute, boardIds, [fixture.actor, fixture.recipient]],
         );
         await client.query(
-          `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at)
-           SELECT $1::integer, thread_id, $2::uuid, board_id, 'Current title', 'published', 1, thread_id, post_id, '2026-10-24T00:00:00.000Z'::timestamptz
+          `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at, publication_place_id, publication_audience_id)
+           SELECT $1::integer, thread_id, $2::uuid, board_id, 'Current title', 'published', 1, thread_id, post_id, '2026-10-24T00:00:00.000Z'::timestamptz,
+               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = row.board_id), '00000000-0000-8000-8000-000000000000'::uuid), row.board_id
            FROM unnest($3::uuid[], $4::uuid[], $5::uuid[]) AS row(board_id, thread_id, post_id)`,
           [threadRoute, fixture.actor, boardIds, threadIds, postIds],
         );

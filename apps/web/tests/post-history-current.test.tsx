@@ -28,12 +28,17 @@ test('generated native envelopes at 1/20/100 require one history request and no 
 
 test('mounted discussion, reply and review expose admitted context and exact revision associations', async () => {
   for (const kind of ['discussion', 'reply', 'review'] as const) {
-    const view = await mount(currentHistoryEnvelope(2, kind));
+    const envelope = currentHistoryEnvelope(2, kind);
+    if (kind === 'discussion') {
+      envelope.page.conversation.audienceId = null;
+      envelope.page.board = null;
+    }
+    const view = await mount(envelope);
     try {
       expect(view.host.textContent).not.toContain('Admitted conversation');
       await view.open();
       expect(view.host.textContent).toContain('Admitted conversation');
-      expect(view.host.textContent).toContain('Admitted Board');
+      expect(view.host.textContent).not.toContain('Admitted Board');
       expect(view.host.textContent).toContain('Current author presentation');
       expect(view.host.textContent).toContain(m.prq_global());
       expect(runtime.calls).toHaveLength(1);

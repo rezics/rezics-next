@@ -163,6 +163,8 @@ export function useBoardPinPage(input: {
   adviceSelection?: BoardPinAdviceSelection;
   producer?: BoardPinProducer;
   visit: BoardPinVisit;
+  sourceCurrent?: () => boolean;
+  onApplied?: () => void;
   onBoardRead?: (result: Extract<BoardPinBoardRead, { state: 'ready' }>) => BoardPinAdviceSelection | undefined;
 }): BoardPinPageController {
   const producer = input.producer ?? productionBoardPinProducer;
@@ -193,6 +195,8 @@ export function useBoardPinPage(input: {
   const activeAdviceKey = useRef('');
   const restartAfterCommand = useRef(false);
   const refreshRef = useRef(async () => {});
+  const sourceCurrent = useRef(input.sourceCurrent);
+  sourceCurrent.current = input.sourceCurrent;
 
   const keepRetry = (current: Record<string, BoardPinRowStatus | undefined>) =>
     Object.fromEntries(
@@ -285,6 +289,7 @@ export function useBoardPinPage(input: {
   if (!callerCommandScope.current) callerCommandScope.current = commandScopeKey;
   const isCommandCurrent = () =>
     live.current &&
+    sourceCurrent.current?.() !== false &&
     input.visit.observation.snapshot() === input.visit.revision &&
     callerCommandScope.current === desiredCommandScope.current;
   const isAdviceCurrent = () => isCommandCurrent() && activeAdviceKey.current === desiredAdviceKey.current;
@@ -301,7 +306,10 @@ export function useBoardPinPage(input: {
           return { ...current, byThreadId };
         });
       if (!producer.readBoard) {
-        if (isAdviceCurrent()) setState({ state: 'unavailable' });
+        input.onApplied?.();
+        if (selectedForInspection?.pinRevision === undefined) {
+          if (isAdviceCurrent()) queueMicrotask(() => void refreshRef.current());
+        } else if (isAdviceCurrent()) setState({ state: 'unavailable' });
         return;
       }
       if (input.cursor) {
@@ -355,7 +363,7 @@ export function useBoardPinPage(input: {
           boardId: input.boardId,
           viewerId: sender.subject,
           selected: selection.selected,
-          pinRevision: selection.pinRevision,
+          ...(selection.pinRevision === undefined ? {} : { pinRevision: selection.pinRevision }),
           signal: controller.signal,
         });
         if (controller.signal.aborted || generation !== adviceGeneration.current || !isAdviceCurrent()) return;
@@ -372,7 +380,7 @@ export function useBoardPinPage(input: {
         if (
           result.boardId !== input.boardId ||
           result.viewer.id !== sender.subject ||
-          result.pinRevision !== selection.pinRevision
+          (selection.pinRevision !== undefined && result.pinRevision !== selection.pinRevision)
         ) {
           setState({ state: 'unavailable' });
           return;

@@ -5,6 +5,7 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createBoard } from '../../src/content/board-create.ts';
+import { setupContent } from '../../src/content/setup.ts';
 import { createRealmParticipationCheck } from '../../src/community/participation.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { nativeFixture, cookies, password } from '../access/native-account-bindings-fixture.ts';
@@ -46,6 +47,7 @@ export async function realmBoardWorld() {
   const owner = await person();
   await bootstrapGovernance(db.pool, owner.accountId);
   await bootstrapRelease(db.pool, bundledRelease);
+  await setupContent(db.pool);
   async function call(
     method: string,
     path: string,

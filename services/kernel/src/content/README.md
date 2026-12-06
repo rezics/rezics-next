@@ -2588,31 +2588,36 @@ and current `thread:create` advice remain stable through final observation. The 
 uses the Realm's default discussion destination on omission. Other Subject thread listings return
 `not_selected` on omission.
 
-### Realm Subject discussion
+### Subject publication by place
 
-A Realm has one default discussion destination. Its creation and grants commit with the Realm in the same
-native command. It has no associated Semantic Concept. The Realm's current visibility and participation
-govern access. A direct Subject visit observes the current destination through the ordinary content access
-and posting evidence, including the second observation after card composition. The authoring request to `POST /v1/threads` supplies the Realm ID, primary Subject ID and any secondary
-references. Content resolves the default discussion destination and reauthorizes the Realm and canonical
-Subject before execute or replay. It retains the primary Subject on the thread and on every opening revision.
-The discussion's visibility and moderation follow the Realm and Content authority checks.
+A Realm or Global is the publishing authority. `POST /v1/threads` accepts `placeId`, the canonical
+`subjectId`, and `kind` for a discussion or review. A discussion can attach secondary Subjects. A review
+has one Subject and retains its exact question, units and vote revision. A discussion keeps the primary
+Subject across opening revisions. Place, kind and Subject are checked before command effects or replay.
 
-The Web composer is addressed by Realm and Subject. Its loader reads current Subject discussion entry advice
-with the signed-in reader before loading the destination's rules, media and posting-frequency controls. It checks
-the destination security revision again and binds the editor to that reader. The originating Subject window remains
-the return address, including its cursor. The Board storage authority remains internal to the opening command.
+Each new thread records its immutable publication place. Existing threads retain the exact audience of
+their original publication. Ordinary place visibility, Realm or Space lifecycle and bans, any inherited
+audience permission, and thread, post and revision disclosure are independently applied. A Realm never
+expands an inherited audience. A suspended audience can withhold its own discussions without hiding an
+ordinary thread that only shares its curation policy. Reviews retain author-home command routing.
 
-An authenticated Realm member can open a readable Character or Concept, start a discussion, and follow
-the Subject. A published opening reaches that Subject's current followers through the existing Following
-delivery and current disclosure. Tag and category navigation can point to the same Subject identity;
-a category subscription also needs an exact category scope and matching rule for current membership.
+Posting controls use the exact place and purpose. Place-owned policy rows record pin generations, slow
+mode and opening watches. An explicitly inherited audience continues to have its own settings and
+subscription cutoff. A watch for replies still belongs to the exact Thread. A Subject follow observes
+current published discussions about that Subject. A category follow observes only current member
+Subjects in its exact Realm and category.
 
-Acceptance starts with a newly created Realm and a Character, before any administrator creates a forum
-section. Exercise first publication, direct follow, denied participation, and loss of read authority.
-Compare a Realm discussion to an explicit Subject review, Global thread, and protected Realm. Retire the
-native Board parent only when thread and revision reads, opening media, posting-frequency admission,
-moderation, pins, watches and retained disclosure all use the replacement authority.
+The Web composer is addressed by place, Subject and kind. Its loader verifies present publication advice
+against the reader's signed-in session. Opening image reservations use the same place, Subject and
+immutable thread key as publication. Claim also requires the uploader, routed future thread, exact
+transaction-created opening Post and revision, and completed image. A reservation for another Subject,
+place or audience cannot be claimed with a different intended opening. The original Subject window and
+its cursor remain the reader's return address.
+
+Acceptance covers Realm and Global discussion and review, allowed and refused creation, replay, continued
+Subject and Realm pages, live-review conflict, exact vote citation, opening image claim, and current place
+and audience checks on exact history, media and notifications. Exercise retained private groups and
+revocation, pin ordering, slow mode admission and separate opening and reply Watch behavior.
 
 ### Explicit selected Board entry
 

@@ -39,7 +39,7 @@ const current = (action: string) => ({
   observations: {},
 });
 
-test('a Subject region without a supplied Board is not_selected and offers no creation Board', () => {
+test('a Subject region without entry advice does not offer creation', () => {
   expect(composedCommunityRegion(page(), plain)).toMatchObject({ state: 'ready', entry: { state: 'not_selected' } });
   expect(composedCommunityRegion(page({ state: 'not_selected', request: requestOf() }), plain)).toMatchObject({
     state: 'ready',
@@ -93,16 +93,36 @@ test('a supplied Board without its explicit entry, or with another Board, fails 
   expect(composedCommunityRegion(page(current('allowed')), plain).state).toBe('unavailable');
 });
 
-test('an ordinary Realm discussion uses the native destination for its exact Subject, Realm and purpose', () => {
+test('an ordinary Global discussion receives the exact publication policy', () => {
+  const policy = { title: 'Global discussions', community: null, revision: '3' };
+  const entry = {
+    state: 'current',
+    request: requestOf(),
+    policy,
+    actions: { createThread: 'allowed' },
+  };
+  expect(composedCommunityRegion(page(entry), plain)).toMatchObject({
+    state: 'ready',
+    entry: { state: 'current', policy: { title: policy.title, revision: policy.revision }, action: 'allowed' },
+  });
+  for (const state of ['concealed', 'unavailable'])
+    expect(composedCommunityRegion(page({ state, request: requestOf() }), plain)).toMatchObject({
+      state: 'ready',
+      entry: { state },
+    });
+});
+
+test('an ordinary Realm discussion uses policy for its exact Subject, Realm and kind', () => {
   const realmContext = {
     ...context,
     place: { kind: 'realm', id: realm, title: 'Reading Realm', spaceId: realm, headRevisionId: otherBoard },
   };
   const expected = { ...plain, place: realm };
   const entry = {
-    ...current('allowed'),
-    request: { ...requestOf(board), placeId: realm },
-    board: { id: board, title: 'Discussions', purpose: 'discussion', realmId: realm },
+    state: 'current',
+    request: { ...requestOf(), placeId: realm },
+    policy: { title: 'Discussions', revision: '5', community: null },
+    actions: { createThread: 'allowed' },
   };
   const response = (entry: unknown) => {
     const read = page(entry);
@@ -111,15 +131,16 @@ test('an ordinary Realm discussion uses the native destination for its exact Sub
   for (const action of ['allowed', 'sign-in', 'denied', 'unavailable'])
     expect(composedCommunityRegion(response({ ...entry, actions: { createThread: action } }), expected)).toMatchObject({
       state: 'ready',
-      entry: { state: 'current', board: { id: board, title: 'Discussions' }, action },
+      entry: { state: 'current', policy: { title: 'Discussions', revision: '5' }, action },
       request: expected,
     });
   for (const mismatch of [
     { ...entry, request: { ...entry.request, subjectId: otherBoard } },
     { ...entry, request: { ...entry.request, placeId: otherBoard } },
-    { ...entry, request: { ...entry.request, selectedBoardId: otherBoard } },
-    { ...entry, board: { ...entry.board, purpose: 'reviews' } },
-    { ...entry, board: { ...entry.board, realmId: otherBoard } },
+    { ...entry, request: { ...entry.request, kind: 'review' } },
+    { ...entry, request: { ...entry.request, selectedBoardId: board } },
+    { ...entry, board: { id: board } },
+    { ...entry, policy: { ...entry.policy, revision: 'unknown' } },
   ])
     expect(composedCommunityRegion(response(mismatch), expected).state).toBe('unavailable');
 });

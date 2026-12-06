@@ -23,7 +23,14 @@ function targetKey(target: ReplyUploadTarget | undefined): string {
   if (!target) return '';
   return 'containerId' in target
     ? JSON.stringify(['container', target.containerId])
-    : JSON.stringify(['new-thread', target.newThread.boardId, target.newThread.idempotencyKey]);
+    : 'placeId' in target.newThread
+      ? JSON.stringify([
+          'new-thread',
+          target.newThread.placeId,
+          target.newThread.subjectId,
+          target.newThread.idempotencyKey,
+        ])
+      : JSON.stringify(['new-thread', target.newThread.boardId, target.newThread.idempotencyKey]);
 }
 
 function sameContext(a: ReplyUploadContext, b: ReplyUploadContext): boolean {

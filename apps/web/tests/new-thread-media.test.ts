@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { startDevServer } from './support/dev-server.ts';
 import { readSessionToken } from './session-token';
 import { afterAll, expect, test } from 'bun:test';
@@ -67,6 +68,9 @@ type Thread = ReturnType<typeof boardOpeningCard>['thread'];
 type Problem = NonNullable<Awaited<ReturnType<ThreadResource['posts']['post']>>['error']>['value'];
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
+const discussionSubjectId = id(20);
+const publicationScope = { placeId: PAGE_GLOBAL_CONTEXT, subjectId: discussionSubjectId };
+const publicationPath = `/en/subjects/${discussionSubjectId}/publish/${PAGE_GLOBAL_CONTEXT}/discussion`;
 const boardPath = () => `/en/boards/${id(1)}`;
 const licence = 'LicenseRef-rezics-terms';
 const boardExample = boardOpeningExample('sparse', 0);
@@ -76,13 +80,18 @@ const existing = { ...existingCard.thread, title: 'A shared reading' };
 const threads = new Map<string, Thread>();
 const createdThreadKeys = new Map<string, string>();
 
-function recordThread(threadId: string, draft: Pick<CreateDraft, 'title' | 'body' | 'mediaIds'>): Thread {
+function recordThread(
+  threadId: string,
+  draft: Pick<CreateDraft, 'title' | 'body' | 'mediaIds'> & { placeId?: string; subjectId?: string },
+): Thread {
   const opening = existingCard.thread.firstPost;
   if (opening.availability !== 'available') throw new Error('The opening post fixture must be available');
   const thread: Thread = {
     ...existing,
     id: threadId,
     title: draft.title,
+    ...(draft.placeId ? { placeId: draft.placeId } : {}),
+    ...(draft.subjectId ? { subjectIds: [draft.subjectId] } : {}),
     licence,
     firstPost: {
       ...opening,
@@ -395,6 +404,30 @@ const fake = Bun.serve({
       return mediaProblem(404, 'not_found');
     }
     if (request.method === 'GET') {
+      if (url.pathname === `/v1/subjects/${discussionSubjectId}/threads`) {
+        if (url.searchParams.get('place') !== publicationScope.placeId || url.searchParams.get('kind') !== 'discussion')
+          return mediaProblem(404, 'not_found');
+        return json({
+          threads: [],
+          next: null,
+          reactionsAsOf: null,
+          context: {
+            subject: {
+              id: discussionSubjectId,
+              label: { value: 'A shared reading', language: 'en' },
+              source: { partition: 0, epoch: 1, position: '1' },
+            },
+            place: { kind: 'global', id: publicationScope.placeId },
+            kind: 'discussion',
+          },
+          entry: {
+            state: 'current',
+            request: { ...publicationScope, kind: 'discussion' },
+            policy: { title: 'Global discussions', community: null, revision: '1' },
+            actions: { createThread: sub ? 'allowed' : 'sign-in' },
+          },
+        });
+      }
       if (url.pathname === `/v1/boards/${board.id}`) return json({ board });
       if (url.pathname === `/v1/boards/${board.id}/page`) return json(boardPage(Boolean(sub)));
       const reading = /^\/v1\/threads\/([^/]+)(\/reading-page)?$/.exec(url.pathname);
@@ -597,11 +630,10 @@ test(
   "a member adds an image to a new thread's opening post, and the thread is created with its media id",
   async () => {
     reset();
-    const { page, access } = await open(boardPath());
+    const { page, access } = await open(publicationPath);
     const hops = watchMedia(page);
     const transfer = Promise.withResolvers<void>();
     try {
-      await page.getByRole('link', { name: 'Start a new thread' }).click();
       await readyEditor(page);
       await title(page).fill('A charted reading');
       await editor(page).fill('See this chart');
@@ -632,7 +664,7 @@ test(
       const reserve = mediaPosts().at(-1);
       expect(reserve).toMatchObject({ authorization: `Bearer ${access}` });
       expect(reserve!.body).toEqual({
-        newThread: { boardId: id(1), idempotencyKey: key },
+        newThread: { ...publicationScope, idempotencyKey: key },
         purpose: 'post-image',
         mediaType: 'image/png',
         byteCount: png.byteLength,
@@ -656,19 +688,18 @@ test(
       expect(sent.key).toBe(JSON.stringify(key));
       expect(sent).toMatchObject({ authorization: `Bearer ${access}` });
       expect(Object.keys(sent.body as object).sort()).toEqual([
-        'boardId',
         'body',
         'licence',
         'mediaIds',
-        'subjectIds',
+        'placeId',
+        'subjectId',
         'title',
         'visibility',
       ]);
       expect(sent.body).toMatchObject({
-        boardId: id(1),
+        ...publicationScope,
         title: 'A charted reading',
         licence,
-        subjectIds: [],
         visibility: 'published',
         mediaIds: [media.id],
       });
@@ -679,10 +710,13 @@ test(
           attrs: expect.objectContaining({ src: media.id, alt: 'A reading chart', width: 1, height: 1 }),
         }),
       ]);
-      await page.waitForURL(`**/en/threads/${media.containerId}/a-charted-reading`);
+      await page.waitForURL((url) => url.pathname === `/en/threads/${media.containerId}/a-charted-reading`);
       await page.getByRole('heading', { name: 'A charted reading', exact: true }).waitFor();
       await page.getByText('See this chart', { exact: true }).waitFor();
-      expect(calls).toContainEqual(expect.objectContaining({ method: 'GET', path: `/v1/boards/${board.id}/page` }));
+      expect(calls).toContainEqual(
+        expect.objectContaining({ method: 'GET', path: `/v1/subjects/${discussionSubjectId}/threads` }),
+      );
+      expect(calls.filter(({ path }) => path.endsWith('/page') && path.startsWith('/v1/boards/'))).toEqual([]);
       expect(calls).toContainEqual(
         expect.objectContaining({ method: 'GET', path: `/v1/threads/${media.containerId}/reading-page` }),
       );

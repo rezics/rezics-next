@@ -140,8 +140,9 @@ for (const boardExists of [false, true]) {
     await fixture.reader.query(
       `INSERT INTO content.thread
          (route, thread_id, author_account_id, board_id, title, visibility,
-          security_revision, recorded_transaction_id)
-       VALUES ($1, $2, $3, $4, 'Direct thread', 'published', 1, $5)`,
+          security_revision, recorded_transaction_id, publication_place_id, publication_audience_id)
+       VALUES ($1, $2, $3, $4, 'Direct thread', 'published', 1, $5,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [route, threadId, newId(route), boardId, newId(route)],
     );
     const updated = await fixture.reader.query(
@@ -160,8 +161,9 @@ test('review placement follows the author route and a removed review never becom
     fixture.reader.query(
       `INSERT INTO content.thread
          (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
-          recorded_transaction_id, kind, review_subject_id, review_live)
-       VALUES ($1, $2, $3, $4, 'Direct review', 'published', 1, $5, 'review', $6, $7)
+          recorded_transaction_id, kind, review_subject_id, review_live, publication_place_id, publication_audience_id)
+       VALUES ($1, $2, $3, $4, 'Direct review', 'published', 1, $5, 'review', $6, $7,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)
        RETURNING thread_id`,
       [threadRoute, newId(threadRoute), authorId, boardId, newId(threadRoute), newId(route), live],
     );

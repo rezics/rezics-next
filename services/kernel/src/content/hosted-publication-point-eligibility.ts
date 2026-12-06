@@ -5,6 +5,7 @@ import {
 import type { ReadContext } from './model.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import {
   ContentNotFoundError,
   readBookScopedPostMetadata,
@@ -294,24 +295,13 @@ async function publicationAuthorityHomes(
   if (route === null) return null;
   const thread = (
     await snapshot(deps, target.threadId, context, (client) =>
-      client.query<{ board_id: string }>(`SELECT board_id FROM content.thread WHERE route=$1 AND thread_id=$2`, [
-        route,
-        target.threadId,
-      ]),
+      client.query<{ publication_place_id: string; publication_audience_id: string | null }>(
+        'SELECT publication_place_id, publication_audience_id FROM content.thread WHERE route=$1 AND thread_id=$2',
+        [route, target.threadId],
+      ),
     )
   ).value.rows[0];
   if (!thread) return null;
-  const boardRoute = routeOf(thread.board_id);
-  if (boardRoute === null) return null;
-  const board = (
-    await snapshot(deps, thread.board_id, context, (client) =>
-      client.query<{ realm_id: string | null }>(`SELECT realm_id FROM content.board WHERE route=$1 AND board_id=$2`, [
-        boardRoute,
-        thread.board_id,
-      ]),
-    )
-  ).value.rows[0];
-  if (!board) return null;
 
   const homes = new Set<number>();
   for (const identity of [
@@ -320,26 +310,27 @@ async function publicationAuthorityHomes(
     target.postId,
     target.revisionId,
     authorId,
-    thread.board_id,
     ...additionalAuthorityIds,
+    ...(thread.publication_audience_id ? [thread.publication_audience_id] : []),
   ]) {
     const home = homeOf(identity);
     if (home === null) return null;
     homes.add(home);
   }
-  if (board.realm_id) {
-    const realmRoute = routeOf(board.realm_id);
+  if (thread.publication_place_id !== GLOBAL_CONTEXT) {
+    const realmId = thread.publication_place_id;
+    const realmRoute = routeOf(realmId);
     if (realmRoute === null) return null;
     const realm = (
-      await snapshot(deps, board.realm_id, context, (client) =>
-        client.query<{ space_id: string }>(`SELECT space_id FROM community.realm WHERE route=$1 AND realm_id=$2`, [
+      await snapshot(deps, realmId, context, (client) =>
+        client.query<{ space_id: string }>('SELECT space_id FROM community.realm WHERE route=$1 AND realm_id=$2', [
           realmRoute,
-          board.realm_id,
+          realmId,
         ]),
       )
     ).value.rows[0];
     if (!realm) return null;
-    for (const identity of [board.realm_id, realm.space_id]) {
+    for (const identity of [realmId, realm.space_id]) {
       const home = homeOf(identity);
       if (home === null) return null;
       homes.add(home);

@@ -192,7 +192,7 @@ test('ordinary Realm Discussion exposes starting and following even in an empty 
   };
   const native = {
     state: 'current' as const,
-    board: { id: boardId, title: 'Realm destination' },
+    policy: { title: 'Realm destination', revision: '1' },
     action: 'allowed' as const,
   };
   const html = await render(native);
@@ -202,7 +202,7 @@ test('ordinary Realm Discussion exposes starting and following even in an empty 
   const href = /data-slot="community-entry-start"[^>]*href="([^"]+)"/.exec(html)?.[1]?.replaceAll('&amp;', '&');
   expect(href).toBeDefined();
   const composer = new URL(href!, 'https://site.test');
-  expect(composer.pathname).toBe(`/en/realms/${realmId}/subjects/${subjectId}/new-discussion`);
+  expect(composer.pathname).toBe(`/en/subjects/${subjectId}/publish/${realmId}/discussion`);
   const preset = threadCreationPreset(Object.fromEntries(composer.searchParams), 'en');
   expect(preset.subject).toBeUndefined();
   expect(preset.returnTo).toBe(
@@ -343,9 +343,9 @@ test('a Book review keeps its exact Thread and filtered Subject continuation', a
   expect(href).toBeDefined();
   const thread = new URL(href!, 'https://site.test');
   expect(thread.pathname).toBe(`/en/threads/${threadId}/mounted-discussion`);
-  const origin = thread.searchParams.get('boardReturn');
-  expect(origin).toBeTruthy();
-  const returnTo = boardPreparedSearch(origin ? { href: origin } : undefined, 'en').returnTo;
+  expect(thread.searchParams.get('boardReturn')).toBeNull();
+  const returnTo = thread.searchParams.get('subjectReturn');
+  expect(returnTo).toBeTruthy();
   const returned = new URL(returnTo!, 'https://site.test');
   expect(returned.pathname).toBe(address);
   expect(returned.hash).toBe('#subject-community-reviews');

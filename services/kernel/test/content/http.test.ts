@@ -347,8 +347,9 @@ describe('content HTTP with native database adapters', () => {
           );
           await client.query(
             `INSERT INTO content.thread
-               (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id)
-             SELECT $1::integer, thread_id, $2::uuid, board_id, 'Distractor thread', 'published', 1, transaction_id
+               (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, publication_place_id, publication_audience_id)
+             SELECT $1::integer, thread_id, $2::uuid, board_id, 'Distractor thread', 'published', 1, transaction_id,
+               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = row.board_id), '00000000-0000-8000-8000-000000000000'::uuid), row.board_id
              FROM unnest($3::uuid[], $4::uuid[], $5::uuid[]) AS row(thread_id, board_id, transaction_id)`,
             [thread.route, actor.accountId, threadIds, boardIds, transactionIds],
           );

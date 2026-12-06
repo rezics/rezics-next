@@ -45,6 +45,7 @@ export async function setBoardWatch(
   actor: Actor,
   input: { boardId: string; watching: boolean; expectedRevision: number },
   context: RequestContext,
+  assertPolicyCurrent?: () => Promise<void>,
 ) {
   const owner = watchOwner(actor);
   if (routeOf(input.boardId) === null) throw new ContentNotFoundError();
@@ -60,6 +61,7 @@ export async function setBoardWatch(
     ...base,
     async prepare(attempt: Parameters<NonNullable<typeof base.prepare>>[0]) {
       // Even an exact retry must prove current authority before its receipt lookup.
+      await assertPolicyCurrent?.();
       if (input.watching) await readableBoard(deps, actor, input.boardId, context.deadline);
       return base.prepare!(attempt);
     },
@@ -83,6 +85,7 @@ export async function setBoardWatch(
         'SELECT watching,revision FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3 FOR UPDATE',
         [owner.route, owner.id, input.boardId],
       );
+      if (assertPolicyCurrent && !input.watching && result.rows.length === 0) throw new ContentNotFoundError();
       const current = result.rows[0] ?? { watching: false, revision: 0 };
       if (current.revision !== input.expectedRevision) throw new ProblemError('conflict');
       await declareWatchHistory(tx, 'content.board.watch', owner, current.watching !== input.watching);

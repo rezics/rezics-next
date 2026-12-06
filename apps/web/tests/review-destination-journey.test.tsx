@@ -1,18 +1,11 @@
-import { afterAll, expect, expectTypeOf, mock, test } from 'bun:test';
-import type { KernelClient } from '@rezics/client';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement as h, StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import memberships from '../src/kernel/recorded/my-realms.json';
-import boardRecording from '../src/kernel/recorded/realm-boards.json';
 import subjectRecording from '../src/kernel/recorded/subject.json';
-import type { ReviewDestinationPage } from '../src/threads/review-board-choices';
 import type { SubjectCommunity } from '../src/features/pages/subject-community';
-
-type ReviewDestinationsRoute = ReturnType<KernelClient['realms']>['review-destinations'];
-type InstalledReviewDestinationPage = NonNullable<Awaited<ReturnType<ReviewDestinationsRoute['get']>>['data']>;
-expectTypeOf<ReviewDestinationPage>().toEqualTypeOf<InstalledReviewDestinationPage>();
 
 const reader = 'story-viewer';
 const otherReader = 'other-story-viewer';
@@ -34,26 +27,7 @@ const laterRealm = {
     },
   },
 };
-const recordedBoard = boardRecording.items.find((board) => board.purpose === 'reviews')!;
-const longTitle = `مراجعات الرحلة ${'عنوان'.repeat(60)}`;
-const spaceId = '0192f3a0-6c1e-7b2a-9d4e-000000000098';
 const returnTo = `/en/subjects/${subjectId}/work/reviews?realm=${firstRealm.realmId}#subject-community-reviews`;
-const headRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000097';
-const source = { partition: 2, epoch: 1, position: '18' };
-const candidate = {
-  id: recordedBoard.id,
-  title: longTitle,
-  purpose: 'reviews' as const,
-  actions: { createReview: 'allowed' as const },
-  native: {
-    kind: 'review' as const,
-    boardId: recordedBoard.id,
-    subjectIds: [subjectId] as [string],
-    subjectSource: source,
-    realmHeadRevisionId: headRevisionId,
-    boardSecurityRevision: '1',
-  },
-};
 
 type Gate<T> = { promise: Promise<T>; resolve(value: T): void };
 function gate<T>(): Gate<T> {
@@ -77,19 +51,6 @@ let realmRead: (cursor: string | null) => Promise<Response> = async (cursor) =>
   cursor
     ? Response.json({ items: [laterRealm], next: null })
     : Response.json({ items: [firstRealm], next: 'later-page' });
-let destinationRead: (realmId: string, _boardId: string | null, cursor: string | null) => Promise<Response> = async (
-  realmId,
-) =>
-  Response.json({
-    state: 'choices',
-    viewer: { state: 'current' },
-    context: {
-      subject: { id: subjectId, label: { value: subjectTitle, language: 'en' }, source },
-      realm: { id: realmId, title: laterRealm.name, spaceId, headRevisionId },
-    },
-    items: [candidate],
-    next: null,
-  });
 let serverReader = reader;
 let request = new Request('https://review.test/en/subjects/review');
 
@@ -106,13 +67,6 @@ const fetcher: typeof fetch = async (input, init) => {
     credentials: init?.credentials ?? 'same-origin',
   });
   if (url.pathname === '/v1/me/realms') return realmRead(url.searchParams.get('cursor'));
-  const match = /^\/v1\/realms\/([^/]+)\/review-destinations$/.exec(url.pathname);
-  if (match)
-    return destinationRead(
-      decodeURIComponent(match[1]!),
-      url.searchParams.get('boardId'),
-      url.searchParams.get('cursor'),
-    );
   throw new Error(`Unexpected review request ${url.pathname}`);
 };
 
@@ -197,13 +151,11 @@ for (const [key, value] of Object.entries(globals))
 const { createRoot } = await import('react-dom/client');
 const { sessionQuery } = await import('../src/session/query');
 const { WriteReviewAction } = await import('../src/subject/write-review');
-const { reviewThreadHref } = await import('../src/threads/review-policy');
+const { subjectPublicationHref } = await import('../src/features/pages/subject-community-navigation');
 const { BookRatingsAuthoring } = await import('../src/features/pages/book-ratings-authoring');
 const { RatingControlContext } = await import('../src/features/pages/subject-ratings-view');
 const { SubjectCommunityContext } = await import('../src/features/pages/subject-community-view');
 const { GLOBAL } = await import('../src/features/pages/subject-ratings');
-const { threadCreationPreset } = await import('../src/threads/thread-creation-lifetime');
-const { boardPreparedSearch, boardRequestHref } = await import('../src/threads/board-navigation');
 const { threadLocation, threadSearch } = await import('../src/threads/thread-href');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -247,7 +199,7 @@ async function surface(
         place: { kind: 'global', id: GLOBAL },
       },
       request: { kind: 'subjectThreads', id: target.subjectId, place: GLOBAL, threadKind: 'review', limit: 10 },
-      entry: { state: 'not_selected' },
+      entry: { state: 'current', policy: { title: 'Global reviews', revision: '1' }, action: 'allowed' },
     };
     const action = book
       ? h(
@@ -295,17 +247,6 @@ function reset() {
     cursor
       ? Response.json({ items: [laterRealm], next: null })
       : Response.json({ items: [firstRealm], next: 'later-page' });
-  destinationRead = async (realmId) =>
-    Response.json({
-      state: 'choices',
-      viewer: { state: 'current' },
-      context: {
-        subject: { id: subjectId, label: { value: subjectTitle, language: 'en' }, source },
-        realm: { id: realmId, title: laterRealm.name, spaceId, headRevisionId },
-      },
-      items: [candidate],
-      next: null,
-    });
 }
 
 afterAll(async () => {
@@ -335,172 +276,98 @@ test('sign-in and unavailable states do not read private Realm or Board data', a
   }
 });
 
-test('the later Realm page and exact Board require deliberate selection before the existing composer opens', async () => {
+test('selecting a Realm from a later membership page opens the scoped review composer', async () => {
   reset();
   await setLocale('en', { reload: false });
   const view = await surface();
   try {
     await view.click(m.thread_review_write());
-    await until(() => calls.filter(({ path }) => path === '/v1/me/realms').length === 1);
-    expect(calls.filter(({ path }) => path.endsWith('/review-destinations'))).toHaveLength(0);
-    await until(() =>
-      [...view.host.querySelectorAll('button')].some((button) => button.textContent?.includes(m.realms_more())),
-    );
     await view.click(m.realms_more());
-    await until(() => calls.filter(({ path }) => path === '/v1/me/realms').length === 2);
-    expect(calls[1]?.query).toContain('cursor=later-page');
-
-    await until(() =>
-      [...view.host.querySelectorAll('button')].some((button) => button.textContent?.includes(laterRealm.name)),
-    );
     await view.click(laterRealm.name);
-    await until(() => calls.filter(({ path }) => path.endsWith('/review-destinations')).length === 1);
-    const page = calls.find(({ path }) => path.endsWith('/review-destinations'))!;
-    expect(page.path).toBe(`/v1/realms/${laterRealm.realmId}/review-destinations`);
-    expect(page.query).toContain(`subjectId=${subjectId}`);
-    expect(navigations).toHaveLength(0);
-    await until(() =>
-      [...view.host.querySelectorAll('button')].some((button) =>
-        button.textContent?.includes(m.thread_review_select_board()),
-      ),
-    );
-    expect(view.host.textContent).toContain(longTitle);
-    expect(view.host.textContent).toContain(laterRealm.name);
-    expect(view.host.querySelector('a')).toBeNull();
-
-    await view.click(m.thread_review_select_board());
-    await until(() => navigations.length === 1);
-    expect(calls.filter(({ path }) => path.endsWith('/review-destinations'))).toHaveLength(2);
-    expect(calls[3]?.query).toContain(`subjectId=${subjectId}`);
-    expect(calls[3]?.query).toContain(`boardId=${recordedBoard.id}`);
-    expect(navigations).toEqual([reviewThreadHref('en', recordedBoard.id, subjectId, subjectTitle, returnTo)]);
+    expect(calls.map(({ path }) => path)).toEqual(['/v1/me/realms', '/v1/me/realms']);
+    expect(calls[1]?.query).toContain('cursor=later-page');
+    expect(navigations).toEqual([
+      subjectPublicationHref({ locale: 'en', subjectId, placeId: laterRealm.realmId, kind: 'review', returnTo }),
+    ]);
     expect(
       calls.every(({ authorization, method }) => authorization === 'Bearer review-token' && method === 'GET'),
     ).toBe(true);
     expect(headers.every((header) => header === 'cache-control: private, no-store')).toBe(true);
-    expect(
-      calls
-        .filter(({ path }) => path.endsWith('/review-destinations'))
-        .every(({ cache, credentials }) => cache === 'no-store' && credentials === 'omit'),
-    ).toBe(true);
   } finally {
     await view.unmount();
   }
 });
 
-test('Book authoring preserves the mounted review region through an eligible composer and public Thread', async () => {
+test('Book authoring preserves the mounted review region through Global publication and public Thread', async () => {
   reset();
-  realmRead = async () => Response.json({ items: [laterRealm], next: null });
   const href = `/en/subjects/${subjectId}/work`;
   const node = 'readers-reviews';
   const expectedReturn = `${href}#subject-community-${node}`;
   const view = await surface('signed-in', { href, node });
   try {
     await view.click(m.thread_review_write());
-    await view.click(laterRealm.name);
-    await view.click(m.thread_review_select_board());
-    await until(() => navigations.length === 1);
-
+    await view.click(m.rating_population_source_global());
+    expect(navigations).toHaveLength(1);
     const composer = new URL(navigations[0]!, 'https://review.test');
-    const preset = threadCreationPreset(Object.fromEntries(composer.searchParams), 'en');
-    expect(composer.pathname).toBe(`/en/boards/${recordedBoard.id}/new`);
-    expect(preset.subject).toBe(subjectId);
-    expect(preset.returnTo).toBe(expectedReturn);
+    expect(composer.pathname).toBe(`/en/subjects/${subjectId}/publish/${GLOBAL}/review`);
+    expect(composer.searchParams.get('returnTo')).toBe(expectedReturn);
+    expect(composer.searchParams.has('board')).toBe(false);
 
     const published = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000095', title: 'The return journey' };
-    const boardReturn = boardRequestHref('en', recordedBoard.id, { returnTo: preset.returnTo! });
     const location = new URL(
-      threadLocation('en', published, undefined, undefined, undefined, boardReturn),
+      threadLocation('en', published, undefined, undefined, undefined, undefined, undefined, expectedReturn),
       'https://review.test',
     );
-    const origin = threadSearch(Object.fromEntries(location.searchParams)).boardReturn;
     expect(location.pathname).toBe(`/en/threads/${published.id}/the-return-journey`);
-    expect(boardPreparedSearch(origin ? { href: origin } : undefined, 'en').returnTo).toBe(expectedReturn);
+    expect(threadSearch(Object.fromEntries(location.searchParams)).subjectReturn).toBe(expectedReturn);
   } finally {
     await view.unmount();
   }
 });
 
-test('a Realm replacement retires a late destination page and its selection', async () => {
+test('an account replacement retires a pending membership page and its later Realm choices', async () => {
   reset();
   await setLocale('en', { reload: false });
   const pending = gate<Response>();
-  destinationRead = () => pending.promise;
+  const ready = realmRead;
+  realmRead = (cursor) => (cursor ? pending.promise : ready(cursor));
   const view = await surface();
   try {
     await view.click(m.thread_review_write());
-    await until(() => calls.filter(({ path }) => path === '/v1/me/realms').length === 1);
     await view.click(m.realms_more());
-    await view.click(laterRealm.name);
-    await until(() => calls.filter(({ path }) => path.endsWith('/review-destinations')).length === 1);
-    const original = view.host.querySelector('button[aria-pressed="true"]');
-    expect(original?.textContent).toContain(laterRealm.name);
+    await until(() => calls.length === 2);
     await act(async () => view.query.setQueryData(sessionQuery.queryKey, signedIn(otherReader)));
-    await settle();
-    await act(async () => view.query.setQueryData(sessionQuery.queryKey, signedIn()));
     await view.render({
       subjectId: '0192f3a0-6c1e-7b2a-9d4e-000000000096',
       locale: 'zh-Hant',
       subjectTitle: '替換後的作品',
     });
     expect(serverFunctionSignals.at(-1)?.aborted).toBe(true);
-    expect(calls.at(-1)?.signal.aborted).toBe(true);
-    pending.resolve(
-      Response.json({
-        state: 'choices',
-        viewer: { state: 'current' },
-        context: {
-          subject: { id: subjectId, label: { value: subjectTitle, language: 'en' }, source },
-          realm: { id: laterRealm.realmId, title: laterRealm.name, spaceId, headRevisionId },
-        },
-        items: [candidate],
-        next: null,
-      }),
-    );
+    pending.resolve(Response.json({ items: [laterRealm], next: null }));
     await settle();
     expect(navigations).toHaveLength(0);
-    expect(view.host.querySelector('button[aria-pressed="true"]')).toBeNull();
-    expect(view.host.querySelector('ul[aria-label]')).toBeNull();
+    expect(view.host.textContent).not.toContain(laterRealm.name);
   } finally {
     await view.unmount();
   }
 });
 
-test('a sparse destination page continues only on More and retries the exact failed cursor', async () => {
+test('an unavailable Realm page retries only the exact failed membership cursor', async () => {
   reset();
   await setLocale('en', { reload: false });
   let attempts = 0;
-  destinationRead = async (realmId, _boardId, cursor) => {
-    if (cursor && ++attempts === 1) return Response.json({ error: 'unavailable' }, { status: 503 });
-    return Response.json({
-      state: cursor ? 'exhausted' : 'sparse',
-      viewer: { state: 'current' },
-      context: {
-        subject: { id: subjectId, label: null, source },
-        realm: { id: realmId, title: laterRealm.name, spaceId, headRevisionId },
-      },
-      items: [],
-      next: cursor ? null : 'exact-frontier',
-    });
-  };
+  const ready = realmRead;
+  realmRead = (cursor) =>
+    cursor && ++attempts === 1 ? Promise.resolve(Response.json({}, { status: 503 })) : ready(cursor);
   const view = await surface();
-  const destinations = () => calls.filter(({ path }) => path.endsWith('/review-destinations'));
   try {
     await view.click(m.thread_review_write());
-    await until(() => calls.length === 1);
     await view.click(m.realms_more());
-    await view.click(laterRealm.name);
-    await until(() => view.host.textContent?.includes(m.thread_review_more()) === true);
-    expect(destinations()).toHaveLength(1);
-    expect(navigations).toHaveLength(0);
-    await view.click(m.thread_review_more());
-    await until(() => view.host.textContent?.includes(m.subject_view_retry()) === true);
-    expect(destinations()).toHaveLength(2);
     await view.click(m.subject_view_retry());
-    await until(() => destinations().length === 3);
-    await settle();
-    expect(destinations()[1]?.query).toBe(destinations()[2]?.query);
-    expect(destinations()[2]?.query).toContain('cursor=exact-frontier');
+    await until(() => view.host.textContent?.includes(laterRealm.name) === true);
+    expect(calls).toHaveLength(3);
+    expect(calls[1]?.query).toBe(calls[2]?.query);
+    expect(calls[2]?.query).toContain('cursor=later-page');
     expect(navigations).toHaveLength(0);
   } finally {
     await view.unmount();

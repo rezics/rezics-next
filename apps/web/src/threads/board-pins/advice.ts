@@ -11,7 +11,7 @@ export type BoardPinAdviceInput = Readonly<{
 }>;
 export type BoardPinAdviceSelection = Readonly<{
   selected: readonly BoardPinAdviceReference[];
-  pinRevision: string;
+  pinRevision?: string;
 }>;
 export type BoardPinAdviceQuery = BoardPinAdviceInput &
   Readonly<{

@@ -82,9 +82,26 @@ export function communityEntryHref(input: {
   return `/${encodeURIComponent(input.locale)}/boards/${encodeURIComponent(input.boardId)}/new?${query}`;
 }
 
-export function realmSubjectComposerHref(locale: string, realmId: string, subjectId: string, returnTo: string): string {
-  const root = `/${encodeURIComponent(locale)}/realms/${encodeURIComponent(realmId)}`;
-  return `${root}/subjects/${encodeURIComponent(subjectId)}/new-discussion?${new URLSearchParams({ returnTo })}`;
+export function subjectPublicationHref(input: {
+  locale: string;
+  placeId: string;
+  subjectId: string;
+  kind: 'discussion' | 'review';
+  returnTo?: string;
+}): string {
+  const { locale, subjectId, placeId, kind, returnTo } = input;
+  const href = `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subjectId)}/publish/${encodeURIComponent(placeId)}/${kind}`;
+  return returnTo ? `${href}?${new URLSearchParams({ returnTo })}` : href;
+}
+
+/** A mounted Subject region may be restored after publishing within any allowed place. */
+export function subjectPublicationReturn(value: unknown, subjectIds: readonly string[], locale?: string) {
+  const accepted = subjectCommunityVisitReturn(value, locale);
+  if (!accepted) return;
+  const url = new URL(accepted, 'https://rezics.invalid');
+  const [, , area, subjectId] = url.pathname.split('/');
+  if (area === 'subjects' && subjectId && subjectIds.includes(subjectId) && !url.searchParams.has('board'))
+    return accepted;
 }
 
 /** Every link preserves the regional request's original opaque frontier and surrounding route context. */

@@ -78,15 +78,18 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
   actions?: CommunityActionAdvice;
 };
 export type CommunityEntryAction = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
-/**
- * The native creation entry for the explicit or Realm-selected destination.
- * Advice only presents the composer link; the composer and thread command stay authoritative.
- */
+/** Native creation advice is scoped to the current Subject, publication place and kind. */
 export type CommunityEntry =
   | { state: 'not_selected' }
   | { state: 'concealed' }
   | { state: 'unavailable' }
-  | { state: 'current'; board: { id: string; title: string | null }; action: CommunityEntryAction };
+  | {
+      state: 'current';
+      policy: { title: string | null; revision: string };
+      board?: never;
+      action: CommunityEntryAction;
+    }
+  | { state: 'current'; board: { id: string; title: string | null }; policy?: never; action: CommunityEntryAction };
 export type CommunityRegion = (
   | { state: 'loading' | 'unavailable' | 'closed' | 'expired' }
   | {
@@ -264,43 +267,49 @@ function communityReactionFreshness(value: unknown): CommunityReactionFreshness 
 
 const entryActions = new Set<string>(['allowed', 'denied', 'sign-in', 'unavailable']);
 
-/**
- * Bind native advice to the exact Subject, place and kind. A Realm discussion can receive
- * a server-selected destination when the request omitted a Board.
- */
+/** Bind native advice to the exact Subject, place and kind. */
 function communityEntry(value: unknown, expected: CommunityRequest): CommunityEntry | undefined {
   if (value === undefined) return expected.board === undefined ? { state: 'not_selected' } : undefined;
   if (!isRecord(value) || !isRecord(value.request)) return undefined;
   const request = value.request;
   const selectedBoardId = request.selectedBoardId;
-  const realmDestination =
-    expected.board === undefined && expected.place !== GLOBAL && expected.threadKind === 'discussion';
   if (
     request.subjectId !== expected.id ||
     request.placeId !== expected.place ||
     request.kind !== expected.threadKind ||
-    (!realmDestination && selectedBoardId !== expected.board)
+    selectedBoardId !== expected.board
   )
-    return undefined;
+    return;
   if (value.state === 'not_selected') return selectedBoardId === undefined ? { state: 'not_selected' } : undefined;
-  if (!nativeId(selectedBoardId)) return undefined;
   if (value.state === 'concealed') return { state: 'concealed' };
   if (value.state === 'unavailable') return { state: 'unavailable' };
-  if (value.state !== 'current') return undefined;
-  const board = value.board;
-  const actions = value.actions;
+  if (value.state !== 'current' || !isRecord(value.actions)) return;
+  const createThread = value.actions.createThread;
+  if (typeof createThread !== 'string' || !entryActions.has(createThread)) return;
+  const action = createThread as CommunityEntryAction;
+  if (selectedBoardId === undefined) {
+    const { policy } = value;
+    if (
+      'board' in value ||
+      !isRecord(policy) ||
+      (policy.title !== null && (typeof policy.title !== 'string' || policy.title.length > COMMUNITY_TEXT_LIMIT)) ||
+      typeof policy.revision !== 'string' ||
+      !/^[1-9][0-9]{0,19}$/u.test(policy.revision) ||
+      (policy.community !== null && !isRecord(policy.community))
+    )
+      return;
+    return { state: 'current', policy: { title: policy.title, revision: policy.revision }, action };
+  }
+  const { board } = value;
   if (
+    'policy' in value ||
+    !nativeId(selectedBoardId) ||
     !isRecord(board) ||
     board.id !== selectedBoardId ||
-    (realmDestination && (board.realmId !== expected.place || board.purpose !== 'discussion')) ||
-    !isRecord(actions)
+    (board.title !== null && (typeof board.title !== 'string' || board.title.length > COMMUNITY_TEXT_LIMIT))
   )
-    return undefined;
-  const action = actions.createThread;
-  const title = board.title;
-  if (typeof action !== 'string' || !entryActions.has(action)) return undefined;
-  if (title !== null && (typeof title !== 'string' || title.length > COMMUNITY_TEXT_LIMIT)) return undefined;
-  return { state: 'current', board: { id: selectedBoardId, title }, action: action as CommunityEntryAction };
+    return;
+  return { state: 'current', board: { id: selectedBoardId, title: board.title }, action };
 }
 
 function communityReactionCounts(value: unknown): CommunityReactionCounts | null {

@@ -5,9 +5,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KernelClient } from '@rezics/client';
 import { loadMyRealms } from '../src/community/space';
+import memberships from '../src/kernel/recorded/my-realms.json';
 import { ExistingReviewNotice, SignInPrompt } from '../src/threads/write-prompts';
-import { loadRealmReviewBoards } from '../src/threads/review-board-choices';
-import { canSubmitThread, reviewThreadHref, selectedReviewSubject } from '../src/threads/review-policy';
+import { subjectPublicationHref } from '../src/features/pages/subject-community-navigation';
+import { canSubmitThread, selectedReviewSubject } from '../src/threads/review-policy';
 import { loadCurrentReviewVote, selectedVoteCitation, STANDARD_QUESTION_ID } from '../src/threads/review-vote';
 import { startThreadRequest } from '../src/threads/post-writes';
 import { ReplyIntent, type ReplyCommand } from '../src/threads/reply-context-intent';
@@ -27,7 +28,7 @@ function snapshot(text: string) {
   } as const;
 }
 
-test('review writes include one subject and an exact vote citation while discussions keep their old payload', async () => {
+test('ordinary reviews and discussions use their publication scope and preserve the exact vote citation', async () => {
   const sent: unknown[] = [];
   const fakeClient = {
     threads: Object.assign(() => ({}), {
@@ -41,7 +42,8 @@ test('review writes include one subject and an exact vote citation while discuss
   const body = snapshot('A careful review');
   const refusal = () => ({ ok: false as const, reason: 'unavailable' as const });
   const common = {
-    boardId: id(1),
+    placeId: id(1),
+    subjectId: id(3),
     title: 'Review title',
     body,
     idempotencyKey: id(2),
@@ -51,9 +53,8 @@ test('review writes include one subject and an exact vote citation while discuss
     {
       ...common,
       kind: 'review',
-      subjectId: id(3),
       voteCitation: { questionId: id(5), units: 14, revision: 8 },
-    } as never,
+    },
     request,
     {},
     fakeClient,
@@ -63,10 +64,14 @@ test('review writes include one subject and an exact vote citation while discuss
 
   expect(sent[0]).toMatchObject({
     kind: 'review',
-    subjectIds: [id(3)],
+    placeId: id(1),
+    subjectId: id(3),
     voteCitation: { questionId: id(5), units: 14, revision: 8 },
   });
-  expect(sent[1]).toMatchObject({ subjectIds: [], visibility: 'published' });
+  expect(sent[0]).not.toHaveProperty('boardId');
+  expect(sent[0]).not.toHaveProperty('subjectIds');
+  expect(sent[1]).toMatchObject({ placeId: id(1), subjectId: id(3), visibility: 'published' });
+  expect(sent[1]).not.toHaveProperty('boardId');
   expect(sent[1]).not.toHaveProperty('kind');
   expect(sent[1]).not.toHaveProperty('voteCitation');
 });
@@ -189,77 +194,18 @@ test('a review conflict uses the optional native id without reading the subject 
   expect(calls).toEqual(['POST /v1/threads', 'POST /v1/threads']);
 });
 
-test('members can choose a review board while visitors get a return-to sign-in link', async () => {
+test('the scoped review composer has a return-to sign-in address', () => {
   const realmId = id(6);
-  const pageCursor = 'next review boards';
-  const requests: { realmId: string; query?: Record<string, string | number>; authorization?: string }[] = [];
-  const pages = [
-    {
-      items: [
-        {
-          id: id(7),
-          realmId,
-          title: 'Member reviews',
-          purpose: 'reviews',
-          availability: 'available',
-          visibility: 'protected',
-        },
-        {
-          id: id(8),
-          realmId,
-          title: 'Discussion room',
-          purpose: 'discussion',
-          availability: 'available',
-          visibility: 'published',
-        },
-      ],
-      next: pageCursor,
-    },
-    {
-      items: [
-        {
-          id: id(9),
-          realmId,
-          title: 'Unavailable reviews',
-          purpose: 'reviews',
-          availability: 'unavailable',
-          visibility: 'published',
-        },
-      ],
-      next: null,
-    },
-  ];
-  let page = 0;
-  const client = {
-    realms: ({ realmId: requestedRealm }: { realmId: string }) => ({
-      boards: {
-        get: async (options?: { query?: Record<string, string | number>; headers?: { authorization?: string } }) => {
-          requests.push({
-            realmId: requestedRealm,
-            ...(options?.query ? { query: options.query } : {}),
-            ...(options?.headers?.authorization ? { authorization: options.headers.authorization } : {}),
-          });
-          return { data: pages[page++] };
-        },
-      },
-    }),
-  } as unknown as KernelClient;
-  const choices = await loadRealmReviewBoards(client, [{ realmId, name: 'Reading realm' }], 'Bearer member');
-  const returnTo = `/en/subjects/${id(3)}/reviews?view=reviews`;
+  const subjectId = id(3);
+  const returnTo = `/en/subjects/${subjectId}/book/reviews#subject-community-reviews`;
+  const composer = subjectPublicationHref({ locale: 'en', placeId: realmId, subjectId, kind: 'review', returnTo });
+  const destination = new URL(composer, 'https://rezics.test');
+  expect(destination.pathname).toBe(`/en/subjects/${subjectId}/publish/${realmId}/review`);
+  expect(destination.searchParams.get('returnTo')).toBe(returnTo);
   const signIn = renderToStaticMarkup(
-    createElement(SignInPrompt, { returnTo, label: 'Sign in to write a review', compact: true }),
+    createElement(SignInPrompt, { returnTo: composer, label: 'Sign in to write a review', compact: true }),
   );
-
-  expect(choices).toEqual([{ id: id(7), title: 'Member reviews', realmId, realmName: 'Reading realm' }]);
-  expect(requests).toEqual([
-    { realmId, query: { limit: 100 }, authorization: 'Bearer member' },
-    { realmId, query: { limit: 100, cursor: pageCursor }, authorization: 'Bearer member' },
-  ]);
-  expect(reviewThreadHref('en', id(7), id(3), 'A & B')).toBe(
-    `/en/boards/${id(7)}/new?subject=${id(3)}&subjectTitle=A%20%26%20B`,
-  );
-  expect(signIn).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(returnTo)}"`);
-  expect(signIn).toContain('Sign in to write a review');
+  expect(signIn).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(composer)}"`);
 });
 
 test('the subject Reviews view renders its write action beside the view heading', () => {
@@ -295,7 +241,7 @@ test('review writing adds one current vote read and one paged My Realms read', a
       realms: {
         get: async (options?: { query?: { cursor?: string } }) => {
           calls.push(`GET /v1/me/realms${options?.query?.cursor ? `?cursor=${options.query.cursor}` : ''}`);
-          return { status: 200, data: { items: [{ realmId: id(6), name: 'Reading realm' }], next: null } };
+          return { status: 200, data: memberships };
         },
       },
     },
@@ -309,7 +255,7 @@ test('review writing adds one current vote read and one paged My Realms read', a
   expect(vote).toEqual({ questionId: STANDARD_QUESTION_ID, units: 14, revision: 8 });
   expect(realms).toEqual({
     signedIn: true,
-    realms: [{ realmId: id(6), name: 'Reading realm', description: null }],
+    realms: memberships.items.map(({ realmId, name, current }) => ({ realmId, name, current })),
     next: null,
     readerOrigin: { kind: 'unavailable' },
   });

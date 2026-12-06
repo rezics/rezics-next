@@ -6,9 +6,14 @@ import { contentRealmApplication } from './adapters/realm-binding.ts';
 import type { BoardRecord, ReadContext } from './model.ts';
 import { BoardOpeningCardSchema } from './schemas.ts';
 
-export type RealmCommunityThread = Pick<BoardOpeningCard, 'thread' | 'target' | 'comments' | 'interaction' | 'actions'>;
+export type RealmCommunityThread = Pick<
+  BoardOpeningCard,
+  'thread' | 'target' | 'comments' | 'interaction' | 'actions'
+> &
+  Readonly<{ pinned: boolean }>;
 export type RealmCommunityRecent = Readonly<{
   state: 'current';
+  pinRevision: string;
   threads: readonly RealmCommunityThread[];
   complete: boolean;
 }>;
@@ -18,8 +23,16 @@ export function RealmCommunityRecentSchema() {
     t.Object(
       {
         state: t.Literal('current'),
+        pinRevision: t.String({ pattern: '^(0|[1-9][0-9]{0,18})$' }),
         threads: t.Array(
-          t.Pick(BoardOpeningCardSchema(), ['thread', 'target', 'comments', 'interaction', 'actions'], closed),
+          t.Object(
+            {
+              ...t.Pick(BoardOpeningCardSchema(), ['thread', 'target', 'comments', 'interaction', 'actions'])
+                .properties,
+              pinned: t.Boolean(),
+            },
+            closed,
+          ),
           {
             maxItems: BOARD_RECENT_THREAD_LIMIT,
           },

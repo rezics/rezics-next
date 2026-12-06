@@ -400,8 +400,9 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
         try {
           await client.query('BEGIN');
           await client.query(
-            `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id)
-             SELECT $1,thread_id,$2,$3,'Neighbour','published',1,$4 FROM unnest($5::uuid[]) AS thread_id`,
+            `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+             SELECT $1,thread_id,$2,$3,'Neighbour','published',1,$4,
+               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3 FROM unnest($5::uuid[]) AS thread_id`,
             [route, owner.accountId, board.id, transaction, resources],
           );
           await client.query(
@@ -434,8 +435,9 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
     for (let i = previous; i < scale; i++) {
       for (const route of [seedRoute, 0x5678]) {
         await database.admin.query(
-          `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id)
-           VALUES ($1,$2,$3,$4,'Distractor','published',1,$5)`,
+          `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+           VALUES ($1,$2,$3,$4,'Distractor','published',1,$5,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
           [route, newId(route), owner.accountId, board.id, Bun.randomUUIDv7()],
         );
       }

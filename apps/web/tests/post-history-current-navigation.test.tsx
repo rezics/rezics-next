@@ -8,11 +8,10 @@ test('exact and admitted comparison destinations retain immutable selection and 
     await view.open();
     const context = view.host.querySelector(`aside[aria-label="${m.post_history_current_context()}"]`)!;
     const crumbs = [...context.querySelectorAll('ol [data-slot="breadcrumb-item"]')];
-    const { board, conversation } = runtime.envelope.page;
-    expect(crumbs.map((item) => item.textContent)).toEqual([m.prq_global(), board.title, conversation.title]);
+    const { conversation } = runtime.envelope.page;
+    expect(crumbs.map((item) => item.textContent)).toEqual([m.prq_global(), conversation.title]);
     expect(crumbs[0]?.querySelector('a')).toBeNull();
-    expect(crumbs[1]?.querySelector('a')?.getAttribute('href')).toBe(`/en/boards/${encodeURIComponent(board.id)}`);
-    expect(crumbs[2]?.querySelector('a')?.getAttribute('href')).toBe(threadLocation('en', conversation));
+    expect(crumbs[1]?.querySelector('a')?.getAttribute('href')).toBe(threadLocation('en', conversation));
     await view.inspect();
     expect(context.querySelector('[aria-current], [data-history-inspector]')).toBeNull();
     const exact = view.host.querySelector<HTMLAnchorElement>('[data-history-inspector] footer a')!;

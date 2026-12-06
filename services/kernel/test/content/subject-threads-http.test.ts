@@ -73,6 +73,7 @@ async function thread(
     kind?: 'discussion' | 'review';
     visibility?: string;
     openingVisibility?: string;
+    inheritedAudience?: boolean;
     placeId?: string;
     title?: string;
     document?: DocumentSnapshot;
@@ -89,8 +90,9 @@ async function thread(
   try {
     await db.admin.query(
       `INSERT INTO content.thread
-       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at,kind,review_subject_id)
-       VALUES ($1,$2,$3,$4,$10,$5,1,$2,$6,$7,$8,$9)`,
+       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at,kind,review_subject_id, publication_place_id, publication_audience_id)
+       VALUES ($1,$2,$3,$4,$10,$5,1,$2,$6,$7,$8,$9,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $11)`,
       [
         threadRoute,
         id,
@@ -102,6 +104,7 @@ async function thread(
         options.kind ?? 'discussion',
         options.kind === 'review' ? subjectId : null,
         options.title ?? 'Thread title',
+        options.inheritedAudience === false ? null : boardId,
       ],
     );
     await db.admin.query(
@@ -349,6 +352,56 @@ test('thread disclosure changes take effect before the next page is returned', a
   expect(next.body.threads).toEqual([]);
   expect(next.body.next).toBeNull();
   expect(next.body.threads.map((value: { id: string }) => value.id)).not.toContain(secondId);
+});
+
+test('publication place reads remain independent of a retained audience on the same policy', async () => {
+  const subjectId = await subject();
+  const policyId = await board(subjectId);
+  const direct = await thread(subjectId, policyId, {
+    activityAt: '2026-10-27T01:00:00.000Z',
+    inheritedAudience: false,
+  });
+  const inherited = await thread(subjectId, policyId, { activityAt: '2026-10-27T00:59:00.000Z' });
+  const list = path(subjectId, { place: GLOBAL_CONTEXT, kind: 'discussion' });
+  const revisionUrl = async (threadId: string) => {
+    const result = await db.admin.query<{ post_id: string; revision_id: string }>(
+      'SELECT post_id, revision_id FROM content.revision WHERE route=$1 AND thread_id=$2',
+      [threadRoute, threadId],
+    );
+    const revision = result.rows[0]!;
+    return `/v1/posts/${revision.post_id}/revisions/${revision.revision_id}`;
+  };
+  const directRevision = await revisionUrl(direct);
+  const inheritedRevision = await revisionUrl(inherited);
+  const initial = await get(list);
+  expect(initial.response.status, JSON.stringify(initial.body)).toBe(200);
+  expect(initial.body.threads).toMatchObject([
+    { id: direct, placeId: GLOBAL_CONTEXT, audienceId: null },
+    { id: inherited, placeId: GLOBAL_CONTEXT, audienceId: policyId },
+  ]);
+  expect((await get(inheritedRevision)).response.status).toBe(200);
+
+  await db.admin.query(
+    "UPDATE content.board SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
+    [routeOf(policyId), policyId],
+  );
+
+  const current = await get(list);
+  expect(current.response.status).toBe(200);
+  expect(current.body.threads).toMatchObject([{ id: direct, placeId: GLOBAL_CONTEXT }]);
+  const point = await get(`/v1/threads/${direct}`);
+  expect(point.response.status).toBe(200);
+  expect(point.body.thread).toMatchObject({ id: direct, placeId: GLOBAL_CONTEXT, audienceId: null });
+  expect((await get(directRevision)).response.status).toBe(200);
+  const history = await get(directRevision.slice(0, directRevision.lastIndexOf('/')));
+  expect(history.response.status, JSON.stringify(history.body)).toBe(200);
+  expect(history.body.page).toMatchObject({
+    conversation: { id: direct, placeId: GLOBAL_CONTEXT, audienceId: null },
+    place: { kind: 'global', id: GLOBAL_CONTEXT },
+    board: null,
+  });
+  expect((await get(`/v1/threads/${inherited}`)).response.status).toBe(404);
+  expect((await get(inheritedRevision)).response.status).toBe(404);
 });
 
 test('anonymous six-review previews use the production deadline and retain their continuation', async () => {

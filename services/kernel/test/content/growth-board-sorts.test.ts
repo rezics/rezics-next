@@ -557,8 +557,9 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
     contentRoute.slice(0, 5),
   );
   await db.admin.query(
-    `INSERT INTO content.thread(route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, first_post_id, availability, created_at)
-       VALUES ($6, $7, $8, $2, 'Granted thread', 'published', 1, $5, $9, 'available', $10)`,
+    `INSERT INTO content.thread(route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, first_post_id, availability, created_at, publication_place_id, publication_audience_id)
+       VALUES ($6, $7, $8, $2, 'Granted thread', 'published', 1, $5, $9, 'available', $10,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $2), '00000000-0000-8000-8000-000000000000'::uuid), $2)`,
     contentRoute,
   );
   await db.admin.query(

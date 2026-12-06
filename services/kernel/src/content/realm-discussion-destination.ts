@@ -8,7 +8,6 @@ import {
 import { readPartition } from '../partition/partition.ts';
 import type { Resource } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { initializeResourceGrants } from './access-port.ts';
 import insertDestination from './board-create.sql';
 import readDestination from './read-realm-discussion-destination.sql';
 import { withSubjectDiscussionReadSnapshot } from './subject-discussion-read-connection.ts';
@@ -26,38 +25,20 @@ export async function readRealmDiscussionDestination(pool: Pool, realmId: string
   });
 }
 
-export function prepareRealmDiscussionDestination(realm: Resource, creator: string) {
-  const resource = { route: realm.route, id: newId(realm.route) };
-  const parameters = { route: realm.route, realm_id: realm.id };
-  const inserted = new WeakSet<CommandTransaction>();
-  const entry = {
-    resource,
-    type: 'content.board',
-    creator,
-    creation: {
-      async validate(tx: CommandTransaction, target: Readonly<Resource>) {
-        if (!inserted.has(tx)) return false;
-        const row = await readDestination.run(tx, parameters);
-        return row?.board_id === target.id && row.recorded_transaction_id === currentCommand(tx).transactionId;
-      },
-    },
-  };
-  return {
-    entry,
-    async create(tx: CommandTransaction, title: string) {
-      const command = currentCommand(tx);
-      await insertDestination.run(tx, {
-        ...parameters,
-        board_id: resource.id,
-        subject_id: null,
-        title,
-        visibility: 'published',
-        purpose: 'discussion',
-        transaction_id: command.transactionId,
-        at: authoritativeTimeValue(command.time),
-      });
-      inserted.add(tx);
-      await initializeResourceGrants(tx, { resource, type: entry.type, creator });
-    },
-  };
+/** Place policies carry curation and pacing state. The Realm itself grants ordinary publishing. */
+export async function createRealmPublicationPolicies(tx: CommandTransaction, realm: Resource, title: string) {
+  const command = currentCommand(tx);
+  for (const purpose of ['discussion', 'reviews'] as const) {
+    await insertDestination.run(tx, {
+      route: realm.route,
+      realm_id: realm.id,
+      board_id: newId(realm.route),
+      subject_id: null,
+      title,
+      visibility: 'published',
+      purpose,
+      transaction_id: command.transactionId,
+      at: authoritativeTimeValue(command.time),
+    });
+  }
 }

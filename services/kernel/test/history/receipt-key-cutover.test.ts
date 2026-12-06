@@ -654,8 +654,9 @@ test('content initiation, enqueue and committed page completion all consume orig
     await tx.query('BEGIN');
     try {
       await tx.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES($1,$2,$3,$4,'Receipt cutover','published',1,$2)`,
+        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+    VALUES($1,$2,$3,$4,'Receipt cutover','published',1,$2,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
         [route, threadId, actor.accountId, boardId],
       );
       await tx.query(

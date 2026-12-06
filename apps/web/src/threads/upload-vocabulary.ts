@@ -22,13 +22,12 @@ export type UploadStage = 'reservation' | 'transfer' | 'processing';
 export type UploadStageUpdate = (stage: UploadStage, mediaId?: string) => void;
 export type UploadResponseWait = (status: number, retryAfterHeader: string | undefined, responseTime: number) => void;
 
+export type FutureThreadMediaTarget =
+  | Readonly<{ placeId: string; subjectId: string; idempotencyKey: string }>
+  | Readonly<{ boardId: string; idempotencyKey: string }>;
+
 export type UploadReservationBody = Readonly<
-  (
-    | { containerId: string }
-    | { realmId: string }
-    | { zoneId: string }
-    | { newThread: Readonly<{ boardId: string; idempotencyKey: string }> }
-  ) & {
+  ({ containerId: string } | { realmId: string } | { zoneId: string } | { newThread: FutureThreadMediaTarget }) & {
     purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner' | ZoneImagePurpose;
     mediaType: string;
     byteCount: number;

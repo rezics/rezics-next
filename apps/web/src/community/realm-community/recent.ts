@@ -1,6 +1,7 @@
 import { documentExcerpt } from '../../features/pages/document-excerpt';
 import type { KernelClient } from '@rezics/client';
 import type { BoardOpeningCard } from '../../threads/board-opening';
+import { validBoardPinId, validBoardPinRevision } from '../../threads/board-pins/contract';
 
 type NativeBoardRecent = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['realms']>['home']['get']>>['data']
@@ -11,12 +12,14 @@ export type RealmBoardRecentThread = {
   title: string | null;
   createdAt?: string;
   preview?: string;
+  pinned?: true;
+  sourceRevisionId?: string;
   comments: { state: 'current'; kind: 'exact' | 'lower-bound'; value: number } | { state: 'unavailable' };
   engagement?: Pick<BoardOpeningCard, 'interaction' | 'actions'>;
 };
 
 export type RealmBoardRecent =
-  | { state: 'current'; threads: readonly RealmBoardRecentThread[]; complete: boolean }
+  | { state: 'current'; threads: readonly RealmBoardRecentThread[]; complete: boolean; pinRevision?: string }
   | { state: 'unavailable' };
 
 function publicComments(
@@ -49,9 +52,18 @@ export function presentRealmBoardRecent(
       title: item.thread.title,
       ...(createdAt ? { createdAt } : {}),
       ...(preview ? { preview } : {}),
+      ...('pinned' in item && item.pinned === true ? { pinned: true as const } : {}),
+      ...(firstPost?.availability === 'available' && 'revisionId' in firstPost && validBoardPinId(firstPost.revisionId)
+        ? { sourceRevisionId: firstPost.revisionId }
+        : {}),
       comments: publicComments(item.comments),
       ...(engagement ? { engagement } : {}),
     });
   }
-  return { state: 'current', threads, complete: value.complete };
+  return {
+    state: 'current',
+    threads,
+    complete: value.complete,
+    ...('pinRevision' in value && validBoardPinRevision(value.pinRevision) ? { pinRevision: value.pinRevision } : {}),
+  };
 }

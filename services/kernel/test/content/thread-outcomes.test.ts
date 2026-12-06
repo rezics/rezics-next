@@ -67,8 +67,9 @@ async function seedNeighbours(database: GrowthDatabase, count: number): Promise<
     try {
       await client.query('BEGIN');
       await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id)
-         SELECT $1,thread_id,$2,$3,'Neighbour','published',1,$4 FROM unnest($5::uuid[]) AS thread_id`,
+        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+         SELECT $1,thread_id,$2,$3,'Neighbour','published',1,$4,
+               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3 FROM unnest($5::uuid[]) AS thread_id`,
         [route, accountId, boardId, transaction, threads],
       );
       await client.query(

@@ -1,5 +1,6 @@
 import {
   definedViews,
+  PAGE_GLOBAL_CONTEXT,
   isView,
   planReads,
   platformRegistry,
@@ -416,6 +417,24 @@ async function selectRecording(
           ? localizeRecording(recording, languages, defaultFixtures as unknown as Fixtures)
           : recording;
       }
+    }
+  }
+  if (request.method === 'GET' && pathname === `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`) {
+    const query = new URL(request.url).searchParams;
+    const page = recordings['board-threads'];
+    if (page && query.get('kind') === 'discussion' && !query.has('audienceId')) {
+      const scope = (rows: unknown) =>
+        Array.isArray(rows)
+          ? rows
+              .filter((row) => isRecord(row) && row.kind === 'discussion')
+              .map((row) => ({ ...row, placeId: PAGE_GLOBAL_CONTEXT, audienceId: null }))
+          : [];
+      return {
+        ...page,
+        placeId: PAGE_GLOBAL_CONTEXT,
+        pinnedThreads: scope(page.pinnedThreads),
+        threads: scope(page.threads),
+      };
     }
   }
   const sitemap = sitemapRecording(request.method, pathname, recordings);

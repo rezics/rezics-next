@@ -215,34 +215,32 @@ nativeTest(
       });
       const publication = adopted.body.publication as { publicationId: string };
       evidence.publicationId = publication.publicationId;
-      const destination = `/v1/realms/${realm.realmId}/review-destinations?${new URLSearchParams({
-        subjectId: book.id,
-        boardId: realm.boardId,
+      const destination = `/v1/subjects/${book.id}/threads?${new URLSearchParams({
+        place: realm.realmId,
+        kind: 'review',
+        limit: '1',
       })}`;
-      evidence.stage = 'verify the exact review destination refuses an anonymous caller';
+      evidence.stage = 'verify the exact review scope offers sign-in to an anonymous reader';
       const anonymousDestination = await requestNativeCommunity(stack, 'anonymous', 'GET', destination);
       expect(anonymousDestination.status).toBe(200);
-      expect(anonymousDestination.data).toEqual({
-        state: 'denied',
-        viewer: { state: 'denied' },
-        context: null,
-        items: [],
-        next: null,
+      expect(anonymousDestination.data).toMatchObject({
+        entry: {
+          state: 'current',
+          request: { subjectId: book.id, placeId: realm.realmId, kind: 'review' },
+          actions: { createThread: 'sign-in' },
+        },
       });
 
-      evidence.stage = 'verify the public review Board admits the ordinary author before Join';
+      evidence.stage = 'verify the public review scope admits the ordinary author before Join';
       const authorDestination = await requestNativeCommunity(stack, 'alice', 'GET', destination);
       expect(authorDestination.status).toBe(200);
       expect(authorDestination.data).toMatchObject({
-        state: 'choices',
-        viewer: { state: 'current' },
-        context: { subject: { id: book.id }, realm: { id: realm.realmId } },
-      });
-      expect(authorDestination.data.items).toHaveLength(1);
-      expect(authorDestination.data.items[0]).toMatchObject({
-        id: realm.boardId,
-        actions: { createReview: 'allowed' },
-        native: { kind: 'review', boardId: realm.boardId, subjectIds: [book.id] },
+        context: { subject: { id: book.id }, place: { id: realm.realmId }, kind: 'review' },
+        entry: {
+          state: 'current',
+          request: { subjectId: book.id, placeId: realm.realmId, kind: 'review' },
+          actions: { createThread: 'allowed' },
+        },
       });
 
       evidence.stage = 'sign in the ordinary author and separate reader';
@@ -264,26 +262,19 @@ nativeTest(
         stage: (stage) => (evidence.stage = stage),
       });
 
-      evidence.stage = 'choose the exact Realm and review Board from Book Overview';
+      evidence.stage = 'choose the exact review Realm from Book Overview';
       const overview = new URL(subjectHref(book.id, book.label), stack.web);
       await openBook(writer, overview, book.label);
       await writer.getByRole('button', { name: 'Write a review', exact: true }).click();
       await writer.getByRole('button', { name: realm.realmTitle, exact: true }).click();
-      await writer
-        .getByRole('list', { name: 'Choose a review Board', exact: true })
-        .getByRole('listitem')
-        .filter({ hasText: realm.boardTitle })
-        .getByRole('button', { name: 'Select this Board', exact: true })
-        .click();
-
       evidence.stage = 'publish the mounted Book review composer';
       await writer.waitForURL(
-        (url) => url.origin === overview.origin && url.pathname === `/en/boards/${realm.boardId}/new`,
+        (url) =>
+          url.origin === overview.origin && url.pathname === `/en/subjects/${book.id}/publish/${realm.realmId}/review`,
       );
       await hydrated(writer);
       const composer = new URL(writer.url());
-      expect(composer.searchParams.get('subject')).toBe(book.id);
-      expect(composer.searchParams.get('subjectTitle')).toBe(book.label);
+      expect(composer.searchParams.has('board')).toBe(false);
       await browserExpect(writer.getByText(`Reviewing: ${book.label}`, { exact: true })).toBeVisible();
       const query = 'Lantern Index & marginal notes';
       const canonicalQuery = 'lantern index & marginal notes';
@@ -305,7 +296,6 @@ nativeTest(
       expect(opening).toMatchObject({
         id: threadId,
         authorId: author.accountId,
-        boardId: realm.boardId,
         title,
         location: `/v1/threads/${threadId}`,
       });
@@ -317,7 +307,7 @@ nativeTest(
         id: threadId,
         kind: 'review',
         visibility: 'published',
-        boardId: realm.boardId,
+        placeId: realm.realmId,
         subjectIds: [book.id],
         firstPost: {
           id: opening.postId,
@@ -350,7 +340,7 @@ nativeTest(
         expect(native.match).toMatchObject({
           id: threadId,
           title,
-          boardId: realm.boardId,
+          placeId: realm.realmId,
           firstPost: { id: opening.postId, revisionId: opening.revisionId },
         });
       }

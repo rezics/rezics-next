@@ -1,15 +1,21 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useId, useRef, type MouseEvent } from 'react';
+import { useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { FeedActionBar } from '../../features/feed/action-bar';
 import { FeedResults, type FeedItemPresentation } from '../../features/feed/feed-results';
-import { boardRequestHref } from '../../threads/board-navigation';
 import { boardOpeningReaction, type BoardOpeningReactionOrigin } from '../../threads/board-opening';
+import {
+  BoardPinBadge,
+  BoardPinThreadControls,
+  useBoardPinPage,
+  useBoardPinVisit,
+} from '../../threads/board-pins/controller';
 import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import type { RealmBoard, RealmHome } from '../space';
 import type { RealmBoardRecentThread } from './recent';
 import { realmViewHref } from './views';
+import { realmDiscussionPinProducer } from './publication-controls';
 
 export type RealmDiscussionOrigin = BoardOpeningReactionOrigin & { signedIn: boolean; publicRealm: boolean };
 
@@ -20,6 +26,7 @@ export function realmDiscussionRow({
   publicBoard,
   origin,
   context,
+  pinControl,
 }: {
   thread: RealmBoardRecentThread;
   locale: string;
@@ -27,6 +34,7 @@ export function realmDiscussionRow({
   publicBoard: boolean;
   origin: RealmDiscussionOrigin;
   context?: FeedItemPresentation['context'];
+  pinControl?: ReactNode;
 }) {
   const href = threadLocation(locale, thread, undefined, undefined, undefined, boardHref);
   const title = thread.title ?? m.threads_untitled();
@@ -50,19 +58,22 @@ export function realmDiscussionRow({
     preview:
       !compact && thread.preview ? <p className="line-clamp-3 text-muted-foreground">{thread.preview}</p> : undefined,
     actions: (
-      <FeedActionBar
-        locale={locale}
-        title={title}
-        href={href}
-        signedIn={origin.signedIn}
-        origin={origin}
-        layout="engagement"
-        reaction={thread.engagement ? boardOpeningReaction(thread.engagement, origin.signedIn, origin) : undefined}
-        reply={{ href: threadCommentsHref(href), public: true }}
-        replyCount={thread.comments.state === 'current' ? thread.comments : undefined}
-        shareUnavailable={!shareAllowed}
-        {...(canonicalHref ? { publicShareHref: canonicalHref } : {})}
-      />
+      <>
+        <FeedActionBar
+          locale={locale}
+          title={title}
+          href={href}
+          signedIn={origin.signedIn}
+          origin={origin}
+          layout="engagement"
+          reaction={thread.engagement ? boardOpeningReaction(thread.engagement, origin.signedIn, origin) : undefined}
+          reply={{ href: threadCommentsHref(href), public: true }}
+          replyCount={thread.comments.state === 'current' ? thread.comments : undefined}
+          shareUnavailable={!shareAllowed}
+          {...(canonicalHref ? { publicShareHref: canonicalHref } : {})}
+        />
+        {pinControl}
+      </>
     ),
   } satisfies FeedItemPresentation & { 'data-thread-id': string };
 }
@@ -72,11 +83,13 @@ export function RealmDiscussionFeed({
   locale,
   path,
   origin,
+  onPinsChanged,
 }: {
   realm: RealmHome;
   locale: string;
   path: string;
   origin: RealmDiscussionOrigin;
+  onPinsChanged?: () => void;
 }) {
   const instance = useId();
   const latest = useRef({ realm, generation: 0 });
@@ -87,11 +100,39 @@ export function RealmDiscussionFeed({
     key: JSON.stringify([origin.key, instance, source.generation]),
     isCurrent: () => latest.current === source && origin.isCurrent(),
   };
+  const discussion = realm.boards.find((board) => board.defaultDiscussion)?.recent;
+  const preview = discussion?.state === 'current' ? discussion : null;
+  const selected =
+    preview?.threads.flatMap((thread) =>
+      thread.sourceRevisionId
+        ? [{ threadId: thread.id, placeId: realm.id, sourceRevisionId: thread.sourceRevisionId }]
+        : [],
+    ) ?? [];
+  const pinVisit = useBoardPinVisit();
+  const pins = useBoardPinPage({
+    boardId: realm.id,
+    threadIds: selected.map(({ threadId }) => threadId),
+    ...(onPinsChanged && preview?.pinRevision && selected.length === preview.threads.length
+      ? { adviceSelection: { selected, pinRevision: preview.pinRevision } }
+      : {}),
+    producer: realmDiscussionPinProducer,
+    visit: pinVisit,
+    sourceCurrent: sourceOrigin.isCurrent,
+    ...(onPinsChanged ? { onApplied: onPinsChanged } : {}),
+  });
+  const pinOrder = new Map(
+    preview?.threads.flatMap((thread, index) => (thread.pinned ? [[thread.id, index] as const] : [])),
+  );
   const rows = realm.boards
     .flatMap((board) =>
       board.recent?.state === 'current' ? board.recent.threads.map((thread) => ({ board, thread })) : [],
     )
-    .sort((a, b) => (b.thread.createdAt ?? '').localeCompare(a.thread.createdAt ?? ''));
+    .sort(
+      (a, b) =>
+        (pinOrder.get(a.thread.id) ?? Number.MAX_SAFE_INTEGER) -
+          (pinOrder.get(b.thread.id) ?? Number.MAX_SAFE_INTEGER) ||
+        (b.thread.createdAt ?? '').localeCompare(a.thread.createdAt ?? ''),
+    );
   const unavailable =
     Boolean(realm.unavailableBoards) || realm.boards.some((board) => board.recent?.state !== 'current');
   const partial =
@@ -109,21 +150,33 @@ export function RealmDiscussionFeed({
   const unavailableMessage = m.realm_board_recent_unavailable();
 
   function itemPresentation({ board, thread }: { board: RealmBoard; thread: RealmBoardRecentThread }) {
-    const boardHref = board.defaultDiscussion ? home : boardRequestHref(locale, board.id, { returnTo: home });
+    const boardHref = home;
     const date = thread.createdAt && Date.parse(thread.createdAt);
+    const pinRow =
+      board.defaultDiscussion && pins.state.state === 'ready' ? pins.state.byThreadId.get(thread.id) : undefined;
+    const pinStatus = pins.rowStatuses[thread.id];
     return realmDiscussionRow({
       thread,
       locale,
       boardHref,
       publicBoard: board.visibility === 'published',
       origin: sourceOrigin,
+      pinControl:
+        pinStatus || (pinRow && pins.state.state === 'ready' && pins.state.management === 'allowed') ? (
+          <BoardPinThreadControls
+            discussionTitle={thread.title ?? m.threads_untitled()}
+            {...(pinRow ? { row: pinRow } : {})}
+            {...(pinStatus ? { status: pinStatus } : {})}
+            management={pins.state.state === 'ready' ? pins.state.management : null}
+            sender={pins.sender}
+            onChange={(action) => pins.start(thread.id, action)}
+            onRetry={() => pins.retry(thread.id)}
+            onRefresh={() => onPinsChanged?.()}
+          />
+        ) : null,
       context: (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          {!board.defaultDiscussion ? (
-            <a href={boardHref} className="font-semibold text-foreground underline-offset-4 hover:underline">
-              {board.title ?? m.threads_untitled()}
-            </a>
-          ) : null}
+          {board.defaultDiscussion && <BoardPinBadge pinned={thread.pinned === true} />}
           {typeof date === 'number' && Number.isFinite(date) ? (
             <time dateTime={thread.createdAt}>{dates.format(date)}</time>
           ) : null}

@@ -1,6 +1,6 @@
 {
   "roles": {
-    "community.realm.standing": ["realm:participate", "realm:join", "report:create"],
+    "community.realm.standing": ["realm:participate", "realm:join", "report:create", "thread:create"],
     "community.realm.owner": [
       "realm:read",
       "realm:manage",

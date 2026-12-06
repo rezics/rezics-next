@@ -22,6 +22,8 @@ import { BoardOpeningChangedError, createBoardPageReader, type BoardOpeningPage 
 import { BoardPinLimitError, setBoardThreadPin } from './board-pin.ts';
 import { readSelectedBoardPinAdvice } from './board-pin-advice.ts';
 import { InvalidGlobalBoardDirectoryCursorError, listGlobalBoards } from './global-board-directory.ts';
+import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
+import { readPublicationPolicy } from './publication-policy.ts';
 import { readRealmThreadTags } from './realm-thread-tags.ts';
 import { RealmThreadTagsQuerySchema, RealmThreadTagsResponseSchema } from './realm-thread-tag-schemas.ts';
 import { listSubjectThreads } from './subject-threads.ts';
@@ -590,6 +592,7 @@ function sessionComponent(anchor: AnchoredPosition) {
 }
 
 export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
+  const placeControls = publicationPlaceControlRoutes(app, dependencies);
   const readBoardPage = createBoardPageReader(dependencies);
   const oversized = new WeakSet<Request>();
   const parseBody = (context: { request: Request; contentType: string }) => parseContentBody(context, oversized);
@@ -1037,10 +1040,10 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         detail: {
           operationId: 'thread.create',
           description: 'Create a published, draft, or protected thread and opening post.',
-          'x-authority-resource-types': ['content.board'],
+          'x-authority-resource-types': ['community.realm', 'semantic.context', 'content.board'],
           'x-exposure': 'public',
           'x-action': 'thread:create',
-          'x-resource-types': ['content.thread', 'content.post'],
+          'x-resource-types': ['content.thread', 'content.post', 'community.realm', 'semantic.context'],
           'x-rate-limit': writeRate(),
           security: writeSecurity,
         },
@@ -1054,13 +1057,14 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             try {
               result = await createThread(dependencies, actor, body, context);
             } catch (error) {
-              if (!(error instanceof ReviewConflictError) || !('boardId' in body)) throw error;
+              if (!(error instanceof ReviewConflictError) || !error.policyId || !error.subjectId) throw error;
+              const { policyId, subjectId } = error;
               const row = await withConnection(dependencies.pool, (client) =>
                 readLiveReview.run(client, {
                   route: routeOf(actor.accountId)!,
-                  board_id: body.boardId,
+                  board_id: policyId,
                   author_id: actor.accountId,
-                  subject_id: body.subjectIds[0]!,
+                  subject_id: subjectId,
                 }),
               );
               throw new ProblemError('conflict', {
@@ -1677,6 +1681,50 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         ),
     )
     .get(
+      '/v1/publication-places/:placeId/threads',
+      {
+        params: t.Object({ placeId: t.String({ format: 'uuid' }) }, { additionalProperties: false }),
+        query: t.Object({
+          ...BoardThreadsQuerySchema.properties,
+          kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+          audienceId: t.Optional(t.String({ format: 'uuid' })),
+        }, { additionalProperties: false }),
+        response: {
+          200: withHeaders(t.Object({
+            ...BoardThreadsResponseSchema().properties,
+            placeId: t.String({ format: 'uuid' }),
+          }, { additionalProperties: false }), sessionHeader()),
+          ...readFailures(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+        },
+        detail: {
+          operationId: 'publication_place.threads',
+          'x-resource-types': ['content.thread'],
+          'x-exposure': 'public',
+          'x-action': 'thread:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { placeId }, query: { kind, audienceId, ...query }, actor, admission, job, session, set }) =>
+        contentOperation(() =>
+          admission.run('normal', job, async () => {
+            set.headers['cache-control'] = 'private, no-store';
+            const policy = await readPublicationPolicy(dependencies.pool, { placeId, kind, ...(audienceId ? { audienceId } : {}) }, job.deadline);
+            if (!policy) throw new ProblemError('not_found');
+            const page = await listBoardThreads(dependencies, policy, { actor, deadline: job.deadline }, query);
+            for (const anchor of page.anchors) session.record(sessionComponent(anchor));
+            return {
+              placeId,
+              pinnedThreads: [...page.pinnedThreads] as ThreadView[],
+              threads: [...page.entries] as ThreadView[],
+              ...(page.questions === undefined ? {} : { questions: [...page.questions] }),
+              next: page.nextCursor,
+              rankRefreshedAt: page.rankRefreshedAt,
+            };
+          }),
+        ),
+    )
+    .get(
       '/v1/boards/:id/threads',
       {
         params,
@@ -2235,7 +2283,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     );
 
-  return routes
+  const mounted = routes
     .get(
       '/v1/threads/:id/poll',
       {
@@ -2558,6 +2606,8 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         set.status = 204;
       },
     );
+  // Both route registrations extend the same mounted application instance.
+  return mounted as typeof mounted & typeof placeControls;
 }
 
 export function subjectReactionRoutes(routes: ReturnType<typeof createApp>, dependencies: Dependencies) {

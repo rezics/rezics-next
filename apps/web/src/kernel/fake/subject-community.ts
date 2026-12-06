@@ -241,11 +241,17 @@ const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
   if (cursor !== null && cursor !== 'community-next') return { status: 400 };
   const place = query.get('place') ?? GLOBAL;
   const selected = query.get('board');
+  const action = request.headers.has('authorization') ? 'allowed' : 'sign-in';
   const entry =
     selected === null
-      ? undefined
+      ? {
+          state: 'current' as const,
+          request: { subjectId: subject.id, placeId: place, kind },
+          policy: { title: communityBoard(kind).title, community: null, revision: '1' },
+          actions: { createThread: action },
+        }
       : selected === communityCurrentEntry(kind, subject, place).board.id
-        ? communityCurrentEntry(kind, subject, place, request.headers.has('authorization') ? 'allowed' : 'sign-in')
+        ? communityCurrentEntry(kind, subject, place, action)
         : {
             state: 'concealed' as const,
             request: { subjectId: subject.id, placeId: place, kind, selectedBoardId: selected },

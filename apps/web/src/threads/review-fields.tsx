@@ -38,6 +38,7 @@ export function ReviewFields({
   initialSubjectId?: string;
   initialSubjectTitle?: string;
   disabled?: boolean;
+  fixedSubject?: boolean;
   searchScope?: string;
   realmId?: string;
   onVoteCitationsChange?: (citations: CurrentReviewVote[]) => void;
@@ -51,6 +52,7 @@ function ReviewFieldsVisit({
   initialSubjectId,
   initialSubjectTitle,
   disabled = false,
+  fixedSubject = false,
   searchScope,
   onSubjectChange,
   onVoteCitationChange,
@@ -60,6 +62,7 @@ function ReviewFieldsVisit({
   initialSubjectId?: string;
   initialSubjectTitle?: string;
   disabled?: boolean;
+  fixedSubject?: boolean;
   searchScope?: string;
   realmId?: string;
   onVoteCitationsChange?: (citations: CurrentReviewVote[]) => void;
@@ -196,14 +199,16 @@ function ReviewFieldsVisit({
       <h2 id={`${detailsId}-heading`} className="text-base font-medium [overflow-wrap:anywhere]">
         {m.thread_review_details_heading()}
       </h2>
-      <EntityPicker
-        label={m.thread_review_subject()}
-        search={searchContentSubjects}
-        src={coverSrc}
-        value={subject ? [subject] : []}
-        disabled={disabled}
-        onValueChange={chooseSubject}
-      />
+      {!fixedSubject && (
+        <EntityPicker
+          label={m.thread_review_subject()}
+          search={searchContentSubjects}
+          src={coverSrc}
+          value={subject ? [subject] : []}
+          disabled={disabled}
+          onValueChange={chooseSubject}
+        />
+      )}
       {subject ? (
         <p data-slot="review-selected-subject" className="min-w-0 text-sm [overflow-wrap:anywhere]">
           {m.thread_review_details_selected_subject({ title: subject.title })}

@@ -36,11 +36,6 @@ export function HistoryCurrentContext({
                 link: { href: `/${locale}/realms/${encodeURIComponent(context.place.id)}` },
               },
           {
-            key: 'board',
-            label: context.board.title ?? m.post_history_board(),
-            link: { href: `/${locale}/boards/${encodeURIComponent(context.board.id)}` },
-          },
-          {
             key: 'conversation',
             label: conversation.title ?? m.thread_history_heading(),
             link: { href: threadLocation(locale, conversation) },

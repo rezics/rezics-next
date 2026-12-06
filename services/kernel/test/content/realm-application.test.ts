@@ -97,7 +97,13 @@ function fixture() {
     { state: 'unavailable' },
     Selection
   > = {
-    recent: async () => ({ threads: [thread], complete: true, current: async () => true }),
+    recent: async () => ({
+      threads: [thread],
+      complete: true,
+      pinRevision: '0',
+      pinned: new Set(),
+      current: async () => true,
+    }),
     activity: () => ({ select: async () => [], confirm: async () => confirmed }),
     comments: () => new Map([['thread', { state: 'unavailable' }]]),
     same: (before, after) => JSON.stringify([...before]) === JSON.stringify([...after]),
@@ -198,11 +204,13 @@ test('Realm recent cards keep unavailable activity and reject stale final disclo
   expect(observation.recent.get('board')).toEqual({
     state: 'current',
     complete: true,
+    pinRevision: '0',
     threads: [
       {
         thread: { id: 'thread', boardId: 'board', securityRevision: 'thread-revision' },
         target: { kind: 'thread', id: 'thread', boardId: 'board' },
         comments: { state: 'unavailable' },
+        pinned: false,
       },
     ],
   });

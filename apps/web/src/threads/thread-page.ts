@@ -1,6 +1,7 @@
 import { ThreadPageCursorError } from './thread-page-errors';
 export { isThreadPageCursorError } from './thread-page-errors';
 import type { KernelClient, ReadingPageResponse } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { DocumentMentions } from '@rezics/editor/reader';
 import { boardProblemCode } from './board-reading';
 import { notFound } from '@tanstack/react-router';
@@ -45,10 +46,13 @@ export type AcceptedAnswerSelection = Readonly<{
   canClear?: true;
 }>;
 
+export type ThreadPublicationPlace = { id: string; kind: 'global' | 'realm'; audienceId: string | null };
+
 export type LoadedThreadPage = {
   thread: Thread['thread'];
   board?: Board;
   realm?: BoardRealm;
+  publicationPlace?: ThreadPublicationPlace;
   posts: Omit<PostPage, 'posts'> & { posts: ThreadPost[] };
   /** Present only on the installed composed current-page read. */
   composed?: ThreadPageObservation;
@@ -70,6 +74,51 @@ export type LoadedThreadPage = {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const answerAdviceTimeout = 10_000;
+
+function threadPublicationPlace(thread: object): ThreadPublicationPlace | undefined {
+  if (!('placeId' in thread) || typeof thread.placeId !== 'string' || !uuid.test(thread.placeId)) return;
+  const audienceId = 'audienceId' in thread ? thread.audienceId : null;
+  if (audienceId !== null && (typeof audienceId !== 'string' || !uuid.test(audienceId))) return;
+  return { id: thread.placeId, kind: thread.placeId === PAGE_GLOBAL_CONTEXT ? 'global' : 'realm', audienceId };
+}
+
+/** Named place context uses the admitted thread's native placement. */
+export async function readThreadPublicationContext(
+  client: KernelClient,
+  thread: { boardId?: string | null },
+  authorization: string | null,
+  signal: AbortSignal,
+): Promise<Pick<LoadedThreadPage, 'board' | 'realm' | 'publicationPlace'>> {
+  const publicationPlace = threadPublicationPlace(thread);
+  if ('placeId' in thread && !publicationPlace) return {};
+  const audienceId = publicationPlace ? publicationPlace.audienceId : thread.boardId;
+  const boardRead = audienceId
+    ? client
+        .boards({ id: audienceId })
+        .get({
+          ...(authorization ? { headers: { authorization } } : {}),
+          fetch: { cache: 'no-store', signal },
+        })
+        .catch(() => null)
+    : null;
+  if (!publicationPlace) {
+    const result = await boardRead;
+    signal.throwIfAborted();
+    const board = result?.data?.board;
+    if (!board || board.id !== audienceId) return {};
+    const realm = await readBoardRealm(client, boardRealmId(board), authorization);
+    return { board, ...(realm ? { realm } : {}) };
+  }
+  const realmId = publicationPlace.kind === 'realm' ? publicationPlace.id : null;
+  const [result, realm] = await Promise.all([boardRead, readBoardRealm(client, realmId, authorization)]);
+  signal.throwIfAborted();
+  const board = result?.data?.board;
+  return {
+    publicationPlace,
+    ...(board && board.id === audienceId && boardRealmId(board) === realmId ? { board } : {}),
+    ...(realm ? { realm } : {}),
+  };
+}
 
 /** Admit only the exact answer projection supplied by the native reading page. */
 function receiveAcceptedAnswer(page: ReadingPage): AcceptedAnswerPreview | null {
@@ -102,6 +151,7 @@ async function readAcceptedAnswerSelection(
   client: KernelClient,
   page: ReadingPage,
   board: Board | undefined,
+  realm: BoardRealm | undefined,
   preview: AcceptedAnswerPreview | null,
   session: { authorization: string | null; viewerId: string | undefined; signal: AbortSignal },
 ): Promise<AcceptedAnswerSelection | undefined> {
@@ -122,7 +172,7 @@ async function readAcceptedAnswerSelection(
     thread.authorId === viewerId &&
     opening.authorId === viewerId &&
     threadPageOperation(page, { kind: 'post', id: opening.id }, 'post.revise', opening) === 'available';
-  const realmId = board?.realmId;
+  const realmId = realm?.id ?? board?.realmId;
   const moderationTarget =
     board && realmId === null
       ? { type: 'content.board', id: board.id }
@@ -301,24 +351,7 @@ export async function loadThreadPage(
     posts: [thread.firstPost, ...readingPage.replies.items],
     next: readingPage.replies.next,
   };
-  const readContext = (): Promise<Pick<LoadedThreadPage, 'board' | 'realm'>> =>
-    thread.boardId
-      ? client
-          .boards({ id: thread.boardId })
-          .get({
-            ...(authorization ? { headers: { authorization } } : {}),
-            fetch: { cache: 'no-store', signal },
-          })
-          .catch(() => null)
-          .then(async (result) => {
-            signal.throwIfAborted();
-            const board = result?.data?.board;
-            if (!board || board.id !== thread.boardId) return {};
-            const realm = await readBoardRealm(client, boardRealmId(board), authorization);
-            return { board, ...(realm ? { realm } : {}) };
-          })
-      : Promise.resolve({});
-  const context = await readContext();
+  const context = await readThreadPublicationContext(client, thread, authorization, signal);
   signal.throwIfAborted();
   if (
     data.post !== undefined &&
@@ -345,6 +378,7 @@ export async function loadThreadPage(
     client,
     readingPage,
     context.board,
+    context.realm,
     acceptedAnswer,
     {
       authorization,

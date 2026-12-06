@@ -83,7 +83,8 @@ const kernel = createKernelClient('https://kernel.test', {
     throw new Error(`Unexpected history read: ${path}`);
   },
 });
-mock.module('../../src/kernel/client', () => ({ kernelClient: () => kernel }));
+const kernelExports = await import('../../src/kernel/client');
+mock.module('../../src/kernel/client', () => ({ ...kernelExports, kernelClient: () => kernel }));
 const { createRoot } = await import('react-dom/client');
 export const { PostHistory } = await import('../../src/threads/post-history');
 export const { m } = await import('../../src/paraglide/messages.js');

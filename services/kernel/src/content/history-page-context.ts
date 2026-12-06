@@ -10,7 +10,7 @@ import { readVisibleRatingQuestion, ratingQuestionView } from '../rating/questio
 import type { RatingQuestionView } from '../rating/question-directory.ts';
 import type { ContentCommandDependencies } from './commands.ts';
 import { readDocumentMediaPresentations, type DocumentImagePresentation } from './media-presentation.ts';
-import type { Anchored, AnchoredPosition, BoardView, ReadContext } from './model.ts';
+import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
   listPostRevisions,
@@ -86,6 +86,8 @@ function threadWitness(thread: ThreadView): string {
     licence: thread.licence,
     subjectIds: thread.subjectIds,
     boardId: thread.boardId,
+    placeId: thread.placeId,
+    audienceId: thread.audienceId,
     visibility: thread.visibility,
     securityRevision: thread.securityRevision,
     availability: thread.availability,
@@ -98,10 +100,6 @@ function threadWitness(thread: ThreadView): string {
       sha256: 'sha256' in opening ? opening.sha256 : null,
     },
   });
-}
-
-function boardWitness(board: BoardView): string {
-  return JSON.stringify(board);
 }
 
 function identityIds(posts: readonly ItemView[], currentHead: PostEntry, conversationAuthorId: string): string[] {
@@ -407,8 +405,10 @@ export async function readContentHistoryPage(
   );
   const initialThread = firstThread.value;
   if (!initialThread) throw new ContentNotFoundError();
-  const firstBoard = await measureHistory('board', () => readBoard(dependencies, initialThread.boardId, readContext));
-  if (!firstBoard.value) throw new ContentNotFoundError();
+  const firstAudience = initialThread.audienceId
+    ? await measureHistory('board', () => readBoard(dependencies, initialThread.audienceId!, readContext))
+    : null;
+  if (firstAudience && !firstAudience.value) throw new ContentNotFoundError();
 
   const authors = identityIds(selected.posts, selected.currentHead, initialThread.authorId);
   const mentions = documentMentionIds(selected.posts);
@@ -551,14 +551,16 @@ export async function readContentHistoryPage(
 
   const finalThread = await measureHistory('thread_currentness', () => readThread(dependencies, threadId, readContext));
   const finalConversation = finalThread.value;
-  const finalBoard = finalConversation
-    ? await measureHistory('board_currentness', () => readBoard(dependencies, finalConversation.boardId, readContext))
+  const finalAudience = finalConversation?.audienceId
+    ? await measureHistory('board_currentness', () =>
+        readBoard(dependencies, finalConversation.audienceId!, readContext),
+      )
     : null;
   if (
     !finalConversation ||
-    !finalBoard?.value ||
+    (finalAudience && !finalAudience.value) ||
     threadWitness(initialThread) !== threadWitness(finalConversation) ||
-    boardWitness(firstBoard.value) !== boardWitness(finalBoard.value) ||
+    JSON.stringify(firstAudience?.value ?? null) !== JSON.stringify(finalAudience?.value ?? null) ||
     !(await measureHistory('revision_currentness', () => selected.revalidate()))
   )
     throw new ContentNotFoundError();
@@ -630,14 +632,16 @@ export async function readContentHistoryPage(
       title: initialThread.title,
       authorId: initialThread.authorId,
       boardId: initialThread.boardId,
+      placeId: initialThread.placeId,
+      audienceId: initialThread.audienceId,
       subjectIds: [...initialThread.subjectIds],
       createdAt: initialThread.createdAt,
     },
-    board: finalBoard.value,
+    board: finalAudience?.value ?? null,
     place:
-      finalBoard.value.realmId === null
+      initialThread.placeId === GLOBAL_CONTEXT
         ? { kind: 'global' as const, id: GLOBAL_CONTEXT }
-        : { kind: 'realm' as const, id: finalBoard.value.realmId },
+        : { kind: 'realm' as const, id: initialThread.placeId },
     head,
     authors: {
       state: identityState,
@@ -690,9 +694,9 @@ export async function readContentHistoryPage(
     anchors: uniqueAnchors([
       ...selected.anchors,
       firstThread.anchor,
-      firstBoard.anchor,
+      ...(firstAudience ? [firstAudience.anchor] : []),
       finalThread.anchor,
-      finalBoard.anchor,
+      ...(finalAudience ? [finalAudience.anchor] : []),
     ]),
   };
 }

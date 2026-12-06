@@ -48,19 +48,23 @@ function imageFields(fields: Record<string, unknown>) {
   return { ...shared, sha256: fields.sha256 as string };
 }
 
-function futureThread(value: unknown): { boardId: string; idempotencyKey: string } {
+function futureThread(value: unknown) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw invalidRequest();
   const thread = value as Record<string, unknown>;
+  const { idempotencyKey } = thread;
+  if (typeof idempotencyKey !== 'string' || !uuid.test(idempotencyKey)) throw invalidRequest();
   const keys = Object.keys(thread);
   if (
-    keys.length !== 2 ||
-    typeof thread.boardId !== 'string' ||
-    !contentId.test(thread.boardId) ||
-    typeof thread.idempotencyKey !== 'string' ||
-    !uuid.test(thread.idempotencyKey)
+    keys.length === 3 &&
+    typeof thread.placeId === 'string' &&
+    contentId.test(thread.placeId) &&
+    typeof thread.subjectId === 'string' &&
+    contentId.test(thread.subjectId)
   )
-    throw invalidRequest();
-  return { boardId: thread.boardId, idempotencyKey: thread.idempotencyKey };
+    return { placeId: thread.placeId, subjectId: thread.subjectId, idempotencyKey };
+  if (keys.length === 2 && typeof thread.boardId === 'string' && contentId.test(thread.boardId))
+    return { boardId: thread.boardId, idempotencyKey };
+  throw invalidRequest();
 }
 
 type SiteReservation =

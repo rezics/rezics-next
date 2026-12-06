@@ -841,11 +841,9 @@ test('Characters continue through a sparse category page and open Discussion wit
   await router.load();
   await paint(page, source, undefined, true);
   const category = host.querySelector('[data-slot="realm-community-characters"]')!;
-  const boards = host.querySelector('[data-slot="realm-community-boards"]')!;
-  expect(Array.from(category.parentElement!.children).indexOf(category)).toBeLessThan(
-    Array.from(category.parentElement!.children).indexOf(boards),
-  );
-  expect(boards.textContent).toContain('Existing Board');
+  expect(category).not.toBeNull();
+  expect(host.querySelector('[data-slot="realm-community-boards"]')).toBeNull();
+  expect(host.textContent).not.toContain('Existing Board');
   expect(category.textContent).toContain(m.character_person_page_empty());
   expect(followTargets).toContain(identity.id);
   expect(reads).toMatchObject([{ realmId: id(1), category: 'characters' }]);
@@ -1443,6 +1441,49 @@ test('installed Home and Board shelf mappings retain native recent and Board vis
     next: null,
     unavailable: 0,
   });
+});
+
+test('Realm Home receives the native pin generation and keeps older pins above newer discussions', async () => {
+  native = fixture(0, 'anonymous');
+  const placePolicyId = id(80);
+  const opening = (threadId: string, title: string, createdAt: string, pinned: boolean) => ({
+    thread: { id: threadId, title, createdAt },
+    target: { kind: 'thread' as const, id: threadId, boardId: placePolicyId },
+    comments: { state: 'unavailable' as const },
+    pinned,
+  });
+  native.boards.defaultDiscussion = {
+    id: placePolicyId,
+    realmId: id(1),
+    route: 1,
+    securityRevision: '1',
+    createdAt: '2026-10-01T00:00:00Z',
+    title: 'Native Realm',
+    purpose: 'discussion',
+    visibility: 'published',
+    availability: 'available',
+    recent: {
+      state: 'current',
+      complete: true,
+      pinRevision: '7',
+      threads: [
+        opening(id(81), 'Pinned older discussion', '2026-10-02T00:00:00Z', true),
+        opening(id(82), 'Newer discussion', '2026-10-03T00:00:00Z', false),
+      ],
+    },
+  } as NonNullable<typeof native.boards.defaultDiscussion>;
+  session = { state: 'signed-out', subject: '', csrfToken: '' };
+  router.history.push('/en/spaces/realm?view=home');
+  await router.load();
+  const page = await readNativeRealmHome(operations, input);
+  expect(page.realm?.boards.find((row) => row.defaultDiscussion)?.recent).toMatchObject({
+    pinRevision: '7',
+    threads: [{ id: id(81), pinned: true }, { id: id(82) }],
+  });
+  await paint(page, operations, undefined, true);
+  const links = [...host.querySelectorAll('[data-content-item-link="realm-discussion-link"]')];
+  expect(links.map((link) => link.textContent)).toEqual(['Pinned older discussion', 'Newer discussion']);
+  expect(host.querySelector('[data-slot="realm-discussion-feed"]')?.textContent).toContain(m.board_pin_badge());
 });
 
 test('the initial public native Board link is canonical and recent discussion retains the supplying shelf', async () => {

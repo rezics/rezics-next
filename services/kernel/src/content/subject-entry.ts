@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { deadlineClient, within } from './access-port.ts';
+import { accessCheck, deadlineClient, within } from './access-port.ts';
 import type { RealmParticipationReadDecision } from '../community/participation.ts';
 import { CommandUnavailableError } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -11,7 +11,7 @@ import type { ContentCommandDependencies } from './commands.ts';
 import { ContentNotFoundError, readBoard, readBoardPageActionEvidence, type ContentReadDependencies } from './reads.ts';
 import { withSubjectDiscussionReadSnapshot } from './subject-discussion-read-connection.ts';
 import type { SubjectThreadContext } from './subject-threads-context.ts';
-import { readRealmDiscussionDestination } from './realm-discussion-destination.ts';
+import { readPublicationPolicy } from './publication-policy.ts';
 import readSelectedBoard from './subject-entry-board.sql';
 
 export type BoardEntryAdvice = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
@@ -24,25 +24,30 @@ export type SubjectThreadEntryRequest =
   | (SubjectThreadEntryRequestBase & Readonly<{ selectedBoardId?: undefined }>)
   | (SubjectThreadEntryRequestBase & Readonly<{ selectedBoardId: string }>);
 type SelectedEntryRequest = SubjectThreadEntryRequestBase & Readonly<{ selectedBoardId: string }>;
+type CurrentSubjectThreadEntry = Readonly<{
+  state: 'current';
+  actions: Readonly<{ createThread: BoardEntryAdvice }>;
+  observations: Readonly<{
+    subject: SubjectThreadContext['subject']['source'];
+    place: SubjectThreadContext['place'];
+    board: Readonly<{ initial: SourcePosition; final: SourcePosition }>;
+    access: Readonly<{ initial: readonly SourcePosition[]; final: readonly SourcePosition[] }>;
+  }>;
+}> &
+  (
+    | Readonly<{ request: SelectedEntryRequest; board: BoardView }>
+    | Readonly<{
+        request: SubjectThreadEntryRequestBase & { selectedBoardId?: undefined };
+        policy: { title: string | null; community: BoardView['community']; revision: string };
+      }>
+  );
 export type SubjectThreadEntry =
   | Readonly<{
       state: 'not_selected';
       request: SubjectThreadEntryRequestBase & Readonly<{ selectedBoardId?: undefined }>;
     }>
-  | Readonly<{ state: 'concealed'; request: SelectedEntryRequest }>
-  | Readonly<{ state: 'unavailable'; request: SelectedEntryRequest }>
-  | Readonly<{
-      state: 'current';
-      request: SelectedEntryRequest;
-      board: BoardView;
-      actions: Readonly<{ createThread: BoardEntryAdvice }>;
-      observations: Readonly<{
-        subject: SubjectThreadContext['subject']['source'];
-        place: SubjectThreadContext['place'];
-        board: Readonly<{ initial: SourcePosition; final: SourcePosition }>;
-        access: Readonly<{ initial: readonly SourcePosition[]; final: readonly SourcePosition[] }>;
-      }>;
-    }>;
+  | Readonly<{ state: 'concealed' | 'unavailable'; request: SubjectThreadEntryRequest }>
+  | CurrentSubjectThreadEntry;
 export type SourcePosition = Readonly<{ partition: number; epoch: number; position: string }>;
 
 export type SubjectThreadEntryDependencies = ContentReadDependencies &
@@ -95,12 +100,12 @@ function exactSelection(
   source: SelectedBoardSource,
   context: SubjectThreadContext,
   selectedBoardId: string,
-  useRealmDefault: boolean,
+  usePlacePolicy: boolean,
 ): boolean {
   return (
     board.id === selectedBoardId &&
     source.boardId === selectedBoardId &&
-    source.subjectId === (useRealmDefault ? null : context.subject.id) &&
+    source.subjectId === (usePlacePolicy ? null : context.subject.id) &&
     source.realmId === (context.place.kind === 'realm' ? context.place.id : null) &&
     boardPlaceMatches(board, context.place) &&
     boardPurposeMatches(board, context.kind)
@@ -197,15 +202,15 @@ function request(context: SubjectThreadContext, selectedBoardId: string | undefi
   };
 }
 
-function unavailableEntry(state: 'concealed' | 'unavailable', request: SelectedEntryRequest): SubjectThreadEntry {
-  return state === 'concealed' ? { state: 'concealed', request } : { state: 'unavailable', request };
+function unavailableEntry(state: 'concealed' | 'unavailable', request: SubjectThreadEntryRequest): SubjectThreadEntry {
+  return { state, request };
 }
 
 async function observe(
   dependencies: SubjectThreadEntryDependencies,
   boardId: string,
   subjectContext: SubjectThreadContext,
-  useRealmDefault: boolean,
+  usePlacePolicy: boolean,
   context: ReadContext,
 ): Promise<
   Readonly<{
@@ -224,11 +229,13 @@ async function observe(
     anchors.push(source.anchor);
     if (
       !samePosition(selected.anchor, source.anchor) ||
-      !exactSelection(selected.value, source, subjectContext, boardId, useRealmDefault)
+      !exactSelection(selected.value, source, subjectContext, boardId, usePlacePolicy)
     )
       return { observation: null, state: 'concealed', anchors };
     const participation = await participationAdvice(dependencies, context.actor, selected.value, context.deadline);
-    const action = await readBoardPageActionEvidence(dependencies, boardId, selected.value, [], context);
+    const action = usePlacePolicy
+      ? await readPlaceCreationAdvice(dependencies, subjectContext.place.id, source.anchor, context)
+      : await readBoardPageActionEvidence(dependencies, boardId, selected.value, [], context);
     anchors.push(...action.anchors);
     return {
       observation: {
@@ -248,6 +255,29 @@ async function observe(
   }
 }
 
+async function readPlaceCreationAdvice(
+  dependencies: SubjectThreadEntryDependencies,
+  placeId: string,
+  anchor: AnchoredPosition,
+  context: ReadContext,
+): Promise<Awaited<ReturnType<typeof readBoardPageActionEvidence>>> {
+  if (context.actor.kind === 'anonymous') return { createThread: false, threads: new Map(), anchors: [anchor] };
+  const check = await accessCheck(
+    dependencies.access,
+    context.actor,
+    'thread:create',
+    { route: routeOf(placeId)!, id: placeId },
+    {
+      pool: dependencies.pool,
+      deadline: context.deadline,
+    },
+  );
+  const createThread = await withSubjectDiscussionReadSnapshot(dependencies.pool, context.deadline, (client) =>
+    check(client),
+  );
+  return { createThread, threads: new Map(), anchors: [anchor] };
+}
+
 function matchesObservation(left: PreparedObservation, right: PreparedObservation): boolean {
   return (
     isDeepStrictEqual(left.board, right.board) &&
@@ -259,18 +289,45 @@ function matchesObservation(left: PreparedObservation, right: PreparedObservatio
   );
 }
 
-/** An ordinary Realm discussion visit uses its default destination. Explicit
- * selections keep their exact Subject association. Both renew posting evidence. */
+function publicEntry(
+  target: SubjectThreadEntryRequest,
+  context: SubjectThreadContext,
+  initial: PreparedObservation,
+  final: PreparedObservation,
+): CurrentSubjectThreadEntry {
+  const common = {
+    state: 'current' as const,
+    actions: { createThread: final.advice },
+    observations: {
+      subject: context.subject.source,
+      place: context.place,
+      board: { initial: sourcePosition(initial.source.anchor), final: sourcePosition(final.source.anchor) },
+      access: {
+        initial: initial.action.anchors.map(sourcePosition),
+        final: final.action.anchors.map(sourcePosition),
+      },
+    },
+  };
+  const { title, community, securityRevision: revision } = final.board;
+  return target.selectedBoardId === undefined
+    ? { ...common, request: request(context, undefined), policy: { title, community, revision } }
+    : { ...common, request: request(context, target.selectedBoardId), board: final.board };
+}
+
+/** Ordinary Subject visits use their place's publication policy and current place posting authority. */
 export async function prepareSubjectThreadEntry(
   dependencies: SubjectThreadEntryDependencies,
   subjectContext: SubjectThreadContext,
   selectedBoardId: string | undefined,
   context: ReadContext,
 ): Promise<Readonly<{ initial: SubjectThreadEntry; finish(): Promise<EntryFinish> }>> {
-  const useRealmDefault =
-    selectedBoardId === undefined && subjectContext.place.kind === 'realm' && subjectContext.kind === 'discussion';
-  const destination = useRealmDefault
-    ? await readRealmDiscussionDestination(dependencies.pool, subjectContext.place.id, context.deadline)
+  const usePlacePolicy = selectedBoardId === undefined;
+  const destination = usePlacePolicy
+    ? await readPublicationPolicy(
+        dependencies.pool,
+        { placeId: subjectContext.place.id, kind: subjectContext.kind },
+        context.deadline,
+      )
     : selectedBoardId;
   if (destination === undefined) {
     const selectedRequest = request(subjectContext, undefined);
@@ -283,8 +340,8 @@ export async function prepareSubjectThreadEntry(
     };
   }
 
-  const selectedRequest = request(subjectContext, destination);
-  const initialRead = await observe(dependencies, destination, subjectContext, useRealmDefault, context);
+  const selectedRequest = usePlacePolicy ? request(subjectContext, undefined) : request(subjectContext, destination);
+  const initialRead = await observe(dependencies, destination, subjectContext, usePlacePolicy, context);
   if (!initialRead.observation) {
     const initial = unavailableEntry(initialRead.state ?? 'unavailable', selectedRequest);
     return {
@@ -295,28 +352,11 @@ export async function prepareSubjectThreadEntry(
     };
   }
   const initialObservation = initialRead.observation;
-  const initial: SubjectThreadEntry = {
-    state: 'current',
-    request: selectedRequest,
-    board: initialObservation.board,
-    actions: { createThread: initialObservation.advice },
-    observations: {
-      subject: subjectContext.subject.source,
-      place: subjectContext.place,
-      board: {
-        initial: sourcePosition(initialObservation.source.anchor),
-        final: sourcePosition(initialObservation.source.anchor),
-      },
-      access: {
-        initial: initialObservation.action.anchors.map(sourcePosition),
-        final: initialObservation.action.anchors.map(sourcePosition),
-      },
-    },
-  };
+  const initial = publicEntry(selectedRequest, subjectContext, initialObservation, initialObservation);
   return {
     initial,
     async finish() {
-      const finalRead = await observe(dependencies, destination, subjectContext, useRealmDefault, context);
+      const finalRead = await observe(dependencies, destination, subjectContext, usePlacePolicy, context);
       const anchors = [...initialRead.anchors, ...finalRead.anchors];
       if (!finalRead.observation) {
         return {
@@ -327,24 +367,7 @@ export async function prepareSubjectThreadEntry(
       if (!matchesObservation(initialObservation, finalRead.observation))
         return { entry: unavailableEntry('unavailable', selectedRequest), anchors };
       return {
-        entry: {
-          state: 'current',
-          request: selectedRequest,
-          board: finalRead.observation.board,
-          actions: { createThread: finalRead.observation.advice },
-          observations: {
-            subject: subjectContext.subject.source,
-            place: subjectContext.place,
-            board: {
-              initial: sourcePosition(initialObservation.source.anchor),
-              final: sourcePosition(finalRead.observation.source.anchor),
-            },
-            access: {
-              initial: initialObservation.action.anchors.map(sourcePosition),
-              final: finalRead.observation.action.anchors.map(sourcePosition),
-            },
-          },
-        },
+        entry: publicEntry(selectedRequest, subjectContext, initialObservation, finalRead.observation),
         anchors,
       };
     },

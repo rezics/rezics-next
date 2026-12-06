@@ -175,6 +175,7 @@ type SpaceSetupFormProps = {
   initial: SetupSnapshot | SetupFailure;
   transport: SetupTransport;
   boardChoices?: BoardChoiceSource;
+  boardSetup?: boolean;
 };
 type StepFocusActivation = { source: HTMLElement; generation: number; pointer: number };
 type StepFocusIntent = StepFocusActivation & { ticket: number; operation: number; step: number | null };
@@ -183,6 +184,7 @@ export function SpaceSetupForm({
   initial,
   transport,
   boardChoices = unavailableBoardChoiceSource,
+  boardSetup = true,
 }: SpaceSetupFormProps) {
   const inherited = useContext(SpaceSetupCallerLifetimeContext);
   const initialIdentity = JSON.stringify(initial);
@@ -199,7 +201,13 @@ export function SpaceSetupForm({
         pending: m.space_setup_leave_pending(),
       }}
     >
-      <SpaceSetupFormVisit initial={initial} transport={transport} boardChoices={boardChoices} caller={caller} />
+      <SpaceSetupFormVisit
+        initial={initial}
+        transport={transport}
+        boardChoices={boardChoices}
+        boardSetup={boardSetup}
+        caller={caller}
+      />
     </AuthoringDepartureProvider>
   );
 }
@@ -208,6 +216,7 @@ function SpaceSetupFormVisit({
   initial,
   transport,
   boardChoices = unavailableBoardChoiceSource,
+  boardSetup = true,
   caller,
 }: SpaceSetupFormProps & { caller: SpaceSetupCallerLifetime }) {
   const callerRevision = useSyncExternalStore(caller.subscribe, caller.snapshot, caller.snapshot);
@@ -218,6 +227,7 @@ function SpaceSetupFormVisit({
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(initial.kind === 'ready');
   const [managesExistingRealm, setManagesExistingRealm] = useState(initial.kind === 'ready' && initial.realm !== null);
+  const showBoardSetup = managesExistingRealm && boardSetup;
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [pending, setPending] = useState<SetupCommand | null>(null);
   const [step, setStep] = useState(0);
@@ -502,8 +512,9 @@ function SpaceSetupFormVisit({
         const intent = focusIntent.current;
         const handoff = intent && intent.step === null && currentFocusIntent(intent) ? intent : undefined;
         if (command.step === 'address') advance(1, handoff?.source, handoff);
-        if (command.step === 'realm' || command.step === 'settings') advance(2, handoff?.source, handoff);
-        if (command.step === 'scheme') advance(3, handoff?.source, handoff);
+        if (showBoardSetup && (command.step === 'realm' || command.step === 'settings'))
+          advance(2, handoff?.source, handoff);
+        if (showBoardSetup && command.step === 'scheme') advance(3, handoff?.source, handoff);
       } else {
         focusGeneration.current++;
         focusIntent.current = null;
@@ -524,7 +535,7 @@ function SpaceSetupFormVisit({
     }
   }
   const steps = [m.space_setup_identity(), m.space_setup_realm()];
-  if (managesExistingRealm) steps.push(m.space_setup_scheme(), m.space_setup_board());
+  if (showBoardSetup) steps.push(m.space_setup_scheme(), m.space_setup_board());
   const icons = [MapPin, Users, LayoutList, MessageSquare];
   const completed = [Boolean(space?.address), Boolean(realm), Boolean(realm?.schemeId), Boolean(boardId)];
   const reachable = [true, Boolean(space?.address), Boolean(realm), Boolean(realm?.schemeId)];
@@ -606,9 +617,9 @@ function SpaceSetupFormVisit({
               contextId: context.id,
             },
       );
-    } else if (managesExistingRealm && step === 2 && realm && scheme) {
+    } else if (showBoardSetup && step === 2 && realm && scheme) {
       void submit({ step: 'scheme', realmId: realm.id, head: realm.head, schemeId: scheme.id });
-    } else if (managesExistingRealm && step === 3 && realm?.schemeId && concept && !boardId) {
+    } else if (showBoardSetup && step === 3 && realm?.schemeId && concept && !boardId) {
       void submit({
         step: 'board',
         realmId: realm.id,
@@ -653,7 +664,7 @@ function SpaceSetupFormVisit({
         <>
           <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">{m.space_setup_journey_intro()}</p>
           <nav aria-label={m.space_setup_steps()}>
-            <ol className={`grid grid-cols-2 gap-2 [&>li]:min-w-0 ${managesExistingRealm ? 'sm:grid-cols-4' : ''}`}>
+            <ol className={`grid grid-cols-2 gap-2 [&>li]:min-w-0 ${showBoardSetup ? 'sm:grid-cols-4' : ''}`}>
               {steps.map((label, index) => {
                 const Icon = icons[index] ?? MapPin;
                 return (
@@ -724,7 +735,7 @@ function SpaceSetupFormVisit({
                 <dt className="text-muted-foreground">{m.space_setup_context_label()}</dt>
                 <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedContextLabel}</dd>
               </div>
-              {managesExistingRealm ? (
+              {showBoardSetup ? (
                 <div className="min-w-0">
                   <dt className="text-muted-foreground">{m.space_setup_scheme_label()}</dt>
                   <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedSchemeLabel}</dd>
@@ -1064,7 +1075,7 @@ function SpaceSetupFormVisit({
                     {m.editor_cancel()}
                   </Button>
                 </div>
-                {step < 3 &&
+                {step < steps.length - 1 &&
                 completed[step] &&
                 (step === 0
                   ? address === space?.address

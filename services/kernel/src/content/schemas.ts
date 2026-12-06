@@ -469,6 +469,8 @@ export function ThreadViewSchema() {
         {
           ...metadata,
           ...references,
+          placeId: ContentIdSchema,
+          audienceId: nullableId,
           authorId: ContentIdSchema,
           kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
           title: t.Union([t.String(), t.Null()]),
@@ -526,11 +528,14 @@ export function ThreadInputSchema() {
       t.Object(
         {
           ...content,
-          kind: t.Optional(t.Literal('discussion')),
+          kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
           licence,
-          realmId: ContentIdSchema,
+          placeId: ContentIdSchema,
           subjectId: ContentIdSchema,
           subjectIds: t.Optional(subjects),
+          audienceId: t.Optional(ContentIdSchema),
+          voteCitation: t.Optional(voteCitation()),
+          voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
         },
         closed,
       ),
@@ -972,12 +977,14 @@ export function HistoryPageContextSchema() {
             title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
             authorId: ContentIdSchema,
             boardId: ContentIdSchema,
+            placeId: ContentIdSchema,
+            audienceId: nullableId,
             subjectIds: t.Array(ContentIdSchema, { maxItems: 128 }),
             createdAt: t.String({ format: 'date-time' }),
           },
           closed,
         ),
-        board: BoardViewSchema(),
+        board: t.Union([BoardViewSchema(), t.Null()]),
         place: t.Union([
           t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
           t.Object({ kind: t.Literal('realm'), id: ContentIdSchema }, closed),
@@ -1548,6 +1555,8 @@ function SubjectThreadEntrySchema() {
         {
           ...metadata,
           ...references,
+          placeId: ContentIdSchema,
+          audienceId: nullableId,
           authorId: ContentIdSchema,
           kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
           title: t.Union([t.String(), t.Null()]),
@@ -1561,6 +1570,77 @@ function SubjectThreadEntrySchema() {
         closed,
       ),
     ),
+  );
+}
+function subjectThreadPublicationEntrySchema() {
+  const request = {
+    subjectId: ContentIdSchema,
+    placeId: ContentIdSchema,
+    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+  };
+  const placeRequest = t.Object(request, closed);
+  const audienceRequest = t.Object({ ...request, selectedBoardId: ContentIdSchema }, closed);
+  const source = t.Object(
+    {
+      partition: t.Integer({ minimum: 0, maximum: 4095 }),
+      epoch: t.Integer({ minimum: 1 }),
+      position: t.String({ pattern: '^[0-9]+$' }),
+    },
+    closed,
+  );
+  const observations = t.Object(
+    {
+      subject: source,
+      place: t.Union([
+        t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
+        t.Object(
+          {
+            kind: t.Literal('realm'),
+            id: ContentIdSchema,
+            title: t.String(),
+            spaceId: ContentIdSchema,
+            headRevisionId: ContentIdSchema,
+          },
+          closed,
+        ),
+      ]),
+      board: t.Object({ initial: source, final: source }, closed),
+      access: t.Object({ initial: t.Array(source, { maxItems: 1 }), final: t.Array(source, { maxItems: 1 }) }, closed),
+    },
+    closed,
+  );
+  const current = {
+    state: t.Literal('current'),
+    actions: t.Object({ createThread: boardAdvice }, closed),
+    observations,
+  };
+  return t.Unsafe<SubjectThreadEntry>(
+    t.Union([
+      t.Object({ state: t.Literal('not_selected'), request: placeRequest }, closed),
+      t.Object(
+        {
+          state: t.Union([t.Literal('concealed'), t.Literal('unavailable')]),
+          request: t.Union([placeRequest, audienceRequest]),
+        },
+        closed,
+      ),
+      t.Object({ ...current, request: audienceRequest, board: BoardViewSchema() }, closed),
+      t.Object(
+        {
+          ...current,
+          request: placeRequest,
+          policy: t.Object(
+            {
+              title: t.Union([t.String(), t.Null()]),
+              community: t.Union([CommunityPresentationSchema(), t.Null()]),
+              revision: t.String({ pattern: '^[1-9][0-9]*$' }),
+            },
+            closed,
+          ),
+        },
+        closed,
+      ),
+    ]),
   );
 }
 export function SubjectThreadsResponseSchema() {
@@ -1583,146 +1663,7 @@ export function SubjectThreadsResponseSchema() {
             closed,
           ),
         ),
-        entry: t.Unsafe<SubjectThreadEntry>(
-          t.Union([
-            t.Object(
-              {
-                state: t.Literal('not_selected'),
-                request: t.Object(
-                  {
-                    subjectId: ContentIdSchema,
-                    placeId: ContentIdSchema,
-                    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-                    selectedBoardId: t.Optional(ContentIdSchema),
-                  },
-                  closed,
-                ),
-              },
-              closed,
-            ),
-            t.Object(
-              {
-                state: t.Literal('concealed'),
-                request: t.Object(
-                  {
-                    subjectId: ContentIdSchema,
-                    placeId: ContentIdSchema,
-                    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-                    selectedBoardId: ContentIdSchema,
-                  },
-                  closed,
-                ),
-              },
-              closed,
-            ),
-            t.Object(
-              {
-                state: t.Literal('unavailable'),
-                request: t.Object(
-                  {
-                    subjectId: ContentIdSchema,
-                    placeId: ContentIdSchema,
-                    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-                    selectedBoardId: ContentIdSchema,
-                  },
-                  closed,
-                ),
-              },
-              closed,
-            ),
-            t.Object(
-              {
-                state: t.Literal('current'),
-                request: t.Object(
-                  {
-                    subjectId: ContentIdSchema,
-                    placeId: ContentIdSchema,
-                    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-                    selectedBoardId: ContentIdSchema,
-                  },
-                  closed,
-                ),
-                board: BoardViewSchema(),
-                actions: t.Object({ createThread: boardAdvice }, closed),
-                observations: t.Object(
-                  {
-                    subject: t.Object(
-                      {
-                        partition: t.Integer({ minimum: 0, maximum: 4095 }),
-                        epoch: t.Integer({ minimum: 1 }),
-                        position: t.String({ pattern: '^[0-9]+$' }),
-                      },
-                      closed,
-                    ),
-                    place: t.Union([
-                      t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
-                      t.Object(
-                        {
-                          kind: t.Literal('realm'),
-                          id: ContentIdSchema,
-                          title: t.String(),
-                          spaceId: ContentIdSchema,
-                          headRevisionId: ContentIdSchema,
-                        },
-                        closed,
-                      ),
-                    ]),
-                    board: t.Object(
-                      {
-                        initial: t.Object(
-                          {
-                            partition: t.Integer({ minimum: 0, maximum: 4095 }),
-                            epoch: t.Integer({ minimum: 1 }),
-                            position: t.String({ pattern: '^[0-9]+$' }),
-                          },
-                          closed,
-                        ),
-                        final: t.Object(
-                          {
-                            partition: t.Integer({ minimum: 0, maximum: 4095 }),
-                            epoch: t.Integer({ minimum: 1 }),
-                            position: t.String({ pattern: '^[0-9]+$' }),
-                          },
-                          closed,
-                        ),
-                      },
-                      closed,
-                    ),
-                    access: t.Object(
-                      {
-                        initial: t.Array(
-                          t.Object(
-                            {
-                              partition: t.Integer({ minimum: 0, maximum: 4095 }),
-                              epoch: t.Integer({ minimum: 1 }),
-                              position: t.String({ pattern: '^[0-9]+$' }),
-                            },
-                            closed,
-                          ),
-                          { maxItems: 1 },
-                        ),
-                        final: t.Array(
-                          t.Object(
-                            {
-                              partition: t.Integer({ minimum: 0, maximum: 4095 }),
-                              epoch: t.Integer({ minimum: 1 }),
-                              position: t.String({ pattern: '^[0-9]+$' }),
-                            },
-                            closed,
-                          ),
-                          { maxItems: 1 },
-                        ),
-                      },
-                      closed,
-                    ),
-                  },
-                  closed,
-                ),
-              },
-              closed,
-            ),
-          ]),
-        ),
+        entry: subjectThreadPublicationEntrySchema(),
         threads: t.Array(SubjectThreadEntrySchema(), { maxItems: 20 }),
         next: t.Union([t.String(), t.Null()]),
         reactionsAsOf: reactionFreshness,
@@ -1959,6 +1900,22 @@ export const MediaReservationInputSchema = t.Union([
   t.Object(
     {
       newThread: t.Object({ boardId: ContentIdSchema, idempotencyKey: reservationRequestId }, closed),
+      purpose: t.Literal('post-image'),
+      ...mediaReservationFields,
+    },
+    closed,
+  ),
+  t.Object(
+    {
+      newThread: t.Object(
+        {
+          placeId: ContentIdSchema,
+          subjectId: ContentIdSchema,
+          audienceId: t.Optional(ContentIdSchema),
+          idempotencyKey: reservationRequestId,
+        },
+        closed,
+      ),
       purpose: t.Literal('post-image'),
       ...mediaReservationFields,
     },

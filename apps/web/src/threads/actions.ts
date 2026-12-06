@@ -132,6 +132,8 @@ function reviewCitationSelection(input: object): { voteCitation?: VoteCitation; 
   return citation ? { voteCitation: citation } : {};
 }
 
+const nativePublicationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
 function validateThreadDraft(input: unknown): StartThreadInput {
   if (
     !input ||
@@ -145,28 +147,39 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   const licence = validateLicence(input);
   const visibility = validateThreadVisibility(input);
   const poll = 'poll' in input ? communityPollInput(input.poll) : null;
-  if ('poll' in input && (!poll || visibility === 'draft' || ('kind' in input && input.kind !== undefined)))
+  if (
+    'poll' in input &&
+    (!poll || visibility === 'draft' || ('kind' in input && input.kind !== undefined && input.kind !== 'discussion'))
+  )
     throw new Error('Invalid community poll');
   const draft = validateDraft(input, { allowEmptyBody: poll !== null });
-  if ('realmId' in input) {
+  if ('placeId' in input) {
     if (
-      typeof input.realmId !== 'string' ||
-      !uuid.test(input.realmId) ||
+      typeof input.placeId !== 'string' ||
+      !nativePublicationId.test(input.placeId) ||
       !('subjectId' in input) ||
       typeof input.subjectId !== 'string' ||
-      !uuid.test(input.subjectId) ||
+      !nativePublicationId.test(input.subjectId) ||
       'boardId' in input ||
-      ('kind' in input && input.kind !== undefined) ||
+      'realmId' in input ||
+      'audienceId' in input
+    )
+      throw new Error('Invalid thread publication scope');
+    const base = { ...draft, title: input.title, placeId: input.placeId, subjectId: input.subjectId };
+    if ('kind' in input && input.kind === 'review') {
+      if ('subjectIds' in input || 'mediaIds' in input || licence !== undefined || visibility !== undefined)
+        throw new Error('Invalid review draft');
+      return { ...base, kind: 'review', ...reviewCitationSelection(input) };
+    }
+    if (
+      ('kind' in input && input.kind !== undefined && input.kind !== 'discussion') ||
       'voteCitation' in input ||
       'voteCitations' in input
     )
-      throw new Error('Invalid Realm discussion draft');
+      throw new Error('Invalid discussion draft');
     const subjectIds = discussionSubjectIds(input);
     return {
-      ...draft,
-      title: input.title,
-      realmId: input.realmId,
-      subjectId: input.subjectId,
+      ...base,
       ...(subjectIds.length ? { subjectIds } : {}),
       ...(licence === undefined ? {} : { licence }),
       ...(visibility === undefined ? {} : { visibility }),

@@ -106,7 +106,7 @@ function currentExplanation(owner: RealmExplanationOwnerView | undefined, subjec
     request.threadKind !== 'discussion' ||
     request.board !== board.id ||
     entry?.state !== 'current' ||
-    entry.board.id !== board.id
+    entry.board?.id !== board.id
   )
     return;
   const { note } = owner;

@@ -3,19 +3,11 @@ import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { personalRead } from '../kernel/query';
 import { useSession } from '../session/query';
-import { sessionQuery } from '../session/query';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
-import {
-  changeSpaceSetup,
-  readSpaceSetup,
-  resolveSpaceSetupChoice,
-  searchSpaceSetupContexts,
-  readSpaceSetupBoardChoices,
-} from './space-actions';
+import { changeSpaceSetup, readSpaceSetup, resolveSpaceSetupChoice, searchSpaceSetupContexts } from './space-actions';
 import { nativeContextChoiceSource } from './setup-context-native';
-import { setupBoardChoiceSource } from './setup-board-picker';
 import { SpaceSetupForm, type SetupTransport } from './space-setup-form';
 import { setupReaderMatches, type SetupSnapshot, type SetupFailure } from './space-setup';
 import {
@@ -168,21 +160,6 @@ export function SpaceSetupPage({
     targetMismatch,
   ]);
 
-  const boardChoices = useMemo(
-    () =>
-      setupBoardChoiceSource(async (input) => {
-        const ticket = caller.ticket();
-        if (!caller.current()) return { kind: 'failure', reason: 'unavailable', status: 503 };
-        if (!caller.binding.readReady)
-          return { kind: 'failure', reason: caller.binding.subject ? 'denied' : 'unavailable', status: 503 };
-        const result = await readSpaceSetupBoardChoices({ data: { ...input, locale } });
-        return caller.owns(ticket) && setupReaderMatches(result.reader, caller.binding.subject)
-          ? result
-          : { kind: 'failure', reason: 'unavailable', status: 503 };
-      }),
-    [caller, locale],
-  );
-
   const transport = useMemo<SetupTransport>(() => {
     let createdSpaceId: string | null = null;
     let createdRealmId: string | null = null;
@@ -286,7 +263,7 @@ export function SpaceSetupPage({
     <article className="mx-auto max-w-5xl space-y-6 text-foreground">
       <PageHeading>{m.space_setup_heading()}</PageHeading>
       <SpaceSetupCallerLifetimeContext.Provider value={caller}>
-        <SpaceSetupForm key={caller.id} initial={formInitial} transport={transport} boardChoices={boardChoices} />
+        <SpaceSetupForm key={caller.id} initial={formInitial} transport={transport} boardSetup={false} />
       </SpaceSetupCallerLifetimeContext.Provider>
     </article>
   );

@@ -1,5 +1,6 @@
 import { slug } from '@rezics/definitions/slug';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
+import { subjectCommunityVisitReturn } from '../features/pages/subject-visit-return';
 import { admittedBoardReturn } from './board-navigation';
 import { parseHistoryReturnToken } from './revision-return/history-return';
 
@@ -36,6 +37,7 @@ export function threadLocation(
   historyReturn?: { token?: string; revisionId?: string },
   boardReturn?: string,
   pollReturn?: string,
+  subjectReturn?: string,
 ): string {
   // With no title projection, use the ID route so its normal reader can canonicalize after reading.
   const route =
@@ -50,6 +52,8 @@ export function threadLocation(
   if (origin) search.push(`boardReturn=${encodeURIComponent(origin)}`);
   const pollOrigin = admittedPollDirectoryReturn(pollReturn);
   if (pollOrigin) search.push(`pollReturn=${encodeURIComponent(pollOrigin)}`);
+  const subjectOrigin = subjectCommunityVisitReturn(subjectReturn, locale);
+  if (subjectOrigin) search.push(`subjectReturn=${encodeURIComponent(subjectOrigin)}`);
   const token = parseHistoryReturnToken(historyReturn?.token);
   const revisionId = historyReturn?.revisionId;
   if (token && revisionId && revisionId.length <= 128) {
@@ -67,12 +71,15 @@ export function threadSearch(search: Record<string, unknown>): {
   historyRevision?: string;
   boardReturn?: string;
   pollReturn?: string;
+  subjectReturn?: string;
 } {
   const boardReturn = admittedBoardReturn(search.boardReturn);
   const pollReturn = admittedPollDirectoryReturn(search.pollReturn);
+  const subjectReturn = subjectCommunityVisitReturn(search.subjectReturn);
   return {
     ...(boardReturn ? { boardReturn } : {}),
     ...(pollReturn ? { pollReturn } : {}),
+    ...(subjectReturn ? { subjectReturn } : {}),
     ...(typeof search.cursor === 'string' && search.cursor.length <= 4096 ? { cursor: search.cursor } : {}),
     ...(typeof search.post === 'string' && search.post.length <= 128 ? { post: search.post } : {}),
     ...(parseHistoryReturnToken(search.historyReturn)

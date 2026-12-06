@@ -86,8 +86,9 @@ async function target(kind: 'thread' | 'post', realm: string | null = realmId) {
     [boardRoute, boardId, realm, newId(boardRoute)],
   );
   await f.reader.query(
-    `INSERT INTO content.thread(route,thread_id,board_id,author_account_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,$4,'Thread','published',1,$2)`,
+    `INSERT INTO content.thread(route,thread_id,board_id,author_account_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+     VALUES ($1,$2,$3,$4,'Thread','published',1,$2,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3)`,
     [targetRoute, threadId, boardId, f.recipient],
   );
   if (kind === 'post') {

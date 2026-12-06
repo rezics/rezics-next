@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { NativeHistoryPage } from '../threads/post-history-context';
 import { id, selected, later } from './exact-revision/fixture';
 
@@ -23,6 +24,8 @@ export function currentHistoryEnvelope(
         title: 'Admitted conversation',
         authorId: selected.authorId,
         boardId: selected.boardId,
+        placeId: PAGE_GLOBAL_CONTEXT,
+        audienceId: selected.boardId,
         subjectIds: [...selected.subjectIds],
         createdAt: selected.createdAt,
       },
@@ -38,7 +41,7 @@ export function currentHistoryEnvelope(
         availability: 'available',
         createdAt: selected.createdAt,
       },
-      place: { kind: 'global', id: id(99) },
+      place: { kind: 'global', id: PAGE_GLOBAL_CONTEXT },
       head: {
         postId: selected.id,
         revisionId: later.revisionId,

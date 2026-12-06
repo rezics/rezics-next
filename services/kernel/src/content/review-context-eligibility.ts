@@ -168,13 +168,14 @@ function witness(
     (candidate.voteRevision !== undefined && citation?.revision !== candidate.voteRevision)
   )
     return { state: 'refused' };
-  // Native disclosure already checked board/place, Realm/ban, author and body.
+  // Native disclosure already checked place, current audience, bans, author, and body.
   // Comparing these anchors refuses an opening/authority change during the read.
   return {
     state: citation?.questionId === question ? 'current' : 'absent',
     anchor: JSON.stringify([
       thread.id,
-      thread.boardId,
+      thread.placeId,
+      thread.audienceId,
       thread.securityRevision,
       thread.firstPost.id,
       thread.firstPost.revisionId,

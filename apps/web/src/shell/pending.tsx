@@ -10,6 +10,7 @@ const layouts: Readonly<Record<string, PendingLayout>> = {
   '/': 'feed',
   '/search': 'feed',
   '/boards/': 'feed',
+  '/discussions': 'feed',
   '/library/': 'feed',
   '/collections/': 'feed',
   '/subjects/$id_/$slug': 'detail',
@@ -25,6 +26,7 @@ const layouts: Readonly<Record<string, PendingLayout>> = {
   '/contexts/new': 'form',
   '/collections/new': 'form',
   '/boards/$id/new': 'form',
+  '/subjects/$id_/publish/$placeId/$kind': 'form',
 };
 
 export function pendingLayout(matches: readonly { routeId: string }[]): PendingLayout {

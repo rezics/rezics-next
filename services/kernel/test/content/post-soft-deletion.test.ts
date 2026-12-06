@@ -170,8 +170,9 @@ async function fixture(
         [routeOf(board), board, newId(route)],
       );
       await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,kind,review_subject_id)
-        VALUES ($1,$2,$3,$4,'Opening title','published',1,$2,$5,$6,$7)`,
+        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,kind,review_subject_id, publication_place_id, publication_audience_id)
+        VALUES ($1,$2,$3,$4,'Opening title','published',1,$2,$5,$6,$7,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
         [route, thread, owner, board, post, reviewSubject ? 'review' : 'discussion', reviewSubject ?? null],
       );
     }
@@ -325,8 +326,9 @@ test('restoring a review whose slot now holds another live review answers 409', 
   expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
   const replacement = newId(route);
   await db.admin.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,kind,review_subject_id,review_live)
-    VALUES ($1,$2,$3,$4,'Replacement','published',1,$2,'review',$5,true)`,
+    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,kind,review_subject_id,review_live, publication_place_id, publication_audience_id)
+    VALUES ($1,$2,$3,$4,'Replacement','published',1,$2,'review',$5,true,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
     [route, replacement, author, f.board, subject],
   );
   expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(409);
