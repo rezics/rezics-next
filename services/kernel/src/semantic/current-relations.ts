@@ -1,4 +1,5 @@
 import type { CommandTransaction } from '../command/command.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import { candidateSources, fencedIds, sourceTuple, type CandidateSource } from './fences.ts';
 import readLiveCandidates from './current-relations-live-candidate.sql';
@@ -33,7 +34,14 @@ export async function readGlobalRelationPreviews(
   client: CommandTransaction,
   input: Parameters<typeof globalLinkPreviews.run>[1],
 ): Promise<GlobalRelationPreview[]> {
-  const rows = (await globalLinkPreviews.run(client, input)) as (GlobalRelationPreview & {
+  const transport = input.prove_native
+    ? preparedStatementClient(
+        client,
+        globalLinkPreviews['~standard'].query.text,
+        'semantic_subject_global_link_previews_v1',
+      )
+    : client;
+  const rows = (await globalLinkPreviews.run(transport, input)) as (GlobalRelationPreview & {
     native_fact: FactRow | null;
   })[];
   const current = new Map<string, NativePreviewProof>();
