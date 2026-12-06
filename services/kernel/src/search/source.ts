@@ -124,6 +124,8 @@ export type IndexedSubject = {
    * absence also means no overflow, for historical fixtures.
    */
   relationFacetOverflow?: string[];
+  /** Index publication witnessed every active Book keyword selection as a disclosed exact value. */
+  completeBookKeywords?: true;
 };
 
 /** The partition's `core.partition.position` and the listed subjects' state, read in one snapshot. */

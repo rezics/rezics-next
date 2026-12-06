@@ -11,7 +11,7 @@ import {
   type SubjectSourceKeyTraversal as SubjectSourceKeyPages,
 } from './subject-source-key-pages.ts';
 import type { Release } from '@rezics/definitions';
-import { relationSource } from './search-relations.ts';
+import { relationSource, type SearchSourceRelations } from './search-relations.ts';
 import type { Pool, PoolClient } from 'pg';
 import {
   AccessUnavailableError,
@@ -393,13 +393,11 @@ async function readSearchSourceContent(
   return { subjects, releases, headers: [...found.values()] };
 }
 
-function appendSearchSourceRelations(
-  subject: IndexedSubject,
-  related: { statements: IndexedStatement[]; overflow: string[] } | undefined,
-) {
+function appendSearchSourceRelations(subject: IndexedSubject, related: SearchSourceRelations | undefined) {
   if (!related) return;
   subject.statements.push(...related.statements);
   if (related.overflow.length) subject.relationFacetOverflow = related.overflow;
+  if (related.completeBookKeywords) subject.completeBookKeywords = true;
 }
 
 export function subjectSource(

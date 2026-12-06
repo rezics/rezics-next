@@ -76,6 +76,9 @@ function fixture() {
             calls.retained++;
             return { rows: [] };
           }
+          if (query.name === 'semantic_identity_subject_scope_point_v1') {
+            return { rows: [{ sources: [], groups: [], owners: [] }] };
+          }
           if (query.name === 'book_rank_first_parent_v2') {
             calls.parent++;
             return {

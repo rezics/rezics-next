@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { walkDiscoveryFilter, type NumericFilterRange } from '@rezics/filter';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { readIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
 import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../semantic/public-filter-coverage-maintenance.ts';
 import { publicFilterCoverageKeys } from '../semantic/public-filter-coverage-pending.ts';
 import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
@@ -24,6 +25,7 @@ import {
   readBookRankWindowHits,
   readCurrentBookRankWindow,
 } from './book-rank-window.ts';
+import { pruneBookKeywordCandidates } from './book-keyword-pruning.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import type { DefaultDiscoverySearchConfig } from './default-discovery.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta } from './discovery-book-rank-delta.ts';
@@ -175,11 +177,16 @@ export function createBookRankWindowReader(
     }
     if (!keyword || routeOf(keyword) === null || !wordCount) return;
 
+    const requestedKeyword = keyword;
     const projection = { digest: meaning.digest, release: meaning.release };
     const compiled = compileDiscoveryConsumerCapture(plan, projection, registry);
     const requestCapture = JSON.stringify(tree(compiled.capture, 'value'));
     const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, routeDigest, meaning.digest];
     const size = BOOK_RANK_WINDOW_LIMIT + 1;
+    const keywordBasis = async (client: Pick<PoolClient, 'query'>) => {
+      const scope = await readIdentitySubjectScope(client, requestedKeyword, { coLocatedHomes: true });
+      return scope.state === 'ready' && scope.terminal === requestedKeyword && scope.count === 1 ? scope.basis : null;
+    };
     if (
       resume &&
       (resume.queried.consumer.physicalTarget !== index || resume.queried.consumer.incarnation !== target.uuid)
@@ -190,12 +197,13 @@ export function createBookRankWindowReader(
       const saved = resume && (await readCurrentBookRankWindow(client, resume, deadline));
       const fresh = !resume && (await readActiveBookRankGrant(client, target, lifetime));
       if (resume ? !saved : !fresh || fresh.expires <= deadline) return;
-      let rank: { payload: string; key: string; readerKey: string } | undefined;
+      let rank: { payload: string; key: string; readerKey: string; keywordBasis: string | null } | undefined;
       if (fresh) {
         // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
         // The hint only selects the independent stock path for fresh visitors.
         const readerKey = keyForReader(fresh);
         if (refused(readerKey)) return;
+        const basis = await keywordBasis(client);
         // Bind a refusal to this grant, captured reader and the exact proposed wire request.
         const payload = JSON.stringify({
           query: {
@@ -203,7 +211,7 @@ export function createBookRankWindowReader(
               limit: BOOK_RANK_WINDOW_LIMIT,
               index_uuid: target.uuid,
               reader: fresh.reader,
-              rank: compiled.query,
+              rank: basis === null ? compiled.query : pruneBookKeywordCandidates(compiled.query, keyword),
             },
           },
           ...(compiled.matchEvidence && { highlight: compiled.matchEvidence.highlight }),
@@ -227,7 +235,7 @@ export function createBookRankWindowReader(
           )
           .digest('hex');
         if (refused(key)) return;
-        rank = { payload, key, readerKey };
+        rank = { payload, key, readerKey, keywordBasis: basis };
       }
       const dependencies = derive(projection, plan);
       const coverageArgs = [
@@ -427,7 +435,8 @@ export function createBookRankWindowReader(
                 deadline,
               }))
             : await bookRankGrantCurrentForDisclosure(client, grant, grant.erasureRevision);
-          if (!rankCurrent) throw new ProblemError('search_restart_required');
+          if (!rankCurrent || (rank?.keywordBasis && (await keywordBasis(client)) !== rank.keywordBasis))
+            throw new ProblemError('search_restart_required');
           const {
             rows: [proof],
           } = await client.query<{ covered: boolean; read_only: boolean; examined: number }>({

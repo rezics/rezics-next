@@ -52,6 +52,12 @@ type Prepared = {
         subject: SourceSubject;
         properties: string[];
     }[];
+    keywordSamples: ReadonlyMap<string, number>;
+};
+export type SearchSourceRelations = {
+    statements: IndexedStatement[];
+    overflow: string[];
+    completeBookKeywords?: true;
 };
 export declare function ownsNativeBookKeywordReader(pool: Pool, routeKey: Uint8Array, reader: object): boolean;
 /** A raw key budget bounds rejects as well as published rows. No permission survives a call. */
@@ -66,10 +72,7 @@ export declare function relationSource(pool: Pool, routeKey?: Uint8Array): {
         owners: Map<number, Partition>;
     }>;
     prepare(client: PoolClient, subjects: readonly SourceSubject[], releases: ReadonlyMap<string, Release>, partition: number | null, noActiveStatements: boolean): Promise<Prepared>;
-    finish(prepared: Prepared): Promise<Map<string, {
-        statements: IndexedStatement[];
-        overflow: string[];
-    }>>;
+    finish(prepared: Prepared): Promise<Map<string, SearchSourceRelations>>;
     readCompleteWorkLinks(partition: number, submittedIds: readonly string[], options?: Readonly<{
         reserve?: (reservation: CompleteWorkLinkReservation) => void;
     }>): Promise<Map<any, {

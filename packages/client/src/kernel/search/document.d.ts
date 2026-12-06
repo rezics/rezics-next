@@ -35,7 +35,7 @@ export type SubjectDocument = {
     statements: string[];
     /** One entry per facet-capable statement, in source order, with exact duplicates removed. */
     facts: SubjectFact[];
-    /** Declared relation facet properties whose complete value sets exceeded the source sample bound. */
+    /** Declared relation facet overflow properties and internal index coverage markers. */
     relation_facet_overflow?: string[];
     /** Active public Collections listing this subject. Omitted unless counts are supplied. */
     public_collection_count?: number;

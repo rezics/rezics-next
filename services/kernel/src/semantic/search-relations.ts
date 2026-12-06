@@ -123,6 +123,12 @@ type Prepared = {
   rows: SelectedStatement[];
   releases: Map<string, Release | null>;
   subjects: { subject: SourceSubject; properties: string[] }[];
+  keywordSamples: ReadonlyMap<string, number>;
+};
+export type SearchSourceRelations = {
+  statements: IndexedStatement[];
+  overflow: string[];
+  completeBookKeywords?: true;
 };
 type NativeRelationSnapshot = {
   tx: CommandTransaction;
@@ -1492,6 +1498,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     ): Promise<Prepared> {
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
       const runtime = await activeRelease(client);
+      const keywordSamples = new Map<string, number>();
       const prepared: Prepared = {
         complete: true,
         deadline,
@@ -1499,6 +1506,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         rows: [],
         releases: new Map(releases),
         subjects: [],
+        keywordSamples,
       };
       const requests: { route: number; subject_id: string; property: string }[] = [];
       for (const subject of subjects) {
@@ -1507,22 +1515,26 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           ? facetProperties(release, [subject.type]).filter((p) => relationFacetProperty(release, p))
           : [];
         prepared.subjects.push({ subject, properties });
-        if (
-          noActiveStatements ||
-          !routeKey ||
-          !subject.selection_ready ||
-          subject.visibility !== 'visible' ||
-          subject.redirect
-        )
+        if (!routeKey || !subject.selection_ready || subject.visibility !== 'visible' || subject.redirect) continue;
+        const bookKeywords =
+          subject.type === 'schema:Book' &&
+          subject.current_revision !== null &&
+          release?.properties['schema:keywords']?.datatype === 'wikibase-item';
+        if (noActiveStatements) {
+          if (bookKeywords && properties.includes('schema:keywords')) keywordSamples.set(subject.id, 0);
           continue;
+        }
         // Combining homes must preserve each ordinary home's complete admitted window.
         if (partition === null && properties.length * MAX_RELATION_FACET_VALUES > 1000)
           return { ...prepared, complete: false };
-        for (const property of properties)
-          if (partition === null || requests.length < 1000)
-            requests.push({ route: subject.route, subject_id: subject.id, property });
+        for (const property of properties) {
+          if (partition !== null && requests.length >= 1000) break;
+          requests.push({ route: subject.route, subject_id: subject.id, property });
+          if (bookKeywords && property === 'schema:keywords') keywordSamples.set(subject.id, 0);
+        }
       }
       if (requests.length) {
+        const inputLimit = partition === null ? subjects.length * 1000 : 1000;
         prepared.rows = (await readBatch.run(
           partition !== null && subjects.length === 1
             ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_search_one_relations_v1')
@@ -1531,18 +1543,27 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             partition_no: partition,
             requests,
             property_limit: MAX_RELATION_FACET_VALUES,
-            input_limit: partition === null ? subjects.length * 1000 : 1000,
+            input_limit: inputLimit,
           },
         )) as SelectedStatement[];
-        for (const row of prepared.rows)
+        // Limits apply to raw active keys before eligibility and disclosure. A full
+        // window could have omitted rows from this property or another request.
+        if (prepared.rows.length >= inputLimit) keywordSamples.clear();
+        for (const row of prepared.rows) {
           if (!prepared.releases.has(row.release))
             prepared.releases.set(row.release, await readRelease(client, row.release));
+          if (row.property !== 'schema:keywords') continue;
+          const count = keywordSamples.get(row.subject_id);
+          if (count === undefined) continue;
+          if (count + 1 < MAX_RELATION_FACET_VALUES) keywordSamples.set(row.subject_id, count + 1);
+          else keywordSamples.delete(row.subject_id);
+        }
       }
       return prepared;
     },
 
-    async finish(prepared: Prepared): Promise<Map<string, { statements: IndexedStatement[]; overflow: string[] }>> {
-      const results = new Map(
+    async finish(prepared: Prepared): Promise<Map<string, SearchSourceRelations>> {
+      const results = new Map<string, SearchSourceRelations>(
         prepared.subjects.map(({ subject, properties }) => [
           subject.id,
           { statements: [] as IndexedStatement[], overflow: properties },
@@ -1559,11 +1580,21 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             isUncertainSettledQueryError: () => true,
           },
         );
-      if (!prepared.rows.length) return results;
+      if (!prepared.complete || (!prepared.rows.length && !prepared.keywordSamples.size)) return results;
       const expected = new Map(prepared.subjects.map(({ subject }) => [subject.id, subject]));
-      const disclosedStatements = await disclosed(prepared.rows, prepared.releases, expected, prepared.runtime);
+      const disclosedStatements = prepared.rows.length
+        ? await disclosed(prepared.rows, prepared.releases, expected, prepared.runtime)
+        : [];
       if (!(await runtimeIsCurrent(prepared.runtime))) return results;
       for (const { subject, statement } of disclosedStatements) results.get(subject)!.statements.push(statement);
+      for (const [subject, rawCount] of prepared.keywordSamples) {
+        const result = results.get(subject);
+        if (!result) continue;
+        const disclosed = result.statements.filter(
+          ({ property, value }) => property === 'schema:keywords' && routeOf(value) !== null,
+        );
+        if (disclosed.length === rawCount) result.completeBookKeywords = true;
+      }
       return results;
     },
 

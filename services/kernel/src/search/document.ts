@@ -4,6 +4,7 @@ import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { normalizePublicRatingFigure } from './rating-source.ts';
 import { subjectPartition, type IndexedStatement, type IndexedSubject, type SubjectSnapshot } from './source.ts';
 import { DOCUMENT_TEXT_COST, DOCUMENT_TEXT_RECIPE } from './document-text.ts';
+import { COMPLETE_BOOK_KEYWORDS } from './book-keyword-pruning.ts';
 import { creditSearchFields, type CreditedNameDocument, type CreditSearchFields } from './credit-search-document.ts';
 
 export const MISSING_NAME = '\u{10FFFF}';
@@ -36,7 +37,7 @@ export type SubjectDocument = {
   statements: string[];
   /** One entry per facet-capable statement, in source order, with exact duplicates removed. */
   facts: SubjectFact[];
-  /** Declared relation facet properties whose complete value sets exceeded the source sample bound. */
+  /** Declared relation facet overflow properties and internal index coverage markers. */
   relation_facet_overflow?: string[];
   /** Active public Collections listing this subject. Omitted unless counts are supplied. */
   public_collection_count?: number;
@@ -201,7 +202,16 @@ function subjectDocument(partition: number, subject: IndexedSubject, credit: Cre
     ...(rating === undefined ? {} : { rating_score: rating.score, rating_prior_epoch: rating.priorEpoch }),
     ...(subject.relationFacetOverflow === undefined || subject.relationFacetOverflow.length === 0
       ? {}
-      : { relation_facet_overflow: uniqueValues(subject.relationFacetOverflow) }),
+      : {
+          relation_facet_overflow: uniqueValues([
+            ...subject.relationFacetOverflow,
+            ...(subject.type === 'schema:Book' &&
+            subject.completeBookKeywords === true &&
+            subject.relationFacetOverflow.includes('schema:keywords')
+              ? [COMPLETE_BOOK_KEYWORDS]
+              : []),
+          ]),
+        }),
     ...credit,
   };
 }
@@ -307,7 +317,11 @@ export function validateIndexObservation(
       !Array.isArray(subject.statements) ||
       (subject.relationFacetOverflow !== undefined &&
         (!Array.isArray(subject.relationFacetOverflow) ||
-          !subject.relationFacetOverflow.every((property) => typeof property === 'string')))
+          !subject.relationFacetOverflow.every((property) => typeof property === 'string'))) ||
+      (subject.completeBookKeywords !== undefined &&
+        (subject.completeBookKeywords !== true ||
+          subject.type !== 'schema:Book' ||
+          !subject.relationFacetOverflow?.includes('schema:keywords')))
     )
       throw new TypeError('Source snapshot contains invalid subject state');
     if (subject.redirect !== null) subjectPartition(subject.redirect);
