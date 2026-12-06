@@ -5,9 +5,8 @@ and the [Performance Goal](../../goals/performance.md) govern acceptance. The me
 
 The first implementation pass grouped the extra Subject signals for multi-label edits, joined the Follow
 account and home point reads, admitted mixed Discovery pages once before signing, and dispatched prepared
-Discovery Book writes without waiting for the rest of their intake group. The remaining birth change concerns
-the first physical canonical-name update. The remaining Search and Home work concerns the independent owner
-proof and durable population cut.
+Discovery Book writes without waiting for the rest of their intake group. The Book birth path now inserts the canonical name with an exact native birth
+proof. The remaining Search and Home work concerns the independent owner proof and durable population cut.
 [Birth](transactions-and-web.md#create-long-shared-exclusive-sections) ·
 [Follow](../../../services/kernel/src/library/README.md#collection-comparison-context-and-private-follow-discovery) ·
 [Mixed Discovery](read-paths.md#published-population-reads-and-retained-continuations) ·
@@ -54,6 +53,32 @@ improves the full command. Fuse database round trips within the same transaction
 [Canonical selection](../../../services/kernel/db/semantic/schema.sql#L6405) ·
 [Native generation-count test](../../../services/kernel/test/semantic/record-source-set.test.ts#L171) ·
 [Mounted writer](../../../services/kernel/src/semantic/subject.ts#L192)
+
+For ordinary authored Book Create, the initial INSERT now uses PostgreSQL's canonical order over the prepared
+labels. At the first fact boundary, Semantic compares that name with the actual active heads and checks the
+same-transaction Subject, create revision and immutable Source commit. It checks the native record purge holder,
+then advances the existing Kind Type, identity, title-input and Search witnesses. The INSERT still registers
+erasure. Imports, later Terms changes and failed birth comparisons still use the generic refresh.
+
+Across 96 warmed alternating mounted PostgreSQL 19 comparisons, the paired median change was −0.430 ms
+from native home lock through COMMIT, −0.260 ms for HTTP and −720 WAL bytes. The complete workloads,
+including warm-up and two-label controls, observed 106 → 0 physical Subject updates. The first native p95 moved
+from 21.347 to 26.109 ms. The independent 64-pair repeat moved from 26.829 to 18.576 ms. Both arms used the
+same local non-fsync configuration. The latest native controls matched generations, outbox, replay, the 15
+single-label and 19 two-label locator and immutable Source sets, and the real purge-hold refusal. Book card
+delivery retained name updates and erasure handling. The Discovery publisher retained origin and settlement in
+the controlled engine fixture.
+
+In a separate mounted trace with one and two labels, the original INSERT and UPDATE enqueued exactly equal
+Subject capture inputs, including origin, delivery coordinates and both roles. The candidate enqueued the INSERT
+alone and produced the same native inventory. The full-command comparison measures their joint cost with the heap change. The actor and operator locators still
+encode separately meaningful roles even for one Account. A possible future owner representation is one indexed
+pending entry per exact artifact and Account, carrying an explicit role set and separate delivery evidence where
+the roles differ. It must round-trip the full logical obligations and completion of each role while covering late
+producer delivery and live hold checks. Benchmark that layout on initial write and first work-state change
+before adopting it. A transaction-only pointer lacks a bounded exact artifact set.
+[Birth regression](../../../services/kernel/test/semantic/book-canonical-birth.test.ts) ·
+[Mounted pairs and native controls](../../../.temp/neon-performance-audit/side-effects-wave-1/book-canonical-birth/book-canonical-birth-verification.md)
 
 ## Derive the standing ballot role from the exact resource
 
@@ -170,6 +195,26 @@ physical request count is insufficient if per-home occupancy or recovery costs i
 [Delayed-write custody](../../search-index-erasure-plan.md#L213) ·
 [Subject mapping](../../../services/kernel/db/search/indices/subjects.json) ·
 [Discovery mapping](../../../services/kernel/db/search/indices/discovery.json)
+
+## Replace empty generation work with certified coverage
+
+Search must prove both complete candidate enumeration and retirement of stale or withdrawn copies. For a fresh
+physical index, register replay first and certify one empty range at a keyed native cut per owner. Only omit a
+home if the native owner enumerates raw keys independently of their current eligibility, its source and home
+epochs are complete for that range, and the physical incarnation has no matching copies. A first insertion or
+newly eligible key after that cut must reopen the exact home through the bound replay consumer. Ownership
+movement, an unavailable owner and a fenced home require a fresh proof or the ordinary path. After crash, derive
+coverage from the persisted range and consumer positions.
+
+Benchmark a new index with sparse and occupied homes, an insert after the empty certificate, visibility
+withdrawal, movement, a lost replay reply and index recreation. Compare first-ready time and WAL including replay
+and final activation. Discovery already shares parts of its empty proof while keeping the per-owner frontier rows.
+For the Subject publisher, seed the same catalogue at 32 and 33 keys. Extend the proof by paginating bounded
+raw-key and physical-key sets against a stable cut, then resume with exact outbox changes between that cut and
+activation. Publish only after both native replay and the physical key set converge on that cut. Increasing the
+sparse cap alone postpones the full rescan and enlarges the exclusive hold.
+[Discovery owner contract](../../../services/kernel/src/search/discovery-index.md#build-catch-up-and-publication) ·
+[Subject sparse proof](../../../services/kernel/src/search/generation-publication-sparse.ts)
 
 ## Smaller shortcuts and execution order
 
