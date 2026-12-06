@@ -82,7 +82,7 @@ import readSubjectStatement from './read-subject.sql';
 import readHiddenStatement from './subject-read-hidden.sql';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
 import readSourceMembers from './source-records-members.sql';
-import { loadRelated, readRelated as readRelatedNative } from './related-subject-read.ts';
+import { loadRelated, loadRelatedIdentities, readRelated as readRelatedNative } from './related-subject-read.ts';
 export type { RelatedState } from './related-subject-read.ts';
 import { RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -1374,7 +1374,7 @@ async function disclosedTargets(
     return withReadTransaction(
       pool,
       async (client) => {
-        const states = await loadRelated(client, pending);
+        const states = await loadRelatedIdentities(client, pending);
         const visible = pending.filter((id) => states.get(id)?.visibility === 'visible');
         const redirectIds = [
           ...new Set(
@@ -1384,7 +1384,7 @@ async function disclosedTargets(
             }),
           ),
         ];
-        const redirectStates = redirectIds.length ? await loadRelated(client, redirectIds) : new Map();
+        const redirectStates = await loadRelatedIdentities(client, redirectIds);
         const authorized = [
           ...new Set([
             ...visible,
@@ -1415,7 +1415,7 @@ async function disclosedTargets(
     if (allowed.has(id)) return allowed.get(id)!;
     if (visiting.has(id)) return false;
     visiting.add(id);
-    const state = (await loadRelated(client, [id])).get(id);
+    const state = (await loadRelatedIdentities(client, [id])).get(id);
     const visible =
       state?.visibility === 'visible' &&
       (!authorize || (await authorize(client, id, [id]))) &&

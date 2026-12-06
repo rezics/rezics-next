@@ -4,6 +4,7 @@ import type { Item } from './contract/item-values.ts';
 import { RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
 import { withReadTransaction } from './read.ts';
 import readRelatedStatement from './read-related.sql';
+import readRelatedIdentities from './read-related-identities.sql';
 
 function listed<T>(result: T[] | T | null): T[] {
   if (result == null) return [];
@@ -42,15 +43,18 @@ export type RelatedState = {
 
 type RelatedEpisode = { ids: string[]; pending?: Promise<Map<string, RelatedState>> };
 
+function relatedBindings(partition: number, ids: string[]) {
+  return { partition_no: partition, routes: ids.map((id) => routeOf(id)!), subject_ids: ids };
+}
+
 async function queryRelated(client: Queryable, ids: readonly string[]): Promise<Map<string, RelatedState>> {
   const states = new Map<string, RelatedState>();
   for (const [partition, subjectIds] of groupsOf(ids)) {
     const rows = listed(
-      (await readRelatedStatement.run(client, {
-        partition_no: partition,
-        routes: subjectIds.map((id) => routeOf(id)!),
-        subject_ids: subjectIds,
-      })) as RelatedState[] | RelatedState | null,
+      (await readRelatedStatement.run(client, relatedBindings(partition, subjectIds))) as
+        | RelatedState[]
+        | RelatedState
+        | null,
     );
     for (const row of rows) states.set(row.id, { ...row, labels: row.labels ?? {} });
   }
@@ -81,6 +85,21 @@ function loadRelatedInEpisode(
 export function loadRelated(client: object, ids: readonly string[]): Promise<Map<string, RelatedState>> {
   assertBatch(ids, 'A related read accepts at most 256 ids');
   return queryRelated(client as Queryable, ids);
+}
+
+/** Read current foreign identity without collecting labels for the caller's disclosure decision. */
+export async function loadRelatedIdentities(
+  client: Queryable,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, Pick<RelatedState, 'id' | 'visibility' | 'redirect'>>> {
+  assertBatch(ids, 'A related read accepts at most 256 ids');
+  const identities = new Map<string, Pick<RelatedState, 'id' | 'visibility' | 'redirect'>>();
+  for (const [partition, subjectIds] of groupsOf(ids)) {
+    for (const row of listed(await readRelatedIdentities.run(client, relatedBindings(partition, subjectIds)))) {
+      identities.set(row.id, row);
+    }
+  }
+  return identities;
 }
 
 function isPool(value: Pool | PoolClient): value is Pool {

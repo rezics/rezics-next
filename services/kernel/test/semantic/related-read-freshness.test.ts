@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import { newId } from '../../src/route/route.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
-import { readRelated } from '../../src/semantic/related-subject-read.ts';
+import { loadRelatedIdentities, readRelated } from '../../src/semantic/related-subject-read.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { deadline, identityFixture, release } from './identity-fixture.ts';
 
@@ -39,6 +39,25 @@ test('a reused client reads committed label, redirect and visibility changes', a
   } finally {
     client.release();
   }
+});
+
+test('related identities follow fresh redirect and visibility state without returning display labels', async () => {
+  const f = await identityFixture(db.pool, db.admin);
+  const original = await f.create(0x6e10, 'Original label');
+  const survivor = await f.create(0x6e20, 'Survivor label');
+  const readIdentity = async (id: string) => (await loadRelatedIdentities(db.pool, [id])).get(id);
+  expect(await readIdentity(original)).toEqual({ id: original, visibility: 'visible', redirect: null });
+  expect(await readRelated(db.pool, [original])).toEqual({ [original]: { labels: { en: 'Original label' } } });
+
+  await f.merge(original, survivor);
+  expect((await readIdentity(original))?.redirect).toBe(survivor);
+  expect(await readRelated(db.pool, [original])).toEqual({
+    [original]: { redirect: survivor, labels: { en: 'Survivor label' } },
+  });
+
+  await f.hide(survivor);
+  expect((await readIdentity(survivor))?.visibility).toBe('hidden');
+  expect(await readRelated(db.pool, [original])).toEqual({});
 });
 
 test('a failed related-read episode does not poison the next read', async () => {
