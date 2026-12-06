@@ -314,7 +314,9 @@ const boards = [
     ),
   },
 ];
-const fixtureThreads = boards.flatMap((board) => board.recent.threads.map(({ thread }) => thread));
+export const interfaceRealmDiscussionThreads = boards.flatMap((board) =>
+  board.recent.threads.map(({ thread }) => thread),
+);
 
 function workSummary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(interfaceWork.labels, languages))[0] ?? [
@@ -621,7 +623,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page)?$/,
     story: ({ match, request }) => {
-      const selected = fixtureThreads.find((item) => item.id === match?.[1]);
+      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
       if (!selected) return;
       const signedIn = request.headers.has('authorization');
       const voter = storyAccountId();
@@ -666,7 +668,7 @@ export const routes: FakeRoute[] = [
     method: 'PUT',
     path: /^\/v1\/threads\/([^/]+)\/reaction$/,
     story: async ({ match, request }) => {
-      const selected = fixtureThreads.find((item) => item.id === match?.[1]);
+      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
       const { kind } = (await request.json()) as { kind?: unknown };
@@ -682,7 +684,7 @@ export const routes: FakeRoute[] = [
     method: 'DELETE',
     path: /^\/v1\/threads\/([^/]+)\/reaction$/,
     story: ({ match, request }) => {
-      const selected = fixtureThreads.find((item) => item.id === match?.[1]);
+      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
       fixtureVotes.get(selected.id)?.delete(storyAccountId());
