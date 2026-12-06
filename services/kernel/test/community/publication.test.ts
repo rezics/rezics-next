@@ -30,6 +30,7 @@ import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
 import { createAccess } from '../../src/access/index.ts';
+import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { type AccountActor } from '../../src/request/access.ts';
@@ -775,7 +776,13 @@ test('Subject Realm directory, official designation, and feed scope obey current
   await projectPublicationSubjectCandidate(pool, subjectId, publicRealm.realmId, context().deadline);
   await projectPublicationSubjectCandidate(pool, subjectId, protectedRealm.realmId, context().deadline);
   await projectPublicationSubjectCandidate(pool, subjectId, relatedRealm.realmId, context().deadline);
-  const app = createKernel({ pool, routeKey, access: f.access, receiptKeys: testReceiptKeys() });
+  const app = createKernel({
+    pool,
+    routeKey,
+    access: f.access,
+    receiptKeys: testReceiptKeys(),
+    writeRate: createWriteRateLimiter({ secret: 'community-realm-config-fixture-write-key' }),
+  });
   const path = `/v1/subjects/${subjectId}/community-realms`;
   const config = (actor = f.bearer) =>
     app.handle(
