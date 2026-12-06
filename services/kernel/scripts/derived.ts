@@ -52,7 +52,18 @@ type OpenApiCacheState = {
   output: string;
 };
 
-const sourceExtensions = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json', '.sql']);
+const sourceExtensions = new Set([
+  '.ts',
+  '.tsx',
+  '.mts',
+  '.cts',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '.sql',
+  '.sql-fragment',
+]);
 
 function digest(value: string | Uint8Array): string {
   return createHash('sha256').update(value).digest('hex');

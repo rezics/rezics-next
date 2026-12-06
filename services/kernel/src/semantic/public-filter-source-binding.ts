@@ -1239,9 +1239,9 @@ function restoreDefinition(
   };
 }
 const handoffServingPit = readFileSync(new URL('./public-filter-source-handoff-pit.sql', import.meta.url), 'utf8');
-const mixedReconciliation = readFileSync(new URL('./public-filter-mixed-reconcile.sql', import.meta.url), 'utf8');
+const mixedReconciliation = readFileSync(new URL('./public-filter-mixed-reconcile.sql-fragment', import.meta.url), 'utf8');
 const mixedPendingOriginal = readFileSync(
-  new URL('./public-filter-mixed-pending-original.sql', import.meta.url),
+  new URL('./public-filter-mixed-pending-original.sql-fragment', import.meta.url),
   'utf8',
 );
 const handoffCurrentPopulation = /\/\* handoff-current-population \*\/[\s\S]*?\/\* end-handoff-current-population \*\//;

@@ -51,11 +51,11 @@ import {
 import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
 
 const mixedReconciliation = readFileSync(
-  new URL('../../src/semantic/public-filter-mixed-reconcile.sql', import.meta.url),
+  new URL('../../src/semantic/public-filter-mixed-reconcile.sql-fragment', import.meta.url),
   'utf8',
 );
 const mixedPendingOriginal = readFileSync(
-  new URL('../../src/semantic/public-filter-mixed-pending-original.sql', import.meta.url),
+  new URL('../../src/semantic/public-filter-mixed-pending-original.sql-fragment', import.meta.url),
   'utf8',
 );
 

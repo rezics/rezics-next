@@ -16,7 +16,7 @@ export const settledDiscoveryBookWithdrawalEvidence = readStatement(
     /\/\* discovery-withdrawal-parent \*\/[\s\S]*?\/\* end-discovery-withdrawal-parent \*\//,
     'SELECT p.prefix,p.physical_generation AS generation,p.registration,p.bootstrap,p.coverage_keys /* book-withdrawal-classifier-guard */',
   );
-const scope = readStatement('./public-filter-discovery-book-withdrawal-scope.sql');
+const scope = readStatement('./public-filter-discovery-book-withdrawal-scope.sql-fragment');
 
 // Capture checks the placement clock and eight tag lanes alongside the literal
 // proofs. Later roles also reserve up to eight changed identities from those lanes.
@@ -118,7 +118,7 @@ export const attachDiscoveryBookPit = readStatement('./public-filter-discovery-b
 export const attachRankedDiscoveryBookPit = attachDiscoveryBookPit.replace('$13)', '$13,$14,$15)');
 
 /** Persist the immutable Source cut and its exact Search claim together. */
-const capture = readStatement('./public-filter-discovery-book-withdrawal-capture.sql');
+const capture = readStatement('./public-filter-discovery-book-withdrawal-capture.sql-fragment');
 function withdrawalCapture(ready: boolean) {
   const guest = discoveryBookCaptureRegistration(
     'i.registration',

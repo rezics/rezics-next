@@ -5,7 +5,7 @@ import { absentBookRankFilter, type BookRankFilter } from './discovery-book-rank
 
 const settleBookWithdrawal = readFileSync(new URL('./discovery-settle-book-withdrawal.sql', import.meta.url), 'utf8');
 const publishBookWithdrawal = readFileSync(
-  new URL('./discovery-publish-book-withdrawal.sql', import.meta.url),
+  new URL('./discovery-publish-book-withdrawal.sql-fragment', import.meta.url),
   'utf8',
 ).replace('/* discovery-book-withdrawal-evidence */', () => settledDiscoveryBookWithdrawalEvidence);
 

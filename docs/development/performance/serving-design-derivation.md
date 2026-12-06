@@ -276,7 +276,7 @@ permits at the observed 368.32 permit-ms per success supported at most 86.88 com
 that residence time. The ordinary publisher was running, and the separate no-publisher cell
 also fell short of 150/s. A design must remove foreground work across the hold, including
 pre-query work. [Request-time classification](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
-[Exact capture evidence](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-scope.sql) ·
+[Exact capture evidence](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-scope.sql-fragment) ·
 [A permit and service bounds](single-a-work-bounds.md#how-much-work-must-the-ordinary-ranked-search-path-remove)
 
 1. Extend the ordinary Book publisher's existing named view and copy settlement. Publish a
@@ -325,7 +325,7 @@ after copy settlement. Replay rechecks the physical result before retrying publi
 view or receiver receipt clears the stored withdrawal. Capture may reuse it once its native
 copy, owner head, and sole dirty receiver home still agree. Capture still qualifies the parent
 and requested tags. An unavailable receipt leaves the existing exact classification in place.
-[Publisher](../../../services/kernel/src/search/discovery-publish-book-withdrawal.sql) ·
+[Publisher](../../../services/kernel/src/search/discovery-publish-book-withdrawal.sql-fragment) ·
 [Shared live withdrawal check](../../../services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql)
 
 Replaying a Book delete through mixed repair opens a new copy intent and clears the previous
@@ -903,7 +903,7 @@ erasure records no longer enters the ready capture plan. The migration initializ
 with the owner tables locked, and ordinary Book birth does not write the directory or its lanes.
 Measure activation time on the intended data volume and verify the complete HTTP request and
 ordinary publication together before drawing a latency or throughput conclusion.
-[Cold tag reads](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-scope.sql) ·
+[Cold tag reads](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-scope.sql-fragment) ·
 [Transactional eligibility](../../../services/kernel/db/semantic/migrations/20261203034000_discovery_book_direct_tags.sql) ·
 [Two-window native control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-tag-eligibility-pg19/two-window.log)
 
