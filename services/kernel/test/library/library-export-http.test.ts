@@ -800,6 +800,8 @@ test.each(['between pages', 'during the evidence page'])('Bangumi expiry %s stal
     });
   };
   try {
+    await sql`UPDATE library.library_export SET state='stale'
+      WHERE route=${route} AND account_id=${owner} AND state IN ('collecting','ready')`;
     await sql`UPDATE library.bangumi_upload SET expires_at=${new Date(capturedAt + 12 * 60_000).toISOString()}
       WHERE route=${route} AND account_id=${owner}`;
     const original = await capture();
