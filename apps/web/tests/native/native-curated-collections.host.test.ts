@@ -115,38 +115,23 @@ async function addSubjectFromSubjectPage(
   collectionTitle: string,
   times = 1,
 ): Promise<void> {
-  await page.goto(new URL(subject.href, fixture.stack.web).href, {
-    waitUntil: 'domcontentloaded',
-  });
-  await pageReady(page);
-  const disclosure = page.locator('details[data-add-to-collection]');
-  const summary = disclosure.locator('summary');
-  if (!(await disclosure.evaluate((element) => (element as HTMLDetailsElement).open))) await summary.click();
-  const load = disclosure.getByRole('button', {
-    name: 'Load collections',
-    exact: true,
-  });
-  if (await load.isVisible()) {
-    const response = await Promise.all([
-      page.waitForResponse(
-        (response) => response.request().method() === 'POST' && response.url().includes('_serverFn'),
-      ),
-      load.click(),
-    ]).then(([result]) => result);
-    expect(response.status()).toBeLessThan(400);
-  }
-  const collection = disclosure.getByRole('button', {
-    name: new RegExp(collectionTitle, 'i'),
-  });
-  await browserExpect(collection).toBeVisible();
   for (let index = 0; index < times; index++) {
-    const response = await Promise.all([
-      page.waitForResponse(
-        (response) => response.request().method() === 'POST' && response.url().includes('_serverFn'),
-      ),
-      collection.click(),
-    ]).then(([result]) => result);
-    expect(response.status()).toBeLessThan(400);
+    await page.goto(new URL(subject.href, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
+    await pageReady(page);
+    await page.getByRole('button', { name: 'Add to collection', exact: true }).click();
+    await browserExpect(page.getByRole('heading', { name: 'Your collections', exact: true })).toBeVisible();
+    const load = page.getByRole('button', { name: 'Load collections', exact: true });
+    if (await load.isVisible()) await load.click();
+    await page
+      .locator('[data-collection-rows]')
+      .getByRole('button')
+      .filter({ has: page.getByText(collectionTitle, { exact: true }) })
+      .click();
+    const review = page.locator('[data-add-collection-review]');
+    await browserExpect(review).toContainText(`Selected collection: ${collectionTitle}`);
+    await clickServerAction(page, () =>
+      review.getByRole('button', { name: 'Add to this collection', exact: true }).click(),
+    );
     await browserExpect(page.getByRole('alert').filter({ hasText: 'Added to collection.' })).toBeVisible();
   }
 }
