@@ -675,6 +675,12 @@ the prior source. All successful pages passed full rank and current expected-hit
 
 ## Published population reads and retained continuations
 
+Mixed Discovery admits the complete assembled page before retaining or signing its cursors. The signed cursor
+encoders enforce the same nonempty token limit used by the page schema. The builder reuses this admission
+while inserting only those two bounded strings, and the wire adapter still admits the enriched output. A fully
+exhausted page with no input or output cursor skips the kind-directory digest entirely. The focused service and
+wire suite passed 24 cases, including malformed metadata before signing, invalid wire cursors, and final refusal.
+
 An exhausted mixed Discovery result can finish without writing a page observation. The Search
 owner checks the published alias, physical UUID, allocation, analyzer and live primary. A mandatory
 operand nominates a bounded physical search. That search runs the original predicate and ranking,

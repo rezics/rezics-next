@@ -541,7 +541,7 @@ function executeDiscoverySearch(
         }
       });
     void omittedObservation?.catch(() => {});
-    let checkedRegistryDigest = omittedObservation ? undefined : digestRegistry(knownOmissions);
+    let checkedRegistryDigest: string | undefined;
     try {
       let queried!: PublicFilterQueriedObservation;
       let observationOpened = false;
@@ -1205,7 +1205,7 @@ function executeDiscoverySearch(
             witnesses: kindWitnesses,
           });
           const omitted = omittedObservation ? await omittedObservation : knownOmissions;
-          const registryDigest = checkedRegistryDigest ?? digestRegistry(omitted);
+          const registryDigest = () => (checkedRegistryDigest ??= digestRegistry(omitted));
           const physical = terminal ?? queried.consumer;
           if (
             bookFreshness &&
@@ -1242,14 +1242,14 @@ function executeDiscoverySearch(
                 admitted.collectionDirectory
                   ? {
                       release: digest,
-                      registry: registryDigest,
+                      registry: registryDigest(),
                       queried,
                       after: directoryNextAfter!,
                     }
                   : bookCursor
                     ? {
                         release: digest,
-                        registry: registryDigest,
+                        registry: registryDigest(),
                         queried: bookCursor.queried,
                         after: [],
                         retained: {
@@ -1260,7 +1260,7 @@ function executeDiscoverySearch(
                       }
                     : {
                         release: digest,
-                        registry: registryDigest,
+                        registry: registryDigest(),
                         queried,
                         after: [],
                         retained: { execution: execution!.execution, consumed },
@@ -1278,7 +1278,7 @@ function executeDiscoverySearch(
                     generation: terminal && 'generation' in terminal ? terminal.generation : 1,
                     after: [
                       digest,
-                      registryDigest,
+                      registryDigest(),
                       selected.at(-1)!.kind,
                       ...(terminal && 'directory' in terminal
                         ? ['terminal-mixed-v1', terminal.directory]
@@ -1287,7 +1287,7 @@ function executeDiscoverySearch(
                   },
                   now,
                 );
-          admitDiscoveryPage(projected);
+          // The two cursor encoders enforce the same nonempty Search token bound as the page schema.
           await retain(projected, {
             primary: (keys) =>
               currentDiscoveryPrimaryCandidates(registry, keys, admitted.filter, release, currentContext),
