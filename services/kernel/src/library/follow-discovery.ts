@@ -1,11 +1,10 @@
 /** Private bounded follow preparation for disclosed discovery and feed targets. The writer remains follows.ts. */
 import type { Pool } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
-import { readAccount } from './access-port.ts';
+import { readAccountHomeAuthority } from './access-port.ts';
 import { classifyUnavailability, requireAccessDeadline } from '../access/unavailable.ts';
 import { CommandUnavailableError } from '../access/contract/errors.ts';
 import { mintReadTime, releaseOperationalTime } from '../command/command.ts';
-import { readPartition } from '../partition/partition.ts';
 import { accessCheck } from '../request/access-check.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -76,19 +75,10 @@ export async function readFollowDiscovery(
     try {
       return await withFollowDiscoveryReadConnection(dependencies.pool, deadline, async (client) => {
         if (hasTargets) time = await mintReadTime(client, dependencies.clock);
-        const home = await readPartition(client, partition);
+        const home = await readAccountHomeAuthority(client, accountId, authnEpoch);
         if (!home || home.writeState !== 'active' || home.movedTo !== null)
           throw new CommandUnavailableError('fenced', partition);
-        const account = await readAccount(client, route, accountId);
-        if (
-          !account ||
-          account.kind !== 'actor' ||
-          account.state !== 'active' ||
-          account.fenced ||
-          account.minimumAuthnEpoch > BigInt(authnEpoch)
-        ) {
-          return null;
-        }
+        if (!home.allowed) return null;
         const placement = { epoch: home.epoch, node: home.node };
         // The empty overlay still closes against the acting account and its home.
         if (!hasTargets) return { ...placement, rows: [] };

@@ -4,6 +4,7 @@ import type { deadlineClient as NativeDeadlineClient, within as NativeWithin } f
 import type {
   readAccount as NativeReadAccount,
   readAccountCommandState as NativeReadAccountCommandState,
+  readAccountHomeAuthority as NativeReadAccountHomeAuthority,
 } from '../access/account-data.ts';
 import type {
   actingCommandAccount as NativeActingCommandAccount,
@@ -84,6 +85,7 @@ export type LibraryAccessPorts = Readonly<{
   within: typeof NativeWithin;
   readAccount: typeof NativeReadAccount;
   readAccountCommandState: typeof NativeReadAccountCommandState;
+  readAccountHomeAuthority: typeof NativeReadAccountHomeAuthority;
   actingCommandAccount: typeof NativeActingCommandAccount;
   commandAccessContext: typeof NativeCommandAccessContext;
   requireCommandAdmission: typeof NativeRequireCommandAdmission;
@@ -140,6 +142,9 @@ export const readAccount: LibraryAccessPorts['readAccount'] = (...args) => requi
 
 export const readAccountCommandState: LibraryAccessPorts['readAccountCommandState'] = (...args) =>
   requireLibraryAccess().readAccountCommandState(...args);
+
+export const readAccountHomeAuthority: LibraryAccessPorts['readAccountHomeAuthority'] = (...args) =>
+  requireLibraryAccess().readAccountHomeAuthority(...args);
 
 export const actingCommandAccount: LibraryAccessPorts['actingCommandAccount'] = (...args) =>
   requireLibraryAccess().actingCommandAccount(...args);

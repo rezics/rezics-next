@@ -2807,6 +2807,8 @@ Collection structure-history routes retain the current operation IDs `collection
 `{ targetId, targetType: subject|collection|space, source }` tuples, not index hints. It derives the home only from the explicit
 Account actor and returns signed-out, unavailable or current account/partition/rows with exact follow/unfollow advice.
 Two fresh home snapshots recheck active actor kind, fencing, authn epoch and partition incarnation.
+Each snapshot uses one exact Access query to observe the account and its routed home together.
+The empty native overlay makes two authority queries across its two snapshots, down from four separate reads.
 For nonempty input, each snapshot evaluates current own-account Access for the offered write directions and
 seeks <=100 complete `(route, account_id, target_id)` keys. Reading one's own follow state uses the authenticated-account
 contract without a read scope. Empty input still rechecks the account and home twice and returns the same empty

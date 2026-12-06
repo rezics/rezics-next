@@ -105,14 +105,16 @@ test('an empty Follow overlay observes the live account twice without preparing 
     },
   };
   async function read(afterFirstSnapshot?: () => Promise<void>) {
-    let accountReads = 0;
+    let authorityReads = 0;
+    let separateReads = 0;
     let followReads = 0;
     let commits = 0;
     const value = await withQueryAccounting(
       {
         connection: (dispatch) => dispatch(),
         async query(sql, _, dispatch) {
-          if (sql.includes('FROM access.account')) accountReads++;
+          if (sql.includes('FROM core.partition') && sql.includes('JOIN access.account')) authorityReads++;
+          else if (sql.includes('FROM access.account') || sql.includes('FROM core.partition')) separateReads++;
           if (sql.includes('JOIN library.follow')) followReads++;
           const result = await dispatch();
           if (sql === 'COMMIT' && ++commits === 1) await afterFirstSnapshot?.();
@@ -121,7 +123,7 @@ test('an empty Follow overlay observes the live account twice without preparing 
       },
       () => readFollowDiscovery(dependencies, actor, [], Date.now() + 30_000),
     );
-    return { value, accountReads, followReads, commits };
+    return { value, authorityReads, separateReads, followReads, commits };
   }
   const initial = await read();
   expect(initial.value).toEqual({
@@ -130,7 +132,8 @@ test('an empty Follow overlay observes the live account twice without preparing 
     partition: partitionOf(route),
     rows: [],
   });
-  expect(initial.accountReads).toBe(2);
+  expect(initial.authorityReads).toBe(2);
+  expect(initial.separateReads).toBe(0);
   expect(initial.commits).toBe(2);
   expect(initial.followReads).toBe(0);
   expect(actions).toEqual([]);
@@ -145,7 +148,8 @@ test('an empty Follow overlay observes the live account twice without preparing 
     });
     expect(fenced).toEqual({
       value: { state: 'unavailable', reason: 'identity' },
-      accountReads: 2,
+      authorityReads: 2,
+      separateReads: 0,
       followReads: 0,
       commits: 2,
     });

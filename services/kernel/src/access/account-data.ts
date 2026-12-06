@@ -1,12 +1,13 @@
-import { preparedStatementClient } from '../database/native-source-query.ts';
+import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import type { Pool, PoolClient } from 'pg';
-import { routeOf } from '../route/route.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import agentPagesPage from './agent-pages-page.sql';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import accountRead from './account-read.sql';
 import commandStateRead from './account-command-state.sql';
+import accountHomeAuthorityRead from './account-home-authority.sql';
 import publicPage from './public-identity-page.sql';
 import publicIdentityObservationRead from './public-identity-observation.sql';
 import organizationRoleRead from './account-organization-role.sql';
@@ -65,6 +66,19 @@ export async function readAccountCommandState(
     commandStateRead.run(client, input),
   );
   return row ? { ...row, minimumAuthnEpoch: BigInt(row.minimumAuthnEpoch) } : null;
+}
+
+/** Observe the owning home and current private-read authority together on the caller's snapshot. */
+export function readAccountHomeAuthority(client: Queryable, accountId: string, authnEpoch: number) {
+  const route = routeOf(accountId);
+  if (route === null || !Number.isSafeInteger(authnEpoch) || authnEpoch <= 0)
+    throw new RangeError('Invalid account-home authority key');
+  return nativeSourceQuery(
+    client,
+    accountHomeAuthorityRead,
+    { route, account_id: accountId, partition_no: partitionOf(route), authn_epoch: BigInt(authnEpoch) },
+    { name: 'access_account_home_authority_v1' },
+  );
 }
 
 /** One current public identity plus the native facts needed to reobserve its avatar disclosure. */
