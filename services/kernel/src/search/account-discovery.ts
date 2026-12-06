@@ -506,11 +506,18 @@ class DiscoveryBookHomesBusy extends Error {}
 
 type DiscoveryWriterHomes = number | { homes: number[]; allowPartial?: true };
 
+type DiscoveryTargetWork<T> = (
+  client: PoolClient,
+  index: string,
+  oneServingCopy: boolean,
+  heldHomes?: readonly number[],
+) => Promise<T>;
+
 async function withPhysicalDiscoveryTarget<T>(
   pool: Pool,
   search: OpenSearch,
   target: DiscoveryTarget,
-  work: (client: PoolClient, index: string, oneServingCopy: boolean, heldHomes?: readonly number[]) => Promise<T>,
+  work: DiscoveryTargetWork<T> | { settle: DiscoveryTargetWork<T> },
   purge: boolean,
   context?: DiscoveryProjectionContext,
   writerHomes?: DiscoveryWriterHomes,
@@ -554,7 +561,7 @@ async function withPhysicalDiscoveryTarget<T>(
            WHERE partition_no=0 AND prefix=$1 AND generation=$2`,
           [target.prefix, target.generation, purge],
         ),
-        writerHomes === undefined
+        writerHomes === undefined || typeof work !== 'function'
           ? undefined
           : matchDiscoveryPhysicalTarget(transport, target, 'current', servingCopies),
       ]);
@@ -571,9 +578,19 @@ async function withPhysicalDiscoveryTarget<T>(
         throw new DiscoveryPhysicalTargetChangedError();
       if (physical.status === 'rejected') throw physical.reason;
       const matched =
-        physical.value === undefined ? await matchDiscoveryPhysicalTarget(transport, target) : physical.value;
+        physical.value === undefined
+          ? await matchDiscoveryPhysicalTarget(
+              transport,
+              target,
+              'current',
+              typeof work === 'function' ? undefined : servingCopies,
+            )
+          : physical.value;
       if (!matched) throw new DiscoveryPhysicalTargetChangedError();
       if (context) projectionRemaining(context);
+      // Previously verified winners need only native settlement under the current physical check.
+      if (typeof work !== 'function')
+        return await work.settle(client, index, matched.oneServingCopy === true, group?.homes);
       const value = await work(client, index, matched.oneServingCopy === true, group?.homes);
       const current = await matchDiscoveryPhysicalTarget(transport, target, 'current', matched.oneServingCopy);
       if (!current || (matched.oneServingCopy && !current.oneServingCopy))
@@ -716,36 +733,37 @@ export function createDiscoveryProjection(options: {
         pool,
         search,
         target,
-        async (_client, _index, oneServingCopy, heldHomes) => {
-          if (!oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
-          const held = new Set(heldHomes);
-          return readback.map((result, index) => {
-            // A busy home will reacquire its own custody and read back again.
-            if (result.status === 'rejected' || held.has(members[index]!.home)) return result;
-          });
+        {
+          async settle(client, _index, oneServingCopy, heldHomes) {
+            if (!oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
+            const held = new Set(heldHomes);
+            const results = readback.map((result, index) => {
+              // A busy home will reacquire its own custody and read back again.
+              if (result.status === 'rejected' || held.has(members[index]!.home)) return result;
+            });
+            // Each original home needs all of its own attempts before advancing its checkpoint.
+            const settled = await settleDiscoveryBookCopyGroups(
+              client,
+              target,
+              members.map(({ copies }, i) => {
+                const result = results[i];
+                return result?.status === 'fulfilled' ? withVisibleBookWrites(copies, result.value) : [];
+              }),
+            );
+            for (const [i, result] of results.entries()) {
+              if (result?.status === 'fulfilled' && !settled.has(i))
+                results[i] = {
+                  status: 'rejected',
+                  reason: new SearchUnavailableError('Discovery write intent changed before settlement'),
+                };
+            }
+            return results;
+          },
         },
         false,
         undefined,
         { homes, allowPartial: true },
         true,
-        async (client, results) => {
-          // Each original home needs all of its own attempts before advancing its checkpoint.
-          const settled = await settleDiscoveryBookCopyGroups(
-            client,
-            target,
-            members.map(({ copies }, i) => {
-              const result = results[i];
-              return result?.status === 'fulfilled' ? withVisibleBookWrites(copies, result.value) : [];
-            }),
-          );
-          for (const [i, result] of results.entries()) {
-            if (result?.status === 'fulfilled' && !settled.has(i))
-              results[i] = {
-                status: 'rejected',
-                reason: new SearchUnavailableError('Discovery write intent changed before settlement'),
-              };
-          }
-        },
       );
     } catch (error) {
       // These server errors prove the single settlement statement aborted.

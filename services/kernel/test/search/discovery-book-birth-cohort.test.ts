@@ -8,14 +8,14 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
-import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
+import { createDiscoveryProjection, DiscoveryPhysicalTargetChangedError } from '../../src/search/account-discovery.ts';
 import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
 import { discoveryIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
-async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
+async function exerciseBookRefreshCohort(mode: 'moved' | 'busy' | 'physical') {
   const f = await fixture({ isolated: true, bookSearchFacets: true });
   const pool = f.db.pool;
   const q = (statement: string, ...values: unknown[]) => f.db.admin.query(statement, values);
@@ -86,19 +86,24 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
       { _id: string; _index: string; _version: string; _source: { id: string }; _seq_no: number; _primary_term: number }
     >();
     let refreshes = 0;
+    let groupReadBack = false;
+    let postReadbackPhysicalChecks = 0;
     const search: OpenSearch = {
       bulk: noRead,
       async request<T>(method: string, path: string, body?: unknown) {
-        if (method === 'GET' && path === '/' + index)
+        if (method === 'GET' && path === '/' + index) {
+          if (groupReadBack) postReadbackPhysicalChecks++;
+          const uuid = groupReadBack && mode === 'physical' ? 'replaced-allocation' : target.uuid;
           return {
             status: 200,
             body: {
               [index]: {
                 mappings: mapping,
-                settings: { index: { uuid: target.uuid, number_of_shards: '1', number_of_replicas: '0' } },
+                settings: { index: { uuid, number_of_shards: '1', number_of_replicas: '0' } },
               },
             } as T,
           };
+        }
         if (method === 'GET' && path === '/' + index + '/_mapping')
           return { status: 200, body: { [index]: { mappings: mapping } } as T };
         if (method === 'POST' && path === '/' + index + '/_refresh') {
@@ -146,6 +151,7 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
               assert.equal(generation.rows[0]?.clear, true);
               readingBack.resolve();
               await finishReadback.promise;
+              groupReadBack = true;
             } else {
               assert.equal(mode, 'busy');
               assert.deepEqual(
@@ -254,6 +260,7 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
             query(sql, _operands, dispatch) {
               if (!sql.includes('UPDATE search.discovery_copy c SET settled=true') || ++copySettlements !== 1)
                 return dispatch();
+              assert.equal(postReadbackPhysicalChecks, 1, 'shared settlement checks the allocation once under custody');
               assert.equal(settlementWaiters.has(book.home), false);
               settling.resolve();
               return finishSettlement.promise.then(dispatch);
@@ -305,11 +312,32 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
         delayed.id,
       );
       assert.equal(updated.rowCount, 1);
-    } else {
+    } else if (mode === 'busy') {
       busyOwner = await f.db.admin.connect();
       await busyOwner.query('SELECT pg_advisory_lock(hashtext($1),$2::integer)', [index, delayed.home]);
     }
     finishReadback.resolve();
+    if (mode === 'physical') {
+      for (const outcome of await settled) {
+        assert.equal(outcome.status, 'rejected');
+        assert.ok(outcome.reason instanceof DiscoveryPhysicalTargetChangedError);
+      }
+      assert.equal(postReadbackPhysicalChecks, 1);
+      assert.equal(copySettlements, 0);
+      assert.deepEqual(
+        (await copies()).rows.map(({ settled }) => settled),
+        [false, false, false],
+      );
+      const checkpoints = await q(
+        'SELECT partition_no,position::text FROM core.consumer_checkpoint WHERE consumer=$1',
+        consumer,
+      );
+      assert.deepEqual(
+        new Map(checkpoints.rows.map(({ partition_no, position }) => [partition_no, position])),
+        new Map(books.map(({ home, before }) => [home, before])),
+      );
+      return;
+    }
     const settlementTimeout = new AbortController();
     try {
       await Promise.race([
@@ -326,6 +354,14 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
         new Map(waiting.rows.map(({ partition_no, position }) => [partition_no, position])),
         new Map(books.map(({ home, before }) => [home, before])),
       );
+      const held = await q(
+        `SELECT bool_and(NOT pg_try_advisory_xact_lock(hashtext($1),home)) AS homes_held,
+                NOT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS generation_held
+         FROM unnest($2::integer[]) slot(home)`,
+        index,
+        books.map(({ home }) => home),
+      );
+      assert.deepEqual(held.rows, [{ homes_held: true, generation_held: true }]);
     } finally {
       settlementTimeout.abort();
       finishSettlement.resolve();
@@ -410,3 +446,6 @@ test.each(['moved', 'busy'] as const)(
   'a Book refresh cohort settles valid homes together with a %s home',
   exerciseBookRefreshCohort,
 );
+
+test('a replaced physical Book index refuses every cohort settlement and checkpoint', () =>
+  exerciseBookRefreshCohort('physical'));
