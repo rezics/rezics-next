@@ -160,7 +160,7 @@ export async function createSubject(
   const command = checked.violations.length
     ? await preflightCommandReceipt<Item>(pool, commandOptions)
     : await runIdentityTerminalCommand(pool, commandOptions, async (tx, { transactionId }) => {
-        const result = await writeSubjectNative(tx, transactionId, { target, item, release }, validated);
+        const result = await writeSubjectNative(tx, transactionId, { target, item, release }, { validated });
         // Access supplies the admitted identity; bind every actual event, including publication events.
         await declareCommandHistory(tx, CREATE_SUBJECT, {
           response: { artifactType: 'command-receipt/v1', accounts: [] },
@@ -190,7 +190,7 @@ async function writeSubjectNative(
   tx: CommandTransaction,
   transactionId: string,
   options: SubjectWriteOptions,
-  validated?: ReturnType<typeof checkSubjectInput>,
+  ordinaryCreate?: { validated: ReturnType<typeof checkSubjectInput> | undefined },
 ) {
   await admitIdentityTerminalCapture(tx, [options.target.id]);
   const initialSourceSet = stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
@@ -200,7 +200,7 @@ async function writeSubjectNative(
   const input = options.item as Record<string, unknown>;
   const authored = options.source === undefined;
   const checked =
-    validated ??
+    ordinaryCreate?.validated ??
     checkSubjectInput(options.item, options.release.release, authored ? rejectContent : rejectBulkContent, authored);
   if (checked.violations.length) throw new SubjectInputError(checked.violations);
   const type = typeof input?.type === 'string' ? input.type : String(input.type);
@@ -248,6 +248,15 @@ async function writeSubjectNative(
   if (targetErrors.length) throw new SubjectInputError(targetErrors);
   const finishFollowsReservation = await reserveSelectedFollowsCreation(tx, options.release, facts, !authored);
   const sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
+  const initializesAuthorship = authored && creationDeclares(tx, revisionResource(subjectId, 1));
+  const canonicalBookLabels =
+    ordinaryCreate && initializesAuthorship && type === 'schema:Book' && creationDeclares(tx, options.target)
+      ? jsonParameter(
+          facts
+            .filter((fact) => fact.kind === 'label' && fact.operation === 'assert')
+            .map(({ language, slot_id, log_seq, body }) => ({ language, slot_id, log_seq, body })),
+        )
+      : null;
   await insertSubject.run(tx, {
     route,
     subject_id: subjectId,
@@ -257,6 +266,7 @@ async function writeSubjectNative(
       (fact) => fact.kind !== 'statement' || !isRelationProperty(options.release.release, fact.property!),
     ).length,
     current_release: options.release.digest,
+    canonical_book_labels: canonicalBookLabels,
   });
   await createRevision.run(tx, {
     route,
@@ -266,8 +276,7 @@ async function writeSubjectNative(
     source: options.source ?? accountSource(tx, statementSubjects),
   });
   // Historic trusted callbacks carry no creation capability and acquire no author rights.
-  if (authored && creationDeclares(tx, revisionResource(subjectId, 1)))
-    await initializeRevisionAuthorship(tx, { subject: subjectId, revision: 1 });
+  if (initializesAuthorship) await initializeRevisionAuthorship(tx, { subject: subjectId, revision: 1 });
   if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
   else await initializeIdentitySubject(tx, subjectId);
   const events: { type: string; subject: string; data: unknown }[] = [
