@@ -194,7 +194,17 @@ its lock cost on both sides. The existing finite model has 57 stale replies usin
 present dependencies and zero with complete guarded proofs across 105 modeled schedules. The guarded arm falls
 back 75 times. Verify on a native mounted route with same-Subject-version Source withdrawal/restoration, a paused
 200/304 request, deployment replacement, and a listener missing invalidation events. Price writer overhead, cold
-rebuilds, hit coverage and the complete response. [Owner-dependent proof and model](subject-detail-invalidation.md#bounded-source-protocol) ·
+rebuilds, hit coverage and the complete response.
+
+Approved mounted run `mxc5qzzh-60553342` held the actual Source metadata read on an anonymous Book with one
+imported label. After the Content owner accepted a withdrawal, the held response still contained the previous
+label and SourceRecord. A fresh response removed both. The four responses kept the same holder revision and
+ETag, including requests carrying that ETag in `If-None-Match`. A previously absent metadata row also changed
+the response body under the same ETag. Closure needs a fresh exact source observation after this asynchronous
+read. Implement that check for the selected exact dependencies first, including an unrelated-source control.
+Price any body reuse against the corrected path.
+[Native anonymous Detail control](../../../.temp/detail-body-reuse-native.log) ·
+[Owner-dependent proof and model](subject-detail-invalidation.md#bounded-source-protocol) ·
 [Existing public HTML boundary](../../seo.md#public-html-cache)
 
 ## Share publication work while keeping logical settlement exact
