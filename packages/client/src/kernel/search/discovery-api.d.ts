@@ -94,9 +94,12 @@ export interface AccountDiscoverySource {
         position: bigint;
         count: number;
     }>;
-    countPartitions?(partitions: readonly number[]): Promise<ReadonlyMap<number, {
+    countPartitions?(partitions: readonly number[], options?: {
+        includeRawAbsence?: boolean;
+    }): Promise<ReadonlyMap<number, {
         position: bigint;
         count: number;
+        rawEmpty?: boolean;
     }>>;
     readEmptyFirstPages?(partitions: readonly number[]): Promise<ReadonlyMap<number, bigint>>;
     page(partition: number, after: AccountPageKey | null, limit: number): Promise<AccountSnapshot & {
