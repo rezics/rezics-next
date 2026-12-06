@@ -95,17 +95,14 @@ JOIN semantic.public_filter_repair_step seal ON (seal.partition_no,seal.bootstra
   AND seal.complete AND seal.verified_root IS NOT NULL AND seal.verified_next IS NULL AND seal.ack_after=4096
 WHERE NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(r.id,r.coverage_generation))
   AND NOT search.discovery_replacement_physical_pending(g.prefix,g.generation,t.physical_target)
-  AND (SELECT count(*) FROM search.public_filter_coverage_home h
-    JOIN core.partition home_owner ON home_owner.partition_no=h.source_home
-      AND home_owner.epoch=h.source_epoch AND home_owner.write_state='active' AND home_owner.moved_to IS NULL
-    JOIN search.public_filter_coverage_baseline base
-      ON (base.partition_no,base.registration,base.bootstrap,base.source_home,base.source_epoch)=
-         (h.partition_no,h.registration,b.bootstrap,h.source_home,h.source_epoch)
+  -- Each key join returns at most one row per home. Require the full prefix
+  -- and a true comparison for every row, including nullable ACK operands.
+  AND (SELECT count(*)=4096 AND bool_and((
+      home_owner.epoch=h.source_epoch AND home_owner.write_state='active' AND home_owner.moved_to IS NULL
+      AND base.source_epoch=h.source_epoch
       AND (base.source_position,base.native_enqueue_revision)=(h.acknowledged_position,h.acknowledged_native_enqueue)
       AND base.native_revision IS NOT DISTINCT FROM h.acknowledged_native_revision
       AND base.native_claim_revision IS NOT DISTINCT FROM h.acknowledged_native_claim_revision
-    JOIN semantic.public_filter_home_enrollment enrollment
-      ON (enrollment.partition_no,enrollment.bootstrap)=(base.source_home,b.bootstrap)
       AND (enrollment.registration_partition,enrollment.registration,enrollment.read_definition,enrollment.owner_epoch,
         enrollment.source_position,enrollment.creation_position,enrollment.native_enqueue_revision,enrollment.receipt)=
         (0,r.id,d.read_definition,base.source_epoch,base.source_position,base.creation_position,
@@ -113,17 +110,25 @@ WHERE NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(r.id,r.covera
       AND enrollment.complete
       AND enrollment.native_revision IS NOT DISTINCT FROM base.native_revision
       AND enrollment.native_claim_revision IS NOT DISTINCT FROM base.native_claim_revision
-      AND enrollment.creation_consumer='public_filter_'||replace(b.bootstrap::text,'-','')
-    JOIN core.consumer_checkpoint creation
-      ON (creation.partition_no,creation.consumer)=(enrollment.partition_no,enrollment.creation_consumer)
+      AND enrollment.creation_consumer=creation.consumer
       AND creation.position<=enrollment.creation_position
       AND (creation.epoch IS NULL OR creation.epoch=enrollment.owner_epoch)
-    JOIN semantic.public_filter_privacy_head privacy ON privacy.partition_no=h.source_home
       AND privacy.owner_epoch=h.source_epoch AND privacy.position>=base.source_position AND NOT privacy.population_fenced
-    WHERE (h.partition_no,h.registration,h.baseline_bootstrap)=(0,r.id,b.bootstrap)
+      AND h.baseline_bootstrap=b.bootstrap
       AND (h.acknowledged_baseline,h.acknowledged_observation,h.acknowledged_execution,h.acknowledged_settlement)=
         (b.bootstrap,o.observation,e.id,home.acknowledged_settlement)
-      AND h.source_home BETWEEN 0 AND 4095 AND NOT h.behind)=4096
+      AND NOT h.behind
+    ) IS TRUE)
+    FROM search.public_filter_coverage_home h
+    JOIN core.partition home_owner ON home_owner.partition_no=h.source_home
+    JOIN search.public_filter_coverage_baseline base
+      ON (base.partition_no,base.registration,base.bootstrap,base.source_home)=(0,r.id,b.bootstrap,h.source_home)
+    JOIN semantic.public_filter_home_enrollment enrollment
+      ON (enrollment.partition_no,enrollment.bootstrap)=(h.source_home,b.bootstrap)
+    JOIN core.consumer_checkpoint creation
+      ON (creation.partition_no,creation.consumer)=(h.source_home,'public_filter_'||replace(b.bootstrap::text,'-',''))
+    JOIN semantic.public_filter_privacy_head privacy ON privacy.partition_no=h.source_home
+    WHERE (h.partition_no,h.registration)=(0,r.id) AND h.source_home BETWEEN 0 AND 4095)
   AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(d.coverage_keys))
   AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_head WHERE population_fenced)
 LIMIT 1;
