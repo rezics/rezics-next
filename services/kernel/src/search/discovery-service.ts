@@ -655,6 +655,7 @@ function executeDiscoverySearch(
       const home =
         !hitCursor || homeCursor ? await config.openHomeOrder?.(nativePlan, homeCursor, binding, now) : undefined;
       if (homeCursor && !home) throw new ProblemError('search_restart_required');
+      const ownerRead = <T>(keys: number, read: () => Promise<T>) => (home ? home.owner(keys, read) : read());
       let homeAfter = home?.after;
       const bookView = isBookViewRequest(request);
       const terminalBook =
@@ -745,51 +746,53 @@ function executeDiscoverySearch(
         observedExhausted?: boolean,
         retainLookahead?: (key: DiscoveryKey) => void,
       ) =>
-        currentDiscoveryCandidates(
-          registry,
-          candidates,
-          admitted.filter,
-          release,
-          {
-            ...currentContext,
-            ...(matchEvidencePlan ? { matchEvidencePlan } : {}),
-            ...(bookView && { allowDefiniteRelationNonmatches: true }),
-            ...(bookTerms !== undefined &&
-              currentContext.currentTextProjection === 'terms' && {
-                initialBookTerms: bookTerms,
-                ...(bookView &&
-                  config.bookCandidateChecksForPage && {
-                    retainBookCandidateClose: (check: BookPageDisclosureCheck) => bookCandidateChecks.push(check),
-                  }),
-                ...(bookView &&
-                  remaining !== undefined && {
-                    bookPage: {
-                      remaining,
-                      seen,
-                      ...(bookTerms &&
-                        hits.length === 0 &&
-                        config.readBookPageSummaries &&
-                        retainLookahead && {
-                          readSummaries: config.readBookPageSummaries,
-                          exhausted: observedExhausted === true,
-                          retainLookahead,
-                        }),
-                    },
-                  }),
-                ...(bookView &&
-                  admitted.text &&
-                  config.currentBookTextMatches && {
-                    currentBookTextBatch: (subjects: readonly IndexedSubject[]) =>
-                      config.currentBookTextMatches!(
-                        terminal?.physicalTarget ?? queried.consumer.physicalTarget,
-                        subjects,
-                        admitted.text!,
-                      ),
-                  }),
-              }),
-            ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
-          },
-          config.disclosure,
+        ownerRead(candidates.length, () =>
+          currentDiscoveryCandidates(
+            registry,
+            candidates,
+            admitted.filter,
+            release,
+            {
+              ...currentContext,
+              ...(matchEvidencePlan ? { matchEvidencePlan } : {}),
+              ...(bookView && { allowDefiniteRelationNonmatches: true }),
+              ...(bookTerms !== undefined &&
+                currentContext.currentTextProjection === 'terms' && {
+                  initialBookTerms: bookTerms,
+                  ...(bookView &&
+                    config.bookCandidateChecksForPage && {
+                      retainBookCandidateClose: (check: BookPageDisclosureCheck) => bookCandidateChecks.push(check),
+                    }),
+                  ...(bookView &&
+                    remaining !== undefined && {
+                      bookPage: {
+                        remaining,
+                        seen,
+                        ...(bookTerms &&
+                          hits.length === 0 &&
+                          config.readBookPageSummaries &&
+                          retainLookahead && {
+                            readSummaries: config.readBookPageSummaries,
+                            exhausted: observedExhausted === true,
+                            retainLookahead,
+                          }),
+                      },
+                    }),
+                  ...(bookView &&
+                    admitted.text &&
+                    config.currentBookTextMatches && {
+                      currentBookTextBatch: (subjects: readonly IndexedSubject[]) =>
+                        config.currentBookTextMatches!(
+                          terminal?.physicalTarget ?? queried.consumer.physicalTarget,
+                          subjects,
+                          admitted.text!,
+                        ),
+                    }),
+                }),
+              ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
+            },
+            config.disclosure,
+          ),
         );
       const selectRows = async (
         candidates: readonly DiscoveryEngineHit[],
@@ -1336,17 +1339,14 @@ function executeDiscoverySearch(
           // The two cursor encoders enforce the same nonempty Search token bound as the page schema.
           await retain(projected, {
             primary: (keys) =>
-              currentDiscoveryPrimaryCandidates(registry, keys, admitted.filter, release, currentContext),
+              ownerRead(keys.length, () =>
+                currentDiscoveryPrimaryCandidates(registry, keys, admitted.filter, release, currentContext),
+              ),
             async selected(keys) {
               const inputs = keys.map((key) => selectedRaw.get(selectedIdentity(key)));
               const raw = [...new Set(inputs.flatMap((candidate) => (candidate ? [candidate] : [])))];
-              const current = await currentDiscoveryCandidates(
-                registry,
-                raw,
-                admitted.filter,
-                release,
-                currentContext,
-                config.disclosure,
+              const current = await ownerRead(raw.length, () =>
+                currentDiscoveryCandidates(registry, raw, admitted.filter, release, currentContext, config.disclosure),
               );
               return inputs.map((candidate, index) => {
                 const hit = candidate && current.get(candidate);

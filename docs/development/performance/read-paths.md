@@ -1210,6 +1210,20 @@ rows and repeats current disclosure after Content enrichment. The cursor expires
 capture, and the worker retires the exact native PIT through its durable claim. The grouped Home
 control above used 760–761 serving WAL syncs for 80 pages per process.
 
+The shared reader applies the retained consumer's page-wide ceilings. It charges each candidate
+that enters an owner read, each non-control SQL and engine dependency, cumulative SQL operands
+and rows, and the larger of the engine's exact wire or logical byte charge. All raw windows and
+the closing verification use the same allowance. The engine's response reader receives that
+allowance's remaining bytes before each dispatch. The raw source projection carries only native
+identity, position, security revision and order proof. Current disclosure still reads card fields
+from their owner.
+
+A loopback transport control used three 1.30 MB replies and a 0.45 MB current Source query result.
+The initial window and first refill fit, and the second refill crossed the single 4 MiB allowance.
+The same three windows fit when the control omitted the Source read. The approved mounted Home
+fixture drops its own database and index at completion. The historical retained comparison and
+the private checkout controls cover different workloads, with no matched serving and worker price.
+
 A private PostgreSQL 19.0 control held the read-only checkout for one second. The closer refused to
 settle while it was held and acquired the advisory lock after rollback. The reader emitted zero WAL
 records. A separate abrupt-loss control terminated the reader backend while a tagged native
