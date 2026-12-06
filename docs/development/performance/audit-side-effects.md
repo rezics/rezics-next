@@ -200,10 +200,13 @@ Approved mounted run `mxc5qzzh-60553342` held the actual Source metadata read on
 imported label. After the Content owner accepted a withdrawal, the held response still contained the previous
 label and SourceRecord. A fresh response removed both. The four responses kept the same holder revision and
 ETag, including requests carrying that ETag in `If-None-Match`. A previously absent metadata row also changed
-the response body under the same ETag. Closure needs a fresh exact source observation after this asynchronous
-read. Implement that check for the selected exact dependencies first, including an unrelated-source control.
-Price any body reuse against the corrected path.
-[Native anonymous Detail control](../../../.temp/detail-body-reuse-native.log) ·
+the response body under the same ETag. Detail now checks the selected imported support and its holder at a fresh response cut. Native run
+`mxc6uiiv-9899a3e7` passed 61 assertions. In the controlled race it returned retryable 503, then a fresh 200
+without the withdrawn text, SourceRecord or self-summary label. An unrelated withdrawal preserved exact body
+bytes. No-Source Detail made no fence query. The one-holder, one-tuple shape adds four logical reads. Price
+future body reuse against that corrected path.
+[Native counterexample](../../../.temp/detail-body-reuse-native.log) ·
+[Corrected mounted route](../../../.temp/detail-source-withdrawal-final.log) ·
 [Owner-dependent proof and model](subject-detail-invalidation.md#bounded-source-protocol) ·
 [Existing public HTML boundary](../../seo.md#public-html-cache)
 
