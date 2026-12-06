@@ -79,6 +79,8 @@ for throughput qualification after the focused checks pass.
 
 The audit's projected multipliers remain hypotheses. Use the same admitted workload in both arms and require correct
 bodies, ordered results, durable replay, and bounded publication lag before crediting a system-wide gain.
+The [side-effect decision record](audit-side-effects.md) specifies replacements and falsifiers for the shortcuts
+that change existing proof, custody or continuation work.
 
 The native Book candidate control observed one SQL command per warm relation-release read, down from three.
 Both observations still read the live head. An uncached release body retains a separate consistent snapshot,
