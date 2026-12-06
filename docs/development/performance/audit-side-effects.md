@@ -446,24 +446,56 @@ suppression after the first page, and checked forward and inverse results after 
 restoration. Runs `mxcas37t-206a65bb` and `mxcaog7h-028877c8` also reproduced the same two wider fixture
 failures in identity publication and the viewer-action catalogue.
 
-Moving the remaining fanout requires readiness at both ordered seek boundaries. A newly Global-selected target can
-require a new suppression even when the Context intent is unchanged. A removed Global target may become a new
-local positive when an explicit replacement selected the same candidate. The readers choose their limit and
-continuation before current Source disclosure. A later fact check can remove a stale candidate and cannot recover
-a positive absent from the ordered input.
+The forward and inverse page read available Context defaults on the same snapshot as the ordered
+seek. A closing snapshot checks Context custody again with the selected native statements, including when
+the page is empty. Native run `mxcba377-df896745` passed fencing the Context owner after the opening
+snapshot in both directions, with populated and empty pages. A populated community page reuses its
+two existing snapshots for Context reads. Global adoption retained the 105-statement result.
 
-Live selection can store every explicit local replacement as an independent positive and apply Context defaults,
-adoption and inherited rejection to the ordered Global input before taking the page. A worker can instead project
-the changes for each changed Global key using the Context intent at the triggering revision, with a completion
-witness for the exact observing holder and target ranges. That witness must cover missing rows, inbound-only
-qualifier targets and all continuation commits. A source checkpoint reached after the first event cannot establish
-the continuation's completion. Keep the late Source and disclosure checks. Compare exact small pages while
-deferring Context projection, then exercise a newer local edit, replay, hidden or unavailable Contexts, and immediate
-withdrawal before switching either reader.
+Moving the remaining fanout requires a completeness check before ordered selection. An explicit
+replacement may select the same candidate as Global. When Global drops that candidate, the community
+layer needs a positive row even if local intent stays unchanged. A new Global key can also require
+a suppression. An after-page disclosure check only sees candidates already present in the page.
+Reconstructing an older delta against a newer local decision can leave a suppression behind. A holder
+key refresh can copy the stale suppression with a newer revision and prevent the correct tombstone
+from applying.
+
+A deferred repair can use the current native selection for each complete dirty edge key. The holder
+command records the union of old and new normalized keys and the originating generation in the same
+transaction as the Global edit. Preserve removals, qualifier filters and the inbound-only Character
+target. Advance the generation and preserve outstanding keys when a later change overlaps. The
+continuation seeks a bounded registry page, derives positive, suppressed or absent membership for
+every obligated key under one native observation and writes it idempotently. Membership keeps its
+own version from order and label metadata. A newer edit must prevent an older observation from
+certifying completion. Keep the obligation when an unavailable Context can restore, unless the
+worker can derive its projection from the retained policy under independent current read custody.
+
+Arm an indexed pending range in each receiver's own partition before applying a projected change that
+depends on the repair. Until arming completes, retain the previous projection and its existing eventual
+read and current disclosure behavior. Acknowledge arming in the durable holder job and repeat it on
+replay. The inverse check covers property-unspecified reads, keys missing from the projection and
+merge survivors. The merge must arm the survivor before activating its redirect. Affected community
+pages, Detail previews and Work release cards must check the range inside the snapshot that takes the
+ordered limit. A caller's source watermark only proves coverage under its own completion protocol.
+During repair, the affected read can wait under its budget and return an explicit retry outcome. Keep
+current Context and Source checks at disclosure. Clear a range only for the active generation after the
+job has receipts for both receiver sides. Confirm count omission and cursor behavior on affected reads.
+
+The disposable PostgreSQL probe withheld both directions for missing edge membership, including a
+property-unspecified inverse and a transferred survivor. A stale completion and a single receiver commit
+both left the range pending. The cleared generation returned the repaired first and continuation keys.
+With 50,000 unrelated pending ranges, each measured presence or absence used one index search.
+A separate writer committed a range and partial projection while the reader held a repeatable-read
+snapshot. The earlier snapshot kept its prior view and the next snapshot withheld the affected page.
+The probe qualifies the range lookup and completion condition. Mounted acceptance still needs a
+paused multi-page worker, newer local and Global edits, holder metadata refresh, restoration, Source
+withdrawal, and relay restart between receiver commits. Compare write cost across registry sizes and
+page latency after completion before switching off synchronous sparse deltas.
 [Global adoption](../../../services/kernel/src/semantic/candidate-adoption.ts) ·
-[Slot disclosure](../../../services/kernel/src/semantic/slots.ts) ·
+[Ordered relation pages](../../../services/kernel/src/semantic/links.ts) ·
 [Sparse relation deltas](../../../services/kernel/src/semantic/link-changes.ts) ·
-[Context adoption receipts](../../../.temp/neon-performance-audit/side-effects-wave-3/context-adoption/receipt.md)
+[Context adoption receipts](../../../.temp/neon-performance-audit/side-effects-wave-3/context-adoption/receipt.md) ·
+[Context readiness receipts](../../../.temp/neon-performance-audit/side-effects-wave-3/context-readiness/receipt.md)
 
 ## Smaller shortcuts and execution order
 

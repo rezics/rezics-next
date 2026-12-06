@@ -3,6 +3,8 @@ import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
+import { SubjectNotFoundError } from '../../src/semantic/contract/subject-errors.ts';
+import { listSubjectLinks, listSubjectRelations } from '../../src/semantic/links.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
 
@@ -218,4 +220,41 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   await reading(suppressed.id, null);
   await reading(inherited.id, null);
   await reading(overridden.id, 'preferred');
+
+  const ring = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(72)]]) };
+  async function fenceOwner(fenced: boolean) {
+    await f.admin.query('UPDATE access.account SET authn_fenced=$1 WHERE route=$2 AND account_id=$3', [
+      fenced,
+      routeOf(f.accounts.owner),
+      f.accounts.owner,
+    ]);
+  }
+  for (const context of [inherited.id, suppressed.id]) {
+    for (const read of [listSubjectRelations, listSubjectLinks]) {
+      let attempted = false;
+      try {
+        await expect(
+          read(f.pool, ring, {
+            routeKey: f.routeKey,
+            subject: read === listSubjectRelations ? subject : target,
+            property,
+            context,
+            limit: 1,
+            seen: [],
+            caughtUp: true,
+            includeLabels: false,
+            release: bundledRelease,
+            authorize: async () => {
+              attempted = true;
+              await fenceOwner(true);
+              return true;
+            },
+          }),
+        ).rejects.toBeInstanceOf(SubjectNotFoundError);
+        expect(attempted).toBe(true);
+      } finally {
+        await fenceOwner(false);
+      }
+    }
+  }
 }, 60_000);

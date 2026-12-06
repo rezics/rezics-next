@@ -22,7 +22,7 @@ import { holderFacts, labelOrderKey, readHolderKeys } from './link-keys.ts';
 import { factDataTypes, resolveItem, type Statement, type FactRow } from './item.ts';
 import { contextLinkChanges, linkChanges } from './link-changes.ts';
 import { slotView } from './slots.ts';
-import { contextSnapshot, readContextDefaults, type ContextRecord } from './context.ts';
+import { readContextDefaults, readContextDefaultsSnapshot, type ContextRecord } from './context.ts';
 import {
   readSubjectSummaries,
   type DisplaySummary,
@@ -908,6 +908,12 @@ export function linkProjection(pool: Pool): Relay {
   };
 }
 
+async function requireRelationContextDefaults(client: PoolClient, context: string): Promise<ContextRecord['defaults']> {
+  const defaults = await readContextDefaultsSnapshot(client, context);
+  if (defaults === null) throw new SubjectNotFoundError();
+  return defaults;
+}
+
 /** Current selected statements, keyed across source homes and never copied from link projections. */
 async function currentRelationStatements(
   pool: Pool,
@@ -916,12 +922,13 @@ async function currentRelationStatements(
   routeKey: Uint8Array,
   deadline: number,
 ): Promise<Map<string, Statement>> {
-  if (entries.length === 0) return new Map();
-  const defaults = context === GLOBAL_CONTEXT ? {} : ((await contextSnapshot(pool, context))?.defaults ?? {});
+  if (entries.length === 0 && context === GLOBAL_CONTEXT) return new Map();
   const homes = new Set(entries.map((entry) => partitionOf(routeOf(entry.subject)!)));
   const rows = (await withReadTransaction(
     pool,
     async (client) => {
+      const defaults = await requireRelationContextDefaults(client, context);
+      if (entries.length === 0) return [];
       // Bind every addressed source home on one snapshot before probing current native facts.
       await partitionReadClients(client, [...homes]);
       return currentRelations.run(client, {
@@ -1164,9 +1171,6 @@ export async function listSubjectLinks(
   if (options.qualifier && options.limit > 20) throw new RangeError('Qualified link pages accept at most 20 rows');
   const deadline = options.deadline ?? deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
   const context = options.context ?? GLOBAL_CONTEXT;
-  const contextRecord = context === GLOBAL_CONTEXT ? null : await contextSnapshot(pool, context);
-  if (context !== GLOBAL_CONTEXT && !contextRecord) throw new SubjectNotFoundError();
-  const defaults = contextRecord?.defaults ?? {};
   const languages = options.languages ?? languageRanges(null, options.language);
   const binding = {
     operation: 'subject.links',
@@ -1205,6 +1209,7 @@ export async function listSubjectLinks(
     }>(
       pool,
       async (client) => {
+        const defaults = await requireRelationContextDefaults(client, context);
         const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
         if (!identity) throw new SubjectNotFoundError();
         if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
@@ -1615,9 +1620,6 @@ export async function listSubjectRelations(
     throw new RangeError('Invalid relation page limit');
   const deadline = options.deadline ?? deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
   const context = options.context ?? GLOBAL_CONTEXT;
-  const contextRecord = context === GLOBAL_CONTEXT ? null : await contextSnapshot(pool, context);
-  if (context !== GLOBAL_CONTEXT && !contextRecord) throw new SubjectNotFoundError();
-  const defaults = contextRecord?.defaults ?? {};
   const languages = options.languages ?? languageRanges(null, options.language);
   const binding = {
     operation: 'subject.relations',
@@ -1647,6 +1649,7 @@ export async function listSubjectRelations(
   const page = await withReadTransaction<SubjectRelationsPage>(
     pool,
     async (client) => {
+      const defaults = await requireRelationContextDefaults(client, context);
       const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
       if (!identity) throw new SubjectNotFoundError();
       if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
