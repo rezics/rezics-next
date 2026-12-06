@@ -18,7 +18,14 @@ type Waiter = {
   reject: (reason: unknown) => void;
   timer: ReturnType<typeof setTimeout>;
   abort?: () => void;
+  previous: Waiter | undefined;
+  next: Waiter | undefined;
 };
+type WaitQueue = { head: Waiter | undefined; tail: Waiter | undefined; size: number };
+
+function waitQueue(): WaitQueue {
+  return { head: undefined, tail: undefined, size: 0 };
+}
 
 type AdmissionYieldOptions = { reserveReturn: true };
 /** Temporarily releases a permit during an explicit wait, then fairly reacquires it.
@@ -42,7 +49,8 @@ export function requireLiveJob(context: JobContext): void {
 export class Admission {
   private readonly limits: Limits & { bearer: number };
   private readonly active = { normal: 0, reserved: 0, bearer: 0 };
-  private readonly queue: Waiter[] = [];
+  private readonly queues = { normal: waitQueue(), reserved: waitQueue(), bearer: waitQueue() };
+  private queued = 0;
   private readonly normalJobs = new WeakMap<AdmissionYield, HeldNormalJob>();
   private reservedNormalReturns = 0;
 
@@ -55,7 +63,7 @@ export class Admission {
   }
 
   get waiting(): number {
-    return this.queue.length;
+    return this.queued;
   }
 
   /** Untouched credentials need no account checkout when their next native stage cannot even queue. */
@@ -71,21 +79,21 @@ export class Admission {
 
   private requireNormalCapacity(context: JobContext): void {
     requireLiveJob(context);
-    if (!this.available('normal') && this.queueFull() && this.lastQueuedBearer() === -1) throw overloaded();
+    if (!this.available('normal') && this.queueFull() && !this.queues.bearer.tail) throw overloaded();
   }
 
   private queueFull() {
-    return this.queue.length + this.reservedNormalReturns >= this.limits.queue;
+    return this.queued + this.reservedNormalReturns >= this.limits.queue;
   }
 
   private canReserveNormalReturn() {
     if (this.reservedNormalReturns >= MAX_RESERVED_NORMAL_RETURNS) return false;
-    const queuedNormal = this.queue.filter((waiter) => waiter.lane === 'normal').length;
+    const queuedNormal = this.queues.normal.size;
     // Releasing this permit drains one normal waiter synchronously. Its queue
     // position can fund the return even when the queue is currently full.
     const handoff = queuedNormal > 0 ? 1 : 0;
     return (
-      this.queue.length + this.reservedNormalReturns - handoff < this.limits.queue &&
+      this.queued + this.reservedNormalReturns - handoff < this.limits.queue &&
       (this.limits.normalQueue === undefined ||
         queuedNormal + this.reservedNormalReturns - handoff < this.limits.normalQueue)
     );
@@ -193,39 +201,39 @@ export class Admission {
     if (
       lane === 'normal' &&
       normalQueue !== undefined &&
-      this.queue.length + this.reservedNormalReturns >= normalQueue &&
-      this.queue.filter((waiter) => waiter.lane === 'normal').length + this.reservedNormalReturns >= normalQueue
+      this.queues.normal.size + this.reservedNormalReturns >= normalQueue
     ) {
       return Promise.reject(overloaded());
     }
     if (this.queueFull()) {
       // An untouched bearer can retry. Keep room for work that already authenticated.
-      const lastBearer = lane === 'bearer' ? -1 : this.lastQueuedBearer();
-      if (lastBearer === -1) throw overloaded();
-      const [displaced] = this.queue.splice(lastBearer, 1);
-      this.clear(displaced!);
-      displaced!.reject(overloaded());
+      const displaced = lane === 'bearer' ? undefined : this.queues.bearer.tail;
+      if (!displaced) throw overloaded();
+      this.remove(displaced, overloaded());
     }
 
     return new Promise((resolve, reject) => {
       const remaining = Math.max(0, context.deadline - Date.now());
+      const queue = this.queues[lane];
       const waiter: Waiter = {
         lane,
         context,
         resolve,
         reject,
         timer: setTimeout(() => this.remove(waiter, overloaded()), remaining),
+        previous: queue.tail,
+        next: undefined,
       };
       if (context.signal) {
         waiter.abort = () => this.remove(waiter, abortReason(context.signal!));
         context.signal.addEventListener('abort', waiter.abort, { once: true });
       }
-      this.queue.push(waiter);
+      if (queue.tail) queue.tail.next = waiter;
+      else queue.head = waiter;
+      queue.tail = waiter;
+      queue.size++;
+      this.queued++;
     });
-  }
-
-  private lastQueuedBearer(): number {
-    return this.queue.findLastIndex((waiter) => waiter.lane === 'bearer');
   }
 
   private available(lane: AdmissionWork): boolean {
@@ -247,23 +255,31 @@ export class Admission {
     if (waiter.abort && waiter.context.signal) waiter.context.signal.removeEventListener('abort', waiter.abort);
   }
 
-  private remove(waiter: Waiter, reason: unknown): void {
-    const index = this.queue.indexOf(waiter);
-    if (index < 0) return;
-    this.queue.splice(index, 1);
+  private detach(waiter: Waiter): boolean {
+    const queue = this.queues[waiter.lane];
+    const { previous, next } = waiter;
+    if (!previous && queue.head !== waiter) return false;
+    if (previous) previous.next = next;
+    else queue.head = next;
+    if (next) next.previous = previous;
+    else queue.tail = previous;
+    waiter.previous = undefined;
+    waiter.next = undefined;
+    queue.size--;
+    this.queued--;
     this.clear(waiter);
-    waiter.reject(reason);
+    return true;
+  }
+
+  private remove(waiter: Waiter, reason: unknown): void {
+    if (this.detach(waiter)) waiter.reject(reason);
   }
 
   private drain(lane: AdmissionWork): void {
-    for (let index = 0; index < this.queue.length && this.available(lane);) {
-      const waiter = this.queue[index]!;
-      if (waiter.lane !== lane) {
-        index++;
-        continue;
-      }
-      this.queue.splice(index, 1);
-      this.clear(waiter);
+    const queue = this.queues[lane];
+    while (queue.head && this.available(lane)) {
+      const waiter = queue.head;
+      this.detach(waiter);
       if (waiter.context.signal?.aborted) {
         waiter.reject(abortReason(waiter.context.signal));
         continue;

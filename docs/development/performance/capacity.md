@@ -80,6 +80,17 @@ wait slots. Split the ingress reservation budget while preserving the per-reques
 durability enabled. Stop the comparison on a fixture mismatch or failed durable replay audit. Credit a topology
 gain only when correct completions improve and neither publication lane loses its freshness bound.
 
+### Admission queue work
+
+Native, reserved and bearer waiters each use a FIFO, with one shared waiting budget. Removing a
+cancelled waiter, taking the next waiter, and displacing the most recent untouched bearer use
+constant queue work. The cancelled and displaced waiters leave the remaining per-lane order intact.
+In a local paired Bun run, the median CPU for 1,800 full 32-slot queue waves fell from 81.31 to
+76.67 ms over eight samples per arm. Each wave matched all outcomes, including middle cancellation
+and newest bearer displacement. This prices the queue in isolation. The mounted admission and
+yield suites cover saturation, independent health capacity, deadlines and reserved return.
+[Admission tests](../../../services/kernel/test/admission.test.ts)
+
 ## Ingress limits for the fixed mixed comparison
 
 The frozen 1,000/s × 20 s and 1,050/s × 60 s issuer inputs have conservative cumulative body-reservation bounds of 577,022 B and 1,703,818 B respectively, conditional on the exact encoded Content-Length reaching Bun. Each bound includes all timed arrivals, setup and both publication probes, even if every reservation stays outstanding on a single listener. Both fit the 47,535,576 B minimum per listener on the comparison layout. A POST with absent length reserves 1 MiB before normal admission, so the 32 normal permits cannot establish this bound. The portable probe on the installed body class records actual attempted and held high-water marks and refusals per process. The historical A receipts did not record this ingress fact. [Source, workload calculations and observer](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/mixed-body-bound/README.md)

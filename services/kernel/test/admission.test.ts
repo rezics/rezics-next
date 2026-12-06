@@ -227,6 +227,44 @@ test('bearer, native and health permits are independent and native waiters can d
   await Promise.all(held);
 });
 
+test('cancellation and displacement retain the order of all other waiters', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, bearer: 1, queue: 5 });
+  const blocker = gate();
+  const held = (['normal', 'reserved', 'bearer'] as const).map((lane) =>
+    admission.run(lane, later(), () => blocker.opened),
+  );
+  const open: string[] = [];
+  const cancelled = new AbortController();
+  const firstBearer = admission.run('bearer', later(), () => open.push('first bearer'));
+  const firstNormal = admission.run('normal', later(), () => open.push('first normal'));
+  const secondBearer = admission
+    .run('bearer', { ...later(), signal: cancelled.signal }, () => open.push('cancelled bearer'))
+    .catch((error: unknown) => error);
+  const thirdBearer = admission.run('bearer', later(), () => open.push('third bearer'));
+  const lastBearer = admission
+    .run('bearer', later(), () => open.push('displaced bearer'))
+    .catch((error: unknown) => error);
+  const lastNormal = admission.run('normal', later(), () => open.push('last normal'));
+  cancelled.abort();
+  expect(admission.waiting).toBe(4);
+  blocker.open();
+  const [, , reason, , displaced] = await Promise.all([
+    firstBearer,
+    firstNormal,
+    secondBearer,
+    thirdBearer,
+    lastBearer,
+    lastNormal,
+    ...held,
+  ]);
+  expect(reason).toBe(cancelled.signal.reason);
+  expect(displaced).toMatchObject({ code: 'overloaded' });
+  expect(open.filter((name) => name.endsWith('bearer'))).toEqual(['first bearer', 'third bearer']);
+  expect(open.filter((name) => name.endsWith('normal'))).toEqual(['first normal', 'last normal']);
+  expect(admission.waiting).toBe(0);
+  expect(admission.running).toEqual({ normal: 0, reserved: 0, bearer: 0 });
+});
+
 test('a native-bound bearer rechecks capacity when verification starts', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, bearer: 1, queue: 1 });
   let reads = 0;
