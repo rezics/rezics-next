@@ -32,6 +32,7 @@ import {
   readDiscoveryScope,
   resolveDiscoveryOwnerAdapters,
   resolveFirstBookDiscoveryOwners,
+  type BookRankGrantHint,
 } from './discovery-owner-registry.ts';
 import { CollectionDiscoveryReadinessError } from './collection-discovery.ts';
 import type {
@@ -133,6 +134,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       source: PublicFilterSource;
       subjects: DiscoveryProducerEntry['subjects'];
       deadline: number;
+      rankGrantHint?: BookRankGrantHint | null;
       resume?: BookRankWindowCursor;
     }>,
   ): Promise<RankedBookWindow | undefined>;
@@ -432,7 +434,16 @@ export function createDefaultDiscoverySearch(
       let operations: PublicDiscoveryConsumerOperations | undefined;
       const bookRequest = isBookViewRequest(request);
       const bookSelection = bookRequest
-        ? await readBookDiscoveryScope(config.pool, config.prefix, deadline)
+        ? await readBookDiscoveryScope(
+            config.pool,
+            config.prefix,
+            deadline,
+            config.readBookRankWindow !== undefined &&
+              actor.kind === 'anonymous' &&
+              context.bookDisclosure !== undefined &&
+              !request.cursor &&
+              !request.kindPage?.cursor,
+          )
         : undefined;
       const current = bookRequest ? bookSelection : await activeRelease(config.pool);
       if (!current) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
@@ -792,6 +803,7 @@ export function createDefaultDiscoverySearch(
                 source,
                 subjects,
                 deadline,
+                ...(bookSelection.rankGrantHint !== undefined && { rankGrantHint: bookSelection.rankGrantHint }),
                 ...(resume && { resume }),
               });
               if (!result) return;

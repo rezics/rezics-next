@@ -28,6 +28,7 @@ import {
   readCurrentBookRankWindow,
 } from '../../src/search/book-rank-window.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
+import { readBookDiscoveryScope } from '../../src/search/discovery-owner-registry.ts';
 import { readDiscoveryBookRankDelta } from '../../src/search/discovery-book-rank-delta.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { discoveryDocumentId } from '../../src/search/discovery-documents.ts';
@@ -211,6 +212,12 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
   const tx = await pool.connect();
   try {
     const selection = await publishedBook(pool, 'rank-custody-');
+    const scope = await readBookDiscoveryScope(pool, selection.target.prefix, turn().deadline);
+    expect(scope?.scope).toMatchObject(selection.target);
+    expect(Object.hasOwn(scope!, 'rankGrantHint')).toBe(false);
+    expect(
+      (await readBookDiscoveryScope(pool, selection.target.prefix, turn().deadline, true))?.rankGrantHint,
+    ).toBeNull();
     const scorer = scorerFor(selection);
     const reserve = reserveBookRankGrant(scorer, { slots: 4, active: 1, expires: Date.now() + 60_000 });
     await tx.query('BEGIN');
@@ -228,10 +235,17 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     expect(await activateBookRankGrant(pool, receiver, grant!.id, turn())).toBe(false);
     expect(activationIds).toEqual([]);
     await tx.query('COMMIT');
+    expect(
+      (await readBookDiscoveryScope(pool, selection.target.prefix, turn().deadline, true))?.rankGrantHint,
+    ).toBeNull();
     expect(await activateBookRankGrant(pool, receiver, grant!.id, turn())).toBe(false);
     allowActivation = true;
     expect(await activateBookRankGrant(pool, receiver, undefined, turn())).toBe(true);
     expect(activationIds).toEqual([grant!.id, grant!.id]);
+    const hinted = await readBookDiscoveryScope(pool, selection.target.prefix, turn().deadline, true);
+    const { id, boot, reader, epoch, expires } = grant!;
+    expect(hinted?.rankGrantHint).toEqual({ id, boot, reader, epoch, expires });
+    expect(hinted?.scope).toEqual(scope?.scope);
     expect(await activateBookRankGrant(pool, receiver, grant!.id, turn())).toBe(true);
     expect(activationIds).toHaveLength(2);
     expect(await retireBookRankGrant(pool, receiver, turn(), { erasurePrefix: selection.target.prefix })).toBe('clear');

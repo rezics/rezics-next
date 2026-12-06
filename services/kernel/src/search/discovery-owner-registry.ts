@@ -3,6 +3,7 @@ import { readRelease, verifiedBaseRelease } from '../semantic/definition-release
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { DiscoveryGeneration } from './generations.ts';
+import type { BookRankGrant } from './book-rank-receiver.ts';
 import {
   classifyDiscoveryMetadataProducers,
   type DiscoveryReadinessSchedule,
@@ -67,16 +68,27 @@ export type ResolvedDiscoveryOwnerAdapters = Readonly<{
 
 type DiscoveryScope = Omit<DiscoveryGeneration, 'kinds'> & { metadataKinds: DiscoveryMetadataKind[] };
 type ScopeSelection = number | 'preparation' | undefined;
+export type BookRankGrantHint = Pick<BookRankGrant, 'id' | 'boot' | 'reader' | 'epoch' | 'expires'>;
 
 const boundedScopeRead = {
   deadlineError: () => new ProblemError('deadline_exceeded'),
   isUncertainSettledQueryError: () => true,
 };
 
-const scopeRows = (selection: string) => `SELECT g.prefix,g.generation::float8 AS generation,g.index_uuid AS uuid,
+const bookRankHintColumn = `(SELECT jsonb_build_object(
+         'id',r.id,'boot',r.boot,'reader',r.reader,'epoch',r.epoch,'expires',r.expires)
+       FROM search.book_rank_grant r
+       WHERE r.physical_target=g.prefix||'discovery-g'||g.generation::text AND r.state<>'retired'
+         AND r.state='active' AND (r.index_uuid,r.allocation)=(g.index_uuid,g.incarnation)) AS "rankGrantHint",`;
+
+const scopeRows = (
+  selection: string,
+  includeRankHint = false,
+) => `SELECT g.prefix,g.generation::float8 AS generation,g.index_uuid AS uuid,
        g.incarnation::text,g.state,g.capability,
        CASE WHEN g.state='retiring' THEN search.discovery_book_view_bound(g.prefix,g.generation,g.index_uuid,g.incarnation)
          ELSE false END AS "bookRetained",
+       ${includeRankHint ? bookRankHintColumn : ''}
        ARRAY(SELECT p.owner FROM search.discovery_population p
              WHERE (p.partition_no,p.prefix,p.generation)=(g.partition_no,g.prefix,g.generation)
                AND p.owner IN ('collection','review','space') ORDER BY p.owner) AS "metadataKinds"
@@ -115,7 +127,13 @@ const publishedBookScope = `g.state IN ('ready','active','retiring') AND EXISTS 
     AND (b.release_head,b.release_digest)=(meaning.head,meaning.digest))`;
 
 /** Keep the active meaning even when no unique scope matches it. */
-function readDiscoveryScopeWithRelease(pool: Pool, prefix: string, deadline: number, family: 'book' | 'active') {
+function readDiscoveryScopeWithRelease(
+  pool: Pool,
+  prefix: string,
+  deadline: number,
+  family: 'book' | 'active',
+  includeRankHint = false,
+) {
   const selection = family === 'book' ? publishedBookScope : "g.state='active'";
   return withBoundedReadConnection(
     pool,
@@ -123,25 +141,31 @@ function readDiscoveryScopeWithRelease(pool: Pool, prefix: string, deadline: num
     async (client) => {
       const {
         rows: [first, second],
-      } = await client.query<(DiscoveryScope | { generation: null }) & { digest: string; head: number }>(
+      } = await client.query<
+        (DiscoveryScope | { generation: null }) & {
+          digest: string;
+          head: number;
+          rankGrantHint?: BookRankGrantHint | null;
+        }
+      >(
         `SELECT meaning.digest,meaning.head,candidate.*
          FROM (SELECT digest,head FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) meaning
-         LEFT JOIN LATERAL (${scopeRows(selection)}) candidate ON true`,
+         LEFT JOIN LATERAL (${scopeRows(selection, includeRankHint)}) candidate ON true`,
         [prefix],
       );
       if (!first) return;
-      const { digest, head, ...candidate } = first;
+      const { digest, head, rankGrantHint, ...candidate } = first;
       const scope = !second && candidate.generation !== null ? candidate : undefined;
       if (family === 'active' && !scope) return;
       const release = verifiedBaseRelease(digest) ?? (await readRelease(client, digest, { composed: false }));
-      if (release) return { scope, release, digest, head };
+      if (release) return { scope, release, digest, head, ...(rankGrantHint !== undefined && { rankGrantHint }) };
     },
     boundedScopeRead,
   );
 }
 
-export function readBookDiscoveryScope(pool: Pool, prefix: string, deadline: number) {
-  return readDiscoveryScopeWithRelease(pool, prefix, deadline, 'book');
+export function readBookDiscoveryScope(pool: Pool, prefix: string, deadline: number, includeRankHint = false) {
+  return readDiscoveryScopeWithRelease(pool, prefix, deadline, 'book', includeRankHint);
 }
 
 export async function readActiveDiscoveryDirectoryScope(pool: Pool, prefix: string, deadline: number) {

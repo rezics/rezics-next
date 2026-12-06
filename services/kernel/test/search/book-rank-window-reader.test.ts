@@ -59,8 +59,12 @@ function fixture() {
   let reader = crypto.randomUUID();
   const boot = crypto.randomUUID();
   const calls = { grant: 0, parent: 0, rank: 0, retained: 0 };
+  let checkouts = 0;
+  let active = true;
+  const hint = () => ({ boot, id: grantId, epoch: 1, reader, expires: Date.now() + 90_000 });
   const pool = {
     async connect() {
+      checkouts++;
       return {
         async query(query: { text: string; name?: string }) {
           if (/^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(query.text)) return { rows: [] };
@@ -85,18 +89,7 @@ function fixture() {
           if (query.text.includes("g.state='active'")) {
             calls.grant++;
             return {
-              rows: [
-                {
-                  boot,
-                  id: grantId,
-                  epoch: 1,
-                  reader,
-                  cut: reader,
-                  expires: Date.now() + 90_000,
-                  registration,
-                  definition: consumer.readDefinition,
-                },
-              ],
+              rows: active ? [{ ...hint(), cut: reader, registration, definition: consumer.readDefinition }] : [],
             };
           }
           return unused();
@@ -132,6 +125,11 @@ function fixture() {
     });
   return {
     calls,
+    checkouts: () => checkouts,
+    hint,
+    close() {
+      active = false;
+    },
     visit,
     plan,
     target,
@@ -200,6 +198,49 @@ test.each([
   f.rotate();
   expect(await f.visit({ plan: anotherTitle })).toBeUndefined();
   expect(f.calls).toEqual({ grant: 4, parent: 3, rank: 3, retained: 1 });
+});
+
+test('the allocation hint skips only new openings and cannot grant authority', async () => {
+  const f = fixture();
+  expect(await f.visit({ rankGrantHint: null })).toBeUndefined();
+  expect(await f.visit({ rankGrantHint: { ...f.hint(), expires: Date.now() } })).toBeUndefined();
+  expect(f.checkouts()).toBe(0);
+  const oldHint = f.hint();
+  f.close();
+  expect(await f.visit({ rankGrantHint: oldHint })).toBeUndefined();
+  expect(f.calls).toEqual({ grant: 1, parent: 0, rank: 0, retained: 0 });
+  const execution = crypto.randomUUID();
+  expect(
+    await f.visit({
+      rankGrantHint: null,
+      resume: {
+        queried: {
+          consumer: f.consumer,
+          snapshot: { kind: 'prepared', observation: `0:${execution}`, build: execution, generation: 1n },
+        },
+        execution,
+        consumed: 1,
+      },
+    }),
+  ).toBeUndefined();
+  expect(f.calls).toEqual({ grant: 1, parent: 0, rank: 0, retained: 1 });
+  expect(f.checkouts()).toBe(2);
+});
+
+test('an authenticated reader refusal skips repeat native proofs for the exact hinted grant', async () => {
+  const f = fixture();
+  f.refuse(new BookRankReaderChangedError());
+  const firstGrant = f.hint();
+  expect(await f.visit({ rankGrantHint: firstGrant })).toBeUndefined();
+  expect(
+    await f.visit({ rankGrantHint: firstGrant, plan: { ...f.plan, text: { kind: 'term', value: 'other book' } } }),
+  ).toBeUndefined();
+  expect(f.checkouts()).toBe(1);
+  expect(f.calls).toEqual({ grant: 1, parent: 1, rank: 1, retained: 0 });
+  f.rotate();
+  expect(await f.visit({ rankGrantHint: f.hint() })).toBeUndefined();
+  expect(f.checkouts()).toBe(2);
+  expect(f.calls).toEqual({ grant: 2, parent: 2, rank: 2, retained: 0 });
 });
 
 test('capacity and unverified native responses never seed a reusable Book refusal', async () => {

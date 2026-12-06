@@ -29,6 +29,7 @@ import type { DefaultDiscoverySearchConfig } from './default-discovery.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta } from './discovery-book-rank-delta.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { readDiscoveryEngineResult } from './discovery-query.ts';
+import type { BookRankGrantHint } from './discovery-owner-registry.ts';
 import type { BookRankWindowCursor } from './discovery-service.ts';
 import { discoveryIndexName } from './indices.ts';
 import type { OpenSearch } from './opensearch.ts';
@@ -123,7 +124,18 @@ export function createBookRankWindowReader(
       refusals.delete(refusals.keys().next().value!);
     refusals.set(key, until);
   }
-  return async ({ plan, registry, target, meaning, source, subjects, deadline, resume }) => {
+  return async ({ plan, registry, target, meaning, source, subjects, deadline, rankGrantHint, resume }) => {
+    const index = discoveryIndexName(target.prefix, target.generation);
+    const keyForReader = ({ boot, id, epoch, reader }: BookRankGrantHint) =>
+      JSON.stringify([index, target.uuid, target.incarnation, boot, id, epoch, reader]);
+    // This observation can only select the independent PIT path for a new visit.
+    // A signed opening or continuation always verifies its own current authority.
+    if (
+      !resume &&
+      rankGrantHint !== undefined &&
+      (rankGrantHint === null || rankGrantHint.expires <= deadline || refused(keyForReader(rankGrantHint)))
+    )
+      return;
     if (
       !plan.filterDocument ||
       !plan.pageSize ||
@@ -155,7 +167,6 @@ export function createBookRankWindowReader(
     const compiled = compileDiscoveryConsumerCapture(plan, projection, registry);
     const requestCapture = JSON.stringify(tree(compiled.capture, 'value'));
     const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, routeDigest, meaning.digest];
-    const index = discoveryIndexName(target.prefix, target.generation);
     const size = BOOK_RANK_WINDOW_LIMIT + 1;
     if (
       resume &&
@@ -171,15 +182,7 @@ export function createBookRankWindowReader(
       if (fresh) {
         // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
         // The hint only selects the independent stock path for fresh visitors.
-        const readerKey = JSON.stringify([
-          index,
-          target.uuid,
-          target.incarnation,
-          fresh.boot,
-          fresh.id,
-          fresh.epoch,
-          fresh.reader,
-        ]);
+        const readerKey = keyForReader(fresh);
         if (refused(readerKey)) return;
         // Bind a refusal to this grant, captured reader and the exact proposed wire request.
         const payload = JSON.stringify({
