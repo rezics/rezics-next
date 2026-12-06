@@ -15,6 +15,7 @@ import {
 import { createBookRankWindowReader } from '../../src/search/book-rank-window-reader.ts';
 import { bookRankParentDigest, newBookRankWindowCursor } from '../../src/search/book-rank-window.ts';
 import type { DiscoveryEngineHit } from '../../src/search/discovery.ts';
+import type { SubjectSnapshot } from '../../src/search/source.ts';
 import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { SEARCH_GLOBAL_CONTEXT } from '../../src/search/global-context.ts';
@@ -120,7 +121,7 @@ function fixture() {
     matched: [],
     sort: [1, id],
   }));
-  const bookTerms = new Map();
+  const bookTerms = new Map<number, SubjectSnapshot>();
   const parentDigest = bookRankParentDigest('original-parent');
   const hint = () => ({ boot, id: grantId, epoch: 1, reader, expires: Date.now() + 90_000 });
   const pool = {
@@ -232,8 +233,22 @@ function fixture() {
             securityRevision: '1',
           })),
           bookTerms,
+          cost: {
+            inputKeys: ids.length,
+            candidates: ids.length,
+            accessPoints: 0,
+            dependencyPoints: 0,
+            engineSearches: 0,
+            engineIteratorSteps: 0,
+            outputSlots: ids.length,
+            resultWrites: 0,
+            frontierWrites: 0,
+          },
         }),
-      } as PublicFilterSource,
+        readPublicFilterProjectionPage: unused,
+        readPrivacyReductionHeads: unused,
+        readPrivacyReductionPage: unused,
+      } satisfies PublicFilterSource,
       subjects,
       deadline: Date.now() + 5_000,
       ...overrides,
@@ -318,7 +333,14 @@ test('a keyword alias published after a retained Book rank opens prevents FINAL 
 
   const changed = (await f.visit({ resume }))!;
   f.addKeywordAlias();
-  await expect(changed.finish(unused)).rejects.toMatchObject({ code: 'search_restart_required' });
+  await expect(
+    changed.finish(async (_tx, confirm) => {
+      confirm(
+        changed.bookTerms!,
+        changed.hits.map(({ key }) => key.id),
+      );
+    }),
+  ).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
 test.each([
