@@ -48,7 +48,7 @@ test('later boards and publications keep separate bounded native continuations, 
         subject: { id: subjectId, type: 'schema:Book', labels: { en: 'Later book' } },
         summary: { types: ['schema:Book'], label: { value: 'Later book', language: 'en' }, cover: null },
       });
-    const boards = url.pathname.endsWith('/boards');
+    const boards = url.pathname.endsWith('/audiences');
     expect(url.searchParams.get('limit')).toBe(String(boards ? BOARD_ROW_LIMIT : COVER_ROW_LIMIT));
     const cursor = url.searchParams.get('cursor');
     if (failure) return problem(failure, failure === 409 ? 'stale_cursor' : 'not_found');

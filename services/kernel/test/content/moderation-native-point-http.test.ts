@@ -171,7 +171,7 @@ for (const kind of ['board', 'thread', 'post'] as const) {
           'not_found',
           'not_applicable',
         );
-        const boardList = await fixture.call('GET', `/v1/boards/${target.boardId}/threads?limit=20`, options);
+        const boardList = await fixture.call('GET', `/v1/audiences/${target.boardId}/threads?limit=20`, options);
         if (kind === 'board') assertProblem(boardList, 404, 'not_found', 'not_applicable');
         else {
           expect(boardList.response.status).toBe(200);

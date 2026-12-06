@@ -30,6 +30,7 @@ import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor, Resource } from '../request/access.ts';
 import { prepareRealmParticipationResult, type RealmParticipationCheck } from '../community/participation.ts';
 import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
+import readRealmHead from '../community/realm-read.sql';
 import membershipHistory from '../community/membership-history.sql';
 import { readPartition } from '../partition/partition.ts';
 import { withConnection } from '../database/pool.ts';
@@ -65,7 +66,11 @@ import type {
 } from './model.ts';
 import readBoard from './read-board.sql';
 import readPublicationPolicyRow from './read-publication-policy.sql';
-import { preparePublicationAudienceRead, publicationPolicyParameters, readPublicationPolicy } from './publication-policy.ts';
+import {
+  preparePublicationAudienceRead,
+  publicationPolicyParameters,
+  readPublicationPolicy,
+} from './publication-policy.ts';
 import readThread from './read-thread.sql';
 import readPost from './read-post.sql';
 import readRevision from './read-revision.sql';
@@ -92,7 +97,14 @@ export type ContentCommandDependencies = Readonly<{
   clock: () => Date;
 }>;
 export type ThreadTarget = Resource;
-type ThreadCreationInput = (ThreadInput | PublicationThreadInput) & Readonly<{ mediaIds?: readonly string[] }>;
+type RealmRulesOpening = Readonly<{
+  rules: { realmId: string; expectedHead: string };
+  title: string;
+  body: unknown;
+}>;
+type ThreadCreationInput =
+  | ((ThreadInput | PublicationThreadInput) & Readonly<{ mediaIds?: readonly string[] }>)
+  | RealmRulesOpening;
 const CREATE_THREAD = 'content.thread.create';
 const CREATE_POST = 'content.post.create';
 const REVISE_POST = 'content.post.revise';
@@ -154,7 +166,10 @@ export class RevisionPreconditionError extends Error {
   }
 }
 export class ReviewConflictError extends Error {
-  constructor(readonly policyId?: string, readonly subjectId?: string) {
+  constructor(
+    readonly policyId?: string,
+    readonly subjectId?: string,
+  ) {
     super('The author already has a live review of this subject in the publication scope');
     this.name = 'ReviewConflictError';
   }
@@ -523,8 +538,12 @@ function containerAuthorization(
     const audienceId = current.thread.publication_audience_id;
     if (audienceId) {
       const audience = await readBoard.run(client, { route: route(audienceId), id: audienceId });
-      if (!audience || audience.realm_id !== realmId || audience.visibility === 'taken_down' ||
-        (audience.visibility !== 'published' && (!audienceRead || !(await audienceRead(client, time)))))
+      if (
+        !audience ||
+        audience.realm_id !== realmId ||
+        audience.visibility === 'taken_down' ||
+        (audience.visibility !== 'published' && (!audienceRead || !(await audienceRead(client, time))))
+      )
         throw new ContentNotFoundError();
     }
     if (dependencies.realmParticipation && !realmParticipationMatches(participation.get(time), realmId))
@@ -575,19 +594,31 @@ function containerAuthorization(
           const realmId = placeId === GLOBAL_CONTEXT ? null : placeId;
           if (realmId) {
             const realm = { route: route(realmId), id: realmId };
-            realmRead = await accessCheck(dependencies.access, actor, 'realm:read',
+            realmRead = await accessCheck(
+              dependencies.access,
+              actor,
+              'realm:read',
               { ...realm, eligibility: realmReadEligibility(realm) },
               commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt),
             );
           }
           const audienceId = prepared.thread.publication_audience_id;
           if (audienceId) {
-            audienceRead = await accessCheck(dependencies.access, actor, 'board:read',
-              { route: route(audienceId), id: audienceId }, { pool: dependencies.pool, deadline: context.deadline });
+            audienceRead = await accessCheck(
+              dependencies.access,
+              actor,
+              'board:read',
+              { route: route(audienceId), id: audienceId },
+              { pool: dependencies.pool, deadline: context.deadline },
+            );
             await mediaParentSnapshot(dependencies.pool, route(audienceId), context.deadline, async (client) => {
               const audience = await readBoard.run(client, { route: route(audienceId), id: audienceId });
-              if (!audience || audience.realm_id !== realmId || audience.visibility === 'taken_down' ||
-                (audience.visibility !== 'published' && !(await audienceRead!(client, attempt.time))))
+              if (
+                !audience ||
+                audience.realm_id !== realmId ||
+                audience.visibility === 'taken_down' ||
+                (audience.visibility !== 'published' && !(await audienceRead!(client, attempt.time)))
+              )
                 throw new ContentNotFoundError();
             });
           }
@@ -814,8 +845,13 @@ export async function createThread(
   ensureContentGrantTemplates(dependencies.access);
   const author = account(actor);
   const original = request(input);
-  const threadKind = original.kind ?? 'discussion';
-  const scope = 'placeId' in original ? original : undefined;
+  const rules = 'rules' in original ? original.rules : undefined;
+  const threadKind = 'kind' in original ? (original.kind ?? 'discussion') : 'discussion';
+  const subjectPublication = 'placeId' in original ? original : undefined;
+  const primarySubject = subjectPublication?.subjectId;
+  if (subjectPublication && threadKind === 'review' && !primarySubject)
+    throw new InvalidDocumentError('A review must name a subject');
+  const scope = subjectPublication ?? (rules && { placeId: rules.realmId, audienceId: undefined });
   const policy = scope
     ? { placeId: scope.placeId, kind: threadKind, ...(scope.audienceId ? { audienceId: scope.audienceId } : {}) }
     : undefined;
@@ -824,8 +860,19 @@ export async function createThread(
   if (policy && scope && parameters) {
     const boardId = await readPublicationPolicy(dependencies.pool, policy, context.deadline);
     if (!boardId) throw new ContentNotFoundError();
-    const { placeId: _placeId, audienceId: _audienceId, subjectId, subjectIds = [], ...content } = scope;
-    body = { ...content, boardId, subjectIds: withPrimarySubject(subjectId, subjectIds) };
+    if (subjectPublication) {
+      const { placeId: _placeId, audienceId: _audienceId, subjectId, subjectIds = [], ...content } = subjectPublication;
+      body = { ...content, boardId, subjectIds: subjectId ? withPrimarySubject(subjectId, subjectIds) : subjectIds };
+    } else {
+      body = {
+        title: original.title,
+        body: original.body,
+        boardId,
+        subjectIds: [],
+        licence: 'LicenseRef-rezics-terms',
+        visibility: 'published',
+      };
+    }
   } else if ('boardId' in original) {
     body = original;
   } else {
@@ -863,7 +910,8 @@ export async function createThread(
     {
       realm?: Awaited<ReturnType<typeof accessCheck>>;
       placeWrite?: Awaited<ReturnType<typeof accessCheck>>;
-      subject: Awaited<ReturnType<typeof prepareThreadSubjectReferences>>;
+      manageRealm?: Awaited<ReturnType<typeof accessCheck>>;
+      subject?: Awaited<ReturnType<typeof prepareThreadSubjectReferences>>;
     }
   >();
   let poll: CommunityPollInput | undefined;
@@ -884,7 +932,10 @@ export async function createThread(
           (!direct && row.visibility !== 'published' && !(await boardCheck(client, time)))
         )
           throw new ContentNotFoundError();
-        if (scope?.audienceId && (!scopedAudienceRead || !(await scopedAudienceRead(client, board.id, row.visibility === 'published'))))
+        if (
+          scope?.audienceId &&
+          (!scopedAudienceRead || !(await scopedAudienceRead(client, board.id, row.visibility === 'published')))
+        )
           throw new ContentNotFoundError();
         const current = await mediaParentBoard(client, board.id);
         if (scope) {
@@ -898,6 +949,8 @@ export async function createThread(
           )
             throw new ContentNotFoundError();
           if (checks.placeWrite && !(await checks.placeWrite(client, time))) throw new ContentForbiddenError();
+          if (rules && (!checks.manageRealm || !(await checks.manageRealm(client, time))))
+            throw new ContentForbiddenError();
         }
         threadPlaceId = current.realm_id ?? GLOBAL_CONTEXT;
         const qualified = discovery.get(time);
@@ -931,20 +984,37 @@ export async function createThread(
         if (scope) {
           const place = { route: route(scope.placeId), id: scope.placeId };
           const accessContext = commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt);
-          const realm = scope.placeId === GLOBAL_CONTEXT
-            ? undefined
-            : await accessCheck(dependencies.access, actor, 'realm:read', { ...place, eligibility: realmReadEligibility(place) }, accessContext);
+          const realm =
+            scope.placeId === GLOBAL_CONTEXT
+              ? undefined
+              : await accessCheck(
+                  dependencies.access,
+                  actor,
+                  'realm:read',
+                  { ...place, eligibility: realmReadEligibility(place) },
+                  accessContext,
+                );
           const placeWrite = direct
             ? undefined
             : await accessCheck(dependencies.access, actor, 'thread:create', place, accessContext);
-          const subject = await prepareThreadSubjectReferences(
-            dependencies,
-            actor,
-            [scope.subjectId],
-            context.deadline,
-            attempt,
-          );
-          scopeChecks.set(attempt.time, { ...(realm ? { realm } : {}), ...(placeWrite ? { placeWrite } : {}), subject });
+          const manageRealm = rules
+            ? await accessCheck(dependencies.access, actor, 'realm:manage', place, accessContext)
+            : undefined;
+          const subject = primarySubject
+            ? await prepareThreadSubjectReferences(
+                dependencies,
+                actor,
+                [primarySubject],
+                context.deadline,
+                attempt,
+              )
+            : undefined;
+          scopeChecks.set(attempt.time, {
+            ...(realm ? { realm } : {}),
+            ...(placeWrite ? { placeWrite } : {}),
+            ...(manageRealm ? { manageRealm } : {}),
+            ...(subject ? { subject } : {}),
+          });
         }
         if (!direct)
           boardCheck = await accessCheck(dependencies.access, actor, 'board:read', board, {
@@ -952,7 +1022,12 @@ export async function createThread(
             deadline: context.deadline,
           });
         if (scope?.audienceId)
-          scopedAudienceRead = await preparePublicationAudienceRead(dependencies.access, actor, dependencies.pool, context.deadline);
+          scopedAudienceRead = await preparePublicationAudienceRead(
+            dependencies.access,
+            actor,
+            dependencies.pool,
+            context.deadline,
+          );
         if (dependencies.realmParticipation) {
           const current = await mediaParentSnapshot(
             dependencies.pool,
@@ -1013,7 +1088,7 @@ export async function createThread(
       async authorize(tx, attempt, evidence) {
         await actionCheck.authorize(tx, attempt);
         const decision = await base.authorize(tx, attempt, evidence);
-        if (scope && !(await scopeChecks.get(attempt.time)?.subject(tx, attempt.time)))
+        if (primarySubject && !(await scopeChecks.get(attempt.time)?.subject?.(tx, attempt.time)))
           throw new ContentNotFoundError();
         return decision;
       },
@@ -1047,6 +1122,17 @@ export async function createThread(
       // Validate the entire opening before inserting either member of the
       // deferred thread/post cycle. Keep validation after authorized replay.
       const validated = document(body.body, body.licence, body.subjectIds);
+      if (rules) {
+        const realmRoute = route(rules.realmId);
+        const current = await readRealmHead.run(await partitionReadClient(tx, partitionOf(realmRoute)), {
+          route: realmRoute,
+          id: rules.realmId,
+          at: authoritativeTimeValue(command.time),
+        });
+        if (current?.head_revision_id !== rules.expectedHead) throw new RevisionPreconditionError();
+        if (validated.snapshot.profile !== 'text' || validated.canonicalBytes.byteLength > 64 * 1024)
+          throw new InvalidDocumentError('Community rules require a text document of at most 64 KiB');
+      }
       const citation = isReview
         ? await currentReviewCitations(tx, author.accountId, body.subjectIds[0]!, citations)
         : null;
@@ -1069,7 +1155,7 @@ export async function createThread(
         publication_audience_id: direct ? null : body.boardId,
         kind: threadKind,
         review_subject_id: isReview ? body.subjectIds[0]! : null,
-        discussion_subject_id: isReview ? null : (scope?.subjectId ?? null),
+        discussion_subject_id: isReview ? null : (subjectPublication?.subjectId ?? null),
         title: body.title,
         visibility: body.visibility,
         transaction_id: command.transactionId,
@@ -1108,7 +1194,7 @@ export async function createThread(
           itemId: value.itemId,
           revisionId: value.revisionId,
           boardId: body.boardId,
-          ...(scope ? { publication: scope } : {}),
+          ...(subjectPublication ? { publication: subjectPublication } : {}),
         });
       await slow.claim(tx, command.time, {
         targetPostId: value.itemId,

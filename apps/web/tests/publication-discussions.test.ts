@@ -82,5 +82,5 @@ test('ordinary Thread context resolves native Realm or Global place without any 
     publicationPlace: { id: realm.realmId, kind: 'realm', audienceId: id(4) },
     board: { id: id(4), title: 'Restricted readers' },
   });
-  expect(paths.sort()).toEqual([`/v1/boards/${id(4)}`, `/v1/realms/${realm.realmId}`]);
+  expect(paths.sort()).toEqual([`/v1/audiences/${id(4)}`, `/v1/realms/${realm.realmId}`]);
 });

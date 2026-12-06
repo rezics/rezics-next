@@ -65,7 +65,7 @@ function native(target: string = report.target.id, boardId: string = scope.board
       expect(request.method).toBe('GET');
       expect(request.headers.get('authorization')).toBe('Bearer prepared');
       expect(init?.cache).toBe('no-store');
-      if (url.pathname === '/v1/boards/board-1/reports')
+      if (url.pathname === '/v1/audiences/board-1/reports')
         return Response.json({ reports: [report, onPage], next: 'next-page' });
       if (denied) return Response.json({ code: 'not_found' }, { status: 404 });
       return Response.json({
@@ -139,7 +139,7 @@ test('a Workbench group shows an off-page report under the original Board window
     expect(new URL(offPage!.href).searchParams.get('cursor')).toBe('exact-window');
     expect(groupLink(onPage.id)).toBeDefined();
     expect(host.querySelectorAll('li[id^="workbench-case-"]')).toHaveLength(2);
-    expect(requests.map((url) => url.pathname)).toEqual(['/v1/boards/board-1/reports', '/v1/reports/selected-report']);
+    expect(requests.map((url) => url.pathname)).toEqual(['/v1/audiences/board-1/reports', '/v1/reports/selected-report']);
     expect(requests[0]?.searchParams.get('cursor')).toBe('exact-window');
     expect(requests[1]?.searchParams.get('includeRelatedCases')).toBe('true');
     expect(host.textContent).toContain('current-reporter');

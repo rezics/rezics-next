@@ -564,9 +564,9 @@ test(
     expect(body).toContain('A reading room for &lt;i&gt;long&lt;/i&gt; maps &amp; slow novels.');
     expect(anonymous.html).not.toContain('<i>long</i>');
     const anchors = links(anonymous.html);
-    expect(anchors).toContainEqual({ href: `/en/boards/${id(301)}`, text: expect.stringContaining('General talk') });
+    expect(anchors).toContainEqual({ href: `/en/audiences/${id(301)}`, text: expect.stringContaining('General talk') });
     expect(anchors).toContainEqual({
-      href: `/en/boards/${id(302)}`,
+      href: `/en/audiences/${id(302)}`,
       text: expect.stringContaining('Reviews of the week'),
     });
     expect(body).not.toContain('Erased board secret');
@@ -611,7 +611,7 @@ test(
         '/v1/spaceAddresses/atlas',
         `/v1/spaces/${atlas.id}`,
         `/v1/realms/${atlas.realmId}`,
-        `/v1/realms/${atlas.realmId}/boards`,
+        `/v1/realms/${atlas.realmId}/audiences`,
         `/v1/realms/${atlas.realmId}/publications`,
       ].sort(),
     );

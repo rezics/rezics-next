@@ -81,7 +81,7 @@ async function load(community: CommunityPresentation | 'unavailable' | null) {
       fetch: (input, init) => {
         const path = new URL(new Request(input, init).url).pathname;
         calls.push(path);
-        if (community !== null && path === `/v1/boards/${id}/page`)
+        if (community !== null && path === `/v1/audiences/${id}/page`)
           return recorded(input, init).then(async (response) => {
             const page = (await response.json()) as Record<string, unknown>;
             const board = page.board as Record<string, unknown>;

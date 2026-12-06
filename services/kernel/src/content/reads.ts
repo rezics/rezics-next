@@ -1914,7 +1914,7 @@ async function disclose(
         mediaIds: revision.media_ids,
         board: {
           id: current.thread.board_id!,
-          title: publication.audience?.title.slice(0, 512) ?? null,
+          title: publication.audience?.title?.slice(0, 512) ?? null,
           realmId: publication.realmId,
         },
       };

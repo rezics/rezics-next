@@ -14,7 +14,7 @@ const board = {
   visibility: 'published',
   availability: 'available',
 };
-const boardPath = `/v1/boards/${board.id}`;
+const boardPath = `/v1/audiences/${board.id}`;
 const threadsPath = `${boardPath}/threads`;
 const otherBoardId = '019b0000-0000-7000-8000-000000000002';
 const query = 'night + dawn 🎑';

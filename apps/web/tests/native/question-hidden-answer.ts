@@ -134,7 +134,7 @@ export async function runHiddenAnswerJourney({
 
     const marker = crypto.randomUUID().slice(0, 8);
     const title = `Which edition has the appendix? ${marker}`;
-    const boardUrl = new URL(`/en/boards/${boardId}`, stack.web);
+    const boardUrl = new URL(`/en/audiences/${boardId}`, stack.web);
     const created = await native('publish-ordinary-question', 201, 'POST', '/v1/threads', 'alice', {
       boardId,
       title,

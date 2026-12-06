@@ -53,7 +53,8 @@ export const ownDraftNativeCommandTransport: OwnDraftCommandTransport = {
   create(input, csrfToken, signal) {
     return startThread({
       data: {
-        boardId: input.boardId,
+        placeId: input.placeId,
+        ...(input.audienceId ? { audienceId: input.audienceId } : {}),
         title: input.title,
         body: input.body,
         licence: input.licence,

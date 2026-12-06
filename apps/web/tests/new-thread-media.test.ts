@@ -71,7 +71,7 @@ const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')
 const discussionSubjectId = id(20);
 const publicationScope = { placeId: PAGE_GLOBAL_CONTEXT, subjectId: discussionSubjectId };
 const publicationPath = `/en/subjects/${discussionSubjectId}/publish/${PAGE_GLOBAL_CONTEXT}/discussion`;
-const boardPath = () => `/en/boards/${id(1)}`;
+const boardPath = () => `/en/audiences/${id(1)}`;
 const licence = 'LicenseRef-rezics-terms';
 const boardExample = boardOpeningExample('sparse', 0);
 const board = { ...boardExample.board, realmId: null, community: null };
@@ -428,8 +428,8 @@ const fake = Bun.serve({
           },
         });
       }
-      if (url.pathname === `/v1/boards/${board.id}`) return json({ board });
-      if (url.pathname === `/v1/boards/${board.id}/page`) return json(boardPage(Boolean(sub)));
+      if (url.pathname === `/v1/audiences/${board.id}`) return json({ board });
+      if (url.pathname === `/v1/audiences/${board.id}/page`) return json(boardPage(Boolean(sub)));
       const reading = /^\/v1\/threads\/([^/]+)(\/reading-page)?$/.exec(url.pathname);
       const thread = reading && threads.get(reading[1]!);
       if (thread) return json(reading[2] ? readingPage(thread, sub) : { thread });
@@ -716,7 +716,7 @@ test(
       expect(calls).toContainEqual(
         expect.objectContaining({ method: 'GET', path: `/v1/subjects/${discussionSubjectId}/threads` }),
       );
-      expect(calls.filter(({ path }) => path.endsWith('/page') && path.startsWith('/v1/boards/'))).toEqual([]);
+      expect(calls.filter(({ path }) => path.endsWith('/page') && path.startsWith('/v1/audiences/'))).toEqual([]);
       expect(calls).toContainEqual(
         expect.objectContaining({ method: 'GET', path: `/v1/threads/${media.containerId}/reading-page` }),
       );

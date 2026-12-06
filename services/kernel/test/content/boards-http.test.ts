@@ -124,7 +124,7 @@ async function get(path: string, token?: string) {
   return { response, body: await response.json() };
 }
 function path(id: string, values: Record<string, string> = {}) {
-  return `/v1/boards/${id}/threads?${new URLSearchParams(values)}`;
+  return `/v1/audiences/${id}/threads?${new URLSearchParams(values)}`;
 }
 async function invalid(url: string, token?: string) {
   const result = await get(url, token);
@@ -141,13 +141,13 @@ async function invalid(url: string, token?: string) {
 // When: read Board metadata and its thread window without a session.
 // Then: return the native envelopes; reject out-of-range limits and unknown sorts.
 test('board metadata and listing mount once with the actual read action and plural envelope', async () => {
-  const operation = openApiDocument(app).paths['/v1/boards/{id}/threads']?.get;
+  const operation = openApiDocument(app).paths['/v1/audiences/{id}/threads']?.get;
   expect(operation?.operationId).toBe('board_threads.list');
   expect(operation?.['x-action']).toBe('thread:read');
   expect(actionCatalogue(app).get('thread:read')?.anonymous).toBe(true);
-  expect(app.routes.filter((r) => r.path === '/v1/boards/:id')).toHaveLength(1);
+  expect(app.routes.filter((r) => r.path === '/v1/audiences/:id')).toHaveLength(1);
   const id = await board();
-  const detail = await get(`/v1/boards/${id}`);
+  const detail = await get(`/v1/audiences/${id}`);
   expect(detail.response.status).toBe(200);
   expect(Object.keys(detail.body.board).sort()).toEqual(
     [
@@ -263,7 +263,7 @@ test('every returned candidate passes current thread root and board disclosure w
     await state(kind, target, 'published');
   }
   await state('board', id, 'protected');
-  for (const url of [`/v1/boards/${id}`, path(id)]) expect((await get(url)).response.status).toBe(404);
+  for (const url of [`/v1/audiences/${id}`, path(id)]) expect((await get(url)).response.status).toBe(404);
   await state('board', id, 'taken_down');
   expect((await get(path(id))).response.status).toBe(404);
 });
@@ -290,8 +290,8 @@ test('hidden board and unknown board give identical404 without content or sessio
   const id = await board();
   await state('board', id, 'protected');
   for (const suffix of ['', '/threads']) {
-    const hidden = await get(`/v1/boards/${id}${suffix}`);
-    const missing = await get(`/v1/boards/${newId(boardRoute)}${suffix}`);
+    const hidden = await get(`/v1/audiences/${id}${suffix}`);
+    const missing = await get(`/v1/audiences/${newId(boardRoute)}${suffix}`);
     expect(hidden.response.status).toBe(404);
     expect(missing.response.status).toBe(404);
     expect({ ...hidden.body, request_id: null }).toEqual({ ...missing.body, request_id: null });

@@ -244,7 +244,7 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
       },
       operation: async () => {
         const response = await app.handle(
-          new Request(`http://kernel.test/v1/boards/${boardId}/threads?sort=${sort}&limit=${pageSize}`),
+          new Request(`http://kernel.test/v1/audiences/${boardId}/threads?sort=${sort}&limit=${pageSize}`),
         );
         const page = (await response.json()) as {
           threads: { id: string; boardId: string; visibility: string; firstPost: { body: unknown } }[];
@@ -432,7 +432,7 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
     },
     operation: async () => {
       const response = await app.handle(
-        new Request(`http://kernel.test/v1/boards/${boardId}/threads?sort=newest&limit=100&query=fixed`),
+        new Request(`http://kernel.test/v1/audiences/${boardId}/threads?sort=newest&limit=100&query=fixed`),
       );
       const page = (await response.json()) as {
         threads: { id: string; firstPost: { body: unknown } }[];
@@ -613,7 +613,7 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
       .sign(signing.privateKey);
   const grantedToken = await tokenFor(grantedReader);
   const bannedToken = await tokenFor(bannedReader);
-  const path = `http://kernel.test/v1/boards/${protectedBoardId}/threads?sort=newest&limit=1`;
+  const path = `http://kernel.test/v1/audiences/${protectedBoardId}/threads?sort=newest&limit=1`;
   const bannedResponse = await realmApp.handle(
     new Request(path, { headers: { authorization: `Bearer ${bannedToken}` } }),
   );

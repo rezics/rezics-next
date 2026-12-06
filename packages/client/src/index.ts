@@ -366,7 +366,7 @@ type ReadingPageCall = ReturnType<ReturnType<GeneratedKernelClient['threads']>['
 export type ReadingPageResponse = NonNullable<Awaited<ReadingPageCall>['data']>;
 
 type BoardPageCall = ReturnType<ReturnType<GeneratedKernelClient['boards']>['page']['get']>;
-/** Response declared by the mounted GET /v1/boards/:id/page route. */
+/** Response declared by the mounted GET /v1/audiences/:id/page route. */
 export type BoardPageResponse = NonNullable<Awaited<BoardPageCall>['data']>;
 export type {
   OwnCountedVoteAccountObservation,

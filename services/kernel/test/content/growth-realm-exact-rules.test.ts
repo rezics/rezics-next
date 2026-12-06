@@ -47,7 +47,7 @@ test.serial(
       expect(edited.value.post.revisionId).not.toBe(pin.revisionId);
       const available = (await f.presentations([pin.realmId, pin.realmId])).get(pin.realmId)!;
       expect(available.rules).toEqual({ state: 'available', value: original });
-      const board = await f.call('GET', `/v1/boards/${target.boardId}`);
+      const board = await f.call('GET', `/v1/audiences/${target.boardId}`);
       expect(board.value.board.community.rules).toEqual(available.rules);
 
       // Native settings replay returns the original pin; a stale fresh command still refuses.
@@ -129,7 +129,7 @@ test.serial(
       );
       expect(lost.size).toBe(0);
       expect((await f.presentations([pin.realmId])).size).toBe(0);
-      const hidden = await f.call('GET', `/v1/boards/${target.boardId}`, undefined, { status: 404 });
+      const hidden = await f.call('GET', `/v1/audiences/${target.boardId}`, undefined, { status: 404 });
       expect(hidden.text).not.toContain(pin.revisionId);
       expect(hidden.text).not.toContain(serializeDocument(original.body));
       await f.patchRealm(pin.realmId, { visibility: 'public' });

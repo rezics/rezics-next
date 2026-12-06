@@ -159,6 +159,8 @@ type Row = {
     body: Buffer | null;
     sha256: Buffer | null;
     realm_id: string | null;
+    publication_place_id?: string | null;
+    publication_audience_id?: string | null;
     deleted_at: Date | null;
     restorable: boolean;
     decision_id: string | null;

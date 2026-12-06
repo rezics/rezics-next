@@ -49,7 +49,7 @@ export async function readBoardPinAdviceRequest(
   if (!authorization || viewerId !== input.viewerId) return { state: 'denied' };
   const query = { ...selection, boardId: input.boardId, viewerId, signal: request.signal };
   try {
-    const result = await client.boards({ id: input.boardId })['pin-advice'].post(
+    const result = await client.audiences({ id: input.boardId })['pin-advice'].post(
       { selected: selection.selected.map((reference) => ({ ...reference })), pinRevision: selection.pinRevision },
       {
         headers: { authorization },
@@ -88,7 +88,7 @@ export async function readBoardPinBoardRequest(
   if (!validBoardPinId(input.boardId) || !originConfigured) return { state: 'unavailable' };
   try {
     await prepareSession(request, sessionEnv);
-    const resource = client.boards({ id: input.boardId }).page;
+    const resource = client.audiences({ id: input.boardId }).page;
     const authorization = viewerCredential(request);
     const query = {
       sort: input.sort ?? 'active',
@@ -131,7 +131,7 @@ export async function changeBoardPinRequest(
   }
   const authorization = viewerCredential(request);
   if (!authorization) return { state: 'denied' };
-  const resource = client.boards({ id: command.boardId }).threads({ threadId: command.threadId }).pin;
+  const resource = client.audiences({ id: command.boardId }).threads({ threadId: command.threadId }).pin;
   // The installed command types only the idempotency key; the session credential still travels with the write.
   const headers = { authorization, 'idempotency-key': JSON.stringify(command.key) };
   let result: Awaited<ReturnType<typeof resource.post>>;

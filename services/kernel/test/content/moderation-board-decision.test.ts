@@ -16,9 +16,9 @@ afterAll(async () => {
 });
 const reason = { reason: 'Retained board policy statement' };
 const authority = ['moderation:takedown'];
-const path = (board: string) => `/v1/boards/${board}:takeDown`;
+const path = (board: string) => `/v1/audiences/${board}:takeDown`;
 const history = (board: string, selection = 'all') =>
-  `/v1/boards/${board}/moderation-history?limit=1&targetKind=${selection}`;
+  `/v1/audiences/${board}/moderation-history?limit=1&targetKind=${selection}`;
 async function act(board: string, key: string = randomUUID()) {
   const result = await f.call('POST', path(board), { bearer: f.people.decider.bearer, key, body: reason });
   expect(result.response.status).toBe(200);
@@ -106,7 +106,7 @@ test('native board action, authorized replay, durable projection and private ins
   });
   expect((await f.call('GET', exact)).response.status).toBe(404);
   expect((await read(exact, f.people.reporter.bearer)).response.status).toBe(404);
-  expect((await read(`/v1/boards/${board}`, f.people.reporter.bearer)).response.status).toBe(404);
+  expect((await read(`/v1/audiences/${board}`, f.people.reporter.bearer)).response.status).toBe(404);
   expect(
     (await f.db.admin.query('SELECT 1 FROM content.notice WHERE decision_id=$1', [row.decision_id])).rowCount,
   ).toBe(0);

@@ -380,7 +380,7 @@ describe('real migrated report HTTP and shared admission', () => {
     expect(selected.response.status).toBe(200);
     const createdBoard = await call(
       'POST',
-      `/v1/realms/${realmId}/boards`,
+      `/v1/realms/${realmId}/audiences`,
       { conceptId, title: `${title} board`, visibility: 'published' },
       { bearer },
     );
@@ -616,7 +616,7 @@ describe('real migrated report HTTP and shared admission', () => {
     expect(read.response.status).toBe(200);
     expect(read.body.report).toMatchObject({ id, target: input().target, reason: input().reason });
     expect(partitionOf(routeOf(id)!)).not.toBe(partitionOf(routeOf(board)!));
-    const page = await call('GET', `/v1/boards/${board}/reports?limit=1`, undefined, { bearer });
+    const page = await call('GET', `/v1/audiences/${board}/reports?limit=1`, undefined, { bearer });
     expect(page.response.status).toBe(200);
     expect(page.body.reports).toHaveLength(1);
     expect(page.body.reports[0].target).toEqual(input().target);
@@ -624,17 +624,17 @@ describe('real migrated report HTTP and shared admission', () => {
     expect(page.body.next === null || typeof page.body.next === 'string').toBe(true);
     const invalidCursor = await call(
       'GET',
-      `/v1/boards/${board}/reports?cursor=${encodeURIComponent(JSON.stringify({ id }))}`,
+      `/v1/audiences/${board}/reports?cursor=${encodeURIComponent(JSON.stringify({ id }))}`,
       undefined,
       { bearer },
     );
     expect(invalidCursor.response.status).toBe(400);
-    expect((await call('GET', `/v1/boards/${board}/reports?limit=101`, undefined, { bearer })).response.status).toBe(
+    expect((await call('GET', `/v1/audiences/${board}/reports?limit=101`, undefined, { bearer })).response.status).toBe(
       400,
     );
     await moderation(false);
     for (const credential of [bearer, await issue(author), await issue(other), undefined]) {
-      for (const path of [`/v1/reports/${id}`, `/v1/reports/${newId(0xabcd)}`, `/v1/boards/${board}/reports`]) {
+      for (const path of [`/v1/reports/${id}`, `/v1/reports/${newId(0xabcd)}`, `/v1/audiences/${board}/reports`]) {
         const denied = await call('GET', path, undefined, { ...(credential ? { bearer: credential } : {}) });
         expect(denied.response.status).toBe(404);
         expect(denied.body).toMatchObject({ code: 'not_found', effect_status: 'not_applicable' });
@@ -654,11 +654,11 @@ describe('real migrated report HTTP and shared admission', () => {
     await assignRole(true, 'community.realm.moderator', boardRealm);
     const bearer = await issue(moderator);
 
-    const selectedPage = await call('GET', `/v1/boards/${board}/reports`, undefined, { bearer });
+    const selectedPage = await call('GET', `/v1/audiences/${board}/reports`, undefined, { bearer });
     expect(selectedPage.response.status).toBe(200);
     expect(selectedPage.body.reports.map((report: { id: string }) => report.id)).toContain(selected);
     for (const request of [
-      call('GET', `/v1/boards/${secondBoard}/reports`, undefined, { bearer }),
+      call('GET', `/v1/audiences/${secondBoard}/reports`, undefined, { bearer }),
       call('GET', `/v1/reports/${outside}`, undefined, { bearer }),
       call('POST', `/v1/reports/${outside}:dismiss`, undefined, { bearer, key: 'outside-report-dismiss' }),
     ]) {
@@ -672,7 +672,7 @@ describe('real migrated report HTTP and shared admission', () => {
     const resolved = await call('POST', `/v1/reports/${selected}:dismiss`, undefined, { bearer, key });
     expect(resolved.response.status).toBe(200);
     expect(resolved.body).toEqual({ reportId: selected, outcome: 'dismissed' });
-    const resolvedPage = await call('GET', `/v1/boards/${board}/reports?status=resolved`, undefined, { bearer });
+    const resolvedPage = await call('GET', `/v1/audiences/${board}/reports?status=resolved`, undefined, { bearer });
     expect(resolvedPage.response.status).toBe(200);
     expect(resolvedPage.body.reports.map((report: { id: string }) => report.id)).toContain(selected);
 
@@ -711,7 +711,7 @@ describe('real migrated report HTTP and shared admission', () => {
       [routeOf(board), board],
     );
     const read = (query = '', credential = bearer, target = board) =>
-      call('GET', `/v1/boards/${target}/reports${query ? `?${query}` : ''}`, undefined, { bearer: credential });
+      call('GET', `/v1/audiences/${target}/reports${query ? `?${query}` : ''}`, undefined, { bearer: credential });
     const first = await read('status=pending');
     expect(first.response.status).toBe(200);
     expect(first.response.headers.get('cache-control')).toBe('private, no-store');
@@ -862,7 +862,7 @@ describe('real migrated report HTTP and shared admission', () => {
         [routeOf(board), board, 0x6234, reportId, target.kind, target.id],
       );
     }
-    const boardPosts = await call('GET', `/v1/boards/${board}/reports?targetKind=post`, undefined, { bearer });
+    const boardPosts = await call('GET', `/v1/audiences/${board}/reports?targetKind=post`, undefined, { bearer });
     expect(boardPosts.response.status).toBe(200);
     expect(boardPosts.body.reports.map((row: { id: string }) => row.id)).toEqual([ids[2]]);
     for (const [scope, target, expected] of [

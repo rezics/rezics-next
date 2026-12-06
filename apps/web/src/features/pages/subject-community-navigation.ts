@@ -64,22 +64,8 @@ export function communityRegionReturnTo(input: {
 }
 
 export function communityBoardHref(locale: string, boardId: string, returnTo?: string): string {
-  const href = `/${encodeURIComponent(locale)}/boards/${encodeURIComponent(boardId)}`;
+  const href = `/${encodeURIComponent(locale)}/audiences/${encodeURIComponent(boardId)}`;
   return returnTo ? `${href}?${new URLSearchParams({ returnTo })}` : href;
-}
-
-/** The composer opens with the exact Subject preset and the regional return; the Board stays its path operand. */
-export function communityEntryHref(input: {
-  locale: string;
-  boardId: string;
-  subjectId: string;
-  subjectLabel: string | null;
-  returnTo?: string;
-}): string {
-  const query = new URLSearchParams({ subject: input.subjectId });
-  if (input.subjectLabel) query.set('subjectTitle', input.subjectLabel);
-  if (input.returnTo) query.set('returnTo', input.returnTo);
-  return `/${encodeURIComponent(input.locale)}/boards/${encodeURIComponent(input.boardId)}/new?${query}`;
 }
 
 export function subjectPublicationHref(input: {
@@ -87,20 +73,35 @@ export function subjectPublicationHref(input: {
   placeId: string;
   subjectId: string;
   kind: 'discussion' | 'review';
+  audienceId?: string;
   returnTo?: string;
 }): string {
-  const { locale, subjectId, placeId, kind, returnTo } = input;
+  const { locale, subjectId, placeId, kind, audienceId, returnTo } = input;
   const href = `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subjectId)}/publish/${encodeURIComponent(placeId)}/${kind}`;
-  return returnTo ? `${href}?${new URLSearchParams({ returnTo })}` : href;
+  const query = new URLSearchParams();
+  if (audienceId) query.set('audienceId', audienceId);
+  if (returnTo) query.set('returnTo', returnTo);
+  return query.size > 0 ? `${href}?${query}` : href;
 }
 
-/** A mounted Subject region may be restored after publishing within any allowed place. */
-export function subjectPublicationReturn(value: unknown, subjectIds: readonly string[], locale?: string) {
+/** A mounted Subject region may be restored after publication in the same selected audience. */
+export function subjectPublicationReturn(
+  value: unknown,
+  subjectIds: readonly string[],
+  locale?: string,
+  audienceId?: string | null,
+) {
   const accepted = subjectCommunityVisitReturn(value, locale);
   if (!accepted) return;
   const url = new URL(accepted, 'https://rezics.invalid');
   const [, , area, subjectId] = url.pathname.split('/');
-  if (area === 'subjects' && subjectId && subjectIds.includes(subjectId) && !url.searchParams.has('board'))
+  const selectedAudience = url.searchParams.get('board');
+  if (
+    area === 'subjects' &&
+    subjectId &&
+    subjectIds.includes(subjectId) &&
+    (selectedAudience === null || selectedAudience === audienceId)
+  )
     return accepted;
 }
 

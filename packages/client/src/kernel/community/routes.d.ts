@@ -10391,9 +10391,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         params: {
                             realmId: string;
                         };
-                        query: {
-                            cursor?: string;
-                        };
+                        query: object;
                         headers: unknown;
                         response: {
                             200: {
@@ -10413,8 +10411,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     title: string | null;
                                     authorId: string;
                                     threadId: string;
-                                    boardId: string;
-                                    boardTitle: string | null;
                                     mediaIds: string[];
                                     body: unknown;
                                     language: string | null;
@@ -10439,31 +10435,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         postId: string;
                                         revisionId: string;
                                     } | null;
-                                };
-                                destinations: {
-                                    state: "available";
-                                    items: {
-                                        boardId: string;
-                                        title: string | null;
-                                        create: {
-                                            state: "allowed";
-                                        } | {
-                                            state: "denied";
-                                        } | {
-                                            state: "unavailable";
-                                        } | {
-                                            state: "stale";
-                                        };
-                                    }[];
-                                    next: string | null;
-                                } | {
-                                    state: "denied";
-                                    items: never[];
-                                    next: null;
-                                } | {
-                                    state: "unavailable";
-                                    items: never[];
-                                    next: null;
                                 };
                                 actions: {
                                     attach: {

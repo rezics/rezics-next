@@ -51,7 +51,7 @@ async function withDirectory(
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/boards' });
+  const window = new Window({ url: 'https://site.test/en/audiences' });
   const globals = {
     window,
     document: window.document,
@@ -132,12 +132,12 @@ test('Complete readable usable Board directory and contribution choices', async 
       const primary = row.querySelector<HTMLAnchorElement>('[data-slot="list-row-link"]')!;
       const action = row.querySelector<HTMLAnchorElement>('[data-content-item-slot="actions"] a')!;
       expect(primary.getAttribute('aria-labelledby')).toBe(heading.id);
-      expect(primary.getAttribute('href')).toBe(`/en/boards/${board.id}`);
+      expect(primary.getAttribute('href')).toBe(`/en/audiences/${board.id}`);
       expect(action.getAttribute('aria-label')).toBe(
         m.board_directory_review_named({ title, subject: contribution.subjectTitle }),
       );
       const composer = new URL(action.href);
-      expect(composer.pathname).toBe(`/en/boards/${board.id}/new`);
+      expect(composer.pathname).toBe(`/en/audiences/${board.id}/new`);
       expect(Object.fromEntries(composer.searchParams)).toEqual(contribution);
       expect(primary.contains(action)).toBe(false);
       expect(row.querySelectorAll('a')).toHaveLength(2);

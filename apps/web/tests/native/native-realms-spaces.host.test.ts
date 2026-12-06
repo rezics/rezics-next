@@ -352,14 +352,14 @@ async function runNativeRealmsSpacesJourney() {
   });
 
   const boardLink = anonymous.getByRole('link', { name: fixture.publicRealm.boardTitle!, exact: true });
-  expect(await boardLink.getAttribute('href')).toBe(`/en/boards/${fixture.publicRealm.boardId}`);
+  expect(await boardLink.getAttribute('href')).toBe(`/en/audiences/${fixture.publicRealm.boardId}`);
   await boardLink.click();
-  await anonymous.waitForURL((url) => url.pathname === `/en/boards/${fixture.publicRealm.boardId}`);
+  await anonymous.waitForURL((url) => url.pathname === `/en/audiences/${fixture.publicRealm.boardId}`);
   await anonymous
     .getByRole('heading', { level: 1, name: fixture.publicRealm.boardTitle, exact: true })
     .waitFor({ state: 'visible' });
   expect(await anonymous.getByRole('heading', { level: 1 }).innerText()).toBe(fixture.publicRealm.boardTitle);
-  await nativePageResponse('anonymous', `/v1/boards/${fixture.publicRealm.boardId}`, 200);
+  await nativePageResponse('anonymous', `/v1/audiences/${fixture.publicRealm.boardId}`, 200);
 
   await open(anonymous, `/spaces/${fixture.publicRealm.address}`);
   const subjectLink = anonymous.getByRole('link', { name: fixture.publicRealm.subjectTitle!, exact: true });
@@ -398,7 +398,7 @@ async function runNativeRealmsSpacesJourney() {
   await screenshot(anonymous, 'empty-boards-1280');
   const emptyBoards = await nativePageResponse(
     'anonymous',
-    `/v1/realms/${fixture.emptyRealm.realmId}/boards?limit=20`,
+    `/v1/realms/${fixture.emptyRealm.realmId}/audiences?limit=20`,
     200,
   );
   expect(emptyBoards.items).toEqual([]);
@@ -493,12 +493,12 @@ async function runNativeRealmsSpacesJourney() {
   const anonymousProtectedBoard = await communityRequest(
     'anonymous',
     'GET',
-    `/v1/boards/${fixture.protectedRealm.boardId}`,
+    `/v1/audiences/${fixture.protectedRealm.boardId}`,
   );
   const missingBoardBeforeAdmission = await communityRequest(
     'anonymous',
     'GET',
-    '/v1/boards/00000000-0000-4000-8000-000000000000',
+    '/v1/audiences/00000000-0000-4000-8000-000000000000',
   );
   expect(anonymousProtectedBoard.response.status).toBe(404);
   expect(withoutRequestId(anonymousProtectedBoard.data)).toEqual(withoutRequestId(missingBoardBeforeAdmission.data));
@@ -553,7 +553,7 @@ async function runNativeRealmsSpacesJourney() {
   const boardUnavailableBeforeAdmission = await communityRequest(
     'bob',
     'GET',
-    `/v1/boards/${fixture.protectedRealm.boardId}`,
+    `/v1/audiences/${fixture.protectedRealm.boardId}`,
   );
   expect(boardUnavailableBeforeAdmission.response.status).toBe(404);
   bob = await bobJourney.context.newPage();
@@ -561,15 +561,15 @@ async function runNativeRealmsSpacesJourney() {
   await bob.setViewportSize({ width: 1280, height: 900 });
   await open(bob, `/spaces/${fixture.protectedRealm.address}`);
   await expectCount(bob.getByRole('heading', { name: fixture.protectedRealm.realmTitle }), 0);
-  expect(await open(bob, `/boards/${fixture.protectedRealm.boardId}`)).toBe(404);
+  expect(await open(bob, `/audiences/${fixture.protectedRealm.boardId}`)).toBe(404);
   await expectVisible(bob.getByRole('heading', { level: 1, name: 'Page not found' }));
   expect(await bob.locator('body').innerText()).not.toContain(fixture.protectedRealm.boardTitle);
   await bob.close();
 
   await changeMembershipFromPage(alice, 'Leave', fixture.protectedRealm.realmId);
   await waitForRealmMembership(stack, fixture.protectedRealm.realmId, 'alice', 'none');
-  const nextProtectedRead = await communityRequest('alice', 'GET', `/v1/boards/${fixture.protectedRealm.boardId}`);
-  const missingBoard = await communityRequest('alice', 'GET', '/v1/boards/00000000-0000-4000-8000-000000000000');
+  const nextProtectedRead = await communityRequest('alice', 'GET', `/v1/audiences/${fixture.protectedRealm.boardId}`);
+  const missingBoard = await communityRequest('alice', 'GET', '/v1/audiences/00000000-0000-4000-8000-000000000000');
   expect(nextProtectedRead.response.status).toBe(404);
   expect(withoutRequestId(nextProtectedRead.data)).toEqual(withoutRequestId(missingBoard.data));
   const ownAfterLeave = await readOwnRealms('alice');
@@ -603,7 +603,7 @@ async function runNativeRealmsSpacesJourney() {
   );
   expect(ownerAddedAgain.status).toBe(202);
   await waitForRealmMembership(stack, fixture.protectedRealm.realmId, 'alice', 'member');
-  expect((await communityRequest('alice', 'GET', `/v1/boards/${fixture.protectedRealm.boardId}`)).response.status).toBe(
+  expect((await communityRequest('alice', 'GET', `/v1/audiences/${fixture.protectedRealm.boardId}`)).response.status).toBe(
     200,
   );
 
@@ -616,7 +616,7 @@ async function runNativeRealmsSpacesJourney() {
   const hiddenRealm = await communityRequest('alice', 'GET', `/v1/realms/${unknownRealm}`);
   expect(bannedRealm.response.status).toBe(404);
   expect(withoutRequestId(bannedRealm.data)).toEqual(withoutRequestId(hiddenRealm.data));
-  expect((await communityRequest('alice', 'GET', `/v1/boards/${fixture.protectedRealm.boardId}`)).response.status).toBe(
+  expect((await communityRequest('alice', 'GET', `/v1/audiences/${fixture.protectedRealm.boardId}`)).response.status).toBe(
     404,
   );
   expect(

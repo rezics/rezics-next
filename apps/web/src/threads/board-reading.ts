@@ -131,7 +131,7 @@ export function parseBoardReadingReturn(value: unknown): BoardReadingReturn | nu
 }
 
 export function boardReadingHref(reading: BoardReadingReturn): string {
-  const path = `/${reading.locale}/boards/${encodeURIComponent(reading.boardId)}`;
+  const path = `/${reading.locale}/audiences/${encodeURIComponent(reading.boardId)}`;
   const params = new URLSearchParams();
   if (reading.sort !== 'active') params.set('sort', reading.sort);
   if (reading.cursor !== undefined) params.set('cursor', reading.cursor);

@@ -91,7 +91,7 @@ test('collections feed is loaded from its module and fallback list, with existin
   expect(feeds.find(({ type }) => type === collections.type)).toBeDefined();
 
   const paths: Record<Exclude<FeedName, 'collections'>, string> = {
-    boards: `/boards/${id}`,
+    boards: `/audiences/${id}`,
     realms: `/realms/${id}`,
     spaces: '/spaces/sample-space',
     threads: threadHref({ id, title: 'A discussion?' }),

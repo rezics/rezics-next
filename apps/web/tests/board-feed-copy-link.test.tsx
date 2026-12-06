@@ -5,7 +5,7 @@ import { act, useState, type ComponentProps } from 'react';
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/zh-Hant/boards/reading' });
+const window = new Window({ url: 'https://site.test/zh-Hant/audiences/reading' });
 const globals = {
   window,
   document: window.document,

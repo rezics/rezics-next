@@ -4,10 +4,9 @@ import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { RealmAppearanceSettings } from '../community/realm-presentation-settings';
 import type { RealmAppearanceAdapter } from '../community/realm-presentation';
-import type { RulesAuthoringRead } from '../community/realm-rules-authoring/contract';
+import { rulesLicence, type RulesAuthoringRead } from '../community/realm-rules-authoring/contract';
 import { available, fixtureAdapter, imageId, revisionId } from './patterns/realm-presentation/fixtures';
 import { PatternStory } from './page';
-import board from '../kernel/recorded/board.json';
 import realm from '../kernel/recorded/realm.json';
 
 const reference = { postId: imageId, revisionId };
@@ -38,19 +37,12 @@ const exactReady: RulesAuthoringRead = {
       title: '閱讀與討論規則',
       authorId: realm.realm.author,
       threadId: imageId,
-      boardId: board.board.id,
-      boardTitle: board.board.title,
       mediaIds: [],
       body: currentBody,
       language: 'zh-Hant',
       licence: 'LicenseRef-rezics-terms',
       sha256: '8'.repeat(64),
       currentRevision: true,
-    },
-    destinations: {
-      state: 'available',
-      items: [{ boardId: board.board.id, title: board.board.title, create: { state: 'allowed' } }],
-      next: null,
     },
     actions: { attach: { state: 'allowed' }, create: { state: 'allowed' }, edit: { state: 'allowed' } },
   },
@@ -60,11 +52,6 @@ const managerWithoutPost: RulesAuthoringRead = {
   kind: 'ready',
   value: {
     ...exactReady.value,
-    destinations: {
-      state: 'available',
-      items: [{ boardId: board.board.id, title: board.board.title, create: { state: 'denied' } }],
-      next: null,
-    },
     actions: { attach: { state: 'allowed' }, create: { state: 'denied' }, edit: { state: 'allowed' } },
   },
 };
@@ -73,6 +60,19 @@ function adapter(preparation: RulesAuthoringRead): RealmAppearanceAdapter {
   return {
     ...fixtureAdapter(snapshot),
     prepareRules: async () => preparation,
+    publishRules: async (command) => ({
+      ok: true,
+      value: {
+        postId: imageId,
+        revisionId,
+        title: command.title,
+        authorId: realm.realm.author,
+        body: command.body,
+        language: null,
+        licence: rulesLicence,
+        sha256: '8'.repeat(64),
+      },
+    }),
   };
 }
 

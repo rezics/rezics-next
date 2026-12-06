@@ -106,7 +106,7 @@ beforeAll(async () => {
   );
   board = (
     await value<{ board: { id: string } }>(
-      wire(author, `/v1/realms/${realm}/boards`, 'POST', {
+      wire(author, `/v1/realms/${realm}/audiences`, 'POST', {
         conceptId: concept.subject.id,
         title: 'Viewer board',
         visibility: 'published',

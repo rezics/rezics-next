@@ -117,7 +117,7 @@ export async function createRulesFixture() {
         },
       );
       const boardId = (
-        await call('POST', `/v1/realms/${realm.realmId}/boards`, {
+        await call('POST', `/v1/realms/${realm.realmId}/audiences`, {
           conceptId: concept,
           title,
           visibility: 'published',

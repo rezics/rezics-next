@@ -883,7 +883,7 @@ function SpaceSetupFormVisit({
                 </dl>
                 <ListRowControl className="flex min-w-0 flex-wrap gap-2" data-content-item-slot="actions">
                   <Link
-                    to="/boards/$id"
+                    to="/audiences/$id"
                     params={{ id: boardId }}
                     className="inline-flex max-w-full flex-wrap items-center gap-2 text-primary underline underline-offset-4"
                   >

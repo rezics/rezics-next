@@ -133,7 +133,7 @@ export type MediaReservationInput = MediaReservationFields &
         purpose: 'post-image';
         newThread: Readonly<{ idempotencyKey: string } & (
           | { boardId: string }
-          | { placeId: string; subjectId: string; audienceId?: string }
+          | { placeId: string; subjectId?: string; audienceId?: string }
         )>;
         containerId?: never;
       }>
@@ -173,7 +173,7 @@ type ClaimMediaBase = Readonly<{
   containerId: ThreadId | PostId;
   author: Actor;
   boardId?: string;
-  publication?: Readonly<{ placeId: string; subjectId: string; audienceId?: string }>;
+  publication?: Readonly<{ placeId: string; subjectId?: string; audienceId?: string }>;
 }>;
 export type ClaimMediaInput = ClaimMediaBase &
   (
@@ -453,9 +453,10 @@ export async function reserveMedia(
             placeWrite = await accessCheck(dependencies.access, actor, 'thread:create', place, accessContext);
           if (publication.audienceId)
             audienceRead = await preparePublicationAudienceRead(dependencies.access, actor, dependencies.pool, context.deadline);
-          subjectCheck = await prepareThreadSubjectReferences(
-            dependencies, actor, [publication.subjectId], context.deadline, attempt,
-          );
+          if (publication.subjectId)
+            subjectCheck = await prepareThreadSubjectReferences(
+              dependencies, actor, [publication.subjectId], context.deadline, attempt,
+            );
         }
         if (dependencies.realmParticipation) {
           const current = await mediaParentSnapshot(dependencies.pool, board.route, context.deadline, (client) =>
@@ -545,7 +546,7 @@ export async function reserveMedia(
       )
         throw new GrantDeniedError();
       if (newThreadTarget) {
-        if (publication && !(await subjectCheck?.(tx, attempt.time))) throw new GrantDeniedError();
+        if (publication?.subjectId && !(await subjectCheck?.(tx, attempt.time))) throw new GrantDeniedError();
         const target = await readThreadTarget.run(tx, { route: r, id: containerId });
         if (target) throw new NewThreadTargetExistsError();
       }

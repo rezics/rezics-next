@@ -93,7 +93,7 @@ test('the mounted review reaches the reader with its recorded zero, vote revisio
       const path = new URL(new Request(input, init).url).pathname;
       paths.push(path);
       if (path === `/v1/threads/${threadId}/reading-page`) return Response.json(response);
-      if (path === `/v1/boards/${threadId}`) return Response.json({});
+      if (path === `/v1/audiences/${threadId}`) return Response.json({});
       throw new Error(`Unexpected enrichment read: ${path}`);
     },
   });
@@ -107,7 +107,7 @@ test('the mounted review reaches the reader with its recorded zero, vote revisio
   );
   expect(loaded.composed?.reviewContext).toEqual(context);
   expect(loaded.documentMentions).toEqual({ state: 'unavailable', sources: [], identities: [] });
-  expect(paths).toEqual([`/v1/threads/${threadId}/reading-page`, `/v1/boards/${threadId}`]);
+  expect(paths).toEqual([`/v1/threads/${threadId}/reading-page`, `/v1/audiences/${threadId}`]);
   const markup = renderToStaticMarkup(
     <RevisionProvenance
       revision={opening}

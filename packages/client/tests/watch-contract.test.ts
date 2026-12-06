@@ -42,7 +42,7 @@ test('published watch selection, removal and board CAS inputs remain explicit', 
     additionalProperties: false,
     required: ['expectedRevision'],
   });
-  const board = contract.paths['/v1/boards/{id}/watch'];
+  const board = contract.paths['/v1/audiences/{id}/watch'];
   expect(board.get.responses['200'].content['application/json'].schema.required).toEqual(['watching', 'revision']);
   expect(board.put.requestBody.content['application/json'].schema).toMatchObject({
     additionalProperties: false,

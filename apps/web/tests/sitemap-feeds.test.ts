@@ -170,7 +170,7 @@ test('sitemapFeeds loads every registered feed including board, thread, Realm an
     agents: '/@CurrentHandle',
     collections: `/collections/${id}`,
     subjects: `/subjects/${id}/sample-subject`,
-    boards: `/boards/${id}`,
+    boards: `/audiences/${id}`,
     threads: threadHref({ id, title: 'A discussion?' }),
     realms: `/realms/${id}`,
     spaces: '/spaces/sample-space',
@@ -227,7 +227,7 @@ test('random opaque cursors do not stop advancing feeds, and reads stay at one p
       },
       family: (item) => {
         packed += 1;
-        return family(`/boards/${keyedId(item)}`, lastModified);
+        return family(`/audiences/${keyedId(item)}`, lastModified);
       },
     };
     const store = new MemoryStore();
@@ -267,7 +267,7 @@ test('keyed segment state stays bounded as the feed grows', async () => {
         if (next !== null) positions.set(next, position + 1);
         return { items, next };
       },
-      family: () => family('/boards/example', lastModified),
+      family: () => family('/audiences/example', lastModified),
     };
     const store = new MemoryStore();
     const options = exportOptions(store, new MemorySteps(), feed);
@@ -296,7 +296,7 @@ test('legacy segment state resumes without carrying cursor history into progress
       if (cursor === 'remembered-token') return { items: [{ id: keyedId(2) }], next: null };
       throw new Error(`unexpected cursor ${cursor}`);
     },
-    family: () => family('/boards/example', lastModified),
+    family: () => family('/audiences/example', lastModified),
   };
 
   const completed = await exportSitemapFeedSegment(
@@ -361,7 +361,7 @@ test('an expired 400 cursor still restarts the feed exactly once', async () => {
         ? { items: ['board'], next: restarted ? null : 'expired-token' }
         : { items: ['board'], next: null };
     },
-    family: () => family('/boards/example', lastModified),
+    family: () => family('/audiences/example', lastModified),
   };
   await exportSitemapFeed('expired-cursor', feed, exportOptions(new MemoryStore(), new MemorySteps(), feed));
   expect(cursors).toEqual([null, 'expired-token', null]);

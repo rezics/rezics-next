@@ -12,6 +12,7 @@ import {
 import { fromPlainText, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -25,7 +26,8 @@ import { workspaceEditorLabels } from './workspace-language';
 import { useAuthoringSelection } from './workbench-region';
 
 type DraftForm = {
-  boardId: string;
+  placeId: string;
+  audienceId: string;
   title: string;
   body: DocumentSnapshot;
   licence: string;
@@ -35,13 +37,14 @@ type DraftForm = {
   snapshotGeneration: number;
   version: number;
 };
-type Submission = { version: number; title: string; boardId: string };
+type Submission = { version: number; title: string; placeId: string; audienceId: string };
 // Each view entry owns a visit, so callbacks from an earlier preview cannot revive on return.
 type DraftView = { mode: 'write' | 'preview' };
 
 function emptyForm(): DraftForm {
   return {
-    boardId: '',
+    placeId: '',
+    audienceId: '',
     title: '',
     body: fromPlainText('', 'blocks'),
     licence: 'LicenseRef-rezics-terms',
@@ -104,7 +107,7 @@ export function NativeDraftComposer({
     !disabled &&
     !ownsCommand &&
     previewReady &&
-    Boolean(form.boardId.trim() && form.title.trim() && form.licence.trim());
+    Boolean(form.title.trim() && form.licence.trim());
   // Metadata edits keep the reader in place. Every structured snapshot lifecycle, including equal bytes,
   // replaces it. The identity describes only this unsent visit; it makes no persisted revision claim.
   const readerIdentity = useMemo(
@@ -209,17 +212,19 @@ export function NativeDraftComposer({
     event.preventDefault();
     const draft = currentForm.current;
     if (!current() || !activeCanvas.current || disabled || submitted.current || draft.snapshot !== 'ready') return;
-    if (!draft.boardId.trim() || !draft.title.trim() || !draft.licence.trim() || !hasDocumentContent(draft.body))
+    if (!draft.title.trim() || !draft.licence.trim() || !hasDocumentContent(draft.body))
       return;
+    const placeId = draft.placeId.trim() || PAGE_GLOBAL_CONTEXT;
     const command: NativeDraftCreate = {
-      boardId: draft.boardId,
+      placeId,
+      ...(draft.audienceId.trim() ? { audienceId: draft.audienceId.trim() } : {}),
       title: draft.title,
       body: draft.body,
       licence: draft.licence,
       subjectIds: draft.subjects.split(/[\s,]+/).filter(Boolean),
       mediaIds: draft.media.split(/[\s,]+/).filter(Boolean),
     };
-    const attempt = { version: draft.version, title: draft.title, boardId: draft.boardId };
+    const attempt = { version: draft.version, title: draft.title, placeId, audienceId: draft.audienceId };
     submitted.current = attempt;
     setSubmission(attempt);
     setFailed(false);
@@ -276,14 +281,14 @@ export function NativeDraftComposer({
       <FormSection>
         <FormFields className="sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <Field className="min-w-0 gap-2">
-            <FieldLabel htmlFor={`${id}-board`}>{m.studio_account_board({}, options)}</FieldLabel>
+            <FieldLabel htmlFor={`${id}-place`}>{m.studio_account_board({}, options)}</FieldLabel>
             <Input
-              id={`${id}-board`}
-              value={form.boardId}
-              required
+              id={`${id}-place`}
+              value={form.placeId}
+              placeholder={m.ctxw_global({}, options)}
               maxLength={128}
               disabled={editingBlocked}
-              onChange={(event) => update({ boardId: event.target.value })}
+              onChange={(event) => update({ placeId: event.target.value })}
             />
           </Field>
           <Field className="min-w-0 gap-2">
@@ -296,6 +301,16 @@ export function NativeDraftComposer({
               maxLength={512}
               disabled={editingBlocked}
               onChange={(event) => update({ title: event.target.value })}
+            />
+          </Field>
+          <Field className="min-w-0 gap-2">
+            <FieldLabel htmlFor={`${id}-audience`}>{m.studio_account_audience({}, options)}</FieldLabel>
+            <Input
+              id={`${id}-audience`}
+              value={form.audienceId}
+              maxLength={128}
+              disabled={editingBlocked}
+              onChange={(event) => update({ audienceId: event.target.value })}
             />
           </Field>
         </FormFields>
@@ -430,8 +445,15 @@ export function NativeDraftComposer({
             </div>
             <div className="min-w-0">
               <dt className="text-sm text-muted-foreground">{m.studio_account_board({}, options)}</dt>
-              <dd className="[overflow-wrap:anywhere]">{submission.boardId}</dd>
+              <dd className="[overflow-wrap:anywhere]">{submission.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, options) : submission.placeId}
+              </dd>
             </div>
+            {submission.audienceId ? (
+              <div className="min-w-0">
+                <dt className="text-sm text-muted-foreground">{m.studio_account_audience({}, options)}</dt>
+                <dd className="[overflow-wrap:anywhere]">{submission.audienceId}</dd>
+              </div>
+            ) : null}
           </dl>
           {form.version !== submission.version ? <p>{m.studio_native_later_edits({}, options)}</p> : null}
           {state.issue && controller.hasUnresolvedCommand() ? (

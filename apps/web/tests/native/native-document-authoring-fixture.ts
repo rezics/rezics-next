@@ -161,7 +161,7 @@ export async function createNativeDocumentAuthoringFixture(): Promise<NativeDocu
   const updatedRealm = updatedRealmBody.realm as { headRevisionId: string };
   if (!updatedRealm?.headRevisionId) throw new Error('Native realm scheme response was incomplete');
 
-  const boardResponse = await write(stack, creator, `/v1/realms/${realm.realmId}/boards`, {
+  const boardResponse = await write(stack, creator, `/v1/realms/${realm.realmId}/audiences`, {
     conceptId: concept.id,
     title: 'Native document authoring',
     visibility: 'published',

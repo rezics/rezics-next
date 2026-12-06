@@ -1226,7 +1226,7 @@ test.each(['en', 'zh-Hant', 'ja'] as const)(
       m.realm_board_recent_unavailable(),
     );
     const destination = new URL(link.href, 'https://site.test');
-    expect(destination.pathname).toBe(`/${locale}/boards/${id(80)}`);
+    expect(destination.pathname).toBe(`/${locale}/audiences/${id(80)}`);
     expect(destination.searchParams.get('returnTo')).toBe(`${returnTo}#realm-board-${id(80)}`);
     const thread = new URL(
       threadLocation(
@@ -1515,7 +1515,7 @@ test('the initial public native Board link is canonical and recent discussion re
 
   const board = host.querySelector<HTMLAnchorElement>('[data-slot="realm-board-link"]')!;
   expect(board.textContent).toBe(native.boards.items[0]!.title);
-  expect(board.getAttribute('href')).toBe(`/en/boards/${id(80)}`);
+  expect(board.getAttribute('href')).toBe(`/en/audiences/${id(80)}`);
   const recent = host.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
   const boardReturn = new URL(recent.href).searchParams.get('boardReturn')!;
   expect(new URL(boardReturn, recent.origin).searchParams.get('returnTo')).toBe(
@@ -1548,7 +1548,7 @@ test('an admitted anonymous native Board stays mounted when the initial browser 
     client.setQueryData(sessionModule.sessionQuery.queryKey, session);
   });
   expect(boardLink()?.textContent).toBe('Published Board');
-  expect(boardLink()?.getAttribute('href')).toBe(`/en/boards/${id(80)}`);
+  expect(boardLink()?.getAttribute('href')).toBe(`/en/audiences/${id(80)}`);
 
   await settle(() => client.setQueryData(sessionModule.sessionQuery.queryKey, { ...session }));
   expect(boardLink()).toBeNull();

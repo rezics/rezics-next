@@ -12,7 +12,7 @@ export const rankRefreshedAt = '2026-10-26T18:22:09.000Z';
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: /^\/v1\/boards\/([^/]+)(\/threads|\/page)?$/,
+    path: /^\/v1\/audiences\/([^/]+)(\/threads|\/page)?$/,
     story: ({ request, match }) => {
       const id = match?.[1];
       if (id !== continuationBoardId && id !== emptyBoardId) return undefined;

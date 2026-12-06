@@ -29,7 +29,7 @@ async function render(props: Props, direction: 'ltr' | 'rtl' = 'ltr') {
     component: () => createElement('main', { dir: direction }, createElement(BoardContext, props)),
   });
   const realms = createRoute({ getParentRoute: () => root, path: '/realms/$id', component: () => null });
-  const boards = createRoute({ getParentRoute: () => root, path: '/boards/$id', component: () => null });
+  const boards = createRoute({ getParentRoute: () => root, path: '/audiences/$id', component: () => null });
   const router = createRouter({
     routeTree: root.addChildren([realms, boards]),
     history: createMemoryHistory({ initialEntries: [`/${getLocale()}/`] }),
@@ -57,7 +57,7 @@ test('actual router context has no empty navigation, then Realm-only, Board-only
           const links = [...view.document.querySelectorAll('a')];
           const expected = [
             ...('realm' in props && props.realm ? [{ path: `/realms/${realm.id}`, title: realm.title }] : []),
-            ...('board' in props && props.board ? [{ path: `/boards/${board.id}`, title: board.title }] : []),
+            ...('board' in props && props.board ? [{ path: `/audiences/${board.id}`, title: board.title }] : []),
           ];
           expect(links.map((link) => link.getAttribute('href'))).toEqual(
             expected.map(({ path }) => `/${locale}${path}`),
@@ -152,7 +152,7 @@ test('full supplied long and unbroken titles remain escaped in ordinary flow in 
       expect(absent.document.querySelectorAll('nav a').length).toBe(1);
       expect(absent.document.body.textContent).not.toContain(realm.title);
       expect(absent.document.body.textContent).not.toMatch(/Global|Source|Join/u);
-      expect(absent.document.querySelector('a')?.getAttribute('href')).toBe(`/en/boards/${board.id}`);
+      expect(absent.document.querySelector('a')?.getAttribute('href')).toBe(`/en/audiences/${board.id}`);
     } finally {
       await absent.close();
     }

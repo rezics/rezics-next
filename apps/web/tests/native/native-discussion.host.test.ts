@@ -210,7 +210,7 @@ nativeTest(
       const query = new URLSearchParams({ limit: '20' });
       if (cursor) query.set('cursor', cursor);
       const page = await responseJson<{ threads: { id: string }[]; next: string | null }>(
-        await stack.kernel(`/v1/boards/${fixture.publicBoard.id}/threads?${query}`),
+        await stack.kernel(`/v1/audiences/${fixture.publicBoard.id}/threads?${query}`),
       );
       nativeBoardIds.push(...page.threads.map(({ id }) => id));
       cursor = page.next ?? undefined;
@@ -218,7 +218,7 @@ nativeTest(
     expect(nativeBoardIds).toEqual(fixture.publicThreads.map(({ id }) => id).reverse());
 
     let boardRequests = (await requestsNow()).length;
-    await anonymousPage.goto(`${stack.web}/en/boards/${fixture.publicBoard.id}?sort=new`, {
+    await anonymousPage.goto(`${stack.web}/en/audiences/${fixture.publicBoard.id}?sort=new`, {
       waitUntil: 'domcontentloaded',
     });
     await hydrate(anonymousPage);
@@ -278,33 +278,33 @@ nativeTest(
 
     // A protected board is indistinguishable from an unknown board until an owner adds Bob.
     const unknownBoard = newId(routeOf(fixture.banBoard.id)!);
-    const protectedApi = await stack.kernel(`/v1/boards/${fixture.banBoard.id}/threads?sort=newest&limit=20`);
-    const unknownApi = await stack.kernel(`/v1/boards/${unknownBoard}/threads?sort=newest&limit=20`);
+    const protectedApi = await stack.kernel(`/v1/audiences/${fixture.banBoard.id}/threads?sort=newest&limit=20`);
+    const unknownApi = await stack.kernel(`/v1/audiences/${unknownBoard}/threads?sort=newest&limit=20`);
     expect(protectedApi.status).toBe(404);
     expect(unknownApi.status).toBe(404);
     expect(withoutRequestId(await protectedApi.json())).toEqual(withoutRequestId(await unknownApi.json()));
-    const protectedPageResponse = await anonymousPage.goto(`${stack.web}/en/boards/${fixture.banBoard.id}`);
+    const protectedPageResponse = await anonymousPage.goto(`${stack.web}/en/audiences/${fixture.banBoard.id}`);
     const protectedBody = await anonymousPage.locator('body').innerText();
-    const unknownPageResponse = await anonymousPage.goto(`${stack.web}/en/boards/${unknownBoard}`);
+    const unknownPageResponse = await anonymousPage.goto(`${stack.web}/en/audiences/${unknownBoard}`);
     expect(protectedPageResponse?.status()).toBe(404);
     expect(unknownPageResponse?.status()).toBe(404);
     expect(await anonymousPage.locator('body').innerText()).toBe(protectedBody);
     const protectedBobApi = await stack.kernel(
-      `/v1/boards/${fixture.banBoard.id}/threads?sort=newest&limit=20`,
+      `/v1/audiences/${fixture.banBoard.id}/threads?sort=newest&limit=20`,
       undefined,
       'bob',
     );
     const unknownBobApi = await stack.kernel(
-      `/v1/boards/${unknownBoard}/threads?sort=newest&limit=20`,
+      `/v1/audiences/${unknownBoard}/threads?sort=newest&limit=20`,
       undefined,
       'bob',
     );
     expect(protectedBobApi.status).toBe(404);
     expect(unknownBobApi.status).toBe(404);
     expect(withoutRequestId(await protectedBobApi.json())).toEqual(withoutRequestId(await unknownBobApi.json()));
-    const protectedBobPageResponse = await bobPage.goto(`${stack.web}/en/boards/${fixture.banBoard.id}`);
+    const protectedBobPageResponse = await bobPage.goto(`${stack.web}/en/audiences/${fixture.banBoard.id}`);
     const protectedBobBody = await bobPage.locator('body').innerText();
-    const unknownBobPageResponse = await bobPage.goto(`${stack.web}/en/boards/${unknownBoard}`);
+    const unknownBobPageResponse = await bobPage.goto(`${stack.web}/en/audiences/${unknownBoard}`);
     expect(protectedBobPageResponse?.status()).toBe(404);
     expect(unknownBobPageResponse?.status()).toBe(404);
     expect(await bobPage.locator('body').innerText()).toBe(protectedBobBody);
@@ -326,18 +326,18 @@ nativeTest(
       90_000,
     );
     const memberPageRequestStart = (await requestsNow()).length;
-    await bobPage.goto(`${stack.web}/en/boards/${fixture.banBoard.id}`, { waitUntil: 'domcontentloaded' });
+    await bobPage.goto(`${stack.web}/en/audiences/${fixture.banBoard.id}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
     await bobPage.getByRole('heading', { name: fixture.banBoard.title, exact: true }).waitFor();
     const memberPageRequests = (await requestsNow()).slice(memberPageRequestStart);
-    for (const path of [`/v1/boards/${fixture.banBoard.id}`, `/v1/boards/${fixture.banBoard.id}/threads`]) {
+    for (const path of [`/v1/audiences/${fixture.banBoard.id}`, `/v1/audiences/${fixture.banBoard.id}/threads`]) {
       expect(
         memberPageRequests.find((request) => new URL(request.url, 'http://kernel.test').pathname === path),
       ).toMatchObject({ authorization: expect.any(String) });
     }
 
     // Alice creates, replies, and revises through the served controls; native reads prove the stored revision.
-    await alicePage.goto(`${stack.web}/en/boards/${fixture.publicBoard.id}/new`, { waitUntil: 'domcontentloaded' });
+    await alicePage.goto(`${stack.web}/en/audiences/${fixture.publicBoard.id}/new`, { waitUntil: 'domcontentloaded' });
     await hydrate(alicePage);
     await alicePage.getByLabel('Title', { exact: true }).fill('Alice native thread');
     await fillEditor(alicePage, 'Alice opening body');
@@ -419,7 +419,7 @@ nativeTest(
 
     // Review conflict uses only the producer's optional exact author-owned id, at fixed page size.
     await alicePage.goto(
-      `${stack.web}/en/boards/${fixture.reviewBoard.id}/new?subject=${fixture.reviewSubjectId}&subjectTitle=Native%20review%20subject`,
+      `${stack.web}/en/audiences/${fixture.reviewBoard.id}/new?subject=${fixture.reviewSubjectId}&subjectTitle=Native%20review%20subject`,
       { waitUntil: 'domcontentloaded' },
     );
     await hydrate(alicePage);
@@ -437,7 +437,7 @@ nativeTest(
       unrelated = target;
       const requestsBefore = (await requestsNow()).length;
       await alicePage.goto(
-        `${stack.web}/en/boards/${fixture.reviewBoard.id}/new?subject=${fixture.reviewSubjectId}&subjectTitle=Native%20review%20subject`,
+        `${stack.web}/en/audiences/${fixture.reviewBoard.id}/new?subject=${fixture.reviewSubjectId}&subjectTitle=Native%20review%20subject`,
         { waitUntil: 'domcontentloaded' },
       );
       await hydrate(alicePage);
@@ -488,7 +488,7 @@ nativeTest(
       }),
     });
     await alicePage.goto(
-      `${stack.web}/en/boards/${fixture.reviewBoard.id}/new?subject=${fixture.reviewSubjectId}&subjectTitle=Native%20review%20subject`,
+      `${stack.web}/en/audiences/${fixture.reviewBoard.id}/new?subject=${fixture.reviewSubjectId}&subjectTitle=Native%20review%20subject`,
       { waitUntil: 'domcontentloaded' },
     );
     await hydrate(alicePage);
@@ -631,7 +631,7 @@ nativeTest(
     const newcomerSession = await newcomer.context.request.get(`${auth.origin}/session`);
     const { account_id: newcomerId } = (await newcomerSession.json()) as { account_id: string };
     const newcomerPage = newcomer.context.pages().at(-1)!;
-    await newcomerPage.goto(`${stack.web}/en/boards/${fixture.publicBoard.id}/new`, { waitUntil: 'domcontentloaded' });
+    await newcomerPage.goto(`${stack.web}/en/audiences/${fixture.publicBoard.id}/new`, { waitUntil: 'domcontentloaded' });
     await hydrate(newcomerPage);
     await newcomerPage.getByLabel('Title', { exact: true }).fill('Retained contribution after deletion');
     await fillEditor(newcomerPage, 'The account should disappear from this byline');

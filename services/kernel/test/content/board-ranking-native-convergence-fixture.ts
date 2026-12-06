@@ -56,7 +56,7 @@ export type BoardPage = {
 };
 
 export function listing(boardId: string, sort: Sort, cursor?: string, limit = 3, query?: string): string {
-  return `/v1/boards/${boardId}/threads?${new URLSearchParams({
+  return `/v1/audiences/${boardId}/threads?${new URLSearchParams({
     sort,
     limit: String(limit),
     ...(cursor === undefined ? {} : { cursor }),
@@ -190,7 +190,7 @@ export class RankingWorld {
         ],
       },
     });
-    const result = await this.command('POST', `/v1/realms/${this.realmId}/boards`, {
+    const result = await this.command('POST', `/v1/realms/${this.realmId}/audiences`, {
       conceptId: concept.subject.id,
       title: `Native ranking ${randomUUID()}`,
       visibility,

@@ -54,7 +54,7 @@ test('1/10/20 installed rows cross the adapter and panel without identity or tar
     expect(page.appeals).toHaveLength(count);
     expect(page.targets).toEqual([]);
     expect(page.next).toBe('opaque');
-    expect(calls).toEqual(['/v1/boards/board/appeals']);
+    expect(calls).toEqual(['/v1/audiences/board/appeals']);
     const markup = renderToStaticMarkup(
       createElement(WorkbenchAppeal, {
         appealId: row.id,

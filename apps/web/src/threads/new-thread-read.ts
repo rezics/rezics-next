@@ -5,14 +5,13 @@ import { boardCommunitySource } from './board-community-source';
 import { composedCommunityRegion, type CommunityDisplayContext } from '../features/pages/subject-community';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import type { SubjectPublicationScope } from './publication-scope';
 
-type BoardResource = ReturnType<KernelClient['boards']>;
+type BoardResource = ReturnType<KernelClient['audiences']>;
 type Board = NonNullable<Awaited<ReturnType<BoardResource['get']>>['data']>['board'];
 
 export type NewThreadPageResult = { board: Board; idempotencyKey: string; readerSubject: string };
-export type SubjectPublicationInput = {
-  placeId: string;
-  subjectId: string;
+export type SubjectPublicationInput = SubjectPublicationScope & {
   kind: 'discussion' | 'review';
   expectedReaderSubject: string;
 };
@@ -35,7 +34,7 @@ async function prepareThreadReader(request: Request, sessionEnv: Partial<Session
 }
 
 async function readComposerBoard(client: KernelClient, id: string, authorization: string): Promise<Board> {
-  const result = await client.boards({ id }).get({ headers: { authorization } });
+  const result = await client.audiences({ id }).get({ headers: { authorization } });
   if (result.error || !result.data) {
     if (result.status === 404) throw notFound();
     throw new Error('Kernel board read failed');
@@ -63,35 +62,47 @@ export async function loadSubjectPublicationPage(
   input: SubjectPublicationInput,
 ): Promise<SubjectPublicationPageResult> {
   const { authorization, readerSubject } = await prepareThreadReader(request, sessionEnv, input.expectedReaderSubject);
+  const { placeId, subjectId, audienceId, kind } = input;
+  const selection = audienceId === undefined ? {} : { board: audienceId };
   const source = await client.subjects({ id: input.subjectId }).threads.get({
-    query: { place: input.placeId, kind: input.kind, limit: '1' },
+    query: { place: placeId, kind, ...selection, limit: '1' },
     headers: { authorization },
   });
   const evidence: unknown = source.data?.entry;
   const region = composedCommunityRegion(
     { status: source.status, body: source.data },
-    { kind: 'subjectThreads', id: input.subjectId, place: input.placeId, threadKind: input.kind, limit: 1 },
+    { kind: 'subjectThreads', id: subjectId, place: placeId, threadKind: kind, ...selection, limit: 1 },
     true,
   );
   if (
     region.state !== 'ready' ||
     region.entry?.state !== 'current' ||
     region.entry.action !== 'allowed' ||
-    !region.entry.policy ||
-    !isRecord(evidence) ||
-    !isRecord(evidence.policy)
+    !isRecord(evidence)
   )
     throw notFound();
   const place = region.context.place;
   const realmId = place.kind === 'realm' ? place.id : null;
-  const sourceCommunity = { realmId, community: evidence.policy.community };
+  const purpose = kind === 'review' ? 'reviews' : 'discussion';
+  const presentation = audienceId === undefined ? region.entry.policy : region.entry.board;
+  const sourcePresentation = audienceId === undefined ? evidence.policy : evidence.board;
+  if (
+    !presentation ||
+    !isRecord(sourcePresentation) ||
+    (audienceId !== undefined &&
+      (region.entry.board?.id !== audienceId ||
+        sourcePresentation.realmId !== realmId ||
+        sourcePresentation.purpose !== purpose))
+  )
+    throw notFound();
+  const sourceCommunity = { realmId, community: sourcePresentation.community };
   const community = boardCommunitySource(sourceCommunity);
   return {
     destination: {
-      id: place.id,
+      id: audienceId ?? place.id,
       realmId,
-      title: region.entry.policy.title,
-      purpose: input.kind === 'review' ? 'reviews' : 'discussion',
+      title: presentation.title,
+      purpose,
       community:
         place.kind === 'realm' && community?.state === 'available' && community.value.spaceId === place.spaceId
           ? community.value
@@ -99,7 +110,7 @@ export async function loadSubjectPublicationPage(
     },
     idempotencyKey: crypto.randomUUID(),
     readerSubject,
-    publication: { placeId: input.placeId, subjectId: input.subjectId, kind: input.kind },
+    publication: { placeId, subjectId, kind, ...(audienceId === undefined ? {} : { audienceId }) },
     subject: { id: region.context.subjectId, label: region.context.subjectLabel },
     place,
   };

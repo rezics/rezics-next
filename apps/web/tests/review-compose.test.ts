@@ -28,7 +28,7 @@ function snapshot(text: string) {
   } as const;
 }
 
-test('ordinary reviews and discussions use their publication scope and preserve the exact vote citation', async () => {
+test.each(['ordinary', 'exact'] as const)('%s publications preserve an exact review vote citation', async (mode) => {
   const sent: unknown[] = [];
   const fakeClient = {
     threads: Object.assign(() => ({}), {
@@ -44,6 +44,7 @@ test('ordinary reviews and discussions use their publication scope and preserve 
   const common = {
     placeId: id(1),
     subjectId: id(3),
+    ...(mode === 'exact' ? { audienceId: id(6) } : {}),
     title: 'Review title',
     body,
     idempotencyKey: id(2),
@@ -72,7 +73,14 @@ test('ordinary reviews and discussions use their publication scope and preserve 
   expect(sent[0]).not.toHaveProperty('subjectIds');
   expect(sent[1]).toMatchObject({ placeId: id(1), subjectId: id(3), visibility: 'published' });
   expect(sent[1]).not.toHaveProperty('boardId');
-  expect(sent[1]).not.toHaveProperty('kind');
+  if (common.audienceId) {
+    expect(sent[0]).toHaveProperty('audienceId', common.audienceId);
+    expect(sent[1]).toMatchObject({ audienceId: common.audienceId, kind: 'discussion' });
+  } else {
+    expect(sent[0]).not.toHaveProperty('audienceId');
+    expect(sent[1]).not.toHaveProperty('audienceId');
+    expect(sent[1]).not.toHaveProperty('kind');
+  }
   expect(sent[1]).not.toHaveProperty('voteCitation');
 });
 

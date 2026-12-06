@@ -253,7 +253,7 @@ const fake = Bun.serve({
     kernelRequests.push({ method: request.method, path: url.pathname });
     if (request.method !== 'GET') writes.push({ method: request.method, path: url.pathname, key, authorization });
 
-    if (request.method === 'GET' && url.pathname === `/v1/boards/${boardId}`) return json(board);
+    if (request.method === 'GET' && url.pathname === `/v1/audiences/${boardId}`) return json(board);
     if (request.method === 'GET' && url.pathname === `/v1/threads/${threadId}`) {
       const opening = currentPosts.get(openingId)!;
       return json({

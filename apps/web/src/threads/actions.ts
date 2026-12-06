@@ -25,6 +25,7 @@ import {
 import { forgetThreadSlug, rememberThreadSlug } from './thread-href';
 import { STANDARD_QUESTION_ID } from './review-vote';
 import { communityPollInput } from './community-poll-draft';
+import { isPublicationScopeId } from './publication-scope';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -132,8 +133,6 @@ function reviewCitationSelection(input: object): { voteCitation?: VoteCitation; 
   return citation ? { voteCitation: citation } : {};
 }
 
-const nativePublicationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
-
 function validateThreadDraft(input: unknown): StartThreadInput {
   if (
     !input ||
@@ -154,22 +153,26 @@ function validateThreadDraft(input: unknown): StartThreadInput {
     throw new Error('Invalid community poll');
   const draft = validateDraft(input, { allowEmptyBody: poll !== null });
   if ('placeId' in input) {
+    const audienceId = 'audienceId' in input ? input.audienceId : undefined;
     if (
-      typeof input.placeId !== 'string' ||
-      !nativePublicationId.test(input.placeId) ||
-      !('subjectId' in input) ||
-      typeof input.subjectId !== 'string' ||
-      !nativePublicationId.test(input.subjectId) ||
+      !isPublicationScopeId(input.placeId) ||
+      ('subjectId' in input && !isPublicationScopeId(input.subjectId)) ||
       'boardId' in input ||
       'realmId' in input ||
-      'audienceId' in input
+      ('audienceId' in input && !isPublicationScopeId(audienceId))
     )
       throw new Error('Invalid thread publication scope');
-    const base = { ...draft, title: input.title, placeId: input.placeId, subjectId: input.subjectId };
+    const base = {
+      ...draft,
+      title: input.title,
+      placeId: input.placeId,
+      ...(typeof audienceId === 'string' ? { audienceId } : {}),
+    };
     if ('kind' in input && input.kind === 'review') {
-      if ('subjectIds' in input || 'mediaIds' in input || licence !== undefined || visibility !== undefined)
+      if (!('subjectId' in input) || !isPublicationScopeId(input.subjectId) ||
+          'subjectIds' in input || 'mediaIds' in input || licence !== undefined || visibility !== undefined)
         throw new Error('Invalid review draft');
-      return { ...base, kind: 'review', ...reviewCitationSelection(input) };
+      return { ...base, kind: 'review', subjectId: input.subjectId, ...reviewCitationSelection(input) };
     }
     if (
       ('kind' in input && input.kind !== undefined && input.kind !== 'discussion') ||
@@ -180,27 +183,22 @@ function validateThreadDraft(input: unknown): StartThreadInput {
     const subjectIds = discussionSubjectIds(input);
     return {
       ...base,
+      ...('subjectId' in input && isPublicationScopeId(input.subjectId) ? { subjectId: input.subjectId } : {}),
       ...(subjectIds.length ? { subjectIds } : {}),
       ...(licence === undefined ? {} : { licence }),
       ...(visibility === undefined ? {} : { visibility }),
       ...(poll ? { poll } : {}),
     };
   }
-  if (!('boardId' in input) || typeof input.boardId !== 'string' || !input.boardId || input.boardId.length > 128)
+  if (
+    !('boardId' in input) ||
+    typeof input.boardId !== 'string' ||
+    !input.boardId ||
+    input.boardId.length > 128 ||
+    'audienceId' in input
+  )
     throw new Error('Invalid thread draft');
   const base = { ...draft, boardId: input.boardId, title: input.title };
-  if ('kind' in input && input.kind === 'rules') {
-    if (
-      'subjectIds' in input ||
-      'subjectId' in input ||
-      'voteCitation' in input ||
-      'voteCitations' in input ||
-      licence !== 'LicenseRef-rezics-terms' ||
-      visibility !== undefined
-    )
-      throw new Error('Invalid rules draft');
-    return { ...base, kind: 'rules', licence: 'LicenseRef-rezics-terms' };
-  }
   if ('kind' in input && input.kind !== undefined) {
     if (
       input.kind !== 'review' ||

@@ -790,12 +790,13 @@ export class StudioController {
     )
       return false;
     if (!this.nativeCreateAttempt) {
-      if (!input.boardId.trim() || !input.title.trim() || !input.licence.trim() || !checkDocument(input.body))
+      if (!input.placeId.trim() || !input.title.trim() || !input.licence.trim() || !checkDocument(input.body))
         return false;
       this.nativeCreateAttempt = {
         projectId: this.input.projectId,
         ...structuredClone(input),
-        boardId: input.boardId.trim(),
+        placeId: input.placeId.trim(),
+        ...(input.audienceId?.trim() ? { audienceId: input.audienceId.trim() } : {}),
         title: input.title.trim(),
         licence: input.licence.trim(),
         subjectIds: [...input.subjectIds],

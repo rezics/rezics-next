@@ -151,7 +151,7 @@ test('current public Account reports keep exact private receipts and use indepen
     'moderation:read_reports',
     'moderation:takedown',
   ]);
-  expect((await call('GET', `/v1/boards/${board.id}/reports`, moderatorReader)).status).toBe(200);
+  expect((await call('GET', `/v1/audiences/${board.id}/reports`, moderatorReader)).status).toBe(200);
   expect(
     (await call('PATCH', profilePath, { ...accountReader, body: { displayName: 'Original public profile' } })).status,
   ).toBe(200);

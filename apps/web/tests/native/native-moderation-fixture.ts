@@ -198,7 +198,7 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
         'moderation-author',
       );
       const { board } = await command<{ board: { id: string } }>(
-        `/v1/realms/${realm.realmId}/boards`,
+        `/v1/realms/${realm.realmId}/audiences`,
         'POST',
         { conceptId: concept.id, title: name, visibility: 'published' },
         'moderation-author',

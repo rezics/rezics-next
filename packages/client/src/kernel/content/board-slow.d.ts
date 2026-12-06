@@ -38,7 +38,7 @@ export declare function boardSlowAdmission(deps: ContentCommandDependencies, act
     recoverLatest(): Promise<void>;
     assertAllowed(time: AuthoritativeTime): void;
 };
-export declare function setBoardSlowMode(deps: ContentCommandDependencies, actor: Actor, boardId: string, intervalSeconds: number, context: RequestContext): Promise<CommandOutcome<{
+export declare function setBoardSlowMode(deps: ContentCommandDependencies, actor: Actor, boardId: string, intervalSeconds: number, context: RequestContext, assertPolicyCurrent?: () => Promise<void>): Promise<CommandOutcome<{
     intervalSeconds: number;
     retryAt: null;
     nextEligibleAt: null;

@@ -11,7 +11,7 @@ let f: Awaited<ReturnType<typeof postPublicationFixture>>;
 let threads: Awaited<ReturnType<typeof f.thread>>[];
 
 const key = () => crypto.randomUUID();
-const path = () => `/v1/boards/${f.board.id}/slowMode`;
+const path = () => `/v1/audiences/${f.board.id}/slowMode`;
 
 async function setSlowMode(intervalSeconds: number) {
   return f.system.kernel.handle(

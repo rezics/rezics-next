@@ -91,14 +91,14 @@ export function DirectoryExample({
   useEffect(() => {
     if (initialSearch) void read(boardDirectoryRequest(initialSearch));
   }, [initialSearch]);
-  if (opened) return <PageStory visitor="Signed Out" path={`/boards/${board.id}`} />;
+  if (opened) return <PageStory visitor="Signed Out" path={`/audiences/${board.id}`} />;
   if (composer) return <PageStory visitor="Signed Out" path={composer} />;
   const content = (
     <div
       onClickCapture={(event) => {
         if (!(event.target instanceof Element)) return;
         const link = event.target.closest('a');
-        if (link?.getAttribute('href') === `/${getLocale()}/boards/${board.id}`) {
+        if (link?.getAttribute('href') === `/${getLocale()}/audiences/${board.id}`) {
           event.preventDefault();
           setOpened(true);
         } else if (link?.pathname.endsWith('/new')) {
@@ -165,7 +165,7 @@ export const Current: Story = {
       name: m.board_directory_discuss_named({ title: board.title!, subject: communitySubject.label }),
     });
     const url = new URL(write.getAttribute('href')!, window.location.origin);
-    await expect(url.pathname).toBe(`/${getLocale()}/boards/${board.id}/new`);
+    await expect(url.pathname).toBe(`/${getLocale()}/audiences/${board.id}/new`);
     await expect(url.searchParams.get('subject')).toBe(communitySubject.id);
     await expect(url.searchParams.get('subjectTitle')).toBe(communitySubject.label);
   },
@@ -200,7 +200,7 @@ export const Open: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const open = view.getByRole('link', { name: m.board_directory_open_named({ title: board.title! }) });
-    await expect(open).toHaveAttribute('href', `/${getLocale()}/boards/${board.id}`);
+    await expect(open).toHaveAttribute('href', `/${getLocale()}/audiences/${board.id}`);
     await userEvent.click(open);
     await expect(await view.findByRole('heading', { level: 1, name: board.title! })).toBeVisible();
     await expect(await view.findByRole('heading', { name: m.board_threads_heading() })).toBeVisible();

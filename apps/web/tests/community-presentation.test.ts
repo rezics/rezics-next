@@ -346,7 +346,7 @@ function nativeSource() {
             securityRevision: '1',
           },
         });
-      if (path === `/v1/boards/${revisionId}`) return Response.json({ board: { id: revisionId, realmId: boardRealm } });
+      if (path === `/v1/audiences/${revisionId}`) return Response.json({ board: { id: revisionId, realmId: boardRealm } });
       throw new Error(`Unexpected native request ${request.method} ${path}`);
     },
   });

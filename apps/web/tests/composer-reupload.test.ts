@@ -61,7 +61,7 @@ let viewerSub = 'alice';
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-type BoardResource = ReturnType<KernelClient['boards']>;
+type BoardResource = ReturnType<KernelClient['audiences']>;
 type ThreadResource = ReturnType<KernelClient['threads']>;
 type Data<F extends (...args: never[]) => unknown> = NonNullable<
   Awaited<ReturnType<F>> extends { data: infer D } ? D : never
@@ -388,8 +388,8 @@ const fake = Bun.serve({
       return mediaProblem(404, 'not_found');
     }
     if (request.method === 'GET') {
-      if (url.pathname === `/v1/boards/${id(1)}`) return json(board);
-      if (url.pathname === `/v1/boards/${id(1)}/threads`) {
+      if (url.pathname === `/v1/audiences/${id(1)}`) return json(board);
+      if (url.pathname === `/v1/audiences/${id(1)}/threads`) {
         const page: Threads = { threads: [current.thread], next: null };
         return json(page);
       }
@@ -757,7 +757,7 @@ test(
   'a copied site image in a new thread is uploaded again before publishing',
   async () => {
     reset();
-    const { page } = await open(`/en/boards/${id(1)}/new`);
+    const { page } = await open(`/en/audiences/${id(1)}/new`);
     try {
       await readyEditor(page);
       await page.getByRole('textbox', { name: 'Title' }).fill('A new thread');

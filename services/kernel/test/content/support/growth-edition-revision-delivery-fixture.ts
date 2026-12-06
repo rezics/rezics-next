@@ -206,7 +206,7 @@ export async function growthEditionRevisionDeliveryFixture() {
     );
     const boardId = (
       await value<{ board: { id: string } }>(
-        wire(publisher, `/v1/realms/${realm.realmId}/boards`, 'POST', {
+        wire(publisher, `/v1/realms/${realm.realmId}/audiences`, 'POST', {
           conceptId: subjectId,
           title: 'Protected delivery board',
           visibility: 'protected',

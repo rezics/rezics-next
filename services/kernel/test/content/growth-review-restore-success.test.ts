@@ -101,7 +101,7 @@ async function assertHiddenBeforeRestore(scenario: RestoreScenario): Promise<voi
   expect(
     (await fixture.call('GET', `/v1/posts/${original.postId}/revisions/${original.revisionId}`)).response.status,
   ).toBe(404);
-  expect((await fixture.call('GET', `/v1/boards/${fixture.boardId}`)).response.status).toBe(200);
+  expect((await fixture.call('GET', `/v1/audiences/${fixture.boardId}`)).response.status).toBe(200);
   expect((await liveSlot(scenario)).rows).toEqual([]);
 }
 
@@ -146,7 +146,7 @@ async function assertRestoredDisclosure(scenario: RestoreScenario): Promise<void
   );
   expect(currentVote.response.status).toBe(200);
   expect(currentVote.value).toMatchObject({ units: 12, revision: 2 });
-  expect((await fixture.call('GET', `/v1/boards/${fixture.boardId}`)).value.board).toMatchObject({
+  expect((await fixture.call('GET', `/v1/audiences/${fixture.boardId}`)).value.board).toMatchObject({
     purpose: 'reviews',
     visibility: 'published',
     realmId: null,

@@ -320,7 +320,7 @@ export function WorkbenchCaseDetail({
                   >
                     <a
                       className={moderationLink}
-                      href={localizeHref(`/boards/${encodeURIComponent(destination.boardId)}`)}
+                      href={localizeHref(`/audiences/${encodeURIComponent(destination.boardId)}`)}
                     >
                       {m.moderation_current_board({ id: destination.boardId })}
                     </a>

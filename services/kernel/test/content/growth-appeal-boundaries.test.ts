@@ -204,7 +204,7 @@ test('native appeal queue paths keep bounded work as each retained history grows
           const query = new URLSearchParams({ limit: '2' });
           if (scenario.cursor) query.set('cursor', scenario.cursor);
           if ('inspect' in scenario) query.set('inspect', scenario.inspect);
-          const result = await fixture.call('GET', `/v1/boards/${scenario.boardId}/appeals?${query}`, {
+          const result = await fixture.call('GET', `/v1/audiences/${scenario.boardId}/appeals?${query}`, {
             bearer: scenario.bearer,
           });
           expect(result.response.status).toBe(scenario.expectedStatus);
@@ -282,7 +282,7 @@ test('current authority, session replacement, concurrent resolution and a lost r
   const target = await fixture.createThread(boardId, 'Appeal state change target');
   const { record } = await fixture.submitAppeal(boardId, target);
   await fixture.grant(boardId, people.reviewer.accountId, ['moderation:read_reports']);
-  const inspect = `/v1/boards/${boardId}/appeals?limit=2&inspect=${record.appealId}`;
+  const inspect = `/v1/audiences/${boardId}/appeals?limit=2&inspect=${record.appealId}`;
   const path = `/v1/moderation-appeals/${record.appealId}:resolve`;
   const input = { outcome: 'uphold', statement: 'Concurrent retained result' };
   const key = randomUUID();

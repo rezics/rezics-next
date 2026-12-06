@@ -546,7 +546,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/boards\/([^/]+)(\/page)?$/,
+    path: /^\/v1\/audiences\/([^/]+)(\/page)?$/,
     story: ({ match, request }) => {
       const board = boards.find((item) => item.id === match?.[1]);
       if (!board) return;

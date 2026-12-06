@@ -39,13 +39,13 @@ test('ready Board directory rows compose shared ContentItems with separate board
     markup: match[0],
     href: match[1]!.replaceAll('&amp;', '&'),
   }));
-  const primary = links.find(({ href }) => href === `/en/boards/${board.id}`);
+  const primary = links.find(({ href }) => href === `/en/audiences/${board.id}`);
   expect(primary).toBeDefined();
   expect(primary!.markup).toContain(`aria-labelledby="${headings[0]![1]}"`);
   expect(primary!.markup).toContain('data-slot="list-row-link"');
 
   const actionHref =
-    `https://site.test/en/boards/${board.id}/new?subject=${encodeURIComponent(contribution.subject)}` +
+    `https://site.test/en/audiences/${board.id}/new?subject=${encodeURIComponent(contribution.subject)}` +
     `&subjectTitle=${encodeURIComponent(contribution.subjectTitle)}`;
   const action = links.find(({ href }) => href === new URL(actionHref).pathname + new URL(actionHref).search);
   expect(action).toBeDefined();

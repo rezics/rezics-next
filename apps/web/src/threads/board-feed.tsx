@@ -520,7 +520,7 @@ function BoardFeedVisit({
     const rowStatus = pins.rowStatuses[thread.id];
     const reportsHref =
       pins.sender && row?.reportsReadable === true
-        ? `/${locale}/boards/${encodeURIComponent(boardId)}/moderation?thread=${encodeURIComponent(thread.id)}`
+        ? `/${locale}/audiences/${encodeURIComponent(boardId)}/moderation?thread=${encodeURIComponent(thread.id)}`
         : null;
     const pinControl =
       row || rowStatus ? (
@@ -620,7 +620,7 @@ function BoardFeedVisit({
         <div className="flex min-w-0 flex-wrap items-center gap-2" data-slot="board-reading-restart" role="status">
           <p className="min-w-0 text-sm text-muted-foreground">{m.board_reading_restart_help()}</p>
           <Link
-            to="/boards/$id"
+            to="/audiences/$id"
             params={{ id: boardId }}
             search={boardOrderSearch(requestSearch, sort)}
             className={buttonVariants({
@@ -669,7 +669,7 @@ function BoardFeedVisit({
       {ordinary.next !== null ? (
         <nav aria-label={headingText} className="pt-3">
           <Link
-            to="/boards/$id"
+            to="/audiences/$id"
             params={{ id: boardId }}
             search={boardContinuationSearch(
               { ...requestSearch, ...(sort === 'active' ? {} : { sort }) },

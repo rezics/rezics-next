@@ -68,8 +68,8 @@ function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode;
         fetch: (async (input, init) => {
           const path = new URL(new Request(input, init).url).pathname;
           if (path === '/v1/me/moderation-directory') return Response.json(directory);
-          if (path === '/v1/boards/direct-board/appeals') return Response.json({ appeals: [], next: null });
-          if (path === '/v1/boards/direct-board/reports' || path === '/v1/catalogue/reports')
+          if (path === '/v1/audiences/direct-board/appeals') return Response.json({ appeals: [], next: null });
+          if (path === '/v1/audiences/direct-board/reports' || path === '/v1/catalogue/reports')
             return Response.json({ reports: [], next: null });
           return Response.json({ code: 'not_found' }, { status: 404 });
         }) as typeof fetch,

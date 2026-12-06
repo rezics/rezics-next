@@ -37,7 +37,7 @@ export const PresentationStates: Story = {
 /** Stable manual entries; interaction walks live under Community/Conversation walks. */
 export const PopulatedConversations: Story = {
   beforeEach: resetConversationExamples,
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path={`/boards/${conversationBoardId}`} />,
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={`/audiences/${conversationBoardId}`} />,
 };
 export const SparseConversationPage: Story = {
   beforeEach: resetConversationExamples,
@@ -45,13 +45,13 @@ export const SparseConversationPage: Story = {
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={`/boards/${conversationBoardId}?sort=hot&cursor=${encodeURIComponent(conversationSparseCursor)}`}
+      path={`/audiences/${conversationBoardId}?sort=hot&cursor=${encodeURIComponent(conversationSparseCursor)}`}
     />
   ),
 };
 export const SignedOutConversations: Story = {
   beforeEach: resetConversationExamples,
-  render: () => <PageStory visitor="Signed Out" path={`/boards/${conversationBoardId}`} />,
+  render: () => <PageStory visitor="Signed Out" path={`/audiences/${conversationBoardId}`} />,
 };
 
 export const LargeBoard: Story = {
@@ -62,7 +62,7 @@ export const LargeBoard: Story = {
       description: { story: `Synthetic board with ${largeBoardThreadCount} discussions and cursor pagination.` },
     },
   },
-  render: () => <PageStory visitor="Signed Out" path={`/boards/${largeConversationBoardId}`} />,
+  render: () => <PageStory visitor="Signed Out" path={`/audiences/${largeConversationBoardId}`} />,
   play: async ({ canvasElement }) => {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-board-occurrence^="ordinary-"]')).toHaveLength(conversationPageSize),

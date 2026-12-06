@@ -246,7 +246,7 @@ async function readHome(
 ): Promise<RealmHome> {
   const realmId = realm.realmId;
   const [boards, publications] = await Promise.all([
-    client.realms({ realmId }).boards.get({ query: { limit: BOARD_ROW_LIMIT }, ...auth }),
+    client.realms({ realmId }).audiences.get({ query: { limit: BOARD_ROW_LIMIT }, ...auth }),
     client.realms({ realmId }).publications.get({ query: { limit: COVER_ROW_LIMIT }, ...auth }),
   ]);
   const boardPage = readCommunity(boards);
@@ -344,7 +344,7 @@ export async function loadLegacyRealmShelfPageWithOrigin(
     const realm = client.realms({ realmId: input.realmId });
     const cursor = input.cursor ? { cursor: input.cursor } : {};
     if (input.list === 'boards') {
-      const result = await realm.boards.get({ query: { limit: BOARD_ROW_LIMIT, ...cursor }, ...auth });
+      const result = await realm.audiences.get({ query: { limit: BOARD_ROW_LIMIT, ...cursor }, ...auth });
       const failure = shelfFailure(result);
       if (failure) return { value: failure, readerOrigin };
       const page = readCommunity(result);

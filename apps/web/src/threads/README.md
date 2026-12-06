@@ -136,7 +136,7 @@ keyboard round trip from a filtered continuation and the opening author's keyboa
 
 ## Native Board opening
 
-The generated `BoardPageResponse` and `boards({ id }).page.get` supply each explicit opening and continuation in one
+The generated `BoardPageResponse` and `audiences({ id }).page.get` supply each explicit opening and continuation in one
 request. The receiver, scoped author/media projections, action advice and retry/restart contract are documented in
 [Native Board opening receiver](board-opening.md). Native and rendered acceptance remain separate from prepared examples.
 

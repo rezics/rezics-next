@@ -164,7 +164,7 @@ export async function enrichModerationTargets(
       boards.set(
         id,
         client
-          .boards({ id })
+          .audiences({ id })
           .get(options)
           .then((result) => (result.error ? null : board(result.data, id)))
           .catch(() => null),

@@ -43,7 +43,7 @@ async function withView(
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/boards/community/moderation' });
+  const window = new Window({ url: 'https://site.test/en/audiences/community/moderation' });
   const globals = {
     window,
     document: window.document,

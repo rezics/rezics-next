@@ -102,7 +102,7 @@ async function makeProtectedRealm(): Promise<{ realm: Realm; boardId: string }> 
   const board = await command<{ board: { id: string } }>(
     fixture.owner,
     'POST',
-    `/v1/realms/${assigned.realm.realmId}/boards`,
+    `/v1/realms/${assigned.realm.realmId}/audiences`,
     {
       conceptId: concept.subject.id,
       title: 'Protected point-read board',
@@ -272,7 +272,7 @@ async function grow(
 }
 
 async function read(actor: Account | null, boardId: string) {
-  return driver.request({ actor, method: 'GET', path: `/v1/boards/${boardId}` });
+  return driver.request({ actor, method: 'GET', path: `/v1/audiences/${boardId}` });
 }
 
 async function expectHiddenAsMissing(outsider: Account, boardId: string) {

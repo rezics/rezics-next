@@ -183,7 +183,8 @@ export type DraftBlockReapply = Readonly<{
   idempotencyKey: string;
 }>;
 export type NativeDraftCreate = Readonly<{
-  boardId: string;
+  placeId: string;
+  audienceId?: string;
   title: string;
   body: DocumentSnapshot;
   licence: string;

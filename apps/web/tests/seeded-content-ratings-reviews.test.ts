@@ -406,7 +406,7 @@ async function createReviewsBoard(stack: Stack, persona: Persona): Promise<{ rea
     201,
   ).subject as Json;
   const board = requireStatus(
-    await kernel(stack, 'POST', `/v1/realms/${realmId}/boards`, {
+    await kernel(stack, 'POST', `/v1/realms/${realmId}/audiences`, {
       bearer,
       body: { conceptId: concept.id, title: 'Ratings walk reviews', visibility: 'published', purpose: 'reviews' },
     }),

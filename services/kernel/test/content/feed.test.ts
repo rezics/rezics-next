@@ -715,7 +715,7 @@ test('First-public Home serves bibliographic Discovery with Search closed and bi
     const reviewBoard = await driver.fixtures.send(
       curator,
       'POST',
-      '/v1/boards',
+      '/v1/audiences',
       {
         conceptId: (concept.body.subject as { id: string }).id,
         title: 'Selected Home question review board',

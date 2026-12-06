@@ -49,7 +49,7 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
           className={`${control} underline`}
           href={
             context.kind === 'board'
-              ? localizeHref(`/boards/${encodeURIComponent(context.boardId)}`)
+              ? localizeHref(`/audiences/${encodeURIComponent(context.boardId)}`)
               : threadLocation(
                   getLocale(),
                   { id: context.threadId, title: context.threadTitle },

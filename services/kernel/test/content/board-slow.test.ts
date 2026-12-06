@@ -11,7 +11,7 @@ let f: Awaited<ReturnType<typeof postPublicationFixture>>;
 let threads: Awaited<ReturnType<typeof f.thread>>[];
 const input = { body: fromPlainText('An ordinary post'), licence: 'MIT' };
 const key = (): string => crypto.randomUUID();
-const path = () => `/v1/boards/${f.board.id}/slowMode`;
+const path = () => `/v1/audiences/${f.board.id}/slowMode`;
 async function moderator(method: string, body?: unknown, requestKey = key()) {
   const response = await f.system.kernel.handle(
     new Request(`https://content.test${path()}`, {

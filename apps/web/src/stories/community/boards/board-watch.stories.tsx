@@ -76,14 +76,14 @@ function Preview({ state }: { state: State }) {
   const watch = (
     <BoardWatchControl
       boardId={boardId}
-      returnTo={`/en/boards/${boardId}?sort=new`}
+      returnTo={`/en/audiences/${boardId}?sort=new`}
       session={session}
       authority={{ key: authority.authorityKey, isCurrent: authority.isCurrent }}
       native={native}
     />
   );
   return (
-    <PatternStory visitor={state === 'signed-out' ? 'Signed Out' : 'Signed In'} path={`/boards/${boardId}`}>
+    <PatternStory visitor={state === 'signed-out' ? 'Signed Out' : 'Signed In'} path={`/audiences/${boardId}`}>
       <AppShell>
         <BoardCommunity page={page} sort="active" watch={watch} />
       </AppShell>
@@ -101,7 +101,7 @@ function story(state: State): Story {
       if (state === 'signed-out') {
         await expect(await canvas.findByRole('link', { name: m.board_watch_sign_in() })).toHaveAttribute(
           'href',
-          `/auth/sign-in?return_to=${encodeURIComponent(`/en/boards/${boardId}?sort=new`)}`,
+          `/auth/sign-in?return_to=${encodeURIComponent(`/en/audiences/${boardId}?sort=new`)}`,
         );
         return;
       }

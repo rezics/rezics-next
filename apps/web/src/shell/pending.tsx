@@ -9,7 +9,7 @@ export type PendingLayout = 'page' | 'feed' | 'detail' | 'form';
 const layouts: Readonly<Record<string, PendingLayout>> = {
   '/': 'feed',
   '/search': 'feed',
-  '/boards/': 'feed',
+  '/audiences/': 'feed',
   '/discussions': 'feed',
   '/library/': 'feed',
   '/collections/': 'feed',
@@ -20,12 +20,12 @@ const layouts: Readonly<Record<string, PendingLayout>> = {
   '/offers/$id': 'detail',
   '/threads/$id': 'detail',
   '/threads/$id/$slug': 'detail',
-  '/boards/$id': 'feed',
+  '/audiences/$id': 'feed',
   '/collections/$id': 'feed',
   '/catalogue/new': 'form',
   '/contexts/new': 'form',
   '/collections/new': 'form',
-  '/boards/$id/new': 'form',
+  '/audiences/$id/new': 'form',
   '/subjects/$id_/publish/$placeId/$kind': 'form',
 };
 

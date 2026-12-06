@@ -286,7 +286,7 @@ type CommunityWalkContext = WalkContext<CommunityFixture> & {
 
 async function walkW01(ctx: WalkContext): Promise<unknown> {
   const visits: unknown[] = [];
-  const routes = ['/', '/books', '/collections', '/boards'];
+  const routes = ['/', '/books', '/collections', '/audiences'];
   for (const viewport of [desktop, phone]) {
     await ctx.page.setViewportSize(viewport);
     for (const locale of launchLocales) {
@@ -569,8 +569,8 @@ async function withOwnerPage<T>(
 async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
   const { boardId, threadId: seededThreadId, owner } = ctx.seed;
   if (!boardId || !seededThreadId) throw new Error('seed published no board or thread');
-  const boardPath = `/en/boards/${boardId}`;
-  const directory = await gotoPage(ctx.page, `${ctx.stack.web}/en/boards`);
+  const boardPath = `/en/audiences/${boardId}`;
+  const directory = await gotoPage(ctx.page, `${ctx.stack.web}/en/audiences`);
   if (directory.status !== 200) throw new Error(`Board directory HTTP ${directory.status}`);
   const boardLink = ctx.page.locator(`a[href="${boardPath}"]`);
   await ctx.page

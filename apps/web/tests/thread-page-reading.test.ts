@@ -148,7 +148,7 @@ test('the Web receiver maps the mounted page while preserving a selected reply a
         return failed ? Response.json({ code: 'invalid_cursor' }, { status: 400 }) : Response.json(response);
       }
       if (url.pathname === `/v1/threads/${threadId}`) return Response.json({ thread: response.thread });
-      if (url.pathname === `/v1/boards/${boardId}`) return Response.json({});
+      if (url.pathname === `/v1/audiences/${boardId}`) return Response.json({});
       throw new Error(`Unexpected Kernel read: ${url.pathname}`);
     },
   });

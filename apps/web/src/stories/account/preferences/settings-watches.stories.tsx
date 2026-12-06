@@ -148,7 +148,7 @@ function Preview({ view, attempts }: { view: View; attempts: StopWatch[] }) {
                   previewWatch(kind, {
                     subscriptionId: 'private-board',
                     revision: 5,
-                    target: { title: 'Books and reading', href: '/en/boards/preview' },
+                    target: { title: 'Books and reading', href: '/en/audiences/preview' },
                   }),
                 ],
         },

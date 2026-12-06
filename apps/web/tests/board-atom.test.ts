@@ -6,7 +6,7 @@ import { boardAtomLink } from '../src/threads/board-atom.ts';
 const origin = 'https://rezics.example';
 const boardId = '019b0000-0000-7000-8000-000000000001';
 const otherBoardId = '019b0000-0000-7000-8000-000000000002';
-const path = `/boards/${boardId}/atom.xml`;
+const path = `/audiences/${boardId}/atom.xml`;
 const board = {
   id: boardId,
   title: 'Fiction & Games',
@@ -102,8 +102,8 @@ describe('public Board Atom', () => {
     expect(result.headers.get('cache-control')).toBe('no-store');
     expect(result.headers.get('set-cookie')).toBeNull();
     expect(reads.map(({ request }) => request.url)).toEqual([
-      `https://kernel.example/v1/boards/${boardId}`,
-      `https://kernel.example/v1/boards/${boardId}/threads?sort=newest&limit=20`,
+      `https://kernel.example/v1/audiences/${boardId}`,
+      `https://kernel.example/v1/audiences/${boardId}/threads?sort=newest&limit=20`,
     ]);
     for (const { request, init } of reads) {
       expect(init?.credentials).toBe('omit');
@@ -157,7 +157,7 @@ describe('public Board Atom', () => {
   test('handles an empty page, HEAD and unsupported methods with the same route contract', async () => {
     expect(boardAtomId(path)).toBe(boardId);
     expect(boardAtomId(`/en${path}`)).toBeUndefined();
-    expect(boardAtomId(`/boards/${boardId}/moderation`)).toBeUndefined();
+    expect(boardAtomId(`/audiences/${boardId}/moderation`)).toBeUndefined();
     const read = (url: URL) => (url.pathname.endsWith('/threads') ? page() : Response.json({ board }));
     const empty = await feed(read).response;
     expect(empty.status).toBe(200);

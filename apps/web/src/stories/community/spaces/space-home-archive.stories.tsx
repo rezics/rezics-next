@@ -19,7 +19,7 @@ export const Global = {
 };
 export const Realm = {
   tags: ['!dev'],
-  render: () => <PageStory visitor="Signed In" path={`/boards/${realmBoard.board.id}`} />,
+  render: () => <PageStory visitor="Signed In" path={`/audiences/${realmBoard.board.id}`} />,
 };
 export const ContinueHot = { ...continuation, tags: ['!dev'] };
 export const SpaceHomeSignedOut = { render: () => <PageStory visitor="Signed Out" path={appearancePath} /> };

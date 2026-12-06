@@ -232,11 +232,11 @@ async function walkPersona(
   await page.context().addCookies([{ name: 'rezics_theme', value: input.theme, url: input.web }]);
   const work = await open(page, `${input.web}${localizedPath(input.locale, input.workPath)}`);
   if (work && work.status() >= 400) throw new Error(`Work page returned ${work.status()}`);
-  const boardLink = page.locator(`a[href*="/boards/${input.boardId}"]`).first();
+  const boardLink = page.locator(`a[href*="/audiences/${input.boardId}"]`).first();
   await boardLink.waitFor({ state: 'visible', timeout: 60_000 });
   await boardLink.click();
   await page.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
-  const boardNative = await json<BoardPage>(`${input.kernel}/v1/boards/${input.boardId}/page`);
+  const boardNative = await json<BoardPage>(`${input.kernel}/v1/audiences/${input.boardId}/page`);
   if (boardNative.status !== 200) throw new Error(`Native board page returned ${boardNative.status}`);
   const threadRow = page.locator(`[data-thread-id="${input.threadId}"]`).first();
   await threadRow.waitFor({ state: 'visible', timeout: 60_000 });
@@ -245,7 +245,7 @@ async function walkPersona(
   await page.locator(`#thread-${input.threadId}`).waitFor({ state: 'visible', timeout: 60_000 });
   const reading = await compareReading(page, input.kernel, input.threadId, input.postId);
   const threadHref = page.url();
-  const context = page.locator('nav a[href*="/boards/"], nav a[href*="/realms/"]').first();
+  const context = page.locator('nav a[href*="/audiences/"], nav a[href*="/realms/"]').first();
   const author = page.locator('a[href*="/@"]').first();
   const subject = page.locator('ul a[href*="/subjects/"]').first();
   const destinations: Record<string, string> = {};

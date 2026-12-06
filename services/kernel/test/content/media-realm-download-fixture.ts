@@ -321,7 +321,7 @@ export async function mediaRealmDownloadFixture() {
       headers: { 'if-match': JSON.stringify(realm.headRevisionId) },
     });
     const board = (
-      await checked('POST', `/v1/realms/${realm.realmId}/boards`, {
+      await checked('POST', `/v1/realms/${realm.realmId}/audiences`, {
         conceptId: concept.id,
         title: 'Native media Realm board',
         visibility: boardVisibility,
@@ -466,7 +466,7 @@ export async function mediaRealmDownloadFixture() {
   await grant(bob.accountId, publicRealmImage.id, ['media:read']);
 
   const globalBoard = (
-    await checked('POST', '/v1/boards', {
+    await checked('POST', '/v1/audiences', {
       conceptId: concept.id,
       title: 'Native global media board',
       purpose: 'discussion',

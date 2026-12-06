@@ -183,9 +183,9 @@ const fake = Bun.serve({
     }
     const subject = /^\/v1\/subjects\/([^/]+)$/.exec(url.pathname)?.[1];
     if (subject && subjects[subject]) return json(subjects[subject]);
-    if (url.pathname === `/v1/boards/${boardId}`)
+    if (url.pathname === `/v1/audiences/${boardId}`)
       return json({ board: { ...metadata, id: boardId, title: 'Reading room', availability: 'available' } });
-    if (url.pathname === `/v1/boards/${boardId}/threads`) return json({ threads, next: null });
+    if (url.pathname === `/v1/audiences/${boardId}/threads`) return json({ threads, next: null });
     if (url.pathname === `/v1/threads/${threadId}`) return json({ thread: threads[0] });
     if (url.pathname === `/v1/threads/${threadId}/posts`) return json({ posts, next: null });
     return json(problem, 404);
@@ -292,7 +292,7 @@ test(
       } finally {
         await thread.context().close();
       }
-      const board = await open(`/${locale}/boards/${boardId}`, true);
+      const board = await open(`/${locale}/audiences/${boardId}`, true);
       try {
         const faces = await read(board);
         expect(first(faces.heading)).toBe(first(faces.interface));
@@ -368,7 +368,7 @@ test(
 test(
   'board thread lists show author, reply count and last activity in compact rows',
   async () => {
-    const page = await open(`/en/boards/${boardId}`);
+    const page = await open(`/en/audiences/${boardId}`);
     try {
       const items = page.locator('main ul > li');
       expect(await items.count()).toBe(3);

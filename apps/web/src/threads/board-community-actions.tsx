@@ -51,7 +51,7 @@ export function BoardStartThread({
   return (
     <Link
       data-slot="create-thread"
-      to="/boards/$id/new"
+      to="/audiences/$id/new"
       params={{ id: board.id }}
       search={{ boardReturn: returnTo }}
       className={buttonVariants({ className: 'h-auto min-h-7 max-w-full whitespace-normal' })}

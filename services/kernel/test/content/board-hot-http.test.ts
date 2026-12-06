@@ -56,7 +56,7 @@ type ListedPage = {
 type RankSort = 'hot' | 'active';
 
 function listing(boardId: string, values: Record<string, string> = {}): string {
-  return `/v1/boards/${boardId}/threads?${new URLSearchParams(values)}`;
+  return `/v1/audiences/${boardId}/threads?${new URLSearchParams(values)}`;
 }
 
 async function get(urlPath: string): Promise<{ response: Response; body: ListedPage }> {
@@ -248,7 +248,7 @@ async function rankedBoard(): Promise<string> {
 }
 
 test.serial(
-  'GET /v1/boards/{id}/threads?sort=hot lists by hot rank and sort=active by active rank, each with a keyset cursor bound to its sort',
+  'GET /v1/audiences/{id}/threads?sort=hot lists by hot rank and sort=active by active rank, each with a keyset cursor bound to its sort',
   async () => {
     const boardId = await rankedBoard();
     const hot = await keyset(boardId, 'hot');
@@ -272,7 +272,7 @@ test.serial(
 test.serial(
   'active and hot responses declare rankRefreshedAt, and every item passes the final disclosure check',
   async () => {
-    const operation = openApiDocument(kernel).paths['/v1/boards/{id}/threads']?.get;
+    const operation = openApiDocument(kernel).paths['/v1/audiences/{id}/threads']?.get;
     expect(operation?.operationId).toBe('board_threads.list');
     expect(operation?.['x-exposure']).toBe('public');
     expect(operation?.['x-action']).toBe('thread:read');

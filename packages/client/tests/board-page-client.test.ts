@@ -29,7 +29,7 @@ test('the emitted Board page client preserves its selected reader and frontier',
 
   expect(result.data).toEqual(response);
   expect(requests).toHaveLength(1);
-  expect(requests[0]!.url).toContain(`/v1/boards/${boardId}/page`);
+  expect(requests[0]!.url).toContain(`/v1/audiences/${boardId}/page`);
   expect(new URL(requests[0]!.url).searchParams.get('sort')).toBe('hot');
   expect(new URL(requests[0]!.url).searchParams.get('cursor')).toBe('selected-frontier');
   expect(requests[0]!.headers.get('authorization')).toBe('Bearer selected-reader');

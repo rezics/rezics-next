@@ -138,7 +138,7 @@ test.serial('the mounted opening page combines current Realm context and a discl
     visibility: 'published',
   });
 
-  const result = await world.call('GET', `/v1/boards/${boardId}/page`);
+  const result = await world.call('GET', `/v1/audiences/${boardId}/page`);
   expect(result.response.status).toBe(200);
   expect(Object.keys(result.value).sort()).toEqual(
     [
@@ -181,7 +181,7 @@ test.serial('the mounted opening page combines current Realm context and a discl
     actions: { share: 'available' },
   });
   expect(result.value.next).toBeNull();
-  const invalid = await world.call('GET', `/v1/boards/${boardId}/page?sort=oldest`);
+  const invalid = await world.call('GET', `/v1/audiences/${boardId}/page?sort=oldest`);
   expect(invalid.response.status).toBe(400);
   expect(invalid.value.code).toBe('invalid_request');
 });
@@ -205,9 +205,9 @@ test.serial(
       });
       threads.push(createdThread.thread.id);
     }
-    const pinPath = `/v1/boards/${boardId}/threads/${threads[0]}/pin`;
+    const pinPath = `/v1/audiences/${boardId}/threads/${threads[0]}/pin`;
     await world.checked('POST', pinPath, { pinned: true }, 200);
-    const path = `/v1/boards/${boardId}/page?sort=new`;
+    const path = `/v1/audiences/${boardId}/page?sort=new`;
     const initial = await world.call('GET', path);
     expect(initial.response.status).toBe(200);
     expect(initial.value.pinRevision).toBe('1');

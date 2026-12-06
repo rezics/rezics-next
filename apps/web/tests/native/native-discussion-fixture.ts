@@ -183,7 +183,7 @@ export async function createNativeDiscussionFixture(stack: NativeWebStack): Prom
     const conceptId = await createSubject('skos:Concept', `${title} concept`, schemeId);
     const { board } = await checked<{ board: NativeDiscussionBoard }>(
       await stack.kernel(
-        `/v1/realms/${realmId}/boards`,
+        `/v1/realms/${realmId}/audiences`,
         {
           method: 'POST',
           headers: headers(),

@@ -216,7 +216,7 @@ async function fixture() {
   );
   const { board: createdBoard } = await command<{ board: { id: string } }>(
     'POST',
-    `/v1/realms/${realm.realmId}/boards`,
+    `/v1/realms/${realm.realmId}/audiences`,
     {
       conceptId,
       title: 'Reports fixture board',

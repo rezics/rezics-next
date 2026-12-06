@@ -1,15 +1,10 @@
-import { checkDocument, type DocumentSnapshot } from '@rezics/document';
+import { checkDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import * as v from 'valibot';
+import type { WriteFailure } from '../../threads/actions';
 
 const id = v.pipe(v.string(), v.uuid());
 const reference = v.strictObject({ postId: id, revisionId: id });
 const action = v.strictObject({ state: v.picklist(['allowed', 'denied', 'unavailable', 'stale']) });
-const destination = v.strictObject({
-  boardId: id,
-  title: v.nullable(v.pipe(v.string(), v.maxLength(1024))),
-  create: action,
-});
-
 const current = v.variant('state', [
   v.strictObject({ state: v.literal('none'), reference: v.null() }),
   v.strictObject({
@@ -18,8 +13,6 @@ const current = v.variant('state', [
     title: v.nullable(v.pipe(v.string(), v.maxLength(1024))),
     authorId: id,
     threadId: id,
-    boardId: id,
-    boardTitle: v.nullable(v.pipe(v.string(), v.maxLength(1024))),
     mediaIds: v.pipe(v.array(id), v.maxLength(32)),
     body: v.unknown(),
     language: v.nullable(v.pipe(v.string(), v.maxLength(128))),
@@ -35,19 +28,6 @@ const current = v.variant('state', [
 export const rulesAuthoringResponseSchema = v.strictObject({
   realm: v.strictObject({ realmId: id, head: id }),
   current,
-  destinations: v.variant('state', [
-    v.strictObject({
-      state: v.literal('available'),
-      items: v.pipe(v.array(destination), v.maxLength(20)),
-      next: v.nullable(v.pipe(v.string(), v.maxLength(4096))),
-    }),
-    v.strictObject({ state: v.literal('denied'), items: v.pipe(v.array(v.never()), v.maxLength(0)), next: v.null() }),
-    v.strictObject({
-      state: v.literal('unavailable'),
-      items: v.pipe(v.array(v.never()), v.maxLength(0)),
-      next: v.null(),
-    }),
-  ]),
   actions: v.strictObject({ attach: action, create: action, edit: action }),
 });
 
@@ -60,8 +40,6 @@ export type RulesAuthoringResponse = Omit<v.InferOutput<typeof rulesAuthoringRes
         title: string | null;
         authorId: string;
         threadId: string;
-        boardId: string;
-        boardTitle: string | null;
         mediaIds: readonly string[];
         body: DocumentSnapshot;
         language: string | null;
@@ -79,7 +57,52 @@ export type RulesAuthoringRead =
 
 export function parseRulesAuthoringResponse(value: unknown): RulesAuthoringResponse {
   const result = v.parse(rulesAuthoringResponseSchema, value);
-  if (result.current.state === 'available' && !checkDocument(result.current.body))
+  if (result.current.state === 'available' && !isRulesDocument(result.current.body))
     throw new TypeError('Invalid native rules document');
   return result as RulesAuthoringResponse;
 }
+
+export const rulesLicence = 'LicenseRef-rezics-terms';
+
+export function isRulesDocument(value: unknown): value is DocumentSnapshot {
+  return (
+    checkDocument(value) &&
+    value.profile === 'text' &&
+    new TextEncoder().encode(serializeDocument(value)).byteLength <= 65_536
+  );
+}
+
+export function rulesLanguage(body: DocumentSnapshot): string | null {
+  for (const node of body.doc.content ?? []) {
+    const value = node.attrs?.lang;
+    if (typeof value === 'string') return value;
+  }
+  return null;
+}
+
+export const rulesOpeningSchema = v.strictObject({
+  realmId: id,
+  expectedHead: id,
+  title: v.pipe(
+    v.string(),
+    v.minLength(1),
+    v.maxLength(1024),
+    v.check((title) => title.trim().length > 0),
+  ),
+  body: v.custom<DocumentSnapshot>(isRulesDocument),
+  idempotencyKey: id,
+});
+
+export type RulesOpeningCommand = v.InferOutput<typeof rulesOpeningSchema>;
+export type PublishedRulesRevision = Readonly<{
+  postId: string;
+  revisionId: string;
+  title: string | null;
+  authorId: string;
+  body: DocumentSnapshot;
+  language: string | null;
+  licence: string;
+  sha256: string;
+}>;
+
+export type RulesOpeningResult = { ok: true; value: PublishedRulesRevision } | WriteFailure;

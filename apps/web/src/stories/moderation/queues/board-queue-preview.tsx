@@ -3,7 +3,7 @@ import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { PageStory } from '../../page';
 import { moderationQueueFixture } from './fixtures';
 
-export const boardQueuePath = '/boards/community/moderation';
+export const boardQueuePath = '/audiences/community/moderation';
 
 // Native-shaped capture of a pending appeal. The post is withheld by the current source.
 export const pendingAppeal = {
@@ -26,8 +26,8 @@ function prepareQueue(fixture: QueueFixture) {
     const previous = globalThis.fetch;
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-      const isReports = url.pathname === '/v1/boards/community/reports';
-      const isAppeals = url.pathname === '/v1/boards/community/appeals';
+      const isReports = url.pathname === '/v1/audiences/community/reports';
+      const isAppeals = url.pathname === '/v1/audiences/community/appeals';
       if (url.origin !== storyKernelOrigin || (!isReports && !isAppeals)) return previous(input, init);
       const request = new Request(input, init);
       if (request.method !== 'GET') return Response.json({ code: 'method_not_allowed' }, { status: 405 });

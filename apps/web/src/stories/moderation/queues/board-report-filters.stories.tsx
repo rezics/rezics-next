@@ -24,7 +24,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <PatternStory visitor="Signed In" path="/boards/community/moderation">
+      <PatternStory visitor="Signed In" path="/audiences/community/moderation">
         <AppShell>
           <Story />
         </AppShell>
@@ -69,7 +69,7 @@ async function observeControls(
   await expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   await expect(links[tab === 'reports' ? 0 : 1]).toHaveClass('underline', 'border-primary');
   const back = view.getByRole('link', { name: m.moderation_queue_back() });
-  await expect(back).toHaveAttribute('href', `/${getLocale()}/boards/community`);
+  await expect(back).toHaveAttribute('href', `/${getLocale()}/audiences/community`);
   const group = view.getByRole('group', { name: m.moderation_filter_label() });
   const selects = [
     view.getByRole('combobox', { name: m.moderation_filter_status() }),

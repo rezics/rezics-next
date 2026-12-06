@@ -265,7 +265,7 @@ describe('Sole document image adapter and native media in ordinary thread bodies
           : { state: 'unavailable', documents: [] };
         return Response.json(page);
       }
-      if (path.includes('/boards/')) return new Response(null, { status: 404 });
+      if (path.includes('/audiences/')) return new Response(null, { status: 404 });
       return Response.json(thread);
     });
     const read = async () => {

@@ -79,7 +79,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: `/v1/realms/${realmId}/boards`,
+    path: `/v1/realms/${realmId}/audiences`,
     story: ({ recordings }) => {
       // Failure injection only: a native-shaped 503 must surface as an error, never as an empty board list.
       if (pageVariant === 'boards-unavailable')

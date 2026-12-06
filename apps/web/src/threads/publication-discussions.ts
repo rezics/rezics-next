@@ -64,7 +64,7 @@ function projectDiscussion(value: unknown): DiscussionRow {
     title: value.title,
     authorId: value.authorId,
     createdAt: value.createdAt,
-    excerpt: isRecord(body) && isRecord(body.doc) ? documentExcerpt(body as DocumentSnapshot, 280).text : '',
+    excerpt: isRecord(body) && isRecord(body.doc) ? documentExcerpt(body as unknown as DocumentSnapshot, 280).text : '',
   };
 }
 

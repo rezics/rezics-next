@@ -36,7 +36,7 @@ export default meta;
 type Story = StoryObj;
 
 export const EmptyPage: Story = {
-  render: () => <PageStory visitor="Signed Out" path={`/boards/${continuationBoardId}`} />,
+  render: () => <PageStory visitor="Signed Out" path={`/audiences/${continuationBoardId}`} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.board_threads_page_empty());
@@ -46,7 +46,7 @@ export const EmptyPage: Story = {
 };
 
 export const ContinueHot: Story = {
-  render: () => <PageStory visitor="Signed Out" path={`/boards/${continuationBoardId}?sort=hot`} />,
+  render: () => <PageStory visitor="Signed Out" path={`/audiences/${continuationBoardId}?sort=hot`} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.board_threads_page_empty());
@@ -66,7 +66,7 @@ export const ContinueHot: Story = {
   },
 };
 export const TerminalEmpty: Story = {
-  render: () => <PageStory visitor="Signed Out" path={`/boards/${emptyBoardId}`} />,
+  render: () => <PageStory visitor="Signed Out" path={`/audiences/${emptyBoardId}`} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.board_threads_empty());

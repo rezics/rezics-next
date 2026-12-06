@@ -2,7 +2,7 @@
 
 ## Installed Content source
 
-Content now has a source-side opening reader and a mounted `GET /v1/boards/:id/page` route. Its operation is
+Content now has a source-side opening reader and a mounted `GET /v1/audiences/:id/page` route. Its operation is
 `board_page.get`, exposed as public `content.board` with the `thread:read` action. The response is private and
 `no-store`. The closed response schema contains one `board`, `pinnedThreads`, ordinary `threads`, opaque `next`,
 `rankRefreshedAt`, `reactionsAsOf`, viewer participation and create-thread advice.

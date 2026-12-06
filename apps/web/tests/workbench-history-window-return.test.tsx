@@ -68,7 +68,7 @@ test('the production route rereads three native windows, retries Previous, close
       expect(init?.cache).toBe('no-store');
       const response = (data: unknown, status = 200) =>
         Response.json(data, { status, headers: { [SESSION_HEADER]: 'native-session' } });
-      if (url.pathname === '/v1/boards/board-one/moderation-history') {
+      if (url.pathname === '/v1/audiences/board-one/moderation-history') {
         const cursor = url.searchParams.get('cursor') ?? undefined;
         reads.push(cursor);
         expect(url.searchParams.get('limit')).toBe('20');
@@ -100,7 +100,7 @@ test('the production route rereads three native windows, retries Previous, close
               targetContext: { state: 'concealed' },
             });
       }
-      expect(url.pathname).toBe('/v1/boards/board-one/reports');
+      expect(url.pathname).toBe('/v1/audiences/board-one/reports');
       expect(url.searchParams.get('targetKind')).toBe('post');
       expect(url.searchParams.get('order')).toBe('oldest');
       expect(url.searchParams.get('status')).toBe('pending');

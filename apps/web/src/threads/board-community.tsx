@@ -237,7 +237,7 @@ export function BoardCommunityMenu({
   waitingForReader?: boolean;
 }) {
   const locale = getLocale();
-  const href = `/${locale}/boards/${encodeURIComponent(boardId)}`;
+  const href = `/${locale}/audiences/${encodeURIComponent(boardId)}`;
   const entries = [
     { type: 'link' as const, label: m.board_threads_heading(), href },
     ...(canReviewReports

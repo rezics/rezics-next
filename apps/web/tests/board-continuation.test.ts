@@ -59,7 +59,7 @@ test('Next traverses an empty visible page to a returned thread with the exact c
     const target = new URL(href!, 'https://site.test');
     expect(target.searchParams.get('cursor')).toBe(continuationCursor);
     expect(target.searchParams.get('sort')).toBe(sort === 'active' ? null : sort);
-    expect(calls.filter((url) => url.pathname === `/v1/boards/${continuationBoardId}/page`)).toHaveLength(1);
+    expect(calls.filter((url) => url.pathname === `/v1/audiences/${continuationBoardId}/page`)).toHaveLength(1);
     expect(calls.some((url) => url.pathname === '/v1/accounts')).toBe(false);
     const continued = await loadBoardPageWithAuthors(client, {
       id: continuationBoardId,
@@ -71,7 +71,7 @@ test('Next traverses an empty visible page to a returned thread with the exact c
     expect(visible).not.toContain(m.board_threads_page_empty());
     expect(visible).not.toContain(m.threads_next_page());
     expect(visible.includes(`dateTime="${rankRefreshedAt}"`)).toBe(sort !== 'new');
-    const pages = calls.filter((url) => url.pathname === `/v1/boards/${continuationBoardId}/page`);
+    const pages = calls.filter((url) => url.pathname === `/v1/audiences/${continuationBoardId}/page`);
     expect(pages.map((url) => url.searchParams.get('cursor'))).toEqual([null, continuationCursor]);
     expect(pages.map((url) => url.searchParams.get('sort'))).toEqual([sort, sort]);
     const terminal = await loadBoardPageWithAuthors(client, { id: emptyBoardId });
@@ -89,7 +89,7 @@ test('a continued board or page refusal stays a failure rather than becoming an 
     const client = createKernelClient('https://kernel.test', {
       fetch: async (input, init) => {
         const url = new URL(new Request(input, init).url);
-        const refused = url.pathname === `/v1/boards/${continuationBoardId}/page`;
+        const refused = url.pathname === `/v1/audiences/${continuationBoardId}/page`;
         return refused
           ? Response.json({ code: status === 404 ? 'not_found' : 'dependency_unavailable' }, { status })
           : recorded(input, init);

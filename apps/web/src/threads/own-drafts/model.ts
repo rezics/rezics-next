@@ -32,7 +32,8 @@ export type OwnDraftWriteInput = Readonly<{
   mediaIds: readonly string[];
 }>;
 export type OwnDraftStudioCreateInput = Readonly<{
-  boardId: string;
+  placeId: string;
+  audienceId?: string;
   title: string;
   body: DocumentSnapshot;
   licence: string;

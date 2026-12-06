@@ -181,7 +181,7 @@ test('selected Board pin advice and an admitted generation open ReadingPage proj
       const url = new URL(new Request(input).url);
       paths.push(url.pathname);
       if (url.pathname.endsWith('/reading-page')) return Response.json(page);
-      if (url.pathname === `/v1/boards/${boardOpeningId}`) return Response.json({});
+      if (url.pathname === `/v1/audiences/${boardOpeningId}`) return Response.json({});
       throw new Error(`Unexpected Kernel read: ${url.pathname}`);
     },
   });
@@ -193,7 +193,7 @@ test('selected Board pin advice and an admitted generation open ReadingPage proj
     { sitekey: '', scriptUrl: '' },
     'anonymous',
   );
-  expect(paths).toEqual([`/v1/threads/${pinned.id}/reading-page`, `/v1/boards/${boardOpeningId}`]);
+  expect(paths).toEqual([`/v1/threads/${pinned.id}/reading-page`, `/v1/audiences/${boardOpeningId}`]);
   expect(loaded.mentions).toEqual({ [firstPost.authorId]: { handle: 'disclosed-author' } });
   expect(loaded.documentMedia?.kind).toBe('ready');
   expect(documentImagesForPost(loaded.documentMedia, loaded.posts.posts[0]!, 0)).toEqual(new Map([[mediaId, image]]));
@@ -217,7 +217,7 @@ test('selected Board pin advice and an admitted generation open ReadingPage proj
     { section: 'pinned', index: 0 },
     { href: boardRequestHref('en', boardOpeningId, { sort: 'new', cursor: opening.threads.next ?? undefined }) },
   );
-  expect(origin).toContain(`/en/boards/${boardOpeningId}`);
+  expect(origin).toContain(`/en/audiences/${boardOpeningId}`);
   expect(origin).toContain('sort=new');
   expect(origin).toContain(`#board-thread-${pinned.id}--pinned-0`);
   const href = threadLocation('en', { id: pinned.id, title: pinned.title }, undefined, firstPost.id, undefined, origin);

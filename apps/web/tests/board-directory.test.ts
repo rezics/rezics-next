@@ -65,7 +65,7 @@ test('purpose and an exact returned cursor reach the real Global board in one bo
     expect(boardDirectoryPrevious(reviews, sparse, destination)).toBeUndefined();
     const result = await loadBoardDirectory(destination, adapter);
     const visible = render(destination, result);
-    expect(visible).toContain(`href="/en/boards/${board.id}"`);
+    expect(visible).toContain(`href="/en/audiences/${board.id}"`);
     expect(visible).toContain(board.title!);
     expect(visible).toContain(m.board_directory_open());
     expect(visible).not.toContain(m.board_directory_next());
@@ -115,7 +115,7 @@ test('the assigned real current-authorized journey binds its native source while
         phase = 'visible';
         const visible = await loadBoardDirectory(destination, adapter);
         expect(visible).toEqual({ state: 'ready', boards: [current], next: null });
-        expect(render(destination, visible)).toContain(`href="/en/boards/${current.id}"`);
+        expect(render(destination, visible)).toContain(`href="/en/audiences/${current.id}"`);
         expect(calls).toHaveLength(3);
 
         // Retry/previous reads current disclosure rather than retaining a previously returned card.
@@ -128,7 +128,7 @@ test('the assigned real current-authorized journey binds its native source while
         for (const [index, call] of calls.entries()) {
           const url = new URL(call.url);
           expect(call.method).toBe('GET');
-          expect(url.pathname).toBe('/v1/boards');
+          expect(url.pathname).toBe('/v1/audiences');
           expect(Object.fromEntries(url.searchParams)).toEqual({
             purpose,
             limit: String(limit),
@@ -209,7 +209,7 @@ test('unavailable, sparse and current refusal never become false empty or disclo
     const refused = render(request, refusal);
     expect(refused).not.toContain(board.title!);
     expect(refused).not.toContain(m.board_directory_empty());
-    expect(refused).not.toContain('href="/en/boards/' + board.id);
+    expect(refused).not.toContain('href="/en/audiences/' + board.id);
   }
   const failure = await loadBoardDirectory(request, async () => {
     throw new Error('Read uncertain');

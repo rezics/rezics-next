@@ -635,7 +635,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/boards\/([^/]+)$/,
+    path: /^\/v1\/audiences\/([^/]+)$/,
     story: ({ match }) => {
       const kind = match?.[1] === animeId(80) ? 'review' : match?.[1] === animeId(81) ? 'discussion' : undefined;
       if (!kind) return;

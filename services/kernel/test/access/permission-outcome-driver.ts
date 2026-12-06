@@ -943,7 +943,7 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
         );
       }
       const resource = resourceFor(operation.resourceId, operation.action);
-      if (operation.action === 'read') return answer(await send('GET', `/v1/boards/${resource.id}`), 200);
+      if (operation.action === 'read') return answer(await send('GET', `/v1/audiences/${resource.id}`), 200);
       if (operation.action === 'write')
         return answer(
           await send('POST', '/v1/threads', {

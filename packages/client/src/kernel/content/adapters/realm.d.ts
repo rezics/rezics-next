@@ -101,6 +101,7 @@ export declare function createNativeContentRealmApplication(producers: NativeRea
             recent: Map<string, Readonly<{
                 state: 'current';
                 complete: boolean;
+                pinRevision: string;
                 threads: readonly Readonly<{
                     thread: ThreadView;
                     target: Readonly<{
@@ -111,6 +112,7 @@ export declare function createNativeContentRealmApplication(producers: NativeRea
                     comments: {
                         state: 'unavailable';
                     } | CommunityComments;
+                    pinned: boolean;
                 }>[];
             }>>;
             current(): Promise<boolean>;

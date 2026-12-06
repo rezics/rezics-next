@@ -30,7 +30,7 @@ test('mounted inspection covers each final source independently of parent author
     records.push(await fixture.submitAppeal(boardId, target));
   }
 
-  const pagePath = `/v1/boards/${boardId}/appeals?limit=1`;
+  const pagePath = `/v1/audiences/${boardId}/appeals?limit=1`;
   const bearer = people.reviewer.bearer;
   const page = await fixture.call('GET', pagePath, { bearer });
   expect(page.response.status).toBe(200);

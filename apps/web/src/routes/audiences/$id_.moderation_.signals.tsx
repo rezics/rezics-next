@@ -18,7 +18,7 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { csrfHeaders } from '../../threads/composer';
 
-export const Route = createFileRoute('/boards/$id_/moderation_/signals')({
+export const Route = createFileRoute('/audiences/$id_/moderation_/signals')({
   beforeLoad: requireSignedIn,
   pendingMs: 0,
   pendingMinMs: 0,

@@ -43,38 +43,48 @@ const requireImport = createServerOnlyFn(async (input: HostedImportAddress, muta
   return { ok: true as const, value: { request, env, client, native, book: owner.value.item } };
 });
 
+async function currentDestination(
+  { book, client, request }: Extract<Awaited<ReturnType<typeof requireImport>>, { ok: true }>['value'],
+  viewerId: string,
+): Promise<Awaited<ReturnType<HostedImportTransport['destination']>>> {
+  const result = await client.threads({ id: book.threadId }).get({
+    fetch: { signal: request.signal, cache: 'no-store' },
+  });
+  if (result.status === 401 || result.status === 403) return hostedFailure('denied', 'This Book is unavailable.');
+  const thread = result.data?.thread;
+  const post = thread?.firstPost;
+  if (
+    result.error ||
+    !thread ||
+    thread.id !== book.threadId ||
+    thread.kind !== 'discussion' ||
+    post?.availability !== 'available' ||
+    post.id !== book.catalogueId ||
+    post.authorId !== viewerId ||
+    post.threadId !== book.threadId ||
+    post.parentId !== null ||
+    post.visibility !== 'draft' ||
+    post.revisionId !== book.postRevisionId
+  )
+    return hostedFailure('unavailable', readIssue);
+  return {
+    ok: true,
+    value: {
+      headRevisionId: book.headRevisionId,
+      placeId: thread.placeId,
+      audienceId: thread.audienceId,
+      licence: thread.licence,
+      subjectIds: thread.subjectIds,
+    },
+  };
+}
+
 const readDestination = createServerFn({ method: 'GET' })
   .validator((input: unknown) => v.parse(v.strictObject(address), input))
   .handler(async ({ data }): Promise<Awaited<ReturnType<HostedImportTransport['destination']>>> => {
     try {
       const admitted = await requireImport(data);
-      if (!admitted.ok) return admitted;
-      const { client, book, request } = admitted.value;
-      const result = await client.posts({ id: book.catalogueId }).get({
-        fetch: { signal: request.signal, cache: 'no-store' },
-      });
-      const post = result.data?.post;
-      if (result.status === 401 || result.status === 403) return hostedFailure('denied', 'This Book is unavailable.');
-      if (
-        result.error ||
-        post?.availability !== 'available' ||
-        post.id !== book.catalogueId ||
-        post.authorId !== data.expectedViewer.accountId ||
-        post.threadId !== book.threadId ||
-        post.parentId !== null ||
-        post.visibility !== 'draft' ||
-        post.revisionId !== book.postRevisionId
-      )
-        return hostedFailure('unavailable', readIssue);
-      return {
-        ok: true,
-        value: {
-          headRevisionId: book.headRevisionId,
-          boardId: post.boardId,
-          licence: post.licence,
-          subjectIds: post.subjectIds,
-        },
-      };
+      return admitted.ok ? await currentDestination(admitted.value, data.expectedViewer.accountId) : admitted;
     } catch {
       return hostedFailure('unavailable', readIssue);
     }
@@ -85,7 +95,8 @@ const createChapter = createServerFn({ method: 'POST' })
     v.parse(
       v.strictObject({
         ...address,
-        boardId: hostedId,
+        placeId: hostedId,
+        audienceId: v.nullable(hostedId),
         title: v.pipe(v.string(), v.maxLength(512)),
         document: v.custom<DocumentSnapshot>(checkDocument),
         licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
@@ -102,11 +113,22 @@ const createChapter = createServerFn({ method: 'POST' })
       const admitted = await requireImport(data, true);
       if (!admitted.ok) return admitted;
       const { request, env, client } = admitted.value;
+      const destination = await currentDestination(admitted.value, data.expectedViewer.accountId);
+      if (!destination.ok) return destination;
+      if (
+        destination.value.placeId !== data.placeId ||
+        destination.value.audienceId !== data.audienceId ||
+        destination.value.licence !== data.licence ||
+        destination.value.subjectIds.length !== data.subjectIds.length ||
+        destination.value.subjectIds.some((id, index) => id !== data.subjectIds[index])
+      )
+        return hostedFailure('denied', 'The chapter destination no longer matches this Book.');
       const { startThreadRequest, threadWriteRefusal } = await import('../threads/studio-document');
       const { editionDocumentDigest } = await import('../content-editions/edition-model');
       const result = await startThreadRequest(
         {
-          boardId: data.boardId,
+          placeId: data.placeId,
+          ...(data.audienceId ? { audienceId: data.audienceId } : {}),
           title: data.title,
           body: draft.document,
           licence: data.licence,
@@ -132,7 +154,8 @@ const createChapter = createServerFn({ method: 'POST' })
         thread.kind !== 'discussion' ||
         thread.visibility !== 'draft' ||
         thread.authorId !== data.expectedViewer.accountId ||
-        thread.boardId !== data.boardId ||
+        thread.placeId !== data.placeId ||
+        thread.audienceId !== data.audienceId ||
         thread.licence !== data.licence ||
         thread.title !== data.title ||
         thread.subjectIds.length !== data.subjectIds.length ||

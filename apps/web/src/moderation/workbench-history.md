@@ -1,7 +1,7 @@
 # Board decision history
 
 The workbench history visit reads one native Board history page and at most one selected exact decision, without
-report, appeal or pending-queue scans. The mounted producer is `GET /v1/boards/{id}/moderation-history`;
+report, appeal or pending-queue scans. The mounted producer is `GET /v1/audiences/{id}/moderation-history`;
 `GET /v1/moderation-decisions/{id}` remains the selected receipt authority. The server binds both calls to its single
 prepared session and carries private/no-store and the original abort signal on each read. Both operations use the
 installed KernelClient declarations directly; the list projection derives its public fields from that response.

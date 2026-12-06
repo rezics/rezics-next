@@ -61,7 +61,7 @@ export function CompositionDestinationPanel({
             <dt className="text-xs font-medium text-muted-foreground">{m.composition_destination_board_label()}</dt>
             <dd className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">
               <a
-                href={`/${getLocale()}/boards/${destination.boardId}`}
+                href={`/${getLocale()}/audiences/${destination.boardId}`}
                 className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {destination.boardTitle ?? m.threads_untitled()}

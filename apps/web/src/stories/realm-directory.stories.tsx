@@ -190,7 +190,7 @@ export const QuietRealmDiscussion: Story = {
     await userEvent.keyboard('{Enter}');
     const categories = within(await canvas.findByRole('region', { name: m.realm_view_categories() }));
     const board = categories.getByRole('link', { name: interfaceBoardTitle });
-    await expect(board).toHaveAttribute('href', `/${getLocale()}/boards/${interfaceBoardId}`);
+    await expect(board).toHaveAttribute('href', `/${getLocale()}/audiences/${interfaceBoardId}`);
     await userEvent.click(board);
     await expect(await canvas.findByRole('heading', { level: 1, name: interfaceBoardTitle })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: m.board_sign_in_to_start() })).toBeVisible();

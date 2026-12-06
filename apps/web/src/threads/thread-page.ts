@@ -23,7 +23,7 @@ import { readingConversationActivity, type ConversationActivityDisplay } from '.
 import { threadPageOperation } from './thread-page-advice';
 
 type ThreadResource = ReturnType<KernelClient['threads']>;
-type BoardResource = ReturnType<KernelClient['boards']>;
+type BoardResource = ReturnType<KernelClient['audiences']>;
 type Board = NonNullable<Awaited<ReturnType<BoardResource['get']>>['data']>['board'];
 type Thread = NonNullable<Awaited<ReturnType<ThreadResource['get']>>['data']>;
 type PostPage = NonNullable<Awaited<ReturnType<ThreadResource['posts']['get']>>['data']>;
@@ -94,7 +94,7 @@ export async function readThreadPublicationContext(
   const audienceId = publicationPlace ? publicationPlace.audienceId : thread.boardId;
   const boardRead = audienceId
     ? client
-        .boards({ id: audienceId })
+        .audiences({ id: audienceId })
         .get({
           ...(authorization ? { headers: { authorization } } : {}),
           fetch: { cache: 'no-store', signal },

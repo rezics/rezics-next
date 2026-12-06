@@ -3,7 +3,7 @@ import { createServerOnlyFn } from '@tanstack/react-start';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
 
-type DirectoryPage = NonNullable<Awaited<ReturnType<KernelClient['boards']['get']>>['data']>;
+type DirectoryPage = NonNullable<Awaited<ReturnType<KernelClient['audiences']['get']>>['data']>;
 export type DirectoryBoard = DirectoryPage['boards'][number];
 export type BoardPurpose = DirectoryBoard['purpose'];
 export type BoardDirectoryRequest = { purpose: BoardPurpose; cursor?: string; limit: number };
@@ -20,7 +20,7 @@ export type BoardDirectoryResult =
   | { state: 'unavailable' | 'denied' | 'closed' };
 export type BoardDirectoryState = BoardDirectoryResult | { state: 'loading' };
 
-/** One native GET /v1/boards page; implementations must not refill or read individual boards. */
+/** One native GET /v1/audiences page; implementations must not refill or read individual boards. */
 export type BoardDirectoryAdapter = (request: BoardDirectoryRequest) => Promise<BoardDirectoryResult>;
 
 export function boardDirectoryRequest(input: Record<string, unknown>): BoardDirectoryRequest {
@@ -61,7 +61,7 @@ export function createNativeBoardDirectoryAdapter(
 ): BoardDirectoryAdapter {
   return async (request) => {
     options.signal?.throwIfAborted();
-    const result = await client.boards.get({
+    const result = await client.audiences.get({
       query: request,
       ...(options.authorization ? { headers: { authorization: options.authorization } } : {}),
       ...(options.signal ? { fetch: { signal: options.signal } } : {}),
@@ -133,7 +133,7 @@ export function boardDirectoryHref(
     query.set('subject', contribution.subject);
     query.set('subjectTitle', contribution.subjectTitle);
   }
-  return `/${locale}/boards?${query}`;
+  return `/${locale}/audiences?${query}`;
 }
 
 /** A single remembered predecessor, established only by following the native next cursor. */

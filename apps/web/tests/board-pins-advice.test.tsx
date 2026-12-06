@@ -61,7 +61,7 @@ test('pin readback preserves the filtered Board route and its currently observed
     fetch: (async (input, init) => {
       const request = new Request(input, init);
       const url = new URL(request.url);
-      expect(url.pathname).toBe(`/v1/boards/${boardOpeningId}/page`);
+      expect(url.pathname).toBe(`/v1/audiences/${boardOpeningId}/page`);
       expect(Object.fromEntries(url.searchParams)).toEqual({
         sort: 'new',
         cursor: 'filter/+frontier==',
@@ -155,7 +155,7 @@ test('the installed callable receives the admitted generation and current sessio
   expect(await readBoardPinAdviceRequest(adviceInput, sessionRequest(), sessionEnv(), client, true)).toEqual(ready());
   expect(calls).toHaveLength(1);
   expect(calls[0]).toMatchObject({
-    url: `/v1/boards/${boardId}/pin-advice`,
+    url: `/v1/audiences/${boardId}/pin-advice`,
     method: 'POST',
     cache: 'no-store',
     body: { selected, pinRevision: '4' },

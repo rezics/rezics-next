@@ -318,10 +318,10 @@ function communityRecording(
     return decodeURIComponent(space[1]) === resourceId(recordings.space, 'space', 'spaceId')
       ? recordings.space
       : undefined;
-  const realm = /^\/v1\/realms\/([^/]+)(?:\/(boards|publications|members\/me|participation))?$/.exec(pathname);
+  const realm = /^\/v1\/realms\/([^/]+)(?:\/(audiences|publications|members\/me|participation))?$/.exec(pathname);
   if (realm?.[1] && decodeURIComponent(realm[1]) === resourceId(recordings.realm, 'realm', 'realmId')) {
     const parts: Record<string, string> = {
-      boards: 'realm-boards',
+      audiences: 'realm-boards',
       publications: 'realm-publications',
       'members/me': 'realm-member',
       participation: 'realm-participation',
@@ -345,7 +345,7 @@ function boardRealmRead(
   recordings: Record<string, KernelRecording>,
 ): KernelRecording | undefined {
   if (method !== 'GET') return undefined;
-  const board = /^\/v1\/boards\/([^/]+)(\/threads)?$/.exec(pathname);
+  const board = /^\/v1\/audiences\/([^/]+)(\/threads)?$/.exec(pathname);
   if (board?.[1] && decodeURIComponent(board[1]) === resourceId(recordings['board-realm'], 'board'))
     return recordings[board[2] ? 'board-realm-threads' : 'board-realm'];
   const realm = /^\/v1\/realms\/([^/]+)$/.exec(pathname);
@@ -364,11 +364,11 @@ function sitemapRecording(
   recordings: Record<string, KernelRecording>,
 ): KernelRecording | undefined {
   if (method !== 'GET') return undefined;
-  const match = /^\/v1\/sitemap\/(boards|threads|realms|spaces)$/.exec(pathname);
-  const type = match?.[1] as 'boards' | 'threads' | 'realms' | 'spaces' | undefined;
+  const match = /^\/v1\/sitemap\/(audiences|threads|realms|spaces)$/.exec(pathname);
+  const type = match?.[1] as 'audiences' | 'threads' | 'realms' | 'spaces' | undefined;
   if (!type) return undefined;
-  const sourceName = { boards: 'board', threads: 'thread', realms: 'realm', spaces: 'space' } as const;
-  const sourceKey = { boards: 'board', threads: 'thread', realms: 'realm', spaces: 'space' } as const;
+  const sourceName = { audiences: 'board', threads: 'thread', realms: 'realm', spaces: 'space' } as const;
+  const sourceKey = { audiences: 'board', threads: 'thread', realms: 'realm', spaces: 'space' } as const;
   const source = recordings[sourceName[type]]?.[sourceKey[type]];
   if (!isRecord(source)) return { status: 200, items: [], next: null };
   const id = type === 'realms' ? source.realmId : type === 'spaces' ? source.spaceId : source.id;
@@ -492,7 +492,7 @@ async function selectRecording(
     const reviewBoard = Array.isArray(realmReviewBoards)
       ? realmReviewBoards.find((board) => isRecord(board) && board.purpose === 'reviews')
       : undefined;
-    const reviewBoardPath = /^\/v1\/boards\/([^/]+)$/.exec(pathname);
+    const reviewBoardPath = /^\/v1\/audiences\/([^/]+)$/.exec(pathname);
     if (reviewBoardPath?.[1] && isRecord(reviewBoard) && decodeURIComponent(reviewBoardPath[1]) === reviewBoard.id)
       return { status: 200, board: reviewBoard };
     const subjectThreads = /^\/v1\/subjects\/([^/]+)\/threads$/.exec(pathname);
@@ -552,7 +552,7 @@ async function selectRecording(
     if (subjectLinks?.[1] && decodeURIComponent(subjectLinks[1]) === resourceId(recordings.subject, 'subject'))
       return recordings['subject-links'];
     // Prepared story advice only: authorization-header presence is never evidence of native participation.
-    const boardOpening = /^\/v1\/boards\/([^/]+)\/page$/.exec(pathname);
+    const boardOpening = /^\/v1\/audiences\/([^/]+)\/page$/.exec(pathname);
     const boardId = boardOpening?.[1] ? decodeURIComponent(boardOpening[1]) : undefined;
     const boardKey = ['board', 'board-realm'].find((key) => resourceId(recordings[key], 'board') === boardId);
     if (boardId && boardKey) {
@@ -608,10 +608,10 @@ async function selectRecording(
         actions: { createThread: request.headers.has('authorization') ? 'allowed' : 'sign-in' },
       };
     }
-    const boardThreads = /^\/v1\/boards\/([^/]+)\/threads$/.exec(pathname);
+    const boardThreads = /^\/v1\/audiences\/([^/]+)\/threads$/.exec(pathname);
     if (boardThreads?.[1] && decodeURIComponent(boardThreads[1]) === resourceId(recordings.board, 'board'))
       return recordings['board-threads'];
-    const board = /^\/v1\/boards\/([^/]+)$/.exec(pathname);
+    const board = /^\/v1\/audiences\/([^/]+)$/.exec(pathname);
     if (board?.[1] && decodeURIComponent(board[1]) === resourceId(recordings.board, 'board')) return recordings.board;
     const posts = /^\/v1\/threads\/([^/]+)\/posts$/.exec(pathname);
     if (posts?.[1] && decodeURIComponent(posts[1]) === resourceId(recordings.thread, 'thread'))
@@ -1201,7 +1201,7 @@ export function createFakeKernelFetch(given: Fixtures, observe?: (call: FakeKern
       const firstReviewBoard = Array.isArray(items)
         ? items.find((board) => isRecord(board) && board.purpose === 'reviews')
         : undefined;
-      const boardPath = /^\/v1\/boards\/([^/]+)$/.exec(url.pathname);
+      const boardPath = /^\/v1\/audiences\/([^/]+)$/.exec(url.pathname);
       if (boardPath?.[1] && isRecord(firstReviewBoard) && decodeURIComponent(boardPath[1]) === firstReviewBoard.id)
         return recordedResponse({ status: 200, board: firstReviewBoard });
       const votePath = /^\/v1\/subjects\/([^/]+)\/ratings\/([^/]+)\/vote$/.exec(url.pathname);

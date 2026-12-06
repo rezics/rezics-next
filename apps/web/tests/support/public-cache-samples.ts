@@ -22,7 +22,7 @@ export const publicCacheSamples: Record<string, string> = {
   '/search': '/en/search?q=The',
   '/realms/$id': `/en/realms/${realm.realm.realmId}`,
   '/spaces/$address': `/en/spaces/${space.address}`,
-  '/boards/$id': `/en/boards/${board.board.id}`,
+  '/audiences/$id': `/en/audiences/${board.board.id}`,
   '/threads/$id_/$slug': threadPath,
   '/subjects/$id_/$slug': subjectPath,
   '/subjects/$id_/$slug_/$view': subjectViewPath,

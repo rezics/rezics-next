@@ -94,7 +94,7 @@ test.serial(
     });
     expect(serializeDocument(community.rules.value.body)).toBe(serializeDocument(target.post.body));
     const space = await world.call('GET', `/v1/spaces/${target.realm.spaceId}`);
-    const board = await world.call('GET', `/v1/boards/${target.boardId}`);
+    const board = await world.call('GET', `/v1/audiences/${target.boardId}`);
     expect(space.response.status, space.text).toBe(200);
     expect(board.response.status, board.text).toBe(200);
     expect(space.value!.community).toEqual(community);

@@ -60,7 +60,7 @@ async function publishOpening(authorization: string): Promise<string> {
     command({ type: 'skos:Concept', labels: { en: boardTitle } }, authorization),
   );
   const { board } = await kernelJson<{ board: { id: string } }>(
-    '/v1/boards',
+    '/v1/audiences',
     201,
     command(
       { conceptId: subject.id, purpose: 'discussion', title: boardTitle, visibility: 'published' },

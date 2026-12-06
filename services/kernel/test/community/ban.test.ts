@@ -420,7 +420,7 @@ test.serial(
         })
       ).response.status,
     ).toBe(200);
-    const board = await call('POST', `/v1/realms/${realm.realmId}/boards`, {
+    const board = await call('POST', `/v1/realms/${realm.realmId}/audiences`, {
       bearer: mod.bearer,
       key: crypto.randomUUID(),
       body: { conceptId: (concept.value.subject as { id: string }).id, title: 'Ban board', visibility: 'published' },

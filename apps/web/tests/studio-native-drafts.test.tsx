@@ -109,7 +109,7 @@ function port(options: { uncertainCreate?: boolean; uncertainPublish?: boolean }
       current = await selection({
         body: command.body,
         title: command.title,
-        native: { ...native, boardId: command.boardId, licence: command.licence, subjectIds: command.subjectIds },
+        native: { ...native, boardId: command.audienceId ?? command.placeId, licence: command.licence, subjectIds: command.subjectIds },
       });
       return ok(current);
     },
@@ -175,7 +175,7 @@ function port(options: { uncertainCreate?: boolean; uncertainPublish?: boolean }
 }
 
 const createInput: NativeDraftCreate = {
-  boardId,
+  placeId: boardId,
   title: 'A private opening',
   body,
   licence,
@@ -553,7 +553,7 @@ test('real initial composer previews and creates one structured snapshot with al
     await act(async () => getByRole(v.host, 'button', { name: workbenchCopy.en.returnToDocument }).click());
     const command = f.createCalls[0]!;
     expect(command).toMatchObject({
-      boardId,
+      placeId: boardId,
       title: 'Reviewed opening',
       licence,
       subjectIds: ['subject-a', 'subject-b'],

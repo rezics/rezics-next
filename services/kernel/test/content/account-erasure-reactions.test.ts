@@ -169,7 +169,7 @@ beforeAll(async () => {
   boardId = (
     await call(
       'POST',
-      `/v1/realms/${realm.realmId}/boards`,
+      `/v1/realms/${realm.realmId}/audiences`,
       people.staff,
       { conceptId: subjectId, title: 'Erasure board', visibility: 'published', purpose: 'discussion' },
       201,

@@ -119,7 +119,7 @@ export async function provisionMediaContainers(
     },
   });
   await command(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, 'PUT', realm.headRevisionId);
-  const { board } = await command(`/v1/realms/${realm.realmId}/boards`, {
+  const { board } = await command(`/v1/realms/${realm.realmId}/audiences`, {
     conceptId: concept.id,
     title: 'Media fixture board',
     visibility: 'published',
@@ -141,7 +141,7 @@ export async function provisionMediaContainers(
       async () =>
         (
           await system.transport.capture(
-            new Request(`https://content.test/v1/boards/${encodeURIComponent(board.id)}`, {
+            new Request(`https://content.test/v1/audiences/${encodeURIComponent(board.id)}`, {
               headers: { authorization: `Bearer ${author.bearer}` },
             }),
           )

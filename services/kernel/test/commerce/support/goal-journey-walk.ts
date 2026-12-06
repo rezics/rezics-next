@@ -499,7 +499,7 @@ async function publishEdition(kernel: WalkKernel, bearer: string, title: string)
       },
     },
   });
-  const board = await rec.id('edition board', 'POST', '/v1/boards', [201], 'board.id', {
+  const board = await rec.id('edition board', 'POST', '/v1/audiences', [201], 'board.id', {
     body: {
       conceptId: category.id,
       title: `Walk edition board ${suffix}`,

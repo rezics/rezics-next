@@ -313,7 +313,7 @@ export async function createBanPrecedenceDriver(): Promise<BanPrecedenceDriver> 
             'Create board concept',
           );
           const { board } = await json<{ board: { id: string } }>(
-            await command(owner, 'POST', `/v1/realms/${realm.realmId}/boards`, {
+            await command(owner, 'POST', `/v1/realms/${realm.realmId}/audiences`, {
               conceptId: concept.id,
               title: `Ban precedence ${visibility}`,
               visibility,
@@ -336,10 +336,10 @@ export async function createBanPrecedenceDriver(): Promise<BanPrecedenceDriver> 
           if (visibility === 'protected')
             await checked(await grant(board.id, account(reader), ['board:read']), 'Reader grant');
           return {
-            board: { path: `/v1/boards/${board.id}`, marker: board.id },
+            board: { path: `/v1/audiences/${board.id}`, marker: board.id },
             thread: { path: `/v1/threads/${thread.id}`, marker: thread.id },
             post: { path: `/v1/posts/${thread.firstPost.id}`, marker: thread.firstPost.id },
-            threads: { path: `/v1/boards/${board.id}/threads?sort=newest`, marker: thread.id },
+            threads: { path: `/v1/audiences/${board.id}/threads?sort=newest`, marker: thread.id },
             posts: { path: `/v1/threads/${thread.id}/posts`, marker: thread.firstPost.id },
           };
         }

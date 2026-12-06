@@ -709,7 +709,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     )
     .get(
-      '/v1/boards/:id/slowMode',
+      '/v1/audiences/:id/slowMode',
       {
         params,
         response: { 200: withHeaders(slowModeResponse, sessionHeader()), ...readFailures() },
@@ -749,7 +749,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     )
     .put(
-      '/v1/boards/:id/slowMode',
+      '/v1/audiences/:id/slowMode',
       {
         params,
         headers: commandHeaders(),
@@ -783,7 +783,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     )
     .get(
-      '/v1/boards',
+      '/v1/audiences',
       {
         query: globalBoardDirectoryQuery(),
         response: {
@@ -820,7 +820,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         ),
     )
     .post(
-      '/v1/boards',
+      '/v1/audiences',
       {
         parse: [parseBody, 'json'],
         transform: rejectOversized,
@@ -857,14 +857,14 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             session.record(result);
             session.record(sessionComponent(board.anchor));
             set.status = 201;
-            set.headers.location = `/v1/boards/${result.value.boardId}`;
+            set.headers.location = `/v1/audiences/${result.value.boardId}`;
             return { board: board.value };
           }),
         );
       },
     )
     .post(
-      '/v1/realms/:realmId/boards',
+      '/v1/realms/:realmId/audiences',
       {
         params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
         parse: [parseBody, 'json'],
@@ -902,14 +902,14 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             session.record(result);
             session.record(sessionComponent(board.anchor));
             set.status = 201;
-            set.headers.location = `/v1/boards/${result.value.boardId}`;
+            set.headers.location = `/v1/audiences/${result.value.boardId}`;
             return { board: board.value };
           }),
         );
       },
     )
     .get(
-      '/v1/realms/:realmId/boards',
+      '/v1/realms/:realmId/audiences',
       {
         params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
         query: realmBoardsQuery,
@@ -1107,6 +1107,85 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                 firstPost: post.value,
               },
             };
+          }),
+        );
+      },
+    )
+    .post(
+      '/v1/realms/:realmId/rules-openings',
+      {
+        params: t.Object({ realmId: t.String({ format: 'uuid' }) }, { additionalProperties: false }),
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        headers: commandHeaders(),
+        body: t.Object(
+          {
+            expectedHead: t.String({ format: 'uuid' }),
+            title: t.String({ minLength: 1, maxLength: 1024 }),
+            body: ThreadInputSchema().anyOf[0].properties.body,
+          },
+          { additionalProperties: false },
+        ),
+        response: {
+          201: withHeaders(
+            strictContentSchema(t.Object(
+              { ...ThreadResponseSchema().properties, ...PostResponseSchema().properties },
+              { additionalProperties: false },
+            )),
+            { ...sessionHeader(), location: t.String() },
+          ),
+          ...writeFailures(),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          operationId: 'realm.rules_opening_publish',
+          'x-authority-resource-types': ['community.realm'],
+          'x-resource-types': ['community.realm', 'content.thread', 'content.post'],
+          'x-exposure': 'public',
+          'x-action': 'thread:create',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ actor, params: { realmId }, body, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        return contentOperation((applied) =>
+          admission.run('normal', job, async () => {
+            const result = await createThread(
+              dependencies,
+              actor,
+              {
+                rules: { realmId, expectedHead: body.expectedHead },
+                title: body.title,
+                body: body.body,
+              },
+              requestContext(request, job.deadline, dependencies),
+            );
+            applied();
+            const context = { actor, deadline: job.deadline };
+            const thread = await readThread(dependencies, result.value.threadId, context);
+            if (!thread.value) throw new ProblemError('not_found');
+            if (!result.replayed)
+              await applyBoardCandidate(dependencies.pool, {
+                id: thread.value.id,
+                boardId: thread.value.boardId,
+                createdAt: thread.value.createdAt,
+                epoch: thread.anchor.epoch,
+                position: thread.anchor.position,
+              });
+            const post = await exactPost(
+              result.value.threadId,
+              result.value.itemId,
+              context,
+              result.value.revisionId,
+              result.replayed ? result.value.revisionId : undefined,
+            );
+            session.record(result);
+            session.record(sessionComponent(thread.anchor));
+            session.record(sessionComponent(post.anchor));
+            set.status = 201;
+            set.headers.location = `/v1/threads/${result.value.threadId}`;
+            return { thread: { ...thread.value, firstPost: post.value }, post: post.value };
           }),
         );
       },
@@ -1684,16 +1763,25 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       '/v1/publication-places/:placeId/threads',
       {
         params: t.Object({ placeId: t.String({ format: 'uuid' }) }, { additionalProperties: false }),
-        query: t.Object({
-          ...BoardThreadsQuerySchema.properties,
-          kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-          audienceId: t.Optional(t.String({ format: 'uuid' })),
-        }, { additionalProperties: false }),
+        query: t.Object(
+          {
+            ...BoardThreadsQuerySchema.properties,
+            kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+            audienceId: t.Optional(t.String({ format: 'uuid' })),
+          },
+          { additionalProperties: false },
+        ),
         response: {
-          200: withHeaders(t.Object({
-            ...BoardThreadsResponseSchema().properties,
-            placeId: t.String({ format: 'uuid' }),
-          }, { additionalProperties: false }), sessionHeader()),
+          200: withHeaders(
+            t.Object(
+              {
+                ...BoardThreadsResponseSchema().properties,
+                placeId: t.String({ format: 'uuid' }),
+              },
+              { additionalProperties: false },
+            ),
+            sessionHeader(),
+          ),
           ...readFailures(),
           400: problemSchema('invalid_request', 'invalid_cursor'),
         },
@@ -1709,7 +1797,11 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         contentOperation(() =>
           admission.run('normal', job, async () => {
             set.headers['cache-control'] = 'private, no-store';
-            const policy = await readPublicationPolicy(dependencies.pool, { placeId, kind, ...(audienceId ? { audienceId } : {}) }, job.deadline);
+            const policy = await readPublicationPolicy(
+              dependencies.pool,
+              { placeId, kind, ...(audienceId ? { audienceId } : {}) },
+              job.deadline,
+            );
             if (!policy) throw new ProblemError('not_found');
             const page = await listBoardThreads(dependencies, policy, { actor, deadline: job.deadline }, query);
             for (const anchor of page.anchors) session.record(sessionComponent(anchor));
@@ -1725,7 +1817,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         ),
     )
     .get(
-      '/v1/boards/:id/threads',
+      '/v1/audiences/:id/threads',
       {
         params,
         query: BoardThreadsQuerySchema,
@@ -1761,7 +1853,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     )
     .get(
-      '/v1/boards/:id/page',
+      '/v1/audiences/:id/page',
       {
         params,
         query: BoardPageQuerySchema,
@@ -1829,7 +1921,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     )
     .post(
-      '/v1/boards/:id/pin-advice',
+      '/v1/audiences/:id/pin-advice',
       {
         params,
         parse: [parseBody, 'json'],
@@ -1863,7 +1955,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     )
     .post(
-      '/v1/boards/:id/threads/:threadId/pin',
+      '/v1/audiences/:id/threads/:threadId/pin',
       {
         params: t.Object({ id: t.String(), threadId: t.String() }, { additionalProperties: false }),
         headers: commandHeaders(),
@@ -2134,7 +2226,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     )
     .get(
-      '/v1/sitemap/boards',
+      '/v1/sitemap/audiences',
       {
         query: SitemapQuerySchema,
         transform: ({ query }) => {
@@ -2176,7 +2268,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         ),
     )
     .get(
-      '/v1/boards/:id',
+      '/v1/audiences/:id',
       {
         params,
         response: { 200: withHeaders(boardResponse(), sessionHeader()), ...readFailures() },

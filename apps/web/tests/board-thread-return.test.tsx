@@ -16,7 +16,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/boards' });
+const window = new Window({ url: 'https://site.test/en/audiences' });
 const globals = {
   window,
   document: window.document,
@@ -46,7 +46,7 @@ const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanst
 const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
 const reads = await import('../src/threads/reads');
-const { Route: BoardRoute } = await import('../src/routes/boards/$id');
+const { Route: BoardRoute } = await import('../src/routes/audiences/$id');
 const { Route: ThreadRoute } = await import('../src/routes/threads/$id_.$slug');
 const { Route: IdRoute } = await import('../src/routes/threads/$id');
 const { boardSearch, admittedBoardReturn, boardRequestHref, boardReturnRestart } =
@@ -143,7 +143,7 @@ async function mount(href: string) {
     queryClient: InstanceType<typeof QueryClient>;
     credentialMode: 'anonymous';
   }>()({ component: Outlet });
-  BoardRoute.update({ id: '/boards/$id', path: '/en/boards/$id', getParentRoute: () => rootRoute } as never);
+  BoardRoute.update({ id: '/audiences/$id', path: '/en/audiences/$id', getParentRoute: () => rootRoute } as never);
   ThreadRoute.update({
     id: '/threads/$id_/$slug',
     path: '/en/threads/$id/$slug',
@@ -565,9 +565,9 @@ test('the actual route validators reject external returns and keep locale, opaqu
   expect(ThreadRoute.options.validateSearch).toBe(threadSearch);
   expect(IdRoute.options.validateSearch).toBe(threadSearch);
   for (const value of [
-    'https://evil.test/en/boards/' + boardOpeningId,
-    '//evil.test/en/boards/' + boardOpeningId,
-    '/\\evil.test/en/boards/' + boardOpeningId,
+    'https://evil.test/en/audiences/' + boardOpeningId,
+    '//evil.test/en/audiences/' + boardOpeningId,
+    '/\\evil.test/en/audiences/' + boardOpeningId,
   ]) {
     expect(threadSearch({ boardReturn: value }).boardReturn).toBeUndefined();
     expect(returnTarget(value, 'https://site.test')).toBe('/');

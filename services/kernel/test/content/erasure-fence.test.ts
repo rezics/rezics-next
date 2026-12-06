@@ -201,7 +201,7 @@ beforeAll(async () => {
     realm.headRevisionId,
   );
   void assigned;
-  const { board } = await request<{ board: { id: string } }>(setup, 'POST', `/v1/realms/${realm.realmId}/boards`, {
+  const { board } = await request<{ board: { id: string } }>(setup, 'POST', `/v1/realms/${realm.realmId}/audiences`, {
     conceptId: concept.id,
     title: 'Locator fence board',
     visibility: 'published',

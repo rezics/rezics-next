@@ -68,7 +68,7 @@ function writeDetail() {
 export function watchRoutes(app: ReturnType<typeof editionRoutes>, deps: WatchDependencies) {
   return app
     .get(
-      '/v1/boards/:id/watch/page',
+      '/v1/audiences/:id/watch/page',
       {
         params: t.Object({ id: t.String() }, closed),
         response: { 200: withHeaders(page, sessionHeader()), ...failures() },
@@ -91,7 +91,7 @@ export function watchRoutes(app: ReturnType<typeof editionRoutes>, deps: WatchDe
       },
     )
     .get(
-      '/v1/boards/:id/watch',
+      '/v1/audiences/:id/watch',
       {
         params: t.Object({ id: t.String() }, closed),
         response: { 200: withHeaders(state, sessionHeader()), ...failures() },
@@ -114,7 +114,7 @@ export function watchRoutes(app: ReturnType<typeof editionRoutes>, deps: WatchDe
       },
     )
     .put(
-      '/v1/boards/:id/watch',
+      '/v1/audiences/:id/watch',
       {
         params: t.Object({ id: t.String() }, closed),
         headers: headers(),

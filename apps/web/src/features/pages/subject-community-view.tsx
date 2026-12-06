@@ -31,7 +31,6 @@ import {
 } from './subject-community';
 import {
   communityBoardHref,
-  communityEntryHref,
   subjectPublicationHref,
   communityRegionAnchor,
   communityRegionLinks,
@@ -83,7 +82,7 @@ function CommunityEntryPanel({
   locale,
   review,
   placeId,
-  legacyBoard,
+  audienceId,
   returnTo,
   retryHref,
 }: {
@@ -92,13 +91,14 @@ function CommunityEntryPanel({
   locale: string;
   review: boolean;
   placeId: string;
-  legacyBoard?: string;
+  audienceId?: string;
   returnTo?: string;
   retryHref: string;
 }) {
   const options = { locale: locale as never };
   if (!entry || entry.state === 'not_selected') return null;
-  const direct = !legacyBoard && !review && placeId !== GLOBAL;
+  if (entry.state === 'current' && entry.board?.id !== audienceId) return null;
+  const direct = !audienceId && !review && placeId !== GLOBAL;
   const unavailable = direct
     ? m.my_realms_actions_unavailable({}, options)
     : m.subject_community_board_unavailable({}, options);
@@ -121,21 +121,14 @@ function CommunityEntryPanel({
         </a>
       </div>
     );
-  const composer = legacyBoard
-    ? communityEntryHref({
-        locale,
-        boardId: legacyBoard,
-        subjectId: subject.id,
-        subjectLabel: subject.label,
-        ...(returnTo ? { returnTo } : {}),
-      })
-    : subjectPublicationHref({
-        locale,
-        placeId,
-        subjectId: subject.id,
-        kind: review ? 'review' : 'discussion',
-        ...(returnTo ? { returnTo } : {}),
-      });
+  const composer = subjectPublicationHref({
+    locale,
+    placeId,
+    subjectId: subject.id,
+    kind: review ? 'review' : 'discussion',
+    ...(audienceId ? { audienceId } : {}),
+    ...(returnTo ? { returnTo } : {}),
+  });
   return (
     <div
       data-slot="community-entry"
@@ -847,7 +840,7 @@ export function SubjectCommunityRegion({
           locale={locale}
           review={review}
           placeId={region.context.place.id}
-          {...(region.request?.board ? { legacyBoard: region.request.board } : {})}
+          {...(region.request?.board ? { audienceId: region.request.board } : {})}
           {...(returnTo ? { returnTo } : {})}
           retryHref={retryHref}
         />

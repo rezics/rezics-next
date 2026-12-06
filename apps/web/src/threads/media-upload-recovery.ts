@@ -27,7 +27,8 @@ function targetKey(target: ReplyUploadTarget | undefined): string {
       ? JSON.stringify([
           'new-thread',
           target.newThread.placeId,
-          target.newThread.subjectId,
+          target.newThread.subjectId ?? null,
+          target.newThread.audienceId ?? null,
           target.newThread.idempotencyKey,
         ])
       : JSON.stringify(['new-thread', target.newThread.boardId, target.newThread.idempotencyKey]);

@@ -181,7 +181,7 @@ test('installed pin callable sends the original command and keeps transport unce
     state: 'applied',
     thread: { pinned: false, actions: ['pin'] },
   });
-  expect(requests[0]!.url).toBe(`https://kernel.test/v1/boards/${command.boardId}/threads/${command.threadId}/pin`);
+  expect(requests[0]!.url).toBe(`https://kernel.test/v1/audiences/${command.boardId}/threads/${command.threadId}/pin`);
   expect(requests[0]!.headers.get('authorization')).toBe('Bearer original');
   expect(requests[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(command.key));
   expect(await requests[0]!.json()).toEqual({ pinned: false });

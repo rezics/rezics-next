@@ -233,7 +233,7 @@ export function ThreadReadingHeader({
   const origin = board || !publication ? admittedBoardReturn(boardReturn) : undefined;
   const currentOrigin = origin && boardReturnCurrent && boardReturnMatches(origin, board?.id, getLocale());
   const subjectReturn = boardReturnCurrent
-    ? (subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale()) ??
+    ? (subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale(), audience) ??
       (currentOrigin ? boardPreparedSearch({ href: origin }, getLocale()).returnTo : undefined))
     : undefined;
   const restart = origin ? boardReturnRestart(origin) : undefined;

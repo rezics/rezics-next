@@ -194,7 +194,7 @@ test.serial(
       const moderated = await world.capture(boardHome, () =>
         world.command(
           'POST',
-          `/v1/boards/${boardId}:takeDown`,
+          `/v1/audiences/${boardId}:takeDown`,
           { reason: 'Withdraw the discussion board' },
           world.base.governance,
           200,

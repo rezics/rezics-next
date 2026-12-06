@@ -324,7 +324,7 @@ test('a board-scoped moderator cannot inspect a catalogue report without current
   const reporter = system.actors.author;
   const moderator = system.actors.moderator;
   const realmId = await realm();
-  const board = await call(system.actors.other, 'POST', `/v1/realms/${realmId}/boards`, {
+  const board = await call(system.actors.other, 'POST', `/v1/realms/${realmId}/audiences`, {
     conceptId: targetId,
     title: 'Catalogue authorization boundary',
     visibility: 'published',

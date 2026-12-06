@@ -440,7 +440,7 @@ describe('report outcomes through HTTP and committed effects', () => {
       (await call('POST', `/v1/reports/${dismissed.reportId}:dismiss`, undefined, undefined, fixture.principal))
         .response.status,
     ).toBe(200);
-    const taken = await call('POST', `/v1/boards/${target.id}:takeDown`, reason, undefined, fixture.principal);
+    const taken = await call('POST', `/v1/audiences/${target.id}:takeDown`, reason, undefined, fixture.principal);
     expect(taken.response.status).toBe(200);
     const effect = contentEffects(db.pool, {} as WorkClient, readTestRealmSubjectIdentityMappings).find(
       (effect) => effect.name === 'content_report_outcome',

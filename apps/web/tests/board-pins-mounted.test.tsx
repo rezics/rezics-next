@@ -22,7 +22,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/boards/current', width: 390, height: 844 });
+const window = new Window({ url: 'https://site.test/en/audiences/current', width: 390, height: 844 });
 const globals = {
   window,
   document: window.document,
@@ -292,7 +292,7 @@ test('unknown retry keeps its original command and missing rows move focus to th
           pinPosition: pinned ? 1 : null,
         });
       }
-      if (pathname === `/v1/boards/${page.board.id}/page`)
+      if (pathname === `/v1/audiences/${page.board.id}/page`)
         return Response.json({
           board: page.board,
           pinnedThreads: pinned ? [page.openingRows!.threads[0]!] : [],
@@ -325,7 +325,7 @@ test('unknown retry keeps its original command and missing rows move focus to th
       }),
     },
   } as unknown as Partial<SessionEnv>;
-  const request = new Request('https://site.test/en/boards/current', {
+  const request = new Request('https://site.test/en/audiences/current', {
     headers: { cookie: `${SESSION_COOKIE}=${'a'.repeat(43)}` },
   });
   const advice = async (query: BoardPinAdviceQuery): Promise<BoardPinAdviceResult> => {
@@ -362,11 +362,11 @@ test('unknown retry keeps its original command and missing rows move focus to th
   expect(commands).toHaveLength(2);
   expect(commands[1]).toBe(commands[0]);
   expect(requests.map((request) => `${request.method} ${new URL(request.url).pathname}`)).toEqual([
-    `POST /v1/boards/${page.board.id}/pin-advice`,
-    `POST /v1/boards/${page.board.id}/threads/${ordinary.id}/pin`,
-    `POST /v1/boards/${page.board.id}/threads/${ordinary.id}/pin`,
-    `GET /v1/boards/${page.board.id}/page`,
-    `POST /v1/boards/${page.board.id}/pin-advice`,
+    `POST /v1/audiences/${page.board.id}/pin-advice`,
+    `POST /v1/audiences/${page.board.id}/threads/${ordinary.id}/pin`,
+    `POST /v1/audiences/${page.board.id}/threads/${ordinary.id}/pin`,
+    `GET /v1/audiences/${page.board.id}/page`,
+    `POST /v1/audiences/${page.board.id}/pin-advice`,
   ]);
   expect(requests[0]?.headers.get('authorization')).toBe('Bearer native-access');
   expect(requests[1]!.url).toBe(requests[2]!.url);
@@ -397,7 +397,7 @@ test('unknown retry keeps its original command and missing rows move focus to th
   expect(commands[2]).toMatchObject({ action: 'unpin', boardId: page.board.id, threadId: ordinary.id, sender });
   expect(requests).toHaveLength(7);
   expect(requests[5]?.headers.get('idempotency-key')).not.toBe(requests[1]?.headers.get('idempotency-key'));
-  expect(new URL(requests[6]!.url).pathname).toBe(`/v1/boards/${page.board.id}/page`);
+  expect(new URL(requests[6]!.url).pathname).toBe(`/v1/audiences/${page.board.id}/page`);
   const recovery = feed.host.querySelector<HTMLElement>('[data-slot="board-pin-focus-recovery"]');
   expect(recovery?.textContent).toBe(m.board_pin_focus_recovery());
   expect(document.activeElement).toBe(recovery);

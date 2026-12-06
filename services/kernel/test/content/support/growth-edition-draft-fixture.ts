@@ -113,7 +113,7 @@ export async function editionDraftFixture() {
       version: realm.headRevisionId,
     });
     const board = (
-      await accepted<{ board: { id: string } }>(`/v1/realms/${realm.realmId}/boards`, {
+      await accepted<{ board: { id: string } }>(`/v1/realms/${realm.realmId}/audiences`, {
         conceptId: target,
         title: 'Draft board',
         visibility: 'published',

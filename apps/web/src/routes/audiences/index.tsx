@@ -15,7 +15,7 @@ import {
   type BoardDirectoryRequest,
 } from '../../threads/board-directory';
 
-export const Route = createFileRoute('/boards/')({
+export const Route = createFileRoute('/audiences/')({
   validateSearch: boardDirectorySearch,
   loaderDeps: ({ search }) => boardDirectoryRequest(search),
   loader: ({ context, deps }) => context.queryClient.fetchQuery(boardDirectoryQuery(deps)),
@@ -52,7 +52,7 @@ function BoardDirectoryPage() {
   const onNavigate = (destination: BoardDirectoryRequest) => {
     setPrevious(boardDirectoryPrevious(request, result, destination, contribution));
     void navigate({
-      to: '/boards',
+      to: '/audiences',
       search: {
         purpose: destination.purpose,
         ...(destination.cursor ? { cursor: destination.cursor } : {}),

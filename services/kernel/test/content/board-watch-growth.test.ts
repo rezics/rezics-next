@@ -25,7 +25,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
         step === 'opening' ? Array.from({ length: openingFixtureRecipientCount }, () => newId(0x7654)) : [];
       const openingWatchIds = Array.from({ length: openingRecipients.length }, () => newId(0x7654));
       const erasing = newId(0x7655);
-      const boardPath = `/v1/boards/${f.boardId}/watch`;
+      const boardPath = `/v1/audiences/${f.boardId}/watch`;
       for (const account of [owner, f.accounts.principal, f.accounts.recipient])
         expect((await f.call(account, 'PUT', boardPath, { watching: true, expectedRevision: 0 })).status).toBe(200);
       expect(

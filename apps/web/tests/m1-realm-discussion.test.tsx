@@ -25,7 +25,7 @@ const { AnonymousSessionContext } = await import('../src/session/query');
 
 const { subjectCommunityVisitReturn, withSubjectVisitReturn } =
   await import('../src/features/pages/subject-visit-navigation');
-const { boardSearch } = await import('../src/routes/boards/$id');
+const { boardSearch } = await import('../src/routes/audiences/$id');
 const { threadCreationPreset } = await import('../src/threads/thread-creation-lifetime');
 const { SpacePage } = await import('../src/session/community-application');
 const { loadSpacePage } = await import('../src/community/space');
@@ -87,7 +87,7 @@ test('public Realm destinations and the native discussion reader preserve their 
         `${subjectHref({ id: subject.id, label }, 'en').href}?realm=${encodeURIComponent(page.realm.id)}`,
       );
     }
-    for (const board of page.realm.boards) expect(realmHtml).toContain(`/boards/${encodeURIComponent(board.id)}`);
+    for (const board of page.realm.boards) expect(realmHtml).toContain(`/audiences/${encodeURIComponent(board.id)}`);
 
     const threadPage = await withStoryRequest(() =>
       readThreadPage({ data: { id: threadRecording.thread.id, credentialMode: 'anonymous' } }),
@@ -106,11 +106,11 @@ test('public Realm destinations and the native discussion reader preserve their 
     expect(boardRead.page.threads.threads.some((candidate) => candidate.id === threadPage.thread.id)).toBe(true);
     const boardHtml = await render(
       createElement(BoardCommunity, { page: boardRead.page, sort: 'new' }),
-      `/en/boards/${boardId}`,
+      `/en/audiences/${boardId}`,
     );
     expect(boardHtml).toContain(boardRead.page.board.title);
     const occurrence = boardRead.page.threads.threads.findIndex((candidate) => candidate.id === threadPage.thread.id);
-    const boardOrigin = `/en/boards/${boardId}?sort=new#board-thread-${threadPage.thread.id}--ordinary-${occurrence}`;
+    const boardOrigin = `/en/audiences/${boardId}?sort=new#board-thread-${threadPage.thread.id}--ordinary-${occurrence}`;
     expect(boardHtml).toContain(
       `href="${threadLocation('en', { id: threadPage.thread.id, title: threadPage.thread.title }, undefined, undefined, undefined, boardOrigin)}"`,
     );
@@ -134,7 +134,7 @@ test('public Realm destinations and the native discussion reader preserve their 
     expect(returnSource).not.toBeNull();
     const returnHref = boardReadingHref(returnSource!);
     expect(parseBoardReadingReturn(returnSource)).toEqual(returnSource);
-    expect(returnHref).toBe(`/en/boards/${encodeURIComponent(boardId)}?sort=new#board-thread-${threadPage.thread.id}`);
+    expect(returnHref).toBe(`/en/audiences/${encodeURIComponent(boardId)}?sort=new#board-thread-${threadPage.thread.id}`);
 
     setLocale('en', { reload: false });
     const reading = await render(
@@ -192,7 +192,7 @@ test('the real Realm shelves hand consumed returns to Board, work and participat
       expect(html.match(/id="realm-boards-heading"/g) ?? []).toHaveLength(1);
       expect(html.match(/id="realm-published-heading"/g) ?? []).toHaveLength(1);
       for (const board of page.realm.boards) {
-        const destination = links.find((url) => url.pathname.endsWith(`/boards/${board.id}`));
+        const destination = links.find((url) => url.pathname.endsWith(`/audiences/${board.id}`));
         const returnTo = destination?.searchParams.get('returnTo');
         expect(returnTo).toBe(`${origin}?node=boards#realm-board-${board.id}`);
         expect(boardSearch({ returnTo })).toEqual({ returnTo });

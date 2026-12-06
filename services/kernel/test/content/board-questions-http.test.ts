@@ -100,7 +100,7 @@ test('the configured Board lists and searches public question states through rep
 
     const endpoints = ['page', 'threads'] as const;
     const path = (endpoint: BoardRoute, query: Record<string, string> = {}, id = boardId) =>
-      `/v1/boards/${id}/${endpoint}?${new URLSearchParams({ sort: endpoint === 'page' ? 'new' : 'newest', ...query })}`;
+      `/v1/audiences/${id}/${endpoint}?${new URLSearchParams({ sort: endpoint === 'page' ? 'new' : 'newest', ...query })}`;
     const read = (endpoint: BoardRoute, query?: Record<string, string>, bearer?: string) =>
       request<BoardRead>(active, path(endpoint, query), 200, bearer);
     const statusOnBoth = async (threadId: string, status: QuestionStatus) => {
@@ -179,7 +179,7 @@ test('the configured Board lists and searches public question states through rep
         ],
       },
     });
-    const { board: ordinary } = await fixture.command(`/v1/realms/${fixture.realm.realmId}/boards`, {
+    const { board: ordinary } = await fixture.command(`/v1/realms/${fixture.realm.realmId}/audiences`, {
       conceptId: subject.id,
       title: 'Ordinary discussion board',
       visibility: 'published',

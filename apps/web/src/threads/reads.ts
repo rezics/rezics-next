@@ -23,6 +23,7 @@ import {
   type SubjectPublicationInput,
   type SubjectPublicationPageResult,
 } from './new-thread-read';
+import { isPublicationScopeId } from './publication-scope';
 import { loadReplyParent, validateReplyParentInput } from './reply-parent-read';
 import {
   historicalReadEnvelope,
@@ -196,14 +197,12 @@ export const readNewThreadPage = createServerFn({ method: 'GET' })
 
 export const readSubjectPublicationPage = createServerFn({ method: 'GET' })
   .validator((input: SubjectPublicationInput) => {
-    const routedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
     if (
       !input ||
-      typeof input.placeId !== 'string' ||
-      !routedId.test(input.placeId) ||
+      !isPublicationScopeId(input.placeId) ||
       (input.kind !== 'discussion' && input.kind !== 'review') ||
-      typeof input.subjectId !== 'string' ||
-      !routedId.test(input.subjectId)
+      !isPublicationScopeId(input.subjectId) ||
+      ('audienceId' in input && !isPublicationScopeId(input.audienceId))
     )
       throw notFound();
     const reader = validateNewThreadPageInput({
@@ -214,6 +213,7 @@ export const readSubjectPublicationPage = createServerFn({ method: 'GET' })
       placeId: input.placeId,
       subjectId: input.subjectId,
       kind: input.kind,
+      ...(input.audienceId === undefined ? {} : { audienceId: input.audienceId }),
       expectedReaderSubject: reader.expectedReaderSubject,
     };
   })

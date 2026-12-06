@@ -10,7 +10,7 @@ import { communitySubject } from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 
-const path = `/boards?${new URLSearchParams({
+const path = `/audiences?${new URLSearchParams({
   purpose: 'discussion',
   subject: communitySubject.id,
   subjectTitle: communitySubject.label,

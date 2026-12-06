@@ -189,13 +189,13 @@ test.each([undefined, fixtureId(9)])(
       ['GET', `/v1/subjects/${conceptId}`, undefined, undefined, 200, { subject }],
       [
         'POST',
-        '/v1/boards',
+        '/v1/audiences',
         bearer,
         { conceptId, title, purpose: 'discussion', visibility: 'published' },
         201,
         { board },
       ],
-      ['GET', '/v1/boards', undefined, undefined, 200, { boards: [board] }],
+      ['GET', '/v1/audiences', undefined, undefined, 200, { boards: [board] }],
       [
         'POST',
         '/v1/threads',
@@ -235,7 +235,7 @@ test.each([undefined, fixtureId(9)])(
       const [verb, target, credential, body, status, response] = requests[index++]!;
       expect([method, path, options?.bearer]).toEqual([verb, target, credential]);
       expect(options?.body).toEqual(body);
-      if (path === '/v1/boards' && method === 'GET')
+      if (path === '/v1/audiences' && method === 'GET')
         expect(options?.query).toEqual({ purpose: 'discussion', limit: '100' });
       return { status, headers: new Headers(), body: response };
     };

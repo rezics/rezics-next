@@ -90,7 +90,7 @@ test('one private exact native GET preserves an opaque cursor and strips unknown
     requests++;
     const request = new Request(input, init);
     const url = new URL(request.url);
-    expect(url.pathname).toBe(`/v1/boards/${boardId}/moderation/publicationSignals`);
+    expect(url.pathname).toBe(`/v1/audiences/${boardId}/moderation/publicationSignals`);
     expect(url.searchParams.get('cursor')).toBe(cursor);
     expect(url.searchParams.get('limit')).toBeNull();
     expect(request.method).toBe('GET');
@@ -159,7 +159,7 @@ test('the installed command keeps the exact board, signal, receipt and replay ke
     fetch: async (requestInput, init) => {
       const request = new Request(requestInput, init);
       expect(new URL(request.url).pathname).toBe(
-        `/v1/boards/${boardId}/moderation/publicationSignals/${signalId}:markReviewed`,
+        `/v1/audiences/${boardId}/moderation/publicationSignals/${signalId}:markReviewed`,
       );
       expect(request.method).toBe('POST');
       expect(request.headers.get('authorization')).toBe('Bearer review-fixture');

@@ -1864,21 +1864,15 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           operationId: 'realm.rules_authoring',
           'x-exposure': 'public',
           'x-action': 'realm:manage',
-          'x-resource-types': ['community.realm', 'content.board', 'content.thread', 'content.post'],
+          'x-resource-types': ['community.realm', 'content.thread', 'content.post'],
           security: writeSecurity,
         },
       },
-      async ({ params: { realmId }, query, actor, admission, job, set }) => {
+      async ({ params: { realmId }, actor, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         try {
           return await admission.run('normal', job, () =>
-            readRealmRulesAuthoringPage(
-              { ...realmDependencies(), tokens: dependencies.tokens },
-              actor,
-              realmId,
-              { actor, deadline: job.deadline },
-              query,
-            ),
+            readRealmRulesAuthoringPage(realmDependencies(), actor, realmId, { actor, deadline: job.deadline }),
           );
         } catch (error) {
           communityProblem(error);

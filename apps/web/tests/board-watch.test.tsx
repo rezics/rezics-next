@@ -15,7 +15,7 @@ import type {
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const browser = new Window({ url: 'https://site.test/en/boards/board-a?sort=new' });
+const browser = new Window({ url: 'https://site.test/en/audiences/board-a?sort=new' });
 const originalGlobals = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({
   window: browser,
@@ -46,7 +46,7 @@ const page = (
 
 const baseline: BoardWatchControlProps = {
   boardId: 'board-a',
-  returnTo: '/en/boards/board-a?sort=new&cursor=return-here',
+  returnTo: '/en/audiences/board-a?sort=new&cursor=return-here',
   session: { state: 'signed-in', subject: 'reader-a', csrfToken: 'csrf-original' },
   authority: { key: 'board-visit-a', isCurrent: () => true },
 };
@@ -312,7 +312,7 @@ test('an unavailable watch session can reload the exact current Board without re
     },
   };
   const original = browser.location.href;
-  browser.history.replaceState(null, '', '/en/boards/board-a?sort=new&cursor=return-here#discussions');
+  browser.history.replaceState(null, '', '/en/audiences/board-a?sort=new&cursor=return-here#discussions');
   const current = browser.location.href;
   const reload = spyOn(browser.location, 'reload').mockImplementation(() => {});
   try {

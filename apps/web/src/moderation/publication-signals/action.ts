@@ -23,7 +23,7 @@ export async function sendNativePublicationSignalReview(
   try {
     return await withVerificationDeadline(async (deadline) => {
       const response = await client
-        .boards({ id: input.boardId })
+        .audiences({ id: input.boardId })
         .moderation.publicationSignals({ signalId: input.signalId })
         .$markReviewed.post(
           {},

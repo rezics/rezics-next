@@ -246,7 +246,7 @@ export async function provisionNativeDiscussionBoard(
       kernel,
       creator,
       'POST',
-      `/v1/realms/${realmId}/boards`,
+      `/v1/realms/${realmId}/audiences`,
       { conceptId, title: `${label} board`, visibility: 'published' },
       origin,
     ),

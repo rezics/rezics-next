@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
 import { composedCommunityRegion, type CommunityRequest } from '../src/features/pages/subject-community';
-import { communityEntryHref } from '../src/features/pages/subject-community-navigation';
+import { subjectPublicationHref, subjectPublicationReturn } from '../src/features/pages/subject-community-navigation';
 import { GLOBAL } from '../src/features/pages/subject-ratings';
-import { threadCreationPreset } from '../src/threads/thread-creation-lifetime';
 
 const subject = '01a17a3b-0884-721b-91ef-d7ffd7bb58e4';
 const board = '01a17a3b-0884-721b-91ef-d7ffd7bb58e5';
@@ -67,22 +66,22 @@ test('concealed and unavailable entries stay distinct from the no-Board answer',
     });
 });
 
-test('the allowed entry link opens the composer with the exact Subject preset and regional return', () => {
-  const returnTo = `/en/subjects/${subject}/book/discussion#subject-community-threads`;
-  const href = communityEntryHref({
+test('the allowed entry opens the composer with the exact Subject, place and audience', () => {
+  const returnTo = `/en/subjects/${subject}/book/discussion?realm=${realm}&board=${board}#subject-community-threads`;
+  const href = subjectPublicationHref({
     locale: 'en',
-    boardId: board,
+    placeId: realm,
+    audienceId: board,
     subjectId: subject,
-    subjectLabel: 'Steins;Gate',
+    kind: 'discussion',
     returnTo,
   });
   const url = new URL(href, 'https://site.test');
-  expect(url.pathname).toBe(`/en/boards/${board}/new`);
-  expect(threadCreationPreset(Object.fromEntries(url.searchParams), 'en')).toEqual({
-    subject,
-    subjectTitle: 'Steins;Gate',
-    returnTo,
-  });
+  expect(url.pathname).toBe(`/en/subjects/${subject}/publish/${realm}/discussion`);
+  expect(Object.fromEntries(url.searchParams)).toEqual({ audienceId: board, returnTo });
+  expect(subjectPublicationReturn(returnTo, [subject], 'en', board)).toBe(returnTo);
+  expect(subjectPublicationReturn(returnTo, [subject], 'en', otherBoard)).toBeUndefined();
+  expect(subjectPublicationReturn(returnTo, [subject], 'en')).toBeUndefined();
 });
 
 test('a supplied Board without its explicit entry, or with another Board, fails closed', () => {

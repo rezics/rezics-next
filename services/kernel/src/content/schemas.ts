@@ -531,7 +531,7 @@ export function ThreadInputSchema() {
           kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
           licence,
           placeId: ContentIdSchema,
-          subjectId: ContentIdSchema,
+          subjectId: t.Optional(ContentIdSchema),
           subjectIds: t.Optional(subjects),
           audienceId: t.Optional(ContentIdSchema),
           voteCitation: t.Optional(voteCitation()),
@@ -1910,7 +1910,7 @@ export const MediaReservationInputSchema = t.Union([
       newThread: t.Object(
         {
           placeId: ContentIdSchema,
-          subjectId: ContentIdSchema,
+          subjectId: t.Optional(ContentIdSchema),
           audienceId: t.Optional(ContentIdSchema),
           idempotencyKey: reservationRequestId,
         },

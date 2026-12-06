@@ -30,9 +30,9 @@ nativeTest('a Board moderator finds their exact reports queue from Staff tools',
     const directory = page.getByRole('heading', { name: 'Available moderation queues', exact: true }).locator('..');
     const board = directory.getByRole('link', { name: 'Open Moderation reports board', exact: true });
     await board.waitFor({ state: 'visible' });
-    expect(await board.getAttribute('href')).toBe(`/en/boards/${boardId}`);
+    expect(await board.getAttribute('href')).toBe(`/en/audiences/${boardId}`);
     expect(await directory.getByRole('heading', { level: 3 }).allTextContents()).toEqual(['Moderation reports board']);
-    expect(await directory.locator(`a[href="/en/boards/${unrelatedBoardId}"]`).count()).toBe(0);
+    expect(await directory.locator(`a[href="/en/audiences/${unrelatedBoardId}"]`).count()).toBe(0);
     expect(await directory.getByRole('link', { name: 'Open Global catalogue', exact: true }).count()).toBe(0);
 
     const reports = directory.getByRole('link', { name: 'Moderation reports board: Submitted reports', exact: true });
@@ -56,8 +56,8 @@ nativeTest('a Board moderator finds their exact reports queue from Staff tools',
       .filter((request) => request.method === 'GET' && !request.fixtureRequest && request.responseStatus === 200)
       .map(({ url }) => url.split('?')[0]);
     expect(nativeReads).toContain('/v1/me/moderation-directory');
-    expect(nativeReads).toContain(`/v1/boards/${boardId}/reports`);
-    expect(nativeReads).not.toContain(`/v1/boards/${unrelatedBoardId}/reports`);
+    expect(nativeReads).toContain(`/v1/audiences/${boardId}/reports`);
+    expect(nativeReads).not.toContain(`/v1/audiences/${unrelatedBoardId}/reports`);
   } finally {
     await context.close();
   }

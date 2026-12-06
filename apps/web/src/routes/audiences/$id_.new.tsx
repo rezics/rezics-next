@@ -3,6 +3,7 @@ import { realmReadingReturn } from '../../community/realm-reading-return';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import type { QueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
@@ -17,6 +18,7 @@ import { ReviewFields } from '../../threads/review-fields';
 import type { StartedThread, VoteCitation } from '../../threads/post-writes';
 import { readNewThreadPage } from '../../threads/reads';
 import type { SubjectPublicationPageResult, ThreadComposerDestination } from '../../threads/new-thread-read';
+import type { PublicationScope } from '../../threads/publication-scope';
 import { PageHeading } from '../../shell/page-heading';
 import { canSubmitThread } from '../../threads/review-policy';
 import { DiscussionSubjects } from '../../threads/discussion-subjects';
@@ -45,7 +47,7 @@ import {
   type ThreadCreationReaderAdmission,
 } from '../../threads/thread-creation-lifetime';
 
-export const Route = createFileRoute('/boards/$id_/new')({
+export const Route = createFileRoute('/audiences/$id_/new')({
   beforeLoad: requireSignedIn,
   loader: ({ params, context }) =>
     loadAdmittedNewThreadPage(context.queryClient, params.id, (expectedReaderSubject) =>
@@ -259,10 +261,17 @@ function NewThreadEditor({
     },
     [lifetime, ticket],
   );
+  const publicationScope = origin.publication
+    ? {
+        placeId: origin.publication.placeId,
+        subjectId: origin.publication.subjectId,
+        ...(origin.publication.audienceId === undefined ? {} : { audienceId: origin.publication.audienceId }),
+      }
+    : { placeId: board.realmId ?? PAGE_GLOBAL_CONTEXT, audienceId: origin.boardId };
   const liveSubmissionContext: ThreadSubmissionContext | undefined = bound
     ? review
       ? {
-          ...(origin.publication ? { placeId: origin.publication.placeId } : { boardId: origin.boardId }),
+          ...publicationScope,
           kind: 'review',
           subjectId: origin.publication?.subjectId ?? subjectId ?? '',
           ...(voteCitations.length === 1
@@ -272,9 +281,7 @@ function NewThreadEditor({
               : {}),
         }
       : {
-          ...(origin.publication
-            ? { placeId: origin.publication.placeId, subjectId: origin.publication.subjectId }
-            : { boardId: origin.boardId }),
+          ...publicationScope,
           subjectIds: discussionSubjects.map(({ id }) => id),
           ...(poll === null ? {} : { poll }),
         }
@@ -403,9 +410,7 @@ function NewThreadEditor({
                 canSubmit={
                   current && canSubmitThread(origin.purpose, subjectId) && (pollDraft === null || poll !== null)
                 }
-                {...(origin.publication
-                  ? { openingScope: { placeId: origin.publication.placeId, subjectId: origin.publication.subjectId } }
-                  : { boardId: origin.boardId })}
+                openingScope={publicationScope}
                 openingImages={!review}
                 slowModeScopeKey={JSON.stringify([
                   'new-thread',
@@ -463,7 +468,7 @@ function NewThreadEditor({
           </div>
           {bound && !origin.publication ? (
             <Link
-              to="/boards/$id"
+              to="/audiences/$id"
               params={{ id: origin.boardId }}
               search={origin.boardSearch}
               className={buttonVariants({ variant: 'outline' })}
@@ -478,13 +483,14 @@ function NewThreadEditor({
 }
 
 type ThreadSubmissionContext =
-  | (({ boardId: string } | { placeId: string }) & {
+  | (PublicationScope & {
       kind: 'review';
       subjectId: string;
       voteCitation?: VoteCitation;
       voteCitations?: VoteCitation[];
     })
-  | (({ boardId: string } | { placeId: string; subjectId: string }) & {
+  | (PublicationScope & {
+      subjectId?: string;
       subjectIds: string[];
       poll?: CommunityPollInput;
     });
@@ -500,9 +506,7 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
     };
   }
   return {
-    ...('placeId' in context ? { placeId: context.placeId } : { boardId: context.boardId }),
-    kind: 'review',
-    subjectId: context.subjectId,
+    ...context,
     ...(context.voteCitations ? { voteCitations: context.voteCitations.map((vote) => ({ ...vote })) } : {}),
     ...(context.voteCitation ? { voteCitation: { ...context.voteCitation } } : {}),
   };

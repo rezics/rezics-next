@@ -317,7 +317,7 @@ export async function createTerminalErasureDriver(): Promise<TerminalErasureDriv
         type: 'skos:Concept',
         labels: { en: 'Terminal erasure board' },
       });
-      const board = await json<{ board: { id: string } }>('staff', 'POST', '/v1/boards', {
+      const board = await json<{ board: { id: string } }>('staff', 'POST', '/v1/audiences', {
         conceptId: concept.subject.id,
         title: 'Terminal erasure',
         purpose: 'discussion',

@@ -326,7 +326,7 @@ beforeAll(async () => {
     },
   });
   await http('other', 'PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, realm.headRevisionId);
-  const { board } = await http<{ board: { id: string } }>('other', 'POST', `/v1/realms/${realm.realmId}/boards`, {
+  const { board } = await http<{ board: { id: string } }>('other', 'POST', `/v1/realms/${realm.realmId}/audiences`, {
     conceptId: concept.id,
     title: 'Erasure board',
     visibility: 'published',

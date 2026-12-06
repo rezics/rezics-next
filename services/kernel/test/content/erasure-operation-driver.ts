@@ -1546,7 +1546,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
           resources,
           'anonymous',
           'GET',
-          `/v1/boards/${data.board}/threads?query=${encodeURIComponent(marker)}`,
+          `/v1/audiences/${data.board}/threads?query=${encodeURIComponent(marker)}`,
         );
         await drainEffects(data.partition);
         await captureReceiptBaseline(data.partition);
@@ -1629,7 +1629,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
           resources,
           'anonymous',
           'GET',
-          `/v1/boards/${data.board}/threads?query=${encodeURIComponent(fixture.marker)}`,
+          `/v1/audiences/${data.board}/threads?query=${encodeURIComponent(fixture.marker)}`,
         );
         mark('drain-start');
         await drainEffects(data.partition);
@@ -1908,7 +1908,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
           resources,
           'anonymous',
           'GET',
-          `/v1/boards/${data.board}/threads?query=${encodeURIComponent(query)}&limit=100`,
+          `/v1/audiences/${data.board}/threads?query=${encodeURIComponent(query)}&limit=100`,
         );
         if (!response.ok) throw new Error(`Native board search failed (${response.status})`);
         const value = (await response.json()) as { threads: { id: string }[] };

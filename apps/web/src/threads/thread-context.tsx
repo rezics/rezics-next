@@ -55,7 +55,7 @@ export function BoardContext({
       label: audience
         ? `${m.work_rating_audience()}${board.title ? ` · ${board.title}` : ''}`
         : (board.title ?? m.threads_untitled()),
-      link: boardHref ? { href: boardHref } : { render: <Link to="/boards/$id" params={{ id: board.id }} /> },
+      link: boardHref ? { href: boardHref } : { render: <Link to="/audiences/$id" params={{ id: board.id }} /> },
     });
 
   return (

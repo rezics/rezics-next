@@ -51,17 +51,22 @@ function imageFields(fields: Record<string, unknown>) {
 function futureThread(value: unknown) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw invalidRequest();
   const thread = value as Record<string, unknown>;
-  const { idempotencyKey } = thread;
+  const { idempotencyKey, placeId, subjectId, audienceId } = thread;
   if (typeof idempotencyKey !== 'string' || !uuid.test(idempotencyKey)) throw invalidRequest();
   const keys = Object.keys(thread);
   if (
-    keys.length === 3 &&
-    typeof thread.placeId === 'string' &&
-    contentId.test(thread.placeId) &&
-    typeof thread.subjectId === 'string' &&
-    contentId.test(thread.subjectId)
+    keys.every((key) => ['idempotencyKey', 'placeId', 'subjectId', 'audienceId'].includes(key)) &&
+    typeof placeId === 'string' &&
+    contentId.test(placeId) &&
+    (!('subjectId' in thread) || (typeof subjectId === 'string' && contentId.test(subjectId))) &&
+    (!('audienceId' in thread) || (typeof audienceId === 'string' && contentId.test(audienceId)))
   )
-    return { placeId: thread.placeId, subjectId: thread.subjectId, idempotencyKey };
+    return {
+      placeId,
+      ...(typeof subjectId === 'string' ? { subjectId } : {}),
+      ...(typeof audienceId === 'string' ? { audienceId } : {}),
+      idempotencyKey,
+    };
   if (keys.length === 2 && typeof thread.boardId === 'string' && contentId.test(thread.boardId))
     return { boardId: thread.boardId, idempotencyKey };
   throw invalidRequest();

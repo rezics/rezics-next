@@ -17,5 +17,5 @@ export function reviewThreadHref(
   subjectTitle: string,
   returnTo?: string,
 ): string {
-  return `/${locale}/boards/${encodeURIComponent(boardId)}/new?subject=${encodeURIComponent(subjectId)}&subjectTitle=${encodeURIComponent(subjectTitle)}${returnTo === undefined ? '' : `&returnTo=${encodeURIComponent(returnTo)}`}`;
+  return `/${locale}/audiences/${encodeURIComponent(boardId)}/new?subject=${encodeURIComponent(subjectId)}&subjectTitle=${encodeURIComponent(subjectTitle)}${returnTo === undefined ? '' : `&returnTo=${encodeURIComponent(returnTo)}`}`;
 }

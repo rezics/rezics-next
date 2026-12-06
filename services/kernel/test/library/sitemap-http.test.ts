@@ -175,7 +175,7 @@ test('sitemap limits, empty cursor and opaque cursor bindings are enforced', asy
   await invalid(next.slice(0, -2) + 'xx');
   await invalid(next, 48);
   for (const changed of [
-    { ...binding(1), route: 'GET /v1/sitemap/boards' },
+    { ...binding(1), route: 'GET /v1/sitemap/audiences' },
     { ...binding(1), viewer: owner },
   ])
     expect((await decodeListCursor(tokens, changed, next, now)).ok).toBe(false);

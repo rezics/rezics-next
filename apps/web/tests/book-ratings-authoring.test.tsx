@@ -90,11 +90,10 @@ test('Book authoring mounts an avatar, invitation, five guest stars and two nati
   expect(html).toContain('Write a review');
 });
 
-test('Book authoring uses current board advice and conceals the write link for mismatched or missing advice', () => {
+test('Book authoring uses exact audience advice and conceals the write link for mismatched or missing advice', () => {
   const entry = { state: 'current', board: { id: boardId, title: 'Atlas readers' }, action: 'allowed' } as const;
   const allowed = renderAuthoring('signed-in', entry, boardId);
-  expect(allowed).toContain(`/en/boards/${boardId}/new?subject=${subjectId}`);
-  expect(allowed).toContain(encodeURIComponent('The Atlas of Borrowed Days').replaceAll('%20', '+'));
+  expect(allowed).toContain(`/en/subjects/${subjectId}/publish/${GLOBAL}/review?audienceId=${boardId}`);
   expect(renderAuthoring('signed-in', { ...entry, action: 'denied' }, boardId)).not.toContain('Write a review');
   expect(renderAuthoring('signed-in', entry, reader)).not.toContain('Write a review');
   expect(renderAuthoring('signed-out', undefined, boardId)).not.toContain('Write a review');

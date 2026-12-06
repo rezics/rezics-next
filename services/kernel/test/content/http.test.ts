@@ -43,7 +43,7 @@ const routes = [
   ['POST', '/v1/posts/:id/revisions', 'post:revise', 200],
   ['GET', '/v1/posts/:id/revisions', 'post:read', 200],
   ['GET', '/v1/posts/:id/revisions/:revisionId', 'post:read', 200],
-  ['GET', '/v1/boards/:id', 'board:read', 200],
+  ['GET', '/v1/audiences/:id', 'board:read', 200],
 ] as const;
 
 test('content HTTP mounts thread post reply and revision operations once with generated typed contracts', () => {
@@ -221,7 +221,7 @@ describe('content HTTP with native database adapters', () => {
 
   test('native thread post reply and revisions retain exact stored metadata and body-only defaults', async () => {
     const thread = await create();
-    expect((await call('GET', `/v1/boards/${boardId}`, undefined, undefined, false)).body.board.id).toBe(boardId);
+    expect((await call('GET', `/v1/audiences/${boardId}`, undefined, undefined, false)).body.board.id).toBe(boardId);
     expect((await call('GET', `/v1/threads/${thread.id}`, undefined, undefined, false)).body.thread).toEqual({
       ...thread,
       reactions: {},

@@ -187,7 +187,7 @@ async function nativeFetch(input: RequestInfo | URL, init?: RequestInit): Promis
     };
     nativeCalls.push(call);
     if (pageFailure?.path === path) return problem(pageFailure.status);
-    if (path.endsWith('/boards') || path.endsWith('/publications')) {
+    if (path.endsWith('/audiences') || path.endsWith('/publications')) {
       const failure = shelfFailure.get(`${path}:${call.cursor ?? ''}`);
       if (failure) return problem(failure);
       if (holdShelfReads) {
@@ -653,7 +653,7 @@ test('connected Space and Realm reads preserve their original reader through hyd
   await tick();
   expect(nativeCalls).toContainEqual(
     expect.objectContaining({
-      path: `/v1/realms/${realmId}/boards`,
+      path: `/v1/realms/${realmId}/audiences`,
       cursor: 'board-first',
       authorization: null,
       limit: '20',
@@ -669,7 +669,7 @@ test('connected Space and Realm reads preserve their original reader through hyd
   );
   expect(host.textContent).toContain('Native board');
   expect(host.textContent).toContain('Native board description');
-  expect(nativeCalls.filter((call) => call.path.includes('/boards'))).toHaveLength(1);
+  expect(nativeCalls.filter((call) => call.path.includes('/audiences'))).toHaveLength(1);
   expect(host.textContent).toContain('Native publication');
 
   // The actual Realm route binds a null-CSRF read-only browser session to the subject returned by preparation.
@@ -694,7 +694,7 @@ test('connected Space and Realm reads preserve their original reader through hyd
   expect(host.textContent).toContain('Native board');
   expect(host.textContent).toContain('Native publication');
   expect(
-    nativeCalls.some((call) => call.path.endsWith('/boards') && call.authorization === `Bearer ${accessToken}`),
+    nativeCalls.some((call) => call.path.endsWith('/audiences') && call.authorization === `Bearer ${accessToken}`),
   ).toBe(true);
   expect(
     nativeCalls.some((call) => call.path.endsWith('/publications') && call.authorization === `Bearer ${accessToken}`),
@@ -1066,7 +1066,7 @@ test('both independent shelves discard obsolete queued responses and preserve fr
   await tick();
   expect(pendingShelfReads).toHaveLength(4);
 
-  settleShelf(pendingShelf('/v1/realms/' + realmId + '/boards', 'board-first'), {
+  settleShelf(pendingShelf('/v1/realms/' + realmId + '/audiences', 'board-first'), {
     items: [connectedShelfRow('Obsolete board')],
     next: 'obsolete-board-next',
   });
@@ -1082,7 +1082,7 @@ test('both independent shelves discard obsolete queued responses and preserve fr
   expect(host.textContent).not.toContain('Obsolete publication');
   expect(host.textContent).toContain('true');
 
-  settleShelf(pendingShelf('/v1/realms/' + realmId + '/boards', ''), {
+  settleShelf(pendingShelf('/v1/realms/' + realmId + '/audiences', ''), {
     items: [connectedShelfRow('Fresh restarted board')],
     next: 'board-next',
   });
@@ -1115,7 +1115,7 @@ test('both independent shelves discard obsolete queued responses and preserve fr
     await Promise.all([latestProbe!.boards.load(true), latestProbe!.publications.load(true)]);
     await tick();
   });
-  expect(nativeCalls.some((call) => call.path.endsWith('/boards') && call.cursor === null)).toBe(true);
+  expect(nativeCalls.some((call) => call.path.endsWith('/audiences') && call.cursor === null)).toBe(true);
   expect(nativeCalls.some((call) => call.path.endsWith('/publications') && call.cursor === null)).toBe(true);
 
   // Final unmount retires both shelf tickets before either queued transport can publish or clear state.

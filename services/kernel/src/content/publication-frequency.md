@@ -25,7 +25,7 @@ the raw frontier backwards. The list returns no account identifiers, other burst
 
 The existing list defaults to `state=pending`; `state=reviewed` retrieves previously marked signals within the same
 retention window. The response names its state, each row's nullable review time and current Board write advice.
-The exact `POST /v1/boards/{id}/moderation/publicationSignals/{signalId}:markReviewed` command keeps the signal's
+The exact `POST /v1/audiences/{id}/moderation/publicationSignals/{signalId}:markReviewed` command keeps the signal's
 ordinary Board, Post and revision disclosure and Board `moderation:read_reports` admission. It additionally requires
 current Board `moderation:takedown` authority. Read permission alone gives no disposition authority.
 

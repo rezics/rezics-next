@@ -202,6 +202,8 @@ export declare function ThreadViewSchema(): import("typebox").TUnsafe<Omit<Reado
     licence: string;
     subjectIds: readonly import("./model.ts").ContentId[];
     boardId: import("./model.ts").BoardId;
+    placeId: import("./model.ts").ContentId;
+    audienceId: import("./model.ts").ContentId | null;
     visibility: import("./model.ts").Visibility;
     securityRevision: import("./model.ts").SecurityRevision;
     availability: import("./model.ts").Availability;
@@ -281,11 +283,22 @@ export declare function ThreadInputSchema(): import("typebox").TUnion<[import("t
         }>]>>;
         closesAt: import("typebox").TOptional<import("typebox").TString>;
     }>>;
-    kind: import("typebox").TOptional<import("typebox").TLiteral<"discussion">>;
+    kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;
     licence: import("typebox").TString;
-    realmId: import("typebox").TString;
-    subjectId: import("typebox").TString;
+    placeId: import("typebox").TString;
+    subjectId: import("typebox").TOptional<import("typebox").TString>;
     subjectIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
+    audienceId: import("typebox").TOptional<import("typebox").TString>;
+    voteCitation: import("typebox").TOptional<import("typebox").TObject<{
+        questionId: import("typebox").TString;
+        units: import("typebox").TInteger;
+        revision: import("typebox").TInteger;
+    }>>;
+    voteCitations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+        questionId: import("typebox").TString;
+        units: import("typebox").TInteger;
+        revision: import("typebox").TInteger;
+    }>>>;
 }>]>;
 export declare function PostInputSchema(): import("typebox").TObject<{
     visibility: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>>;
@@ -350,6 +363,8 @@ export declare function ThreadResponseSchema(): import("typebox").TObject<{
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
+        placeId: import("./model.ts").ContentId;
+        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -492,10 +507,12 @@ export declare function HistoryPageContextSchema(): import("typebox").TObject<{
         title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         authorId: import("typebox").TString;
         boardId: import("typebox").TString;
+        placeId: import("typebox").TString;
+        audienceId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         subjectIds: import("typebox").TArray<import("typebox").TString>;
         createdAt: import("typebox").TString;
     }>;
-    board: import("typebox").TUnsafe<Readonly<{
+    board: import("typebox").TUnion<[import("typebox").TUnsafe<Readonly<{
         id: import("./model.ts").BoardId;
         realmId: string | null;
         community: import("./community-presentation-model.ts").CommunityPresentation | null;
@@ -506,7 +523,7 @@ export declare function HistoryPageContextSchema(): import("typebox").TObject<{
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
         createdAt: string;
-    }>>;
+    }>>, import("typebox").TNull]>;
     place: import("typebox").TUnion<[import("typebox").TObject<{
         kind: import("typebox").TLiteral<"global">;
         id: import("typebox").TString;
@@ -788,10 +805,12 @@ export declare function RevisionPageResponseSchema(): import("typebox").TObject<
             title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
             authorId: import("typebox").TString;
             boardId: import("typebox").TString;
+            placeId: import("typebox").TString;
+            audienceId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
             subjectIds: import("typebox").TArray<import("typebox").TString>;
             createdAt: import("typebox").TString;
         }>;
-        board: import("typebox").TUnsafe<Readonly<{
+        board: import("typebox").TUnion<[import("typebox").TUnsafe<Readonly<{
             id: import("./model.ts").BoardId;
             realmId: string | null;
             community: import("./community-presentation-model.ts").CommunityPresentation | null;
@@ -802,7 +821,7 @@ export declare function RevisionPageResponseSchema(): import("typebox").TObject<
             securityRevision: import("./model.ts").SecurityRevision;
             availability: import("./model.ts").Availability;
             createdAt: string;
-        }>>;
+        }>>, import("typebox").TNull]>;
         place: import("typebox").TUnion<[import("typebox").TObject<{
             kind: import("typebox").TLiteral<"global">;
             id: import("typebox").TString;
@@ -1983,6 +2002,8 @@ export declare function BoardThreadsResponseSchema(): import("typebox").TObject<
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
+        placeId: import("./model.ts").ContentId;
+        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -2002,6 +2023,8 @@ export declare function BoardThreadsResponseSchema(): import("typebox").TObject<
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
+        placeId: import("./model.ts").ContentId;
+        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -2029,6 +2052,8 @@ export declare function BoardOpeningCardSchema(): import("typebox").TObject<{
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
+        placeId: import("./model.ts").ContentId;
+        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -2240,6 +2265,8 @@ export declare function BoardPageResponseSchema(): import("typebox").TObject<{
             licence: string;
             subjectIds: readonly import("./model.ts").ContentId[];
             boardId: import("./model.ts").BoardId;
+            placeId: import("./model.ts").ContentId;
+            audienceId: import("./model.ts").ContentId | null;
             visibility: import("./model.ts").Visibility;
             securityRevision: import("./model.ts").SecurityRevision;
             availability: import("./model.ts").Availability;
@@ -2432,6 +2459,8 @@ export declare function BoardPageResponseSchema(): import("typebox").TObject<{
             licence: string;
             subjectIds: readonly import("./model.ts").ContentId[];
             boardId: import("./model.ts").BoardId;
+            placeId: import("./model.ts").ContentId;
+            audienceId: import("./model.ts").ContentId | null;
             visibility: import("./model.ts").Visibility;
             securityRevision: import("./model.ts").SecurityRevision;
             availability: import("./model.ts").Availability;
@@ -2948,6 +2977,17 @@ export declare const MediaReservationInputSchema: import("typebox").TUnion<[impo
     sha256: import("typebox").TOptional<import("typebox").TString>;
     newThread: import("typebox").TObject<{
         boardId: import("typebox").TString;
+        idempotencyKey: import("typebox").TString;
+    }>;
+    purpose: import("typebox").TLiteral<"post-image">;
+}>, import("typebox").TObject<{
+    mediaType: import("typebox").TUnion<[import("typebox").TLiteral<"image/avif">, import("typebox").TLiteral<"image/gif">, import("typebox").TLiteral<"image/jpeg">, import("typebox").TLiteral<"image/png">, import("typebox").TLiteral<"image/webp">]>;
+    byteCount: import("typebox").TInteger;
+    sha256: import("typebox").TOptional<import("typebox").TString>;
+    newThread: import("typebox").TObject<{
+        placeId: import("typebox").TString;
+        subjectId: import("typebox").TOptional<import("typebox").TString>;
+        audienceId: import("typebox").TOptional<import("typebox").TString>;
         idempotencyKey: import("typebox").TString;
     }>;
     purpose: import("typebox").TLiteral<"post-image">;

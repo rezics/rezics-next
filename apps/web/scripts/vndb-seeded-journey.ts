@@ -293,7 +293,7 @@ try {
         const signinHref = await signin.getAttribute('href');
         assert(signinHref, 'Subject entry must sign in to the supplied composer');
         const compose = new URL(new URL(signinHref, stack.web).searchParams.get('return_to') ?? '', stack.web);
-        assert.equal(compose.pathname, `/en/boards/${boardId}/new`);
+        assert.equal(compose.pathname, `/en/audiences/${boardId}/new`);
         assert.equal(compose.searchParams.get('subject'), subjectId);
         const regionReturn = compose.searchParams.get('returnTo');
         assert(regionReturn, 'Exact regional return required');
@@ -314,7 +314,7 @@ try {
           () => approve.click(),
           () => undefined,
         );
-        await page.waitForURL((url) => url.origin === stack.web && url.pathname.endsWith(`/boards/${boardId}/new`));
+        await page.waitForURL((url) => url.origin === stack.web && url.pathname.endsWith(`/audiences/${boardId}/new`));
         assert.equal(new URL(page.url()).searchParams.get('returnTo'), regionReturn);
         assert.equal(new URL(page.url()).searchParams.get('subject'), subjectId);
         const title = `A discussion from the supplied Subject ${Date.now()}`;

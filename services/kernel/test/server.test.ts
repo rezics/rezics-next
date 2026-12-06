@@ -357,7 +357,7 @@ test('the production API admits trusted content and leaves effects to the native
       { schemeId: schemeResponse.value.subject.id },
       { 'if-match': JSON.stringify(schemeRevision) },
     );
-    const boardResponse = await prepare(`/v1/realms/${realmResponse.value.realm.realmId}/boards`, 'POST', {
+    const boardResponse = await prepare(`/v1/realms/${realmResponse.value.realm.realmId}/audiences`, 'POST', {
       conceptId: conceptResponse.value.subject.id,
       title: 'Production API board',
       visibility: 'published',
@@ -466,7 +466,7 @@ test('the production API admits trusted content and leaves effects to the native
       );
       return link.rows.length === 1;
     });
-    const boardThreads = await call(`/v1/boards/${board.id}/threads`);
+    const boardThreads = await call(`/v1/audiences/${board.id}/threads`);
     expect(boardThreads.response.status).toBe(200);
     expect((boardThreads.value.threads as Array<{ id: string }>).some((item) => item.id === thread.id)).toBe(true);
 

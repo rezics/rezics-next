@@ -178,7 +178,7 @@ export type ThreadInput = Readonly<{
 export type PublicationThreadInput = Omit<ThreadInput, 'boardId' | 'subjectIds'> &
   Readonly<{
     placeId: string;
-    subjectId: ContentId;
+    subjectId?: ContentId;
     subjectIds?: readonly ContentId[];
     audienceId?: string;
   }>;

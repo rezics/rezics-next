@@ -55,8 +55,8 @@ test('installed public root exposes the mounted reading, review, rating and shel
   await client.threads({ id })['reading-page'].get({ query: { cursor: 'next-page' }, headers });
 
   expect(sent.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
-    ['GET', `/v1/boards/${id}/page`],
-    ['POST', `/v1/boards/${id}/pin-advice`],
+    ['GET', `/v1/audiences/${id}/page`],
+    ['POST', `/v1/audiences/${id}/pin-advice`],
     ['GET', `/v1/subjects/${id}/threads`],
     ['GET', `/v1/realms/${id}/review-destinations`],
     ['GET', '/v1/libraryYearlyCompletionGoal'],

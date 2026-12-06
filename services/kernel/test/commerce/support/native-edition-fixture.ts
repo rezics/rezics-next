@@ -120,7 +120,7 @@ export async function createNativeEditionFixture(
     const board = await command<{ board: { id: string } }>(
       request,
       'POST',
-      `/v1/realms/${realm.realm.realmId}/boards`,
+      `/v1/realms/${realm.realm.realmId}/audiences`,
       {
         conceptId: category.subject.id,
         title: `Native edition board ${suffix}`,
@@ -133,7 +133,7 @@ export async function createNativeEditionFixture(
     const board = await command<{ board: { id: string } }>(
       request,
       'POST',
-      '/v1/boards',
+      '/v1/audiences',
       {
         conceptId: category.subject.id,
         title: `Native edition board ${suffix}`,

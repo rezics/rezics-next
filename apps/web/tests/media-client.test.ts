@@ -101,13 +101,25 @@ test('opening media sends the exact place and Subject through the same-origin re
     expect(forwarded[0]?.headers.get('authorization')).toBe('Bearer reader');
     expect(forwarded[0]?.headers.get('idempotency-key')).toBe(JSON.stringify(key));
     expect(await forwarded[0]?.json()).toEqual(payload);
+    const audienceId = '0192f3a0-6c1e-7b2a-9d4e-000000000024';
+    const exact = { ...payload, newThread: { ...scope, audienceId } };
+    expect((await submit(exact)).status).toBe(201);
+    expect(await forwarded[1]?.json()).toEqual(exact);
+    await expect(submit({ ...payload, newThread: { ...scope, audienceId: 'unknown' } })).rejects.toMatchObject({
+      problem: { status: 400 },
+    });
+    await expect(
+      submit({ ...payload, newThread: { audienceId, idempotencyKey: scope.idempotencyKey } }),
+    ).rejects.toMatchObject({
+      problem: { status: 400 },
+    });
     await expect(submit({ ...payload, newThread: { ...scope, boardId: scope.subjectId } })).rejects.toMatchObject({
       problem: { status: 400 },
     });
     await expect(submit({ ...payload, containerId: media.containerId })).rejects.toMatchObject({
       problem: { status: 400 },
     });
-    expect(forwarded).toHaveLength(1);
+    expect(forwarded).toHaveLength(2);
   } finally {
     fetch.mockRestore();
   }

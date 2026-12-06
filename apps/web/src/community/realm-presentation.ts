@@ -9,7 +9,7 @@ export type {
 import * as v from 'valibot';
 import { coverSrc } from '../media/cover-src';
 import type { RealmAppearanceCallerLifetime } from './realm-appearance-caller-lifetime';
-import type { RulesAuthoringRead } from './realm-rules-authoring/contract';
+import type { RulesAuthoringRead, RulesOpeningCommand, RulesOpeningResult } from './realm-rules-authoring/contract';
 
 const id = v.pipe(v.string(), v.uuid());
 export const realmPresentationSchema = v.strictObject({
@@ -69,7 +69,8 @@ export type RealmAppearanceAdapter = Readonly<{
   read(realmId: string): Promise<RealmAppearanceRead>;
   change(command: RealmAppearanceCommand): Promise<RealmAppearanceResult>;
   select(choice: RealmAppearanceChoice): Promise<RealmAppearanceSelection>;
-  prepareRules?(realmId: string, cursor: string | undefined, signal: AbortSignal): Promise<RulesAuthoringRead>;
+  prepareRules?(realmId: string, signal: AbortSignal): Promise<RulesAuthoringRead>;
+  publishRules?(command: RulesOpeningCommand, csrfToken: string): Promise<RulesOpeningResult>;
   upload(realmId: string, slot: RealmImageSlot, file: File, signal: AbortSignal, key: string): Promise<{ id: string }>;
   resume(mediaId: string, file: File, realmId: string, signal: AbortSignal): Promise<{ id: string }>;
 }>;

@@ -1,6 +1,6 @@
 # Moderation review
 
-**Queues → Board Reports** opens `/boards/community/moderation` with local responses at the native Reports and Appeals read endpoints.
+**Queues → Board Reports** opens `/audiences/community/moderation` with local responses at the native Reports and Appeals read endpoints.
 **Reports Appeals Return** follows the actual tabs and checks the round trip for status, target kind and order. **Signed-in reader denied**
 uses a 403 reply at the queue boundary and checks that report content and review actions are absent. A story sign-in supplies the local
 session fixture. The queue response supplies admission for the local read.

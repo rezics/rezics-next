@@ -193,7 +193,7 @@ export function communityThreadPage(
   };
 }
 
-type Board = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['boards']>['get']>>['data']>['board'];
+type Board = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['audiences']>['get']>>['data']>['board'];
 export function communityBoard(kind: CommunityKind): Board {
   return {
     id: id(kind === 'review' ? '80' : '90'),
@@ -323,5 +323,5 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
 export const routes: FakeRoute[] = [
   { method: 'POST', path: '/v1/pages:read', story: composedPage, fixture: composedPage },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/threads$/, story: subjectThreads, fixture: subjectThreads },
-  { method: 'GET', path: /^\/v1\/boards\/([^/]+)$/, story: boardRead, fixture: boardRead },
+  { method: 'GET', path: /^\/v1\/audiences\/([^/]+)$/, story: boardRead, fixture: boardRead },
 ];

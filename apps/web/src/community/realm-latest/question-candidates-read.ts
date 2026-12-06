@@ -19,7 +19,7 @@ export const readPublicQuestionCandidates = createServerFn({ method: 'GET' })
     setResponseHeader('cache-control', 'private, no-store');
     try {
       const result = await kernelClient()
-        .boards({ id: boardId })
+        .audiences({ id: boardId })
         .page.get({
           query: { sort: 'active' },
           fetch: { signal: getRequest().signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },

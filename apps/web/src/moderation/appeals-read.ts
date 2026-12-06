@@ -14,7 +14,7 @@ import { isPlatformClosedError } from '../kernel/platform-closed';
 
 export const MODERATION_APPEALS_PAGE_SIZE = 20;
 /** Use the installed declaration, including every field its producer supplies. */
-type NativeAppealPage = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['boards']>['appeals']['get']>>['data']>;
+type NativeAppealPage = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['audiences']>['appeals']['get']>>['data']>;
 export type AppealAppellantIdentity =
   | {
       state: 'available';
@@ -225,7 +225,7 @@ export async function readModerationAppealPage(
     const page = await readModerationAppeals(
       {
         boardAppeals: async (id, cursor, inspect) => {
-          const result = await client.boards({ id }).appeals.get({
+          const result = await client.audiences({ id }).appeals.get({
             ...headers,
             query: {
               limit: MODERATION_APPEALS_PAGE_SIZE,

@@ -120,7 +120,7 @@ export async function postPublicationFixture() {
         const paths: { kind: string; path: string }[] = [{ kind: 'thread', path: `/v1/threads/${target.id}` }];
         if (stored[0]?.first_post_id)
           paths.push({ kind: 'post', path: `/v1/threads/${target.id}/posts/${stored[0].first_post_id}` });
-        if (boardId) paths.push({ kind: 'board', path: `/v1/boards/${boardId}` });
+        if (boardId) paths.push({ kind: 'board', path: `/v1/audiences/${boardId}` });
         if (boards[0]?.realm_id) paths.push({ kind: 'realm', path: `/v1/realms/${boards[0].realm_id}` });
         const reads = [];
         for (const candidate of paths) {
@@ -201,7 +201,7 @@ export async function postPublicationFixture() {
       contextId: GLOBAL_CONTEXT,
     });
     await command(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, 200, 'PUT', realm.headRevisionId);
-    const { board } = await command(`/v1/realms/${realm.realmId}/boards`, {
+    const { board } = await command(`/v1/realms/${realm.realmId}/audiences`, {
       conceptId: concept.id,
       title: 'Publication',
       visibility: 'published',

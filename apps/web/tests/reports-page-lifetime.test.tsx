@@ -12,7 +12,7 @@ import type { ReportActionInput } from '../src/moderation/actions';
 // Authored actual composition, UNRUN in this implementation attempt. Only the server-function
 // boundary and native HTTP replies are supplied; the page, cache, queue and cards are real.
 const { Window } = await import('happy-dom');
-const window = new Window({ url: 'https://site.test/en/boards/one/moderation' });
+const window = new Window({ url: 'https://site.test/en/audiences/one/moderation' });
 const globals = {
   window,
   document: window.document,
@@ -144,7 +144,7 @@ const native = createKernelClient('https://kernel.test', {
       return Response.json({
         thread: { ...thread.thread, id: post.threadId, boardId: input.boardId, firstPost: post },
       });
-    if (path === `/v1/boards/${input.boardId}`)
+    if (path === `/v1/audiences/${input.boardId}`)
       return Response.json({ board: { id: input.boardId, title: 'Private native board', availability: 'available' } });
     if (path === '/v1/accounts') return Response.json({ accounts: [author] });
     throw new Error(`Unexpected native read: ${request.url}`);

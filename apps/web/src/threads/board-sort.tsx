@@ -38,7 +38,7 @@ export function BoardSortNav({
       {boardSorts.map((option) => (
         <Link
           key={option}
-          to="/boards/$id"
+          to="/audiences/$id"
           params={{ id: boardId }}
           search={{
             ...(option === 'active' ? {} : { sort: option }),

@@ -10,7 +10,7 @@ export function boardAtomLink(board: Board, origin: string) {
   return {
     rel: 'alternate',
     type: boardAtomType,
-    href: `${origin}/boards/${board.id}/atom.xml`,
+    href: `${origin}/audiences/${board.id}/atom.xml`,
     title: board.title?.trim() || 'REZICS Board',
   };
 }

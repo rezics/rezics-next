@@ -145,7 +145,7 @@ test('thread and board thread reads report moved partitions without effects and 
   try {
     const before = await effects(boardId, thread.id, partition);
     for (const reader of [undefined, bearer]) {
-      for (const path of [`/v1/threads/${thread.id}`, `/v1/boards/${boardId}/threads`]) {
+      for (const path of [`/v1/threads/${thread.id}`, `/v1/audiences/${boardId}/threads`]) {
         const result = await get(path, reader);
         expect(result.response.status).toBe(503);
         expect(result.body.code).toBe('partition_unavailable');
@@ -163,7 +163,7 @@ test('thread and board thread reads report moved partitions without effects and 
     const threadRead = await get(`/v1/threads/${thread.id}`, reader);
     expect(threadRead.response.status).toBe(200);
     expect(threadRead.body.thread.id).toBe(thread.id);
-    const boardRead = await get(`/v1/boards/${boardId}/threads`, reader);
+    const boardRead = await get(`/v1/audiences/${boardId}/threads`, reader);
     expect(boardRead.response.status).toBe(200);
     expect(boardRead.body.threads.some((entry: { id: string }) => entry.id === thread.id)).toBe(true);
   }

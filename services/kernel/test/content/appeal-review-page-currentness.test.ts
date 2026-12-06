@@ -35,7 +35,7 @@ async function selected(label: string, resolved = false) {
     await fixture.completeRegisteredCommand(people.reviewer.accountId, resolution.key, 'content.resolve-appeal');
   }
   await fixture.grant(thread.threadId, people.decider.accountId, ['moderation:takedown']);
-  return { boardId, thread, record, path: `/v1/boards/${boardId}/appeals?limit=2` };
+  return { boardId, thread, record, path: `/v1/audiences/${boardId}/appeals?limit=2` };
 }
 
 for (const resolved of [false, true]) {

@@ -13,14 +13,14 @@ const meta = {
 export default meta;
 
 export const Discussion = {
-  render: () => <PageStory visitor="Signed In" path={`/boards/${discussionBoard.board.id}/new`} />,
+  render: () => <PageStory visitor="Signed In" path={`/audiences/${discussionBoard.board.id}/new`} />,
 };
 
 export const Review = {
   render: () => (
     <PageStory
       visitor="Signed In"
-      path={`/boards/${reviewBoard.id}/new?${new URLSearchParams({ subject: reviewSubject.subject.id, subjectTitle: 'Review subject' })}`}
+      path={`/audiences/${reviewBoard.id}/new?${new URLSearchParams({ subject: reviewSubject.subject.id, subjectTitle: 'Review subject' })}`}
     />
   ),
 };

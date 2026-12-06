@@ -132,7 +132,7 @@ export async function realmBoardWorld() {
   async function board(id = conceptId, key = crypto.randomUUID(), bearer = owner.bearer) {
     return call(
       'POST',
-      `/v1/realms/${realm.realmId}/boards`,
+      `/v1/realms/${realm.realmId}/audiences`,
       { conceptId: id, title: 'Native Concept board', visibility: 'published' },
       { key, bearer },
     );

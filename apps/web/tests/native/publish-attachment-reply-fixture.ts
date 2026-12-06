@@ -77,7 +77,7 @@ export async function createPublishAttachmentWorkBoard(stack: NativeWebStack): P
   const boardTitle = `Work board discussion ${suffix}`;
   const { board } = await requireOk<{
     board: { id: string; realmId: string | null; purpose: string; visibility: string; availability: string };
-  }>(stack, 'alice', 'POST', '/v1/boards', {
+  }>(stack, 'alice', 'POST', '/v1/audiences', {
     conceptId: subject.id,
     title: boardTitle,
     purpose: 'discussion',
@@ -92,7 +92,7 @@ export async function createPublishAttachmentWorkBoard(stack: NativeWebStack): P
     throw new Error(`Work-board fixture did not admit a published Global discussion Board: ${JSON.stringify(board)}`);
 
   const query = new URLSearchParams({ purpose: 'discussion', limit: '100' });
-  const directory = await call(stack, undefined, 'GET', `/v1/boards?${query}`);
+  const directory = await call(stack, undefined, 'GET', `/v1/audiences?${query}`);
   if (!directory.response.ok)
     throw new Error(
       `Anonymous board directory failed (${directory.response.status}): ${JSON.stringify(directory.value)}`,
@@ -111,8 +111,8 @@ export async function createPublishAttachmentWorkBoard(stack: NativeWebStack): P
     boardId: board.id,
     boardTitle,
     conceptId: subject.id,
-    boardUrl: `${stack.web}/en/boards/${board.id}`,
-    newThreadUrl: `${stack.web}/en/boards/${board.id}/new`,
+    boardUrl: `${stack.web}/en/audiences/${board.id}`,
+    newThreadUrl: `${stack.web}/en/audiences/${board.id}/new`,
   };
 }
 

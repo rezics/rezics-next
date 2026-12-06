@@ -10,7 +10,7 @@ import { BookRatingStars } from './book-rating-stars';
 import { OverviewSection } from './overview-section';
 import { SubjectRatingControl } from './rating-control';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
-import { communityEntryHref, communityRegionReturnTo, subjectPublicationHref } from './subject-community-navigation';
+import { communityRegionReturnTo, subjectPublicationHref } from './subject-community-navigation';
 import { SubjectCommunityContext, useSubjectCommunity } from './subject-community-view';
 import { GLOBAL, suppliedRatingSources } from './subject-ratings';
 import {
@@ -88,21 +88,14 @@ function BookReviewAuthoringAction({
   const permitted = entry.action === 'allowed' && session === 'signed-in' && community?.reader != null;
   const signIn = entry.action === 'sign-in' && session === 'signed-out';
   if (!permitted && !signIn) return null;
-  const composer = entry.board
-    ? communityEntryHref({
-        locale,
-        boardId: entry.board.id,
-        subjectId,
-        subjectLabel: subjectTitle,
-        ...(regionalReturn ? { returnTo: regionalReturn } : {}),
-      })
-    : subjectPublicationHref({
-        locale,
-        placeId: ready.context.place.id,
-        subjectId,
-        kind: 'review',
-        ...(regionalReturn ? { returnTo: regionalReturn } : {}),
-      });
+  const composer = subjectPublicationHref({
+    locale,
+    placeId: ready.context.place.id,
+    subjectId,
+    kind: 'review',
+    ...(entry.board ? { audienceId: entry.board.id } : {}),
+    ...(regionalReturn ? { returnTo: regionalReturn } : {}),
+  });
   return (
     <a
       className={actionClass}

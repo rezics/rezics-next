@@ -286,7 +286,7 @@ export async function createAgentProfileDriver(): Promise<AgentProfileDriver> {
     );
     const board = (
       await json(
-        await command(alice.credential, `/v1/realms/${realm.realmId}/boards`, {
+        await command(alice.credential, `/v1/realms/${realm.realmId}/audiences`, {
           conceptId: concept.id,
           title: 'Profile board',
           visibility: 'published',

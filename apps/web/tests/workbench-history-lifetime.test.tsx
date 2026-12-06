@@ -68,7 +68,7 @@ const native = createKernelClient('https://kernel.invalid', {
             targetContext: { state: 'concealed' },
           }
         : { viewer: { kind: 'board-moderator' }, entries: [entry], nextCursor: null };
-    expect(['/v1/boards/board-one/moderation-history', '/v1/moderation-decisions/decision']).toContain(path);
+    expect(['/v1/audiences/board-one/moderation-history', '/v1/moderation-decisions/decision']).toContain(path);
     return Response.json(data, { headers: { [SESSION_HEADER]: 'native-source' } });
   }) as typeof fetch,
 });

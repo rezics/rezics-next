@@ -6,6 +6,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { readDraftMediaStates } from './media-state';
 import type { EditFailure, RevisedPost, WriteFailure } from './actions';
 import type { CommunityPollInput } from './community-poll-draft';
+import type { PublicationScope } from './publication-scope';
 
 type Refusal = (status: number, headers: HeadersInit | undefined, body?: unknown) => WriteFailure;
 export type StartedThread = NonNullable<Awaited<ReturnType<KernelClient['threads']['post']>>['data']>['thread'];
@@ -36,22 +37,13 @@ type DiscussionFields = {
 };
 export type StartThreadInput = StartThreadBase &
   (
-    | ({ boardId: string; placeId?: never } & (
+    | ({ boardId: string; placeId?: never; audienceId?: never } & (
         | ReviewFields
-        | {
-            kind: 'rules';
-            licence: 'LicenseRef-rezics-terms';
-            subjectIds?: never;
-            subjectId?: never;
-            voteCitation?: never;
-          }
         | (DiscussionFields &
             ({ subjectIds: string[]; subjectId?: never } | { subjectId?: string; subjectIds?: never }))
       ))
-    | ({ boardId?: never; placeId: string } & (
-        | ReviewFields
-        | (DiscussionFields & { subjectId: string; subjectIds?: string[] })
-      ))
+    | ({ boardId?: never } & PublicationScope &
+        (ReviewFields | (DiscussionFields & { subjectId?: string; subjectIds?: string[] })))
   );
 
 /** Validate without coercion, deduplication or truncation; order is part of the command intent. */
@@ -90,8 +82,7 @@ export async function startThreadRequest(
   refusal: Refusal,
 ): Promise<{ ok: true; thread: StartedThread } | WriteFailure> {
   if (input.kind === 'review' && 'subjectIds' in input) throw new Error('Invalid review draft');
-  const subjectIds =
-    input.kind === 'review' ? [input.subjectId] : input.kind === 'rules' ? [] : discussionSubjectIds(input);
+  const subjectIds = input.kind === 'review' ? [input.subjectId] : discussionSubjectIds(input);
   await prepareSession(request, sessionEnv);
   const authorization = viewerCredential(request);
   if (!authorization) throw new Error('A signed-in session is required to post.');
@@ -109,8 +100,12 @@ export async function startThreadRequest(
       input.placeId !== undefined
         ? {
             placeId: input.placeId,
-            subjectId: input.subjectId,
-            ...(citations ?? (subjectIds.length > 0 ? { subjectIds } : {})),
+            ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
+            ...(input.audienceId === undefined ? {} : { audienceId: input.audienceId }),
+            ...(citations ?? {
+              ...(input.audienceId === undefined ? {} : { kind: 'discussion' as const }),
+              ...(subjectIds.length > 0 ? { subjectIds } : {}),
+            }),
             ...poll,
           }
         : { boardId: input.boardId, subjectIds, ...citations, ...poll };
@@ -119,12 +114,7 @@ export async function startThreadRequest(
         ...destination,
         title: input.title,
         body: input.body,
-        licence:
-          input.kind === 'rules'
-            ? input.licence
-            : 'licence' in input
-              ? (input.licence ?? 'LicenseRef-rezics-terms')
-              : 'LicenseRef-rezics-terms',
+        licence: 'licence' in input ? (input.licence ?? 'LicenseRef-rezics-terms') : 'LicenseRef-rezics-terms',
         visibility: input.kind === undefined ? (input.visibility ?? 'published') : 'published',
         ...(input.mediaIds === undefined || input.mediaIds.length === 0 ? {} : { mediaIds: input.mediaIds }),
       },

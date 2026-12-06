@@ -88,7 +88,7 @@ test('A currently readable thread supplies native acting-author erasure admissio
         await barrier.entered;
         const boardId = anonymous.value!.thread.boardId as string;
         await f.command(
-          `/v1/boards/${boardId}:takeDown`,
+          `/v1/audiences/${boardId}:takeDown`,
           { reason: 'Current containing board is hidden' },
           f.governance,
           200,

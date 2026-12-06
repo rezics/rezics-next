@@ -5,7 +5,7 @@ import { assertXmlText, escapeXml, xmlDeclaration } from '../sitemap/xml.ts';
 import { boardAtomContentId, boardAtomLink, boardAtomType } from './board-atom.ts';
 import { threadHref } from './thread-href.ts';
 
-const boardAtomRoute = /^\/boards\/([^/]+)\/atom\.xml$/;
+const boardAtomRoute = /^\/audiences\/([^/]+)\/atom\.xml$/;
 const pageSize = 20;
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const hidden = (status: number) => status === 404 || status === 403;
@@ -15,7 +15,7 @@ export function boardAtomId(pathname: string): string | undefined {
 }
 
 type BoardClient = Pick<KernelClient, 'boards'>;
-type BoardResource = ReturnType<BoardClient['boards']>;
+type BoardResource = ReturnType<BoardClient['audiences']>;
 type BoardThreads = NonNullable<Awaited<ReturnType<BoardResource['threads']['get']>>['data']>;
 
 function xmlTitle(title: string | null): string | undefined {
@@ -73,7 +73,7 @@ export async function boardAtomResponse(
     const origin = validatePublicOrigin(publicOrigin);
     return await readWithin(
       async (signal) => {
-        const resource = createAnonymousClient()?.boards({ id: boardId });
+        const resource = createAnonymousClient()?.audiences({ id: boardId });
         if (!resource) return new Response(null, { status: 503, headers });
         const fetch = { cache: 'no-store', credentials: 'omit', redirect: 'manual', signal } as const;
         const boardResult = await resource.get({ fetch });
@@ -88,7 +88,7 @@ export async function boardAtomResponse(
 
         const topics = entries(page.data, boardId);
         const self = escapeXml(feed.href);
-        const boardHref = escapeXml(`${origin}/${locale}/boards/${boardId}`);
+        const boardHref = escapeXml(`${origin}/${locale}/audiences/${boardId}`);
         const updated = topics[0]?.createdAt ?? atomDate(board.createdAt);
         if (!updated) return new Response(null, { status: 503, headers });
         const body = [

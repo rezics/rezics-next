@@ -140,6 +140,7 @@ export type RealmCommunitySelection = Readonly<{
 export type RealmRecent<T, M> = Readonly<{
     state: 'current';
     complete: boolean;
+    pinRevision: string;
     threads: readonly Readonly<{
         thread: T;
         target: Readonly<{
@@ -150,12 +151,15 @@ export type RealmRecent<T, M> = Readonly<{
         comments: M | {
             state: 'unavailable';
         };
+        pinned: boolean;
     }>[];
 }>;
 export type RealmCommunityPorts<D, C, _B extends RealmCommunityBoard, T extends RealmCommunityThread, M, S extends RealmCommunitySelection> = Readonly<{
     recent(dependencies: D, board: string, context: C): Promise<{
         threads: readonly T[];
         complete: boolean;
+        pinRevision: string;
+        pinned: ReadonlySet<string>;
         current(): Promise<boolean>;
     }>;
     activity(dependencies: D): {

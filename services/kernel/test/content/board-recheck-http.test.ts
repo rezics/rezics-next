@@ -291,7 +291,7 @@ test('a board taken down after its check and before post preparation discloses n
     const path = surfaces(f)[index]!;
     const result = await heldRead(path, f, async () => {
       expect(
-        await call('POST', `/v1/boards/${f.board}:takeDown`, moderatorToken, { reason: 'Privacy reduced' }),
+        await call('POST', `/v1/audiences/${f.board}:takeDown`, moderatorToken, { reason: 'Privacy reduced' }),
       ).toMatchObject({ status: 200 });
     });
     await hidden(path, f, result);

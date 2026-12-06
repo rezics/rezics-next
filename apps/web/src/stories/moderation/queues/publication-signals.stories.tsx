@@ -33,7 +33,7 @@ const signal = {
 };
 
 const reviewedAt = '2026-11-24T14:36:00.000Z';
-const signalsPath = `/v1/boards/${boardId}/moderation/publicationSignals`;
+const signalsPath = `/v1/audiences/${boardId}/moderation/publicationSignals`;
 function prepareSignals(access: 'review' | 'read-only' | 'denied', loseReceipt = false) {
   return () => {
     const previous = globalThis.fetch;

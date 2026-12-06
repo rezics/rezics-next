@@ -60,7 +60,7 @@ async function withDom(
     flush: () => Promise<void>;
   }) => Promise<void>,
 ) {
-  const window = new Window({ url: 'https://site.test/en/boards/community/moderation' });
+  const window = new Window({ url: 'https://site.test/en/audiences/community/moderation' });
   const globals = {
     window,
     document: window.document,
@@ -569,7 +569,7 @@ test('unavailable revision stays undisclosed and current target gates/labels rem
       );
       expect(host.querySelector('h1')?.textContent).toBe(m.moderation_reports_heading());
       const back = [...host.querySelectorAll('a')].find((node) => node.textContent === m.moderation_queue_back())!;
-      expect(back.getAttribute('href')).toMatch(/\/boards\/community$/);
+      expect(back.getAttribute('href')).toMatch(/\/audiences\/community$/);
       expect(back.className).toContain('min-h-11');
       expect(back.closest('form, details')).toBeNull();
       expect(host.querySelector('code')?.textContent).toBe(report.target.id);

@@ -76,7 +76,7 @@ function PhotoPost({ variant }: { variant: Variant }) {
   const card = mediaCard(variant);
   const { thread } = card;
   return (
-    <PatternStory visitor="Signed Out" path={`/${locale}/boards/${thread.boardId}`}>
+    <PatternStory visitor="Signed Out" path={`/${locale}/audiences/${thread.boardId}`}>
       <main className="mx-auto w-full max-w-[46rem] min-w-0 px-2 py-4 sm:px-6 sm:py-6">
         <BoardFeed
           boardId={thread.boardId}

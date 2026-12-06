@@ -128,9 +128,9 @@ function installFixture(large = false) {
     const { origin, pathname, searchParams } = new URL(request.url);
     if (origin !== storyKernelOrigin) return previous(input, init);
     if (request.method === 'GET') {
-      if (pathname === `/v1/boards/${boardId}`)
+      if (pathname === `/v1/audiences/${boardId}`)
         return Response.json({ board: { ...boardRecording.board, purpose: 'reviews', title: 'Book reviews' } });
-      if (pathname === `/v1/boards/${boardId}/slowMode`)
+      if (pathname === `/v1/audiences/${boardId}/slowMode`)
         return Response.json({
           intervalSeconds: 0,
           retryAt: null,
@@ -230,7 +230,7 @@ function ReviewStory({ edit, large = false }: { edit?: boolean; large?: boolean 
   const search = new URLSearchParams({ subject: workId, subjectTitle: subjectRecording.subject.labels.en });
   const entry = edit
     ? threadLocation(locale, { id: threadRecording.thread.id, title: reviewTitle })
-    : `/${locale}/boards/${boardId}/new?${search}`;
+    : `/${locale}/audiences/${boardId}/new?${search}`;
   return (
     <PageStory
       visitor="Signed In"

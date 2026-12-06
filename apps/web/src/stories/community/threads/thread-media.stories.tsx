@@ -105,7 +105,7 @@ async function examplePage(state: State): Promise<ThreadReadingPage> {
               : [];
           return Response.json({ ...page, documentMedia: { state, documents } });
         }
-        if (path.includes('/boards/') || path.includes('/subjects/')) return new Response(null, { status: 404 });
+        if (path.includes('/audiences/') || path.includes('/subjects/')) return new Response(null, { status: 404 });
         throw new Error(`Unexpected thread media example read: ${path}`);
       },
       { preconnect() {} },

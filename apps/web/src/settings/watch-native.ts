@@ -309,7 +309,7 @@ export function decodeWatchPage(
     const href =
       kind === 'thread'
         ? threadHref(getLocale(), { id: item.resourceId, title: item.title as string | null })
-        : localizeHref(`/boards/${encodeURIComponent(item.resourceId)}`);
+        : localizeHref(`/audiences/${encodeURIComponent(item.resourceId)}`);
     return { ...shared, target: { title, href, place } };
   });
   return { viewer, actions, watches, next: value.next as string | null };

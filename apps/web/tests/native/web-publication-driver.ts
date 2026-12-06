@@ -505,7 +505,7 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
       ['collection', '/v1/sitemap/collections'],
       ['realm', '/v1/sitemap/realms'],
       ['space', '/v1/sitemap/spaces'],
-      ['board', '/v1/sitemap/boards'],
+      ['board', '/v1/sitemap/audiences'],
       ['thread', '/v1/sitemap/threads'],
       ['subject', '/v1/subject-pages'],
     ] as const;

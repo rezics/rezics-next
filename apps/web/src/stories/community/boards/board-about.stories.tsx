@@ -88,7 +88,7 @@ async function loadExample(state: State) {
       fetch: Object.assign(
         async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]): ReturnType<typeof fetch> => {
           const path = new URL(new Request(input, init).url).pathname;
-          if (state !== 'global' && path === `/v1/boards/${realmBoard.board.id}`) {
+          if (state !== 'global' && path === `/v1/audiences/${realmBoard.board.id}`) {
             return Response.json({
               board: {
                 ...realmBoard.board,

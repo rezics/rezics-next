@@ -98,7 +98,7 @@ async function load(
       }
       if (path === `/v1/realms/${realm.realmId}/presentation`)
         return Response.json({ community: options.community ?? community }, { status: options.status ?? 200 });
-      if (path.endsWith('/boards') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
+      if (path.endsWith('/audiences') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
       throw new Error(`Unexpected enrichment request: ${request.method} ${path}`);
     },
   });
@@ -280,7 +280,7 @@ async function loadOrphaned(
       }
       if (path === `/v1/realms/${realm.realmId}/presentation`)
         return Response.json({ community: options.community ?? community }, { status: options.status ?? 200 });
-      if (path.endsWith('/boards') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
+      if (path.endsWith('/audiences') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
       throw new Error(`Unexpected orphan enrichment request: ${request.method} ${path}`);
     },
   });

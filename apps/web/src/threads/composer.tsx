@@ -40,6 +40,7 @@ import { ComposerAttachmentRow } from './thread-upload-episode/attachment-row';
 import { ExistingReviewNotice } from './write-prompts';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
+import type { PublicationScope } from './publication-scope';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-departure';
 import { EditConflictRecovery } from './edit-conflict-recovery';
 import { SlowModeEligibility } from './slow-mode';
@@ -689,7 +690,7 @@ type PostComposerProps<T, Context> = {
   canStart?: boolean;
   containerId?: string;
   boardId?: string;
-  openingScope?: { placeId: string; subjectId: string };
+  openingScope?: PublicationScope & { subjectId?: string };
   openingImages?: boolean;
   slowModeScopeKey?: string;
   slowModeCredentialMode?: string;
@@ -1201,7 +1202,7 @@ function PostComposerContent<T, Context = undefined>({
     // The installed snapshot port reports rich input synchronously, then publishes
     // its admitted snapshot. Never flatten or rewalk that document on every input.
     if (target.classList.contains('ProseMirror')) return;
-    const next = fromPlainText(target.innerText, 'blocks');
+    const next = fromPlainText(target.innerText, bodyRef.current.profile);
     const hasMedia = target.querySelector('img, [data-media-id], [data-type="image"]') !== null;
     setBodyCanSend(hasDocumentContent(next) || hasMedia);
     invalidateWriting();
@@ -1320,7 +1321,7 @@ function PostComposerContent<T, Context = undefined>({
         // For newer writing this runs only after the existing departure owner confirms its discard.
         request.current = null;
         setAcknowledged(null);
-        const empty = fromPlainText('', 'blocks');
+        const empty = fromPlainText('', initialBody?.profile ?? 'blocks');
         pruneCopiedImages(empty);
         mediaUpload.retire();
         setEditorGeneration((generation) => generation + 1);
@@ -1993,7 +1994,7 @@ function InlinePostEditorContent({
     noteLiveHostInput();
     // Tiptap publishes the structured snapshot; only the pre-hydration fallback is plain text.
     if (target.classList.contains('ProseMirror')) return;
-    const next = fromPlainText(target.innerText, 'blocks');
+    const next = fromPlainText(target.innerText, bodyRef.current.profile);
     invalidateInspection();
     bodyRef.current = next;
     setBody(next);

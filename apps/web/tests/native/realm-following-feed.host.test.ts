@@ -88,7 +88,7 @@ nativeTest(
         'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
       },
     });
-    const { board } = await write<{ board: { id: string } }>('bob', `/v1/realms/${realm.realmId}/boards`, {
+    const { board } = await write<{ board: { id: string } }>('bob', `/v1/realms/${realm.realmId}/audiences`, {
       conceptId: concept.id,
       title: 'Reading discussion',
       visibility: 'published',

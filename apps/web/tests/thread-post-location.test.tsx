@@ -44,7 +44,7 @@ function native(mode: 'available' | 'missing' | 'withdrawn') {
         expect(url.searchParams.get('cursor')).toBe(cursor);
         return Response.json({ posts: mode === 'withdrawn' ? [] : [target], next: 'signed-next' });
       }
-      if (url.pathname.startsWith('/v1/boards/')) return Response.json({}, { status: 404 });
+      if (url.pathname.startsWith('/v1/audiences/')) return Response.json({}, { status: 404 });
       throw new Error(`Unexpected read: ${url}`);
     },
   });

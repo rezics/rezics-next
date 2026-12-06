@@ -564,7 +564,7 @@ export function inboxOpenHref(item: InboxNotice, threadHref: InboxContentPort['t
   )
     return undefined;
   if (open.kind === 'board' && item.target.boardId === open.boardId)
-    return localizeHref(`/boards/${encodeURIComponent(open.boardId)}`);
+    return localizeHref(`/audiences/${encodeURIComponent(open.boardId)}`);
   if (open.kind === 'thread' && item.target.threadId === open.threadId)
     return threadHref(getLocale(), { id: open.threadId, title: item.target.threadTitle });
   if (open.kind === 'subject' && item.kind === 'geo_subscription' && item.target.subjectId === open.subjectId)

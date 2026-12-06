@@ -349,7 +349,7 @@ async function provisionBoard(
     kernel,
     creator,
     'POST',
-    `/v1/realms/${realm.realmId}/boards`,
+    `/v1/realms/${realm.realmId}/audiences`,
     { conceptId: concept.id, title: `${label} board`, visibility },
   );
   return { id: board.id, route: board.route };
@@ -994,7 +994,7 @@ function bindDriver(system: NativeContentSystem): ContentThreadDriver {
       });
     },
     async readList(boardId, actor) {
-      const response = await send('GET', `/v1/boards/${routedId(boardId)}/threads?limit=100`, actor);
+      const response = await send('GET', `/v1/audiences/${routedId(boardId)}/threads?limit=100`, actor);
       return parsed(response, (body) => {
         const threads = (body as { threads?: ProductThread[] }).threads;
         if (!Array.isArray(threads)) throw new Error('Content board is missing threads');

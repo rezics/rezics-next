@@ -35,10 +35,10 @@ WITH input AS NOT MATERIALIZED (
           (i.new_thread AND i.container_id = p.thread_id
             AND i.authorization_resource_id = COALESCE(t.publication_audience_id, t.publication_place_id)
             AND i.publication_place_id = t.publication_place_id
-            AND i.publication_subject_id = t.discussion_subject_id
+            AND i.publication_subject_id IS NOT DISTINCT FROM t.discussion_subject_id
             AND m.reservation_board_id = t.board_id
             AND m.reservation_place_id = t.publication_place_id
-            AND m.reservation_subject_id = t.discussion_subject_id)
+            AND m.reservation_subject_id IS NOT DISTINCT FROM t.discussion_subject_id)
           OR
           (NOT i.new_thread AND i.container_id IN (p.thread_id, p.post_id, p.reply_to_post_id)
             AND i.authorization_resource_id IN (p.thread_id, p.post_id, p.reply_to_post_id)

@@ -677,7 +677,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
         },
       );
       const created = asRecord(
-        await setup('POST', `/v1/realms/${realmId}/boards`, author, {
+        await setup('POST', `/v1/realms/${realmId}/audiences`, author, {
           conceptId,
           title: label,
           visibility: 'published',
@@ -924,7 +924,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     if (input.query !== undefined) params.set('query', input.query);
     const response = await call({
       method: 'GET',
-      path: `/v1/boards/${board.id}/threads?${params.toString()}`,
+      path: `/v1/audiences/${board.id}/threads?${params.toString()}`,
       persona,
     });
     if (!response.ok) return { response };
@@ -946,7 +946,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
 
   async function read(persona: Persona, target: Target, revisionId?: string): Promise<Reply<Item>> {
     if (target.kind === 'board')
-      return { response: await call({ method: 'GET', path: `/v1/boards/${target.id}`, persona }) };
+      return { response: await call({ method: 'GET', path: `/v1/audiences/${target.id}`, persona }) };
     if (target.kind === 'thread' && revisionId === undefined) {
       const response = await call({ method: 'GET', path: `/v1/threads/${target.id}`, persona });
       if (!response.ok) return { response };
@@ -1715,7 +1715,7 @@ export async function openMeasuredDisclosure(database: GrowthDatabase): Promise<
       async operation(db, _scale, _repetition) {
         if (db.pool !== database.pool) throw new Error('Measured disclosure list must use the observed growth pool');
         const request = kernel.handle(
-          new Request(`${AUDIENCE}/v1/boards/${boardId}/threads?limit=10`, { method: 'GET' }),
+          new Request(`${AUDIENCE}/v1/audiences/${boardId}/threads?limit=10`, { method: 'GET' }),
         );
         pendingRequests.add(request);
         let response: Response;

@@ -474,9 +474,9 @@ async function recordBoardRealm(input: {
   });
   const recorded = new Map<string, JsonObject>();
   for (const [name, path] of [
-    ['board-realm', `/v1/boards/${boardId}`],
+    ['board-realm', `/v1/audiences/${boardId}`],
     ['board-realm-realm', `/v1/realms/${realmId}`],
-    ['board-realm-threads', `/v1/boards/${boardId}/threads`],
+    ['board-realm-threads', `/v1/audiences/${boardId}/threads`],
     ['board-realm-thread', `/v1/threads/${threadId}`],
     ['board-realm-thread-posts', `/v1/threads/${threadId}/posts`],
   ] as const)
@@ -1582,8 +1582,8 @@ async function main(): Promise<void> {
     if (recorded.get('missing-subject-page')?.code !== 'not_found')
       throw new Error(`missing-subject-page is not not_found: ${JSON.stringify(recorded.get('missing-subject-page'))}`);
   }
-  await expectStatus('board', `/v1/boards/${boardId}`, 200);
-  await expectStatus('board-threads', `/v1/boards/${boardId}/threads`, 200);
+  await expectStatus('board', `/v1/audiences/${boardId}`, 200);
+  await expectStatus('board-threads', `/v1/audiences/${boardId}/threads`, 200);
   await expectStatus('thread', `/v1/threads/${threadId}`, 200);
   await expectStatus('thread-posts', `/v1/threads/${threadId}/posts`, 200);
 

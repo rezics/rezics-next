@@ -114,7 +114,7 @@ export async function openThreadBoardSystem() {
         labels: { en: 'Controlled discussion concept' },
       });
       await seedGovernanceAuthority(pool, 0, GLOBAL_CONTEXT, moderator.id, ['board:create']);
-      const { board } = await command<{ board: Board }>('POST', '/v1/boards', {
+      const { board } = await command<{ board: Board }>('POST', '/v1/audiences', {
         conceptId: concept.id,
         title: 'Controlled discussion Board',
         purpose: 'discussion',
@@ -238,7 +238,7 @@ export async function openThreadBoardSystem() {
         await command('POST', '/v1/grants:revoke', readGrants.get(board.id)!);
       },
       async takedown(board: Board) {
-        await command('POST', `/v1/boards/${board.id}:takeDown`, { reason: 'Controlled late Board takedown' });
+        await command('POST', `/v1/audiences/${board.id}:takeDown`, { reason: 'Controlled late Board takedown' });
       },
       async close() {
         try {

@@ -116,7 +116,7 @@ test('served discovery selects a direct Board or independent Global queue, inspe
         });
       }
       expect(url.searchParams.get('limit')).toBe('20');
-      if (url.pathname === '/v1/boards/direct-board/moderation-history') {
+      if (url.pathname === '/v1/audiences/direct-board/moderation-history') {
         calls.push('history:direct-board');
         expect(Object.fromEntries(url.searchParams)).toEqual({ limit: '20', targetKind: 'all' });
         return response({ entries: [decision], nextCursor: null, viewer: { kind: 'board-moderator' } });
@@ -126,7 +126,7 @@ test('served discovery selects a direct Board or independent Global queue, inspe
         calls.push(`directory:${url.searchParams.get('cursor')}:${url.searchParams.get('realmId')}`);
         return Response.json(directoryAvailable ? directory : { state: 'unavailable', items: [], next: null });
       }
-      const board = /^\/v1\/boards\/([^/]+)\/reports$/.exec(url.pathname);
+      const board = /^\/v1\/audiences\/([^/]+)\/reports$/.exec(url.pathname);
       if (board) {
         calls.push(`board:${board[1]}:${url.searchParams.get('cursor') ?? undefined}`);
         return Response.json({ reports: [report], next: 'queue-next' });

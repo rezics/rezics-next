@@ -159,7 +159,7 @@ async function board(visibility: 'public' | 'protected'): Promise<{ board: Board
     },
   });
   await json(owner, 'PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, realm.headRevisionId);
-  const result = await json<{ board: Board }>(owner, 'POST', `/v1/realms/${realm.realmId}/boards`, {
+  const result = await json<{ board: Board }>(owner, 'POST', `/v1/realms/${realm.realmId}/audiences`, {
     conceptId: concept.id,
     title: 'Ranked discussion',
     visibility: 'published',
@@ -291,7 +291,7 @@ async function pages(board: Board, threads: readonly RankedThread[], time = at) 
       for (let offset = 0; offset < expected.length; offset += 2) {
         const query = new URLSearchParams({ sort, limit: '2' });
         if (cursor) query.set('cursor', cursor);
-        const page = await json<Page>(actor, 'GET', `/v1/boards/${board.id}/threads?${query}`);
+        const page = await json<Page>(actor, 'GET', `/v1/audiences/${board.id}/threads?${query}`);
         const ids = page.threads.map(({ id }) => id);
         expect(ids, `${actor?.actor.accountId ?? 'anonymous'} ${sort} page ${offset / 2}`).toEqual(
           expected.slice(offset, offset + 2),
@@ -344,7 +344,7 @@ test.serial(
         const response = await request(
           actor,
           'GET',
-          `/v1/boards/${protectedListing.board.id}/threads?sort=${sort}&limit=2`,
+          `/v1/audiences/${protectedListing.board.id}/threads?sort=${sort}&limit=2`,
         );
         expect(response.status).toBe(404);
         expect(await response.text()).not.toContain(hidden.id);

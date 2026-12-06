@@ -235,7 +235,7 @@ export function moderationRoutes(
       },
     )
     .get(
-      '/v1/boards/:id/moderation-history',
+      '/v1/audiences/:id/moderation-history',
       {
         params,
         query: ModerationHistoryQuerySchema,
@@ -264,7 +264,7 @@ export function moderationRoutes(
       },
     )
     .get(
-      '/v1/boards/:id/moderation/publicationSignals',
+      '/v1/audiences/:id/moderation/publicationSignals',
       {
         params,
         query: t.Object(
@@ -351,7 +351,7 @@ export function moderationRoutes(
       },
     )
     .post(
-      customMethod('/v1/boards/:id/moderation/publicationSignals/:signalId', 'markReviewed'),
+      customMethod('/v1/audiences/:id/moderation/publicationSignals/:signalId', 'markReviewed'),
       {
         ...pointOptions,
         params: t.Object({ id: t.String(), signalId: t.String() }, { additionalProperties: false }),
@@ -386,7 +386,7 @@ export function moderationRoutes(
       },
     )
     .post(
-      customMethod('/v1/boards/:id', 'takeDown'),
+      customMethod('/v1/audiences/:id', 'takeDown'),
       { ...pointOptions, detail: detail('board.takedown', 'moderation:takedown', 'board') },
       async ({ params: { id }, actor, body, request, admission, job, session }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');

@@ -60,12 +60,11 @@ export declare function listBoardThreads(dependencies: ContentBoardDependencies,
  * while one raw lookahead only determines whether the same source can continue. */
 export declare function listBoardOpeningThreads(dependencies: ContentBoardDependencies, boardId: string, context: ReadContext, input?: BoardOpeningPageInput): Promise<BoardThreadPage>;
 export declare const BOARD_RECENT_THREAD_LIMIT = 3;
-/** A small original newest prefix, using the Board opening's native ordered
- * candidate source and exact disclosure. No pins, refills, rank or history reads.
- * Retain private source witnesses through the containing page's foreign work.
- */
+/** A bounded Home preview takes ordered pins first, then distinct newest candidates. */
 export declare function observeBoardRecentThreads(dependencies: ContentBoardDependencies, boardId: string, context: ReadContext): Promise<{
     threads: ThreadView[];
     complete: boolean;
+    pinRevision: string;
+    pinned: Set<string>;
     current(): Promise<boolean>;
 }>;

@@ -16,13 +16,13 @@ let world: Awaited<ReturnType<typeof realmBoardWorld>>;
 const tokens = testTokens();
 const expected = { discussion: [] as string[], reviews: [] as string[] };
 const scope = (purpose: string | null = null, limit = 1) => ({
-  route: 'GET /v1/boards',
+  route: 'GET /v1/audiences',
   viewer: null,
   query: { purpose, limit },
 });
 async function get(query = '', app: Pick<typeof world.kernel, 'handle'> = world.kernel, bearer?: string) {
   return app.handle(
-    new Request('http://kernel.test/v1/boards' + query, {
+    new Request('http://kernel.test/v1/audiences' + query, {
       headers: bearer ? { authorization: 'Bearer ' + bearer } : {},
     }),
   );
@@ -37,7 +37,7 @@ beforeAll(async () => {
   });
   for (const purpose of ['discussion', 'reviews'] as const) {
     for (let index = 0; index < 2; index++) {
-      const result = await world.checked('POST', '/v1/boards', {
+      const result = await world.checked('POST', '/v1/audiences', {
         conceptId: world.conceptId,
         title: 'Global ' + purpose,
         purpose,
@@ -45,7 +45,7 @@ beforeAll(async () => {
       });
       expected[purpose].push(result.board.id as string);
     }
-    await world.checked('POST', '/v1/boards', {
+    await world.checked('POST', '/v1/audiences', {
       conceptId: world.conceptId,
       title: 'Private ' + purpose,
       purpose,
@@ -62,7 +62,7 @@ afterAll(async () => {
 // When: anonymous and governance readers page a selected purpose.
 // Then: return the true matching boards and an exact signed continuation.
 test('anonymous and governance readers discover actual empty Global boards by purpose with signed continuation', async () => {
-  const operation = openApiDocument(world.kernel).paths?.['/v1/boards']?.get;
+  const operation = openApiDocument(world.kernel).paths?.['/v1/audiences']?.get;
   expect(operation).toMatchObject({ 'x-exposure': 'public', 'x-action': 'board:read' });
   expect(operation).not.toHaveProperty('x-resource-types');
   for (const purpose of ['discussion', 'reviews'] as const) {
@@ -85,7 +85,7 @@ test('anonymous and governance readers discover actual empty Global boards by pu
           availability: 'available',
         });
         expect(
-          await (await world.kernel.handle(new Request('http://kernel.test/v1/boards/' + board.id))).json(),
+          await (await world.kernel.handle(new Request('http://kernel.test/v1/audiences/' + board.id))).json(),
         ).toEqual({ board });
         ids.push(board.id);
       }
@@ -108,7 +108,7 @@ test('strict native query bounds and endpoint, normalized query and definition c
   expect(decoded.ok).toBe(true);
   if (!decoded.ok) throw new Error('Directory cursor did not decode');
   for (const [binding, epoch] of [
-    [{ ...scope('discussion'), route: 'GET /v1/sitemap/boards' }, 1],
+    [{ ...scope('discussion'), route: 'GET /v1/sitemap/audiences' }, 1],
     [scope('discussion'), 2],
   ] as const) {
     const cursor = await encodeListCursor(tokens, binding, { epoch, after: decoded.after }, new Date());

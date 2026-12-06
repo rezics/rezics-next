@@ -146,7 +146,7 @@ async function createBoard(
     },
   });
   if (!concept.subject?.id) throw new Error(`Board Concept create omitted identity for ${title}`);
-  const created = await writeJson<{ board: { id: string } }>(kernel, `/v1/realms/${realmId}/boards`, {
+  const created = await writeJson<{ board: { id: string } }>(kernel, `/v1/realms/${realmId}/audiences`, {
     conceptId: concept.subject.id,
     title,
     visibility,
@@ -384,7 +384,7 @@ export async function provisionCommunityPublication(input: {
     boardIds.push(boardId);
     threadIds.push(thread.id);
     boardEligible.push(
-      ...localeUrls(publicOrigin, `/boards/${encodeURIComponent(boardId)}`, locales).map((entry) => ({
+      ...localeUrls(publicOrigin, `/audiences/${encodeURIComponent(boardId)}`, locales).map((entry) => ({
         ...entry,
         id: boardId,
       })),
@@ -415,8 +415,8 @@ export async function provisionCommunityPublication(input: {
   const takenBoardThread = await createThread(kernel, takenBoardId, 'Thread on taken-down board', 'published');
   const takenThread = await createThread(kernel, boardIds[0]!, 'Taken-down lantern thread', 'published');
   const boardExcluded = [
-    ...localePaths(publicOrigin, `/boards/${encodeURIComponent(protectedBoardId)}`, locales),
-    ...localePaths(publicOrigin, `/boards/${encodeURIComponent(takenBoardId)}`, locales),
+    ...localePaths(publicOrigin, `/audiences/${encodeURIComponent(protectedBoardId)}`, locales),
+    ...localePaths(publicOrigin, `/audiences/${encodeURIComponent(takenBoardId)}`, locales),
   ];
   const threadExcluded = [
     ...localePaths(publicOrigin, threadHref({ id: draftThread.id, title: draftThread.title }), locales),

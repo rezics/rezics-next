@@ -163,6 +163,26 @@ test('rejected uploads need a fresh selection; an absent resume producer keeps t
   }
 });
 
+test('an opening reservation cannot resume in another audience with the same Subject and command key', async () => {
+  const scope = { placeId: id(20), subjectId: id(21), idempotencyKey: id(31) };
+  let audienceId = id(41);
+  const fresh = mock(async () => {
+    throw uncertain();
+  });
+  const resume = mock(async () => ({ src: id(1) }));
+  const recovery = new ReplyImageUploadRecovery(() => ({ target: { newThread: { ...scope, audienceId } }, session }), {
+    uploadReplyImage: fresh,
+    resumeReplyImageUpload: resume,
+  });
+  const original = file();
+  await expect(recovery.upload(original, signal())).rejects.toBeInstanceOf(UploadRefusal);
+  audienceId = id(42);
+  await expect(recovery.upload(original, signal())).rejects.toMatchObject({ recovery: 'target-changed' });
+  expect(fresh).toHaveBeenCalledTimes(1);
+  expect(resume).not.toHaveBeenCalled();
+  recovery.clear();
+});
+
 test('native media reads remain bounded, distinct and unavailable on failure; denied writes do not inspect media', async () => {
   let writes = 0;
   const reads: string[] = [];

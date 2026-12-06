@@ -180,7 +180,7 @@ describe('moderation HTTP with migrated storage and current Access', () => {
       created.body.realm.headRevisionId,
     );
     expect(selectedScheme.response.status).toBe(200);
-    const createdBoard = await call('POST', `/v1/realms/${realmId}/boards`, {
+    const createdBoard = await call('POST', `/v1/realms/${realmId}/audiences`, {
       conceptId: boardConceptId,
       title: `${title} board`,
       visibility: 'published',

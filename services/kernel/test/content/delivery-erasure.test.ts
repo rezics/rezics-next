@@ -337,7 +337,7 @@ beforeAll(async () => {
     { schemeId: scheme.id },
     realm.headRevisionId,
   );
-  const { board } = await call<{ board: { id: string } }>(staff(), 'POST', `/v1/realms/${realm.realmId}/boards`, {
+  const { board } = await call<{ board: { id: string } }>(staff(), 'POST', `/v1/realms/${realm.realmId}/audiences`, {
     conceptId: concept.id,
     title: 'Delivery erasure board',
     visibility: 'published',

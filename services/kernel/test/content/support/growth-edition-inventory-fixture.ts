@@ -177,7 +177,7 @@ export async function createGrowthEditionInventoryFixture() {
       contextId: GLOBAL_CONTEXT,
     });
     await command(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, 200, 'PUT', realm.headRevisionId);
-    const { board } = await command<{ board: { id: string } }>(`/v1/realms/${realm.realmId}/boards`, {
+    const { board } = await command<{ board: { id: string } }>(`/v1/realms/${realm.realmId}/audiences`, {
       conceptId: subject.id,
       title: 'Inventory board',
       visibility: 'published',

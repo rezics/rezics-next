@@ -129,7 +129,7 @@ test('generated inventory and exact removal operations preserve kind, cursor, re
   expect(board.kind).toBe('page');
   if (first.kind !== 'page' || board.kind !== 'page') throw new Error('expected pages');
   expect(first.page.watches).toHaveLength(2);
-  expect(board.page.watches[0]?.target?.href).toBe(`/${getLocale()}/boards/board-1`);
+  expect(board.page.watches[0]?.target?.href).toBe(`/${getLocale()}/audiences/board-1`);
   expect(new URL(requests[0]!.request.url).searchParams.toString()).toBe('kind=thread&limit=20');
   expect(new URL(requests[1]!.request.url).searchParams.get('cursor')).toBe('opaque/+cursor==');
   expect(requests.slice(0, 2).map(({ request }) => request.headers.get('authorization'))).toEqual([

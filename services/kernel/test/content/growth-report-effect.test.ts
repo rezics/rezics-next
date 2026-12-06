@@ -95,7 +95,7 @@ beforeAll(async () => {
     system.actors.moderator.bearer,
     { 'if-match': JSON.stringify(realm.realm.headRevisionId) },
   );
-  const board = await command<{ board: { id: string } }>('POST', `/v1/realms/${realm.realm.realmId}/boards`, {
+  const board = await command<{ board: { id: string } }>('POST', `/v1/realms/${realm.realm.realmId}/audiences`, {
     conceptId: concept.subject.id,
     title: 'Report effect fixture board',
     visibility: 'published',

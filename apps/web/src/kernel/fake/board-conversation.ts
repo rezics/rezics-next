@@ -769,7 +769,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/boards\/([^/]+)(\/page|\/threads)?$/,
+    path: /^\/v1\/audiences\/([^/]+)(\/page|\/threads)?$/,
     story: ({ request, match }) => {
       const selected =
         match?.[1] === questionBoardId
