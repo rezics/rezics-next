@@ -39,7 +39,6 @@ import {
   completeIdentityMappingPointWithdrawal,
 } from './identity-mapping-point-withdrawal.ts';
 import { bindForeignMappingPointCustody } from './identity-mapping-point-custody.ts';
-import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { identityErasureRoles, bindSemanticProducerRoles, type SemanticCopyRole } from './erasure-producer.ts';
 
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -59,17 +58,11 @@ type Phase =
   | 'links'
   | 'link-add'
   | 'link-remove'
-  | 'old-contexts'
-  | 'link-contexts'
   | 'outbound'
   | 'restore'
   | 'restore-target'
   | 'restore-outbound'
-  | 'restore-target-contexts'
-  | 'restore-outbound-contexts'
   | 'outbound-remove'
-  | 'outbound-contexts'
-  | 'target-contexts'
   | 'mapping'
   | 'member-remove'
   | 'member-add'
@@ -389,12 +382,8 @@ async function plan(pool: Pool, job: IdentityJobRef, saved: Saved, head: Head, m
       home: homeOf(change.original),
       frontier: next(head, change.previousTerminal === change.terminal ? 'output' : 'links'),
     };
-  if (phase === 'link-remove' || phase === 'old-contexts') return { ...base, home: homeOf(change.previousTerminal) };
-  if (phase === 'link-contexts') return { ...base, home: homeOf(change.terminal) };
-  if (phase === 'outbound-contexts' || phase === 'restore-outbound-contexts')
-    return { ...base, home: homeOf(change.original) };
-  if (phase === 'target-contexts' || phase === 'restore-target-contexts' || phase === 'restore-target')
-    return { ...base, home: homeOf(String(head.payload!.target)) };
+  if (phase === 'link-remove') return { ...base, home: homeOf(change.previousTerminal) };
+  if (phase === 'restore-target') return { ...base, home: homeOf(String(head.payload!.target)) };
   if (phase === 'mapping')
     return {
       ...base,
@@ -439,19 +428,15 @@ function mappingPoint(head: Head, action: Phase): MappingPoint | null {
     case 'complete':
       return null;
     case 'link-remove':
-    case 'old-contexts':
     case 'member-remove':
       destination = previousTerminal;
       break;
     case 'link-add':
-    case 'link-contexts':
     case 'member-add':
       destination = terminal;
       break;
     case 'outbound-remove':
-    case 'target-contexts':
     case 'restore-target':
-    case 'restore-target-contexts':
       destination = String(head.payload!.target);
       break;
     default:
@@ -1318,7 +1303,7 @@ async function apply(
       if (!target) throw unavailable();
       row = { ...row, target_type: target.type, target_revision: target.revision };
     }
-    const delta = await linkEffect(
+    await linkEffect(
       tx,
       outbound ? 'outbound' : 'inbound',
       routed(destination),
@@ -1330,18 +1315,8 @@ async function apply(
     );
     return {
       ...plan,
-      frontier: next(
-        head,
-        delta
-          ? outbound
-            ? 'restore-outbound-contexts'
-            : 'restore-target-contexts'
-          : outbound
-            ? 'restore'
-            : 'restore-outbound',
-        delta ? [...keys.slice(0, 5), NIL] : keys.slice(0, 5),
-      ),
-      payload: { ...row, delta },
+      frontier: next(head, outbound ? 'restore' : 'restore-outbound', keys),
+      payload: row,
     };
   }
   if (plan.action === 'links' || plan.action === 'outbound') {
@@ -1463,21 +1438,17 @@ async function apply(
         json(row),
       ],
     );
-    const delta = await linkEffect(tx, 'outbound', sourceRoute, transactionId, withdrawal, measured);
+    await linkEffect(tx, 'outbound', sourceRoute, transactionId, withdrawal, measured);
     return {
       ...plan,
-      frontier: next(
-        head,
-        delta ? 'outbound-contexts' : row.target_subject_id === NIL ? 'outbound' : 'outbound-remove',
-        delta ? [...cursor, NIL] : cursor,
-      ),
-      payload: { ...withdrawal, delta },
+      frontier: next(head, row.target_subject_id === NIL ? 'outbound' : 'outbound-remove', cursor),
+      payload: withdrawal,
     };
   }
   if (plan.action === 'link-remove') {
     const row = head.payload!;
     await claimPoint();
-    const result = await query(tx, measured, removeInboundEffect.sql, [
+    await query(tx, measured, removeInboundEffect.sql, [
       routed(change.previousTerminal),
       change.previousTerminal,
       row.context_id,
@@ -1488,12 +1459,7 @@ async function apply(
       row.source_revision,
       row.source_security_revision,
     ]);
-    const delta = Number(result.rows[0]?.global_delta ?? 0);
-    return {
-      ...plan,
-      frontier: next(head, delta ? 'old-contexts' : 'link-add', delta ? [...keys.slice(0, 5), NIL] : keys.slice(0, 5)),
-      payload: { ...row, delta },
-    };
+    return { ...plan, frontier: next(head, 'link-add', keys) };
   }
   if (plan.action === 'link-add' || plan.action === 'outbound-remove') {
     const destination = plan.action === 'link-add' ? change.terminal : String(head.payload!.target);
@@ -1508,104 +1474,8 @@ async function apply(
             order_key: head.payload!.source_order_key,
           };
     await claimPoint();
-    const delta = await linkEffect(tx, 'inbound', routed(destination), transactionId, row, measured);
-    return {
-      ...plan,
-      frontier: next(
-        head,
-        delta
-          ? plan.action === 'link-add'
-            ? 'link-contexts'
-            : 'target-contexts'
-          : plan.action === 'link-add'
-            ? 'links'
-            : 'outbound',
-        delta ? [...keys.slice(0, 5), NIL] : keys.slice(0, 5),
-      ),
-      payload: { ...head.payload!, delta },
-    };
-  }
-  if (
-    [
-      'link-contexts',
-      'old-contexts',
-      'outbound-contexts',
-      'target-contexts',
-      'restore-target-contexts',
-      'restore-outbound-contexts',
-    ].includes(plan.action)
-  ) {
-    const outbound = plan.action === 'outbound-contexts' || plan.action === 'restore-outbound-contexts';
-    const destination = outbound
-      ? change.original
-      : plan.action === 'old-contexts'
-        ? change.previousTerminal
-        : plan.action === 'link-contexts'
-          ? change.terminal
-          : String(head.payload!.target);
-    await claimPoint();
-    const row = head.payload!;
-    const column = outbound ? 'target_subject_id' : 'source_subject_id';
-    const other = outbound
-      ? row.target_subject_id
-      : plan.action === 'target-contexts' || plan.action === 'restore-target-contexts'
-        ? change.original
-        : row.source_subject_id;
-    const contexts = (
-      await query(
-        tx,
-        measured,
-        `SELECT context_id::text FROM semantic.${outbound ? 'outbound_link' : 'inbound_link'}
-      WHERE route=$1 AND subject_id=$2 AND property=$3 AND filter_value=$4 AND statement_id=$5 AND ${column}=$6 AND present AND context_id<>$7 AND context_id>$8
-      ORDER BY context_id LIMIT 90`,
-        [
-          routed(destination),
-          destination,
-          row.property,
-          row.filter_value,
-          row.statement_id,
-          other,
-          GLOBAL_CONTEXT,
-          keys[5] ?? NIL,
-        ],
-      )
-    ).rows;
-    consumeRaw(measured, contexts.length);
-    if (contexts.length)
-      await query(
-        tx,
-        measured,
-        `INSERT INTO semantic.${outbound ? 'outbound_link_context_count' : 'inbound_link_context_count'}(route,subject_id,context_id,property,filter_value,value)
-      SELECT $1,$2,c::uuid,$3,$4,-$5::bigint FROM unnest($6::text[]) c ON CONFLICT(route,subject_id,context_id,property,filter_value) DO UPDATE SET value=semantic.${outbound ? 'outbound_link_context_count' : 'inbound_link_context_count'}.value-$5::bigint`,
-        [
-          routed(destination),
-          destination,
-          row.property,
-          row.filter_value,
-          row.delta,
-          contexts.map((c) => c.context_id),
-        ],
-      );
-    if (contexts.length === 90)
-      return { ...plan, frontier: next(head, plan.action, [...keys.slice(0, 5), contexts.at(-1)!.context_id]) };
-    return {
-      ...plan,
-      frontier: next(
-        head,
-        plan.action === 'old-contexts'
-          ? 'link-add'
-          : plan.action === 'restore-target-contexts'
-            ? 'restore-outbound'
-            : plan.action === 'restore-outbound-contexts'
-              ? 'restore'
-              : plan.action === 'link-contexts'
-                ? 'links'
-                : plan.action === 'outbound-contexts' && row.target !== NIL
-                  ? 'outbound-remove'
-                  : 'outbound',
-        keys.slice(0, 5),
-      ),
-    };
+    await linkEffect(tx, 'inbound', routed(destination), transactionId, row, measured);
+    return { ...plan, frontier: next(head, plan.action === 'link-add' ? 'links' : 'outbound', keys) };
   }
   if (plan.action === 'member-remove') {
     await claimPoint();
@@ -1748,12 +1618,11 @@ async function linkEffect(
   measured: Work,
 ) {
   if (Array.isArray(row.roles)) bindSemanticProducerRoles(tx, row.roles as SemanticCopyRole[]);
-  const result = await query(tx, measured, (direction === 'inbound' ? inboundEffect : outboundEffect).sql, [
+  await query(tx, measured, (direction === 'inbound' ? inboundEffect : outboundEffect).sql, [
     route,
     transactionId,
     json([row]),
   ]);
-  return Number(result.rows[0]?.global_delta ?? 0);
 }
 
 /** Exact source-record provenance is bounded and travels with its one-row intent. */

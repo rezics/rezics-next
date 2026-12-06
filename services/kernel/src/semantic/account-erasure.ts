@@ -234,36 +234,17 @@ async function retainProjection(pool: Pool, partition: number, locator: Locator 
   return !!result.rowCount;
 }
 
-/** The local sparse contribution is removed before its Global base. No Context fanout is hidden here. */
 async function minimizeProjection(tx: CommandTransaction, partition: number, locator: Locator): Promise<void> {
-  const outbound = locator.store === 'outbound_link';
   const table = locator.store;
-  const identity = outbound
-    ? 'base.statement_id=r.statement_id'
-    : 'base.statement_id=r.statement_id AND base.source_subject_id=r.source_subject_id';
-  const order = outbound
-    ? 'ORDER BY base.source_revision DESC,base.source_security_revision DESC,base.target_revision DESC'
-    : '';
-  const relation = outbound ? 'AND r.relation' : '';
+  const outbound = table === 'outbound_link';
   await tx.query(
     `WITH removed AS (
-    DELETE FROM semantic.${table} WHERE route BETWEEN $1 AND $2 AND erasure_key=$3 RETURNING route,subject_id,context_id,property,filter_value,statement_id,present,suppressed${outbound ? ',relation' : ',source_subject_id'}
-  ), delta AS MATERIALIZED (
-    SELECT r.*,CASE WHEN r.present THEN (NOT r.suppressed)::integer-coalesce(base.present,false)::integer ELSE 0 END AS contribution
-    FROM removed r LEFT JOIN LATERAL (
-      SELECT base.present FROM semantic.${table} base WHERE base.route=r.route AND base.subject_id=r.subject_id
-      AND base.context_id='00000000-0000-8000-8000-000000000000' AND base.property=r.property AND base.filter_value=r.filter_value
-      AND ${identity} ${order} LIMIT 1
-    ) base ON r.context_id<>'00000000-0000-8000-8000-000000000000'
-  ), local_count AS (
-    UPDATE semantic.${table}_context_count c SET value=c.value-r.contribution FROM delta r
-    WHERE c.route=r.route AND c.subject_id=r.subject_id AND c.context_id=r.context_id
-      AND c.property=r.property AND c.filter_value=r.filter_value AND r.context_id<>'00000000-0000-8000-8000-000000000000' ${relation}
-    RETURNING c.route
+    DELETE FROM semantic.${table} WHERE route BETWEEN $1 AND $2 AND erasure_key=$3
+    RETURNING route,subject_id,context_id,property,filter_value,present${outbound ? ',relation' : ''}
   )
   UPDATE semantic.${table}_count c SET value=c.value-1 FROM removed r WHERE c.route=r.route
     AND c.subject_id=r.subject_id AND c.property=r.property AND c.filter_value=r.filter_value
-    AND r.context_id='00000000-0000-8000-8000-000000000000' AND r.present ${relation}`,
+    AND r.context_id='00000000-0000-8000-8000-000000000000' AND r.present${outbound ? ' AND r.relation' : ''}`,
     [partition * 16, partition * 16 + 15, locator.record_key],
   );
 }

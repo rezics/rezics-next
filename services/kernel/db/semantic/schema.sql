@@ -11565,23 +11565,6 @@ CREATE TABLE semantic.inbound_link (
 
 
 --
--- Name: inbound_link_context_count; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.inbound_link_context_count (
-    route integer NOT NULL,
-    subject_id uuid NOT NULL,
-    context_id uuid NOT NULL,
-    property text NOT NULL,
-    filter_value uuid NOT NULL,
-    value bigint NOT NULL,
-    CONSTRAINT inbound_link_context_count_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
-    CONSTRAINT inbound_link_context_count_context_id_check CHECK ((context_id <> '00000000-0000-8000-8000-000000000000'::uuid)),
-    CONSTRAINT inbound_link_context_count_route_check CHECK (((route >= 0) AND (route <= 65535)))
-);
-
-
---
 -- Name: inbound_link_count; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -11723,23 +11706,6 @@ CREATE TABLE semantic.outbound_link (
     CONSTRAINT outbound_link_source_security_revision_check CHECK ((source_security_revision >= 0)),
     CONSTRAINT outbound_link_target_revision_check CHECK ((target_revision >= 0)),
     CONSTRAINT outbound_link_value_check CHECK ((value = ANY (ARRAY['value'::text, 'somevalue'::text, 'novalue'::text])))
-);
-
-
---
--- Name: outbound_link_context_count; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.outbound_link_context_count (
-    route integer NOT NULL,
-    subject_id uuid NOT NULL,
-    context_id uuid NOT NULL,
-    property text NOT NULL,
-    filter_value uuid NOT NULL,
-    value bigint NOT NULL,
-    CONSTRAINT outbound_link_context_count_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
-    CONSTRAINT outbound_link_context_count_context_id_check CHECK ((context_id <> '00000000-0000-8000-8000-000000000000'::uuid)),
-    CONSTRAINT outbound_link_context_count_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
 
@@ -14740,14 +14706,6 @@ ALTER TABLE ONLY semantic.identity_scope_summary
 
 
 --
--- Name: inbound_link_context_count inbound_link_context_count_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.inbound_link_context_count
-    ADD CONSTRAINT inbound_link_context_count_pkey PRIMARY KEY (route, subject_id, context_id, property, filter_value);
-
-
---
 -- Name: inbound_link_count inbound_link_count_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -14801,14 +14759,6 @@ ALTER TABLE ONLY semantic.merge_member
 
 ALTER TABLE ONLY semantic.moderation
     ADD CONSTRAINT moderation_pkey PRIMARY KEY (route, subject_id, security_revision);
-
-
---
--- Name: outbound_link_context_count outbound_link_context_count_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.outbound_link_context_count
-    ADD CONSTRAINT outbound_link_context_count_pkey PRIMARY KEY (route, subject_id, context_id, property, filter_value);
 
 
 --

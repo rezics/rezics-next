@@ -284,19 +284,6 @@ async function applyChanges(pool: Pool, changes: StoredChange[]): Promise<void> 
 }
 
 async function applyChangesAtHome(pool: Pool, partition: number, changes: StoredChange[]): Promise<void> {
-  const contexts = [...new Set(changes.map((change) => change.context_id ?? GLOBAL_CONTEXT))];
-  if (contexts.length > 1) {
-    contexts.sort((left, right) =>
-      left === GLOBAL_CONTEXT ? -1 : right === GLOBAL_CONTEXT ? 1 : left.localeCompare(right),
-    );
-    for (const context of contexts)
-      await applyChangesAtHome(
-        pool,
-        partition,
-        changes.filter((change) => (change.context_id ?? GLOBAL_CONTEXT) === context),
-      );
-    return;
-  }
   const newest = new Map<string, StoredChange>();
   for (const change of changes) {
     const key = JSON.stringify([
@@ -385,18 +372,6 @@ async function applyChangesAtHome(pool: Pool, partition: number, changes: Stored
 }
 
 async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[]): Promise<void> {
-  const contexts = [...new Set(changes.map((change) => change.context_id ?? GLOBAL_CONTEXT))];
-  if (contexts.length > 1) {
-    contexts.sort((left, right) =>
-      left === GLOBAL_CONTEXT ? -1 : right === GLOBAL_CONTEXT ? 1 : left.localeCompare(right),
-    );
-    for (const context of contexts)
-      await applyOutboundChanges(
-        pool,
-        changes.filter((change) => (change.context_id ?? GLOBAL_CONTEXT) === context),
-      );
-    return;
-  }
   const routes = new Map<number, StoredOutboundChange[]>();
   for (const change of changes) {
     const group = routes.get(change.route) ?? [];

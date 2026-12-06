@@ -150,6 +150,97 @@ test("a batch's link changes apply out of order and twice and keep the newest st
   expect(projected.rows[0]!.count).toBe(2);
 });
 
+test('the relay writes mixed Context layers in one batch per receiver', async () => {
+  const holderPartition = nextPartition++;
+  const targetPartition = nextPartition++;
+  const holderRoute = holderPartition << 4;
+  const targetRoute = targetPartition << 4;
+  const subject = newId(holderRoute);
+  const target = newId(targetRoute);
+  const suppressed = newId(holderRoute);
+  const augmented = newId(holderRoute);
+  const selected = newId(holderRoute);
+  const extra = newId(holderRoute);
+  const property = 'schema:author';
+  const zero = '00000000-0000-0000-0000-000000000000';
+  const change = {
+    property,
+    target,
+    present: true,
+    project_outbound: true,
+    relation: true,
+    slot_id: newId(holderRoute),
+    source_type: 'schema:Book',
+    filter_value: zero,
+    outbound_order: 'position',
+    outbound_order_key: '1',
+  };
+  await append(holderPartition, [
+    {
+      type: 'com.rezics.semantic.links.changed.v1',
+      subject,
+      data: {
+        subject,
+        revision: 1,
+        security_revision: 0,
+        changes: [
+          { ...change, statement: selected },
+          { ...change, statement: selected, context_id: suppressed, suppressed: true },
+          { ...change, statement: extra, context_id: augmented },
+        ],
+      },
+    },
+  ]);
+
+  expect(await projection.run(holderPartition)).toMatchObject({ status: 'read' });
+  const publishes = await admin.query<{ partition_no: number; count: number }>(
+    `SELECT partition_no, count(*)::integer AS count FROM core.outbox
+     WHERE partition_no=ANY($1::integer[]) AND type=$2 GROUP BY partition_no ORDER BY partition_no`,
+    [[holderPartition, targetPartition], LINKS_PROJECTED],
+  );
+  expect(publishes.rows).toEqual([
+    { partition_no: holderPartition, count: 1 },
+    { partition_no: targetPartition, count: 1 },
+  ]);
+  for (const [context_id, want] of [
+    [GLOBAL_CONTEXT, [selected]],
+    [suppressed, []],
+    [augmented, [selected, extra].sort()],
+  ] as const) {
+    const parameters = {
+      context_id,
+      property,
+      filter_value: zero,
+      after_order: '',
+      after_statement: zero,
+      page_limit: 3,
+    };
+    const forward = await listOutboundPage.run(pool, {
+      ...parameters,
+      route: holderRoute,
+      subject_id: subject,
+      after_target: zero,
+    });
+    const inverse = await listInboundPage.run(pool, {
+      ...parameters,
+      route: targetRoute,
+      subject_id: target,
+      after_source: zero,
+      scan_limit: 0,
+    });
+    expect(forward.map((row) => row.statement)).toEqual([...want]);
+    expect(inverse.filter((row) => !row.metadata_only).map((row) => row.statement)).toEqual([...want]);
+  }
+  const counts = await admin.query<{ forward: number; inverse: number }>(
+    `SELECT (SELECT value::integer FROM semantic.outbound_link_count WHERE route=$1 AND subject_id=$2
+       AND property=$3 AND filter_value=$4) AS forward,
+     (SELECT value::integer FROM semantic.inbound_link_count WHERE route=$5 AND subject_id=$6
+       AND property=$3 AND filter_value=$4) AS inverse`,
+    [holderRoute, subject, property, zero, targetRoute, target],
+  );
+  expect(counts.rows).toEqual([{ forward: 1, inverse: 1 }]);
+});
+
 test('outbound mirror re-emission retires moved Context keys and ignores stale revisions', async () => {
   const sourcePartition = nextPartition++;
   const route = sourcePartition << 4;
@@ -195,11 +286,6 @@ test('outbound mirror re-emission retires moved Context keys and ignores stale r
      VALUES($1,$2,$3,$4,1)`,
     [route, source, property, filter],
   );
-  await admin.query(
-    `INSERT INTO semantic.outbound_link_context_count(route,subject_id,context_id,property,filter_value,value)
-     VALUES($1,$2,$3,$4,$5,1)`,
-    [route, source, context, property, filter],
-  );
   const change = (revision: number, target: string, order: string, present = true) => ({
     type: 'com.rezics.semantic.links.changed.v1',
     subject: source,
@@ -236,21 +322,19 @@ test('outbound mirror re-emission retires moved Context keys and ignores stale r
     );
     return rows;
   };
-  const counts = async () => {
+  const globalCount = async () => {
     const { rows } = await admin.query(
-      `SELECT (SELECT value FROM semantic.outbound_link_count
-               WHERE route=$1 AND subject_id=$2 AND property=$3 AND filter_value=$4) AS base,
-              (SELECT value FROM semantic.outbound_link_context_count
-               WHERE route=$1 AND subject_id=$2 AND context_id=$5 AND property=$3 AND filter_value=$4) AS delta`,
-      [route, source, property, filter, context],
+      `SELECT value::integer AS value FROM semantic.outbound_link_count
+       WHERE route=$1 AND subject_id=$2 AND property=$3 AND filter_value=$4`,
+      [route, source, property, filter],
     );
-    return { base: Number(rows[0]!.base), delta: Number(rows[0]!.delta) };
+    return rows[0]?.value;
   };
 
   await append(sourcePartition, [change(5, oldContextTarget, '0new-context')]);
   const applied = await projection.run(sourcePartition);
   expect(applied.status).toBe('read');
-  expect(await counts()).toEqual({ base: 1, delta: 1 });
+  expect(await globalCount()).toBe(1);
   let rows = await readRows();
   expect(
     rows.map(({ context_id, target_subject_id, order_key, present }) => ({
@@ -269,7 +353,7 @@ test('outbound mirror re-emission retires moved Context keys and ignores stale r
   await projection.run(sourcePartition);
   rows = await readRows();
   expect(rows.some((row) => row.target_subject_id === staleTarget)).toBe(false);
-  expect(await counts()).toEqual({ base: 1, delta: 1 });
+  expect(await globalCount()).toBe(1);
 
   await admin.query(
     `UPDATE core.consumer_checkpoint SET epoch=NULL, position=0
@@ -282,7 +366,7 @@ test('outbound mirror re-emission retires moved Context keys and ignores stale r
     present: true,
     source_revision: 5,
   });
-  expect(await counts()).toEqual({ base: 1, delta: 1 });
+  expect(await globalCount()).toBe(1);
 
   await append(sourcePartition, [change(6, oldContextTarget, '0new-context', false)]);
   await projection.run(sourcePartition);
@@ -290,7 +374,7 @@ test('outbound mirror re-emission retires moved Context keys and ignores stale r
     present: false,
     source_revision: 6,
   });
-  expect(await counts()).toEqual({ base: 1, delta: 0 });
+  expect(await globalCount()).toBe(1);
 });
 
 test('holder key source pages preserve payloads and every filter and Context cursor component', async () => {

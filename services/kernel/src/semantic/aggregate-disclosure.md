@@ -1,9 +1,7 @@
 # Current public aggregate disclosure
 
-This is an implementation contract with native failing acceptance, not a claim that the implementation is safe
-already. It applies the [deletion policy](../../../../docs/deletion.md) to Semantic's current public numbers.
-Stored skeleton aggregates remain internal. Identifiers, types, nonpersonal relations, tombstones and aggregate
-storage remain; this work neither schedules deletion nor purges data.
+This contract applies the [deletion policy](../../../../docs/deletion.md) to Semantic's current public numbers.
+Stored Global skeleton aggregates serve internal readers. Context counts use current disclosed page evidence.
 
 ## Disclosure rule
 
@@ -37,19 +35,16 @@ Do not hand-edit generated declarations or silently rename `relationCounts` to a
 
 | Surface                                                    | Current public declaration / producer                                                                                                                 | Required representation                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/subjects/:id/links?property=…`                    | Optional `count:{value,exact}`; `listSubjectLinks` reads `read-inbound-link-count.sql`, adds private total, or samples `count-inbound-link-types.sql` | Keep optional `count`; omit absent complete current proof, including typed samples. Cross-property pages already omit it.                                                                                                                                                                                                                                     |
-| `GET /v1/subjects/:id/relations?property=…`                | Required `count:{value,exact}` in `SubjectRelationsPage` and response; outbound counter plus private total / type sample                              | Make `count?:{value:number;exact:boolean}` and `t.Optional(t.Object({value:t.Integer({minimum:0}),exact:t.Boolean()}))`. Existing proved values keep their shape.                                                                                                                                                                                             |
+| `GET /v1/subjects/:id/links?property=…`                    | Optional `count:{value,exact}` derived from a complete disclosed page | Keep optional `count`; omit absent complete current proof, including typed samples. Cross-property pages already omit it.                                                                                                                                                                                                                                     |
+| `GET /v1/subjects/:id/relations?property=…`                | Optional `count:{value,exact}` derived from a complete disclosed page                              | Make `count?:{value:number;exact:boolean}` and `t.Optional(t.Object({value:t.Integer({minimum:0}),exact:t.Boolean()}))`. Existing proved values keep their shape.                                                                                                                                                                                             |
 | Subject read/create/edit response `subject.relationCounts` | Required `Record<string,number>` in `Item`, `resolveItem`, `SubjectSchema`; read previews use 13 candidates and emit 12                               | Keep required map with individual property keys optional: omit unproved keys, retain proved integer entries. Keep the sparse `Record<string,number>` and `t.Record(t.String(),t.Integer({minimum:0}))`; `noUncheckedIndexedAccess` already makes indexed lookups optional. Never serialize undefined values. Command replies need the same disclosure policy. |
 | `GET /v1/subjects/:id/graph`                               | `SubjectGraph.truncated[]` requires numeric `count`; `read-graph-expansions.sql` reads internal inbound/outbound counters before traversal            | Make each `count?:number`, `t.Optional(t.Integer({minimum:0}))`; keep node/property/direction/cursor and existing traversal limits. Derive continuations from bounded candidate progress; do not require a public total to issue a cursor.                                                                                                                    |
 | Subject summaries and related items                        | `SubjectSummary` contains ID/type/types/label/creativeWork/cover, no count                                                                            | No new aggregate field. Current summary authorization still applies; its success alone does not prove an entire relation set.                                                                                                                                                                                                                                 |
 
-Exact current storage is `inbound_link_count`, `outbound_link_count` and the corresponding
-`inbound_link_context_count` / `outbound_link_context_count` deltas (Global plus Context overlay), indexed by
-route/subject/property/filter. These and `partition_subjects.visible` remain internal counters. `privateLinks`
-currently supplies a separate total; it also needs the same bounded completeness policy before contributing to a
-public number. Search source partition counts are internal rebuild/export accounting, not a new public live
-subject count. Relation facet witnesses are internal membership hints, not an aggregate disclosure proof.
-No storage decrement or destructive cleanup is required merely to suppress a public count.
+Global storage uses `inbound_link_count` and `outbound_link_count`, indexed by route, subject, property
+and filter. A community page derives its count from bounded current disclosure. Search source partition
+counts serve internal rebuild and export accounting. Relation facets express internal membership hints and
+carry no aggregate disclosure proof.
 
 ## Native counterexample
 
@@ -59,7 +54,7 @@ runs no projection/relay. The source summary disappears and the next successful 
 `links:[]`, `count:{value:1,exact:true}`, `freshness:{consistency:"eventual",target_seconds:10,caught_up:true}`,
 `next:null`. This defect exists without any individual DELETE route.
 
-`read-inbound-link-count.sql` reads only the target's stored Global counter plus Context delta; it has no source
+The former counter read used only the target's stored Global counter plus Context delta; it has no source
 visibility, Access, retraction or fence proof. Keeping that stored 1 is correct skeleton retention; publishing it
 as the viewer's live exact total is not. The old audit assertion that demands `{value:0,exact:true}` after this
 revocation needs later authorized reconciliation to absence of `count`. Its initial exact-1 assertion can remain
@@ -68,7 +63,7 @@ are being reconciled separately and are not edited here.
 
 ## Budget and evidence
 
-Charge the existing internal counter point, bounded candidate selection, and every current source/target,
+Charge bounded candidate selection and every current source/target,
 Context, provenance/fence and viewer Access point to the request. Use the existing candidate budgets: inverse
 and relation pages select at most `limit+1` (typed pages at most `4*limit+1`); subject previews select 13 per
 relation property; graph uses at most 25 per expansion with its existing 500-edge cap. A complete-set proof

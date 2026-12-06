@@ -452,6 +452,21 @@ the page is empty. Native run `mxcba377-df896745` passed fencing the Context own
 snapshot in both directions, with populated and empty pages. A populated community page reuses its
 two existing snapshots for Context reads. Global adoption retained the 105-statement result.
 
+The receiver previously scanned every active override when a Global edge entered or left the
+projection. It updated Context count deltas without a reader. Public counts already derive from the
+bounded disclosed page, and the separate Global counters serve internal readers. Retiring the
+Context counters removed the per-edge scan from both receiver upserts and the counter-only steps
+from identity mapping and erasure. A receiver can now commit mixed Global and Context changes
+in the same bounded page.
+
+On PostgreSQL 18.6, an isolated removal of one Global edge with 4,096 active suppression rows
+visited and updated 4,096 Context rows per direction on the control and zero on the candidate.
+Inbound SQL took 48.8 ms versus 0.55 ms, with 1,879,160 versus 824 WAL bytes. Outbound took
+49.3 ms versus 0.63 ms, with 1,879,320 versus 1,040 WAL bytes. Both arms kept every suppression
+row and updated the Global count from 1 to 0. This statement probe uses production columns,
+indexes and SQL with synthetic data. It excludes triggers, connection custody and request throughput.
+[SQL and WAL receipt](../../../.temp/neon-performance-audit/side-effects-wave-3/context-counts/native-sql-wal.log)
+
 Moving the remaining fanout requires a completeness check before ordered selection. An explicit
 replacement may select the same candidate as Global. When Global drops that candidate, the community
 layer needs a positive row even if local intent stays unchanged. A new Global key can also require

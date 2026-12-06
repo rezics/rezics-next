@@ -1,5 +1,4 @@
--- Call once per Context, with Global first, so each statement sees the current base.
--- An active sparse row contributes local presence minus Global presence; a tombstone contributes zero.
+-- Only Global links contribute to stored aggregate counts.
 WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), changes AS MATERIALIZED (
   SELECT change.*, COALESCE(change.context_id, '00000000-0000-8000-8000-000000000000'::uuid) AS ctx, COALESCE(change.suppressed, false) AS suppression, $2::uuid AS transaction_id
   FROM jsonb_to_recordset($3::jsonb) AS change(
@@ -10,8 +9,7 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), changes AS MATERIA
   )
 ), checked AS MATERIALIZED (
   SELECT c.*, old.ctid AS old_tid, old.order_key AS old_order_key, old.target_subject_id AS old_target_subject_id,
-         old.present AS was_present, old.suppressed AS was_suppressed, old.source_revision AS old_source_revision,
-         old.source_security_revision AS old_source_security_revision, old.target_revision AS old_target_revision
+         old.present AS was_present
   FROM changes c CROSS JOIN input
   LEFT JOIN LATERAL (
     SELECT old.*, old.ctid FROM semantic.outbound_link old
@@ -55,48 +53,18 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), changes AS MATERIA
     target_type = EXCLUDED.target_type, external = EXCLUDED.external, value = EXCLUDED.value,
     present = EXCLUDED.present, suppressed = EXCLUDED.suppressed, recorded_transaction_id = EXCLUDED.recorded_transaction_id
   RETURNING subject_id
-), contributions AS (
-  SELECT c.*, COALESCE(base.present, false)::integer AS base_present,
-         COALESCE(c.was_present, false) AS prior_present, COALESCE(c.was_suppressed, false) AS prior_suppressed
-  FROM checked c CROSS JOIN input
-  LEFT JOIN LATERAL (
-    SELECT base.present FROM semantic.outbound_link base
-    WHERE c.ctx <> '00000000-0000-8000-8000-000000000000'
-      AND base.route = input.route AND base.subject_id = c.subject_id
-      AND base.context_id = '00000000-0000-8000-8000-000000000000' AND base.property = c.property
-      AND base.filter_value = c.filter_value AND base.statement_id = c.statement_id
-      AND base.present AND base.target_subject_id = c.target_subject_id
-    LIMIT 1
-  ) base ON true
-), deltas AS (
-  SELECT subject_id, ctx AS context_id, property, filter_value,
-    sum(CASE WHEN ctx = '00000000-0000-8000-8000-000000000000' THEN present::integer - COALESCE(was_present, false)::integer
-      ELSE CASE WHEN present THEN (NOT suppression)::integer - base_present ELSE 0 END
-        - CASE WHEN prior_present THEN (NOT prior_suppressed)::integer - base_present ELSE 0 END END) AS delta
-  FROM contributions WHERE relation GROUP BY subject_id, ctx, property, filter_value
 ), totals AS (
-  SELECT subject_id, context_id, property, filter_value, sum(delta) AS delta
-  FROM deltas GROUP BY subject_id, context_id, property, filter_value
+  SELECT subject_id, property, filter_value, sum(present::integer - COALESCE(was_present, false)::integer) AS delta
+  FROM checked
+  WHERE ctx = '00000000-0000-8000-8000-000000000000' AND relation
+  GROUP BY subject_id, property, filter_value
 )
- , local_counts AS (
-  INSERT INTO semantic.outbound_link_context_count(route, subject_id, context_id, property, filter_value, value)
-  SELECT input.route, d.subject_id, d.context_id, d.property, d.filter_value, COALESCE(c.value, 0) + d.delta
-  FROM totals d CROSS JOIN input LEFT JOIN semantic.outbound_link_context_count c
-    ON c.route = input.route AND c.subject_id = d.subject_id AND c.context_id = d.context_id
-    AND c.property = d.property AND c.filter_value = d.filter_value
-  WHERE d.delta <> 0 AND d.context_id <> '00000000-0000-8000-8000-000000000000'
-  ON CONFLICT (route, subject_id, context_id, property, filter_value)
-  DO UPDATE SET value = EXCLUDED.value
-  RETURNING subject_id
-)
- , global_counts AS (
 INSERT INTO semantic.outbound_link_count(route, subject_id, property, filter_value, value)
 SELECT input.route, d.subject_id, d.property, d.filter_value, COALESCE(c.value, 0) + d.delta
-FROM totals d CROSS JOIN input LEFT JOIN semantic.outbound_link_count c
- ON c.route = input.route AND c.subject_id = d.subject_id AND c.property = d.property AND c.filter_value = d.filter_value
-WHERE d.delta <> 0 AND d.context_id = '00000000-0000-8000-8000-000000000000'
+FROM totals d CROSS JOIN input
+LEFT JOIN semantic.outbound_link_count c
+  ON c.route = input.route AND c.subject_id = d.subject_id
+ AND c.property = d.property AND c.filter_value = d.filter_value
+WHERE d.delta <> 0
 ON CONFLICT (route, subject_id, property, filter_value)
-DO UPDATE SET value = EXCLUDED.value
- RETURNING subject_id
-)
-SELECT coalesce(sum(present::integer-coalesce(was_present,false)::integer),0)::integer global_delta FROM checked WHERE ctx='00000000-0000-8000-8000-000000000000'::uuid AND relation;
+DO UPDATE SET value = EXCLUDED.value;

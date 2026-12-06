@@ -729,7 +729,7 @@ test('native mapping source function and local effects obey distinct-home RLS un
       THEN 'partition_no' ELSE 'route / 16' END key FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='semantic' AND c.relkind='r' AND
       (c.relname LIKE 'identity_epoch_%' OR c.relname IN ('subject','revision','redirect','inbound_link','outbound_link',
-      'inbound_link_count','outbound_link_count','inbound_link_context_count','outbound_link_context_count',
+      'inbound_link_count','outbound_link_count',
       'erasure_locator','erasure_source_role','erasure_copy_role','erasure_home','account_agent_subject'))
       AND EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname IN ('route','partition_no'))
       ORDER BY c.relname`)

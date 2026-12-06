@@ -937,7 +937,15 @@ inverse previews nor names establish equality or complete coverage. Identity mer
 Decision: the current 17-facet VideoGame Work profile retains `wdt:P179` and adds the comparison facet;
 historical releases retain their original 16-facet data and exact bytes.
 
-Relation slots are projected into `semantic.outbound_link` in the holder's partition, with a mirror in `semantic.inbound_link` in the target's partition. Unresolved relation slots have outbound rows, count toward property totals and have no inbound row. The subject read returns the first 12 selected slots per relation property and its exact count. Both projections carry `context_id`. Global is the base layer; a community Context stores only added or replacing relations and active suppression rows for overridden Global keys. The relay projects Context decisions in both directions. Forward and inverse pages accept `context`, and subject previews use the same ordered merge. Global reads select only Global rows. Global counters retain their existing keys and fixed Global `context_id`; the separate `outbound_link_context_count` and `inbound_link_context_count` tables hold signed deltas keyed by Context. Counts add the Global counter and the selected Context's delta. Subject previews select each projected statement once, even when a slot selects several values. Their resolution diagnostics retain a separate bounded 12-row Global preview for omitted slots.
+Relation slots project to `semantic.outbound_link` in the holder's partition and to
+`semantic.inbound_link` in the target's partition. Unresolved values have an outbound row.
+Global supplies the base layer. A community Context supplies additions, replacements and
+suppressions. The relay projects these changes in both directions and can apply multiple Contexts
+in one bounded receiver batch. Forward and inverse pages and subject previews use the ordered
+merge. Subject previews select each projected statement once, even when a slot selects several
+values. Resolution diagnostics retain a separate bounded 12-row Global preview for omitted slots.
+Stored Global counters support internal queries. Public relation counts require complete current
+proof under the [aggregate disclosure contract](aggregate-disclosure.md).
 
 A source relation is mapped to a release property only after its direction has been checked against the source's documentation and at least one known record. A source relation that no existing standard term expresses gets a `rezics:` term with its own inverse, labels and group; it is never dropped because no Wikidata property matches, and it is never mapped to a looser term that changes its meaning.
 
@@ -955,7 +963,7 @@ The relation properties a subject can take, with their labels and admitted quali
 
 ### Inverse reads
 
-The value side of a relation is read through an indexed inverse read: the subjects whose statements with a given property point at a given subject, filtered by type and qualifier, ordered by a declared key (credit order, series position, date, name) and paged with an opaque continuation. Every inverse read returns an exact count or an "at least" count. Inverse reads never load the holding subjects' other facts.
+The value side of a relation is read through an indexed inverse read: the subjects whose statements with a given property point at a given subject, filtered by type and qualifier, ordered by a declared key (credit order, series position, date, name) and paged with an opaque continuation. An inverse read includes a count when it proves the complete disclosed set. Inverse reads never load the holding subjects' other facts.
 
 Decision: Labelled forward and property-filtered inverse windows retain the exact current disclosed assertion and authorized related summaries regardless of qualifiers; item citations keep their related labels on reference-only statements, and cross-property and `includeLabels=false` shapes remain compatible.
 
@@ -2517,7 +2525,7 @@ The global Context is inserted once by migration; native Context reads and disco
 
 ### Context relation page
 
-- Touches: one next-key seek in each selected layer (Context and Global) per visited cursor tuple, merged in one partition; two counter probes. Each candidate carries its payload, so forward pages need no separate hydration probe. Only the two candidates are sorted before choosing the next tuple. Context wins an equal tuple, and both layers then advance strictly beyond it. Active suppression rows override Global keys; relay tombstones do not override them. Merge and key-change continuations include Context in their keys.
+- Touches: one next-key seek in each selected layer (Context and Global) per visited cursor tuple, merged in one partition. A complete disclosed page can establish its count. Each candidate carries its payload, so forward pages need no separate hydration probe. Only the two candidates are sorted before choosing the next tuple. Context wins an equal tuple, and both layers then advance strictly beyond it. Active suppression rows override Global keys; relay tombstones do not override them. Merge and key-change continuations include Context in their keys.
 - Bound: rows O(s + suppressions in the page's range); independent of Global's and the Context's totals elsewhere.
 - Both candidate probes, including repeated lookahead from the unconsumed layer, count toward physical work. Suppressed tuples advance the cursor without spending the visible page limit or its sentinel; exhaustion requires both layer seeks to be empty. The final result sort contains only the visible page. Seeks retain PostgreSQL C collation and the `(order_key, target-or-source UUID, statement UUID)` cursor. No planner control is required.
 - Native cursor regression: `test/semantic/links-projection.test.ts`: `native relation seeks merge equal keys, skip suppressions and exhaust every cursor and filter`. Command and Access regression: `test/semantic/links.test.ts`: `command-created community suppressions preserve forward and inverse page continuations`.

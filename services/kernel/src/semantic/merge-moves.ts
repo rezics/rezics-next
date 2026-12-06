@@ -7,8 +7,6 @@ import {
 } from './subject-page-publication-store.ts';
 import { withReadTransaction } from './read.ts';
 import type { Pool, PoolClient } from 'pg';
-import type { CommandTransaction } from '../command/command.ts';
-import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { LINKS_MOVING, LINKS_PROJECTED } from './events.ts';
 import { redirectOf } from './subject-redirect.ts';
@@ -28,24 +26,6 @@ import readLatestRevision from './merges-read-latest-revision.sql';
 import clearProjectionPending from './merge-clear-projection-pending.sql';
 import pageMovedAgentLinks from './account-agent-reversal-page.sql';
 import deleteMovedAgentLinks from './account-agent-reversal-delete-links.sql';
-
-// Counter deltas observe Global writes before sparse Context rows in the same move.
-async function upsertByContext<T extends { context_id?: string }>(
-  tx: CommandTransaction,
-  input: { route: number; transaction_id: string; changes: T[] },
-  direction: 'inbound' | 'outbound',
-) {
-  const contexts = [...new Set(input.changes.map((row) => row.context_id ?? GLOBAL_CONTEXT))];
-  contexts.sort((a, b) => (a === GLOBAL_CONTEXT ? -1 : b === GLOBAL_CONTEXT ? 1 : a.localeCompare(b)));
-  for (const context of contexts) {
-    const parameters = {
-      ...input,
-      changes: input.changes.filter((row) => (row.context_id ?? GLOBAL_CONTEXT) === context),
-    };
-    if (direction === 'inbound') await upsertInboundLinks.run(tx, parameters);
-    else await upsertOutboundLinks.run(tx, parameters);
-  }
-}
 
 type Verification = { account: string; receipt: string };
 type Move = {
@@ -287,36 +267,32 @@ export async function moveMergePage(
     const revision = page.value.outbound[0]!.source_revision;
     const securityRevision = page.value.outbound[0]!.source_security_revision;
     await runIdentityTerminalCommand(pool, { partition: partitionOf(sourceRoute) }, async (tx, { transactionId }) => {
-      await upsertByContext(
-        tx,
-        {
-          route: sourceRoute,
-          transaction_id: transactionId,
-          changes: page.value.outbound.map((link) => ({
-            subject_id: id,
-            context_id: link.context_id,
-            suppressed: link.suppressed,
-            property: link.property,
-            filter_value: link.filter_value,
-            order_key: link.order_key,
-            target_subject_id: link.target ?? NIL,
-            statement_id: link.statement,
-            slot_id: link.slot,
-            relation: link.relation,
-            source_type: link.source_type,
-            source_order_key: link.source_order_key,
-            outbound_order: link.outbound_order,
-            source_revision: revision,
-            source_security_revision: securityRevision,
-            target_revision: link.target_revision,
-            target_type: link.target_type,
-            external: link.external,
-            value: link.value,
-            present: false,
-          })),
-        },
-        'outbound',
-      );
+      await upsertOutboundLinks.run(tx, {
+        route: sourceRoute,
+        transaction_id: transactionId,
+        changes: page.value.outbound.map((link) => ({
+          subject_id: id,
+          context_id: link.context_id,
+          suppressed: link.suppressed,
+          property: link.property,
+          filter_value: link.filter_value,
+          order_key: link.order_key,
+          target_subject_id: link.target ?? NIL,
+          statement_id: link.statement,
+          slot_id: link.slot,
+          relation: link.relation,
+          source_type: link.source_type,
+          source_order_key: link.source_order_key,
+          outbound_order: link.outbound_order,
+          source_revision: revision,
+          source_security_revision: securityRevision,
+          target_revision: link.target_revision,
+          target_type: link.target_type,
+          external: link.external,
+          value: link.value,
+          present: false,
+        })),
+      });
       return { value: null, events: [projected(id)] };
     });
     const targets = new Map<number, Outbound[]>();
@@ -338,28 +314,24 @@ export async function moveMergePage(
       }
       await runIdentityTerminalCommand(pool, { partition }, async (tx, { transactionId }) => {
         for (const [targetRoute, routeLinks] of byRoute)
-          await upsertByContext(
-            tx,
-            {
-              route: targetRoute,
-              transaction_id: transactionId,
-              changes: routeLinks.map((link) => ({
-                subject_id: link.target,
-                context_id: link.context_id,
-                suppressed: link.suppressed,
-                property: link.property,
-                source_subject_id: id,
-                statement_id: link.statement,
-                source_revision: revision,
-                source_security_revision: securityRevision,
-                present: false,
-                source_type: link.source_type,
-                order_key: link.source_order_key,
-                filter_value: link.filter_value,
-              })),
-            },
-            'inbound',
-          );
+          await upsertInboundLinks.run(tx, {
+            route: targetRoute,
+            transaction_id: transactionId,
+            changes: routeLinks.map((link) => ({
+              subject_id: link.target,
+              context_id: link.context_id,
+              suppressed: link.suppressed,
+              property: link.property,
+              source_subject_id: id,
+              statement_id: link.statement,
+              source_revision: revision,
+              source_security_revision: securityRevision,
+              present: false,
+              source_type: link.source_type,
+              order_key: link.source_order_key,
+              filter_value: link.filter_value,
+            })),
+          });
         return { value: null, events: [projected(id)] };
       });
     }
@@ -380,15 +352,11 @@ export async function moveMergePage(
       const current = (await readMember.run(tx, { route, subject_id: survivor, member_id: id })) as Move;
       if (JSON.stringify(current) !== JSON.stringify(state)) return { value: null, events: [projected(survivor)] };
       if (page.value.links.length)
-        await upsertByContext(
-          tx,
-          {
-            route,
-            transaction_id: transactionId,
-            changes: page.value.links.map((link) => ({ ...link, subject_id: survivor })),
-          },
-          'inbound',
-        );
+        await upsertInboundLinks.run(tx, {
+          route,
+          transaction_id: transactionId,
+          changes: page.value.links.map((link) => ({ ...link, subject_id: survivor })),
+        });
       if (verification && page.value.links.length) {
         await recordMovedAgentLinks.run(tx as PoolClient, {
           route,
@@ -492,27 +460,23 @@ export async function reverseAccountAgentLinks(
     if (restored.length) {
       await runIdentityTerminalCommand(pool, { partition: partitionOf(nodeRoute) }, async (tx, { transactionId }) => {
         await tx.query('SET LOCAL enable_seqscan = off');
-        await upsertByContext(
-          tx,
-          {
-            route: nodeRoute,
-            transaction_id: transactionId,
-            changes: restored.map((link) => ({
-              subject_id: options.movedFrom,
-              context_id: link.context_id,
-              property: link.property,
-              source_subject_id: link.source_subject_id,
-              statement_id: link.statement_id,
-              source_revision: link.source_revision,
-              source_security_revision: Number(link.source_security_revision),
-              present: link.present,
-              source_type: link.source_type ?? '',
-              order_key: link.order_key ?? '',
-              filter_value: link.filter_value,
-            })),
-          },
-          'inbound',
-        );
+        await upsertInboundLinks.run(tx, {
+          route: nodeRoute,
+          transaction_id: transactionId,
+          changes: restored.map((link) => ({
+            subject_id: options.movedFrom,
+            context_id: link.context_id,
+            property: link.property,
+            source_subject_id: link.source_subject_id,
+            statement_id: link.statement_id,
+            source_revision: link.source_revision,
+            source_security_revision: Number(link.source_security_revision),
+            present: link.present,
+            source_type: link.source_type ?? '',
+            order_key: link.order_key ?? '',
+            filter_value: link.filter_value,
+          })),
+        });
         await enqueueSubjectPageRepair(tx, {
           subject: { route: nodeRoute, id: options.movedFrom },
           cause: 'continuation',
@@ -528,26 +492,20 @@ export async function reverseAccountAgentLinks(
     }
     await runIdentityTerminalCommand(pool, { partition: partitionOf(route) }, async (tx) => {
       await tx.query('SET LOCAL enable_seqscan = off');
-      const contexts = [...new Set(page.value.map((link) => link.context_id))];
-      contexts.sort((a, b) => (a === GLOBAL_CONTEXT ? -1 : b === GLOBAL_CONTEXT ? 1 : a.localeCompare(b)));
-      for (const context_id of contexts)
-        await deleteMovedAgentLinks.run(tx, {
-          route,
-          receipt_id: options.receipt,
-          account_id: options.account,
-          survivor: options.survivor,
-          moved_from: options.movedFrom,
-          context_id,
-          links: page.value
-            .filter((link) => link.context_id === context_id)
-            .map((link) => ({
-              context_id: link.context_id,
-              property: link.property,
-              source_subject_id: link.source_subject_id,
-              statement_id: link.statement_id,
-              filter_value: link.filter_value,
-            })),
-        });
+      await deleteMovedAgentLinks.run(tx, {
+        route,
+        receipt_id: options.receipt,
+        account_id: options.account,
+        survivor: options.survivor,
+        moved_from: options.movedFrom,
+        links: page.value.map((link) => ({
+          context_id: link.context_id,
+          property: link.property,
+          source_subject_id: link.source_subject_id,
+          statement_id: link.statement_id,
+          filter_value: link.filter_value,
+        })),
+      });
       return { value: null, events: [projected(options.survivor)] };
     });
     if (page.value.length < 100) return;
