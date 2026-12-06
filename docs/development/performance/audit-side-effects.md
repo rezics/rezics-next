@@ -520,6 +520,13 @@ updated zero overlay rows in both directions. It emitted the same WAL. The isola
 took about 0.08 ms more inward and 0.12 ms more outward.
 [Version and cost probes](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/independent-key-receipt.md)
 
+Physical erasure removes the row-local version check. In the SQL probe both receivers refused
+delayed metadata after the deletion, and a captured membership write could still recreate the
+tuple. The source worker must carry current Source authority for a membership write and prove the
+result on both receiving homes. Qualify withdrawal after source observation, after the first receiving
+commit and after a restart. Preserve legitimate restoration, including a key whose old carrier has
+been removed.
+
 The command's delta reducer uses one unchanged Context intent for both Global inputs. Ordered
 historical replay would have to preserve the triggering editorial and security revisions and seek the
 local heads at that revision. A newer key refresh or a security-only edit can otherwise outrank an
