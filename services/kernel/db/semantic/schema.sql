@@ -15919,13 +15919,6 @@ CREATE INDEX fact_statement_identity ON semantic.fact USING btree (route, subjec
 
 
 --
--- Name: fact_subject_slot_order; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX fact_subject_slot_order ON semantic.fact USING btree (route, subject_id, slot_id, log_seq);
-
-
---
 -- Name: fact_terms; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -17050,13 +17043,6 @@ CREATE INDEX search_fact_descriptive ON semantic.fact USING btree (route, subjec
 --
 
 CREATE INDEX search_fact_rebuild ON semantic.fact USING btree (route, subject_id, slot_id, log_seq) WHERE (kind = 'statement'::text);
-
-
---
--- Name: search_fact_terms; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX search_fact_terms ON semantic.fact USING btree (route, subject_id, slot_id, log_seq) WHERE (kind <> 'statement'::text);
 
 
 --

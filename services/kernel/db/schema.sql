@@ -4021,13 +4021,6 @@ CREATE INDEX history_locator_artifact ON core.history_locator USING btree (parti
 
 
 --
--- Name: history_locator_family_page; Type: INDEX; Schema: core; Owner: -
---
-
-CREATE INDEX history_locator_family_page ON core.history_locator USING btree (partition_no, account_route, account_id, artifact_type, locator);
-
-
---
 -- Name: history_locator_pending; Type: INDEX; Schema: core; Owner: -
 --
 

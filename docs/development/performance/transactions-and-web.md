@@ -214,6 +214,15 @@ Four independent homes can share transport. Within two milliseconds of the obser
 
 A different design can prepare distinct homes concurrently and collect ready actions before transport. On the 2,473 birth **starts**, a 100 ms window can place **2,236 Books in 559 distinct-home fours** and send the remaining 237 singly. At 10 ms only 56 Books fit in fours. These counts are exact for the stated clock, unlimited sender availability and a policy offering a choice of singles or fours. For the upper bound, if the earliest four starts fit, choosing those four preserves an optimum by exchanging the earliest selected items into the first group. If they do not fit, the first start cannot join any four. Iterate on the remaining starts. Each selected four in the stated results had four distinct homes, attaining the unconstrained bound. A packet's readiness requires the last member to finish its own preparation. The actual commit and ready times can change the counts in either direction. Record durable-ready and eligible-to-send times for all members at full load, plus per-home custody time, grant occupancy and retry work. Preserve version checks at claim and independent item outcomes after a partial bulk reply. The batch occupies the hot home's ordered position while it waits. [Clock-specific packet bounds](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/publication-coverage/timeline/portable-group-bound.json) · [OpenSearch Bulk API](https://docs.opensearch.org/latest/api-reference/document-apis/bulk/)
 
+### Duplicate fact and history indexes
+
+A disposable PostgreSQL 19 control on the integrated schema compared the native index method, keys, ordering,
+collations, operator classes, predicates and expressions. `fact_pkey` covers `fact_subject_slot_order`, `fact_terms`
+covers `search_fact_terms`, and `history_locator_pkey` covers `history_locator_family_page`. Each redundant index
+could be dropped while its covering index remained available. Keep the narrower `fact_terms` relation-growth plan
+assertion under its surviving name. The change removes a duplicate index update on each eligible mutation. The
+control measured index coverage and removal. It did not measure end-to-end Create throughput.
+
 ### Which write amplification is visible on A?
 
 At 100 offered Books/s, the foreground A statement and relation snapshots bracket **29,602 locator inserts** and **29,541 Source-record inserts**. Together these account for **40.2%** of the 147,277 inserts across relations present in both snapshots. In the ordinary scenario the corresponding counts are 26,892 and 26,713, or **24.2%** of 221,367 common-relation inserts. These are whole-interval table counters. They include other activity and work that failed. The separate 12-Book native comparison verifies which first images paired on those committed originals. [Sealed A reconciliation](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/capture-amplification/README.md) · [Paired native rows](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/current-first-image/result.json)

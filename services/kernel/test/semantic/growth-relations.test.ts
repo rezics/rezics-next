@@ -438,7 +438,7 @@ function assertPlans(raw: Capture, scale: number): void {
   assertUnforcedIndexes('A subject read and forward page', scale, raw, {
     'semantic.subject': 'subject_pkey',
     'semantic.revision': 'revision_pkey',
-    'semantic.fact': 'search_fact_terms',
+    'semantic.fact': 'fact_terms',
     'semantic.term_head': 'term_head_active',
     'semantic.outbound_link': 'outbound_link_present',
   });
@@ -452,7 +452,7 @@ function assertPlans(raw: Capture, scale: number): void {
   }
   requireIndex(initial, 'subject_pkey', ['route', 'subject_id'], 1);
   requireIndex(initial, 'term_head_active', ['route', 'subject_id'], DESCRIPTIVE_FACTS);
-  requireIndex(initial, 'search_fact_terms', ['route', 'subject_id', 'slot_id', 'log_seq'], DESCRIPTIVE_FACTS);
+  requireIndex(initial, 'fact_terms', ['route', 'subject_id', 'slot_id', 'log_seq'], DESCRIPTIVE_FACTS);
   requireIndex(initial, 'revision_pkey', ['route', 'subject_id'], 1);
   requireIndex(initial, 'revision_transaction', ['recorded_transaction_id', 'route', 'subject_id'], 1);
   const all = nodes(raw.plans);
