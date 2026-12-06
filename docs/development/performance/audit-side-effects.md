@@ -77,6 +77,15 @@ on changing enumeration only after prices show the remaining frontier or index m
 [Native selector](../../../services/kernel/src/access/current-resource-roles.ts#L264) ·
 [Existing frontier controls](transactions-and-web.md#future-role-grants-and-cross-home-book-creation)
 
+The initial standing interval now lives on the certified Access initialization row independently of erasable
+creator attribution. Exact revocation, re-grant and prepared batch checks passed through the native owners.
+In 20 alternating PostgreSQL 19 initialization observations per arm, median plan WAL decreased from 1,527 to
+392 bytes and from 12 to four records. Existing deferred due work and its route-zero version count stayed
+equal. The standing permission formula's warm p50/p95 changed from 0.342/0.384 to 0.368/0.412 ms in its
+40-observation arms. The isolated measurements price initialization and permission only.
+[Access owner contract](../../../services/kernel/src/access/README.md) ·
+[Mounted grant and ballot test](../../../services/kernel/test/access/initial-subject-ballot-role.test.ts)
+
 ## Move read work to the smallest provable boundary
 
 **Search and Detail closing proof.** Assemble eligible data on one snapshot per actual owner, then close with a
