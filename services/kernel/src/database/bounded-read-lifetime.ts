@@ -129,35 +129,56 @@ function before(deadline: number, deadlineError: () => Error): number {
   return Math.max(1, Math.floor(deadline - Date.now()));
 }
 
-function until<T>(value: Promise<T>, deadline: number, deadlineError: () => Error): Promise<T> {
+/** Share one alarm while allowing settled operations to leave the deadline set. */
+function deadlineAlarm(deadline: number, deadlineError: () => Error) {
+  const waiters = new Set<() => void>();
+  let expired = false;
+  let closed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let finished = false;
-  return new Promise<T>((resolve, reject) => {
-    const expire = () => {
-      if (finished) return;
-      const remaining = deadline - Date.now();
-      if (remaining > 0) {
-        timer = setTimeout(expire, Math.max(1, Math.ceil(remaining)));
-        return;
-      }
-      finished = true;
-      reject(deadlineError());
-    };
-    timer = setTimeout(expire, Math.max(1, Math.ceil(deadline - Date.now())));
-    Promise.resolve(value).then(
-      (result) => {
-        if (finished) return;
-        finished = true;
-        if (Date.now() >= deadline) reject(deadlineError());
-        else resolve(result);
-      },
-      (error: unknown) => {
-        if (finished) return;
-        finished = true;
-        reject(error);
-      },
-    );
-  }).finally(() => clearTimeout(timer));
+  const fire = () => {
+    const remaining = deadline - Date.now();
+    if (remaining > 0) {
+      timer = setTimeout(fire, Math.ceil(remaining));
+      return;
+    }
+    expired = true;
+    for (const expire of waiters) expire();
+  };
+  const clearIfIdle = () => {
+    if (closed && waiters.size === 0) clearTimeout(timer);
+  };
+
+  return {
+    wait<T>(value: Promise<T>): Promise<T> {
+      return new Promise<T>((resolve, reject) => {
+        const expire = () => {
+          if (leave()) reject(deadlineError());
+        };
+        const leave = () => {
+          if (!waiters.delete(expire)) return false;
+          clearIfIdle();
+          return true;
+        };
+        waiters.add(expire);
+        void value.then(
+          (result) => {
+            if (!leave()) return;
+            if (Date.now() >= deadline) reject(deadlineError());
+            else resolve(result);
+          },
+          (error: unknown) => {
+            if (leave()) reject(error);
+          },
+        );
+        if (expired) expire();
+        else timer ??= setTimeout(fire, Math.max(1, Math.ceil(deadline - Date.now())));
+      });
+    },
+    close() {
+      closed = true;
+      clearIfIdle();
+    },
+  };
 }
 
 /** Apply one deadline to checkout, native queries, callback work and transaction cleanup. */
@@ -223,6 +244,7 @@ export function withBoundedReadLifetime<T>(
   };
   const retiredError = () => new RetiredReadClientError();
 
+  const alarm = deadlineAlarm(deadline, deadlineError);
   const checkoutBy = Math.min(deadline, options.checkoutDeadline ?? deadline);
   const acquired = checkoutBy < deadline ? Promise.withResolvers<void>() : undefined;
   const operation = checkout(async (raw) => {
@@ -313,7 +335,7 @@ export function withBoundedReadLifetime<T>(
         },
       );
 
-      const completion = until(observed, deadline, deadlineError).catch((error: unknown) => {
+      const completion = alarm.wait(observed).catch((error: unknown) => {
         const settledServerError = nativeFailed && isPostgresServerError(error);
         const mapped = mapError(error, options);
         if (settledServerError) {
@@ -379,7 +401,7 @@ export function withBoundedReadLifetime<T>(
     };
 
     try {
-      return await until(run(), deadline, deadlineError);
+      return await alarm.wait(run());
     } catch (error) {
       const mapped = mapError(error, options);
       remember(mapped);
@@ -391,16 +413,23 @@ export function withBoundedReadLifetime<T>(
     }
   });
 
-  const finished = until(operation, deadline, deadlineError);
-  const bounded = acquired
-    ? until(Promise.race([acquired.promise, finished.then(() => {})]), checkoutBy, deadlineError).then(() => finished)
-    : finished;
-  return bounded.catch((error: unknown) => {
-    if (!retired) {
-      if (connection && mustDiscard()) discard(hasFailure ? firstFailure : error);
-      else retire();
-    }
-    if (hasFailure) throw firstFailure;
-    throw mapError(error, options);
-  });
+  const finished = alarm.wait(operation);
+  let bounded = finished;
+  if (acquired) {
+    const checkoutAlarm = deadlineAlarm(checkoutBy, deadlineError);
+    bounded = checkoutAlarm
+      .wait(Promise.race([acquired.promise, finished.then(() => {})]))
+      .finally(checkoutAlarm.close)
+      .then(() => finished);
+  }
+  return bounded
+    .catch((error: unknown) => {
+      if (!retired) {
+        if (connection && mustDiscard()) discard(hasFailure ? firstFailure : error);
+        else retire();
+      }
+      if (hasFailure) throw firstFailure;
+      throw mapError(error, options);
+    })
+    .finally(alarm.close);
 }

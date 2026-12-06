@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import type { Pool, PoolClient, QueryArrayResult, QueryResult, QueryResultRow } from 'pg';
 import {
   BoundedReadDeadlineError,
@@ -52,6 +52,19 @@ function fakeClient(
 function fakePool(connect: () => Promise<PoolClient>): Pool {
   return { connect } as Pool;
 }
+
+test('a lease shares one JavaScript deadline across its native statements and cleanup', async () => {
+  const database = fakePool(async () => fakeClient(() => queryResult([])));
+  const timer = spyOn(globalThis, 'setTimeout');
+  try {
+    await withBoundedReadOnlyTransaction(database, Date.now() + 5000, async (client) => {
+      for (let index = 0; index < 16; index++) await client.query('SELECT current');
+    });
+    expect(timer).toHaveBeenCalledTimes(1);
+  } finally {
+    timer.mockRestore();
+  }
+});
 
 test('a late checkout is released without dispatching SQL', async () => {
   const checkout = deferred<PoolClient>();
