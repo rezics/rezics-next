@@ -30,6 +30,7 @@ const globals = {
   window,
   document: window.document,
   navigator: window.navigator,
+  Element: window.Element,
   HTMLElement: window.HTMLElement,
   Node: window.Node,
   scrollTo: window.scrollTo.bind(window),
@@ -166,7 +167,7 @@ test.each(['join', 'leave', 'recovery', 'survive', 'pointer', 'move', 'renew', '
   },
 );
 
-test('signed-out visitors get the Join link to sign-in, and no control appears before the session is known', async () => {
+test('signed-out visitors get the Join action, and no control appears before the session is known', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const realm = { id: 'focus-realm', visibility: 'public' as const, viewer: null };
   const host = window.document.createElement('main');
@@ -183,10 +184,9 @@ test('signed-out visitors get the Join link to sign-in, and no control appears b
     );
     expect(section()).toBeNull();
     await act(async () => client.setQueryData(['session'], { state: 'signed-out', csrfToken: null }));
-    const join = section()?.querySelector('a');
-    expect(join?.getAttribute('href')).toBe('/auth/sign-in?return_to=%2Fen%2Fspaces%2Fatlas');
+    const join = section()?.querySelector('button');
+    expect(join?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(join?.textContent).toBe(m.realm_join());
-    expect(join?.parentElement?.className).toBe('flex flex-wrap items-center gap-3');
     expect(section()?.className).not.toContain('rounded-lg border');
     expect(section()?.textContent).not.toContain('Sign in to join this Realm.');
   } finally {

@@ -78,7 +78,6 @@ test('The default Space home shows one community identity with participation and
         });
         queries.setQueryData(realmMembershipQuery(page.realm.id, persona).queryKey, membership);
         queries.setQueryData(['exposure', 'anonymous'], ['personal_library']);
-        queries.setQueryData(['follow-state', page.space.id], { state: 'ready', following: false });
       }
       const root = createRootRoute({ component: () => createElement(SpacePage, { page }) });
       const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
@@ -89,10 +88,10 @@ test('The default Space home shows one community identity with participation and
         );
         expect([...html.matchAll(/<h1\b/g)]).toHaveLength(1);
         expect([...html.matchAll(/data-slot="realm-home-presentation"/g)]).toHaveLength(1);
-        expect(html).toContain(`>${page.space.title}</h1>`);
+        expect(html).toContain(`>${page.realm.presentation?.value?.name ?? page.realm.title}</h1>`);
         const identity = html.split('data-slot="realm-home-presentation"')[1]!.split('id="realm-boards-heading"')[0]!;
-        expect(identity).toContain(m.library_follow());
-        expect(identity).toContain(persona === 'anonymous' ? m.realm_join() : m.realm_leave());
+        expect(identity).not.toContain(m.space_follow_label());
+        expect(identity).toContain(persona === 'anonymous' ? m.realm_join() : m.realm_joined());
         for (const board of page.realm.boards) expect(html).toContain(board.title ?? m.threads_untitled());
         expect(html).toContain(m.realm_published_heading());
         for (const label of [
@@ -134,10 +133,10 @@ test('the genuine member Space home renders boards, publications and current con
     const html = renderToStaticMarkup(
       createElement(QueryClientProvider, { client: queries }, createElement(RouterProvider, { router })),
     );
-    expect(html).toContain(page.space.title);
+    expect(html).toContain(page.realm.presentation?.value?.name ?? page.realm.title);
     for (const board of page.realm.boards) expect(html).toContain(board.title ?? m.threads_untitled());
     expect(html).toContain('data-member-state="member"');
-    expect(html).toContain(m.realm_leave());
+    expect(html).toContain(m.realm_joined());
     expect(html).toContain(m.realm_publication_curate());
     expect(html).toContain(m.realm_published_heading());
     expect(html).not.toContain(m.error_heading());

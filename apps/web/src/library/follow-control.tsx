@@ -1,7 +1,7 @@
-import { Menu } from '@rezics/ui/menu';
+import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EllipsisIcon } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { locales } from '../paraglide/runtime.js';
 export type { FollowState, FollowWriteInput, FollowWriteResult } from './follow-records';
 import { m } from '../paraglide/messages.js';
@@ -15,6 +15,11 @@ export function followAction(state: FollowState, canFollow: boolean, canRemove: 
   return state.following ? (canRemove ? 'remove' : null) : canFollow ? 'follow' : null;
 }
 
+export type FollowActionPresentation = {
+  following: boolean;
+  entry: MenuEntry | null;
+};
+
 export type FollowControlProps = {
   locale?: (typeof locales)[number];
   labelContext?: string;
@@ -26,6 +31,7 @@ export type FollowControlProps = {
   write: (input: FollowWriteInput) => Promise<FollowWriteResult>;
   idempotencyKey?: string;
   menuTitle?: string;
+  renderAction?: (presentation: FollowActionPresentation) => ReactNode;
   onChange?: (following: boolean) => void;
   onRemovalUnsettledChange?: (unsettled: boolean) => void;
   onRetry?: () => void;
@@ -121,6 +127,7 @@ function FollowControlState({
   write,
   idempotencyKey,
   menuTitle,
+  renderAction,
   onChange,
   onRemovalUnsettledChange,
   onRetry,
@@ -335,10 +342,15 @@ function FollowControlState({
       className="flex min-w-0 flex-wrap items-center gap-2"
       aria-busy={pending || reviewing}
     >
-      {current.state === 'ready' && current.following && !menuTitle ? (
+      {current.state === 'ready' && current.following && !menuTitle && !renderAction ? (
         <span className="text-sm text-muted-foreground">{m.library_following({}, options)}</span>
       ) : null}
-      {action ? (
+      {renderAction ? (
+        renderAction({
+          following: current.state === 'ready' && current.following,
+          entry: action ? { type: 'item', label, disabled, onSelect: () => void submit() } : null,
+        })
+      ) : action ? (
         menuTitle ? (
           <Menu
             title={menuTitle}

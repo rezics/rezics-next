@@ -152,7 +152,6 @@ function HeaderExamples() {
       <div data-header-case="first" className="min-w-0 max-w-[390px]">
         <RealmHomeHeader
           realm={first.realm}
-          space={first.space}
           participation={
             <details>
               <NativeDisclosureSummary className="cursor-pointer focus-visible:ring-3 focus-visible:ring-ring/30">
@@ -166,7 +165,6 @@ function HeaderExamples() {
       <div data-header-case="second" dir="rtl" className="min-w-0 max-w-[390px]">
         <RealmHomeHeader
           realm={first.realm}
-          space={{ title, summary: spaceSummary }}
           participation={
             <details>
               <NativeDisclosureSummary className="cursor-pointer focus-visible:ring-3 focus-visible:ring-ring/30">
@@ -180,7 +178,7 @@ function HeaderExamples() {
       {query.data.slice(1).map(({ state, page }) =>
         page.realm ? (
           <div key={state} data-header-case={state} dir="rtl" className="min-w-0 max-w-[390px]">
-            <RealmHomeHeader realm={page.realm} space={page.space} />
+            <RealmHomeHeader realm={page.realm} />
           </div>
         ) : null,
       )}
@@ -191,7 +189,6 @@ function HeaderExamples() {
           summary: 'Withheld description',
           presentation: { state: 'hidden', value: null },
         }}
-        space={{ title: 'Withheld Space identity', summary: 'Withheld Space summary' }}
         participation={<p>Withheld participation</p>}
       />
     </div>
@@ -229,14 +226,14 @@ export const IndependentHeaders: Story = {
   ),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await view.findAllByRole('heading', { level: 2, name: title });
+    await view.findAllByRole('heading', { level: 1, name: title });
     const headers = Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-slot="realm-home-presentation"]'));
     await expect(headers).toHaveLength(6);
     const ids: string[] = [];
     for (const header of headers) {
       const heading = header.querySelector('h1[id], h2[id]')!;
       const rules = within(header).getByRole('region', { name: m.board_community_rules() });
-      const rulesHeading = within(rules).getByRole('heading', { level: 3, name: m.board_community_rules() });
+      const rulesHeading = within(rules).getByRole('heading', { level: 2, name: m.board_community_rules() });
       await expect(header).toHaveAttribute('aria-labelledby', heading.id);
       await expect(rules).toHaveAttribute('aria-labelledby', rulesHeading.id);
       for (const element of [heading, rulesHeading]) {
@@ -250,17 +247,8 @@ export const IndependentHeaders: Story = {
     await expect(new Set(ids).size).toBe(ids.length);
     const first = canvasElement.querySelector<HTMLElement>('[data-header-case="first"]')!;
     const second = canvasElement.querySelector<HTMLElement>('[data-header-case="second"]')!;
-    await expect(within(first).getByRole('heading', { level: 1 })).toHaveTextContent(
-      'A distinct Space for long reading programmes',
-    );
+    await expect(within(first).getByRole('heading', { level: 1 })).toHaveTextContent(title);
     await expect(within(second).getByRole('heading', { level: 1 })).toHaveTextContent(title);
-    await expect(within(second).queryByRole('heading', { level: 2 })).toBeNull();
-    const link = within(first).getByRole('link', { name: title });
-    await expect(link).toHaveAttribute('href', `/${getLocale()}/realms/${available.realmId}`);
-    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    await expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-    link.focus();
-    await expect(link).toHaveFocus();
     for (const header of [first, second]) {
       await expect(header.textContent).toContain(description);
       for (const paragraph of rulesText.split('\n')) await expect(header.textContent).toContain(paragraph);
@@ -277,7 +265,7 @@ export const IndependentHeaders: Story = {
         await expect(header.textContent).toContain(license);
       }
     }
-    await expect(first.textContent).toContain(spaceSummary);
+    await expect(first.textContent).not.toContain(spaceSummary);
     const firstDisclosure = first.querySelector('details')!;
     const secondDisclosure = second.querySelector('details')!;
     firstDisclosure.querySelector('summary')!.focus();

@@ -314,7 +314,9 @@ const boards = [
     ),
   },
 ];
-const fixtureThreads = boards.flatMap((board) => board.recent.threads.map(({ thread }) => thread));
+export const interfaceRealmDiscussionThreads = boards.flatMap((board) =>
+  board.recent.threads.map(({ thread }) => thread),
+);
 
 function workSummary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(interfaceWork.labels, languages))[0] ?? [
@@ -460,7 +462,110 @@ export function interfaceInventory(cursor: string | null): MyRealmsNativePage | 
   };
 }
 
+let participationFixture:
+  | {
+      member: boolean;
+      following: boolean;
+      followReadsUntilJoined: number;
+      watching: boolean;
+      watchRevision: number;
+    }
+  | undefined;
+
+export function prepareRealmParticipationFixture(member: boolean) {
+  participationFixture = { member, following: member, followReadsUntilJoined: 0, watching: false, watchRevision: 0 };
+  return () => {
+    participationFixture = undefined;
+  };
+}
+
+function fixtureRealmHome(signedIn: boolean, languages: readonly string[]) {
+  const home = interfaceRealmHome(signedIn, languages);
+  if (signedIn && participationFixture && !participationFixture.member && home.actions.state === 'current') {
+    home.viewer = {
+      readability: 'allowed',
+      membership: { state: 'none', since: null, reservationId: null, transactionId: null },
+      participation: 'allowed',
+    };
+    home.actions.leave = { state: 'prohibited', reason: 'not_authorized' };
+  }
+  return home;
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      if (!participationFixture || !request.headers.has('authorization')) return;
+      const { resources } = (await request.json()) as { resources: { id: string; type: string }[] };
+      if (resources.length !== 1 || resources[0]?.type !== 'community.realm' || resources[0].id !== interfaceRealmId)
+        return;
+      return {
+        status: 200,
+        resources: [{ ...resources[0], viewerActions: [{ action: 'realm:join', operations: ['realm.join'] }] }],
+      };
+    },
+  },
+  {
+    method: 'POST',
+    path: `/v1/realms/${interfaceRealmId}/membership`,
+    story: ({ request }) => {
+      if (!participationFixture || !request.headers.has('authorization')) return;
+      participationFixture.member = true;
+      // Let the read confirm membership before the workflow's follow becomes visible.
+      if (!participationFixture.following) participationFixture.followReadsUntilJoined = 1;
+      return { status: 202, workflowId: id(90) };
+    },
+  },
+  ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+    method,
+    path: `/v1/follows/${interfaceSpaceId}`,
+    story: ({ request }) => {
+      const fixture = participationFixture;
+      if (!fixture || !request.headers.has('authorization')) return;
+      if (method !== 'GET') {
+        fixture.following = method === 'PUT';
+        fixture.followReadsUntilJoined = 0;
+      }
+      const following = fixture.following;
+      if (method === 'GET' && fixture.followReadsUntilJoined > 0 && --fixture.followReadsUntilJoined === 0)
+        fixture.following = true;
+      return { status: 200, follow: { targetId: interfaceSpaceId, state: following ? 'following' : 'unfollowed' } };
+    },
+  })),
+  {
+    method: 'GET',
+    path: `/v1/publication-places/${interfaceRealmId}/watch`,
+    story: ({ request }) => {
+      const fixture = participationFixture;
+      if (!fixture || !request.headers.has('authorization')) return;
+      const { watching, watchRevision } = fixture;
+      return {
+        status: 200,
+        placeId: interfaceRealmId,
+        accountId: storyAccountId(),
+        viewer: { state: 'current', watching, revision: watchRevision },
+        actions: {
+          watch: watching ? 'not-applicable' : 'available',
+          unwatch: watching ? 'available' : 'not-applicable',
+        },
+        source: { epoch: 1, position: String(watchRevision) },
+      };
+    },
+  },
+  {
+    method: 'PUT',
+    path: `/v1/publication-places/${interfaceRealmId}/watch`,
+    story: async ({ request }) => {
+      const fixture = participationFixture;
+      if (!fixture || !request.headers.has('authorization')) return;
+      const { watching, expectedRevision } = (await request.json()) as { watching: boolean; expectedRevision: number };
+      if (fixture.watchRevision !== expectedRevision) return { status: 409 };
+      fixture.watching = watching;
+      return { status: 200, watching, revision: ++fixture.watchRevision };
+    },
+  },
   {
     method: 'GET',
     path: /^\/v1\/spaceAddresses\/(readers-realm|readers-global)$/,
@@ -506,7 +611,7 @@ export const routes: FakeRoute[] = [
     path: `/v1/realms/${interfaceRealmId}/home`,
     story: ({ request }) => ({
       status: 200,
-      ...interfaceRealmHome(request.headers.has('authorization'), requestLanguages(request)),
+      ...fixtureRealmHome(request.headers.has('authorization'), requestLanguages(request)),
     }),
   },
   {
@@ -518,7 +623,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page)?$/,
     story: ({ match, request }) => {
-      const selected = fixtureThreads.find((item) => item.id === match?.[1]);
+      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
       if (!selected) return;
       const signedIn = request.headers.has('authorization');
       const voter = storyAccountId();
@@ -563,7 +668,7 @@ export const routes: FakeRoute[] = [
     method: 'PUT',
     path: /^\/v1\/threads\/([^/]+)\/reaction$/,
     story: async ({ match, request }) => {
-      const selected = fixtureThreads.find((item) => item.id === match?.[1]);
+      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
       const { kind } = (await request.json()) as { kind?: unknown };
@@ -579,7 +684,7 @@ export const routes: FakeRoute[] = [
     method: 'DELETE',
     path: /^\/v1\/threads\/([^/]+)\/reaction$/,
     story: ({ match, request }) => {
-      const selected = fixtureThreads.find((item) => item.id === match?.[1]);
+      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
       fixtureVotes.get(selected.id)?.delete(storyAccountId());

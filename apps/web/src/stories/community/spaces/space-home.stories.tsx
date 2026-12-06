@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import realmRecording from '../../../kernel/recorded/realm.json';
 import realmBoardsRecording from '../../../kernel/recorded/realm-boards.json';
 import spaceRecording from '../../../kernel/recorded/space.json';
 import { PageStory, pageReady } from '../../page';
@@ -14,7 +15,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One native community identity with adjacent Follow and Join/Leave, then boards and published subjects. A distinct routed Space stays compact context. Manage community requires current native operation admission after hydration; an old private cache cannot grant an SSR entry. Signed In exercises the mounted default page through the native setup reader and session provenance, while Signed Out and Member withhold management. Controls remain mounted when closed and reset for a changed viewer or Realm. Public readers see no private management dashboards.',
+          'One Realm identity with a compact membership action and a separate follow menu, then boards and published subjects. Manage community requires current native operation admission after hydration; an old private cache cannot grant an SSR entry. Signed In exercises the mounted default page through the native setup reader and session provenance, while Signed Out and Member withhold management. Controls remain mounted when closed and reset for a changed viewer or Realm. Public readers see no private management dashboards.',
       },
     },
   },
@@ -65,11 +66,11 @@ function setupActionsStory(operations: 'space_address.change'[]) {
   };
 }
 
-/** The Space's title, the Realm's boards and a published subject are on the page. */
+/** The Realm title, boards and published subjects share this page. */
 async function spaceReady(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const view = within(within(context.canvasElement).getByRole('main'));
-  await view.findByRole('heading', { level: 1, name: spaceRecording.space.title });
+  await view.findByRole('heading', { level: 1, name: realmRecording.realm.title });
   await expect(view.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   await expect(context.canvasElement.querySelectorAll('[data-slot="realm-home-presentation"]')).toHaveLength(1);
   const board = realmBoardsRecording.items[0]?.title;
@@ -143,8 +144,7 @@ export const Member: Story = {
     await spaceReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
     const membership = within(view.getByRole('region', { name: m.realm_membership_label() }));
-    await expect(await membership.findByRole('button', { name: m.realm_leave() })).toBeEnabled();
-    await expect(membership.getByText(m.realm_state_member())).toBeVisible();
+    await expect(await membership.findByRole('button', { name: m.realm_joined() })).toBeEnabled();
     await expect(membership.queryByRole('button', { name: m.realm_join() })).toBeNull();
     await waitFor(() => expect(setupReads).toBe(1));
     await expect(view.queryByRole('button', { name: m.community_manage() })).toBeNull();
@@ -173,7 +173,7 @@ export const Unavailable: Story = {
   name: 'Membership and published subject unavailable',
   play: async (context) => {
     const view = within(within(context.canvasElement).getByRole('main'));
-    await view.findByRole('heading', { level: 1, name: spaceRecording.space.title });
+    await view.findByRole('heading', { level: 1, name: realmRecording.realm.title });
     const board = realmBoardsRecording.items[0]?.title;
     if (!board) throw new Error('The recorded Realm has no board.');
     await view.findByRole('link', { name: new RegExp(board) });

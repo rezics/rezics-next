@@ -24,6 +24,10 @@ export function websiteSignInHref(destination: string): string {
   return `/auth/sign-in?return_to=${encodeURIComponent(target)}`;
 }
 
+export function websiteSignUpHref(destination: string): string {
+  return `${websiteSignInHref(destination)}&screen=signup`;
+}
+
 export function accountSwitchReturnTarget(destination: string | null, origin: string): string {
   // The recovery check screens the route. The switch also preserves its query and fragment.
   return safeRecoveryReturn(destination, origin) ? returnTarget(destination, origin) : '/';

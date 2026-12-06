@@ -932,8 +932,10 @@ test('anonymous advice remains localized and a missing or replaced carrier never
     session = { state: 'signed-out', subject: '', csrfToken: '' };
     native = fixture(0, 'anonymous');
     await paint(await readNativeRealmHome(operations, input));
-    expect(host.textContent).toContain(m.realm_sign_in_to_join());
-    expect(host.querySelector('[data-native-advice] a[href*="auth/sign-in"]')?.className).toContain('min-h-11');
+    expect(host.textContent).not.toContain(m.realm_sign_in_to_join());
+    const join = host.querySelector('[data-native-advice] button[aria-haspopup="dialog"]');
+    expect(join?.textContent).toBe(m.realm_join());
+    expect(join?.className).toContain('min-h-11');
   }
   native = fixture();
   native.space.realmId = null;
@@ -946,8 +948,7 @@ test('anonymous advice remains localized and a missing or replaced carrier never
 test('member actions use current native advice while denied participation and orphaned authority stay distinct', async () => {
   native = fixture(0, 'member', { manage: true });
   await paint(await readNativeRealmHome(operations, input));
-  expect(host.textContent).toContain(m.realm_state_member());
-  expect(host.textContent).toContain(m.realm_leave());
+  expect(host.textContent).toContain(m.realm_joined());
   expect(host.textContent).toContain(m.community_manage());
   expect(controls()).not.toContain(m.realm_join());
 

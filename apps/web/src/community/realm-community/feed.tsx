@@ -185,12 +185,7 @@ export function RealmDiscussionFeed({
 
   return (
     <div data-slot="realm-discussion-feed" className="min-w-0 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{heading}</h2>
-        <a href={`/${locale}/discussions/new/${realm.id}`} className={buttonVariants()}>
-          {m.board_start_thread()}
-        </a>
-      </div>
+      <h2 className="text-lg font-semibold">{heading}</h2>
       <FeedResults
         regionLabel={heading}
         listAs="ol"

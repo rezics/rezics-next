@@ -254,7 +254,7 @@ export const routes: FakeRoute[] = [
         return { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
       const targetId = decodeURIComponent(new URL(request.url).pathname.split('/').at(-1)!);
       const found = nativeRows().find((follow) => follow.targetId === targetId);
-      if (!found) return { status: 404, code: 'not_found' };
+      if (!found) return;
       removed.add(targetId);
       const { target: _target, ...follow } = found;
       return { status: 200, follow: { ...follow, state: 'unfollowed' } };

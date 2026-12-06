@@ -37,6 +37,7 @@ interface ContentActionsCommonProps {
   showCopyLink?: boolean;
   labels?: Partial<ContentActionsLabels>;
   triggerRef?: Ref<HTMLButtonElement>;
+  outlinedTrigger?: boolean;
   extraEntries?: MenuEntry[];
 }
 
@@ -184,7 +185,13 @@ export function ContentActions(props: ContentActionsProps) {
         title={labels.moreActions}
         backLabel={labels.cancel}
         trigger={
-          <Button aria-label={labels.moreActions} ref={triggerRef} size="icon-sm" variant="ghost">
+          <Button
+            aria-label={labels.moreActions}
+            ref={triggerRef}
+            size={props.outlinedTrigger ? 'icon' : 'icon-sm'}
+            variant={props.outlinedTrigger ? 'outline' : 'ghost'}
+            className={props.outlinedTrigger ? 'pointer-coarse:size-11' : undefined}
+          >
             <EllipsisIcon aria-hidden="true" />
           </Button>
         }

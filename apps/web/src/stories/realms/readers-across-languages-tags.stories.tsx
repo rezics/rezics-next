@@ -4,18 +4,18 @@ import {
   RealmTagDirectoryObservationContext,
   type RealmTagDirectoryObservation,
 } from '../../community/realm-community/tags';
-import { interfaceRealmHome, interfaceRealmId, interfaceThreadTitle } from '../../kernel/fake/realm-home-interface';
+import {
+  interfaceRealmDiscussionThreads,
+  interfaceRealmId,
+  interfaceThreadTitle,
+} from '../../kernel/fake/realm-home-interface';
 import { m } from '../../paraglide/messages.js';
 import { threadHref } from '../../threads/thread-href';
 import { PageStory, pageReady } from '../page';
 
 const tagsPath = `/realms/${interfaceRealmId}?view=tags`;
-const discussionThreads = interfaceRealmHome(false).boards.items.flatMap(({ recent }) =>
-  recent.state === 'current' ? recent.threads.map(({ thread }) => thread) : [],
-);
-
 function discussion(title: string) {
-  const thread = discussionThreads.find((entry) => entry.title === title);
+  const thread = interfaceRealmDiscussionThreads.find((entry) => entry.title === title);
   if (!thread) throw new Error(`Missing Realm discussion fixture "${title}".`);
   return { id: thread.id, title, boardId: thread.boardId };
 }

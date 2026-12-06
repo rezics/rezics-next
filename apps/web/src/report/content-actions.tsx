@@ -244,6 +244,7 @@ export function PostActions({
   showCopyLink = true,
   commandLease,
   labels: actionLabels,
+  outlinedTrigger = false,
   sourceIsCurrent,
   waitingForReader = false,
   canStartReport = true,
@@ -261,6 +262,7 @@ export function PostActions({
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
   labels?: { moreActions: string; report: string };
+  outlinedTrigger?: boolean;
   sourceIsCurrent?: () => boolean;
   /** A read can show public content before its session-bound actions are admitted. */
   waitingForReader?: boolean;
@@ -296,8 +298,9 @@ export function PostActions({
         aria-busy
         aria-label={actionLabels?.moreActions ?? m.report_more()}
         disabled
-        size="icon-sm"
-        variant="ghost"
+        size={outlinedTrigger ? 'icon' : 'icon-sm'}
+        variant={outlinedTrigger ? 'outline' : 'ghost'}
+        className={outlinedTrigger ? 'pointer-coarse:size-11' : undefined}
       >
         <EllipsisIcon aria-hidden="true" />
       </Button>
@@ -318,6 +321,7 @@ export function PostActions({
       showCopyLink={showCopyLink}
       canStartReport={canStartReport}
       actionLabels={actionLabels}
+      outlinedTrigger={outlinedTrigger}
       sourceIsCurrent={sourceIsCurrent}
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
@@ -344,6 +348,7 @@ function ReportActionsVisit({
   showCopyLink,
   commandLease,
   actionLabels,
+  outlinedTrigger,
   sourceIsCurrent,
 }: {
   activeOwner: MutableRefObject<OwnerToken | null>;
@@ -357,6 +362,7 @@ function ReportActionsVisit({
   verification: VerificationConfig;
   canStartReport: boolean;
   actionLabels: { moreActions: string; report: string } | undefined;
+  outlinedTrigger: boolean;
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
   reportEntry?: ReportEntry;
@@ -785,6 +791,7 @@ function ReportActionsVisit({
           onCopyLink={copyLink}
           showCopyLink={showCopyLink}
           triggerRef={copyTrigger}
+          outlinedTrigger={outlinedTrigger}
           onReport={report}
           onReportOpenChange={changeReportOpen}
           reportOpen={reportOpen}

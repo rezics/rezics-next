@@ -1,19 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
-import { boardPublicationSignalsHref } from '../../../moderation/publication-signals/model';
+import { publicationSignalsHref } from '../../../moderation/publication-signals/model';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 import { queueViewports } from './fixtures';
 
-const boardId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
+const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
 const postId = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
 const revisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000102';
 const threadId = '0192f3a0-6c1e-7b2a-9d4e-000000000103';
 const signal = {
   id: '0192f3a0-6c1e-7b2a-9d4e-000000000104',
-  boardId,
+  placeId,
   postId,
   threadId,
   revisionId,
@@ -33,10 +34,11 @@ const signal = {
 };
 
 const reviewedAt = '2026-11-24T14:36:00.000Z';
-const signalsPath = `/v1/audiences/${boardId}/moderation/publicationSignals`;
+const signalsPath = `/v1/publication-places/${placeId}/moderation/publicationSignals`;
 function prepareSignals(access: 'review' | 'read-only' | 'denied', loseReceipt = false) {
   return () => {
     const previous = globalThis.fetch;
+    const releaseRequests = prepareStoryServerRequests();
     let retainedKey: string | null = null;
     let attempts = 0;
     const fetcher: typeof fetch = async (input, init) => {
@@ -56,7 +58,7 @@ function prepareSignals(access: 'review' | 'read-only' | 'denied', loseReceipt =
         retainedKey = key;
         attempts++;
         if (loseReceipt && attempts <= 2) return new Response(null, { status: attempts === 1 ? 503 : 403 });
-        return Response.json({ boardId, signalId: signal.id, reviewedAt });
+        return Response.json({ placeId, signalId: signal.id, reviewedAt });
       }
       if (request.method !== 'GET') return new Response(null, { status: 405 });
       const state = url.searchParams.get('state') === 'reviewed' ? 'reviewed' : 'pending';
@@ -79,6 +81,7 @@ function prepareSignals(access: 'review' | 'read-only' | 'denied', loseReceipt =
     globalThis.fetch = fetcher;
     return () => {
       if (globalThis.fetch === fetcher) globalThis.fetch = previous;
+      releaseRequests();
     };
   };
 }
@@ -110,7 +113,7 @@ export const ReviewQueue: Story = {
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={boardPublicationSignalsHref(boardId)}
+      path={publicationSignalsHref(placeId)}
       prepareFixture={prepareModerated}
     />
   ),
@@ -152,7 +155,7 @@ export const ReadOnly: Story = {
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={boardPublicationSignalsHref(boardId)}
+      path={publicationSignalsHref(placeId)}
       prepareFixture={prepareReadOnly}
     />
   ),
@@ -169,7 +172,7 @@ export const RetryReview: Story = {
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={boardPublicationSignalsHref(boardId)}
+      path={publicationSignalsHref(placeId)}
       prepareFixture={prepareLostReceipt}
     />
   ),
@@ -195,7 +198,7 @@ export const Denied: Story = {
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={boardPublicationSignalsHref(boardId)}
+      path={publicationSignalsHref(placeId)}
       prepareFixture={prepareDenied}
     />
   ),
