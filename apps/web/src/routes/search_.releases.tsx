@@ -4,7 +4,11 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ReleaseSearchPage, releaseSearchQueryOptions, useReleaseWindowQuery } from '../search/release-window';
 
 export const Route = createFileRoute('/search_/releases')({
-  staticData: { publicCache: false },
+  staticData: {
+    publicCache: false,
+    readingWindowSearch:
+      /^(subtype|q|platform|releaseLanguage|gte|lte|ageGte|ageLte|ageUnit|developer|publisher|language|sort|threshold|condition|cursor)$/,
+  },
   validateSearch: v.objectWithRest({}, v.unknown()),
   loaderDeps: ({ search }) => search,
   loader: ({ deps, context }) =>

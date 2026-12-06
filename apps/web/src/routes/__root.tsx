@@ -113,6 +113,8 @@ export const Route = createRootRouteWithContext<{
   credentialMode: ReadCredentialMode;
   buyerHistory?: BuyerHistoryVisit;
 }>()({
+  pendingMs: 0,
+  pendingMinMs: 0,
   beforeLoad: ({ context, location }) =>
     isSignedInPath(location.pathname) ? undefined : prepareExposure(context.queryClient),
   head: ({ matches }) => {

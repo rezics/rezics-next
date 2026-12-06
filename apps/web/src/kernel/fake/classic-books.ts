@@ -358,11 +358,31 @@ function classicBookVisit() {
 
 let selectedVisit = classicBookVisit();
 
+let heldReviewPage: { started: () => void; wait: Promise<void>; release: () => void } | undefined;
+
+export function holdClassicBookReviewPage() {
+  heldReviewPage?.release();
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  const hold = {
+    started: () => started.resolve(),
+    wait: gate.promise,
+    release: () => {
+      gate.resolve();
+      if (heldReviewPage === hold) heldReviewPage = undefined;
+    },
+  };
+  heldReviewPage = hold;
+  return { started: started.promise, release: hold.release };
+}
+
 export function prepareClassicBookFixture() {
   const visit = classicBookVisit();
   selectedVisit = visit;
   return () => {
-    if (selectedVisit === visit) selectedVisit = classicBookVisit();
+    if (selectedVisit !== visit) return;
+    heldReviewPage?.release();
+    selectedVisit = classicBookVisit();
   };
 }
 
@@ -470,6 +490,11 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const input = (await request.json()) as PageInput;
       const page = await classicBookPage(input, input.languages?.[0] ?? language(request));
+      if (page && input.target.view === 'reviews' && heldReviewPage) {
+        const held = heldReviewPage;
+        held.started();
+        await held.wait;
+      }
       return page ? { status: 200, ...page } : undefined;
     },
   },

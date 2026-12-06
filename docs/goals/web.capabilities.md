@@ -166,8 +166,11 @@ paths were unreached because Kernel never became ready. No reached product failu
   retry guidance. A successful sparse native page, including one with no visible entries, retains its exact opaque
   continuation and offers an explicit next read. Only the native terminal frontier establishes exhaustion;
   recovery never refills a sparse page or turns it into known empty.
-- **Decision**: Retire withdrawn public bodies, metadata and callbacks together; explicit recovery admits a new
-  native reading with current locale/viewer/CSRF provenance, without reusing a retired continuation.
+- **Decision**: During a same-scope reload, keep the committed body and metadata until the current result
+  settles. A confirmed refusal or a known change of scope retires the affected body, metadata and callbacks
+  together. Recovery admits a new native reading with current locale, viewer and CSRF provenance and starts
+  from the current admitted continuation.
+  [Loaded-content continuity](../development/feature-design.md#keep-loaded-content-visible-during-updates)
   Preserve native observation timestamps and subject action advice; route viewer identity supplies no subject grants.
   Question directory and caption-history windows share the existing Stay/Leave control; an equal address
   rerender keeps the admitted read and its keyboard focus, while a changed address retires its authority.

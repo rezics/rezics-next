@@ -72,7 +72,7 @@ function accountViewCursor(view: string, search: string, cursor: string | undefi
 }
 
 export const Route = createFileRoute('/@{$handle}_/$view')({
-  staticData: { publicCache: true },
+  staticData: { publicCache: true, readingWindowSearch: /^(cursor|q|activity|searchCursor)$/ },
   gcTime: 0,
   // Collections retains its visit above cursor-keyed pages; Realms owns its separate remount host.
   remountDeps: ({ params, search }) =>

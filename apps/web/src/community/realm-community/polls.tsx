@@ -106,7 +106,7 @@ export function RealmCommunityPolls({
         ? { state: 'denied' }
         : directory.isError
           ? { state: 'unavailable' }
-          : directory.isFetching || !directory.data
+          : !directory.data
             ? { state: 'loading' }
             : directory.data;
   const heading = useId();
@@ -132,7 +132,7 @@ export function RealmCommunityPolls({
   return (
     <section
       aria-labelledby={heading}
-      aria-busy={view.state === 'loading'}
+      aria-busy={view.state === 'loading' || (authorized && directory.isFetching)}
       data-slot="realm-poll-directory"
       className="min-w-0 space-y-4"
     >

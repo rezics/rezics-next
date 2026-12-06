@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { useId, useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -949,8 +949,19 @@ export function ScreenProfileOverview({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const loadedProfile = query.data?.profile;
-  const profile = !query.isFetching && !query.isError ? loadedProfile : undefined;
+  const loadedProfile = query.isError ? undefined : query.data?.profile;
+  const [retained, setRetained] = useState<{
+    source: string;
+    profile: NonNullable<typeof loadedProfile>;
+  }>();
+  if (loadedProfile?.ok) {
+    if (retained?.source !== profileSourceKey || retained.profile !== loadedProfile)
+      setRetained({ source: profileSourceKey, profile: loadedProfile });
+  } else if (retained && (retained.source !== profileSourceKey || loadedProfile || query.isError)) {
+    setRetained(undefined);
+  }
+  const pending = query.isPending || query.isFetching;
+  const profile = loadedProfile ?? (pending && retained?.source === profileSourceKey ? retained.profile : undefined);
   const release = profile?.ok ? profile.release : undefined;
   const currentPublic = profile?.ok && profile.public ? profile.public : undefined;
   const currentDefinition = currentPublic?.subject.release;
@@ -991,7 +1002,7 @@ export function ScreenProfileOverview({
       }).href
     : '';
   const currentVisit =
-    currentVisitCandidate && screenCurrentVisitAvailable(currentVisitEntry, currentVisitCandidate)
+    !pending && currentVisitCandidate && screenCurrentVisitAvailable(currentVisitEntry, currentVisitCandidate)
       ? currentVisitCandidate
       : undefined;
   const returnSearch = screenCurrentReturnValue(location.searchStr);
@@ -1119,7 +1130,7 @@ export function ScreenProfileOverview({
       {...(release ? { release } : {})}
       {...(bounds ? { bounds } : {})}
       {...(reason ? { reason } : {})}
-      {...(query.isPending || query.isFetching ? { loading: true } : {})}
+      {...(pending && !profile ? { loading: true } : {})}
       onRetry={() => void query.refetch()}
       {...(episodeRead ? { episodeRead } : {})}
       {...(query.isPending || query.isFetching ? { episodeLoading: true } : {})}

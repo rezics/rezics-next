@@ -1,4 +1,5 @@
 import { BOOK_REVIEW_STAR_BANDS, bookReviewStarBand, type BookReviewStarBand } from '@rezics/composition';
+import type { MouseEventHandler } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -68,6 +69,7 @@ export function bookReviewBandLabel(stars: BookReviewStarBand, locale: string) {
 export type BookReviewStarFilter = {
   selected?: BookReviewStarBand | undefined;
   href: (stars: BookReviewStarBand) => string;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
 };
 
 export function WorkRatingDistribution({
@@ -133,6 +135,7 @@ export function WorkRatingDistribution({
               {stars !== undefined && starFilter ? (
                 <a
                   href={starFilter.href(stars)}
+                  onClick={starFilter.onClick}
                   aria-current={active || undefined}
                   data-star-band={stars}
                   className={cn(

@@ -10,15 +10,18 @@ type RemoteResult<T> =
   | { pending: false; data: T; error?: never }
   | { pending: false; data?: T; error: string };
 
-type RemoteRead<T> = { load: () => Promise<T>; result: RemoteResult<T> };
+type RemoteRead<T> = { load: () => Promise<T>; scope: object | undefined; result: RemoteResult<T> };
 
-export function useRemote<T>(load: () => Promise<T>) {
-  const [read, setRead] = useState<RemoteRead<T>>(() => ({ load, result: { pending: true } }));
-  // A changed loader represents different operands. Only a refresh can retain the current data.
-  if (read.load !== load) setRead({ load, result: { pending: true } });
+export function useRemote<T>(load: () => Promise<T>, scope?: object) {
+  const [read, setRead] = useState<RemoteRead<T>>(() => ({ load, scope, result: { pending: true } }));
+  if (read.load !== load || read.scope !== scope) {
+    const data = scope && read.scope === scope ? read.result.data : undefined;
+    setRead({ load, scope, result: { pending: true, ...(data === undefined ? {} : { data }) } });
+  }
   const reload = useCallback(() => {
-    setRead(({ load, result }) => ({
+    setRead(({ load, result, scope }) => ({
       load,
+      scope,
       result: { pending: true, ...(result.data !== undefined && { data: result.data }) },
     }));
   }, []);
@@ -27,7 +30,7 @@ export function useRemote<T>(load: () => Promise<T>) {
     if (!read.result.pending) return;
     let mounted = true;
     const settle = (result: RemoteResult<T>) => {
-      if (mounted) setRead((current) => (current === read ? { load: read.load, result } : current));
+      if (mounted) setRead((current) => (current === read ? { ...read, result } : current));
     };
     void read.load().then(
       (data) => settle({ data, pending: false }),
