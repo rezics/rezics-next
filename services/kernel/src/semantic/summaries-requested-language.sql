@@ -91,6 +91,20 @@ LEFT JOIN LATERAL (
     UNION ALL
     SELECT 'rezics:representativeEdition', representatives.slot_id, representatives.ordinal
     FROM jsonb_to_recordset(requested.representatives) AS representatives(slot_id uuid, ordinal integer)
+    UNION ALL
+    SELECT 'rezics:representativeEdition', ordered.slot_id,
+           row_number() OVER (ORDER BY ordered.order_key, ordered.target_subject_id, ordered.statement_id)::integer
+    FROM (
+      SELECT slot_id, order_key, target_subject_id, statement_id
+      FROM semantic.outbound_link
+      WHERE requested.representatives IS NULL
+        AND route = requested.route AND subject_id = requested.id
+        AND context_id = input.context_id AND property = 'rezics:representativeEdition'
+        AND filter_value = '00000000-0000-0000-0000-000000000000'::uuid AND present
+        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+      ORDER BY order_key, target_subject_id, statement_id
+      LIMIT 12
+    ) AS ordered
   ) AS slots(property, slot, ordinal)
   CROSS JOIN LATERAL (
     SELECT operation FROM semantic.fact

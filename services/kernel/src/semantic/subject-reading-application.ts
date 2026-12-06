@@ -462,7 +462,7 @@ type RepresentativeSlots = ReadonlyMap<string, NonNullable<BookSummaryPublicatio
 async function readSummaryInputRows(
   client: AccessClient,
   subjects: ReturnType<typeof summaryKeys>,
-  slots: RepresentativeSlots,
+  slots: RepresentativeSlots | undefined,
   {
     languages,
     labelLanguages,
@@ -479,7 +479,15 @@ async function readSummaryInputRows(
 ) {
   const proofKeys = labelLanguages === undefined && !displayFallback ? summaryLanguageProofKeys(languages) : [];
   const query = proofKeys.length ? readRequestedLanguageSummaries : readSummaries;
-  const name = summaryStatementName(subjects.length, proofKeys.length > 0, slots.size > 0, dateTypes.length > 0);
+  // A requested-language singleton can find its representative slots in the
+  // same snapshot as their selected facts. Publication callers still retain the slots.
+  const inlineRepresentatives = slots === undefined && subjects.length === 1 && proofKeys.length > 0;
+  const selectedSlots = inlineRepresentatives
+    ? undefined
+    : (slots ?? (await readSummaryRepresentativeSlots(client, subjects)));
+  const name = inlineRepresentatives
+    ? 'semantic_single_summary_language_editions_v1'
+    : summaryStatementName(subjects.length, proofKeys.length > 0, Boolean(selectedSlots?.size), dateTypes.length > 0);
   const transport = name ? preparedStatementClient(client, query['~standard'].query.text, name) : client;
   const input = {
     context_id: GLOBAL_SUBJECT_CONTEXT,
@@ -488,7 +496,7 @@ async function readSummaryInputRows(
       image: slotId(key.id, 'schema:image'),
       original: slotId(key.id, 'schema:inLanguage'),
       publication_date: dateTypes.length && publicationDateFor?.has(key.id) ? slotId(key.id, PUBLICATION_DATE) : null,
-      representatives: slots.get(key.id) ?? [],
+      representatives: inlineRepresentatives ? null : (selectedSlots?.get(key.id) ?? []),
     })),
     publication_date_types: dateTypes,
   };
@@ -984,8 +992,8 @@ async function projectSummaries(
     for (const key of subjects) partitions.add(key.partition_no);
     const rows = new Map<string, Row>();
     if (!subjects.length) return rows;
-    const slots = await readSummaryRepresentativeSlots(deps.client, subjects);
-    if (representativeInputs) for (const [id, selected] of slots) representativeInputs.set(id, selected);
+    const slots = representativeInputs ? await readSummaryRepresentativeSlots(deps.client, subjects) : undefined;
+    if (slots && representativeInputs) for (const [id, selected] of slots) representativeInputs.set(id, selected);
     const byId = await readSummaryInputRows(deps.client, subjects, slots, {
       // A match for one profile cannot prove that the others skip the original language.
       languages: observeBookPublication && observeBookPublication.profiles.length > 1 ? [] : languages,
