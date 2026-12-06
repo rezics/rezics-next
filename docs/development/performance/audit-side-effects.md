@@ -332,6 +332,30 @@ erasure and replay across leaves, vacuum work, index footprint, and build durati
 [Fact owner schema](../../../services/kernel/db/semantic/schema.sql) ·
 [Native trigger and pruning control](../../../.temp/neon-performance-audit/side-effects-wave-1/physical-partitioning/fact-route.log)
 
+## Share application alarms within the owning database lease
+
+Checkout, queries, callback work, and transaction cleanup subscribe to one absolute application deadline.
+Access reuses the alarm when it calls the same bounded checkout and the checkout deadline is equal or sooner.
+A shorter independent checkout or Access deadline still has its own alarm. The owner keeps track of dispatched work,
+rolls back a settled open transaction when possible, and discards a checkout with uncertain native work or COMMIT.
+
+Seven alternating Bun pairs used an immediate database delegate to isolate application cost. For 96 SELECTs plus
+BEGIN and COMMIT, alarm creation fell from 100 to one and median wrapper CPU fell from 133.42 to 108.36 μs
+per transaction. With an equal-deadline Access delegate, the same counts fell from 196 to one and CPU from
+234.59 to 170.24 μs. These prices exclude PostgreSQL execution and the network.
+[Application alarm probes](../../../.temp/neon-performance-audit/side-effects-wave-2/read-lease-alarm) ·
+[Database lifetime](../../../services/kernel/src/database/bounded-read-lifetime.ts) ·
+[Access deadline](../../../services/kernel/src/access/deadline.ts)
+
+Keep a PostgreSQL-side statement timeout. In a disposable PostgreSQL 18.6 control with the pinned driver, the
+backend still executed the same query 140 ms after the client timed out and released its checkout with an error.
+A timeout calculated before dispatch also let a statement finish 1,032 ms into a 600 ms lease after queueing.
+A static two-statement Simple Query calculated its timeout at dequeue and measured 0.200 to 0.141 ms median
+against two separate exchanges. Before adopting this exchange on the mounted Search path, prove shorter native
+timeouts, both statements' work admission, snapshot semantics, restored session settings, and safe handoff or
+discard on each error. The extended-protocol prototype corrupted prepared-statement name reuse after an error.
+[Native cancellation and exchange probe](../../../.temp/neon-performance-audit/side-effects-wave-1/single-statement-deadline-probe.log)
+
 ## Smaller shortcuts and execution order
 
 - Empty signed Follow can use a bounded account-and-home proof, shared only with an exact check at the same
@@ -340,12 +364,10 @@ erasure and replay across leaves, vacuum work, index footprint, and build durati
   rejection. A common term that yields few returned hits still has to trigger the same work limit.
   [Follow closure](../../../services/kernel/src/library/follow-discovery.ts#L54) ·
   [Terminal iterator gate](../../../services/kernel/src/search/terminal-discovery-window.ts#L124)
-- A shared database deadline still owes safe cancellation and pool cleanup, including an uncertain COMMIT.
-  A batched rate reservation still owes the cross-replica request budget even when the admitted write rolls back.
-  Try a checkout-owned timer and existing rollback/drain rules for the former, and credits atomically reserved
-  from the native counter with no overspend across workers for the latter. Test timeout before and after native
-  dispatch, healthy reuse after rollback, concurrent replicas and restart with unused credits. Charge any stricter
-  effective rate from stranded credits before adopting it. [Database lifetime](../../../services/kernel/src/database/bounded-read-lifetime.ts#L163) ·
+- A batched rate reservation still owes the cross-replica request budget even when the admitted write rolls back.
+  Try credits atomically reserved from the native counter with no overspend across workers. Test rollback,
+  concurrent replicas, and restart with unused credits. Charge any stricter effective rate from stranded credits
+  before adopting it.
   [Native rate admission](../../../services/kernel/src/access/write-rate.ts#L36)
 - First test equal deferred birth inputs alongside one narrow Search closing witness and measure the remaining
   role-frontier contention on exact source. Run an independent Home or publication probe where a ready native
