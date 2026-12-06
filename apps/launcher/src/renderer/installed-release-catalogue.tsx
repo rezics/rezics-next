@@ -1,6 +1,6 @@
 import type { InstalledOpenSourceRelease, Instance, OpenSourceArtifactIdentity } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, usePaging, useRemote } from './actions';
 import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
@@ -35,8 +35,9 @@ export function InstalledReleaseCatalogue({
   const paging = usePaging();
   const { cursor } = paging;
   const load = useCallback(() => api.readInstalledOpenSourceRelease(instance.id, cursor), [api, cursor, instance.id]);
-  const read = useRemote(load);
-  const result = read.pending || read.error ? undefined : read.data;
+  const scope = useMemo(() => ({ api, instanceId: instance.id }), [api, instance.id]);
+  const read = useRemote(load, scope);
+  const result = read.error ? undefined : read.data;
   const installed = read.data?.installed;
   const replacements = onInstall && result?.status === 'unavailable' ? result.replacements : undefined;
   const nextCursor = replacements?.nextCursor;
@@ -85,7 +86,7 @@ export function InstalledReleaseCatalogue({
       )}
       {replacements === null && <Failure error="Could not check compatible replacements." retry={read.reload} />}
       {replacements && installed && onInstall && (
-        <section className="stack" aria-labelledby="compatible-replacements">
+        <section className="stack" aria-labelledby="compatible-replacements" aria-busy={read.pending || undefined}>
           <h4 id="compatible-replacements">Compatible replacements</h4>
           {replacements.items.length === 0 && (
             <p className="muted">
@@ -111,7 +112,7 @@ export function InstalledReleaseCatalogue({
                     aria-label={`Review replacement ${version}`}
                     aria-expanded={selected === id}
                     aria-disabled={selected === id || undefined}
-                    disabled={selected !== undefined && selected !== id}
+                    disabled={read.pending || (selected !== undefined && selected !== id)}
                     onClick={() => setSelected(id)}
                   >
                     Review replacement
@@ -137,7 +138,7 @@ export function InstalledReleaseCatalogue({
           </ul>
         </section>
       )}
-      {!selected && (cursor || nextCursor) && (
+      {!selected && !read.pending && (cursor || nextCursor) && (
         <Pager
           cursor={cursor}
           previous={paging.previous}

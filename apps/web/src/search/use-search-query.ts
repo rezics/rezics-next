@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReaderAddress, useWorkspaceAdmission } from '../session/reader';
@@ -42,7 +42,7 @@ function observerKey(locale: string, params: SearchLoaderDeps, reader?: string, 
   return routeOwner?.overlay ? ([...requestKey, 'header', routeOwner.pathname] as const) : requestKey;
 }
 
-/** A returned address is a fresh read. The query cache never supplies a previous window's render. */
+/** Each window owns its query. A current window can keep its data during a refetch. */
 export function useSearchQuery(
   locale: string,
   params: SearchLoaderDeps,
@@ -117,7 +117,13 @@ export function useSearchQuery(
     window.addEventListener('pageshow', restored);
     return () => window.removeEventListener('pageshow', restored);
   }, [locale, JSON.stringify(params), owner, enabled]);
-  const waiting = !matches || query.isFetching || readCount() < current.minimum || !address.isCurrent();
+  const currentWindow = matches && readCount() >= current.minimum && address.isCurrent();
+  const [revealed, setRevealed] = useState<typeof current>();
+  if (!query.isFetching && currentWindow) {
+    const next = query.isSuccess && query.data.recovery?.status === 'ready' ? current : undefined;
+    if (revealed !== next) setRevealed(next);
+  }
+  const waiting = !currentWindow || (query.isFetching && revealed !== current);
   const data = waiting
     ? searchApplication.loadingPage(params)
     : query.isError

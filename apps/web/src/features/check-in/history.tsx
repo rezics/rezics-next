@@ -24,7 +24,7 @@ function HistoryRows({ scope, viewer }: { scope: CheckInScope; viewer: HistoryVi
     refetchOnReconnect: 'always',
   });
   if (!viewer.current()) return null;
-  if (query.isPending || query.isFetching) return <p role="status">{m.checkin_history_loading()}</p>;
+  if (query.isPending) return <p role="status">{m.checkin_history_loading()}</p>;
   const data = query.isError ? null : query.data;
   if (data?.kind === 'denied') return <p role="status">{m.checkin_denied()}</p>;
   if (data?.kind !== 'ready')
@@ -36,11 +36,16 @@ function HistoryRows({ scope, viewer }: { scope: CheckInScope; viewer: HistoryVi
         </Button>
       </div>
     );
-  if (data.rows.length === 0) return <p role="status">{m.checkin_history_empty()}</p>;
+  if (data.rows.length === 0)
+    return (
+      <p aria-busy={query.isFetching || undefined} role="status">
+        {m.checkin_history_empty()}
+      </p>
+    );
 
   const delta = new Intl.NumberFormat(getLocale(), { signDisplay: 'exceptZero' });
   return (
-    <ol role="list" className="divide-y">
+    <ol role="list" aria-busy={query.isFetching || undefined} className="divide-y">
       {data.rows.map((row, index) => (
         <li key={`${row.day}:${row.kind}:${index}`} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
           <div className="min-w-0">

@@ -46,7 +46,6 @@ function LiveSources({ children, ...visit }: WorkRatingVisit & { children: React
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const sources =
-    ready && query.isSuccess && !query.isFetching && query.data?.subjectId === subjectId ? query.data : undefined;
+  const sources = ready && query.isSuccess && query.data?.subjectId === subjectId ? query.data : undefined;
   return <WorkRatingSourcesContext.Provider value={sources}>{children}</WorkRatingSourcesContext.Provider>;
 }

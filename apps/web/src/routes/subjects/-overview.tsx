@@ -4,6 +4,8 @@ import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useContext } from 'react';
+import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { SubjectPage } from '../../features/pages/subject';
 import { subjectBody } from '../../features/pages/subject-read';
 import { pageRelationProperties, subjectPageTitle, subjectPageType } from '../../features/pages/subject-page-summary';
@@ -115,7 +117,8 @@ export function SubjectOverview({
   const ownRating = personal.ownRating;
   const reactions = publicReactions ? { ...publicReactions, value: subjectReaction.ownReaction?.value ?? null } : null;
   const ratings = publicRatings;
-  const currentHref = useLocation().publicHref;
+  const location = useLocation();
+  const currentHref = useContext(ReadingUpdateContext) ? data.currentHref : location.publicHref;
   const returnTo = contextHref(currentHref.split(/[?#]/, 1)[0]!, realm);
   const router = useRouter();
   const nonce = router.options.ssr?.nonce;

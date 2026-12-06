@@ -1,7 +1,6 @@
 import { Render } from '@puckeditor/core/rsc';
 import {
   createElement,
-  Fragment,
   isValidElement,
   useMemo,
   useState,
@@ -115,11 +114,6 @@ function renderComponent({ component, slots }: PageRenderer) {
   };
 }
 
-function renderRoot(pageRoot: PageDocument['root'], root: PageRoot | undefined) {
-  return ({ children }: { children?: ReactNode }) =>
-    root ? createElement(root, { ...pageRoot.props, children }) : createElement(Fragment, null, children);
-}
-
 /** Equal entries make an equal registry, even when a caller rebuilds the object on each render. */
 function sameRegistry(left: PageComponents, right: PageComponents): boolean {
   const keys = Object.keys(right);
@@ -157,12 +151,11 @@ export function CompositionRender({
       configComponents[type] = { fields, render: renderComponent(renderer) };
     }
     // Puck's config type includes editor props. This registry only supplies the render map.
-    const config = {
-      components: configComponents,
-      root: { render: renderRoot(document.root, root) },
-    } as ComponentProps<typeof Render>['config'];
+    const config = { components: configComponents } as ComponentProps<typeof Render>['config'];
     return { renderers, config };
-  }, [definitions, registry, root, document.root]);
+  }, [definitions, registry]);
   const content = prune(document.content, renderers);
-  return createElement(Render, { config, data: { root: document.root, content } });
+  const rendered = createElement(Render, { config, data: { root: document.root, content } });
+  // Keep the render functions mounted when a fresh document supplies new root props.
+  return root ? createElement(root, document.root.props, rendered) : rendered;
 }

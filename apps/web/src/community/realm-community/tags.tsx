@@ -381,7 +381,7 @@ function CurrentRealmTags({
     return current() && active?.data === result && active?.fetchStatus === 'idle';
   }
   const visit = useTagNavigation(resultCurrent);
-  if (enabled && (loaded.isFetching || loaded.isPending)) {
+  if (enabled && loaded.isPending) {
     return (
       <p role="status" className="py-5 text-sm text-muted-foreground">
         {m.realm_shelf_loading()}

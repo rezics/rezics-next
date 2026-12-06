@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -12,7 +12,7 @@ import {
   type BookReviewStarBand,
 } from '@rezics/composition';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
@@ -61,6 +61,7 @@ import { subjectRatingQuery } from './subject-queries';
 import { RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
 import { useBookAudience } from './book-audience';
 import { BookRatingMarks } from './book-rating-stars';
+import { ReadingUpdateContext } from '../../shell/reading-continuity';
 
 export const BookReviewsContext = createContext(false);
 export const SubjectCommunityContext = createContext<SubjectCommunity | undefined>(undefined);
@@ -242,6 +243,27 @@ function BookReviewPageRatings({ subjectId, ...props }: BookReviewRatingsProps &
   return <BookReviewRatings {...props} sources={{ figure, global, question, statistics: { kind: 'idle' } }} />;
 }
 
+function followBookReviewLink(
+  router: AnyRouter | undefined,
+  resetScroll: boolean,
+  event: MouseEvent<HTMLAnchorElement>,
+) {
+  if (
+    !router ||
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
+  const href = event.currentTarget.getAttribute('href');
+  if (!href) return;
+  event.preventDefault();
+  void router.navigate({ href, resetScroll });
+}
+
 function BookReviewSearch({
   href,
   currentHref,
@@ -262,6 +284,7 @@ function BookReviewSearch({
   sources: RatingSources | null | undefined;
 }) {
   const queryClient = useContext(QueryClientContext);
+  const router = useRouter({ warn: false });
   const base = new URL(href, 'https://rezics.invalid');
   const current = new URL(currentHref ?? href, base);
   const params = new URLSearchParams();
@@ -281,18 +304,21 @@ function BookReviewSearch({
   if (question) filtered.set('ratingQuestionId', question.id);
   const clearStars = new URLSearchParams(unfiltered);
   if (active?.ratingQuestionId) clearStars.set('ratingQuestionId', active.ratingQuestionId);
-  const starFilter: BookReviewStarFilter = {
-    selected: active?.stars,
-    href: (stars: BookReviewStarBand) => {
-      const next = new URLSearchParams(unfiltered);
-      next.set('stars', String(stars));
-      return queryHref(next);
-    },
+  const starHref = (stars: BookReviewStarBand) => {
+    const next = new URLSearchParams(unfiltered);
+    next.set('stars', String(stars));
+    return queryHref(next);
   };
-  const ratingProps = {
+  const navigate = (destination: string) => router?.navigate({ href: destination, resetScroll: !paged });
+  const followFilter = (event: MouseEvent<HTMLAnchorElement>) => followBookReviewLink(router, !paged, event);
+  const ratingProps: BookReviewRatingsProps = {
     locale,
     reviewTotal: active ? undefined : reviewTotal,
-    starFilter,
+    starFilter: {
+      selected: active?.stars,
+      href: (stars) => (stars === active?.stars ? queryHref(clearStars) : starHref(stars)),
+      onClick: followFilter,
+    },
   };
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
@@ -310,6 +336,15 @@ function BookReviewSearch({
           aria-label={label}
           method="get"
           action={base.pathname}
+          onSubmit={(event) => {
+            if (!router) return;
+            event.preventDefault();
+            const query = new URLSearchParams();
+            for (const [name, value] of new FormData(event.currentTarget)) {
+              if (typeof value === 'string') query.append(name, value);
+            }
+            void navigate(queryHref(query));
+          }}
           className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
         >
           {[...withCriterion].map(([name, value]) => (
@@ -330,7 +365,7 @@ function BookReviewSearch({
             {m.search_submit({}, options)}
           </Button>
           {active?.q && (
-            <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)}>
+            <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)} onClick={followFilter}>
               {m.subject_book_review_search_clear({}, options)}
             </a>
           )}
@@ -346,6 +381,7 @@ function BookReviewSearch({
                 <a
                   className={actionClass}
                   href={queryHref(clearStars)}
+                  onClick={followFilter}
                   aria-current={active?.stars === undefined || undefined}
                 >
                   {m.subject_book_review_all_stars({}, options)}
@@ -355,7 +391,8 @@ function BookReviewSearch({
                 <li key={stars}>
                   <a
                     className={actionClass}
-                    href={starFilter.href(stars)}
+                    href={starHref(stars)}
+                    onClick={followFilter}
                     aria-current={active?.stars === stars || undefined}
                   >
                     {bookReviewBandLabel(stars, locale)}
@@ -367,6 +404,7 @@ function BookReviewSearch({
                   <a
                     className={actionClass}
                     href={queryHref(unfiltered)}
+                    onClick={followFilter}
                     aria-current={(!active?.ratingQuestionId && active?.stars === undefined) || undefined}
                   >
                     {m.subject_book_review_any_criterion({}, options)}
@@ -378,6 +416,7 @@ function BookReviewSearch({
                   <a
                     className={actionClass}
                     href={queryHref(filtered)}
+                    onClick={followFilter}
                     aria-current={active?.ratingQuestionId === question.id || undefined}
                   >
                     {question.label}
@@ -390,7 +429,7 @@ function BookReviewSearch({
         {active?.stars !== undefined && (
           <p data-slot="book-review-active-stars" className="basis-full flex flex-wrap items-baseline gap-x-2 text-sm">
             <span>{bookReviewBandLabel(active.stars, locale)}</span>
-            <a className={actionClass} href={queryHref(clearStars)}>
+            <a className={actionClass} href={queryHref(clearStars)} onClick={followFilter}>
               {m.subject_book_review_all_stars({}, options)}
             </a>
           </p>
@@ -441,6 +480,9 @@ export function SubjectCommunityRegion({
   const verification = useContext(SubjectCommunityVerificationContext);
   const ratingSources = useBookReviewRatingSources();
   const audience = useBookAudience(subject.id);
+  const updatingReading = useContext(ReadingUpdateContext);
+  const queryClient = useContext(QueryClientContext);
+  const bookReviewPending = updatingReading && bookReviews;
   const headingLevel = useStreamHeadingLevel(paged ? id : undefined);
   const rowHeadingLevel = headingLevel === 1 ? 2 : 3;
   const refreshAdvice = useContext(SubjectCommunityRefreshContext);
@@ -478,8 +520,15 @@ export function SubjectCommunityRegion({
     queryKey: community?.queryKey,
     descriptor,
   });
-  if (!reading.available) region = { ...region, state: 'unavailable' };
-  const viewerActionsCurrent = community?.reader == null || reading.privateActionsCurrent();
+  const source = community?.queryKey && queryClient?.getQueryState<{ kind: string }>(community.queryKey);
+  const retainPublicRows =
+    !reading.available &&
+    updatingReading &&
+    community?.reader === null &&
+    source?.status === 'success' &&
+    source.data?.kind === 'page';
+  if (!reading.available && !retainPublicRows) region = { ...region, state: 'unavailable' };
+  const viewerActionsCurrent = reading.available && (community?.reader == null || reading.privateActionsCurrent());
   if (!viewerActionsCurrent && region.state === 'ready') {
     region = {
       ...region,
@@ -577,6 +626,7 @@ export function SubjectCommunityRegion({
       data-slot={review ? 'review-list' : 'thread-list'}
       data-state={state}
       aria-labelledby={`${id}-title`}
+      aria-busy={bookReviewPending || retainPublicRows || undefined}
       className={cn('min-w-0', review ? 'space-y-5' : 'space-y-4')}
       onClickCapture={(event) => {
         // A queued private command cannot outlive its observation; public body links remain usable.
@@ -584,7 +634,10 @@ export function SubjectCommunityRegion({
         const element = isDomElement(target) ? target : null;
         if (region.state === 'unavailable' && element?.closest('[data-slot="retry"]')) return;
         const privateControl = element?.closest('[data-slot="community-actions"]');
-        if (!reading.available || !reading.isCurrent() || (privateControl && !viewerActionsCurrent)) {
+        if (
+          ((!reading.available || !reading.isCurrent()) && !retainPublicRows) ||
+          (privateControl && (!viewerActionsCurrent || updatingReading))
+        ) {
           event.preventDefault();
           event.stopPropagation();
           return;
@@ -833,12 +886,22 @@ export function SubjectCommunityRegion({
         />
       )}
       {bookReviews && !paged && region.state === 'ready' && (
-        <a data-slot="see-all" className={actionClass} href={href}>
+        <a
+          data-slot="see-all"
+          className={actionClass}
+          href={href}
+          onClick={(event) => followBookReviewLink(router, true, event)}
+        >
           {next ? m.subject_book_more_reviews({}, options) : m.home_see_all({}, options)}
         </a>
       )}
       {next && !compact && (
-        <a data-slot="community-next" className={actionClass} href={nextHref}>
+        <a
+          data-slot="community-next"
+          className={actionClass}
+          href={nextHref}
+          onClick={bookReviews ? (event) => followBookReviewLink(router, !paged, event) : undefined}
+        >
           {m.subject_community_more({}, options)}
         </a>
       )}

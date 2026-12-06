@@ -109,6 +109,7 @@ export function getRouter() {
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
     defaultPendingComponent: PendingPage,
+    defaultPendingMs: Infinity,
     defaultErrorComponent: ClosedErrorPage,
     defaultNotFoundComponent: NotFoundPage,
     routeTree,

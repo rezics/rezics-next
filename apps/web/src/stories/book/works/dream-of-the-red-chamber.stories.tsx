@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { classicBook } from '../../../kernel/fixtures/classic-books';
@@ -107,23 +108,49 @@ export const CommunityReviewStars: Story = {
     await expect(leading.querySelectorAll('[data-slot="book-rating-mark"]')).toHaveLength(5);
     await expect(leading.querySelector('[data-slot="subject-community-preview"]')).toBeNull();
 
-    await userEvent.click(band(4));
+    const whileReviewsLoad = async (activate: () => Promise<unknown>) => {
+      const current = list();
+      const title = context.canvasElement.querySelector('[data-slot="subject-header"]')!;
+      const count = current.querySelector('[data-slot="book-review-window"]');
+      const hold = holdClassicBookReviewPage();
+      try {
+        await activate();
+        await waitFor(() => expect(current).toHaveAttribute('aria-busy', 'true'));
+        await hold.started;
+        await expect(title).toBeVisible();
+        await expect(list()).toBe(current);
+        await expect(canvas.queryByText(m.route_loading_detail(), { exact: true })).toBeNull();
+        await expect(count).toBeVisible();
+      } finally {
+        hold.release();
+      }
+    };
+
+    await whileReviewsLoad(() => userEvent.click(band(4)));
     await atView(context, 'reviews');
     const short = await canvas.findByRole('link', { name: 'A slower second reading helped' });
     await expect(short).toBeVisible();
     await expect(canvas.queryByRole('link', { name: openingReview })).toBeNull();
     await waitFor(() => expect(band(4)).toHaveAttribute('aria-current', 'true'));
-    await expect(band(4)).toHaveAttribute('href', expect.stringContaining('stars=4'));
+    expect(new URL((band(4) as HTMLAnchorElement).href).searchParams.has('stars')).toBe(false);
     const search = canvas.getByRole('searchbox', { name: m.subject_book_review_search() });
-    await userEvent.type(search, 'slower second reading{Enter}');
+    await userEvent.type(search, 'slower second reading');
+    await whileReviewsLoad(() => userEvent.keyboard('{Enter}'));
     await waitFor(() => expect(within(list()).getAllByRole('article')).toHaveLength(1));
     await expect(band(4)).toHaveAttribute('aria-current', 'true');
-    const active = list().querySelector<HTMLElement>('[data-slot="book-review-active-stars"]')!;
-    await userEvent.click(within(active).getByRole('link', { name: m.subject_book_review_all_stars() }));
+    const selectedBand = band(4);
+    expect(new URL((selectedBand as HTMLAnchorElement).href).searchParams.get('q')).toBe('slower second reading');
+    await whileReviewsLoad(() => userEvent.click(selectedBand));
     await waitFor(() => expect(band(4)).not.toHaveAttribute('aria-current'));
+    await expect(band(4)).toBe(selectedBand);
+    await expect(selectedBand).toHaveFocus();
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue(
       'slower second reading',
     );
+    window.history.back();
+    await waitFor(() => expect(band(4)).toHaveAttribute('aria-current', 'true'));
+    window.history.forward();
+    await waitFor(() => expect(band(4)).not.toHaveAttribute('aria-current'));
   },
 };
 
@@ -297,11 +324,11 @@ export const ExpandReview: Story = {
     const title = canvas.getByRole('link', { name: 'A family seen from inside its household' });
     const row = within(title.closest('article')!);
     const tail = /The household looks different when the poems lead the way/;
-    await expect(row.getByText(tail)).not.toBeVisible();
+    await expect(row.getByText(tail, { selector: '[data-block-id]' })).not.toBeVisible();
     await userEvent.click(row.getByText(m.disclosure_show_more()));
-    await expect(row.getByText(tail)).toBeVisible();
+    await expect(row.getByText(tail, { selector: '[data-block-id]' })).toBeVisible();
     await userEvent.click(row.getByText(m.disclosure_show_less()));
-    await expect(row.getByText(tail)).not.toBeVisible();
+    await expect(row.getByText(tail, { selector: '[data-block-id]' })).not.toBeVisible();
     await userEvent.click(title);
     await expect(
       await canvas.findByRole('heading', { level: 1, name: 'A family seen from inside its household' }),

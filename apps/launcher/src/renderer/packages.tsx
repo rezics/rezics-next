@@ -19,7 +19,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { ArrowDown, ArrowUp, Download, Package, Search } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, useAction, usePaging, useRemote } from './actions';
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
@@ -568,7 +568,9 @@ function CatalogBrowser(props: CatalogBrowserProps) {
   const paging = usePaging();
   const { cursor } = paging;
   const load = useCallback(() => api.listPackages(kind, query, cursor), [api, kind, query, cursor]);
-  const packages = useRemote(load);
+  const instanceId = 'instanceId' in props ? props.instanceId : undefined;
+  const scope = useMemo(() => ({ api, kind, instanceId }), [api, kind, instanceId]);
+  const packages = useRemote(load, scope);
 
   function search(next: string) {
     setQuery(next);
@@ -582,11 +584,11 @@ function CatalogBrowser(props: CatalogBrowserProps) {
       <SearchField key={kind} search={search} placeholder={catalogSearchLabel[kind]} />
       {packages.pending && <Pending>Loading REZICS catalog…</Pending>}
       <Failure error={packages.error} retry={packages.reload} />
-      {!packages.pending && packages.data?.items.length === 0 && (
+      {!packages.error && packages.data?.items.length === 0 && (
         <EmptyState density="compact" headingLevel={3} title="No packages found." />
       )}
-      {!packages.pending && packages.data && (
-        <ul className="rows">
+      {!packages.error && packages.data && (
+        <ul className="rows" aria-busy={packages.pending || undefined}>
           {packages.data.items.map((item) => (
             <li className="row-item" key={item.id}>
               <div className="row-content">
@@ -600,6 +602,7 @@ function CatalogBrowser(props: CatalogBrowserProps) {
                 <Button
                   variant="outline"
                   aria-expanded={selected?.id === item.id}
+                  disabled={packages.pending}
                   onClick={() => setSelected((current) => (current?.id === item.id ? undefined : item))}
                 >
                   Versions
@@ -617,7 +620,7 @@ function CatalogBrowser(props: CatalogBrowserProps) {
           paging.previous();
         }}
         next={
-          !packages.pending && packages.data?.nextCursor
+          !packages.pending && !packages.error && packages.data?.nextCursor
             ? () => {
                 const next = packages.data?.nextCursor;
                 if (!next) return;
@@ -644,11 +647,13 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
   const paging = usePaging();
   const { cursor } = paging;
   const load = useCallback(() => api.listReleases(packageId, cursor), [api, packageId, cursor]);
-  const releases = useRemote(load);
+  const scope = useMemo(() => ({ api, packageId }), [api, packageId]);
+  const releases = useRemote(load, scope);
   const [selected, setSelected] = useState<string>();
   const returnFocus = useRef<HTMLButtonElement>(null);
-  const items = releases.data?.items ?? [];
-  const next = releases.data?.nextCursor;
+  const page = releases.error ? undefined : releases.data;
+  const items = page?.items ?? [];
+  const next = page?.nextCursor;
   function closeReview() {
     setSelected(undefined);
     returnFocus.current?.focus();
@@ -657,11 +662,9 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
     <div className="version-list">
       {releases.pending && <Pending>Loading versions…</Pending>}
       <Failure error={releases.error} retry={releases.reload} />
-      {!releases.pending && releases.data?.items.length === 0 && (
-        <EmptyState density="compact" headingLevel={4} title="No releases available." />
-      )}
-      {!releases.pending && (
-        <ul className="rows">
+      {page?.items.length === 0 && <EmptyState density="compact" headingLevel={4} title="No releases available." />}
+      {page && (
+        <ul className="rows" aria-busy={releases.pending || undefined}>
           {items.map((release) => {
             const incompatible =
               browser.kind === 'minecraft-mod' &&
@@ -682,7 +685,11 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                     aria-expanded={selected === release.id}
                     aria-disabled={selected === release.id || undefined}
                     disabled={
-                      locked || incompatible || installed || (selected !== undefined && selected !== release.id)
+                      releases.pending ||
+                      locked ||
+                      incompatible ||
+                      installed ||
+                      (selected !== undefined && selected !== release.id)
                     }
                     onClick={() => setSelected(release.id)}
                   >
@@ -760,7 +767,8 @@ function ModrinthBrowser({
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<ModrinthProject>();
   const load = useCallback(() => api.searchMods(instanceId, query), [api, instanceId, query]);
-  const mods = useRemote(load);
+  const scope = useMemo(() => ({ api, instanceId }), [api, instanceId]);
+  const mods = useRemote(load, scope);
   return (
     <>
       <SearchField
@@ -773,11 +781,11 @@ function ModrinthBrowser({
       />
       {mods.pending && <Pending>Searching Modrinth…</Pending>}
       <Failure error={mods.error} retry={mods.reload} />
-      {!mods.pending && mods.data?.length === 0 && (
+      {!mods.error && mods.data?.length === 0 && (
         <EmptyState density="compact" headingLevel={3} title="No compatible mods found." />
       )}
-      {!mods.pending && (
-        <ul className="rows">
+      {!mods.error && mods.data && (
+        <ul className="rows" aria-busy={mods.pending || undefined}>
           {mods.data?.map((mod) => (
             <li key={mod.id} className="row-item">
               <div className="row-content">
@@ -788,6 +796,7 @@ function ModrinthBrowser({
                 <Button
                   variant="outline"
                   aria-expanded={selected?.id === mod.id}
+                  disabled={mods.pending}
                   onClick={() => setSelected((current) => (current?.id === mod.id ? undefined : mod))}
                 >
                   Versions
