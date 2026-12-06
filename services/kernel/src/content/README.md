@@ -21,6 +21,28 @@ reservations in [Realm Subject discussion](../../test/content/realm-subject-disc
 [publication controls](../../test/content/publication-place-controls.test.ts) and
 [new-thread media](../../test/content/new-thread-media.test.ts).
 
+## Subject community feed
+
+`GET /v1/subjects/{id}/community` pages the current Subject's discussion openings, reviews, questions
+and quotations together. Direct opening Subject references apply across publication places. A dedicated Realm
+adds its readable discussion and review openings when the Subject editor has selected that Realm. Questions
+always require a direct Subject reference, including when they were published in a selected Realm. The order
+is first publication time, newest first, with a stable identity and source tie-breaker. A reply or text
+revision can change the card without moving its original position. An opening initially saved as a draft
+takes its position only when first published.
+
+An author publishes a question through the normal discussion policy with `question: true` and an exact primary
+`subjectId`. The classification and primary Subject are immutable. The same thread owns replies, moderation,
+media, reactions and any available accepted-answer capability. The optional list filters are `discussion`,
+`review`, `question` and `quotation`. The dedicated question list consumes the exact question filter.
+
+The query seeks a bounded window per indexed direct/content source and bounded Semantic quotation keys, merges
+one ordered frontier, and deduplicates direct and Realm discoveries by thread identity. It examines at most
+four raw candidates per requested slot and returns at most 20 cards. An opaque continuation binds the Subject,
+viewer, filter, limit, selected Realm sources and involved partition epochs. Each page rechecks current
+opening, place and Subject authority. Index entries convey candidate identity only. Source discovery and card
+hydration release their reads before opening the next owner phase.
+
 ## Hosted book profile of Studio
 
 Studio uses ordinary Post drafts, ownership, immutable body revisions, preview and publication. A hosted book

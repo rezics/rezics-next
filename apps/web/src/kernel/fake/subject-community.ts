@@ -1,4 +1,10 @@
-import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument, type PageContinuation } from '@rezics/composition';
+import {
+  PAGE_GLOBAL_CONTEXT,
+  planReads,
+  platformRegistry,
+  type CompositionDocument,
+  type PageContinuation,
+} from '@rezics/composition';
 import demoFixtures from '../fixtures.json';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { Fixtures, KernelRecording } from '../fake';
@@ -209,6 +215,56 @@ export function communityCurrentEntry(
   };
 }
 
+export function communityFeedRecording(
+  request: Request,
+  subject: { id: string; label: string },
+  threads: readonly NativeCommunityThread[],
+) {
+  const search = new URL(request.url).searchParams;
+  const kind = search.get('kind') ?? 'all';
+  const limit = Math.max(1, Math.min(20, Number(search.get('limit')) || 20));
+  const scope = `${subject.id}:${kind}:`;
+  const cursor = search.get('cursor');
+  const start = cursor?.startsWith(scope) ? Number(cursor.slice(scope.length)) : cursor ? NaN : 0;
+  const matching = threads
+    .filter((thread) => kind === 'all' || thread.kind === kind)
+    .map((thread) => ({
+      kind: thread.kind,
+      thread,
+      context: communityThreadPage(thread.kind, subject, [], null).context,
+      publishedAt: thread.createdAt,
+    }));
+  if (!Number.isSafeInteger(start) || start < 0 || start > matching.length)
+    return { status: 400, code: 'invalid_cursor' };
+  return {
+    status: 200,
+    entries: matching.slice(start, start + limit),
+    next: start + limit < matching.length ? `${scope}${start + limit}` : null,
+    entry: communityCurrentEntry(
+      'discussion',
+      subject,
+      GLOBAL,
+      request.headers.has('authorization') ? 'allowed' : 'sign-in',
+    ),
+  };
+}
+
+const subjectFeed: FakeRoute['story'] = ({ request, match }) => {
+  const subject = [communitySubject, communityCharacter].find(({ id }) => id === match?.[1]);
+  if (!subject) return;
+  return communityFeedRecording(request, subject, [
+    communityThread('discussion', false, subject),
+    communityThread('review', false, subject),
+    communityThread('discussion', true, subject),
+    communityThread('review', true, subject),
+  ]);
+};
+
+const subjectRealms: FakeRoute['story'] = ({ match }) => {
+  if ([communitySubject.id, communityCharacter.id].includes(match?.[1] ?? ''))
+    return { status: 200, realms: [], next: null };
+};
+
 const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
   const query = new URL(request.url).searchParams;
   const subject = [communitySubject, communityCharacter].find(({ id }) => id === match?.[1]);
@@ -277,6 +333,8 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
 };
 
 export const routes: FakeRoute[] = [
+  { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community$/, story: subjectFeed, fixture: subjectFeed },
+  { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community-realms$/, story: subjectRealms, fixture: subjectRealms },
   { method: 'POST', path: '/v1/pages:read', story: composedPage, fixture: composedPage },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/threads$/, story: subjectThreads, fixture: subjectThreads },
 ];

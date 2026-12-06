@@ -1,0 +1,176 @@
+import { createKernelClient } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { expect, test } from 'bun:test';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { subjectPublicationReturn } from '../src/features/pages/subject-community-navigation';
+import { readSubjectDiscussion } from '../src/features/pages/subject-discussion-read';
+import { SubjectDiscussionView } from '../src/features/pages/subject-discussion-view';
+import {
+  communityCurrentEntry,
+  communitySubject as subject,
+  communityThread,
+  communityThreadPage,
+} from '../src/kernel/fake/subject-community';
+
+const realm = {
+  id: '01900000-0000-7000-8000-000000000002',
+  title: 'Reading Circle',
+  official: true,
+  includeInFeed: true,
+};
+const quoteId = '01900000-0000-7000-8000-000000000003';
+const address = `/en/subjects/${subject.id}/the-little-prince`;
+const publicationDate = '2026-10-24T00:00:00.000Z';
+const entry = communityCurrentEntry('discussion', subject, PAGE_GLOBAL_CONTEXT);
+const direct = communityThread('discussion');
+const review = communityThread('review');
+const question = { ...communityThread('discussion', true), question: true };
+
+const resultRow = (kind: 'discussion' | 'review' | 'question', thread: typeof direct) => ({
+  kind,
+  thread,
+  publishedAt: publicationDate,
+  context: communityThreadPage(thread.kind, subject, [], null).context,
+});
+
+function feedClient(responses: { feed: unknown; realms?: unknown; status?: number; realmAuthoring?: boolean }) {
+  const requests: URL[] = [];
+  const client = createKernelClient('http://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      requests.push(url);
+      if (url.pathname.endsWith('/community-realms'))
+        return responses.realms ? Response.json(responses.realms) : Response.json({}, { status: 503 });
+      if (url.pathname.endsWith('/community'))
+        return Response.json(responses.feed, { status: responses.status ?? 200 });
+      if (url.pathname.endsWith('/threads') && responses.realmAuthoring) {
+        const advice = communityCurrentEntry('discussion', subject, realm.id);
+        const page = communityThreadPage('discussion', subject, [], null, realm.id, advice);
+        return Response.json({
+          ...page,
+          context: { ...page.context, place: { ...page.context.place, title: realm.title } },
+        });
+      }
+      return Response.json({ accounts: [] });
+    }) as typeof fetch,
+  });
+  return { client, requests };
+}
+
+test('mixed Subject community deduplicates cards, carries independent continuations and links exact resources', async () => {
+  const { client, requests } = feedClient({
+    feed: {
+      entries: [
+        resultRow('discussion', direct),
+        resultRow('discussion', direct),
+        resultRow('review', review),
+        resultRow('question', question),
+        { kind: 'quotation', id: quoteId, publishedAt: publicationDate, label: 'The fox speaks' },
+      ],
+      entry,
+      next: 'next-feed',
+    },
+    realms: { realms: [realm], next: 'next-realm' },
+  });
+  const visitHref = `${address}/discussion?communityCursor=current-feed&realmsCursor=current-realm`;
+  const read = await readSubjectDiscussion(client, {
+    id: subject.id,
+    locale: 'en',
+    view: 'discussion',
+    communityCursor: 'current-feed',
+    realmsCursor: 'current-realm',
+  });
+  expect(requests.find((request) => request.pathname.endsWith('/community'))?.searchParams.get('cursor')).toBe(
+    'current-feed',
+  );
+  expect(requests.find((request) => request.pathname.endsWith('/community-realms'))?.searchParams.get('cursor')).toBe(
+    'current-realm',
+  );
+  expect(read.feed.state).toBe('ready');
+  if (read.feed.state !== 'ready') throw new Error('Expected a mixed feed');
+  expect(read.feed.items.map(({ kind }) => kind)).toEqual(['discussion', 'review', 'question', 'quotation']);
+  const html = renderToStaticMarkup(
+    <SubjectDiscussionView
+      read={read}
+      view="discussion"
+      base={address}
+      visitHref={visitHref}
+      subjectId={subject.id}
+      locale="en"
+    />,
+  );
+  expect(html.indexOf('Related Realms')).toBeLessThan(html.indexOf('data-feed-kind="discussion"'));
+  expect(html).toContain(`/en/realms/${realm.id}`);
+  expect(html).toContain(`/subjects/${quoteId}/the-fox-speaks/quotations`);
+  expect(html).toContain('communityCursor=next-feed&amp;realmsCursor=current-realm#subject-community-feed');
+  expect(html).toContain('communityCursor=current-feed&amp;realmsCursor=next-realm#subject-community-realms');
+});
+
+test('Questions asks only for directly related questions and preserves the selected Realm on publishing return', async () => {
+  const { client, requests } = feedClient({
+    feed: { entries: [resultRow('discussion', direct), resultRow('question', question)], entry, next: null },
+    realmAuthoring: true,
+  });
+  const read = await readSubjectDiscussion(client, {
+    id: subject.id,
+    locale: 'en',
+    view: 'questions',
+    realm: realm.id,
+  });
+  expect(requests.find((request) => request.pathname.endsWith('/community'))?.searchParams.get('kind')).toBe(
+    'question',
+  );
+  expect(requests.some((request) => request.pathname.endsWith('/community-realms'))).toBe(false);
+  expect(read.authoring?.id).toBe(realm.id);
+  expect(read.feed.state === 'ready' && read.feed.items.map(({ kind }) => kind)).toEqual(['question']);
+  const visitHref = `${address}/questions?realm=${realm.id}`;
+  const html = renderToStaticMarkup(
+    <SubjectDiscussionView
+      read={read}
+      view="questions"
+      base={address}
+      visitHref={visitHref}
+      subjectId={subject.id}
+      selectedRealm={realm.id}
+      locale="en"
+    />,
+  );
+  const returnHref = `${visitHref}#subject-community-feed`;
+  expect(html).toContain(`/publish/${realm.id}/question?returnTo=${encodeURIComponent(returnHref)}`);
+  expect(subjectPublicationReturn(returnHref, [subject.id], 'en')).toBe(returnHref);
+  expect(subjectPublicationReturn(returnHref, [quoteId], 'en')).toBeUndefined();
+  expect(
+    subjectPublicationReturn(`${address}/questions?realmsCursor=foreign#subject-community-feed`, [subject.id], 'en'),
+  ).toBeUndefined();
+});
+
+test('restarting an expired feed preserves the open Realm directory window', async () => {
+  const { client } = feedClient({
+    feed: { code: 'invalid_cursor' },
+    status: 400,
+    realms: { realms: [realm], next: null },
+  });
+  const read = await readSubjectDiscussion(client, {
+    id: subject.id,
+    locale: 'en',
+    view: 'discussion',
+    communityCursor: 'expired',
+    realmsCursor: 'realm-window',
+  });
+  expect(read.feed).toEqual({ state: 'expired' });
+  expect(read.realms?.state).toBe('ready');
+  const html = renderToStaticMarkup(
+    <SubjectDiscussionView
+      read={read}
+      view="discussion"
+      base={address}
+      visitHref={`${address}/discussion?communityCursor=expired&realmsCursor=realm-window`}
+      subjectId={subject.id}
+      locale="en"
+    />,
+  );
+  expect(html).toContain('/discussion?realmsCursor=realm-window#subject-community-feed');
+  expect(html).toContain(realm.title);
+  expect(subjectPublicationReturn('//[invalid', [subject.id], 'en')).toBeUndefined();
+});

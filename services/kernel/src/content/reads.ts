@@ -257,6 +257,8 @@ type Row = {
   sha256: Buffer | null;
   realm_id: string | null;
   publication_place_id?: string | null;
+  question?: boolean | null;
+  published_at?: string | null;
   deleted_at: Date | null;
   restorable: boolean;
   decision_id: string | null;
@@ -1112,9 +1114,7 @@ async function readThreadPublicationBatch(
   anchors: ReadonlyMap<number, Partition>,
 ) {
   const places = [...new Set(threads.flatMap((thread) => publicationRealm(thread) ?? []))];
-  const extra = [...new Set(places.map((id) => partitionOf(route(id))))].filter(
-    (partition) => !anchors.has(partition),
-  );
+  const extra = [...new Set(places.map((id) => partitionOf(route(id))))].filter((partition) => !anchors.has(partition));
   const extraPartitions = extra.length ? await readPartitions(client, extra) : [];
   if (extra.length) {
     const found = new Map(extraPartitions.map((partition) => [partition.partitionNo, partition]));
@@ -1384,8 +1384,7 @@ async function discloseSelectedThreads(
           (!subjectScope || row.publication_place_id === subjectScope.placeId),
       );
       const admittedBySelectedBoard = (row: Row) =>
-        currentBoard !== undefined &&
-        publicationRealm(row) === currentBoard.realm_id;
+        currentBoard !== undefined && publicationRealm(row) === currentBoard.realm_id;
       const publication = await readThreadPublicationBatch(
         client,
         decisions,
@@ -1534,6 +1533,8 @@ async function discloseSelectedThreads(
           route: route(thread.id),
           authorId: thread.author_id!,
           kind: thread.thread_kind!,
+          ...(thread.question ? { question: true } : {}),
+          ...(thread.published_at ? { publishedAt: thread.published_at } : {}),
           title: erased ? null : thread.title,
           licence: revision.licence,
           subjectIds: revision.subject_ids,
@@ -1965,6 +1966,8 @@ async function disclose(
       route: route(thread.id),
       authorId: thread.author_id!,
       kind: thread.thread_kind!,
+      ...(thread.question ? { question: true } : {}),
+      ...(thread.published_at ? { publishedAt: thread.published_at } : {}),
       title: erased ? null : thread.title,
       licence: revision.licence,
       subjectIds: revision.subject_ids,
@@ -2643,8 +2646,7 @@ export async function postReadableByAccount(
       });
       return decisions[identity.id] === true;
     };
-    if (!(await checkRealm()) || !(await check(initial.thread)))
-      return false;
+    if (!(await checkRealm()) || !(await check(initial.thread))) return false;
     for (const row of initial.posts) if (!(await check(row))) return false;
     const current = await snapshot(dependencies, threadId, context, (client) => chain(client, threadId, postId));
     if (fingerprint(initial) !== fingerprint(current.value)) return false;
@@ -2925,7 +2927,8 @@ export async function prepareDiscussionAnswerChange(
   const accessContext = attempt ? commandAccessContext(baseContext, attempt) : baseContext;
   const observed = await snapshot(dependencies, threadId, context, async (client) => {
     const thread = await point(client, 'thread', threadId);
-    if (thread?.thread_kind !== 'discussion' || thread.publication_place_id !== placeId || !thread.first_post_id) return null;
+    if (thread?.thread_kind !== 'discussion' || thread.publication_place_id !== placeId || !thread.first_post_id)
+      return null;
     const opening = await chain(client, threadId, thread.first_post_id);
     const reply =
       answer && answer.postId !== thread.first_post_id
@@ -4192,8 +4195,7 @@ async function prepareEditionSourceAuthority(
   return {
     check,
     async final() {
-      if (!(await subject.final()) || !(await realmAllowed()) || !(await fenceOpen()))
-        return false;
+      if (!(await subject.final()) || !(await realmAllowed()) || !(await fenceOpen())) return false;
       return (await snapshot(dependencies, source.threadId, context, check)).value;
     },
   };

@@ -4961,6 +4961,8 @@ CREATE TABLE content.publication_policy_thread (
     rank_refreshed_at timestamp with time zone DEFAULT transaction_timestamp() CONSTRAINT board_thread_rank_refreshed_at_not_null NOT NULL,
     hot_rank double precision DEFAULT 0 CONSTRAINT board_thread_hot_rank_not_null NOT NULL,
     pin_slot smallint,
+    published_at timestamp with time zone,
+    question boolean DEFAULT false NOT NULL,
     CONSTRAINT board_thread_active_rank_finite CHECK (((active_rank >= (0)::double precision) AND (active_rank < 'Infinity'::double precision))),
     CONSTRAINT board_thread_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
     CONSTRAINT board_thread_created_at_check CHECK (isfinite(created_at)),
@@ -4970,7 +4972,8 @@ CREATE TABLE content.publication_policy_thread (
     CONSTRAINT board_thread_rank_refreshed_finite CHECK (isfinite(rank_refreshed_at)),
     CONSTRAINT board_thread_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT board_thread_source_epoch_check CHECK ((source_epoch > 0)),
-    CONSTRAINT board_thread_source_position_check CHECK ((source_position > 0))
+    CONSTRAINT board_thread_source_position_check CHECK ((source_position > 0)),
+    CONSTRAINT publication_policy_thread_publication_finite CHECK (isfinite(published_at))
 );
 
 
@@ -5950,9 +5953,12 @@ CREATE TABLE content.subject_thread (
     last_activity_at timestamp with time zone NOT NULL,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
+    published_at timestamp with time zone,
+    question boolean DEFAULT false NOT NULL,
     CONSTRAINT subject_thread_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT subject_thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
     CONSTRAINT subject_thread_last_activity_finite CHECK (isfinite(last_activity_at)),
+    CONSTRAINT subject_thread_publication_finite CHECK (isfinite(published_at)),
     CONSTRAINT subject_thread_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT subject_thread_source_epoch_check CHECK ((source_epoch > 0)),
     CONSTRAINT subject_thread_source_position_check CHECK ((source_position > 0)),
@@ -5985,11 +5991,15 @@ CREATE TABLE content.thread (
     accepted_answer_revision_id uuid,
     discussion_subject_id uuid,
     publication_place_id uuid NOT NULL,
+    question boolean DEFAULT false NOT NULL,
+    published_at timestamp with time zone,
     CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),
     CONSTRAINT thread_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
     CONSTRAINT thread_discussion_subject_check CHECK (((discussion_subject_id IS NULL) OR (kind = 'discussion'::text))),
     CONSTRAINT thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
+    CONSTRAINT thread_published_at_finite CHECK (isfinite(published_at)),
+    CONSTRAINT thread_question_check CHECK (((NOT question) OR ((kind = 'discussion'::text) AND (discussion_subject_id IS NOT NULL)))),
     CONSTRAINT thread_review_route_check CHECK (((kind <> 'review'::text) OR (route = ((get_byte(uuid_send(author_account_id), 10) * 256) + get_byte(uuid_send(author_account_id), 11))))),
     CONSTRAINT thread_review_subject_check CHECK ((((kind = 'review'::text) AND (review_subject_id IS NOT NULL)) OR ((kind = 'discussion'::text) AND (review_subject_id IS NULL)))),
     CONSTRAINT thread_route_check CHECK (((route >= 0) AND (route <= 65535))),
@@ -8634,6 +8644,13 @@ CREATE INDEX publication_frequency_window_route_expiry_idx ON content.publicatio
 
 
 --
+-- Name: publication_policy_community_feed_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_policy_community_feed_idx ON content.publication_policy_thread USING btree (route, board_id, published_at DESC, thread_id DESC) WHERE ((published_at IS NOT NULL) AND (NOT question));
+
+
+--
 -- Name: reaction_liked_subject; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -8778,6 +8795,13 @@ CREATE INDEX revision_disclosure_thread_idx ON content.revision_disclosure USING
 --
 
 CREATE INDEX revision_post_page_idx ON content.revision USING btree (route, post_id, recorded_at, revision_id);
+
+
+--
+-- Name: subject_community_feed_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX subject_community_feed_idx ON content.subject_thread USING btree (route, subject_id, kind, question, published_at DESC, thread_id DESC) WHERE (published_at IS NOT NULL);
 
 
 --
@@ -9477,7 +9501,7 @@ CREATE TRIGGER subject_thread_identity BEFORE UPDATE ON content.subject_thread F
 -- Name: thread thread_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id');
+CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question');
 
 
 --

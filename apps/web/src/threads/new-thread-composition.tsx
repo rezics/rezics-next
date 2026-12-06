@@ -145,6 +145,7 @@ function NewThreadEditor({
   useLayoutEffect(() => () => destinationReader.clear(), [destinationReader]);
   const [initiallyAdmitted] = useState(() => bound);
   const review = origin.purpose === 'reviews';
+  const question = origin.publication.kind === 'discussion' && origin.publication.question;
   const [subjectId, setSubjectId] = useState<string | null>(origin.presetSubject);
   const [discussionSubjects, setDiscussionSubjects] = useState<Parameters<typeof DiscussionSubjects>[0]['value']>([]);
   const [pollDraft, setPollDraft] = useState<CommunityPollDraft | null>(null);
@@ -199,6 +200,7 @@ function NewThreadEditor({
       : {
           ...publicationScope,
           subjectIds: discussionSubjects.map(({ id }) => id),
+          ...(question ? { question: true as const } : {}),
           ...(poll === null ? {} : { poll }),
         }
     : undefined;
@@ -241,7 +243,9 @@ function NewThreadEditor({
             {bound ? (
               <p className="text-sm font-medium text-muted-foreground">{origin.label ?? m.threads_untitled()}</p>
             ) : null}
-            <PageHeading>{review ? m.thread_review_write() : m.thread_new_heading()}</PageHeading>
+            <PageHeading>
+              {review ? m.thread_review_write() : question ? m.thread_question_write() : m.thread_new_heading()}
+            </PageHeading>
           </header>
           <div
             className={
@@ -383,6 +387,7 @@ type ThreadSubmissionContext =
   | (PublicationScope & {
       subjectId?: string;
       subjectIds: string[];
+      question?: true;
       poll?: CommunityPollInput;
     });
 

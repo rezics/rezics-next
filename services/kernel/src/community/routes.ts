@@ -26,6 +26,13 @@ import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '../http/request.ts';
 import { banReviewPageSchema, banReviewPageQuerySchema } from './ban-review-page-schemas.ts';
 import { realmBanExpiryPattern } from './ban-expiration.ts';
 import { listRealmDiscovery } from './discovery.ts';
+import {
+  configureSubjectCommunityRealms,
+  listSubjectCommunityRealms,
+  readSubjectCommunityRealmConfiguration,
+  SUBJECT_COMMUNITY_MAX_REALMS,
+  SUBJECT_COMMUNITY_MAX_SOURCES,
+} from './subject-community-realms.ts';
 import { listRealmDirectory } from './realm-directory.ts';
 import { requestRealmClaim } from './realm-continuity.ts';
 import { readOwnRealmClaimPage } from './realm-claim-status.ts';
@@ -801,6 +808,37 @@ function writeRate() {
 const params = t.Object({ spaceId: t.String() }, closed);
 const addressParams = t.Object({ address: t.String() }, closed);
 const realmParams = t.Object({ realmId: t.String() }, closed);
+const communitySubjectParams = t.Object({ id }, closed);
+function subjectCommunityRealmConfigFields() {
+  return {
+    revision: t.Union([id, t.Null()]),
+    sourceRealmIds: t.Array(id, { maxItems: SUBJECT_COMMUNITY_MAX_SOURCES }),
+    officialRealmId: t.Union([id, t.Null()]),
+  };
+}
+function subjectCommunityRealmConfig() {
+  return t.Object({ ...subjectCommunityRealmConfigFields(), withheld: t.Boolean() }, closed);
+}
+function subjectCommunityRealmList() {
+  return t.Object(
+    {
+      realms: t.Array(
+        t.Object(
+          {
+            id,
+            title: t.String(),
+            official: t.Boolean(),
+            includeInFeed: t.Boolean(),
+          },
+          closed,
+        ),
+        { maxItems: SUBJECT_COMMUNITY_MAX_REALMS },
+      ),
+      next: t.Union([t.String(), t.Null()]),
+    },
+    closed,
+  );
+}
 function sitemapFailures() {
   return memoizedValue(sitemapFailures, () => ({
     ...readFailures(),
@@ -2154,6 +2192,109 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
             session.record(result);
             set.headers.etag = JSON.stringify(representation.headRevisionId);
             return { realm: representation };
+          });
+        } catch (error) {
+          communityProblem(error);
+        }
+      },
+    )
+    .get(
+      '/v1/subjects/:id/community-realms',
+      {
+        params: communitySubjectParams,
+        query: t.Object(
+          {
+            cursor: t.Optional(t.String({ maxLength: 4096 })),
+            limit: t.Optional(t.Numeric({ minimum: 1, maximum: SUBJECT_COMMUNITY_MAX_REALMS, multipleOf: 1 })),
+          },
+          closed,
+        ),
+        response: {
+          200: strict(subjectCommunityRealmList()),
+          ...readFailures(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+        },
+        detail: {
+          operationId: 'subject_community.realms',
+          'x-exposure': 'public',
+          'x-action': 'subject:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          listSubjectCommunityRealms(
+            { ...realmDependencies(), tokens: dependencies.tokens },
+            id,
+            { actor, deadline: job.deadline },
+            {
+              ...(query.limit === undefined ? {} : { limit: query.limit }),
+              ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+            },
+          ),
+        );
+      },
+    )
+    .get(
+      '/v1/subjects/:id/community-realms/config',
+      {
+        params: communitySubjectParams,
+        response: { 200: strict(subjectCommunityRealmConfig()), ...readFailures(), 403: problemSchema('forbidden') },
+        detail: {
+          operationId: 'subject_community.realm_config',
+          'x-exposure': 'public',
+          'x-action': 'context:adopt',
+          'x-authority-resource-types': ['semantic.context'],
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          readSubjectCommunityRealmConfiguration(realmDependencies(), id, { actor, deadline: job.deadline }),
+        );
+      },
+    )
+    .put(
+      '/v1/subjects/:id/community-realms/config',
+      {
+        params: communitySubjectParams,
+        headers: commandHeaders(),
+        body: strict(t.Object(subjectCommunityRealmConfigFields(), closed)),
+        response: {
+          200: withHeaders(strict(subjectCommunityRealmConfig()), sessionHeader()),
+          ...writeFailures(),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          operationId: 'subject_community.configure_realms',
+          'x-exposure': 'public',
+          'x-action': 'context:adopt',
+          'x-authority-resource-types': ['semantic.context'],
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, headers, body, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        try {
+          return await admission.run('normal', job, async () => {
+            const current = realmDependencies();
+            const context = { actor, deadline: job.deadline };
+            const command = await configureSubjectCommunityRealms(
+              current,
+              id,
+              { ...context, idempotencyKey: key },
+              body,
+            );
+            session.record(command);
+            const settings = await readSubjectCommunityRealmConfiguration(current, id, context);
+            if (settings.revision !== command.value.revision) throw new ProblemError('precondition_failed');
+            return settings;
           });
         } catch (error) {
           communityProblem(error);

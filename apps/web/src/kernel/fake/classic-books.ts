@@ -26,7 +26,7 @@ import {
   classicSummary,
   isClassicBookSubject,
 } from '../fixtures/classic-books';
-import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
+import { communityAuthor, communityCurrentEntry, communityThread, communityThreadPage } from './subject-community';
 import {
   bookFixtureReviewQuery,
   bookReviewReaderAuthor,
@@ -206,6 +206,113 @@ const openingThreads = classicBooks.flatMap((book) => {
     };
   });
 });
+
+const chamber = classicBooks.find((book) => book.key === 'dream-of-the-red-chamber')!;
+const chamberSubject = { id: chamber.id, label: chamber.title.en! };
+const chamberRealm = {
+  id: classicFixtureId(chamber.id, 7000),
+  title: 'Red Chamber Reading Circle',
+  official: true,
+  includeInFeed: true,
+};
+const chamberQuestionId = classicFixtureId(chamber.id, 7001);
+const chamberQuestionTemplate = communityThread('discussion', false, chamberSubject);
+const chamberQuestion = {
+  ...chamberQuestionTemplate,
+  id: chamberQuestionId,
+  question: true,
+  title: 'Which chapter introduces the Grand View Garden?',
+  createdAt: '2026-10-26T00:00:00.000Z',
+  firstPost: {
+    ...chamberQuestionTemplate.firstPost,
+    id: classicFixtureId(chamber.id, 7002),
+    threadId: chamberQuestionId,
+    revisionId: classicFixtureId(chamber.id, 7003),
+    body: fromPlainText('I am comparing two editions and would like a chapter reference.', 'blocks'),
+  },
+};
+const chamberQuoteId = classicFixtureId(chamber.id, 7004);
+const chamberQuoteSource = {
+  id: classicFixtureId(chamber.id, 7005),
+  candidateId: classicFixtureId(chamber.id, 7006),
+  work: chamber,
+  language: 'zh-Hant',
+  text: '假作真時真亦假，無為有處有還無。',
+};
+const chamberQuoteLabel = 'Truth within illusion';
+const chamberQuotation = {
+  kind: 'quotation' as const,
+  id: chamberQuoteId,
+  label: chamberQuoteLabel,
+  publishedAt: '2026-10-25T00:00:00.000Z',
+};
+
+async function chamberQuotationRead(locale: string, context?: string) {
+  const read = classicSubjectRead(chamber.id, locale, context);
+  const property = { id: 'schema:text', data_type: release.properties['schema:text']!.datatype };
+  const document = await chamberQuotationDocument();
+  return {
+    ...read,
+    subject: {
+      ...read.subject,
+      id: chamberQuoteId,
+      type: 'schema:Quotation',
+      labels: { en: chamberQuoteLabel, 'zh-Hant': '假作真時真亦假' },
+      descriptions: {},
+      statements: {
+        [property.id]: [
+          {
+            id: document.candidateId,
+            property,
+            rank: 'normal',
+            value: {
+              type: 'value',
+              content: { language: document.language, document: document.id, digest: document.digest },
+            },
+            qualifiers: [],
+            references: [],
+            rezics: { release: digest, revision: 1 },
+          },
+        ],
+      },
+    },
+  };
+}
+
+async function chamberQuotationDocument() {
+  return { ...(await synopsisDocument(chamberQuoteSource)), subjectId: chamberQuoteId };
+}
+
+function classicCommunityVisit(id: string, request: Request) {
+  const params = new URL(request.url).searchParams;
+  const filter = params.get('kind') ?? 'all';
+  const limit = Math.max(1, Math.min(20, Number(params.get('limit')) || 20));
+  const subject = { id, label: classicSummary(id, language(request)).label.value };
+  const threadRows = [...openingThreads, chamberQuestion].flatMap((thread) => {
+    if (!thread.subjectIds.includes(id)) return [];
+    const kind = thread.id === chamberQuestionId ? 'question' : thread.kind;
+    if (filter !== 'all' && filter !== kind) return [];
+    const context = communityThreadPage(thread.kind, subject, [], null, PAGE_GLOBAL_CONTEXT).context;
+    return [{ kind, thread, context, publishedAt: thread.createdAt }];
+  });
+  const quotes = id === chamber.id && (filter === 'all' || filter === 'quotation') ? [chamberQuotation] : [];
+  const entries = [...threadRows, ...quotes].sort((left, right) => right.publishedAt.localeCompare(left.publishedAt));
+  const prefix = `classic-community:${id}:${filter}:`;
+  const cursor = params.get('cursor');
+  const start = cursor?.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : cursor ? NaN : 0;
+  if (!Number.isInteger(start) || start < 0 || start > entries.length) return { status: 400, code: 'invalid_cursor' };
+  return {
+    status: 200,
+    entries: entries.slice(start, start + limit),
+    next: start + limit < entries.length ? `${prefix}${start + limit}` : null,
+    entry: communityCurrentEntry(
+      'discussion',
+      subject,
+      PAGE_GLOBAL_CONTEXT,
+      request.headers.has('authorization') ? 'allowed' : 'sign-in',
+    ),
+  };
+}
 
 function threadPage(
   id: string,
@@ -502,6 +609,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/documents\/([^/]+)$/,
     story: async ({ match }) => {
+      if (match?.[1] === chamberQuoteSource.id) return { status: 200, document: await chamberQuotationDocument() };
       const source = synopsisSources.find((item) => item.id === match?.[1]);
       if (source) return { status: 200, document: await synopsisDocument(source) };
     },
@@ -511,6 +619,14 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/subjects\/([^/]+)$/,
     story: async ({ request, match }) => {
       const id = match?.[1];
+      if (id === chamberQuoteId)
+        return {
+          status: 200,
+          ...(await chamberQuotationRead(
+            language(request),
+            new URL(request.url).searchParams.get('context') ?? undefined,
+          )),
+        };
       if (isClassicBookSubject(id)) return { status: 200, ...(await pageSubjectRead(id, language(request))) };
     },
   },
@@ -518,6 +634,24 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/reactions$/,
     story: ({ match }) => (isClassicBookSubject(match?.[1]) ? { status: 200, counts: [], watermark: null } : undefined),
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/community$/,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (isClassicBookSubject(id)) return classicCommunityVisit(id, request);
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/community-realms$/,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (!isClassicBookSubject(id)) return;
+      if (new URL(request.url).searchParams.has('cursor')) return { status: 400, code: 'invalid_cursor' };
+      return { status: 200, realms: id === chamber.id ? [chamberRealm] : [], next: null };
+    },
   },
   {
     method: 'GET',
@@ -529,6 +663,26 @@ export const routes: FakeRoute[] = [
       const target = match?.[2];
       if (target === 'collections')
         return { status: 200, collections: [], count: { value: 0, exact: true }, next: null };
+      if (target === 'threads' && id === chamber.id && query.get('place') === chamberRealm.id) {
+        const result = communityThreadPage(
+          'discussion',
+          chamberSubject,
+          [],
+          null,
+          chamberRealm.id,
+          communityCurrentEntry(
+            'discussion',
+            chamberSubject,
+            chamberRealm.id,
+            request.headers.has('authorization') ? 'allowed' : 'sign-in',
+          ),
+        );
+        return {
+          status: 200,
+          ...result,
+          context: { ...result.context, place: { ...result.context.place, title: chamberRealm.title } },
+        };
+      }
       if (target === 'threads')
         return {
           status: 200,
@@ -559,7 +713,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,
     story: ({ request, match }) => {
-      const thread = openingThreads.find((row) => row.id === match?.[1]);
+      const thread = [...openingThreads, chamberQuestion].find((row) => row.id === match?.[1]);
       if (!thread) return;
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };

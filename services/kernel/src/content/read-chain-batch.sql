@@ -15,11 +15,12 @@ SELECT 'thread'::text AS kind, t.thread_id AS id, t.thread_id AS thread_id,
        NULL::text AS board_purpose, NULL::jsonb AS vote_citation, NULL::uuid AS realm_id,
        NULL::timestamptz AS deleted_at, false AS restorable, NULL::uuid AS decision_id,
        NULL::text AS revision_restriction, NULL::uuid AS revision_restriction_decision_id,
-       NULL::boolean AS matches, t.publication_place_id
+       NULL::boolean AS matches, t.publication_place_id, t.question,
+       to_char(t.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at
 FROM input i
 CROSS JOIN LATERAL (
   SELECT t.thread_id, t.board_id, t.publication_place_id, t.author_account_id, t.first_post_id, t.title,
-         t.visibility, t.security_revision, t.availability, t.created_at, t.kind
+         t.visibility, t.security_revision, t.availability, t.created_at, t.kind, t.question, t.published_at
   FROM content.thread t
   WHERE t.route = i.route AND t.thread_id = i.id
   LIMIT 1

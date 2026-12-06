@@ -191,8 +191,56 @@ export const OverviewDetailsAndDiscussion: Story = {
     const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     await userEvent.click(within(discussion).getByRole('link'));
     await atView(context, 'discussion');
-    const thread = await canvas.findByRole('heading', { level: 2, name: 'Reading Dream of the Red Chamber together' });
-    await expect(within(thread).getByRole('link')).toBeVisible();
+    const feed = await canvas.findByRole('region', { name: m.subject_discussion_feed() });
+    await expect(within(feed).getByRole('link', { name: 'Reading Dream of the Red Chamber together' })).toBeVisible();
+  },
+};
+
+export const Discussion: Story = {
+  render: () => <ClassicBookStory view="discussion" />,
+  play: async (context) => {
+    await atView(context, 'discussion');
+    const canvas = within(context.canvasElement);
+    const realms = await canvas.findByRole('region', { name: m.subject_discussion_realms() });
+    await expect(within(realms).getByRole('link', { name: 'Red Chamber Reading Circle' })).toBeVisible();
+    const feed = canvas.getByRole('region', { name: m.subject_discussion_feed() });
+    const discussions = within(feed);
+    await expect(discussions.getByRole('link', { name: 'Reading Dream of the Red Chamber together' })).toBeVisible();
+    await expect(discussions.getByRole('link', { name: openingReview })).toBeVisible();
+    await expect(discussions.getByRole('link', { name: 'Truth within illusion' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/quotations'),
+    );
+    await expect(
+      discussions.getByRole('link', { name: 'Which chapter introduces the Grand View Garden?' }),
+    ).toBeVisible();
+    await userEvent.click(
+      within(realms).getByRole('link', {
+        name: m.subject_question_ask_realm({ realm: 'Red Chamber Reading Circle' }),
+      }),
+    );
+    const questions = await canvas.findByRole('region', { name: m.subject_questions() });
+    await expect(
+      within(questions).getByRole('link', { name: 'Which chapter introduces the Grand View Garden?' }),
+    ).toBeVisible();
+    await expect(within(questions).queryByRole('link', { name: openingReview })).toBeNull();
+    const ask = canvas.getByRole('link', {
+      name: m.subject_question_ask_realm({ realm: 'Red Chamber Reading Circle' }),
+    });
+    await expect(ask).toHaveAttribute('href', expect.stringMatching(/\/publish\/[^/]+\/question\?/));
+  },
+};
+
+export const ReadCommunityQuotation: Story = {
+  name: 'Interaction · read an exact quotation from Discussion',
+  tags: ['interaction'],
+  render: () => <ClassicBookStory view="discussion" />,
+  play: async (context) => {
+    await atView(context, 'discussion');
+    const canvas = within(context.canvasElement);
+    const feed = await canvas.findByRole('region', { name: m.subject_discussion_feed() });
+    await userEvent.click(within(feed).getByRole('link', { name: 'Truth within illusion' }));
+    await expect(await canvas.findByText('假作真時真亦假，無為有處有還無。')).toBeVisible();
   },
 };
 

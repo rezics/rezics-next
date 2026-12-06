@@ -2361,6 +2361,23 @@ Cost:
   retired late results. Stories pass native-shaped examples through admission and the existing Sources page; generated
   transport, native acceptance and browser geometry remain pending.
 
+## Subject Discussion and Questions
+
+The general Discussion page has a separately paged Realms section above the community feed. An adopted
+Realm can appear in the directory. Subject editors can mark one associated Realm as official and opt in
+dedicated Realms as additional feed sources. Within the feed, opening discussions, reviews, questions and
+direct quotations link to their existing details. A Realm with multiple subjects contributes directly
+referenced content through the ordinary Subject index. Questions lists classified openings for the same
+Subject. A reader can ask from that Subject with the selected publication place and return to Questions
+after posting.
+
+Quotations uses current direct work and speaker relations on the general Subject page. A selected Context
+can still expose quotations through its declared relations. Source references, speaker and credited creator
+remain independently disclosed on the quotation reader.
+
+[Content feed contract](../services/kernel/src/content/README.md#subject-community-feed) ·
+[Quotation candidate contract](../services/kernel/src/semantic/README.md#subject-community-quotation-candidates)
+
 ## Realm context
 
 The same subject page is reachable from the general site and from a Realm or Zone. The facts come from the

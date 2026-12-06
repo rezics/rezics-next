@@ -67,7 +67,7 @@ export function subjectPublicationHref(input: {
   locale: string;
   placeId: string;
   subjectId: string;
-  kind: 'discussion' | 'review';
+  kind: 'discussion' | 'review' | 'question';
   returnTo?: string;
 }): string {
   const { locale, subjectId, placeId, kind, returnTo } = input;
@@ -78,11 +78,7 @@ export function subjectPublicationHref(input: {
 }
 
 /** Restore the originating Subject reading window. */
-export function subjectPublicationReturn(
-  value: unknown,
-  subjectIds: readonly string[],
-  locale?: string,
-) {
+export function subjectPublicationReturn(value: unknown, subjectIds: readonly string[], locale?: string) {
   const accepted = subjectCommunityVisitReturn(value, locale);
   if (!accepted) return;
   const url = new URL(accepted, 'https://rezics.invalid');

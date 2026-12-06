@@ -11,6 +11,7 @@ import * as nativeAccessIndex from '../access/index.ts';
 import * as nativeAccessCommandAdmission from '../access/command-admission.ts';
 import { deriveAccess } from '../access/derived-access.ts';
 import * as nativeAccessPermission from '../access/permission.ts';
+import { globalContextAnchor } from '../semantic/context.ts';
 import * as nativeSemanticEligibility from '../semantic/eligibility.ts';
 import * as nativeSemanticMerges from '../semantic/merges.ts';
 import * as nativeSemanticRead from '../semantic/read.ts';
@@ -38,7 +39,6 @@ import * as nativeAccessLifecycle from '../access/lifecycle.ts';
 import * as nativeHttpRequest from '../http/request.ts';
 import * as nativeContentMedia from '../content/media.ts';
 import * as nativeContentSchemas from '../content/schemas.ts';
-import * as nativeContentBoards from '../content/boards.ts';
 import { createRealmPublicationPolicies } from '../content/realm-discussion-destination.ts';
 import * as nativeAccessHandleHolder from '../access/handle-holder.ts';
 import * as nativeLibraryFollows from '../library/follows.ts';
@@ -92,6 +92,7 @@ export function composeCommunityDomainPorts(): void {
     accessCommandAttempt: nativeAccessCommandAdmission.accessCommandAttempt,
     commandAccessContext: nativeAccessCommandAdmission.commandAccessContext,
     permissionEvidenceDeadline: nativeAccessPermission.permissionEvidenceDeadline,
+    globalContextAnchor,
     subjectReadEligibility: nativeSemanticEligibility.subjectReadEligibility,
     SubjectRedirectError: nativeSemanticMerges.SubjectRedirectError,
     withReadTransaction: nativeSemanticRead.withReadTransaction,

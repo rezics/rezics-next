@@ -9,7 +9,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import type { SubjectPublicationScope } from './publication-scope';
 
 export type SubjectPublicationInput = SubjectPublicationScope & {
-  kind: 'discussion' | 'review';
+  kind: 'discussion' | 'review' | 'question';
   expectedReaderSubject: string;
 };
 export type ThreadComposerDestination = {
@@ -20,7 +20,7 @@ export type ThreadComposerDestination = {
   community: CommunityPresentation | null;
 };
 export type ThreadPublication =
-  | { kind: 'discussion'; placeId: string; subjectId?: string }
+  | { kind: 'discussion'; placeId: string; subjectId?: string; question?: true }
   | { kind: 'review'; placeId: string; subjectId: string };
 
 type DiscussionPublicationPage = {
@@ -34,7 +34,7 @@ export type SubjectPublicationPageResult = {
   idempotencyKey: string;
   readerSubject: string;
   destination: ThreadComposerDestination;
-  publication: Omit<SubjectPublicationInput, 'expectedReaderSubject'>;
+  publication: ThreadPublication & { subjectId: string };
   subject: { id: string; label: string | null };
   place: CommunityDisplayContext['place'];
 };
@@ -55,7 +55,8 @@ export async function loadSubjectPublicationPage(
   input: SubjectPublicationInput,
 ): Promise<SubjectPublicationPageResult> {
   const { authorization, readerSubject } = await prepareThreadReader(request, sessionEnv, input.expectedReaderSubject);
-  const { placeId, subjectId, kind } = input;
+  const { placeId, subjectId } = input;
+  const kind = input.kind === 'question' ? 'discussion' : input.kind;
   const source = await client.subjects({ id: input.subjectId }).threads.get({
     query: { place: placeId, kind, limit: '1' },
     headers: { authorization },
@@ -94,7 +95,10 @@ export async function loadSubjectPublicationPage(
     },
     idempotencyKey: crypto.randomUUID(),
     readerSubject,
-    publication: { placeId, subjectId, kind },
+    publication:
+      input.kind === 'question'
+        ? { placeId, subjectId, kind: 'discussion', question: true }
+        : { placeId, subjectId, kind },
     subject: { id: region.context.subjectId, label: region.context.subjectLabel },
     place,
   };
@@ -132,5 +136,10 @@ export async function loadDiscussionPublicationPage(
       community: community?.state === 'available' ? community.value : null,
     };
   }
-  return { destination, readerSubject, idempotencyKey: crypto.randomUUID(), publication: { placeId, kind: 'discussion' } };
+  return {
+    destination,
+    readerSubject,
+    idempotencyKey: crypto.randomUUID(),
+    publication: { placeId, kind: 'discussion' },
+  };
 }

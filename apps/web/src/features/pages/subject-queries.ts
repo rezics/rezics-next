@@ -46,12 +46,19 @@ import { includeReleasedWorkCatalogue } from './subject-page-composition';
 import { enrichVisualNovelCharacters } from './visual-novel-characters/read';
 
 export const subjectKernelClient = createServerOnlyFn(
-  async (locale: string, realm?: string, expectedReader?: string | null, signal?: AbortSignal, board?: string) => {
+  async (
+    locale: string,
+    realm?: string,
+    expectedReader?: string | null,
+    signal?: AbortSignal,
+    board?: string,
+    viewerScoped = false,
+  ) => {
     signal?.throwIfAborted();
     const { kernelClient } = await import('../../kernel/client');
     signal?.throwIfAborted();
     // Eden's treaty client is thenable; wrap it so this async boundary does not make a request to /v1.
-    if (realm === undefined && board === undefined)
+    if (realm === undefined && board === undefined && !viewerScoped)
       return { client: kernelClient(locale), authorization: undefined, reader: null };
     const { env } = await import('cloudflare:workers');
     const { prepareSession, viewerCredential, sessionSubject } = await import('../../session/request');

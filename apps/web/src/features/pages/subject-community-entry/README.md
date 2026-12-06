@@ -5,6 +5,22 @@
 community, refresh and verification contexts. The shared adapter applies equally to work, character
 person and organization pages; it never infers a placement from a title, Semantic Context or Realm membership.
 
+## Subject-wide community
+
+The ordinary `/discussion` route displays related Realms above the mixed community feed. The Realm directory
+and the feed each retain an independent opaque cursor. An expired cursor restarts the affected window;
+a sparse successful window offers the native continuation. Current viewer changes retire the previous route
+reading before displaying another viewer's cards. Related Realm visibility and feed membership come from Community
+and Content. Editors configure the Realm sources in the Subject's Discussion view.
+
+The `/questions` route reads the same subject feed with the question filter. The related Realm's Ask link selects
+that exact place for creation. The scoped Content read supplies current creation advice while Questions continues
+to list all directly related questions visible to the reader. Creation carries the canonical Subject and restores
+the originating window after sign-in or publication.
+
+Quotation cards open the existing quotation reader at their exact `schema:Quotation` identity. The Subject's
+`/quotations` companion lists its admitted quotations. All three destinations share the same Subject address.
+
 ## Citation and action projection
 
 Preserve the admitted first-post review citation as immutable score context, independently of the author's current
@@ -40,20 +56,13 @@ Supplied immediate-parent context uses the existing public reply presenter. Miss
 
 ## Creation entry
 
-A supplied Board travels as one exact `board` operand through the Subject page URL, the page read target, the
-composition `subjectThreads` leaf and the native `/v1/subjects/{id}/threads` query. An ordinary Realm Discussion
-request carries the Realm and Subject. Its native `entry` can select the Realm's posting destination, whose identity,
-Realm and discussion purpose must agree with the response. Global discussion and review requests without a Board
-receive `not_selected`. Subject review and discussion tabs follow the open composition read.
-
-The full Realm Discussion view presents its native posting action above the discussion list, including in an empty
-window. The same row mounts Library's existing Follow control for the canonical Subject. Discussion rows link
-directly to their threads. The Subject discussion URL retains its Realm, node and cursor. The composer opens with
-that regional return and displays its originating Subject separately from optional references. The composer
-checks that the return is for the same Subject's Discussion view and that its Realm matches the loaded
-destination. It publishes through `POST /v1/threads` with `realmId`, `subjectId` and optional additional
-`subjectIds`. The native command resolves the current Realm destination and includes the canonical Subject.
-The composer uses the loaded destination for existing attachment reservations and posting-interval advice.
+Scoped Discussion composition reads the exact Subject and publication place. It presents native posting advice
+above its list, including in an empty window, and mounts Library's existing Follow control for the canonical
+Subject. Discussion rows link directly to their threads. The scoped URL retains its Realm, node and cursor.
+The composer displays the originating Subject separately from any optional references. It checks that the return
+is for the same Subject and that the Realm matches the loaded place. The native command records the readmitted
+publication place, primary Subject and any additional Subjects. Attachment reservations and posting intervals
+are scoped to that place.
 
 Each native state renders distinctly:
 
@@ -63,15 +72,8 @@ Each native state renders distinctly:
 - `current` with `sign-in`: sign-in returns to that same composer link, so the preset and return survive.
 - `current` with `denied`: a denial notice and no control.
 
-A ready response that lacks the explicit `entry` for a supplied Board, or carries a mismatched identity, is
-unavailable. The composer and thread command check current authority.
-
-Preserve the complete originating Subject region URL, including its cursor and Realm/node context, as the return target through admitted Board entry and sign-in.
-
-Creation acknowledgement carries that original region inside the existing thread `boardReturn` address.
-The thread reader offers a direct return to the region while its Board reading remains current; redirects,
-replies and pagination retain the same address. Changing the originating URL retires the mounted community
-reading until a new source observation arrives, even when its full-list destination stays the same.
+A response with missing or mismatched advice leaves creation unavailable. The composer and thread command check
+current authority. The thread reader carries the admitted Subject return through redirects, replies and pagination.
 
 Decision: bind each mounted region to the shared browser observation and its exact composition query; use cached
 external-store snapshots for standalone ReviewList/ThreadList mounts, returning that same cached value for client and
@@ -82,15 +84,10 @@ a queued click can use it. Account exposure applies to reader-bound sources. A s
 anonymous public composition whose rows and continuation stay available through exposure refreshes. Standalone
 lists without a source observation key treat equal descriptors as one visit.
 
-The exact showcase `community.source.subjectId` / `community.board.id` pair is passed in the Subject URL as `board`.
-An explicit Global Board read prepares the current viewer just like a Realm read; ordinary unselected public reads
-remain anonymous. Navigation carries the supplied preset and regional request, while native Subject/Realm/Board/Access
-observations remain in their readings and the composer obtains its own current admission. No authority is serialized
-into sign-in or return addresses.
-
-Decision: community return uses the existing Subject/community and Library visit validators for locale, source
-address, node, cursor and fragment; the supplied Board operand stays on that source address. Search's return
-producer is not served.
+Creation and reading use the current Realm or Global publication place. Native Subject, place and Access
+observations remain in their respective readings. The composer obtains its own current admission.
+Community returns validate the locale, exact Subject, publication place when present, bounded cursors and
+fragment.
 
 The seeded participation walk runs with
 `bun --smol services/auth/scripts/dev-stack.ts walk -- bun --smol apps/web/scripts/vndb-seeded-journey.ts`.

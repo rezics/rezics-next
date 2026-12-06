@@ -592,7 +592,8 @@
         "services/kernel/src/community/membership.ts",
         "services/kernel/src/community/work.ts",
         "services/kernel/src/community/adapters/index.ts",
-        "services/kernel/src/community/realm.ts"
+        "services/kernel/src/community/realm.ts",
+        "services/kernel/src/community/subject-community-realms.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -890,6 +891,7 @@
         "services/kernel/src/semantic/merges.ts",
         "services/kernel/src/semantic/references.ts",
         "services/kernel/src/semantic/subject.ts",
+        "services/kernel/src/semantic/subject-community-quotations.ts",
         "services/kernel/src/semantic/summaries.ts",
         "services/kernel/src/semantic/index.ts",
         "services/kernel/src/semantic/identity-adapter-port.ts",
@@ -1546,6 +1548,8 @@
         "apps/web/src/search/contracts/**"
       ],
       "publicEntries": [
+        "apps/web/src/features/pages/subject-discussion-actions.ts",
+        "apps/web/src/features/pages/subject-discussion-view.tsx",
         "apps/web/src/features/pages/subject-visit-navigation.ts",
         "apps/web/src/features/pages/subject-slots.tsx",
         "apps/web/src/search/search.tsx",
@@ -1780,6 +1784,8 @@
         "apps/web/src/media/**"
       ],
       "publicEntries": [
+        "apps/web/src/threads/thread-href.ts",
+        "apps/web/src/community/subject-community-realm-settings.tsx",
         "apps/web/src/threads/post-reading-body.tsx",
         "apps/web/src/threads/document-media.ts",
         "apps/web/src/threads/document-media-limit.ts",
@@ -2014,6 +2020,8 @@
         "apps/web/src/reader/lifetime/**"
       ],
       "publicEntries": [
+        "apps/web/src/identity/read.ts",
+        "apps/web/src/features/feed/feed-results.tsx",
         "apps/web/src/books/catalogue/shelf-link.tsx",
         "apps/web/src/books/catalogue/route.tsx",
         "apps/web/src/books/reader/route.tsx",

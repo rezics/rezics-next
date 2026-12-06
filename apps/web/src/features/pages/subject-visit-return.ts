@@ -1076,11 +1076,45 @@ export function subjectGraphVisitReturn(value: unknown, locale?: string): string
   return subjectDestination.exec(url.pathname)?.[2] === 'graph' ? accepted : undefined;
 }
 
+function subjectDiscussionReturn(value: unknown, locale?: string): string | undefined {
+  if (
+    typeof value !== 'string' ||
+    value.length > returnAddressCap ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    /[\\\u0000-\u001f\u007f]/u.test(value) ||
+    !subjectReturnPathAllowed(value)
+  )
+    return;
+  const url = new URL(value, 'https://rezics.invalid');
+  const match = subjectDestination.exec(url.pathname);
+  if (
+    url.origin !== 'https://rezics.invalid' ||
+    (match?.[2] !== 'discussion' && match?.[2] !== 'questions') ||
+    (locale !== undefined && locale !== match[1]) ||
+    url.hash !== '#subject-community-feed'
+  )
+    return;
+  const keys = [...url.searchParams.keys()];
+  if (
+    new Set(keys).size !== keys.length ||
+    keys.some((key) => {
+      if (key === 'realm')
+        return match[2] !== 'questions' || !new RegExp(`^${uuid}$`).test(url.searchParams.get(key) ?? '');
+      if (key !== 'communityCursor' && (key !== 'realmsCursor' || match[2] !== 'discussion')) return true;
+      const cursor = url.searchParams.get(key);
+      return !cursor || cursor.length > 4096;
+    })
+  )
+    return;
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 /** A thread-entry return may target only a real mounted community region on an admitted Subject route. */
 export function subjectCommunityVisitReturn(value: unknown, locale?: string): string | undefined {
   const reading = realmReadingReturn(value, locale);
   if (reading) return reading;
-  const accepted = subjectVisitReturn(value, locale);
+  const accepted = subjectDiscussionReturn(value, locale) ?? subjectVisitReturn(value, locale);
   if (!accepted) return;
   return subjectCommunityFragment.test(new URL(accepted, 'https://rezics.invalid').hash) ? accepted : undefined;
 }

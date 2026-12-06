@@ -337,6 +337,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     );
     const reading = subjectBody(page.page);
     const currentHref = location.publicHref;
+    const tabs = subjectTabs(page.page);
+    if (reading && !deps.realm && !page.page.account && !tabs.some((tab) => tab.view === 'discussion'))
+      tabs.push({ view: 'discussion' });
     return {
       ...data,
       currentHref,
@@ -352,7 +355,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       reader,
       page: page.page,
       communityQueryKey: pageQuery.queryKey,
-      tabs: subjectTabs(page.page),
+      tabs,
       type: page.frame ?? {},
       documentLabels,
     };

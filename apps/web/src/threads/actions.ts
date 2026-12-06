@@ -154,6 +154,9 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   const draft = validateDraft(input, { allowEmptyBody: poll !== null });
   const placeId = 'placeId' in input ? input.placeId : undefined;
   const subjectId = 'subjectId' in input ? input.subjectId : undefined;
+  const question = 'question' in input;
+  if (question && (input.question !== true || !isPublicationScopeId(subjectId)))
+    throw new Error('A question must name a subject');
   if (
     !isPublicationScopeId(placeId) ||
     ('subjectId' in input && !isPublicationScopeId(subjectId)) ||
@@ -170,6 +173,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   if ('kind' in input && input.kind === 'review') {
     if (
       typeof subjectId !== 'string' ||
+      question ||
       'subjectIds' in input ||
       'mediaIds' in input ||
       licence !== undefined ||
@@ -189,6 +193,7 @@ function validateThreadDraft(input: unknown): StartThreadInput {
     ...base,
     ...(typeof subjectId === 'string' ? { subjectId } : {}),
     ...(subjectIds.length ? { subjectIds } : {}),
+    ...(question ? { question: true as const } : {}),
     ...(licence === undefined ? {} : { licence }),
     ...(visibility === undefined ? {} : { visibility }),
     ...(poll ? { poll } : {}),

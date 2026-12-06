@@ -48,11 +48,7 @@ import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { insertCommunityPoll, type CommunityPollInput } from './community-poll-store.ts';
 import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
 import { claimMedia, InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
-import {
-  mediaParentSnapshot,
-  realmParticipationMatches,
-  type RealmParticipationProof,
-} from './media-parent.ts';
+import { mediaParentSnapshot, realmParticipationMatches, type RealmParticipationProof } from './media-parent.ts';
 import type {
   ContentCommandValue,
   PostBlockRevisionInput,
@@ -64,10 +60,7 @@ import type {
 } from './model.ts';
 import readBoard from './read-board.sql';
 import readPublicationPolicyRow from './read-publication-policy.sql';
-import {
-  publicationPolicyParameters,
-  readPublicationPolicy,
-} from './publication-policy.ts';
+import { publicationPolicyParameters, readPublicationPolicy } from './publication-policy.ts';
 import readThread from './read-thread.sql';
 import readPost from './read-post.sql';
 import readRevision from './read-revision.sql';
@@ -99,9 +92,7 @@ type RealmRulesOpening = Readonly<{
   title: string;
   body: unknown;
 }>;
-type ThreadCreationInput =
-  | (ThreadInput & Readonly<{ mediaIds?: readonly string[] }>)
-  | RealmRulesOpening;
+type ThreadCreationInput = (ThreadInput & Readonly<{ mediaIds?: readonly string[] }>) | RealmRulesOpening;
 const CREATE_THREAD = 'content.thread.create';
 const CREATE_POST = 'content.post.create';
 const REVISE_POST = 'content.post.revise';
@@ -610,7 +601,8 @@ function containerAuthorization(
             throw error;
           }
           await actionCheck.prepare(attempt);
-          if (includeSlowMode) await slow.prepare(prepared.thread.board_id, prepared.thread.publication_place_id!, attempt.time);
+          if (includeSlowMode)
+            await slow.prepare(prepared.thread.board_id, prepared.thread.publication_place_id!, attempt.time);
           return evidence;
         },
         async authorize(tx, attempt, evidence) {
@@ -732,6 +724,8 @@ type ThreadIndexEventFields = Readonly<{
   kind: 'discussion' | 'review';
   subjectIds: readonly string[];
   activityAt: string;
+  threadPublishedAt?: string;
+  question?: true;
   previousSubjectIds?: readonly string[];
 }>;
 
@@ -815,8 +809,10 @@ export async function createThread(
   const placeId = 'rules' in original ? original.rules.realmId : original.placeId;
   const realmId = placeId === GLOBAL_CONTEXT ? null : placeId;
   const primarySubject = publication?.subjectId;
-  if (threadKind === 'review' && !primarySubject)
-    throw new InvalidDocumentError('A review must name a subject');
+  const question = publication?.question === true;
+  if (question && (threadKind !== 'discussion' || !primarySubject))
+    throw new InvalidDocumentError('A question must be a discussion with a subject');
+  if (threadKind === 'review' && !primarySubject) throw new InvalidDocumentError('A review must name a subject');
 
   const policy = { placeId, kind: threadKind };
   const parameters = publicationPolicyParameters(policy);
@@ -896,8 +892,7 @@ export async function createThread(
             board_id: boardId,
             at: authoritativeTimeValue(time),
           });
-          if (!current || current.security_revision !== qualified.boardVersion)
-            discovery.delete(time);
+          if (!current || current.security_revision !== qualified.boardVersion) discovery.delete(time);
         }
         if (dependencies.realmParticipation && !realmParticipationMatches(participation.get(time), realmId))
           throw new ContentForbiddenError();
@@ -1044,6 +1039,7 @@ export async function createThread(
         board_id: boardId,
         publication_place_id: placeId,
         kind: threadKind,
+        question,
         review_subject_id: isReview ? body.subjectIds[0]! : null,
         discussion_subject_id: isReview ? null : (primarySubject ?? null),
         title: body.title,
@@ -1100,6 +1096,8 @@ export async function createThread(
           kind: threadKind,
           subjectIds,
           activityAt: eventActivityAt(command.time),
+          ...(body.visibility !== 'draft' ? { threadPublishedAt: eventActivityAt(command.time) } : {}),
+          ...(question ? { question: true } : {}),
         },
         body.visibility === 'published',
       );
@@ -1233,6 +1231,8 @@ export async function createPost(
           kind: container.current.thread.kind,
           subjectIds: storedSubjectIds(firstPost.subject_ids),
           activityAt: eventActivityAt(command.time),
+          ...(root.published_at ? { threadPublishedAt: root.published_at } : {}),
+          ...(root.question ? { question: true } : {}),
         },
         visibility === 'published',
       );
@@ -1475,6 +1475,7 @@ async function writePostRevision(
           post_id: value.itemId,
           author_id: author.accountId,
           security_revision: threadSecurityRevision,
+          at: authoritativeTimeValue(command.time),
         });
         if (!published) throw new ContentNotFoundError();
       }
@@ -1521,6 +1522,12 @@ async function writePostRevision(
           kind: container.current.thread.kind,
           subjectIds: indexSubjectIds,
           activityAt: eventActivityAt(command.time),
+          ...(firstPublication && isFirstPost
+            ? { threadPublishedAt: eventActivityAt(command.time) }
+            : container.current.thread.published_at
+              ? { threadPublishedAt: container.current.thread.published_at }
+              : {}),
+          ...(container.current.thread.question ? { question: true } : {}),
           ...(isFirstPost ? { previousSubjectIds } : {}),
         },
         firstPublication,

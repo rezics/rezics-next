@@ -303,7 +303,12 @@ function communityReactionCounts(value: unknown): CommunityReactionCounts | null
 }
 
 /** Validate only native identity, disclosure and projected fields; never hydrate a missing row. */
-function project(thread: unknown, expected: CommunityRequest, admitViewer: boolean): CommunityThread | null {
+function project(
+  thread: unknown,
+  expected: CommunityRequest,
+  admitViewer: boolean,
+  requireSubject = true,
+): CommunityThread | null {
   if (
     !isRecord(thread) ||
     !withinCommunityBytes(thread, COMMUNITY_ROW_BYTES) ||
@@ -316,7 +321,7 @@ function project(thread: unknown, expected: CommunityRequest, admitViewer: boole
     !Number.isFinite(Date.parse(thread.createdAt)) ||
     thread.kind !== expected.threadKind ||
     !Array.isArray(thread.subjectIds) ||
-    !thread.subjectIds.includes(expected.id) ||
+    (requireSubject && !thread.subjectIds.includes(expected.id)) ||
     thread.visibility !== 'published' ||
     thread.availability !== 'available'
   )
@@ -414,6 +419,32 @@ function project(thread: unknown, expected: CommunityRequest, admitViewer: boole
   return projected;
 }
 
+/** A current mixed-feed row may be admitted through its publication place or exact Subject reference. */
+export function projectCommunityFeedThread(
+  value: unknown,
+  source: unknown,
+  subject: string,
+  kind: CommunityKind | 'question',
+  admitViewer: boolean,
+) {
+  if (!isRecord(source) || !isRecord(source.place) || !nativeId(source.place.id)) return;
+  const request: CommunityRequest = {
+    kind: 'subjectThreads',
+    id: subject,
+    place: source.place.id,
+    threadKind: kind === 'review' ? 'review' : 'discussion',
+    limit: 1,
+  };
+  const context = communityContext(source, request);
+  const thread = project(value, request, admitViewer, kind === 'question' || context?.place.kind !== 'realm');
+  if (context && thread) return { thread, place: context.place };
+}
+
+export function subjectFeedCanPublish(source: unknown, id: string, place = GLOBAL): boolean {
+  const advice = communityEntry(source, { kind: 'subjectThreads', id, place, threadKind: 'discussion', limit: 1 });
+  return advice?.state === 'current' && (advice.action === 'allowed' || advice.action === 'sign-in');
+}
+
 function regionAuthorIds(region: CommunityRegion): string[] {
   return region.state === 'ready'
     ? region.threads
@@ -455,7 +486,7 @@ export async function readSubjectCommunity(
             place: requestedPlace,
             kind,
             limit: String(limit),
-                ...(cursor !== undefined ? { cursor } : {}),
+            ...(cursor !== undefined ? { cursor } : {}),
           },
         });
         if (isPlatformClosedProblem(result.status, result.error?.value)) return [kind, { state: 'closed', request }];

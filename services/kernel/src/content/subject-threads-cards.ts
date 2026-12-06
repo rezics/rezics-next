@@ -5,7 +5,7 @@ import type { ConversationActivitySelection } from './conversation-activity.ts';
 import type { FeedAuthor, FeedReactionCounts } from './feed-contract.ts';
 import { prepareFeedContentContext } from './feed-context.ts';
 import { feedCapabilities } from './adapters/feed-bind.ts';
-import type { AnchoredPosition, FeedParentContext, FeedReviewContext, ReadContext } from './model.ts';
+import type { Anchored, AnchoredPosition, FeedParentContext, FeedReviewContext, ReadContext } from './model.ts';
 import { readDocumentMediaPresentations, type DocumentImagePresentation } from './media-presentation.ts';
 import type { MediaDependencies } from './media.ts';
 import {
@@ -14,7 +14,6 @@ import {
   type SelectedReadingCardBatchResult,
   type SelectedReadingCardReference,
 } from './reading-page.ts';
-import { readSubjectThreads } from './reads.ts';
 import type { ReactionCountFreshness, ThreadView, ViewerReactionKind } from './reads.ts';
 import {
   staleSubjectThreadActivity,
@@ -116,13 +115,13 @@ function revisionId(thread: ThreadView): string | null {
   return 'revisionId' in thread.firstPost ? thread.firstPost.revisionId : null;
 }
 
-function cardReference(thread: ThreadView, subjectId: string): SelectedReadingCardReference {
+function cardReference(thread: ThreadView, subjectId: string | undefined): SelectedReadingCardReference {
   return {
     type: 'content.thread',
     id: thread.id,
     placeId: thread.placeId,
     sourceRevisionId: revisionId(thread),
-    subjectId,
+    ...(subjectId ? { subjectId } : {}),
   };
 }
 
@@ -240,8 +239,10 @@ function equalNativeThread(selected: ThreadView, current: ThreadView | null): bo
 /** Adds bounded card fields around Subject's selected native threads and retains every final source check. */
 export async function projectSubjectThreadCards(
   dependencies: SubjectThreadCardDependencies,
-  subjectId: string,
-  placeId: string,
+  scope: Readonly<{
+    subjectId?: string;
+    observeThreads(ids: readonly string[], current: ReadContext): Promise<readonly Anchored<ThreadView | null>[]>;
+  }>,
   selected: readonly ThreadView[],
   context: ReadContext,
   activitySnapshot: SubjectThreadConversationActivity,
@@ -253,9 +254,8 @@ export async function projectSubjectThreadCards(
     return { entries: [], anchors: [], reactionsAsOf: null };
   }
 
-  const references = selected.map((thread) => cardReference(thread, subjectId));
-  const observeThreads = (ids: readonly string[], current: ReadContext) =>
-    readSubjectThreads(dependencies, ids, subjectId, placeId, current);
+  const references = selected.map((thread) => cardReference(thread, scope.subjectId));
+  const { observeThreads } = scope;
   const cards = await createContentReadingCardBatch(dependencies, references, context.actor, context.deadline, {
     observeThreads: async (ids, current) => {
       const rows = await observeThreads(ids, current);

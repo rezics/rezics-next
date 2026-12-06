@@ -200,6 +200,10 @@ export function COMMUNITY_EVENTS() {
           { subjectId: id },
           { additionalProperties: false },
         ),
+        'com.rezics.community.subject-realms.configured.v1': Type.Object(
+          { subjectId: id },
+          { additionalProperties: false },
+        ),
         'com.rezics.community.publication-intent.opened.v1': Type.Object(
           { intentId: id },
           { additionalProperties: false },

@@ -408,8 +408,10 @@ export async function listSubjectThreads(
   let finalEntry: SubjectThreadEntry | undefined;
   const composed = await projectSubjectThreadCards(
     dependencies,
-    subjectId,
-    input.place,
+    {
+      subjectId,
+      observeThreads: (ids, current) => readSubjectThreads(dependencies, ids, subjectId, input.place, current),
+    },
     entries,
     context,
     conversationActivity,

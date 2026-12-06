@@ -4,6 +4,8 @@ SELECT thread.board_id, thread.first_post_id,
        post.visibility AS post_visibility,
        post.availability AS post_availability,
        head.availability AS head_availability, post.author_erased,
+       thread.question,
+       to_char(thread.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at,
        to_char(thread.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
        to_char(post.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS item_created_at
 FROM content.thread AS thread

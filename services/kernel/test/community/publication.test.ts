@@ -2,6 +2,8 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { ensureCommunityApplication } from '../../src/community/adapters/runtime.ts';
 import { communityDeclaredEffects } from '../../src/community/adapters/effects.ts';
 import { readPublicationBookHome } from '../../src/community/publication-book-home.ts';
+import { projectPublicationSubjectCandidate } from '../../src/community/publication-subject-candidate.ts';
+import { readSubjectCommunityRealmSources } from '../../src/community/subject-community-realms.ts';
 import {
   abortCrossHomePublicationIntent,
   finalizeCrossHomePublicationIntent,
@@ -72,6 +74,7 @@ async function fixture(pool: Pool, admin: Pool) {
     'realm:read',
     'realm:publish',
     'context:read',
+    'context:adopt',
     'subject:read',
   ];
   const password = 'community test password with enough entropy';
@@ -209,7 +212,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await admin.query(
-    'TRUNCATE community.publication_head, community.publication, community.publication_intent, community.publication_subject_candidate, community.publication_subject_reservation, community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
+    'TRUNCATE community.subject_community_realms, community.publication_head, community.publication, community.publication_intent, community.publication_subject_candidate, community.publication_subject_reservation, community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
   );
   await f.restoreAccounts();
   await f.grant(f.actor.accountId);
@@ -758,6 +761,113 @@ test('two remote Realm placements keep independent current decisions and leave a
   expect((await placement(right.realmId))?.item.verdict).toBe('withdraw');
   expect(await candidates()).toEqual(retained);
   expect(await inventory()).toEqual(sameHome);
+}, 120_000);
+
+test('Subject Realm directory, official designation, and feed scope obey current adoption and disclosure', async () => {
+  const publicRealm = await createRealm('public');
+  const relatedRealm = await createRealm('public');
+  const protectedRealm = await createRealm();
+  const subjectId = await insertSubject();
+  const otherSubjectId = await insertSubject();
+  const publicHead = await publication.publish(deps(), f.actor, { realmId: publicRealm.realmId, subjectId }, context());
+  await publication.publish(deps(), f.actor, { realmId: protectedRealm.realmId, subjectId }, context());
+  await publication.publish(deps(), f.actor, { realmId: relatedRealm.realmId, subjectId }, context());
+  await projectPublicationSubjectCandidate(pool, subjectId, publicRealm.realmId, context().deadline);
+  await projectPublicationSubjectCandidate(pool, subjectId, protectedRealm.realmId, context().deadline);
+  await projectPublicationSubjectCandidate(pool, subjectId, relatedRealm.realmId, context().deadline);
+  const app = createKernel({ pool, routeKey, access: f.access, receiptKeys: testReceiptKeys() });
+  const path = `/v1/subjects/${subjectId}/community-realms`;
+  const config = (actor = f.bearer) =>
+    app.handle(
+      new Request(`https://community.api.test${path}/config`, {
+        headers: { authorization: `Bearer ${actor}` },
+      }),
+    );
+  const write = (body: unknown, idempotencyKey = randomUUID()) =>
+    app.handle(
+      new Request(`https://community.api.test${path}/config`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${f.bearer}`,
+          'content-type': 'application/json',
+          'idempotency-key': JSON.stringify(idempotencyKey),
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+  const list = (cursor?: string, id = subjectId) =>
+    app.handle(
+      new Request(
+        `https://community.api.test/v1/subjects/${id}/community-realms?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      ),
+    );
+  const read = { actor: { kind: 'anonymous' } as const, deadline: context().deadline };
+  expect((await config()).status).toBe(403);
+  expect((await write({ revision: null, sourceRealmIds: [], officialRealmId: null })).status).toBe(403);
+  await f.grant(f.actor.accountId, root, 'context:adopt');
+  expect(await (await config()).json()).toEqual({
+    revision: null,
+    sourceRealmIds: [],
+    officialRealmId: null,
+    withheld: false,
+  });
+
+  const before = await list();
+  expect(before.status).toBe(200);
+  const initial = await before.json();
+  expect(initial.next).toEqual(expect.any(String));
+  expect((await list(initial.next, otherSubjectId)).status).toBe(400);
+  const remaining = await (await list(initial.next)).json();
+  expect([...initial.realms, ...remaining.realms]).toEqual(
+    [publicRealm.realmId, relatedRealm.realmId].sort().map((id) => ({
+      id,
+      title: input.title,
+      official: false,
+      includeInFeed: false,
+    })),
+  );
+  expect(await readSubjectCommunityRealmSources(deps(), subjectId, read)).toEqual([]);
+
+  const chosen = {
+    revision: null,
+    sourceRealmIds: [publicRealm.realmId, protectedRealm.realmId],
+    officialRealmId: relatedRealm.realmId,
+  };
+  const receipt = randomUUID();
+  const saved = await write(chosen, receipt);
+  expect(saved.status).toBe(200);
+  const stored = await saved.json();
+  expect(stored).toMatchObject({
+    revision: expect.any(String),
+    officialRealmId: relatedRealm.realmId,
+    withheld: false,
+  });
+  expect(await (await write(chosen, receipt)).json()).toEqual(stored);
+  expect((await write(chosen)).status).toBe(412);
+  expect(await readSubjectCommunityRealmSources(deps(), subjectId, read)).toEqual([publicRealm.realmId]);
+
+  const tagged = await (await list()).json();
+  const nextTagged = await (await list(tagged.next)).json();
+  expect([...tagged.realms, ...nextTagged.realms]).toEqual(
+    [
+      { id: publicRealm.realmId, title: input.title, official: false, includeInFeed: true },
+      { id: relatedRealm.realmId, title: input.title, official: true, includeInFeed: false },
+    ].sort((left, right) => left.id.localeCompare(right.id)),
+  );
+
+  await publication.withdraw(
+    deps(),
+    f.actor,
+    { realmId: publicRealm.realmId, subjectId, expectedHead: publicHead.value.publicationId },
+    context(),
+  );
+  expect(await readSubjectCommunityRealmSources(deps(), subjectId, read)).toEqual([]);
+  expect(await (await config()).json()).toMatchObject({
+    revision: stored.revision,
+    sourceRealmIds: [protectedRealm.realmId],
+    officialRealmId: relatedRealm.realmId,
+    withheld: true,
+  });
 }, 120_000);
 
 test("a Realm moderator publishes an existing subject into the Realm's single slot for it, and withdraw or reject moves the same head", async () => {

@@ -64,6 +64,7 @@ import { pendingMergeSources, waitForSubjectLinks } from './link-freshness.ts';
 export { waitForSubjectLinks } from './link-freshness.ts';
 import readVisibility from './read-visibility.sql';
 import upsertInboundLinks from './upsert-inbound-links.sql';
+import quotationOriginalPublication from './quotation-original-publication.sql';
 import upsertOutboundLinks from './upsert-outbound-links.sql';
 import listOutboundLinksByProperty from './list-outbound-links-by-property.sql';
 import listOutboundKeyReemit from './list-outbound-key-reemit.sql';
@@ -316,6 +317,23 @@ async function applyChangesAtHome(pool: Pool, partition: number, changes: Stored
     const roles = await Promise.all(
       page.map((change) => semanticCopyRoles(pool, change.sourceSubjectId, change.statementId)),
     );
+    const quotations = new Map<string, string>();
+    const quotationIds = [
+      ...new Set(
+        page
+          .filter(
+            (change) =>
+              change.present &&
+              change.sourceType === 'schema:Quotation' &&
+              (change.property === 'schema:about' || change.property === 'schema:spokenByCharacter'),
+          )
+          .map((change) => change.sourceSubjectId),
+      ),
+    ];
+    for (const id of quotationIds) {
+      const source = await quotationOriginalPublication.run(pool, { route: routeOf(id)!, subject_id: id });
+      if (source?.published_at) quotations.set(id, source.published_at);
+    }
     const options = { partition, clientId: LINK_PROJECTION_CLIENT };
     const command = await runSemanticCopyCommand(pool, options, async (tx, transactionId) => {
       const forwarded: StoredChange[] = [];
@@ -344,6 +362,7 @@ async function applyChangesAtHome(pool: Pool, partition: number, changes: Stored
               source_security_revision: change.sourceSecurityRevision,
               present: change.present,
               source_type: change.sourceType,
+              source_published_at: quotations.get(change.sourceSubjectId) ?? null,
               order_key: change.orderKey,
               filter_value: change.filterValue,
             })),

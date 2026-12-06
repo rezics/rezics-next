@@ -86,6 +86,7 @@ export type CommunityDomainPorts = Readonly<{
   accessCommandAuthorization: typeof import('../request/access.ts').accessCommandAuthorization;
   AuthenticationError: typeof import('../request/access.ts').AuthenticationError;
   prepareReadDecisions: typeof import('../request/access.ts').prepareReadDecisions;
+  globalContextAnchor: typeof import('../semantic/context.ts').globalContextAnchor;
   subjectReadEligibility: typeof import('../semantic/eligibility.ts').subjectReadEligibility;
   SubjectRedirectError: typeof import('../semantic/merges.ts').SubjectRedirectError;
   withReadTransaction: typeof import('../semantic/read.ts').withReadTransaction;
@@ -172,6 +173,7 @@ export let accessCheck: CommunityDomainPorts['accessCheck'];
 export let accessCommandAuthorization: CommunityDomainPorts['accessCommandAuthorization'];
 export let AuthenticationError: CommunityDomainPorts['AuthenticationError'];
 export let prepareReadDecisions: CommunityDomainPorts['prepareReadDecisions'];
+export let globalContextAnchor: CommunityDomainPorts['globalContextAnchor'];
 export let subjectReadEligibility: CommunityDomainPorts['subjectReadEligibility'];
 export let SubjectRedirectError: CommunityDomainPorts['SubjectRedirectError'];
 export let withReadTransaction: CommunityDomainPorts['withReadTransaction'];
@@ -260,6 +262,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     accessCommandAuthorization,
     AuthenticationError,
     prepareReadDecisions,
+    globalContextAnchor,
     subjectReadEligibility,
     SubjectRedirectError,
     withReadTransaction,

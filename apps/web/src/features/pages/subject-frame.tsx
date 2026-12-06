@@ -85,6 +85,7 @@ export function SubjectFrame({
   tabs,
   tabLabels,
   view,
+  activeTab,
   base: tabBase,
   geographyZone,
   realm,
@@ -104,6 +105,7 @@ export function SubjectFrame({
   tabs: readonly ViewTab[];
   tabLabels: ViewTabLabels;
   view: View;
+  activeTab?: 'questions';
   /** Optional companion-view navigation, retaining the shared compact subject header. */
   navigation?: ReactNode;
   /** The existing Library leaf, supplied only by a successful ordinary subject reader. */
@@ -354,7 +356,7 @@ export function SubjectFrame({
       {navigation ?? (
         <ViewTabs
           tabs={withCurrent(tabs, view)}
-          active={view}
+          active={activeTab ?? view}
           book={book}
           locale={locale}
           base={viewBase}

@@ -1,3 +1,4 @@
+import { SubjectCommunityRealmSettings } from '../../community/subject-community-realm-settings';
 import { contextSubjectAddress } from '../../features/pages/context-subject';
 import { PendingPage } from '../../shell/pending';
 import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
@@ -13,6 +14,8 @@ import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/
 import { pageRelationProperties, subjectPageType } from '../../features/pages/subject-page-summary';
 import { WorkFranchiseReading } from '../../features/pages/showcase-work';
 import { SubjectFrame, SubjectViewPage } from '../../features/pages/subject-frame';
+import { readSubjectDiscussionVisit } from '../../features/pages/subject-discussion-actions';
+import { SubjectDiscussionView } from '../../features/pages/subject-discussion-view';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { SubjectLibraryLeaf } from '../../features/pages/subject-library-leaf';
 import { subjectBody } from '../../features/pages/subject-read';
@@ -65,10 +68,15 @@ const viewLabel = {
   posts: () => m.subject_posts(),
   reviews: () => m.subject_reviews(),
   discussion: () => m.subject_discussion(),
+  questions: () => m.subject_questions(),
   lists: () => m.subject_lists(),
   collections: () => m.subject_collections(),
   details: () => m.subject_details(),
-} satisfies Record<View, () => string>;
+} satisfies Record<View | 'questions', () => string>;
+
+function subjectViewLabel(view: unknown): string {
+  return view === 'questions' || isView(view) ? viewLabel[view]() : '';
+}
 
 const readView = createServerFn({ method: 'GET', strict: false })
   .validator((input: unknown) => {
@@ -169,6 +177,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       throw notFound();
     return {
       cursor: search.cursor,
+      communityCursor: validateViewCursor(search.communityCursor),
+      realmsCursor: validateViewCursor(search.realmsCursor),
       realm: validatePageRealm(search.realm),
       board: validatePageBoard(search.board),
       node,
@@ -182,6 +192,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
   },
   loaderDeps: ({ search }) => ({
     cursor: search.cursor,
+    communityCursor: search.communityCursor,
+    realmsCursor: search.realmsCursor,
     realm: search.realm,
     board: search.board,
     node: search.node,
@@ -194,11 +206,81 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
   }),
   loader: async ({ params, location, context, deps, abortController }) => {
     const signal = abortController.signal;
+    const requested = params.view;
+    if ((!isView(requested) && requested !== 'questions') || requested === 'overview') throw notFound();
+    const view = requested as Exclude<View, 'overview'> | 'questions';
+    const discussion = view === 'questions' || (view === 'discussion' && !deps.realm && !deps.board && !deps.node);
+    if (discussion) {
+      if (
+        deps.board ||
+        deps.node ||
+        deps.cursor ||
+        deps.streamProperty ||
+        deps.streamDirection ||
+        deps.q !== undefined ||
+        deps.ratingQuestionId !== undefined ||
+        deps.stars !== undefined ||
+        (view === 'questions' && deps.realmsCursor !== undefined)
+      )
+        throw notFound();
+      const locale = getLocale();
+      const search = new URLSearchParams({
+        ...(deps.realm ? { realm: deps.realm } : {}),
+        ...(deps.communityCursor ? { communityCursor: deps.communityCursor } : {}),
+        ...(deps.realmsCursor ? { realmsCursor: deps.realmsCursor } : {}),
+      }).toString();
+      const canonical = await readSubjectCanonicalQuery(
+        context.queryClient,
+        subjectCanonicalQuery(params.id, locale),
+        signal,
+      );
+      if (canonical.kind === 'missing') throw notFound();
+      const identity = canonical.value;
+      if (identity.id !== params.id || identity.slug !== params.slug || identity.href.includes('/@'))
+        throw redirect(canonicalRedirect(subjectUrlForView(identity, view), search, location.hash));
+      const overview = await awaitSubjectRoute(signal, () =>
+        context.queryClient.fetchQuery(subjectPageQuery(params.id, locale, 'overview')),
+      );
+      if (overview.kind !== 'page' || overview.page.account) throw notFound();
+      const frame = subjectFrame(overview.page, locale);
+      if (!frame) throw notFound();
+      const [type, read] = await awaitSubjectRoute(signal, () =>
+        Promise.all([
+          context.queryClient.ensureQueryData(subjectFrameQuery(frame.type, locale)),
+          readSubjectDiscussionVisit({
+            data: {
+              id: frame.id,
+              view,
+              locale,
+              ...(deps.realm ? { realm: deps.realm } : {}),
+              ...(deps.communityCursor ? { communityCursor: deps.communityCursor } : {}),
+              ...(deps.realmsCursor ? { realmsCursor: deps.realmsCursor } : {}),
+            },
+            signal,
+          }),
+        ]),
+      );
+      const tabs = subjectTabs(overview.page);
+      if (!tabs.some((tab) => tab.view === 'discussion')) tabs.push({ view: 'discussion' });
+      return {
+        kind: 'community' as const,
+        href: identity.href,
+        paths: subjectViewPaths(identity.paths, view),
+        type,
+        frame,
+        page: overview.page,
+        tabs,
+        read,
+        view,
+        visitHref: keepSearch(subjectUrlForView(identity, view), search),
+        authoringRealm: deps.realm,
+        cursor: deps.communityCursor ?? deps.realmsCursor,
+      };
+    }
+    if (deps.communityCursor !== undefined || deps.realmsCursor !== undefined) throw notFound();
     const reader = await awaitSubjectRoute(signal, () =>
       subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
     );
-    if (!isView(params.view) || params.view === 'overview') throw notFound();
-    const view = params.view as View;
     const cursor = validateViewCursor(deps.cursor);
     const reviewQuery = validateSubjectReviewQuery(
       deps.q === undefined && deps.ratingQuestionId === undefined && deps.stars === undefined
@@ -307,6 +389,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         : undefined;
     const currentHref = location.publicHref;
     return {
+      kind: 'composed' as const,
       ...canonical,
       currentHref,
       publicBookReview:
@@ -339,12 +422,11 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       ? subjectHead(loaderData.page, {
           ...pageHeadContext(match.pathname),
           paths: loaderData.paths,
-          shareCard: loaderData.shareCard,
-          realm: loaderData.realm,
+          ...(loaderData.kind === 'composed' ? { shareCard: loaderData.shareCard, realm: loaderData.realm } : {}),
           ...(loaderData.type.label ? { typeLabel: loaderData.type.label } : {}),
           ...(loaderData.type.schemaOrgType ? { schemaOrgType: loaderData.type.schemaOrgType } : {}),
           view: loaderData.view,
-          viewLabel: viewLabel[loaderData.view](),
+          viewLabel: subjectViewLabel(loaderData.view),
           ...(loaderData.cursor === undefined ? {} : { cursor: loaderData.cursor }),
           includeJsonLd: false,
         })
@@ -352,7 +434,75 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
   component: SubjectViewRoute,
 });
 
+type SubjectRouteData = ReturnType<typeof Route.useLoaderData>;
+
 function SubjectViewRoute() {
+  const data = Route.useLoaderData();
+  return data.kind === 'community' ? <SubjectCommunityRoute data={data} /> : <ComposedSubjectViewRoute data={data} />;
+}
+
+function SubjectCommunityRoute({ data }: { data: Extract<SubjectRouteData, { kind: 'community' }> }) {
+  const session = useSession();
+  const router = useRouter();
+  const navigate = Route.useNavigate();
+  const search = Route.useSearch();
+  const locale = getLocale();
+  const currentReader = subjectReaderPartition(data.frame.id, data.read.reader, session);
+  const admitted = useSubjectReaderRefresh(data.read.reader, currentReader);
+  if (!admitted) return <PendingPage />;
+  return (
+    <SubjectDiscussionView
+      read={data.read}
+      view={data.view}
+      base={data.href}
+      visitHref={data.visitHref}
+      subjectId={data.frame.id}
+      selectedRealm={data.authoringRealm}
+      locale={locale}
+      onRetry={() => router.invalidate()}
+      settings={
+        data.view === 'discussion' && session.state === 'signed-in' ? (
+          <SubjectCommunityRealmSettings
+            subjectId={data.frame.id}
+            realms={data.read.realms?.state === 'ready' ? data.read.realms.items : []}
+            onSaved={async () => {
+              if (search.communityCursor || search.realmsCursor) {
+                await navigate({
+                  search: (previous) => ({ ...previous, communityCursor: undefined, realmsCursor: undefined }),
+                  resetScroll: false,
+                  replace: true,
+                });
+              } else await router.invalidate();
+            }}
+          />
+        ) : undefined
+      }
+      frame={
+        <SubjectFrame
+          frame={data.frame}
+          locale={locale}
+          link={SubjectLink}
+          unlabelled={m.subject_value_unlabelled()}
+          coverLabels={{
+            withheld: m.subject_cover_withheld(),
+            reveal: m.subject_cover_reveal(),
+            credit: m.subject_cover_credit(),
+            via: m.subject_cover_via(),
+          }}
+          {...(data.type.label ? { typeLabel: data.type.label } : {})}
+          {...(data.type.ratio ? { ratio: data.type.ratio } : {})}
+          tabs={data.tabs}
+          tabLabels={viewTabLabels()}
+          view="discussion"
+          {...(data.view === 'questions' ? { activeTab: 'questions' } : {})}
+          library={<SubjectLibraryLeaf frame={data.frame} locale={locale} session={session} />}
+        />
+      }
+    />
+  );
+}
+
+function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { kind: 'composed' }> }) {
   const {
     type,
     frame,
@@ -371,7 +521,7 @@ function SubjectViewRoute() {
     verification,
     communityQueryKey,
     currentHref: readingHref,
-  } = Route.useLoaderData();
+  } = data;
   const browserSession = useSession();
   const { state: session } = browserSession;
   const search = Route.useSearch();
@@ -443,7 +593,7 @@ function SubjectViewRoute() {
       link={SubjectLink}
       view={view}
       bookReviews={view === 'reviews' && literaryReaderType(frame.type, frame.summary?.types)}
-      label={viewLabel[view]()}
+      label={subjectViewLabel(view)}
       {...(nextHref ? { nextHref } : {})}
       {...(view === 'reviews'
         ? {

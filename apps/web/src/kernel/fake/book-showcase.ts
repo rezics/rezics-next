@@ -41,7 +41,12 @@ import {
 import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-overview-atlas';
 import type { FakeRoute } from '../fake-modules';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
-import { communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
+import {
+  communityFeedRecording,
+  communityThread,
+  communityThreadPage,
+  withShowcaseReviewReport,
+} from './subject-community';
 import {
   atlasReviewExamples,
   atlasReviewPopulation,
@@ -620,6 +625,28 @@ export const routes: FakeRoute[] = [
         `${match?.[1]}:collections`,
       );
       return { status: 200, collections: page.rows, count: page.count, next: page.next };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/community$/,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (!id || !isBookShowcase(id)) return;
+      const member = request.headers.has('authorization');
+      return communityFeedRecording(
+        request,
+        { id, label: bookSubjectMap.get(id)!.labels.en! },
+        emptyCommunity(id) ? [] : [...threadRows('discussion', id, member), ...threadRows('review', id, member)],
+      );
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/community-realms$/,
+    story: ({ match }) => {
+      const id = match?.[1];
+      if (isBookShowcase(id)) return { status: 200, realms: [], next: null };
     },
   },
   {

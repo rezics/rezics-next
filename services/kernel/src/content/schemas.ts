@@ -475,6 +475,8 @@ export function ThreadViewSchema() {
           placeId: ContentIdSchema,
           authorId: ContentIdSchema,
           kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+          question: t.Optional(t.Literal(true)),
+          publishedAt: t.Optional(t.String({ format: 'date-time' })),
           title: t.Union([t.String(), t.Null()]),
           availability,
           firstPost: PostEntrySchema(),
@@ -513,6 +515,7 @@ export function ThreadInputSchema() {
       {
         placeId: ContentIdSchema,
         kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
+        question: t.Optional(t.Literal(true)),
         subjectId: t.Optional(ContentIdSchema),
         subjectIds: t.Optional(subjects),
         title: t.String({ minLength: 1, maxLength: 1024 }),
@@ -1540,6 +1543,8 @@ function SubjectThreadEntrySchema() {
           placeId: ContentIdSchema,
           authorId: ContentIdSchema,
           kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+          question: t.Optional(t.Literal(true)),
+          publishedAt: t.Optional(t.String({ format: 'date-time' })),
           title: t.Union([t.String(), t.Null()]),
           availability,
           firstPost: PostEntrySchema(),
@@ -1679,6 +1684,52 @@ export function SubjectThreadsResponseSchema() {
           },
           closed,
         ),
+      },
+      closed,
+    ),
+  );
+}
+
+const subjectCommunityThreadKind = t.Union([t.Literal('discussion'), t.Literal('review'), t.Literal('question')]);
+
+export const SubjectCommunityQuerySchema = t.Object(
+  {
+    kind: t.Optional(t.Union([t.Literal('all'), subjectCommunityThreadKind, t.Literal('quotation')])),
+    cursor: ContentPageQuerySchema.properties.cursor,
+    limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
+  },
+  closed,
+);
+
+export function SubjectCommunityResponseSchema() {
+  return memoizedValue(SubjectCommunityResponseSchema, () =>
+    t.Object(
+      {
+        entries: t.Array(
+          t.Union([
+            t.Object(
+              {
+                kind: subjectCommunityThreadKind,
+                publishedAt: t.String({ format: 'date-time' }),
+                context: SubjectThreadsResponseSchema().properties.context,
+                thread: SubjectThreadEntrySchema(),
+              },
+              closed,
+            ),
+            t.Object(
+              {
+                kind: t.Literal('quotation'),
+                id: ContentIdSchema,
+                label: t.Union([t.String(), t.Null()]),
+                publishedAt: t.String({ format: 'date-time' }),
+              },
+              closed,
+            ),
+          ]),
+          { maxItems: 20 },
+        ),
+        entry: subjectThreadPublicationEntrySchema(),
+        next: t.Union([t.String(), t.Null()]),
       },
       closed,
     ),

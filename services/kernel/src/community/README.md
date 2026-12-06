@@ -49,6 +49,39 @@ Decision: Community management reads use a deadline-bound checkout that sends no
 
 Decision: pin Community construction with declaration inventory (work, events, access factories, effects), ambient deadline refusal, bound application elapsed, and one populated Realm witness revision/replay native test including stale work; typecheck repairs supply `deadlineNow` to Access resolver fixtures and keep existing assertions; no extra stories. Official JSON-array readers bind Space witness keys as text; pending work keeps its provenance and reference removals use the locked witness; a revision read reports that Space's own state. Invalidation origin.eventId is the log UUID the executor stored; origin.position admits the empty-head zero. The default worker reuses the bound Community ambient. `createKernel` uses receipt keys already bound to the command pool when composition omits them, so production tests that configure the pool before HTTP construction keep that dedicated ring. Point Access inference uses complete declarations before the mounted type subset. Realm extra Space/Context checks run on both `prepare` and `preparePage`, and derived Access keeps those page ports, so Global parent page authorization still admits populated Realm creation. Extras deadline and the Space slot witness are stored on that command attempt at prepare; authorize admits only that attempt, without a shared scalar fallback or a second extras TTL check. Access re-checks parent evidence TTL on the proof. Native HTTP fixtures carry dedicated receipt keys and the shared 30s request budget so History-backed Realm creation is not refused at the 2s default. GrantDeniedError maps to forbidden before the resource-write-denied superclass. Composition tests compare the installed role catalogue with `accessActionCatalogue` of the mounted routes. The Realm minting test records `preparePage` for the Global parent and `prepare` for Space/Context extras, and captures that live extras attempt during prepare because Access refuses a finished command time. Growth isolation pools that run authored erasure commands bind the same dedicated receipt-key ring as HTTP fixtures. Sequential fixtures unfence and re-issue tokens at the current authentication floor after suspension; they never decrease `minimum_authn_epoch`. Boolean Realm-read and publication disclosure checks conceal eligibility `not_found` as a closed miss; a metadata revision rechecks current visibility. The publication list fixture deletes `search_selection_state` then the subject under Semantic erasure cleanup.
 
+## Related Realms and Subject discussion sources
+
+The Subject Discussion directory presents currently readable Realms that have adopted the exact Subject. It seeks
+the existing inverse publication candidates at the Subject home by `(route, subject_id, realm_id)` and merges any
+explicitly configured Realm identities. These sources supply only potential identity keys. Every returned title and flag relies on the Realm's native read and the
+current adopted publication of that exact Subject. Withdrawal, removal, a protected Realm ban and current Subject
+concealment retire their content from the next read. The directory continues from an encrypted viewer-, Subject-,
+limit- and epoch-bound key and may return a sparse page. An unpublished candidate or tombstone contributes no
+Realm metadata. Existing publication projection supplies cross-home discovery coverage.
+
+One revision at the Subject home records up to four Realm-wide discussion sources and an independent optional
+official Realm designation for that Subject. Editors with current Global `context:adopt` can change the settings
+through `PUT /v1/subjects/:id/community-realms/config`. Writes check the exact Subject and every newly configured
+Realm's current adoption and read authority. Each command carries the observed settings revision and an idempotency
+key. A stale revision refuses instead of replacing concurrent work. Editorial steering supplies the official
+designation, so adopting a Subject in a Realm never creates an official designation or a feed opt-in by itself.
+An official Realm need not be a discussion source. Use a Realm-wide source where the Realm is dedicated to this
+Subject. A Realm with several topics contributes directly attached posts through ordinary Content indexing.
+
+The public `GET /v1/subjects/:id/community-realms` returns a page of Realm identities, titles and both editorial
+flags. Management reads return the current settings revision and disclose only currently admitted configured
+identity keys, with an explicit withheld state for any other slots. Content's feed reads the dedicated sources
+from the exact settings row and checks current native adoption and Realm disclosure for each selected source.
+Content retains the current publication-place, inherited audience and item-level disclosure checks for feed cards.
+
+**Cost.** Directory defaults to six and accepts at most ten returned Realms. One route-prefixed seek reads at most
+`2 × limit + 1` candidate keys. Admission checks run at most four at a time. Each observed key uses at most two
+ordinary adoption reads and one Realm read, with their native preparation, bans, and authority checks. A dedicated
+source read seeks the one settings row, observes at most four Realm adoptions, and rechecks the Subject and settings
+revision. It does not enumerate Realm inventory or infer a publication relation from a native role. The mounted
+regression covers unauthorized writes, distinct activation and official flags, protected sources, exact retry,
+stale revision and relationship withdrawal.
+
 ## Public Realm discovery
 
 The Realm directory uses `GET /v1/realms/discovery?sort=all` to browse active, explicitly public

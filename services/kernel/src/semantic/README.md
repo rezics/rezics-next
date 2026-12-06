@@ -492,6 +492,16 @@ the co-owned admission binding and the original caller's publication-before-comp
 cutover and operation outcome suites remain unchanged downstream proof. This composition grants no Accounts
 authority and supplies no legacy merge fallback.
 
+## Subject community quotation candidates
+
+The Global reverse relation projection provides chronological candidates for `schema:Quotation` from its
+work (`schema:about`) and speaker (`schema:spokenByCharacter`) links. The indexed key is the quotation's
+creation time and identity. The projection obtains that time from the exact initial Semantic revision.
+For an undated imported reference, an available time-bearing identity supplies the ordering key. Remaining
+undated references sort behind dated entries. A seek advances from one quotation identity to the next
+even if it has multiple statements about the same Subject. Each selected quotation still requires an
+ordinary current Subject read, visible text, and a current direct relation.
+
 ## Subject page feed
 
 The public `GET /v1/subject-pages` contract accepts an optional cursor and a limit from 1 to 1,000 (default 20).

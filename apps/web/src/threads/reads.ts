@@ -124,7 +124,10 @@ function checkRead<T>(result: { error?: unknown; status?: number; data?: T | nul
 export const readDiscussionPublicationPage = createServerFn({ method: 'GET' })
   .validator((input: { placeId: string; expectedReaderSubject: string }) => {
     if (!input || !isPublicationScopeId(input.placeId)) throw notFound();
-    const reader = validateNewThreadPageInput({ id: input.placeId, expectedReaderSubject: input.expectedReaderSubject });
+    const reader = validateNewThreadPageInput({
+      id: input.placeId,
+      expectedReaderSubject: input.expectedReaderSubject,
+    });
     return { placeId: input.placeId, expectedReaderSubject: reader.expectedReaderSubject };
   })
   .handler(({ data }) => {
@@ -137,7 +140,7 @@ export const readSubjectPublicationPage = createServerFn({ method: 'GET' })
     if (
       !input ||
       !isPublicationScopeId(input.placeId) ||
-      (input.kind !== 'discussion' && input.kind !== 'review') ||
+      (input.kind !== 'discussion' && input.kind !== 'review' && input.kind !== 'question') ||
       !isPublicationScopeId(input.subjectId) ||
       'audienceId' in input
     )

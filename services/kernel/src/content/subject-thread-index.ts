@@ -28,6 +28,8 @@ type IndexEventData = Readonly<{
   subjectIds: readonly string[];
   previousSubjectIds?: readonly string[];
   activityAt: string;
+  threadPublishedAt?: string;
+  question?: true;
 }>;
 
 type Change = Readonly<{
@@ -77,6 +79,8 @@ function parse(event: CloudEvent): Change {
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(event.id) ||
     !timestampPattern.test(data.activityAt) ||
     !Number.isFinite(Date.parse(data.activityAt)) ||
+    (data.threadPublishedAt !== undefined &&
+      (!timestampPattern.test(data.threadPublishedAt) || !Number.isFinite(Date.parse(data.threadPublishedAt)))) ||
     data.subjectIds.some((id) => routeOf(id) === null) ||
     (data.previousSubjectIds ?? []).some((id) => routeOf(id) === null)
   )
@@ -129,6 +133,8 @@ async function applyChange(pool: Pool, event: CloudEvent, change: Change): Promi
       thread_id: change.data.threadId,
       place_id: change.data.placeId,
       kind: change.data.kind,
+      published_at: change.data.threadPublishedAt ?? null,
+      question: change.data.question === true,
       subject_ids: group.current.filter((id) => requiredRoute(id) === route),
       previous_subject_ids: group.previous.filter((id) => requiredRoute(id) === route),
       activity_at: change.data.activityAt,

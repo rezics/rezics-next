@@ -26,6 +26,7 @@ import { readPublicationPolicy } from './publication-policy.ts';
 import { readRealmThreadTags } from './realm-thread-tags.ts';
 import { RealmThreadTagsQuerySchema, RealmThreadTagsResponseSchema } from './realm-thread-tag-schemas.ts';
 import { listSubjectThreads } from './subject-threads.ts';
+import { listSubjectCommunity } from './subject-community-feed.ts';
 import { InvalidSitemapCursorError, listSitemapBoards, listSitemapThreads } from './sitemap.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
@@ -159,6 +160,8 @@ import {
   ThreadResponseSchema,
   SubjectThreadsQuerySchema,
   SubjectThreadsResponseSchema,
+  SubjectCommunityQuerySchema,
+  SubjectCommunityResponseSchema,
   ReviewDestinationPageSchema,
   AuthorThreadsQuerySchema,
   AuthorThreadsResponseSchema,
@@ -425,6 +428,9 @@ function subjectThreadsQuery() {
 }
 function subjectThreadsResponse() {
   return memoizedValue(subjectThreadsResponse, () => strictContentSchema(SubjectThreadsResponseSchema()));
+}
+function subjectCommunityResponse() {
+  return memoizedValue(subjectCommunityResponse, () => strictContentSchema(SubjectCommunityResponseSchema()));
 }
 function authorThreadsQuery() {
   return memoizedValue(authorThreadsQuery, () =>
@@ -790,6 +796,8 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                 id: thread.value.id,
                 boardId: thread.value.boardId,
                 createdAt: thread.value.createdAt,
+                ...(thread.value.publishedAt ? { publishedAt: thread.value.publishedAt } : {}),
+                ...(thread.value.question ? { question: thread.value.question } : {}),
                 epoch: thread.anchor.epoch,
                 position: thread.anchor.position,
               });
@@ -878,6 +886,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                 id: thread.value.id,
                 boardId: thread.value.boardId,
                 createdAt: thread.value.createdAt,
+                ...(thread.value.publishedAt ? { publishedAt: thread.value.publishedAt } : {}),
                 epoch: thread.anchor.epoch,
                 position: thread.anchor.position,
               });
@@ -1750,6 +1759,44 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               ...(page.reviewTotal ? { reviewTotal: page.reviewTotal } : {}),
               reactionsAsOf: page.reactionsAsOf,
             };
+          }),
+        );
+      },
+    )
+    .get(
+      '/v1/subjects/:id/community',
+      {
+        params,
+        query: SubjectCommunityQuerySchema,
+        response: {
+          200: withHeaders(subjectCommunityResponse(), sessionHeader()),
+          ...readFailures(),
+          400: t.Union([problemSchema('invalid_request'), problemSchema('invalid_cursor')]),
+        },
+        detail: {
+          operationId: 'subject_community.list',
+          'x-exposure': 'public',
+          'x-action': 'subject:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, query, actor, admission, job, session, set }) => {
+        existingId(id);
+        return contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const page = await listSubjectCommunity(
+              dependencies,
+              id,
+              { actor, deadline: job.deadline },
+              {
+                kind: query.kind ?? 'all',
+                limit: query.limit === undefined ? 20 : Number(query.limit),
+                ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+              },
+            );
+            for (const anchor of page.anchors) session.record(sessionComponent(anchor));
+            if (actor.kind === 'account') set.headers['cache-control'] = 'private, no-store';
+            return { entries: page.entries, entry: page.entry, next: page.next };
           }),
         );
       },

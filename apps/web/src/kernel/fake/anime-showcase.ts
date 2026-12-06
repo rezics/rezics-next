@@ -36,7 +36,7 @@ import type { FakeRoute } from '../fake-modules';
 import filmMedia from '../fixtures/anime-film-media.json';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import { subjectReactionKinds } from '../../threads/reaction-request';
-import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
+import { communityFeedRecording, communityAuthor, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { storyViewerId } from './identities';
@@ -595,6 +595,27 @@ export const routes: FakeRoute[] = [
         next: page.next,
         freshness,
       };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/community$/,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (!isAnimeShowcase(id)) return;
+      const member = request.headers.has('authorization');
+      return communityFeedRecording(request, { id, label: animeSubjectMap.get(id)!.labels.en! }, [
+        ...threads('discussion', id, member),
+        ...threads('review', id, member),
+      ]);
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/community-realms$/,
+    story: ({ match }) => {
+      const id = match?.[1];
+      if (isAnimeShowcase(id)) return { status: 200, realms: [], next: null };
     },
   },
   {

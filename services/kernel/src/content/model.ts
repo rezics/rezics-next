@@ -129,6 +129,8 @@ export type ThreadView = Readonly<{
   route: Route;
   authorId: ContentId;
   kind: 'discussion' | 'review';
+  question?: true;
+  publishedAt?: string;
   title: string | null;
   licence: string;
   subjectIds: readonly ContentId[];
@@ -165,6 +167,7 @@ export type BoardRecord = Omit<BoardView, 'community'>;
 export type ThreadInput = Readonly<{
   placeId: ContentId;
   kind?: 'discussion' | 'review';
+  question?: true;
   subjectId?: ContentId;
   subjectIds?: readonly ContentId[];
   title: string;

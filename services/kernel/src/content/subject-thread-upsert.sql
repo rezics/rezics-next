@@ -4,6 +4,8 @@ WITH input AS NOT MATERIALIZED (
     :thread_id::uuid AS thread_id,
     :place_id::uuid AS place_id,
     :kind::text AS kind,
+    :published_at::timestamptz AS published_at,
+    :question::boolean AS question,
     :subject_ids::uuid[] AS subject_ids,
     :previous_subject_ids::uuid[] AS previous_subject_ids,
     :activity_at::timestamptz AS activity_at,
@@ -21,14 +23,17 @@ WITH input AS NOT MATERIALIZED (
   RETURNING 1
 ), written AS (
   INSERT INTO content.subject_thread AS indexed
-    (route, subject_id, thread_route, thread_id, place_id, kind, last_activity_at, source_epoch, source_position)
+    (route, subject_id, thread_route, thread_id, place_id, kind, published_at, question,
+     last_activity_at, source_epoch, source_position)
   SELECT input.route,
     subjects.subject_id, input.thread_route, input.thread_id, input.place_id, input.kind,
-    input.activity_at, input.source_epoch, input.source_position
+    input.published_at, input.question, input.activity_at, input.source_epoch, input.source_position
   FROM input CROSS JOIN LATERAL unnest(input.subject_ids) AS subjects(subject_id)
   ON CONFLICT (route, subject_id, thread_id) DO UPDATE
   SET place_id = EXCLUDED.place_id,
     kind = EXCLUDED.kind,
+    published_at = COALESCE(EXCLUDED.published_at, indexed.published_at),
+    question = indexed.question OR EXCLUDED.question,
     last_activity_at = GREATEST(indexed.last_activity_at, EXCLUDED.last_activity_at),
     source_epoch = EXCLUDED.source_epoch,
     source_position = EXCLUDED.source_position

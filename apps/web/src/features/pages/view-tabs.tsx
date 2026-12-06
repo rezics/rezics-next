@@ -39,7 +39,7 @@ export function ViewTabs({
   workLanguage,
   ...navigation
 }: ViewNavigation & {
-  active: View;
+  active: View | 'questions';
   book?: boolean;
   workLanguage?: { choices: readonly string[]; current: string; choose(language: string): void };
 }) {

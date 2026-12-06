@@ -25,11 +25,13 @@ type ReviewFields = {
   kind: 'review';
   subjectId: string;
   subjectIds?: never;
+  question?: never;
   voteCitation?: VoteCitation;
   voteCitations?: VoteCitation[];
 };
 type DiscussionFields = {
   kind?: undefined;
+  question?: true;
   voteCitation?: undefined;
   licence?: string;
   visibility?: 'published' | 'draft';
@@ -95,6 +97,7 @@ export async function startThreadRequest(
         ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
         ...(citations ?? (subjectIds.length ? { subjectIds } : {})),
         ...poll,
+        ...(input.question ? { question: true as const } : {}),
         title: input.title,
         body: input.body,
         licence: 'licence' in input ? (input.licence ?? 'LicenseRef-rezics-terms') : 'LicenseRef-rezics-terms',

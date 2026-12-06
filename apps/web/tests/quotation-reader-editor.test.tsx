@@ -123,7 +123,16 @@ function admit(release: Release) {
 }
 
 function client(
-  mode: 'ok' | 'missing' | 'restricted' | 'stale' | 'unavailable' | 'withheld-source' | 'unsafe-source' | 'wrong-type',
+  mode:
+    | 'ok'
+    | 'direct'
+    | 'missing'
+    | 'restricted'
+    | 'stale'
+    | 'unavailable'
+    | 'withheld-source'
+    | 'unsafe-source'
+    | 'wrong-type',
   observe?: (kind: string, input: unknown) => void,
   wrongContext?: { id: string; value: string },
 ) {
@@ -228,6 +237,19 @@ function client(
         if (id === quote)
           return { status: 200, data: withAdvice({ ...quotation, subject: { ...quotation.subject, context } }) };
         return { status: 404 };
+      },
+      community: {
+        get: async ({ query }: { query: { cursor?: string; kind: string } }) => {
+          observe?.('community', { id, query });
+          return {
+            status: 200,
+            data: {
+              entries:
+                mode === 'direct' && !query.cursor ? [{ id: quote, kind: 'quotation', label: 'I will return' }] : [],
+              next: mode === 'direct' && !query.cursor ? 'next-native-quote' : null,
+            },
+          };
+        },
       },
       relations: {
         get: async ({ query }: { query: { cursor?: string; context?: string } }) => {
@@ -491,4 +513,20 @@ test('quotation page returns from candidate review and names unavailable configu
       else Reflect.deleteProperty(globalThis, key);
     }
   }
+});
+
+test('Global quotation reading uses the direct feed and keeps its cursor on that source', async () => {
+  const release = admit({
+    types: { 'schema:Book': { bases: ['schema:CreativeWork'], properties: [] } },
+    properties: {},
+  } as unknown as Release);
+  const calls: string[] = [];
+  const kernel = client('direct', (operation) => calls.push(operation));
+  const first = await readQuotationPage(kernel, undefined, release, work, 'en', {});
+  if (!first.ok) throw new Error('expected a direct quotation');
+  expect(first.selected?.id).toBe(quote);
+  expect(first.next).not.toBeNull();
+  const next = await readQuotationPage(kernel, undefined, release, work, 'en', { cursor: first.next! });
+  expect(next).toMatchObject({ ok: true, rows: [], next: null });
+  expect(calls.filter((call) => call === 'community' || call === 'relations')).toEqual(['community', 'community']);
 });

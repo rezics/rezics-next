@@ -24,6 +24,8 @@ const threadIndexFields = {
   kind: Type.Union([Type.Literal('discussion'), Type.Literal('review')]),
   subjectIds,
   activityAt,
+  threadPublishedAt: Type.Optional(activityAt),
+  question: Type.Optional(Type.Literal(true)),
 };
 
 /** Closed content event catalogue. Envelope identity and ordering belong to the kernel. */

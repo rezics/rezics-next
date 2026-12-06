@@ -2036,6 +2036,22 @@ WITH (fillfactor='50');
 
 
 --
+-- Name: subject_community_realms; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.subject_community_realms (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    source_realm_ids uuid[] NOT NULL,
+    official_realm_id uuid,
+    CONSTRAINT subject_community_realms_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT subject_community_realms_check1 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
+    CONSTRAINT subject_community_realms_source_realm_ids_check CHECK (((cardinality(source_realm_ids) <= 4) AND (array_position(source_realm_ids, NULL::uuid) IS NULL)))
+);
+
+
+--
 -- Name: realm_member member_count_key; Type: DEFAULT; Schema: community; Owner: -
 --
 
@@ -2520,6 +2536,14 @@ ALTER TABLE ONLY community.space_revision
 
 ALTER TABLE ONLY community.space_revision
     ADD CONSTRAINT space_revision_route_space_id_revision_id_key UNIQUE (route, space_id, revision_id);
+
+
+--
+-- Name: subject_community_realms subject_community_realms_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.subject_community_realms
+    ADD CONSTRAINT subject_community_realms_pkey PRIMARY KEY (route, subject_id);
 
 
 --

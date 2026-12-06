@@ -24,6 +24,8 @@ export type BoardCandidate = Readonly<{
   createdAt: string;
   epoch: number;
   position: bigint;
+  publishedAt?: string;
+  question?: true;
 }>;
 export type BoardCandidatePage = Readonly<{
   candidates: readonly BoardCandidate[];
@@ -154,7 +156,15 @@ export function createBoardEffect(pool: Pool): Effect {
       const digest = createHash('sha256').update(identity).digest();
       await updateCandidate(
         pool,
-        { id: data.threadId, boardId: thread.board_id, createdAt: timestamp(thread.created_at), epoch, position },
+        {
+          id: data.threadId,
+          boardId: thread.board_id,
+          createdAt: timestamp(thread.created_at),
+          epoch,
+          position,
+          ...(thread.published_at ? { publishedAt: timestamp(thread.published_at) } : {}),
+          ...(thread.question ? { question: true as const } : {}),
+        },
         data.revisionId,
         timestamp(activityAt),
         { actorAccountId: data.actorId, kind: 'content.board-thread.project', key: digest.toString('hex'), digest },
@@ -287,6 +297,7 @@ async function updateCandidate(
   route(candidate.id);
   checkTime(candidate.createdAt);
   checkTime(activityAt);
+  if (candidate.publishedAt !== undefined) checkTime(candidate.publishedAt);
   if (
     !Number.isInteger(candidate.epoch) ||
     candidate.epoch < 1 ||
@@ -304,6 +315,8 @@ async function updateCandidate(
         thread_id: candidate.id,
         created_at: candidate.createdAt,
         activity_at: activityAt,
+        published_at: candidate.publishedAt ?? null,
+        question: candidate.question === true,
         source_epoch: candidate.epoch,
         source_position: candidate.position.toString(),
         source_revision_id: revisionId,

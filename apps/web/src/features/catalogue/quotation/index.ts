@@ -616,14 +616,20 @@ async function quotationRow(
   };
 }
 
-function rowFromRelation(release: Definitions, row: ForwardPage['relations'][number]): QuotationRow | undefined {
-  if (!row.summary || !typeExtends(release, row.summary.type, quotationRequested.type)) return;
+const communityQuotationCursor = 'community.';
+
+function pendingQuotation(id: string): QuotationRow {
   return {
-    id: row.summary.id,
+    id,
     state: 'pending',
     contexts: [],
     statements: [],
   };
+}
+
+function rowFromRelation(release: Definitions, row: ForwardPage['relations'][number]): QuotationRow | undefined {
+  if (!row.summary || !typeExtends(release, row.summary.type, quotationRequested.type)) return;
+  return pendingQuotation(row.summary.id);
 }
 
 export async function readQuotationPage(
@@ -670,7 +676,8 @@ export async function readQuotationPage(
     const listProperty = isQuotation
       ? undefined
       : (workProperty ?? speakerProperty ?? quotationProperty(release, type, ['schema:hasPart']));
-    if (!isQuotation && !listProperty) {
+    const canReadDirect = !isQuotation && context === candidateContext && quotationWorkOrCharacter(release, type);
+    if (!isQuotation && !listProperty && !canReadDirect) {
       return bounded({
         ok: true,
         public: current.data,
@@ -690,26 +697,47 @@ export async function readQuotationPage(
     if (isQuotation) {
       if (input.quote && input.quote !== id) return candidateFailure(409);
       rows = [await quotationRow(client, authorization, release, current.data, locale, session)];
-    } else if (listProperty) {
-      const page = await client.subjects({ id }).relations.get({
-        query: {
-          property: listProperty,
-          language: locale,
-          limit: QUOTATION_PAGE_CAP,
-          context,
-          ...(input.cursor ? { cursor: input.cursor } : {}),
-        },
-        headers: headersOf(authorization, session),
-      });
-      if (page.status !== 200 || !page.data || !('relations' in page.data)) return candidateFailure(page.status);
-      if (!withinNativeBudget(page.data)) return candidateFailure(503);
-      session = tokenOf(page) ?? session;
-      next = page.data.next;
-      const relations = page.data.relations.slice(0, QUOTATION_PAGE_CAP);
-      for (const relation of relations) {
-        const row = rowFromRelation(release, relation);
-        if (row) rows.push(row);
-        else unsupportedCount += 1;
+    } else {
+      const usingCommunityCursor = input.cursor?.startsWith(communityQuotationCursor) === true;
+      const subject = client.subjects({ id });
+      let direct = false;
+      if (canReadDirect && (!input.cursor || usingCommunityCursor)) {
+        const cursor = usingCommunityCursor ? input.cursor!.slice(communityQuotationCursor.length) : undefined;
+        const page = await subject.community.get({
+          query: { kind: 'quotation', limit: QUOTATION_PAGE_CAP, ...(cursor ? { cursor } : {}) },
+          headers,
+        });
+        if (page.status !== 200 || !page.data) return candidateFailure(page.status);
+        if (!withinNativeBudget(page.data)) return candidateFailure(503);
+        const quotations = page.data.entries.filter((entry) => entry.kind === 'quotation');
+        if (usingCommunityCursor || page.data.next || quotations.length || !listProperty) {
+          direct = true;
+          session = tokenOf(page) ?? session;
+          next = page.data.next ? communityQuotationCursor + page.data.next : null;
+          rows = quotations.map(({ id: quotationId }) => pendingQuotation(quotationId));
+        }
+      }
+      if (!direct && listProperty) {
+        const page = await subject.relations.get({
+          query: {
+            property: listProperty,
+            language: locale,
+            limit: QUOTATION_PAGE_CAP,
+            context,
+            ...(input.cursor ? { cursor: input.cursor } : {}),
+          },
+          headers: headersOf(authorization, session),
+        });
+        if (page.status !== 200 || !page.data || !('relations' in page.data)) return candidateFailure(page.status);
+        if (!withinNativeBudget(page.data)) return candidateFailure(503);
+        session = tokenOf(page) ?? session;
+        next = page.data.next;
+        const relations = page.data.relations.slice(0, QUOTATION_PAGE_CAP);
+        for (const relation of relations) {
+          const row = rowFromRelation(release, relation);
+          if (row) rows.push(row);
+          else unsupportedCount += 1;
+        }
       }
       const chosen = input.quote ?? rows[0]?.id;
       if (input.quote && !rows.some((row) => row.id === input.quote)) return candidateFailure(409);

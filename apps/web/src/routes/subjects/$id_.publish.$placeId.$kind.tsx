@@ -16,7 +16,7 @@ export const Route = createFileRoute('/subjects/$id_/publish/$placeId/$kind')({
   gcTime: 0,
   loader: ({ params, context }) => {
     const { id: subjectId, placeId, kind } = params;
-    if (kind !== 'discussion' && kind !== 'review') throw notFound();
+    if (kind !== 'discussion' && kind !== 'review' && kind !== 'question') throw notFound();
     return loadAdmittedThreadComposer(context.queryClient, (expectedReaderSubject) =>
       readSubjectPublicationPage({
         data: {
@@ -43,10 +43,16 @@ function SubjectPublicationComposer() {
   const { credentialMode } = Route.useRouteContext();
   const label = subject.label ?? m.subject_value_unlabelled();
   const locale = getLocale();
-  const view = publication.kind === 'review' ? 'reviews' : 'discussion';
+  const question = publication.kind === 'discussion' && publication.question;
+  const view = publication.kind === 'review' ? 'reviews' : question ? 'questions' : 'discussion';
   const search = new URLSearchParams();
   if (publication.placeId !== PAGE_GLOBAL_CONTEXT) search.set('realm', publication.placeId);
-  const anchor = publication.kind === 'review' ? 'subject-community-reviews' : 'subject-community-threads';
+  const anchor =
+    publication.kind === 'review'
+      ? 'subject-community-reviews'
+      : question
+        ? 'subject-community-feed'
+        : 'subject-community-threads';
   const returnHref =
     subjectPublicationReturn(returnTo, [subject.id], locale) ??
     `${subjectViewHref({ id: subject.id, label }, locale, view, search.toString())}#${anchor}`;
