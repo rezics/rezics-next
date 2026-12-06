@@ -36,9 +36,9 @@ An author publishes a question through the normal discussion policy with `questi
 media, reactions and any available accepted-answer capability. The optional list filters are `discussion`,
 `review`, `question` and `quotation`. The dedicated question list consumes the exact question filter.
 
-The query seeks a bounded window per indexed direct/content source and bounded Semantic quotation keys, merges
-one ordered frontier, and deduplicates direct and Realm discoveries by thread identity. It examines at most
-four raw candidates per requested slot and returns at most 20 cards. An opaque continuation binds the Subject,
+The query seeks a bounded window from each direct, Realm and Semantic quotation source. It merges one ordered
+frontier and deduplicates direct and Realm discoveries by thread identity. Native disclosure consumes at most
+four merged candidates per requested slot and returns at most 20 cards. An opaque continuation binds the Subject,
 viewer, filter, limit, selected Realm sources and involved partition epochs. Each page rechecks current
 opening, place and Subject authority. Index entries convey candidate identity only. Source discovery and card
 hydration release their reads before opening the next owner phase.
