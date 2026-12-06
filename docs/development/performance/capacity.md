@@ -16,7 +16,7 @@ This closeout covers the ordinary Book path on `codex/rezics-performance`. Exact
 | HTTP normal admission | `40d15c0ea0adf` on Origin `dev` and `c37b8f3e2c35e` on Performance retain the configured normal queue limit. Configuration and Admission behavior passed focused checks. The separate mounted startup control timed out while analyzing SQL. |
 | Book Create contention | `9a0729ba29c38` can yield the normal permit during retry backoff after Core closes the failed native attempt. The next attempt waits for readmission before fresh authorization. The original deadline and durable receipt behavior still apply. Six focused tests with 30 assertions cover real rollback, same-home work during backoff, expiry, bounded readmission and byte-equal ordinary HTTP replay. |
 
-### Last complete measurement and planning envelope
+### Previous complete measurement and planning envelope
 
 On December 6, managed A run `mxbobbzj-d603f3f3` measured `caf16f9ab34ca` with 12 logical CPUs, an 11-core shared quota, one HTTP listener, 32 normal permits, 40 HTTP database sessions and one ordinary publisher. The uninstrumented 20-second arm opened with six Books and ended with 43 after the timed window and drain. At 250 offered original actions/s in a 75% Detail, 15% Search, 10% Create mix, **1,834 originals completed in the window (91.7/s)**.
 
@@ -39,6 +39,31 @@ For a single-host pilot, the following planning scenarios reserve more than half
 | Same Search budget with longer reading time | One exact Search journey every five minutes | 50–100 |
 
 The older restored catalogue contained **7,271 Subjects and 28,207 fact rows** on PostgreSQL with the serving index. The current Book measurement used the much smaller controlled corpus above. A tentative initial data budget is **about 5,000 Subjects and 20,000 facts** at a comparable mix and record shape. Index term frequency, renderable relation fanout, edit rates, retained generations and rebuilds can change the envelope. Current mixed service at 100,000 or one million Books remains unqualified. The 1,639/s and roughly 2,100/s figures describe conditional design ceilings. [Historical restored catalogue](#reusing-the-populated-fixture-on-the-861-migration-branch) · [Conditional design ceilings](feasible-design.md#single-host-sensitivity-at-3000-useful-requestss)
+
+### Post-merge mixed diagnostic
+
+Managed A run `mxbv9hr6-eb4c2467` measured `893008175033` with the same 250 offered originals/s, 20-second mix,
+single listener, 32 normal permits and 40 HTTP database sessions. PostgreSQL durability was enabled. Both ordinary
+publication lanes and the ordered Search reference were ready before the native HTTP arm opened with six Books.
+The fixture used independently seeded identities, so the earlier 91.7/s result serves as context for this run.
+
+| Native HTTP outcome | In the window |
+| --- | ---: |
+| Correct standalone Details | 1,693 |
+| Complete ordered Search journeys with continuation and Detail | 6 |
+| Independently audited durable Create acknowledgements | 52 |
+| Total completed originals | **1,751 (87.55/s)** |
+| Exact first Search page within 200 ms | 0 of 750 |
+
+The issuer dispatched 5,001 originals. There were 3,186 HTTP 503 failures, 64 late completions and zero wrong
+results reported by the issuer. One acknowledged publication probe reached Subject Search in 4.219 s and
+Discovery in 5.462 s. Its replay was refused under load. The listener main thread ran for 99.41% of the 19.649 s
+sampled interior. The separate observed arm attributed 49.23 permit-seconds to 167 Create requests with a positive
+permit hold that returned 503. The three arms opened at different catalogue sizes and are diagnostic samples.
+The next listener comparison needs restored equivalent catalogues, the same binary and fixed aggregate caps. Score
+the full Search journey, independent durable acknowledgements and replay, and both publication lanes together.
+[Managed run log](../../../.temp/neon-performance-audit/integrated-a-mixed-durable.log#L146) ·
+[HTTP and native evidence](../../../.temp/neon-performance-audit/a-mixed-durable-result/native-http/mixed.json)
 
 ## Ingress limits for the fixed mixed comparison
 

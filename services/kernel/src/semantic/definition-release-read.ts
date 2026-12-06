@@ -2,6 +2,7 @@ import { applyExtension, extensionDigest, termContext, type Extension } from '@r
 import { releaseDigest, validateRelease, type Release } from '@rezics/definitions';
 import type { FilterRelease } from '@rezics/filter';
 import { Pool } from 'pg';
+import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
 import { currentCommand, runCommand, type CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -21,7 +22,7 @@ import readCommunity from './context-read-community.sql';
 import readContextOwner from './context-read-creator.sql';
 import pointer from './extension-active.sql';
 import read from './extension-read.sql';
-import { withReadStatement, withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 const releases = new Map<string, Release>();
@@ -145,7 +146,14 @@ const activeRelationReleaseObservers = new WeakMap<object, { pool: Pool; deadlin
 /** Create a live relation-release reader whose native owner can be checked at close. */
 export function createActiveRelationReleaseObserver(pool: Pool, deadline: number) {
   const observe = async () => {
-    const active = await activeRelease(pool, undefined, deadline);
+    const active = await (
+      currentReadSnapshot(pool)
+        ? activeRelease(pool, undefined, deadline)
+        : boundedActiveRelease(pool, deadline, () => new AccessUnavailableError('deadline'))
+    ).catch((error: unknown) => {
+      throwAccessUnavailable(error);
+      throw error;
+    });
     return (
       active &&
       Object.freeze({

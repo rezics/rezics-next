@@ -426,6 +426,20 @@ test('native Book candidate content rechecks a discarded scalar even when the op
     const sibling = await fixture.create('schema:Book', {}, { en: 'Independent raw original' });
     const deps = await fixture.deps();
     const observer = createActiveRelationReleaseObserver(fixture.pool, deps.deadline);
+    const expectedRelease = await activeRelease(fixture.pool, undefined, deps.deadline);
+    expect(expectedRelease?.digest).toBe(bundledDigest);
+    const releaseTrace = observeSql(fixture.pool);
+    try {
+      for (let read = 0; read < 2; read++) {
+        expect(await observer()).toMatchObject({ digest: expectedRelease!.digest, head: expectedRelease!.head });
+      }
+      expect(releaseTrace.records.map(({ statement }) => statement)).toEqual([
+        expect.stringContaining('FROM semantic.definition_activation'),
+        expect.stringContaining('FROM semantic.definition_activation'),
+      ]);
+    } finally {
+      await releaseTrace.close();
+    }
     const clientRead = <T>(work: Parameters<typeof withBoundedReadOnlyTransaction<T>>[2]) =>
       withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, work);
     type Header = Parameters<typeof readBookFilterTermsOnIdentitySnapshot>[1][number];

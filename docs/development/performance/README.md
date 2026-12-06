@@ -79,6 +79,23 @@ merged entry point before changing it, and judge throughput with the existing co
 The audit's projected multipliers remain hypotheses. Use the same admitted workload in both arms and require correct
 bodies, ordered results, durable replay, and bounded publication lag before crediting a system-wide gain.
 
+The native Book candidate control observed one activation statement per warm relation-release read, down from
+three. Both observations still read the live head. An uncached release body retains a separate consistent snapshot,
+and a caller holding a Semantic snapshot retains that snapshot. [Native regression](../../../services/kernel/test/semantic/book-card-publication-store.test.ts) ·
+[Post-merge A results](capacity.md#post-merge-mixed-diagnostic)
+
+The merged Document pipeline bounds the expanded table before allocating a dense map. The table and public contract
+suites passed ten cases, including overflow caused by spans and valid rows fully covered by an earlier span.
+The History response still loads a revision page before checking response bytes. Qualify an earlier byte bound with
+ordered continuation coverage and a peak-allocation measure. [Document preflight](../../../packages/document/src/snapshot.ts) ·
+[History page assembly](../../../services/kernel/src/content/history-page-context.ts)
+
+An empty signed Follow overlay still closes the acting account and its home. Removing the call as proposed would
+skip that check. Terminal Search's OpenSearch profile also supplies the iterator-step admission test. Evaluate a
+replacement counter against that same rejection boundary before disabling profiling on these routes.
+[Follow overlay](../../../services/kernel/src/library/follow-discovery.ts) ·
+[Terminal Search admission](../../../services/kernel/src/search/terminal-discovery-window.ts)
+
 ## Coverage still open
 
 This pass examined the current front-door Detail/Search/Create mix, ordinary index publication and several
