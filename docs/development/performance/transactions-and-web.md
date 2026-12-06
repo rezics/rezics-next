@@ -344,11 +344,12 @@ applied and reverted a live route edit while retaining route and component ident
 The source map resolved a generated navigation function to its original TypeScript declaration. These
 are development-server measurements over five warmed-server visits per arm and route.
 
-The committed [Subject route](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) can sequence four
-client to BFF calls on a cold subview: reader identity, canonical view, admitted page, then type frame. A warm
-frame, a branch that omits a step, or server rendering can change the number. Another working candidate already
-avoids the first call for unscoped public views; do not count that as a new result. The Community view has a
-separate page-to-frame dependency. A low SQL duration cannot remove these network boundaries.
+A cold [Subject subview](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) can sequence reader identity,
+canonical view, admitted page and type frame. Global subviews now start with the canonical view. The native reader
+helper always returns a null reader without a Realm or Board, so resolving it through the BFF adds no evidence. A
+loader test observed two server-function calls before the canonical read on the control, including that canonical call,
+and one after the change. A Board subview kept the reader call and its reader identity. This measures a removed
+round trip. Browser latency, warm frames and the separate Community path have their own evidence.
 
 Measure cold and warm navigation at fixed RTT, identify when content is actionable, and count serial requests.
 Return reusable public type-frame data with the admitted read, or start it early only when the type and version

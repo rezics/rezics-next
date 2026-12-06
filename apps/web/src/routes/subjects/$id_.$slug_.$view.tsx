@@ -278,9 +278,12 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       };
     }
     if (deps.communityCursor !== undefined || deps.realmsCursor !== undefined) throw notFound();
-    const reader = await awaitSubjectRoute(signal, () =>
-      subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
-    );
+    const reader =
+      deps.realm || deps.board
+        ? await awaitSubjectRoute(signal, () =>
+            subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
+          )
+        : null;
     const cursor = validateViewCursor(deps.cursor);
     const reviewQuery = validateSubjectReviewQuery(
       deps.q === undefined && deps.ratingQuestionId === undefined && deps.stars === undefined

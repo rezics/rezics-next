@@ -180,6 +180,34 @@ test('the public Book overview skips separate canonical reading and starts the s
   }
 });
 
+test.each([false, true])('Book editions subview only resolves a request reader when scoped (%s)', async (scoped) => {
+  const { Route } = await import('../src/routes/subjects/$id_.$slug_.$view');
+  const load = Route.options.loader;
+  if (typeof load !== 'function') throw new Error('Expected the Subject subview route loader');
+  const { params } = subjectHref({ id: recordedSubject.subject.id, label: recordedSubject.subject.labels.en }, 'en');
+  const board = scoped ? recordedSubject.subject.id : undefined;
+  const book = { started: deferred<void>(), finish: Promise.resolve(), canonicalRequestCount: 0 };
+  bookOverview = book;
+  calls.length = serverSignals.length = 0;
+  try {
+    const fetchQuery = mock(async () => ({ kind: 'page', page: recordedOverview, overview: recordedOverview }));
+    const ensureQueryData = mock(async () => ({ label: 'Book' }));
+    const result = await load({
+      params: { ...params, view: 'editions' },
+      deps: { board },
+      location: { searchStr: '', hash: '', publicHref: '/editions' },
+      context: { queryClient: { fetchQuery, ensureQueryData } },
+      abortController: new AbortController(),
+    } as never);
+    expect(result).toMatchObject({ kind: 'composed', reader: scoped ? 'reader' : null, view: 'editions' });
+    expect(book.canonicalRequestCount).toBe(scoped ? 2 : 1);
+    expect(fetchQuery).toHaveBeenCalledTimes(1);
+    expect(ensureQueryData).toHaveBeenCalledTimes(1);
+  } finally {
+    bookOverview = undefined;
+  }
+});
+
 test.each([null, undefined])(
   'the canonical Book frame only falls back when the page did not attempt it (%s)',
   async (frame) => {
