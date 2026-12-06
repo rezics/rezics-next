@@ -7,6 +7,7 @@ import { startRelays } from '../../src/events/relays.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
+import { ProblemError } from '../../src/http/problem.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -19,6 +20,7 @@ import { activeRelease } from '../../src/semantic/definition-release-read.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 
 import { observeSql } from '../content/support/sql-observer.ts';
+import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import initializePublication from '../../src/semantic/subject-page-publication-initialize.sql';
 import lockPublication from '../../src/semantic/subject-page-publication-lock.sql';
 
@@ -79,7 +81,8 @@ async function call(
       ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
     }),
   );
-  return { response, body: (await response.json()) as Record<string, any> };
+  const bytes = await response.text();
+  return { response, bytes, body: JSON.parse(bytes) as Record<string, any> };
 }
 
 async function catchUpLinks(id: string): Promise<void> {
@@ -98,6 +101,22 @@ async function catchUpLinks(id: string): Promise<void> {
 const create = (body: Record<string, unknown>, key = `"${randomUUID()}"`, token = 'writer') =>
   call('POST', '/v1/subjects', { token, key, body: { type: 'schema:Book', ...body } });
 const author = (id: string) => ({ property: { id: 'schema:author' }, value: { type: 'value', content: id } });
+
+test('a Book create replays the same acknowledgement bytes for a quantity statement', async () => {
+  const key = JSON.stringify(randomUUID());
+  const property = 'schema:wordCount';
+  const book = {
+    labels: { en: 'Book with a word count' },
+    statements: {
+      [property]: [{ property: { id: property }, value: { type: 'value', content: { amount: '+100002', unit: '1' } } }],
+    },
+  };
+  const original = await create(book, key);
+  const replay = await create(book, key);
+  expect(original.response.status).toBe(201);
+  expect(replay.response.status).toBe(201);
+  expect(replay.bytes).toBe(original.bytes);
+});
 
 test('a create is 201 with its location and session token, and its key replays it', async () => {
   const key = `"${randomUUID()}"`;
@@ -424,6 +443,46 @@ test('a fresh Book publishes its first label on its original locked point and re
     await observer.close();
   }
 }, 60_000);
+
+test('a Book creation refused its native permit performs no effective release read', async () => {
+  const admission = new Admission();
+  const run = admission.run.bind(admission);
+  let normalStages = 0;
+  admission.run = async (lane, context, job) => {
+    if (lane === 'normal' && ++normalStages === 2) throw new ProblemError('overloaded');
+    return run(lane, context, job);
+  };
+  const app = createKernel({
+    pool,
+    access: realAccess.access,
+    tokens,
+    routeKey,
+    writeRate: realAccess.writeRate,
+    admission,
+  });
+  const observer = observeSql(pool);
+  try {
+    const response = await app.handle(
+      new Request('http://kernel.test/v1/subjects', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${realAccess.bearer('writer')}`,
+          'content-type': 'application/json',
+          'idempotency-key': JSON.stringify(randomUUID()),
+        },
+        body: JSON.stringify({ type: 'schema:Book', labels: { en: 'Held outside native admission' } }),
+      }),
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: 'overloaded' });
+    expect(normalStages).toBe(2);
+    expect(
+      observer.records.filter(({ statement }) => statement === globalReleaseHeads['~standard'].query.text),
+    ).toEqual([]);
+  } finally {
+    await observer.close();
+  }
+}, 30_000);
 
 test('a create needs an account, a structured idempotency key, a valid item and the create grant', async () => {
   const book = { type: 'schema:Book', labels: { en: 'Kokoro' } };
