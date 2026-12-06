@@ -181,6 +181,40 @@ function parseRows(
 
 export type ProjectionSuffix = { partition: number; epoch: number; after: bigint; through: bigint };
 
+async function projectionSuffixRows(
+  client: Pick<PoolClient, 'query'>,
+  suffixes: readonly ProjectionSuffix[],
+  maximum: number,
+) {
+  return (
+    await client.query<LogRow & { partition_no: number }>({
+      name: 'events_projection_suffixes_v1',
+      text: readProjectionSuffix.sql,
+      values: [
+        suffixes.map(({ partition }) => partition),
+        suffixes.map(({ epoch }) => epoch),
+        suffixes.map(({ after }) => String(after)),
+        suffixes.map(({ through }) => String(through)),
+        maximum + 1,
+      ],
+    })
+  ).rows;
+}
+
+/** Read one complete envelope from its active owner without establishing consumer coverage. */
+export async function readCommittedProjectionEnvelope(
+  client: Pick<PoolClient, 'query'>,
+  { partition, epoch, position }: { partition: number; epoch: number; position: bigint },
+  maximum: number,
+): Promise<Envelope | undefined> {
+  if (position <= 0n || !Number.isInteger(maximum) || maximum < 1 || maximum > BATCH_ENVELOPES) return;
+  const after = position - 1n;
+  const rows = await projectionSuffixRows(client, [{ partition, epoch, after, through: position }], maximum);
+  if (rows.length > maximum || rows.some((row) => row.data === null)) return;
+  const { envelopes, reason } = parseRows(rows, partition, { epoch, position: after });
+  if (!reason && envelopes.length === 1 && envelopes[0]!.position === position) return envelopes[0];
+}
+
 /** Certify complete per-home suffixes on one snapshot within a single shared event budget. */
 export async function readUnaffectingProjectionSuffixes(
   client: Pick<PoolClient, 'query'>,
@@ -197,17 +231,7 @@ export async function readUnaffectingProjectionSuffixes(
     if (total > BigInt(BATCH_ENVELOPES)) return false;
   }
   if (!suffixes.length) return true;
-  const { rows } = await client.query<LogRow & { partition_no: number }>({
-    name: 'events_projection_suffixes_v1',
-    text: readProjectionSuffix.sql,
-    values: [
-      suffixes.map(({ partition }) => partition),
-      suffixes.map(({ epoch }) => epoch),
-      suffixes.map(({ after }) => String(after)),
-      suffixes.map(({ through }) => String(through)),
-      BATCH_ENVELOPES + 1,
-    ],
-  });
+  const rows = await projectionSuffixRows(client, suffixes, BATCH_ENVELOPES);
   if (rows.length > BATCH_ENVELOPES || rows.some((row) => row.data === null)) return false;
   const byHome = Map.groupBy(rows, (row) => row.partition_no);
   return suffixes.every(({ partition, epoch, after, through }) => {

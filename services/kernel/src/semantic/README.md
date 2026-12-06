@@ -646,9 +646,11 @@ before checking out the display snapshot. Waiting does not consume short-lived p
 authorization still checks the current native snapshot within the original request deadline.
 
 A full Subject display requires the links projection to cover the admitted source partition anchor, including
-disclosure and retraction changes. The existing bounded wait keeps its request deadline and admission yield.
+disclosure and retraction changes. An anonymous Global Book can supply its one current birth keyword from the
+native authored envelope under the bounds below. The existing bounded wait keeps its request deadline and admission yield.
 If that proof remains unfinished, the read returns retryable HTTP 503 `semantic_not_ready` with `Retry-After: 1`.
-A successful response admits its bounded relation preview from a caught-up projection. Missing, concealed and denied
+A successful response admits its bounded relation preview from a caught-up projection or that exact birth witness.
+Missing, concealed and denied
 subjects are resolved before the projection wait. Standalone relation and inverse windows expose eventual freshness explicitly.
 When an authorized full read finds a checkpoint behind, it can flag its pending causal homes and Subject home in
 one bounded statement. The unlogged buffer holds only partition numbers and two-second expirations, with one row
@@ -2047,6 +2049,14 @@ For batches, g is the number of nonempty partitions, at most min(i, 4096), and P
 A sourced batch has at most 100 commands. T is the number of distinct source tuples among the candidates a read would show, bounded by the statements on that page. Source-fence reads use content's `readFences`: one statement per tuple partition, at most 100 tuples, so a larger page takes `ceil(T / 100)` statements in that partition.
 `subject_pkey(route, subject_id)` and `fact_pkey(route, subject_id, slot_id, log_seq)` locate a subject and one slot. `fact_label (route, subject_id, language) WHERE kind = 'label' AND operation = 'assert'` reaches label rows without the subject's other facts.
 Counts below exclude the separately listed authorization cost unless a subsection includes it. A page read uses BEGIN, SET timeout, partition SELECT, one page SELECT, COMMIT (five statements). Link and relation pages use an unforced indexed projection range; inverse pages also probe pending merge work for at most `4 × limit + 1` holder ids, then reread the page after that work finishes. A subject read checks the current partition's projection checkpoint before its snapshot, then uses unforced indexed reads for relation previews and counts. It adds one statement per descriptive slot view, one 13-row outbound range and one counter probe per relation property, 12 relation slot views per property, and one requested-id batch per partition plus one redirect-target batch per partition when needed. Related Access decisions use one prepared `subject:read` handle per ordinary page, with requests split into at most 200 ids; each Access eligibility phase probes one exact key per candidate id, batched into one statement per touched partition. The checkpoint wait includes a pending merge-member probe.
+
+An anonymous Global Book Detail without caller session components can supply one incomplete position from the
+original authored birth on its authorized snapshot. The current owner head must be the birth, and its Link
+checkpoint must cover the immediate predecessor or the first epoch must have an empty prefix. One complete
+committed envelope must account for the single public keyword and its dependency. The normal candidate,
+provenance, visibility, related and Summary reads resolve that preview. An unsupported or changed observation
+uses the ordinary checkpoint wait. Native Link projection and its recorded checkpoint keep their own worker
+lifetime, and the response issues the usual current subject component.
 For commands, K denotes seven framework statements per successful fresh attempt: BEGIN, two SETs, time SELECT, another SET, fence SQL, COMMIT; add one receipt SELECT when configured and the body statements below.
 The fence statement updates one `core.partition` row through `partition_pkey`, inserts one `core.outbox` row per event through `outbox_pkey`, and optionally one `core.receipt` and one `editorial.write_basis` row through `receipt_pkey`, `write_basis_pkey` and `write_basis_partition_no_position_key`; their partition foreign keys probe `partition_pkey`.
 Counts are per attempt. `runCommand` and the operational executor retry contention

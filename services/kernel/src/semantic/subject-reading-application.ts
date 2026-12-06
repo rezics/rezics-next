@@ -72,9 +72,11 @@ import {
   currentRelationKey,
   readGlobalRelationPreviews,
   type CurrentRelationCandidate,
+  type GlobalRelationPreview,
 } from './current-relations.ts';
 import { readSourceRecords } from './source-records.ts';
 import { linksCaughtUp, subjectLinksCovered, subjectLinkWaitDeadline } from './link-freshness.ts';
+import { readBookDetailBirthKeyword } from './book-detail-birth.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
 import readSubjectStatement from './read-subject.sql';
 import readHiddenStatement from './subject-read-hidden.sql';
@@ -1579,14 +1581,28 @@ async function readSubjectNative(
             requireAccessDeadline(deadline);
             throw new SubjectProjectionPreparingError(terminal ? 'merged-member' : 'subject', 'initial', reason);
           }
-          // Identity, permission, coverage and body all belong to this one native snapshot.
-          if (covered) {
+          const birthKeyword =
+            !covered &&
+            summaries.anonymousDetail &&
+            context === GLOBAL_SUBJECT_CONTEXT &&
+            !terminal &&
+            !summaries.seen?.length &&
+            !summaries.selectedSynopsis &&
+            !summaries.reviewIdentity &&
+            !readsPrivateStatements() &&
+            identity.revision === 1 &&
+            securityRevision === 0n
+              ? await readBookDetailBirthKeyword(client, subjectId, component)
+              : undefined;
+          // Identity, permission, link evidence and body all belong to this one native snapshot.
+          if (covered || birthKeyword) {
             const snapshot = await readCurrentOn(
               client,
               initialAuthorize,
               identity.revision,
               securityRevision,
               component,
+              birthKeyword,
             );
             if (!snapshot?.freshnessRetry) return { covered: true as const, snapshot };
           }
@@ -1628,11 +1644,12 @@ async function readSubjectNative(
         check: (client: PoolClient) => Promise<boolean>,
         expectedRevision: number | null,
         expectedSecurityRevision: bigint,
-        coveredComponent?: SubjectComponent,
+        authorizedComponent?: SubjectComponent,
+        birthKeyword?: GlobalRelationPreview,
       ) {
-        const partition = coveredComponent ? undefined : await readPartition(client, partitionOf(route));
+        const partition = authorizedComponent ? undefined : await readPartition(client, partitionOf(route));
         const component =
-          coveredComponent ??
+          authorizedComponent ??
           (partition && { partition: partition.partitionNo, epoch: partition.epoch, position: partition.position });
         if (!component) return null;
         const rows = listed(
@@ -1649,24 +1666,35 @@ async function readSubjectNative(
         if (!rows.length) {
           return null;
         }
-        const allowed = coveredComponent !== undefined || (await check(client));
+        const allowed = authorizedComponent !== undefined || (await check(client));
         if (!allowed) return null;
         if (rows[0]!.redirect && rows[0]!.redirect !== terminal)
           throw new SubjectRedirectError(subjectId, rows[0]!.redirect);
         const securityRevision = BigInt(rows[0]!.security_revision);
-        if (rows[0]!.revision !== expectedRevision || securityRevision !== expectedSecurityRevision)
-          return {
-            freshnessRetry: true as const,
-            component,
-            revision: rows[0]!.revision,
-            securityRevision,
-          };
+        const retryFreshness = () => ({
+          freshnessRetry: true as const,
+          component,
+          revision: rows[0]!.revision,
+          securityRevision,
+        });
+        if (
+          rows[0]!.revision !== expectedRevision ||
+          securityRevision !== expectedSecurityRevision ||
+          (birthKeyword &&
+            (rows[0]!.type !== 'schema:Book' || rows[0]!.has_members || rows[0]!.has_global_properties === false))
+        )
+          return retryFreshness();
         const { active, layer } = await ports.readSubjectRevisionReleases(client, rows[0]!.release, context, !terminal);
         const release = layer.release;
         let statementFacts: FactRow[] = [];
         const resolution: Record<string, 'unresolved' | 'suppressed'> = {};
         const relationCounts: Record<string, number> = {};
         const properties = release.types[rows[0]!.type]!.properties;
+        if (
+          birthKeyword &&
+          (!properties.includes(birthKeyword.property) || !isRelationProperty(release, birthKeyword.property))
+        )
+          return retryFreshness();
         if (properties.length > 0 && rows[0]!.has_global_properties !== false) {
           const relations = properties.filter((property) => isRelationProperty(release, property));
           const scalarViews = await propertySlotViews(
@@ -1692,7 +1720,23 @@ async function readSubjectNative(
                 ),
               })
             : [];
-          const globalPages = Map.groupBy(globalRows, (entry) => entry.property);
+          if (
+            birthKeyword &&
+            globalRows.length &&
+            (globalRows.length !== 1 ||
+              globalRows.some(
+                (entry) =>
+                  entry.property !== birthKeyword.property ||
+                  entry.statement !== birthKeyword.statement ||
+                  entry.slot !== birthKeyword.slot ||
+                  entry.target !== birthKeyword.target ||
+                  entry.value !== birthKeyword.value ||
+                  entry.external !== birthKeyword.external,
+              ))
+          )
+            return retryFreshness();
+          const previews = birthKeyword && !globalRows.length ? [birthKeyword] : globalRows;
+          const globalPages = Map.groupBy(previews, (entry) => entry.property);
           const candidatesFor = (property: string, selected: readonly RelationPreview[]) =>
             relationPreviewCandidates(subjectId, property, selected, context, defaults, release);
           const readProperty = async (property: string) => {
@@ -1766,6 +1810,7 @@ async function readSubjectNative(
               );
               if (fact) statementFacts.push(fact);
               else {
+                if (birthKeyword?.statement === entry.statement) return retryFreshness();
                 const view = await slotView(client, subjectId, property, context, defaults, entry.slot);
                 if (view.resolution) resolution[property] = view.resolution;
               }
