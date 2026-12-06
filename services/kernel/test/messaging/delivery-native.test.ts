@@ -1,8 +1,11 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { PLATFORM_RESOURCE } from '../../src/access/governance-reach.ts';
+import { withConnection } from '../../src/database/pool.ts';
+import deliveryAppend from '../../src/messaging/delivery-append.sql';
 import { openMessagingDeliveryCursor, sealMessagingDeliveryCursor } from '../../src/messaging/delivery-cursor.ts';
+import { messagingDeliveryPollFor } from '../../src/messaging/delivery-poll.ts';
 import deliveryRead from '../../src/messaging/delivery-read.sql';
-import type { NativeMessagingDeliveryPage } from '../../src/messaging/delivery-store.ts';
+import { emitMessagingChange, type NativeMessagingDeliveryPage } from '../../src/messaging/delivery-store.ts';
 import { createNativeContentSystemWithWriteRateOverrides, nativeGrantor } from '../content/support/native-system.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
@@ -12,6 +15,8 @@ const conversations = `${prefix}/conversations`;
 const gate = 'gate:messaging';
 const pageSize = 32;
 const retainedPositions = 512;
+const deliveryReadSql = deliveryRead['~standard'].query.text;
+const deliveryAppendSql = deliveryAppend['~standard'].query.text;
 
 type Viewer = { bearer: string };
 type Conversation = { id: string; membershipId: string };
@@ -71,9 +76,13 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
   const sync = (viewer: Viewer, after?: string, wait?: boolean) =>
     json<NativeMessagingDeliveryPage>(viewer, changesPath(after, wait));
 
-  async function pollAcross<T>(viewer: Viewer, cursor: string, transition: () => Promise<T>) {
+  async function pollAcross<T>(
+    viewer: Viewer,
+    cursor: string,
+    transition: (observer: ReturnType<typeof observeSql>) => Promise<T>,
+  ) {
     const observer = observeSql(pool);
-    const firstRead = observer.hold({ statement: deliveryRead.sql }, 'after');
+    const firstRead = observer.hold({ statement: deliveryReadSql }, 'after');
     const pending = handle(viewer, changesPath(cursor, true));
     try {
       await Promise.race([
@@ -82,10 +91,10 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
           throw new Error(`Messaging wait missed its first snapshot: ${response.status}`);
         }),
       ]);
-      const result = await transition();
+      const result = await transition(observer);
       firstRead.release();
       const response = await pending;
-      const reads = observer.records.filter(({ statement }) => statement === deliveryRead.sql).length;
+      const reads = observer.records.filter(({ statement }) => statement === deliveryReadSql).length;
       return { result, response, reads };
     } finally {
       firstRead.release();
@@ -94,6 +103,7 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
     }
   }
 
+  const wake = spyOn(messagingDeliveryPollFor(pool), 'wake');
   try {
     await installIdentityGrants(pool, PLATFORM_RESOURCE.id, sender.actor.accountId, [gate]);
     await installIdentityGrants(pool, PLATFORM_RESOURCE.id, recipientId, [gate]);
@@ -193,15 +203,31 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
     await json(desktop, `${groupPath}/messages`, 404);
 
     // A send committed after the first empty snapshot reaches the pending device on its second read.
-    const live = await pollAcross(desktop, afterExit.cursor, () =>
-      json<Message>(
+    wake.mockClear();
+    const live = await pollAcross(desktop, afterExit.cursor, async (observer) => {
+      const append = observer.hold({ statement: deliveryAppendSql }, 'after');
+      const sent = json<Message>(
         sender,
         `${directPath}/messages`,
         200,
         'POST',
         sendInput(direct.membershipId, 'Committed during wait'),
-      ),
-    );
+      );
+      try {
+        await Promise.race([
+          append.entered,
+          sent.then(() => {
+            throw new Error('Messaging send missed its durable append');
+          }),
+        ]);
+        expect(wake).not.toHaveBeenCalled();
+      } finally {
+        append.release();
+      }
+      return sent;
+    });
+    expect(wake).toHaveBeenCalledTimes(1);
+    expect(new Set(wake.mock.calls[0]![0])).toEqual(new Set([sender.actor.accountId, recipientId]));
     const livePage = (await live.response.json()) as NativeMessagingDeliveryPage;
     expect(live.response.status, JSON.stringify(livePage)).toBe(200);
     expect(live.response.headers.get('cache-control')).toBe('private, no-store');
@@ -217,7 +243,7 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
     const devices = [phone, desktop, phone, desktop, phone];
     const observer = observeSql(pool);
     const snapshots = devices.map((_, index) =>
-      observer.hold({ statement: deliveryRead.sql, occurrence: index + 1 }, 'after'),
+      observer.hold({ statement: deliveryReadSql, occurrence: index + 1 }, 'after'),
     );
     const barriers = [...snapshots];
     const waits = devices.map((viewer) => handle(viewer, changesPath(livePage.cursor, true)));
@@ -225,7 +251,7 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
     const completedEarly = first.then((response) => {
       throw new Error(`Messaging capacity request finished before its empty transaction committed: ${response.status}`);
     });
-    const readCount = () => observer.records.filter(({ statement }) => statement === deliveryRead.sql).length;
+    const readCount = () => observer.records.filter(({ statement }) => statement === deliveryReadSql).length;
     try {
       await Promise.race([Promise.all(snapshots.map(({ entered }) => entered)), completedEarly]);
       // Wait for all COMMIT results before releasing the requests together into idle admission.
@@ -237,6 +263,7 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
 
       expect((await first).status).toBe(200);
       expect(readCount()).toBe(5);
+      expect(pool.idleCount).toBe(pool.totalCount);
       for (const response of await Promise.all(waits)) {
         expect(response.status).toBe(200);
         expect(response.headers.get('cache-control')).toBe('private, no-store');
@@ -249,9 +276,42 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
       await observer.close();
     }
 
+    // A worker-style commit publishes the durable change without a local wake. The timer still receives it.
+    wake.mockClear();
+    const background = await pollAcross(desktop, livePage.cursor, () =>
+      withConnection(pool, async (client) => {
+        await client.query('BEGIN');
+        const recipients = await emitMessagingChange(client, {
+          kind: 'read',
+          accountId: recipientId,
+          conversationId: direct.id,
+        });
+        await client.query('COMMIT');
+        return recipients;
+      }),
+    );
+    const backgroundPage = (await background.response.json()) as NativeMessagingDeliveryPage;
+    expect(background.response.status).toBe(200);
+    expect(background.result).toEqual([]);
+    expect(background.reads).toBe(2);
+    expect(backgroundPage.changes).toEqual([{ kind: 'read', conversationId: direct.id }]);
+    expect(wake).not.toHaveBeenCalled();
+
     // Revoking the exact grant after the first empty snapshot stops the second read.
-    const revoked = await pollAcross(desktop, livePage.cursor, () =>
-      json(nativeGrantor(system), '/v1/grants:revoke', 200, 'POST', {
+    const revokerScopes = ['access:grant', 'gate:any'];
+    const revokerClientId = `messaging-revoker-${crypto.randomUUID()}`;
+    await system.nativeAuth.internal.registerClient({
+      clientId: revokerClientId,
+      firstParty: true,
+      scopes: revokerScopes,
+    });
+    const revoker = await system.auth.issue({
+      accountId: nativeGrantor(system).actor.accountId,
+      clientId: revokerClientId,
+      scopes: revokerScopes,
+    });
+    const revoked = await pollAcross(desktop, backgroundPage.cursor, () =>
+      json(revoker, '/v1/grants:revoke', 200, 'POST', {
         resource: PLATFORM_RESOURCE,
         subject: { kind: 'account', id: recipientId },
         actions: [gate],
@@ -305,6 +365,7 @@ test('Messaging devices resume in order, share unread state, and stop receiving 
     );
     expect(retained.rows).toEqual([{ count: retainedPositions, oldest: 2, newest: retainedPositions + 1 }]);
   } finally {
+    wake.mockRestore();
     await system.close();
   }
 }, 180_000);

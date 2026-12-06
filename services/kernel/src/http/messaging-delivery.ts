@@ -4,7 +4,7 @@ import { lockMessagingAccounts } from '../access/gates/messaging-admission.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedCommandConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { MESSAGING_DELIVERY_CURSOR_LENGTH } from '../messaging/delivery-cursor.ts';
-import { createMessagingDeliveryPoll } from '../messaging/delivery-poll.ts';
+import { messagingDeliveryPollFor } from '../messaging/delivery-poll.ts';
 import {
   InvalidMessagingDeliveryCursor,
   MESSAGING_DELIVERY_PAGE_SIZE,
@@ -62,7 +62,7 @@ type DeliveryRequest = {
 type Dependencies = Readonly<{ pool: Pool; access: () => Access; tokens: KeyRing }>;
 
 export function messagingDeliveryRoutes(app: ReturnType<typeof createApp>, { pool, access, tokens }: Dependencies) {
-  const poll = createMessagingDeliveryPoll();
+  const { poll } = messagingDeliveryPollFor(pool);
 
   async function run<T>(
     context: DeliveryRequest,

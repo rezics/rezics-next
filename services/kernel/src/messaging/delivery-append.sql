@@ -52,8 +52,11 @@ WITH input AS (
   DELETE FROM messaging.delivery_change AS previous
   USING head CROSS JOIN input
   WHERE previous.account_id = head.account_id AND previous.position = head.position - input.retained_positions
+), appended AS (
+  INSERT INTO messaging.delivery_change (account_id, position, kind, conversation_id, membership_id, message_id)
+  SELECT head.account_id, head.position, target.kind,
+         target.conversation_id, target.membership_id, target.message_id
+  FROM head JOIN target USING (account_id)
+  RETURNING account_id
 )
-INSERT INTO messaging.delivery_change (account_id, position, kind, conversation_id, membership_id, message_id)
-SELECT head.account_id, head.position, target.kind,
-       target.conversation_id, target.membership_id, target.message_id
-FROM head JOIN target USING (account_id);
+SELECT account_id FROM appended LIMIT :recipient_limit::integer;

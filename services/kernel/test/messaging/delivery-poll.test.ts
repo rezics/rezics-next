@@ -19,7 +19,7 @@ test.each([
   ['page with continuation', {}, { ...empty, hasMore: true }],
   ['cursor reset', {}, { ...empty, reset: true }],
 ] as const)('returns only the first read for %s', async (_case, options, page) => {
-  const poll = createMessagingDeliveryPoll({ idleWaitMs: 5 });
+  const { poll } = createMessagingDeliveryPoll({ idleWaitMs: 5 });
   const read = mock(async () => page);
   const { after, ...input } = { ...request(), ...options };
 
@@ -28,7 +28,7 @@ test.each([
 });
 
 test('two devices resume independently from the same cursor', async () => {
-  const poll = createMessagingDeliveryPoll({ idleWaitMs: 5 });
+  const { poll } = createMessagingDeliveryPoll({ idleWaitMs: 5 });
   const phone = mock(async () => delivered).mockResolvedValueOnce(empty);
   const desktop = mock(async () => delivered).mockResolvedValueOnce(empty);
 
@@ -41,21 +41,51 @@ test('two devices resume independently from the same cursor', async () => {
 });
 
 test('an empty second read finishes the poll', async () => {
-  const poll = createMessagingDeliveryPoll({ idleWaitMs: 5 });
+  const { poll } = createMessagingDeliveryPoll({ idleWaitMs: 5 });
   const read = mock(async () => empty);
 
   expect(await poll({ ...request(), read })).toEqual(empty);
   expect(read).toHaveBeenCalledTimes(2);
 });
 
-test('a fresh read refusal after the idle wait is returned to the caller', async () => {
-  const poll = createMessagingDeliveryPoll({ idleWaitMs: 5 });
+test('a commit during the first read wakes only the recipient and their admitted devices', async () => {
+  const { poll, wake } = createMessagingDeliveryPoll({ idleWaitMs: 1_000 });
+  const device = new AbortController();
+  const snapshot = Promise.withResolvers<MessagingDeliveryPage>();
+  const reads = Array.from({ length: 4 }, (_, index) =>
+    mock(async () => delivered).mockReturnValueOnce(index === 0 ? snapshot.promise : Promise.resolve(empty)),
+  );
+  const outsiderRead = mock(async () => empty);
+  const excessRead = mock(async () => empty);
+  const pending = reads.map((read) => poll({ ...request('alice', device.signal), read }));
+  const outsider = poll({ ...request('bob', device.signal), read: outsiderRead });
+  const settlement = Promise.allSettled([...pending, outsider]);
+  try {
+    expect(await poll({ ...request(), read: excessRead })).toEqual(empty);
+    wake(['alice']);
+    snapshot.resolve(empty);
+    await Bun.sleep(0);
+    for (const read of reads) expect(read).toHaveBeenCalledTimes(2);
+    expect(outsiderRead).toHaveBeenCalledTimes(1);
+    expect(excessRead).toHaveBeenCalledTimes(1);
+    expect(await Promise.all(pending)).toEqual(reads.map(() => delivered));
+  } finally {
+    snapshot.resolve(empty);
+    device.abort();
+    await settlement;
+  }
+});
+
+test('a fresh read refusal after a wake is returned to the caller', async () => {
+  const { poll, wake } = createMessagingDeliveryPoll({ idleWaitMs: 1_000 });
   const denied = new Error('Access revoked');
   const read = mock(async () => empty)
     .mockResolvedValueOnce(empty)
     .mockRejectedValueOnce(denied);
 
-  await expect(poll({ ...request(), read })).rejects.toBe(denied);
+  const refused = poll({ ...request(), read });
+  wake(['alice']);
+  await expect(refused).rejects.toBe(denied);
   expect(read).toHaveBeenCalledTimes(2);
 });
 
@@ -63,7 +93,7 @@ test.each([
   ['per-account', { maxWaiting: 2, maxWaitingPerAccount: 1 }, 'alice'],
   ['global', { maxWaiting: 1, maxWaitingPerAccount: 2 }, 'bob'],
 ] as const)('returns the first read when the %s idle capacity is full', async (_limit, options, accountId) => {
-  const poll = createMessagingDeliveryPoll({ ...options, idleWaitMs: 1_000 });
+  const { poll } = createMessagingDeliveryPoll({ ...options, idleWaitMs: 1_000 });
   const first = new AbortController();
   const reason = new Error('Device disconnected');
   const firstRead = mock(async () => empty);
@@ -84,16 +114,14 @@ test.each([
 });
 
 test('canceling an idle request frees its slots and preserves the abort reason', async () => {
-  const poll = createMessagingDeliveryPoll({ idleWaitMs: 100, maxWaiting: 1, maxWaitingPerAccount: 1 });
+  const { poll } = createMessagingDeliveryPoll({ idleWaitMs: 100, maxWaiting: 1, maxWaitingPerAccount: 1 });
   const device = new AbortController();
   const read = mock(async () => empty);
   const waiting = poll({ ...request('alice', device.signal), read });
   const reason = new Error('Device disconnected');
-  const canceled = expect(waiting).rejects.toBe(reason);
-
   await Bun.sleep(0);
   device.abort(reason);
-  await canceled;
+  await expect(waiting).rejects.toBe(reason);
   expect(read).toHaveBeenCalledTimes(1);
 
   const resumedRead = mock(async () => delivered).mockResolvedValueOnce(empty);
@@ -102,21 +130,21 @@ test('canceling an idle request frees its slots and preserves the abort reason',
 });
 
 test('canceling during a fresh read discards its result', async () => {
-  const poll = createMessagingDeliveryPoll();
+  const { poll } = createMessagingDeliveryPoll();
   const device = new AbortController();
   const result = Promise.withResolvers<MessagingDeliveryPage>();
   const read = mock(() => result.promise);
   const reason = new Error('Device disconnected');
-  const canceled = expect(poll({ ...request('alice', device.signal), read })).rejects.toBe(reason);
+  const canceled = poll({ ...request('alice', device.signal), read });
 
   device.abort(reason);
   result.resolve(delivered);
-  await canceled;
+  await expect(canceled).rejects.toBe(reason);
   expect(read).toHaveBeenCalledTimes(1);
 });
 
 test('an idle slot becomes available while the previous second read is in flight', async () => {
-  const poll = createMessagingDeliveryPoll({ idleWaitMs: 5, maxWaiting: 1, maxWaitingPerAccount: 1 });
+  const { poll } = createMessagingDeliveryPoll({ idleWaitMs: 5, maxWaiting: 1, maxWaitingPerAccount: 1 });
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<MessagingDeliveryPage>();
   const read = mock(() => {
@@ -138,7 +166,7 @@ test('an idle slot becomes available while the previous second read is in flight
 });
 
 test('preserves the request deadline when the remaining time is below the read budget', async () => {
-  const poll = createMessagingDeliveryPoll({ idleWaitMs: 1_000, minimumReadBudgetMs: 150 });
+  const { poll } = createMessagingDeliveryPoll({ idleWaitMs: 1_000, minimumReadBudgetMs: 150 });
   const read = mock(async () => empty);
 
   expect(await poll({ ...request(), deadline: Date.now() + 75, read })).toEqual(empty);
@@ -146,7 +174,7 @@ test('preserves the request deadline when the remaining time is below the read b
 });
 
 test('skips the second read when timer delay consumes the remaining read budget', async () => {
-  const poll = createMessagingDeliveryPoll({ idleWaitMs: 5, minimumReadBudgetMs: 150 });
+  const { poll } = createMessagingDeliveryPoll({ idleWaitMs: 5, minimumReadBudgetMs: 150 });
   const read = mock(async () => empty);
   const input = { ...request(), deadline: 31_000, read };
   const clock = spyOn(Date, 'now').mockReturnValueOnce(30_000).mockReturnValue(30_900);

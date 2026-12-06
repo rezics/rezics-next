@@ -15,8 +15,8 @@ export const MESSAGING_DELIVERY_PAGE_SIZE = 32;
 const retainedPositions = 512;
 type Client = Pick<PoolClient, 'query'>;
 
-/** Publish recipients' durable refresh and the PostgreSQL hint in the source transaction. */
-export async function emitMessagingChange(client: Client, change: MessagingSignal): Promise<void> {
+/** Publish the durable refresh and hint. Local callers may wake the returned recipients after commit. */
+export async function emitMessagingChange(client: Client, change: MessagingSignal, { returnRecipients = false } = {}) {
   const conversationIds = change.kind === 'conversations' ? change.conversationIds : [change.conversationId];
   const departedAccountIds = change.kind === 'conversations' ? (change.departedAccountIds ?? []) : [];
   if (
@@ -25,7 +25,7 @@ export async function emitMessagingChange(client: Client, change: MessagingSigna
   )
     throw new TypeError('Invalid Messaging delivery audience');
   const messageId = change.kind === 'message' ? change.messageId : null;
-  await appendDelivery.run(client, {
+  const recipients = await appendDelivery.run(client, {
     conversation_id: change.kind === 'conversations' ? null : change.conversationId,
     refresh_ids: change.kind === 'conversations' ? [...change.conversationIds] : [],
     message_id: messageId,
@@ -33,11 +33,13 @@ export async function emitMessagingChange(client: Client, change: MessagingSigna
     excluded_account_id: change.kind === 'conversations' ? (change.excludedAccountId ?? null) : null,
     departed_account_ids: [...departedAccountIds],
     retained_positions: retainedPositions,
+    recipient_limit: returnRecipients ? conversationIds.length * MESSAGING_MEMBER_LIMIT : 0,
   });
   await client.query('SELECT pg_notify($1, payload) FROM unnest($2::text[]) AS payload', [
     'rezics_messaging_change',
     conversationIds.map((conversationId) => JSON.stringify({ conversationId, messageId })),
   ]);
+  return recipients.map(({ account_id }) => account_id);
 }
 
 export class InvalidMessagingDeliveryCursor extends Error {}

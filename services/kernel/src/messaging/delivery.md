@@ -14,13 +14,18 @@ through its forward pages. The change feed can replay the newest 512 positions. 
 cursor becomes invalid after key retirement, renew the feed cursor and reload the inbox and history through the
 native endpoints. A request with `hasMore: true` can resume immediately.
 
-`wait=true` holds an empty request for up to 850 ms before one fresh read. The process holds at most 64 waits,
-with at most four per account. A full slot pool returns the current empty page. Clients pace empty retries and
-back off after a transport or service failure. A wait holds neither a database connection nor a normal admission
-permit. Both reads use the request's existing deadline. The held request reauthenticates the credential before
-its second read. The page and the current exact platform grant share one database snapshot. Stop the consumer
-and discard displayed private state on an authentication or platform-grant refusal. Resolve revoked or replaced
-membership through the affected conversation's current native response.
+`wait=true` registers before the first read so a local commit during that snapshot can wake an empty poll.
+After a confirmed HTTP mutation commit, the web process wakes only the accounts whose feed rows were appended.
+The append returns up to 32 recipients for an ordinary HTTP mutation. A worker batch can cover 64 conversations
+with up to 32 current or departed members each, deduplicates recipients, and returns no IDs for local wakeups.
+The process holds at most 64 wait slots and four per account, including the first read. At capacity the request
+returns its first page. An empty poll waits up to 850 ms for a wake, then makes one fresh read. The timer covers
+worker writes, other web processes and a lost commit response. The idle wait holds neither a database connection
+nor a normal admission permit. Both reads use the request's existing deadline. The held request reauthenticates
+the credential before its second read. The page and the current exact platform grant share one database snapshot.
+Clients pace empty retries and back off after a failure. Stop the consumer and discard displayed private state
+on an authentication or platform-grant refusal. Resolve revoked or replaced membership through the affected
+conversation's current native response.
 
 The native mutation appends one locator per affected recipient in the source transaction. Each recipient's
 sorted head lock serializes positions through commit across conversations. Replay of an existing send and a

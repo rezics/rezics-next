@@ -16,6 +16,7 @@ import {
   type Message,
   type MessagingMember,
 } from '../messaging/contract.ts';
+import { messagingDeliveryPollFor } from '../messaging/delivery-poll.ts';
 import { emitMessagingChange } from '../messaging/delivery-store.ts';
 import { MessagingStore } from '../messaging/store.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
@@ -118,6 +119,7 @@ export async function requireMessagingViewer(client: PoolClient, allowed: Access
 }
 
 export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, tokens: KeyRing) {
+  const delivery = messagingDeliveryPollFor(pool);
   const id = t.String({ pattern: idPattern, minLength: 36, maxLength: 36 });
   const closed = { additionalProperties: false } as const;
   const nullableId = t.Union([id, t.Null()]);
@@ -200,7 +202,8 @@ export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, t
             return work(new MessagingStore(client, accountId), client, accountId);
           });
         }
-        return withBoundedCommandConnection(pool, job.deadline, async (client) => {
+        const { response, recipients } = await withBoundedCommandConnection(pool, job.deadline, async (client) => {
+          const recipients = new Set<string>();
           await client.query('BEGIN');
           await authorizeViewer(client);
           const store = new MessagingStore(client, accountId, {
@@ -212,14 +215,20 @@ export function messagingRoutes(app: ReturnType<typeof createApp>, pool: Pool, t
                 throw new ProblemError('not_found');
               }
             },
-            signal: (change) => emitMessagingChange(client, change),
+            async signal(change) {
+              for (const recipient of await emitMessagingChange(client, change, { returnRecipients: true })) {
+                recipients.add(recipient);
+              }
+            },
             preferOwner: (candidates) => preferMessagingOwner(client, candidates),
           });
           const response = await work(store, client, accountId);
           await authorizeViewer(client);
-          await client.query('COMMIT');
-          return response;
+          const commit = await client.query('COMMIT');
+          return { response, recipients: commit.command === 'COMMIT' ? recipients : [] };
         });
+        delivery.wake(recipients);
+        return response;
       });
     } catch (error) {
       if (error instanceof MessagingError) throw new ProblemError(error.code);
