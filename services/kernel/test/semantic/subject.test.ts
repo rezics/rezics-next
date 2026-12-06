@@ -26,6 +26,7 @@ import {
   subjectTarget,
 } from '../../src/semantic/subject.ts';
 import { createRealAccess } from './real-access.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -416,7 +417,26 @@ test('a Book keyword projection keeps the visible target type and name ordering'
   });
   const holder = created.subject.id;
   const route = routeOf(holder)!;
-  await catchUpLinks(partitionOf(route));
+  const observer = observeSql(pool);
+  try {
+    await catchUpLinks(partitionOf(route));
+    const roleReads = observer.records.flatMap(({ statement, parameters, connectionId }, index) =>
+      statement.includes('FROM semantic.candidate c JOIN semantic.erasure_locator l') && parameters[2] === holder
+        ? [{ index, connectionId, candidate: parameters[3] }]
+        : [],
+    );
+    expect(roleReads).toHaveLength(2);
+    expect(roleReads[0]?.candidate).toBe(roleReads[1]?.candidate);
+    for (const { index, connectionId } of roleReads) {
+      const next = observer.records.slice(index + 1).find((entry) => entry.connectionId === connectionId);
+      expect(next?.statement).toBe('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    }
+    expect(
+      observer.records.slice(roleReads[0]!.index, roleReads[1]!.index).some(({ statement }) => statement === 'COMMIT'),
+    ).toBe(true);
+  } finally {
+    await observer.close();
+  }
   const projected = await admin.query(
     `SELECT target_subject_id, target_type, order_key FROM semantic.outbound_link
      WHERE (route, subject_id)=($1,$2) AND property='schema:keywords' AND present`,

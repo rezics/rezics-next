@@ -3,6 +3,7 @@ import {
   currentCommand,
   registerCommandCallback,
   runCommand,
+  runCommandWithPreparation,
   type CommandResult,
   type CommandTransaction,
   type LegacyCommandOptions,
@@ -69,14 +70,14 @@ export const bindSemanticProducerRolesSql = `${sourceRoleInsert}
       SELECT $1,$2,account_id,role FROM unnest($3::uuid[],$4::text[]) AS input(account_id,role) ON CONFLICT DO NOTHING`;
 
 /** Exact source/provenance join before opening the receiving home. */
-export async function semanticCopyRoles(
-  pool: import('pg').Pool,
+async function semanticCopyRoles(
+  client: CommandTransaction,
   subjectId: string,
   candidateId: string,
 ): Promise<SemanticCopyRole[]> {
   const { routeOf, partitionOf } = await import('../route/route.ts');
   const route = routeOf(subjectId)!;
-  const result = await pool.query<SemanticCopyRole>(
+  const result = await client.query<SemanticCopyRole>(
     `SELECT DISTINCT l.account_id::text,l.role
     FROM semantic.candidate c JOIN semantic.erasure_locator l
       ON l.partition_no=$1 AND l.store='candidate' AND l.record_key=c.erasure_key
@@ -159,17 +160,32 @@ export async function recordSemanticSourceCommit(tx: CommandTransaction, transac
 }
 
 /** Fence newly received copies under their own transaction, leaving inherited origins intact. */
-export function runSemanticCopyCommand<T>(
+export async function runSemanticCopyCommand<T>(
   pool: Pool,
-  options: Pick<LegacyCommandOptions, 'partition' | 'clock'> & { clientId: string },
-  body: (tx: CommandTransaction, transactionId: string) => Promise<CommandResult<T>>,
+  options: Pick<LegacyCommandOptions, 'partition' | 'clock'> & {
+    clientId: string;
+    roleSources?: readonly { subjectId: string; candidateId: string }[];
+  },
+  body: (tx: CommandTransaction, transactionId: string, roles: SemanticCopyRole[][]) => Promise<CommandResult<T>>,
 ) {
-  const { clientId, ...command } = options;
+  const { clientId, roleSources, ...command } = options;
   const basis = { actorAccountId: '00000000-0000-8000-8000-000000000001', clientId, requestedBy: null };
-  return runCommand(pool, { ...command, basis }, async (tx, { transactionId }) => {
+  const commandOptions = { ...command, basis };
+  const receive = async (
+    tx: CommandTransaction,
+    { transactionId }: { transactionId: string },
+    roles: SemanticCopyRole[][],
+  ) => {
     await recordSemanticSourceCommit(tx, transactionId);
-    return body(tx, transactionId);
-  });
+    return body(tx, transactionId, roles);
+  };
+  if (!roleSources?.length) return runCommand(pool, commandOptions, (tx, context) => receive(tx, context, []));
+  const readRoles = (client: CommandTransaction) =>
+    Promise.all(roleSources.map(({ subjectId, candidateId }) => semanticCopyRoles(client, subjectId, candidateId)));
+  if (roleSources.length === 1) return runCommandWithPreparation(pool, commandOptions, readRoles, receive);
+
+  const roles = await readRoles(pool);
+  return runCommand(pool, commandOptions, (tx, context) => receive(tx, context, roles));
 }
 
 /** The owner's native row version, independent of both partition position and identity epoch. */

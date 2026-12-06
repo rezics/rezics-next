@@ -6,7 +6,7 @@ import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
 import { fenceKey, sourceTuple, readAnchoredFences } from './fences.ts';
-import { runSemanticCopyCommand, semanticCopyRoles } from './erasure-producer.ts';
+import { runSemanticCopyCommand } from './erasure-producer.ts';
 import { privateLinks, refreshStatementReaderAuthorization } from './statement-disclosure.ts';
 import { currentRelationFacts, currentRelationKey } from './current-relations.ts';
 import { readWorkReleaseCards, workReleaseCardLimit, type WorkReleaseCards } from './work-release-cards.ts';
@@ -313,11 +313,12 @@ async function applyChangesAtHome(pool: Pool, partition: number, changes: Stored
   // A command checks each target under the same partition fence as its upserts.
   for (let offset = 0; offset < changes.length; offset += 100) {
     const page = changes.slice(offset, offset + 100);
-    const roles = await Promise.all(
-      page.map((change) => semanticCopyRoles(pool, change.sourceSubjectId, change.statementId)),
-    );
-    const options = { partition, clientId: LINK_PROJECTION_CLIENT };
-    const command = await runSemanticCopyCommand(pool, options, async (tx, transactionId) => {
+    const roleSources = page.map(({ sourceSubjectId, statementId }) => ({
+      subjectId: sourceSubjectId,
+      candidateId: statementId,
+    }));
+    const options = { partition, clientId: LINK_PROJECTION_CLIENT, roleSources };
+    const command = await runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
       const forwarded: StoredChange[] = [];
       const local: StoredChange[] = [];
       for (const change of page) {
@@ -414,11 +415,10 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
           dateTargets.map(async (target) => [target, (await readHolderKeys(pool, target)).date] as const),
         ),
       );
-      const roles = await Promise.all(
-        page.map((change) => semanticCopyRoles(pool, change.subjectId, change.statementId)),
-      );
+      const roleSources = page.map(({ subjectId, statementId }) => ({ subjectId, candidateId: statementId }));
       const partition = partitionOf(route);
-      await runSemanticCopyCommand(pool, { partition, clientId: LINK_PROJECTION_CLIENT }, async (tx, transactionId) => {
+      const options = { partition, clientId: LINK_PROJECTION_CLIENT, roleSources };
+      await runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
         await upsertOutboundLinks.run(tx, {
           route,
           transaction_id: transactionId,
