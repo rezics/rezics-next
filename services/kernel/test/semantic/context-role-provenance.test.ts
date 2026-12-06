@@ -183,57 +183,82 @@ test('one public Book command delivers all its open-fence roles once across a lo
   ).toEqual([{ complete: true }]);
 }, 120_000);
 
-test('an original with more open-fence roles than one page retains its next source cursor', async () => {
-  const who = await f.author();
-  const result = await f.call(who, 'POST', '/v1/subjects', {
-    type: 'schema:Book',
-    labels: { en: 'Native source', fr: 'Source native', de: 'Quelle', ja: '原本' },
-  });
-  expect(result.status, JSON.stringify(result.body)).toBe(201);
-  const id = result.body.subject.id as string,
-    partition = partitionOf(routeOf(id)!);
-  const pending = async () => {
-    const events: CloudEvent[] = [];
-    await readBatch(single, {
-      consumer: 'test_locator_pages',
-      partition,
-      async apply(rows) {
-        events.push(...rows.flatMap((row) => row.events));
-      },
+const nativeSourceLabels = { en: 'Native source', fr: 'Source native', de: 'Quelle' };
+test.each([
+  { outcome: 'fits the initial Subject page', labels: nativeSourceLabels, overflow: false },
+  {
+    outcome: 'retains its next source cursor',
+    labels: {
+      ...nativeSourceLabels,
+      ja: '原本',
+      es: 'Fuente',
+      it: 'Fonte',
+      pl: 'Źródło',
+      nl: 'Bron',
+      sv: 'Källa',
+      pt: 'Fonte original',
+    },
+    overflow: true,
+  },
+])(
+  'an original with open-fence roles $outcome',
+  async ({ labels, overflow }) => {
+    const who = await f.author();
+    const result = await f.call(who, 'POST', '/v1/subjects', {
+      type: 'schema:Book',
+      labels,
     });
-    return events;
-  };
-  const original = (await pending()).find((e) => e.type === 'com.rezics.subject.created.v1' && e.subject === id)!;
-  const position = BigInt(original.sequence).toString();
-  const total = (
-    await single.query(
-      'SELECT count(*)::int n FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2',
-      [partition, position],
-    )
-  ).rows[0]!.n;
-  expect(total).toBeGreaterThan(16);
-  const effect = createSemanticLocatorEffect(single);
-  let input = original;
-  for (let n = 0; n < total; n += 16) {
-    await effect.run(input);
-    const state = await single.query(
-      'SELECT complete FROM semantic.erasure_delivery WHERE partition_no=$1 AND source_position=$2',
-      [partition, position],
-    );
-    expect(state.rows).toEqual([{ complete: n + 16 >= total }]);
-    const receipts = await single.query(
-      'SELECT 1 FROM semantic.erasure_inbox WHERE source_partition=$1 AND delivery_position=$2 AND account_id=$3 AND NOT late',
-      [partition, position, who.accountId],
-    );
-    expect(receipts.rowCount).toBe(Math.min(n + 16, total));
-    if (n + 16 < total) {
-      input = (await pending()).find(
-        (e) => e.type === SEMANTIC_LOCATOR_SCHEDULED && (e.data as { position: string }).position === original.sequence,
-      )!;
-      expect(input).toBeDefined();
+    expect(result.status, JSON.stringify(result.body)).toBe(201);
+    const id = result.body.subject.id as string,
+      partition = partitionOf(routeOf(id)!);
+    const pending = async () => {
+      const events: CloudEvent[] = [];
+      await readBatch(single, {
+        consumer: 'test_locator_pages',
+        partition,
+        async apply(rows) {
+          events.push(...rows.flatMap((row) => row.events));
+        },
+      });
+      return events;
+    };
+    const original = (await pending()).find((e) => e.type === 'com.rezics.subject.created.v1' && e.subject === id)!;
+    const position = BigInt(original.sequence).toString();
+    const total = (
+      await single.query(
+        'SELECT count(*)::int n FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2',
+        [partition, position],
+      )
+    ).rows[0]!.n;
+    expect(total).toBeGreaterThan(16);
+    expect(total > 24).toBe(overflow);
+    const effect = createSemanticLocatorEffect(single);
+    let input = original;
+    let received = 0;
+    while (received < total) {
+      await effect.run(input);
+      received = Math.min(received + (input === original ? 24 : 16), total);
+      const state = await single.query(
+        'SELECT complete FROM semantic.erasure_delivery WHERE partition_no=$1 AND source_position=$2',
+        [partition, position],
+      );
+      expect(state.rows).toEqual([{ complete: received === total }]);
+      const receipts = await single.query(
+        'SELECT 1 FROM semantic.erasure_inbox WHERE source_partition=$1 AND delivery_position=$2 AND account_id=$3 AND NOT late',
+        [partition, position, who.accountId],
+      );
+      expect(receipts.rowCount).toBe(received);
+      if (received < total) {
+        input = (await pending()).find(
+          (e) =>
+            e.type === SEMANTIC_LOCATOR_SCHEDULED && (e.data as { position: string }).position === original.sequence,
+        )!;
+        expect(input).toBeDefined();
+      }
     }
-  }
-}, 120_000);
+  },
+  120_000,
+);
 
 test('Native Access Context creator new and former owner occurrences enroll exact actual Context erasure locators in the same source transaction and dirty late generations without claiming final history closure', async () => {
   const creator = await f.author();

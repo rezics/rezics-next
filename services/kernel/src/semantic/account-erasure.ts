@@ -35,6 +35,7 @@ import { recordSemanticSourceCommit, recordSemanticSourceDisposition } from './e
 export const SEMANTIC_ERASURE_SCHEDULED = 'com.rezics.semantic.erasure.scheduled.v1';
 export { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED };
 export { SEMANTIC_ERASURE_PROGRESS };
+const subjectCreated = 'com.rezics.subject.created.v1';
 const platform = {
   actorAccountId: '00000000-0000-8000-8000-000000000001',
   clientId: 'internal-semantic-erasure',
@@ -1192,7 +1193,7 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
       'com.rezics.access.role-grant.create.v1',
       'com.rezics.access.role-grant.change.v1',
       'com.rezics.access.role-grant.revoke.v1',
-      'com.rezics.subject.created.v1',
+      subjectCreated,
       'com.rezics.semantic.context.created.v1',
       'com.rezics.semantic.context-directory.changed.v1',
       'com.rezics.definitions.published.v1',
@@ -1222,6 +1223,10 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
       );
       const cursor = checkpoint.rows[0];
       if (cursor?.complete) return;
+      // An ordinary tagged Book birth has more than sixteen locators. Reserve
+      // one larger bounded page on its initial Subject event. A redrive still
+      // uses the normal quantum, and every account has its own receiving fence.
+      const pageSize = envelope.type === subjectCreated && !cursor ? 24 : 16;
       const after = cursor
         ? [cursor.after_store, cursor.after_key, cursor.after_account, cursor.after_role]
         : ['', '0', '00000000-0000-0000-0000-000000000000', ''];
@@ -1230,8 +1235,8 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
           `SELECT CASE WHEN octet_length(store)<=$7 THEN store END AS store,record_key::text,role,account_id::text,source_transaction_id::text,source_position::text,delivery_position::text
         FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2::bigint
         AND (store,record_key,account_id,role)>($3,$4::bigint,$5::uuid,$6)
-        ORDER BY semantic.erasure_locator.store,semantic.erasure_locator.record_key,semantic.erasure_locator.account_id,role LIMIT 16`,
-          [partition, position, ...after, SEMANTIC_ERASURE_LIMITS.locatorBytes],
+        ORDER BY semantic.erasure_locator.store,semantic.erasure_locator.record_key,semantic.erasure_locator.account_id,role LIMIT $8`,
+          [partition, position, ...after, SEMANTIC_ERASURE_LIMITS.locatorBytes, pageSize],
         ),
       );
       for (const row of page.rows) {
@@ -1274,12 +1279,12 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
           `SELECT CASE WHEN octet_length(store)<=$7 THEN store END AS store,record_key::text,account_id::text,role FROM semantic.erasure_locator
            WHERE partition_no=$1 AND delivery_position=$2::bigint
              AND (store,record_key,account_id,role)>($3,$4::bigint,$5::uuid,$6)
-           ORDER BY semantic.erasure_locator.store,semantic.erasure_locator.record_key,semantic.erasure_locator.account_id,role LIMIT 17`,
-          [partition, position, ...after, SEMANTIC_ERASURE_LIMITS.locatorBytes],
+           ORDER BY semantic.erasure_locator.store,semantic.erasure_locator.record_key,semantic.erasure_locator.account_id,role LIMIT $8`,
+          [partition, position, ...after, SEMANTIC_ERASURE_LIMITS.locatorBytes, pageSize + 1],
         );
         const receipts = new Set(admitted.map((row) => JSON.stringify(key(row))));
         let next = after;
-        let complete = current.rows.length < 17 && (!first || admitted.length > 0);
+        let complete = current.rows.length <= pageSize && (!first || admitted.length > 0);
         for (const row of current.rows) {
           const native = key(row);
           if (row.store === null || !receipts.has(JSON.stringify(native))) {

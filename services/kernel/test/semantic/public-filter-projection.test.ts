@@ -274,14 +274,19 @@ test('native Book anchors stay current across completed locator delivery for an 
       (key) => partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, key).route) !== authorHome,
     );
     if (!key) throw new Error('Could not allocate a Book outside the author home');
-    const id = await f.create(
-      'schema:Book',
+    const { subject } = await f.post(
+      '/v1/subjects',
       {
-        'schema:keywords': [statement('schema:keywords', tag)],
-        'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+        type: 'schema:Book',
+        labels: { en: 'Book', fr: 'Livre', de: 'Buch', es: 'Libro', nl: 'Boek', ja: '原本' },
+        statements: {
+          'schema:keywords': [statement('schema:keywords', tag)],
+          'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+        },
       },
       key,
     );
+    const id = subject.id as string;
     const home = partitionOf(routeOf(id)!);
     expect(home).not.toBe(authorHome);
     const reader = searchCandidatePage(f.db.pool, f.config.routeKey, async () => {});
