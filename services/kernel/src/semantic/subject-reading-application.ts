@@ -1536,7 +1536,7 @@ async function readSubjectNative(
   context = GLOBAL_SUBJECT_CONTEXT,
   routeKey: Uint8Array,
   summaries: SubjectReadOptions = {},
-): Promise<SubjectReadResult | null> {
+): Promise<{ result: SubjectReadResult; activeRevisionRelease: Release | undefined } | null> {
   const route = routeOf(id);
   if (route === null) return null;
   const contextRecord = context === GLOBAL_SUBJECT_CONTEXT ? null : await ports.readContextSnapshot(pool, context);
@@ -2085,12 +2085,15 @@ async function readSubjectNative(
       selectedSynopsis = { kind: 'unavailable' };
   }
   return {
-    ...(selectedSynopsis ? { selectedSynopsis } : {}),
-    ...(summaries.reviewIdentity ? { reviewedIdentity: snapshot.reviewedIdentity } : {}),
-    account: rows[0]!.account === null ? null : { id: rows[0]!.account },
-    summary,
-    subject,
-    component,
+    activeRevisionRelease: active?.digest === layerDigest ? active.release : undefined,
+    result: {
+      ...(selectedSynopsis ? { selectedSynopsis } : {}),
+      ...(summaries.reviewIdentity ? { reviewedIdentity: snapshot.reviewedIdentity } : {}),
+      account: rows[0]!.account === null ? null : { id: rows[0]!.account },
+      summary,
+      subject,
+      component,
+    },
   };
 }
 
@@ -2173,17 +2176,19 @@ export type SubjectReadingApplication = Readonly<{
 export function createSubjectReadingApplication(ports: SubjectReadingPorts): SubjectReadingApplication {
   let application: SubjectReadingApplication;
   application = Object.freeze({
-    readSubject: (pool, id, authorize, context, routeKey, options = {}) =>
-      readSubjectNative(
-        ports,
-        (deps, ids, summaryOptions) => application.readSubjectSummaries(deps, ids, summaryOptions),
-        pool,
-        id,
-        authorize,
-        context,
-        routeKey,
-        options,
-      ),
+    readSubject: async (pool, id, authorize, context, routeKey, options = {}) =>
+      (
+        await readSubjectNative(
+          ports,
+          application.readSubjectSummaries,
+          pool,
+          id,
+          authorize,
+          context,
+          routeKey,
+          options,
+        )
+      )?.result ?? null,
     readSubjectSummaries: (deps, ids, options = {}) => readSubjectSummaries(ports, deps, ids, options),
     readBookPageSummaries: (deps, ids, options) => readBookPageSummaries(ports, deps, ids, options),
     readBookSummaryPublications: (deps, original, profiles) =>
@@ -2212,9 +2217,9 @@ async function readSubjectPage(
     return input.authorization.prepareSummary(id, batch);
   }, input.authorization.prepareSummaryBatch);
   const synopsisAnchors: SubjectComponent[] = [];
-  const result = await input
-    .runNative((yieldAdmission) =>
-      application.readSubject(pool, input.subject, async () => false, input.context, routeKey, {
+  const read = await input
+    .runNative((yieldAdmission) => {
+      const options: SubjectReadOptions = {
         languages: input.languages,
         ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
         reuseSnapshotVisibility,
@@ -2258,14 +2263,25 @@ async function readSubjectPage(
         // Sequential Access preparation can share this read's live normal permit.
         prepareAuthorize: (id) => input.authorization.prepareDetail(id, yieldAdmission),
         readAs: input.readAs,
-      }),
-    )
+      };
+      return readSubjectNative(
+        ports,
+        application.readSubjectSummaries,
+        pool,
+        input.subject,
+        async () => false,
+        input.context,
+        routeKey,
+        options,
+      );
+    })
     .catch((error: unknown) => {
       if (error instanceof SubjectRedirectError) return { redirect: error } as const;
       throw error;
     });
-  if (result && 'redirect' in result) return { kind: 'redirect', from: result.redirect.from, to: result.redirect.to };
-  if (!result) return { kind: 'not-found' };
+  if (read && 'redirect' in read) return { kind: 'redirect', from: read.redirect.from, to: read.redirect.to };
+  if (!read) return { kind: 'not-found' };
+  const { result } = read;
 
   const readRevisionRelease = async () => {
     const release = await ports.readRelease(pool, result.subject.release);
@@ -2280,7 +2296,10 @@ async function readSubjectPage(
     input.context === GLOBAL_SUBJECT_CONTEXT &&
     result.subject.type === 'schema:Book' &&
     readableIds.length > 0;
-  const revisionRelease = shareCurrentBase ? undefined : await readRevisionRelease();
+  // The globally active base is immutable. Composed releases retain their live custody lookup.
+  const revisionRelease =
+    (reuseSnapshotVisibility ? read.activeRevisionRelease : undefined) ??
+    (shareCurrentBase ? undefined : await readRevisionRelease());
   if (relatedList.length > 256) throw new TypeError('A related read accepts at most 256 ids');
   let references: Awaited<ReturnType<typeof readRelatedNative>> = {};
   if (readableIds.length) {

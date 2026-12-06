@@ -65,6 +65,21 @@ the full Search journey, independent durable acknowledgements and replay, and bo
 [Managed run log](../../../.temp/neon-performance-audit/integrated-a-mixed-durable.log#L146) ·
 [HTTP and native evidence](../../../.temp/neon-performance-audit/a-mixed-durable-result/native-http/mixed.json)
 
+### Listener comparison preflight
+
+The earlier two-listener diagnostic established that both processes received traffic. Its 85.1 and 92.0
+completed originals/s came from successive populations, with the second arm also recording longer visibility
+lags. It cannot identify a listener-count effect. Reuse the launcher and exact issuer. Give the two arms
+independent copies of the same private PostgreSQL seed captured before publication. Start one publisher per arm
+with a fresh OpenSearch prefix. The check runner has no snapshot repository, and a newly built index has
+different physical identity. Verify both ordinary lanes, the six positive and negative index controls, empty
+opening repair queues and the same ordered Search and full Detail digest before starting traffic.
+
+Hold the total at 32 normal permits, 40 HTTP data sessions, two health sessions, four bearer permits and 32
+wait slots. Split the ingress reservation budget while preserving the per-request ceiling. Run with PostgreSQL
+durability enabled. Stop the comparison on a fixture mismatch or failed durable replay audit. Credit a topology
+gain only when correct completions improve and neither publication lane loses its freshness bound.
+
 ## Ingress limits for the fixed mixed comparison
 
 The frozen 1,000/s × 20 s and 1,050/s × 60 s issuer inputs have conservative cumulative body-reservation bounds of 577,022 B and 1,703,818 B respectively, conditional on the exact encoded Content-Length reaching Bun. Each bound includes all timed arrivals, setup and both publication probes, even if every reservation stays outstanding on a single listener. Both fit the 47,535,576 B minimum per listener on the comparison layout. A POST with absent length reserves 1 MiB before normal admission, so the 32 normal permits cannot establish this bound. The portable probe on the installed body class records actual attempted and held high-water marks and refusals per process. The historical A receipts did not record this ingress fact. [Source, workload calculations and observer](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/mixed-body-bound/README.md)

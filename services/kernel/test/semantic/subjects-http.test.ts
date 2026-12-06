@@ -21,6 +21,7 @@ import { linkProjection } from '../../src/semantic/links.ts';
 
 import { observeSql } from '../content/support/sql-observer.ts';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
+import releaseExists from '../../src/semantic/definitions-exists.sql';
 import initializePublication from '../../src/semantic/subject-page-publication-initialize.sql';
 import lockPublication from '../../src/semantic/subject-page-publication-lock.sql';
 
@@ -214,6 +215,13 @@ test('a committed Book create replays after its property leaves the current rele
   const changed = await activate(published.body.digest, previous.head);
   expect(changed.response.status, JSON.stringify(changed.body)).toBe(200);
   try {
+    await catchUpLinks(id);
+    const historical = await call('GET', `/v1/subjects/${id}`);
+    expect(historical.response.status, JSON.stringify(historical.body)).toBe(200);
+    expect(historical.body).toMatchObject({
+      subject: { id, release: previous.digest },
+      related: { [property]: { labels: bundledRelease.properties[property]!.labels } },
+    });
     const replay = await create(book, key);
     expect(replay.response.status, JSON.stringify(replay.body)).toBe(201);
     expect(replay.body).toEqual(original.body);
@@ -516,7 +524,14 @@ test('a create needs an account, a structured idempotency key, a valid item and 
 });
 
 test('a public subject read completes its permission checks with one normal permit', async () => {
-  const created = await create({ type: 'schema:Book', labels: { en: 'Single permit' } });
+  const property = 'schema:wordCount';
+  const created = await create({
+    type: 'schema:Book',
+    labels: { en: 'Single permit' },
+    statements: {
+      [property]: [{ property: { id: property }, value: { type: 'value', content: { amount: '+100002', unit: '1' } } }],
+    },
+  });
   expect(created.response.status).toBe(201);
   const id = created.body.subject.id as string;
   await catchUpLinks(id);
@@ -524,9 +539,18 @@ test('a public subject read completes its permission checks with one normal perm
   const prepare = spyOn(admission, 'prepare');
   const run = spyOn(admission, 'run');
   const app = createKernel({ pool, access: realAccess.access, tokens, routeKey, admission });
-  const result = await app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
-  expect(result.status).toBe(200);
-  expect((await result.json()).subject.id).toBe(id);
+  const trace = observeSql(pool);
+  try {
+    const result = await app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({
+      subject: { id },
+      related: { [property]: { labels: bundledRelease.properties[property]!.labels } },
+    });
+    expect(trace.records.filter(({ statement }) => statement === releaseExists.sql)).toHaveLength(0);
+  } finally {
+    await trace.close();
+  }
   expect(prepare.mock.calls[0]?.[2]).toEqual(expect.any(Function));
   expect(run.mock.calls.filter(([lane]) => lane === 'normal')).toHaveLength(1);
   expect(admission.running.normal).toBe(0);

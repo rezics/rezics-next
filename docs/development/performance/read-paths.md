@@ -34,6 +34,14 @@ use the separate yield boundary. On disposable PostgreSQL 19, the anonymous Book
 expected Subject with one normal admission and released all permits. The measurement covers the single request's
 composition. Mixed-load queue time and throughput need their own paired run.
 
+For an anonymous Global Detail, property labels can reuse the immutable base release when the
+authorized Subject snapshot observed that exact digest as the active base. The mounted scalar Book
+case preserved the Subject and its property labels with zero additional release existence probes.
+The control on `fb28226f64b2e` issued one probe. Historical and composed revisions retain their
+existing lookup. The mounted historical case reads the original Book after a new active release
+removes its property. The current activation read used by related summaries and viewer actions
+remains separate. [Native HTTP controls](../../../services/kernel/test/semantic/subjects-http.test.ts)
+
 ## Source-level mechanisms
 
 **Repeated presentation and proof.** [Discovery currentness](../../../services/kernel/src/search/discovery-current.ts)
