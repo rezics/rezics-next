@@ -102,7 +102,9 @@ test('mixed Subject community deduplicates cards, carries independent continuati
   );
   expect(html.indexOf('Related Realms')).toBeLessThan(html.indexOf('data-feed-kind="discussion"'));
   expect(html).toContain(`/en/realms/${realm.id}`);
-  expect(html).toContain(`/subjects/${quoteId}/the-fox-speaks/quotations`);
+  expect(html).toContain(
+    `/subjects/${quoteId}/the-fox-speaks/quotations?returnTo=${encodeURIComponent(`${visitHref}#subject-community-feed`)}`,
+  );
   expect(html).toContain('communityCursor=next-feed&amp;realmsCursor=current-realm#subject-community-feed');
   expect(html).toContain('communityCursor=current-feed&amp;realmsCursor=next-realm#subject-community-realms');
 });

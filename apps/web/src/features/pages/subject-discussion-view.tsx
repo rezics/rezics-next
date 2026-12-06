@@ -16,6 +16,7 @@ import type {
   SubjectDiscussionRead,
   SubjectDiscussionView,
 } from './subject-discussion-read';
+import { subjectCommunityVisitReturn } from './subject-visit-return';
 import { ViewHeadingActions } from './view-heading';
 
 const feedAnchor = 'subject-community-feed';
@@ -108,16 +109,20 @@ function DiscussionRow({
   returnHref: string;
 }) {
   const options = { locale: locale as never };
-  if (item.kind === 'quotation')
+  if (item.kind === 'quotation') {
+    const href = subjectCompanionHref({ id: item.id, label: item.label ?? '' }, locale, 'quotations');
+    const returnTo = subjectCommunityVisitReturn(returnHref, locale);
+    const destination = returnTo && returnTo.length <= 2048 ? `${href}?${new URLSearchParams({ returnTo })}` : href;
     return (
       <ContentItem
         data-feed-kind="quotation"
         headingLevel={2}
         title={item.label || m.subject_quotation({}, options)}
-        href={subjectCompanionHref({ id: item.id, label: item.label ?? '' }, locale, 'quotations')}
+        href={destination}
         metadata={<span>{m.subject_quotation({}, options)}</span>}
       />
     );
+  }
   const { kind, thread, place } = item;
   const href = threadLocation(locale, thread, undefined, undefined, undefined, undefined, undefined, returnHref);
   const author = authors?.[thread.authorId];
