@@ -37,8 +37,8 @@ test('installed public root exposes the mounted reading, review, rating and shel
     'idempotency-key': '"original-intent"',
     'Accept-Language': 'ar-EG',
   };
-  await client.boards({ id }).page.get();
-  await client.boards({ id })['pin-advice'].post({ selected: [], pinRevision: '0' }, { headers });
+  await client.audiences({ id }).page.get();
+  await client.audiences({ id })['pin-advice'].post({ selected: [], pinRevision: '0' }, { headers });
   await client.subjects({ id }).threads.get({ query: { place: id, kind: 'discussion', board: id } });
   await client.realms({ realmId: id })['review-destinations'].get({ query: { subjectId: id } });
   await client.libraryYearlyCompletionGoal.get({ query: { year: 2026 } });

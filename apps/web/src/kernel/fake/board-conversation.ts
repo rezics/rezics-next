@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { BoardPageResponse, KernelClient, ReadingPageResponse } from '@rezics/client';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
@@ -106,6 +107,8 @@ function thread(
   };
   return {
     id: threadId,
+    placeId: PAGE_GLOBAL_CONTEXT,
+    audienceId: conversationBoardId,
     boardId: conversationBoardId,
     route: index,
     authorId: opening.authorId,

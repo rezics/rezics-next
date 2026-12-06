@@ -1,4 +1,4 @@
-import { planReads, platformRegistry, type CompositionDocument, type PageContinuation } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument, type PageContinuation } from '@rezics/composition';
 import demoFixtures from '../fixtures.json';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { Fixtures, KernelRecording } from '../fake';
@@ -51,6 +51,8 @@ export function communityThread(
     route: 1,
     authorId: communityAuthor.id,
     kind,
+    placeId: PAGE_GLOBAL_CONTEXT,
+    audienceId: boardId,
     boardId,
     title:
       kind === 'review'

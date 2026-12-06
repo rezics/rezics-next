@@ -80,6 +80,8 @@ const thread = {
   kind: 'discussion',
   licence: 'CC-BY-4.0',
   subjectIds: [],
+  placeId: interfaceRealmId,
+  audienceId: interfaceBoardId,
   boardId: interfaceBoardId,
   visibility: 'published',
   securityRevision: '1',
@@ -223,6 +225,7 @@ function fixtureThread(suffix: number, boardId: string, title: string, text: str
     id: id(suffix),
     title,
     boardId,
+    audienceId: boardId,
     createdAt,
     firstPost: {
       ...thread.firstPost,
@@ -240,6 +243,7 @@ function fixtureThread(suffix: number, boardId: string, title: string, text: str
 function recentThreads(...threads: ReadingPageResponse['thread'][]) {
   return {
     state: 'current' as const,
+    pinRevision: '0',
     complete: true,
     threads: threads.map((thread) => ({
       thread,

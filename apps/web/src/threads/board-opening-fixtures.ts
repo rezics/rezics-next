@@ -1,4 +1,5 @@
 import type { BoardPageResponse } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 
 // Prepared consumer examples checked against the installed generated DTO, never native authority evidence.
@@ -14,6 +15,8 @@ export function boardOpeningCard(index: number): Card {
   return {
     thread: {
       id: threadId,
+      placeId: PAGE_GLOBAL_CONTEXT,
+      audienceId: boardOpeningId,
       boardId: boardOpeningId,
       route: 0,
       kind: 'discussion',

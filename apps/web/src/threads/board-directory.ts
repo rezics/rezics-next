@@ -56,7 +56,7 @@ export function sameBoardContribution(a: BoardContribution | undefined, b: Board
 
 /** The mounted native collection owns anonymous FINAL disclosure, even when credentials are supplied. */
 export function createNativeBoardDirectoryAdapter(
-  client: Pick<KernelClient, 'boards'>,
+  client: Pick<KernelClient, 'audiences'>,
   options: { authorization?: string | null; signal?: AbortSignal } = {},
 ): BoardDirectoryAdapter {
   return async (request) => {

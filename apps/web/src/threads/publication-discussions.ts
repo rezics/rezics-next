@@ -1,6 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import type { DocumentSnapshot } from '@rezics/document';
+import { checkDocument } from '@rezics/document';
 import { documentExcerpt } from '../features/pages/document-excerpt';
 import { isRecord } from '../features/pages/shared';
 import { readPageAuthors, type PageAuthors } from '../identity/read';
@@ -21,18 +21,6 @@ export type DiscussionPage =
       now: string;
     }
   | { state: 'closed' | 'expired' | 'unavailable' };
-
-// Remove this narrow boundary once the generated client includes the publication-place endpoint.
-type PublicationPlaceEndpoint = {
-  'publication-places'(params: { placeId: string }): {
-    threads: {
-      get(options: {
-        query: { kind: 'discussion'; sort: 'hot' | 'new'; limit: number; cursor?: string };
-        fetch?: { signal: AbortSignal };
-      }): Promise<{ status: number; data: unknown; error?: { value: unknown } }>;
-    };
-  };
-};
 
 export function discussionSearch(search: Record<string, unknown>): DiscussionSearch {
   return {
@@ -64,7 +52,7 @@ function projectDiscussion(value: unknown): DiscussionRow {
     title: value.title,
     authorId: value.authorId,
     createdAt: value.createdAt,
-    excerpt: isRecord(body) && isRecord(body.doc) ? documentExcerpt(body as unknown as DocumentSnapshot, 280).text : '',
+    excerpt: checkDocument(body) ? documentExcerpt(body, 280).text : '',
   };
 }
 
@@ -74,10 +62,9 @@ export async function readGlobalDiscussions(
   signal?: AbortSignal,
 ): Promise<DiscussionPage> {
   try {
-    const result = await (client as unknown as PublicationPlaceEndpoint)
-      ['publication-places']({ placeId: PAGE_GLOBAL_CONTEXT })
+    const result = await client['publication-places']({ placeId: PAGE_GLOBAL_CONTEXT })
       .threads.get({
-        query: { ...search, sort: search.sort ?? 'new', kind: 'discussion', limit },
+        query: { ...search, sort: search.sort === 'hot' ? 'hot' : 'newest', kind: 'discussion', limit },
         ...(signal ? { fetch: { signal } } : {}),
       });
     signal?.throwIfAborted();

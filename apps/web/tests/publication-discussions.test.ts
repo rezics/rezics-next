@@ -51,6 +51,9 @@ test('Global discussion browsing requests the exact place, keeps native pins and
   });
   expect(calls[0]!.headers.get('authorization')).toBeNull();
   expect(calls).toHaveLength(2);
+
+  await readGlobalDiscussions(client, {});
+  expect(new URL(calls[2]!.url).searchParams.get('sort')).toBe('newest');
 });
 
 test('ordinary Thread context resolves native Realm or Global place without any Board request', async () => {

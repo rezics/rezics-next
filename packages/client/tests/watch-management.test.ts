@@ -22,7 +22,7 @@ expectTypeOf<AvailableWatch['resourceId']>().toEqualTypeOf<string>();
 expectTypeOf<AvailableWatch['title']>().toEqualTypeOf<string | null>();
 expectTypeOf<UnavailableWatch['state']>().toEqualTypeOf<'unavailable'>();
 expectTypeOf<keyof UnavailableWatch>().toEqualTypeOf<'id' | 'kind' | 'revision' | 'createdAt' | 'state' | 'command'>();
-type BoardWatch = ReturnType<KernelClient['boards']>['watch'];
+type BoardWatch = ReturnType<KernelClient['audiences']>['watch'];
 expectTypeOf<Awaited<ReturnType<BoardWatch['get']>>['data']>().toEqualTypeOf<{
   watching: boolean;
   revision: number;
@@ -174,7 +174,7 @@ test('installed watch inventory preserves sparse cursors, unavailable retry and 
   expect(sent[4]!.url).toBe(sent[5]!.url);
   expect(sent[4]!.headers.get('idempotency-key')).toBe(sent[5]!.headers.get('idempotency-key'));
   expect(await sent[5]!.clone().json()).toEqual({ expectedRevision: 2 });
-  const board = client.boards({ id: boardResource }).watch;
+  const board = client.audiences({ id: boardResource }).watch;
   expect((await board.get()).data).toEqual({ watching: true, revision: 3 });
   expect(
     (

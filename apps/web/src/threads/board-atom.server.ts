@@ -14,7 +14,7 @@ export function boardAtomId(pathname: string): string | undefined {
   return boardAtomRoute.exec(pathname)?.[1];
 }
 
-type BoardClient = Pick<KernelClient, 'boards'>;
+type BoardClient = Pick<KernelClient, 'audiences'>;
 type BoardResource = ReturnType<BoardClient['audiences']>;
 type BoardThreads = NonNullable<Awaited<ReturnType<BoardResource['threads']['get']>>['data']>;
 

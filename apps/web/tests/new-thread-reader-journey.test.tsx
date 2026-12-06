@@ -937,7 +937,8 @@ test('observer and fetch notifications keep the original visit; equal replacemen
     await browser.submit();
     await browser.settle(() => browser.writes.length === 2);
     expect(browser.writes[1]!.data).toMatchObject({
-      boardId: id(6),
+      placeId: second.page.board.realmId,
+      audienceId: id(6),
       subjectIds: [id(32)],
       idempotencyKey: second.page.idempotencyKey,
     });

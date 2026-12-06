@@ -40,21 +40,6 @@ const publication = v.object({
   }),
 });
 
-type Result = { status: number; data: unknown; headers?: HeadersInit; error?: { value: unknown } };
-type RequestOptions = { headers: Record<string, string>; fetch: { cache: 'no-store'; signal: AbortSignal } };
-// Temporary declarations for the two rules operations until the mounted client is emitted.
-type RulesClient = {
-  realms(input: { realmId: string }): {
-    rulesAuthoring: { get(options: RequestOptions): Promise<Result> };
-    'rules-openings': {
-      post(
-        body: Pick<RulesOpeningCommand, 'expectedHead' | 'title' | 'body'>,
-        options: RequestOptions,
-      ): Promise<Result>;
-    };
-  };
-};
-
 export async function prepareRealmRules(
   client: KernelClient,
   authorization: string,
@@ -62,7 +47,7 @@ export async function prepareRealmRules(
   signal: AbortSignal,
 ): Promise<RulesAuthoringRead> {
   try {
-    const result = await (client as unknown as RulesClient).realms({ realmId }).rulesAuthoring.get({
+    const result = await client.realms({ realmId }).rulesAuthoring.get({
       headers: { authorization },
       fetch: { cache: 'no-store', signal },
     });
@@ -83,8 +68,9 @@ export async function publishRealmRulesOpening(
 ): Promise<RulesOpeningResult> {
   const { realmId, idempotencyKey, ...body } = command;
   try {
-    const response = await (client as unknown as RulesClient).realms({ realmId })['rules-openings'].post(body, {
-      headers: { authorization, 'idempotency-key': JSON.stringify(idempotencyKey) },
+    const headers = { authorization, 'idempotency-key': JSON.stringify(idempotencyKey) };
+    const response = await client.realms({ realmId })['rules-openings'].post(body, {
+      headers,
       fetch: { cache: 'no-store', signal },
     });
     if (response.status === 412) return { ok: false, reason: 'conflict' };

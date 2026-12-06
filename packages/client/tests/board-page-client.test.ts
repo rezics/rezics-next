@@ -9,7 +9,7 @@ expectTypeOf<CurrentComments['count']['value']>().toEqualTypeOf<number>();
 expectTypeOf<CurrentComments['source']['position']>().toEqualTypeOf<string>();
 expectTypeOf<UnavailableComments>().not.toBeNever();
 expectTypeOf<BoardPageResponse['rankRefreshedAt']>().toEqualTypeOf<string | null>();
-expectTypeOf<ReturnType<KernelClient['boards']>['page']['get']>().not.toBeNever();
+expectTypeOf<ReturnType<KernelClient['audiences']>['page']['get']>().not.toBeNever();
 
 test('the emitted Board page client preserves its selected reader and frontier', async () => {
   const boardId = '019a1b2c-3d4e-7f00-8a00-000000000001';
@@ -22,7 +22,7 @@ test('the emitted Board page client preserves its selected reader and frontier',
     }) as typeof fetch,
   });
 
-  const result = await client.boards({ id: boardId }).page.get({
+  const result = await client.audiences({ id: boardId }).page.get({
     query: { sort: 'hot', cursor: 'selected-frontier' },
     headers: { authorization: 'Bearer selected-reader' },
   });

@@ -152,85 +152,48 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   )
     throw new Error('Invalid community poll');
   const draft = validateDraft(input, { allowEmptyBody: poll !== null });
-  if ('placeId' in input) {
-    const audienceId = 'audienceId' in input ? input.audienceId : undefined;
-    if (
-      !isPublicationScopeId(input.placeId) ||
-      ('subjectId' in input && !isPublicationScopeId(input.subjectId)) ||
-      'boardId' in input ||
-      'realmId' in input ||
-      ('audienceId' in input && !isPublicationScopeId(audienceId))
-    )
-      throw new Error('Invalid thread publication scope');
-    const base = {
-      ...draft,
-      title: input.title,
-      placeId: input.placeId,
-      ...(typeof audienceId === 'string' ? { audienceId } : {}),
-    };
-    if ('kind' in input && input.kind === 'review') {
-      if (!('subjectId' in input) || !isPublicationScopeId(input.subjectId) ||
-          'subjectIds' in input || 'mediaIds' in input || licence !== undefined || visibility !== undefined)
-        throw new Error('Invalid review draft');
-      return { ...base, kind: 'review', subjectId: input.subjectId, ...reviewCitationSelection(input) };
-    }
-    if (
-      ('kind' in input && input.kind !== undefined && input.kind !== 'discussion') ||
-      'voteCitation' in input ||
-      'voteCitations' in input
-    )
-      throw new Error('Invalid discussion draft');
-    const subjectIds = discussionSubjectIds(input);
-    return {
-      ...base,
-      ...('subjectId' in input && isPublicationScopeId(input.subjectId) ? { subjectId: input.subjectId } : {}),
-      ...(subjectIds.length ? { subjectIds } : {}),
-      ...(licence === undefined ? {} : { licence }),
-      ...(visibility === undefined ? {} : { visibility }),
-      ...(poll ? { poll } : {}),
-    };
-  }
+  const placeId = 'placeId' in input ? input.placeId : undefined;
+  const subjectId = 'subjectId' in input ? input.subjectId : undefined;
+  const audienceId = 'audienceId' in input ? input.audienceId : undefined;
   if (
-    !('boardId' in input) ||
-    typeof input.boardId !== 'string' ||
-    !input.boardId ||
-    input.boardId.length > 128 ||
-    'audienceId' in input
+    !isPublicationScopeId(placeId) ||
+    ('subjectId' in input && !isPublicationScopeId(subjectId)) ||
+    ('audienceId' in input && !isPublicationScopeId(audienceId)) ||
+    'boardId' in input ||
+    'realmId' in input
   )
-    throw new Error('Invalid thread draft');
-  const base = { ...draft, boardId: input.boardId, title: input.title };
-  if ('kind' in input && input.kind !== undefined) {
+    throw new Error('Invalid thread publication scope');
+  const base = {
+    ...draft,
+    title: input.title,
+    placeId,
+    ...(typeof audienceId === 'string' ? { audienceId } : {}),
+  };
+  if ('kind' in input && input.kind === 'review') {
     if (
-      input.kind !== 'review' ||
+      typeof subjectId !== 'string' ||
       'subjectIds' in input ||
+      'mediaIds' in input ||
       licence !== undefined ||
-      visibility !== undefined ||
-      !('subjectId' in input) ||
-      typeof input.subjectId !== 'string' ||
-      !uuid.test(input.subjectId)
+      visibility !== undefined
     )
       throw new Error('Invalid review draft');
-    const selection = reviewCitationSelection(input);
-    return {
-      ...base,
-      kind: 'review',
-      subjectId: input.subjectId,
-      ...selection,
-    };
+    return { ...base, kind: 'review', subjectId, ...reviewCitationSelection(input) };
   }
-  if (('voteCitation' in input && input.voteCitation !== undefined) || 'voteCitations' in input)
+  if (
+    ('kind' in input && input.kind !== undefined && input.kind !== 'discussion') ||
+    'voteCitation' in input ||
+    'voteCitations' in input
+  )
     throw new Error('Invalid discussion draft');
   const subjectIds = discussionSubjectIds(input);
   return {
     ...base,
+    ...(typeof subjectId === 'string' ? { subjectId } : {}),
+    ...(subjectIds.length ? { subjectIds } : {}),
     ...(licence === undefined ? {} : { licence }),
     ...(visibility === undefined ? {} : { visibility }),
     ...(poll ? { poll } : {}),
-    ...('subjectIds' in input
-      ? { subjectIds }
-      : 'subjectId' in input && typeof input.subjectId === 'string'
-        ? { subjectId: subjectIds[0]! }
-        : {}),
   };
 }
 

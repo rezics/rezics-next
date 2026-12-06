@@ -62,13 +62,15 @@ function futureThread(value: unknown) {
     (!('audienceId' in thread) || (typeof audienceId === 'string' && contentId.test(audienceId)))
   )
     return {
-      placeId,
-      ...(typeof subjectId === 'string' ? { subjectId } : {}),
-      ...(typeof audienceId === 'string' ? { audienceId } : {}),
-      idempotencyKey,
+      newThread: {
+        placeId,
+        ...(typeof subjectId === 'string' ? { subjectId } : {}),
+        ...(typeof audienceId === 'string' ? { audienceId } : {}),
+        idempotencyKey,
+      },
     };
   if (keys.length === 2 && typeof thread.boardId === 'string' && contentId.test(thread.boardId))
-    return { boardId: thread.boardId, idempotencyKey };
+    return { newThread: { boardId: thread.boardId, idempotencyKey } };
   throw invalidRequest();
 }
 
@@ -155,7 +157,7 @@ async function reservationInput(request: Request): Promise<SiteReservation> {
     return { containerId: fields.containerId, ...shared, purpose: shared.purpose };
   }
   if (shared.purpose !== 'post-image') throw invalidRequest();
-  return { newThread: futureThread(fields.newThread), ...shared, purpose: 'post-image' };
+  return { ...futureThread(fields.newThread), ...shared, purpose: 'post-image' };
 }
 
 function publicMedia({ id, state, mediaType, byteCount, sha256, containerId }: Media) {

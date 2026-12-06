@@ -88,7 +88,7 @@ test('each recorded JSON response type-checks against the kernel client', async 
     "type SpaceResponse = Data<ReturnType<ReturnType<KernelClient['spaces']>['get']>>;",
     "type RealmRoutes = ReturnType<KernelClient['realms']>;",
     "type RealmResponse = Data<ReturnType<RealmRoutes['get']>>;",
-    "type RealmBoardsResponse = Data<ReturnType<RealmRoutes['boards']['get']>>;",
+    "type RealmBoardsResponse = Data<ReturnType<RealmRoutes['audiences']['get']>>;",
     "type RealmPublicationsResponse = Data<ReturnType<RealmRoutes['publications']['get']>>;",
     "type RealmMemberResponse = Data<ReturnType<RealmRoutes['members']['me']['get']>>;",
     'type RealmSubjectsResponse = { subjects: Record<string, SubjectResponse> };',
