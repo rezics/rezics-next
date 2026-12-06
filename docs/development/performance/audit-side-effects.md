@@ -367,16 +367,34 @@ transaction cleanup, the List reader, and the mounted Detail Source withdrawal r
 Keep a PostgreSQL-side statement timeout. In a disposable PostgreSQL 18.6 control with the pinned driver, the
 backend still executed the same query 140 ms after the client timed out and released its checkout with an error.
 A timeout calculated before dispatch also let a statement finish 1,032 ms into a 600 ms lease after queueing.
-A static two-statement Simple Query calculated its timeout at dequeue and measured 0.200 to 0.141 ms median
-against two separate exchanges. Before adopting this exchange on the mounted Search path, prove shorter native
-timeouts, both statements' work admission, snapshot semantics, restored session settings, and safe handoff or
-discard on each error. The extended-protocol prototype corrupted prepared-statement name reuse after an error.
-In a separate PostgreSQL 19.0 probe, a simple `SELECT 1; BEGIN` returned to the pool with transaction
-status `T` because the lease tracked only the leading SQL command. Before using multi-statement exchanges,
-track successful completion from PostgreSQL's ReadyForQuery status. A server error can reach the driver before
-ReadyForQuery, so an errored exchange still needs confirmed settlement or disposal before handoff.
-[Native cancellation and exchange probe](../../../.temp/neon-performance-audit/side-effects-wave-1/single-statement-deadline-probe.log) ·
-[Native checkout status probe](../../../.temp/neon-performance-audit/side-effects-wave-2/read-ready-state/probe.log)
+An in-statement timeout change in a CTE or PL/pgSQL function left the original timer running. Changing
+`transaction_timeout` canceled the work by terminating the backend. The extended-protocol prototype corrupted
+prepared-statement name reuse after an error.
+
+Standalone Global Definition head reads now send the local timeout setup and the fixed route-zero pointer
+SELECT in one Simple Query exchange. The implicit transaction restores the session setting and respects a
+shorter pre-existing timeout. The single idle checkout has no earlier query occupying its driver queue.
+Calls with a work meter retain separate statements because the meter can refuse the setup reply before a
+payload is admitted. An inherited read snapshot remains the observation owner. A cold release still reads the
+body and its pointer together in a subsequent repeatable-read snapshot. Bounded Search head reads use the
+declared native statement directly, avoiding a runtime catalogue probe even when the prepared plan is cold.
+
+The lease now tracks PostgreSQL's ReadyForQuery transaction status. The preceding version returned sessions
+in `T` or `E` after batches starting with SELECT. The fixed native controls rolled back and reused the same idle
+backend after both successful and failed batches. An ErrorResponse before ReadyForQuery retains checkout
+custody until the driver drains. A missing ReadyForQuery expires and discards the checkout. A later
+ErrorResponse cannot register another drain waiter on the retired lease.
+
+Seven alternating loopback pairs using PostgreSQL 19.0 and the fixed pointer on the same warm backend
+moved the median per-arm p50 from 0.273 to 0.166 ms and p95 from 0.319 to 0.191 ms.
+Both arms returned the same head and preserved the session setting. With a 160 ms application allowance
+and an initially unlimited session, a 5 s statement was observed active on the original backend and had
+stopped by 163 ms. This price covers the pointer exchange and its checkout, apart from HTTP and authorization.
+Approved run `mxca13xo-69f6d1f4` passed the mounted Definition and Detail withdrawal files. The warm HTTP
+read dispatched one exchange for the pointer and timeout setup. The metered check kept its three ordered
+statements, and bounded Search retained one charged head read after the activation changed.
+[Native timeout alternatives](../../../.temp/neon-performance-audit/side-effects-wave-2/one-statement-timeout-native/receipt.md) ·
+[Checkout and exchange receipts](../../../.temp/neon-performance-audit/side-effects-wave-3/read-statement-exchange/receipt.md)
 
 ## Keep Definition bodies bounded and observe committed lineage
 
