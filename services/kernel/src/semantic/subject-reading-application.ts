@@ -160,6 +160,7 @@ export type SubjectReadOptions = {
   languages?: readonly string[];
   authorize?: SummaryDependencies['authorize'];
   prepareSummaryBatch?: () => Promise<SubjectSummaryBatchAuthorizer>;
+  reuseSnapshotVisibility?: boolean;
   seen?: readonly SubjectComponent[];
   observeMissingCheckpoint?: boolean;
   deadline?: number;
@@ -286,6 +287,8 @@ export type SummaryDependencies = {
   /** The active release, resolved once by the caller for the whole page. */
   release: Release;
   authorize: (client: Pick<PoolClient, 'query'>, id: string, batch: readonly string[]) => Promise<boolean>;
+  /** Prepare the ordinary permission formula for rows proven visible on its read snapshot. */
+  prepareSnapshotDecisions?: () => Promise<SubjectSummaryBatchAuthorizer>;
   /** Reader suitability policy. Withholding an image never withholds the subject. */
   maySeeCover?: (media: string, subject: string) => boolean;
 };
@@ -852,7 +855,11 @@ async function readSummaryBatch(
     canBatchSummaryDecisions(deps);
   // A Book representative found in this snapshot can use the same prepared actor/action.
   // Its own native permission decision must still execute on this snapshot.
-  const decideBook = guestBook ? await prepareSummaryDecisions({ ...deps, deadline }) : undefined;
+  const decideBook = guestBook
+    ? await prepareSummaryDecisions({ ...deps, deadline })
+    : !owned && 'prepareSnapshotDecisions' in deps
+      ? await deps.prepareSnapshotDecisions?.()
+      : undefined;
   const preparePlan = decideBook ? undefined : prepare;
   let plan: Map<string, string> | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -1347,6 +1354,7 @@ async function disclosedTargets(
   authorize: SummaryDependencies['authorize'] | undefined,
   prepareSummaryBatch: (() => Promise<SubjectSummaryBatchAuthorizer>) | undefined,
   deadline: number,
+  reuseSnapshotVisibility = false,
 ): Promise<SupportedFact[]> {
   const types = factDataTypes(
     release,
@@ -1390,13 +1398,19 @@ async function disclosedTargets(
           ),
         ];
         const redirectStates = await loadRelatedIdentities(client, redirectIds);
-        const authorized = [
-          ...new Set([
-            ...visible,
-            ...redirectIds.filter((id) => routeOf(id) !== null && redirectStates.get(id)?.visibility === 'visible'),
-          ]),
-        ];
-        const decisions = authorized.length ? await decide(client, authorized) : new Map<string, boolean>();
+        const authorized = new Set([
+          ...visible,
+          ...redirectIds.filter((id) => routeOf(id) !== null && redirectStates.get(id)?.visibility === 'visible'),
+        ]);
+        const decisions = authorized.size
+          ? await decide(
+              client,
+              [...authorized],
+              reuseSnapshotVisibility
+                ? async (_client, ids) => Object.fromEntries(ids.map((id) => [id, authorized.has(id)]))
+                : undefined,
+            )
+          : new Map<string, boolean>();
         const allowed = new Map<string, boolean>();
         for (const id of pending) {
           const state = states.get(id);
@@ -1865,6 +1879,8 @@ async function readSubjectNative(
   const snapshot = await readSnapshot(id);
   if (!snapshot) return null;
   const { rows, component, release, layerDigest, resolution, relationCounts, active } = snapshot;
+  const reuseBookVisibility =
+    summaries.reuseSnapshotVisibility && rows[0]!.type === 'schema:Book' && !snapshot.members.length;
   const supported = await disclosedTargets(
     pool,
     release,
@@ -1872,6 +1888,7 @@ async function readSubjectNative(
     summaries.authorize,
     summaries.prepareSummaryBatch,
     deadline,
+    reuseBookVisibility,
   );
   // Membership is current identity state, never revision/candidate history. Each admitted original
   // contributes only live displayed terms and selected slots, with fresh original Access and fences.
@@ -1956,6 +1973,7 @@ async function readSubjectNative(
               routeKey,
               deadline,
               release: active.release,
+              ...(reuseBookVisibility && { prepareSnapshotDecisions: summaries.prepareSummaryBatch }),
               authorize:
                 summaries.authorize ??
                 (async (connection, subject) => subject === id && authorize(connection as PoolClient)),
@@ -2185,6 +2203,8 @@ async function readSubjectPage(
 ): Promise<SubjectReadingPageResult> {
   const { runtime } = input;
   const { pool, routeKey, actor, access, deadline } = runtime;
+  const reuseSnapshotVisibility =
+    actor.kind === 'anonymous' && input.context === GLOBAL_SUBJECT_CONTEXT && !runtime.work;
   const authorizeSummary = summaryAuthorization(async (id, batch) => {
     if (routeOf(id) === null) return async () => false;
     return input.authorization.prepareSummary(id, batch);
@@ -2195,9 +2215,8 @@ async function readSubjectPage(
       application.readSubject(pool, input.subject, async () => false, input.context, routeKey, {
         languages: input.languages,
         ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
-        ...(actor.kind === 'anonymous' &&
-          input.context === GLOBAL_SUBJECT_CONTEXT &&
-          !runtime.work &&
+        reuseSnapshotVisibility,
+        ...(reuseSnapshotVisibility &&
           ports.readPublishedBookSummary && {
             readPublishedBookSummary: (original, digest) =>
               ports.readPublishedBookSummary!(runtime, original, input.languages, digest),
@@ -2330,6 +2349,10 @@ async function readSubjectPage(
             deadline,
             release: active.release,
             authorize: authorizeSummary,
+            ...(reuseSnapshotVisibility &&
+              shareCurrentBase && {
+                prepareSnapshotDecisions: input.authorization.prepareSummaryBatch,
+              }),
           },
           referencedIds,
           { languages: input.languages },

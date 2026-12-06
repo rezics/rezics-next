@@ -356,6 +356,20 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(fenced.response.status).toBe(200);
     expect(fenced.response.body.subject.statements['schema:author']).toBeUndefined();
 
+    const relatedBook = historical[2]!;
+    await fixture.checked('POST', `/v1/subjects/${author}:hide`, { reason: 'Withhold the related author' });
+    await fixture.drain();
+    const withheldAuthor = await detail(relatedBook);
+    expect(withheldAuthor.response.status).toBe(200);
+    expect(withheldAuthor.response.body.subject.statements['schema:author']).toBeUndefined();
+    expect(withheldAuthor.response.body.related[author]).toBeUndefined();
+    await fixture.checked('POST', `/v1/subjects/${author}:restore`, { reason: 'Restore the related author' });
+    await fixture.drain();
+    const restoredAuthor = await detail(relatedBook);
+    expect(restoredAuthor.response.status).toBe(200);
+    expect(restoredAuthor.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
+    expect(restoredAuthor.response.body.related[author]?.labels.en).toBe('Native author');
+
     const account = fixture.accounts.editor;
     const owners = (
       await fixture.db.admin.query(

@@ -1373,10 +1373,9 @@ function subjectRoutes(
                   actions: new Set(['subject:read']),
                   context: { pool, deadline: job.deadline },
                 });
-                return async (client, ids) => {
+                return async (client, ids, eligibility = relatedReadDecisionEligibility()) => {
                   const allowed = new Map<string, boolean>();
                   const routable = [...new Set(ids)].filter((id) => routeOf(id) !== null);
-                  const eligibility = relatedReadDecisionEligibility();
                   for (let offset = 0; offset < routable.length; offset += 200) {
                     const batch = routable.slice(offset, offset + 200);
                     const read = await decisions.decide(client, {
