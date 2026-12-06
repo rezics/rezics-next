@@ -35,7 +35,11 @@ import {
   type Actor,
   type ReadDecisionEligibility,
 } from '../request/access.ts';
-import { relatedReadDecisionEligibility, relatedReadEligibility } from './eligibility.ts';
+import {
+  readAuthorizedSubjectIdentity,
+  relatedReadDecisionEligibility,
+  relatedReadEligibility,
+} from './eligibility.ts';
 import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Item, type Statement } from './item.ts';
 import { propertySlotViews, slotId, slotView } from './slots.ts';
 import { chooseLabel } from './language.ts';
@@ -1536,19 +1540,8 @@ async function readSubjectNative(
       const preflight = await withReadTransaction(
         pool,
         async (client) => {
-          const identity = await readSubjectIdentity.run(
-            preparedStatementClient(
-              client,
-              readSubjectIdentity['~standard'].query.text,
-              'semantic_subject_identity_v1',
-            ),
-            {
-              route,
-              subject_id: subjectId,
-              partition_no: partitionOf(route),
-            },
-          );
-          if (!identity || identity.visibility !== 'visible' || !(await initialAuthorize(client))) return null;
+          const identity = await readAuthorizedSubjectIdentity(pool, client, route, subjectId, initialAuthorize);
+          if (!identity) return null;
           if (identity.redirect && identity.redirect !== terminal)
             throw new SubjectRedirectError(subjectId, identity.redirect);
           const component = {

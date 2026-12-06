@@ -11,7 +11,7 @@ import type {
 import { addAccessWork, EMPTY_ACCESS_WORK, type AccessWork, type AccessWorkProducer } from '../access/work.ts';
 import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import type { AccessCheck, ReadDecisionEligibility, Resource } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -272,11 +272,10 @@ export async function readAuthorizedSubjectIdentity(
   subject: string,
   authorize: (client: PoolClient) => Promise<boolean>,
 ) {
-  const identity = await readSubjectIdentity.run(client, {
-    route,
-    subject_id: subject,
-    partition_no: partitionOf(route),
-  });
+  const identity = await readSubjectIdentity.run(
+    preparedStatementClient(client, readSubjectIdentity['~standard'].query.text, 'semantic_subject_identity_v1'),
+    { route, subject_id: subject, partition_no: partitionOf(route) },
+  );
   if (identity?.visibility !== 'visible') return null;
   const allowed = await identityReads.run({ pool, client, subject, revision: identity.securityRevision }, () =>
     authorize(client),
