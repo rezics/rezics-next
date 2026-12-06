@@ -28,7 +28,7 @@ import {
 } from '../../src/search/generations.ts';
 import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
 import { maintenanceCutCandidates } from '../../src/search/discovery-maintenance-cuts.ts';
-import { discoveryIndexName } from '../../src/search/indices.ts';
+import { createDiscoveryIndex, discoveryIndexName } from '../../src/search/indices.ts';
 import { DiscoveryReviewFrontierError } from '../../src/search/operation-outcomes.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import {
@@ -158,6 +158,23 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       missingKinds: ['space'],
     });
     expect(await discoveryGenerations(pool, prefix)).toEqual([]);
+    const fencedAccountHome = homes - 2;
+    const fencedAccountRoute = fencedAccountHome * 16;
+    const fencedAccount = newId(fencedAccountRoute);
+    await runCommand(pool, { partition: fencedAccountHome }, async (tx) => {
+      await tx.query(
+        `INSERT INTO access.account(route,account_id,kind,state,authn_fenced,transaction_id)
+         VALUES ($1,$2,'actor','active',true,$2)`,
+        [fencedAccountRoute, fencedAccount],
+      );
+      return {
+        value: null,
+        events: [
+          { type: 'com.rezics.access.account-updated.v1', subject: fencedAccount, data: { accountId: fencedAccount } },
+        ],
+      };
+    });
+    expect((await entry.accounts.count(fencedAccountHome)).count).toBe(0);
     const allocation = await requestDiscoveryRebuild(request);
     expect(allocation).toEqual({ previous: null, generation });
     expect(await requestDiscoveryRebuild(request)).toEqual(allocation);
@@ -190,6 +207,32 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
 
     // Omitted homes have no rows and cannot pass the full generation's inventory check.
     await pool.query('DELETE FROM search.discovery_population WHERE prefix=$1 AND partition_no >= $2', [prefix, homes]);
+    const emptyReview = resolved.metadataProducers.review!.readEmptyFirstPages!;
+    await advanceDiscovery({
+      ...options,
+      metadataProducers: {
+        ...resolved.metadataProducers,
+        review: {
+          ...resolved.metadataProducers.review!,
+          async readEmptyFirstPages(partitions) {
+            // Leave the ordinary reconciliation refusal test one genuinely pending home.
+            return emptyReview(partitions.filter((partition) => partition !== 0));
+          },
+        },
+      },
+    });
+    expect((await discoveryGenerations(pool, prefix))[0]?.state).toBe('populating');
+    const earlyAccounts = await pool.query<{ partition: number; complete: boolean; certified: boolean }>(
+      `SELECT partition_no AS partition,complete,certified FROM search.discovery_population
+       WHERE prefix=$1 AND generation=$2 AND owner='accounts' ORDER BY partition_no`,
+      [prefix, generation],
+    );
+    expect(earlyAccounts.rows.find(({ partition }) => partition === fencedAccountHome)).toMatchObject({
+      complete: true,
+      certified: false,
+    });
+    const earlyCertified = new Set(earlyAccounts.rows.filter((row) => row.certified).map((row) => row.partition));
+    expect(earlyCertified.size).toBeGreaterThan(32);
     const owners = ['accounts', 'collection', 'review', 'semantic', 'space'];
     let heldReview = false;
     for (let turn = 0; turn < 16; turn++) {
@@ -462,6 +505,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       [prefix, generation],
     );
     const home = empty.rows[0]!.partition_no;
+    expect(earlyCertified.has(home)).toBe(true);
     const route = home * 16;
     const id = newId(route);
     const target = (await discoveryGenerations(pool, prefix))[0]!;
@@ -632,6 +676,16 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     const changed = await repair.repairAccount(id, 'changed-cut', { deadline });
     expect(changed.account?.account?.revision).not.toBe(present.account?.account?.revision);
     await expect(verifyRetained()).rejects.toThrow('Native repair receipt or final writer fence changed');
+
+    // A restored physical name cannot reuse the cohort's old absence receipts.
+    await search.request('DELETE', `/${index}`);
+    await createDiscoveryIndex(search, prefix, generation, Bun.randomUUIDv7());
+    await advanceDiscovery(options);
+    expect((await discoveryGenerations(pool, prefix))[0]).toMatchObject({
+      state: 'retiring',
+      uuid: target.uuid,
+      incarnation: target.incarnation,
+    });
   } finally {
     try {
       const owned = await search.request<{ indices: { name: string }[] }>(

@@ -62,6 +62,11 @@ Decision: Search discovery batches at most 128 durable owner/partition frontiers
 Initial population batches can commit empty first pages together after fresh capability checks. Each producer checks
 for raw candidates in its exact homes. Review also compares fresh native cuts across two snapshots. A home with raw
 candidates or an inconclusive observation uses the ordinary page and its continuation.
+For a cold generation, an untouched frontier can settle initial population and certification in the same
+checkpoint. Account and Semantic supply raw key absence beside their census in the native snapshot. Existing
+producer cuts and physical generation custody cover the remaining owners. Every early certificate retains its home
+and owner position for final full-inventory checks and replay. A first birth or authorization change can reopen its
+home through those ordinary checks.
 Initial empty frontiers within a selection of at most 100 homes can share one complete search under physical
 generation custody. A hit or inconclusive result leaves the ordinary eight-frontier waves in charge. Counts,
 positions, ownership epochs and

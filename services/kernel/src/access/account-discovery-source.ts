@@ -120,15 +120,27 @@ function indexed(row: AccountRow, found: Awaited<ReturnType<typeof claims>>) {
 
 /** Native source only; neither routing text keys nor caller policy belong in this factory. */
 export function accountDiscoverySource(pool: Pool): AccountDiscoverySource {
-  async function countPartitions(partitions: readonly number[]) {
+  async function countPartitions(
+    partitions: readonly number[],
+    { includeRawAbsence = false }: { includeRawAbsence?: boolean } = {},
+  ) {
     if (partitions.length > 100) throw new RangeError('Account discovery counts at most 100 partitions');
     for (const partition of partitions) partitionKey(partition);
     return withReadTransaction(pool, async (client) => {
-      const { rows } = await client.query<{ partition: number; position: string; population: string | null }>(
-        `SELECT p.partition_no AS partition,p.position::text,a.population::text
+      const { rows } = await client.query<{
+        partition: number;
+        position: string;
+        population: string | null;
+        rawEmpty: boolean | null;
+      }>(
+        `SELECT p.partition_no AS partition,p.position::text,a.population::text,
+           CASE WHEN $2::boolean THEN p.write_state='active' AND NOT EXISTS (
+             SELECT 1 FROM access.account raw
+             WHERE raw.route>=p.partition_no*16 AND raw.route<(p.partition_no+1)*16
+           ) END AS "rawEmpty"
          FROM core.partition p LEFT JOIN access.account_discovery_population a USING (partition_no)
          WHERE p.partition_no=ANY($1::integer[])`,
-        [partitions],
+        [partitions, includeRawAbsence],
       );
       const byPartition = new Map(rows.map((row) => [row.partition, row]));
       return new Map(
@@ -138,7 +150,14 @@ export function accountDiscoverySource(pool: Pool): AccountDiscoverySource {
           if (row.population === null) throw new Error('Account discovery census is not installed');
           const count = Number(row.population);
           if (!Number.isSafeInteger(count)) throw new RangeError('Account discovery census exceeds safe integer range');
-          return [partition, { position: BigInt(row.position), count }] as const;
+          return [
+            partition,
+            {
+              position: BigInt(row.position),
+              count,
+              ...(includeRawAbsence && { rawEmpty: row.rawEmpty === true }),
+            },
+          ] as const;
         }),
       );
     });

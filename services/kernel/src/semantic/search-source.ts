@@ -424,18 +424,28 @@ export function subjectSource(
   // The normal worker uses this native Source for both index writers. Retain
   // only authored terms; the other owner observations still open afresh.
   const retainedBookTerms = new Map<string, RetainedBookTerms>();
-  async function countPartitions(partitions: readonly number[]) {
+  async function countPartitions(
+    partitions: readonly number[],
+    { includeRawAbsence = false }: { includeRawAbsence?: boolean } = {},
+  ) {
     if (partitions.length > 100) throw new RangeError('Subject discovery counts at most 100 partitions');
     for (const partition of partitions) assertPartition(partition);
     return inSearchSnapshot(pool, async (client) => {
-      const rows = await count.run(client, { partitions: [...partitions] });
+      const rows = await count.run(client, { partitions: [...partitions], include_raw_absence: includeRawAbsence });
       const byPartition = new Map(rows.map((row) => [row.partition, row]));
       return new Map(
         partitions.map((partition) => {
           const row = byPartition.get(partition);
           if (!row) throw new CommandUnavailableError('fenced', partition);
           if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
-          return [partition, { position: BigInt(row.position), count: Number(row.visible) }] as const;
+          return [
+            partition,
+            {
+              position: BigInt(row.position),
+              count: Number(row.visible),
+              ...(includeRawAbsence && { rawEmpty: row.rawEmpty === true }),
+            },
+          ] as const;
         }),
       );
     });

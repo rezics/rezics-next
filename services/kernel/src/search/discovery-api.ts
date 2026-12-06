@@ -58,7 +58,10 @@ export interface AccountDiscoverySource {
     homes: readonly Readonly<{ partition: number; ids: readonly string[] }>[],
   ): Promise<readonly AccountSnapshot[]>;
   count(partition: number): Promise<{ partition: number; position: bigint; count: number }>;
-  countPartitions?(partitions: readonly number[]): Promise<ReadonlyMap<number, { position: bigint; count: number }>>;
+  countPartitions?(
+    partitions: readonly number[],
+    options?: { includeRawAbsence?: boolean },
+  ): Promise<ReadonlyMap<number, { position: bigint; count: number; rawEmpty?: boolean }>>;
   readEmptyFirstPages?(partitions: readonly number[]): Promise<ReadonlyMap<number, bigint>>;
   page(
     partition: number,
