@@ -39,7 +39,10 @@ export async function emitMessagingChange(client: Client, change: MessagingSigna
     'rezics_messaging_change',
     conversationIds.map((conversationId) => JSON.stringify({ conversationId, messageId })),
   ]);
-  return recipients.map(({ account_id }) => account_id);
+  return recipients.map(({ account_id }) => {
+    if (account_id === null) throw new Error('Messaging delivery append omitted the recipient');
+    return account_id;
+  });
 }
 
 export class InvalidMessagingDeliveryCursor extends Error {}
