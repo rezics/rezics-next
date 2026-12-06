@@ -2,6 +2,44 @@
 
 [Runtime performance index](README.md) · [Acceptance workload](../../goals/performance.md#acceptance)
 
+## Book version closeout, 2026-12-06
+
+This closeout covers the ordinary Book path on `codex/rezics-performance`. Exact title, keyword and word-count search, ranked continuation, current Detail, and durable Create with ordinary publication remain the acceptance unit. The full mixed acceptance is open. The capacity estimates below use existing measurements on previous builds.
+
+### Committed changes and qualification
+
+| Change | Source and evidence |
+| --- | --- |
+| Current Book Detail and Search card | `7e574b5be6e29` reuses same-snapshot visibility for public Detail. `320e4d7dddf24` reduced a representative Detail control from 46 to 44 SQL reads. `90370d1331808` gives Summary and List one anonymous permission preparation while keeping separate current decisions at disclosure. |
+| Exact Book Search entrance and rank wait | `6c3d53eb17bd4` reads both opening gates in one SQL statement and keeps terminal reauthorization. `0177eb456deca` reduces an empty Review population admission probe from two observations to one. Actual Review pages still reobserve. `d3230f9c6c503` can yield a bounded normal permit during signed rank transport and reacquire it before continuing. |
+| Ordinary publication | `9ffc4500f133e` removes a duplicate Account read when repairing a cold page. `3c79b7ff123e9` restricts publication checks to the exact home keys. The cold Book enrollment fix was published on `dev` as `52d16418df567`. |
+| HTTP normal admission | `40d15c0ea0adf` on Origin `dev` and `c37b8f3e2c35e` on Performance retain the configured normal queue limit. Configuration and Admission behavior passed focused checks. The separate mounted startup control timed out while analyzing SQL. |
+| Book Create contention | `9a0729ba29c38` can yield the normal permit during retry backoff after Core closes the failed native attempt. The next attempt waits for readmission before fresh authorization. The original deadline and durable receipt behavior still apply. Six focused tests with 30 assertions cover real rollback, same-home work during backoff, expiry, bounded readmission and byte-equal ordinary HTTP replay. |
+
+### Last complete measurement and planning envelope
+
+On December 6, managed A run `mxbobbzj-d603f3f3` measured `caf16f9ab34ca` with 12 logical CPUs, an 11-core shared quota, one HTTP listener, 32 normal permits, 40 HTTP database sessions and one ordinary publisher. The uninstrumented 20-second arm opened with six Books and ended with 43 after the timed window and drain. At 250 offered original actions/s in a 75% Detail, 15% Search, 10% Create mix, **1,834 originals completed in the window (91.7/s)**.
+
+| Measured outcome | Count or rate |
+| --- | ---: |
+| Correct standalone Details | 1,789, or 89.45/s |
+| Complete exact Search journeys with continuation and Detail | 14, or 0.70/s |
+| Independently audited durable Create acknowledgements | 31, or 1.55/s |
+| Search originals reaching an exact first HTTP page in 200 ms | 0 of 750 |
+| Failed original actions | 3,167 of 5,001 dispatched |
+
+One acknowledged publication probe reached ordinary Subject Search in 1.716 s and Discovery in 11.631 s. Its replay was refused under load. The listener main thread ran for 97.84% of the sampled interior. A separate instrumented arm attributed 141.58 normal permit-seconds to 77 fully admitted Create requests that ultimately returned 503, equal to 22.1% of the window's normal permit budget. In that same arm, 44 successful Creates audited through drain had a median 1.314 s from request start to the receipt statement and 48 ms from that statement to acknowledgement. Those two medians describe successful requests. The failing requests have no equivalent stage breakdown. [Managed run receipt](../../../.temp/book-mixed-a-resume-2026-12-06/managed-faithful-mixed.log#L146) · [Focused backoff and HTTP replay checks](../../../.temp/book-mixed-a-resume-2026-12-06/closeout-book-create-backoff-final.log)
+
+For a single-host pilot, the following planning scenarios reserve more than half of the corresponding saturated completion rate. Use them independently. They are workload assumptions for sizing a pilot, with service quality and sustained operation still unqualified.
+
+| Pilot workload | Assumed requests or journeys per active user | Approximate simultaneously active users |
+| --- | --- | ---: |
+| Mainly public Detail, 20–40 Details/s | One Detail every 10 seconds | 200–400 |
+| Search-led, 0.17–0.33 complete Search journeys/s | One exact Search journey every minute | 10–20 |
+| Same Search budget with longer reading time | One exact Search journey every five minutes | 50–100 |
+
+The older restored catalogue contained **7,271 Subjects and 28,207 fact rows** on PostgreSQL with the serving index. The current Book measurement used the much smaller controlled corpus above. A tentative initial data budget is **about 5,000 Subjects and 20,000 facts** at a comparable mix and record shape. Index term frequency, renderable relation fanout, edit rates, retained generations and rebuilds can change the envelope. Current mixed service at 100,000 or one million Books remains unqualified. The 1,639/s and roughly 2,100/s figures describe conditional design ceilings. [Historical restored catalogue](#reusing-the-populated-fixture-on-the-861-migration-branch) · [Conditional design ceilings](feasible-design.md#single-host-sensitivity-at-3000-useful-requestss)
+
 ## Ingress limits for the fixed mixed comparison
 
 The frozen 1,000/s × 20 s and 1,050/s × 60 s issuer inputs have conservative cumulative body-reservation bounds of 577,022 B and 1,703,818 B respectively, conditional on the exact encoded Content-Length reaching Bun. Each bound includes all timed arrivals, setup and both publication probes, even if every reservation stays outstanding on a single listener. Both fit the 47,535,576 B minimum per listener on the comparison layout. A POST with absent length reserves 1 MiB before normal admission, so the 32 normal permits cannot establish this bound. The portable probe on the installed body class records actual attempted and held high-water marks and refusals per process. The historical A receipts did not record this ingress fact. [Source, workload calculations and observer](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/mixed-body-bound/README.md)
