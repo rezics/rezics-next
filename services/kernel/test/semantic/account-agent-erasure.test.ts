@@ -6,7 +6,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import type { CommandAuthorization } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { accessCheck, type AccountActor, type Resource } from '../../src/request/access.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { accountAgentId, AccountAgentVerificationError } from '../../src/semantic/agents.ts';
 import { ensureAccountAgent, verifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -105,16 +105,24 @@ test("an erased account's agent keeps no label, current or past, and a later ens
   const firstName = `First private name ${randomUUID()}`;
   const secondName = `Second private name ${randomUUID()}`;
   await ensureAccountAgent(pool, { ...options, name: firstName, language: 'en' });
+  const firstKey = (
+    await admin.query<{ erasure_key: string }>(
+      "SELECT erasure_key FROM semantic.fact WHERE route=$1 AND subject_id=$2 AND kind='label'",
+      [route, agent],
+    )
+  ).rows[0]!.erasure_key;
   await ensureAccountAgent(pool, { ...options, name: secondName, language: 'ja' });
   expect(
     (await admin.query("SELECT body FROM semantic.fact WHERE subject_id = $1 AND kind = 'label'", [agent])).rows,
   ).toEqual([{ body: secondName }]);
   // The replaced label survives only as restricted erasure-source custody, recorded in the producer's transaction.
-  const removed = await admin.query<{ n: number }>(
-    "SELECT count(*)::int AS n FROM semantic.erasure_source_disposition WHERE partition_no = $1 AND store = 'fact' AND disposition = 'removed'",
-    [partitionOf(routeOf(agent)!)],
+  const removed = await admin.query(
+    `SELECT d.store,d.disposition FROM semantic.erasure_source_disposition d
+     JOIN semantic.fact f ON f.route/16=d.partition_no AND f.recorded_transaction_id=d.transaction_id
+     WHERE f.route=$1 AND f.subject_id=$2 AND f.kind='label' AND d.record_key=$3`,
+    [route, agent, firstKey],
   );
-  expect(removed.rows[0]!.n).toBeGreaterThan(0);
+  expect(removed.rows).toEqual([{ store: 'fact', disposition: 'removed' }]);
   await realAccess.grant({ route, id: agent }, 'owner', 'subject:read');
   const read = async () => {
     const deadline = requestDeadline();

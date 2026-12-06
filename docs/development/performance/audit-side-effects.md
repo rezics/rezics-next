@@ -324,13 +324,24 @@ row trigger received each physical leaf name. An explicit trigger argument retai
 The statement trigger received the parent name and one transition table containing all three rows. On the same
 64-leaf table, a home predicate on `route / 16` planned 64 leaves. The equivalent half-open route range planned one.
 
-The current Fact immutability gate and deferred removal disposition use `TG_TABLE_NAME` as a logical store name.
-Make that store an explicit owner value before changing its physical table. Keep all fact writes on the parent
-while the statement transition trigger combines canonical signals. Rework hot per-home predicates as equivalent
-bounded ranges on the actual partition key. Before selecting a leaf count, compare real mixed reads and writes,
-erasure and replay across leaves, vacuum work, index footprint, and build duration at a size larger than cache.
-[Fact owner schema](../../../services/kernel/db/semantic/schema.sql) ·
-[Native trigger and pruning control](../../../.temp/neon-performance-audit/side-effects-wave-1/physical-partitioning/fact-route.log)
+The Fact mutation gate and deferred removal now use the logical store. Fact Source capture and local
+erasure combine the home-first index equality with the raw route range. On PostgreSQL 19.0 at
+64, 512 and 4,096 additional facts in one home, the original local erasure lookup used 4, 8 and
+51 shared buffers in the installed heap. The combined predicate used one index search and 3
+shared buffers at each scale. At 4,096, the historical deletion's target seek fell from 23 to
+3 shared buffers and the latest retraction's from 21 to 4. Each statement changed the same
+exact row under the real local-erasure guard. On a disposable copy of the Fact schema with 64 leaves, the
+generic expression-only lookup executed 64 leaves and used 129 shared buffers at each scale.
+The combined lookup executed one leaf and used 3 shared buffers. A misplaced home returned no row.
+
+The installed mutation and removal triggers were also exercised on the disposable parent.
+An unscoped update failed, and a pending Fact locator authorized its exact leaf mutation.
+A deferred removal from another leaf wrote one `fact` disposition with the original key,
+home and transaction. Rollback removed that disposition. These probes cover the Fact lookup
+and row-trigger boundaries. Physical activation still requires the larger mixed-workload
+comparison and parent-only statement enforcement in the owner contract.
+[Fact erasure owner](../../../services/kernel/src/semantic/README.md#distinct-origins-in-the-erasure-source-directory) ·
+[Original trigger and pruning control](../../../.temp/neon-performance-audit/side-effects-wave-1/physical-partitioning/fact-route.log)
 
 ## Share application alarms within the owning database lease
 

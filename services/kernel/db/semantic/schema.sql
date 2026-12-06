@@ -1643,7 +1643,7 @@ BEGIN
  END IF;
  CASE NEW.store
  WHEN 'release_composite' THEN SELECT true,NULL::uuid,NULL::uuid,NULL::uuid,NULL::uuid,NULL::text,NULL::text,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.release_composite r WHERE r.erasure_key=NEW.record_key AND extension_route BETWEEN NEW.partition_no*16 AND NEW.partition_no*16+15;
- WHEN 'fact' THEN SELECT true,r.subject_id,NULL::uuid,r.slot_id,r.statement_id,r.property,r.release,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.fact r WHERE r.erasure_key=NEW.record_key AND r.route/16=NEW.partition_no;
+ WHEN 'fact' THEN SELECT true,r.subject_id,NULL::uuid,r.slot_id,r.statement_id,r.property,r.release,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.fact r WHERE r.erasure_key=NEW.record_key AND r.route/16=NEW.partition_no AND r.route>=NEW.partition_no*16 AND r.route<(NEW.partition_no+1)*16;
  WHEN 'revision' THEN SELECT true,r.subject_id,NULL::uuid,NULL::uuid,NULL::uuid,NULL::text,r.release,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.revision r WHERE r.erasure_key=NEW.record_key AND r.route/16=NEW.partition_no;
  WHEN 'candidate' THEN SELECT true,r.subject_id,NULL::uuid,r.slot_id,r.candidate_id,r.property,r.release,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.candidate r WHERE r.erasure_key=NEW.record_key AND route BETWEEN NEW.partition_no*16 AND NEW.partition_no*16+15;
  WHEN 'acceptance' THEN SELECT true,r.subject_id,NULL::uuid,NULL::uuid,r.candidate_id,NULL::text,NULL::text,r.context_id,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.acceptance r WHERE r.erasure_key=NEW.record_key AND route BETWEEN NEW.partition_no*16 AND NEW.partition_no*16+15;
@@ -1727,10 +1727,13 @@ END; $$;
 CREATE FUNCTION semantic.capture_erasure_source_removal() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE native_home integer; native_tx uuid;
+DECLARE
+ native_home integer;
+ native_tx uuid;
+ source_store text := coalesce(TG_ARGV[0],TG_TABLE_NAME);
 BEGIN
- IF TG_TABLE_NAME='release_composite' THEN native_home:=OLD.extension_route/16;
- ELSIF TG_TABLE_NAME LIKE 'identity_epoch_%' AND TG_TABLE_NAME NOT IN ('identity_epoch_mapping','identity_epoch_home_gate') THEN native_home:=OLD.partition_no;
+ IF source_store='release_composite' THEN native_home:=OLD.extension_route/16;
+ ELSIF source_store LIKE 'identity_epoch_%' AND source_store NOT IN ('identity_epoch_mapping','identity_epoch_home_gate') THEN native_home:=OLD.partition_no;
  ELSE native_home:=OLD.route/16;
  END IF;
  SELECT b.transaction_id INTO native_tx FROM core.partition p JOIN editorial.write_basis b
@@ -1752,7 +1755,7 @@ BEGIN
  SELECT native_home,native_tx,epoch,position FROM core.partition WHERE partition_no=native_home
  ON CONFLICT DO NOTHING;
  INSERT INTO semantic.erasure_source_disposition(partition_no,store,record_key,disposition,transaction_id)
- VALUES(native_home,TG_TABLE_NAME,OLD.erasure_key,'removed',native_tx)
+ VALUES(native_home,source_store,OLD.erasure_key,'removed',native_tx)
  ON CONFLICT(partition_no,store,record_key) DO UPDATE SET disposition=EXCLUDED.disposition,transaction_id=EXCLUDED.transaction_id,native_xmin=NULL;
  RETURN OLD;
 END; $$;
@@ -5295,12 +5298,12 @@ CREATE FUNCTION semantic.prevent_fact_mutation() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
- IF TG_OP IN ('UPDATE','DELETE') AND semantic.erasure_mutation_allowed(TG_TABLE_NAME,OLD.route,OLD.erasure_key) THEN
+ IF TG_OP IN ('UPDATE','DELETE') AND semantic.erasure_mutation_allowed('fact',OLD.route,OLD.erasure_key) THEN
   IF TG_OP='DELETE' THEN RETURN OLD; END IF;
   IF NEW.operation='retract' AND NEW.body='{}'::jsonb AND NEW.release IS NULL
    AND (to_jsonb(NEW)-ARRAY['operation','body','release'])=(to_jsonb(OLD)-ARRAY['operation','body','release']) THEN RETURN NEW; END IF;
  END IF;
- IF TG_OP='UPDATE' AND semantic.record_retention_mutation_allowed(TG_TABLE_NAME,OLD.route,OLD.erasure_key)
+ IF TG_OP='UPDATE' AND semantic.record_retention_mutation_allowed('fact',OLD.route,OLD.erasure_key)
   AND NEW.operation='retract' AND NEW.body='{}'::jsonb AND NEW.release IS NULL
   AND (to_jsonb(NEW)-ARRAY['operation','body','release'])=(to_jsonb(OLD)-ARRAY['operation','body','release']) THEN RETURN NEW; END IF;
  IF TG_OP='DELETE' AND OLD.kind='label' AND EXISTS(SELECT 1 FROM semantic.account_agent_subject a
@@ -17721,7 +17724,7 @@ CREATE CONSTRAINT TRIGGER erasure_source_removed AFTER DELETE ON semantic.extern
 -- Name: fact erasure_source_removed; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER erasure_source_removed AFTER DELETE ON semantic.fact DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_erasure_source_removal();
+CREATE CONSTRAINT TRIGGER erasure_source_removed AFTER DELETE ON semantic.fact DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_erasure_source_removal('fact');
 
 
 --

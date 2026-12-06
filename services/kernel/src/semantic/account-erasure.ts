@@ -47,6 +47,8 @@ const allowedStores = new Set<string>([
   'zone',
   'write_basis',
 ]);
+// The home equality uses the existing index. The raw route range also allows partition pruning.
+const factErasureKey = 'route >= $1 * 16 AND route < ($1 + 1) * 16 AND route / 16 = $1 AND erasure_key = $2';
 export const SEMANTIC_ERASURE_LIMITS = Object.freeze({
   rawKeys: 100,
   bytes: 65536,
@@ -389,20 +391,20 @@ async function minimizePayload(
   } else if (store === 'fact') {
     // Historical values are removed; a private latest slot keeps an empty retract marker so older values cannot reappear.
     const removed = await tx.query(
-      `DELETE FROM semantic.fact f WHERE ${where} AND EXISTS
+      `DELETE FROM semantic.fact f WHERE ${factErasureKey} AND EXISTS
       (SELECT 1 FROM semantic.fact newer WHERE newer.route=f.route AND newer.subject_id=f.subject_id AND newer.slot_id=f.slot_id AND newer.log_seq>f.log_seq)`,
-      values,
+      [partition, key],
     );
     const retracted = await tx.query(
       `WITH changed AS (
-      UPDATE semantic.fact f SET body='{}',operation='retract',release=NULL WHERE ${where} AND f.operation='assert' AND (
+      UPDATE semantic.fact f SET body='{}',operation='retract',release=NULL WHERE ${factErasureKey} AND f.operation='assert' AND (
        NOT EXISTS(SELECT 1 FROM semantic.subject s WHERE s.route=f.route AND s.subject_id=f.subject_id AND s.visibility='visible')
        OR EXISTS(SELECT 1 FROM semantic.statement_disclosure d WHERE d.route=f.route AND d.subject_id=f.subject_id AND d.candidate_id=f.statement_id AND NOT d.disclosed)
        OR EXISTS(SELECT 1 FROM semantic.retraction r WHERE r.route=f.route AND r.subject_id=f.subject_id AND r.candidate_id=f.statement_id)
-       OR EXISTS(SELECT 1 FROM semantic.account_agent_subject a WHERE a.account_route=f.route AND a.agent_id=f.subject_id AND a.account_id=$4))
+       OR EXISTS(SELECT 1 FROM semantic.account_agent_subject a WHERE a.account_route=f.route AND a.agent_id=f.subject_id AND a.account_id=$3))
       RETURNING route,subject_id)
       UPDATE semantic.subject s SET current_facts=greatest(0,current_facts-1) FROM changed c WHERE s.route=c.route AND s.subject_id=c.subject_id`,
-      [...values, accountId],
+      [partition, key, accountId],
     );
     // Fact triggers can change the canonical name, and retraction also updates the Subject.
     if (removed.rowCount || retracted.rowCount)
@@ -621,8 +623,9 @@ async function minimize(
     partitioned || store === 'write_basis' || store === 'record_source_set_member'
       ? 'partition_no=$1'
       : `${store === 'release_composite' ? 'extension_route' : 'route'} BETWEEN $1*16 AND $1*16+15`;
+  const nativeKey = store === 'fact' ? factErasureKey : `${nativeHome} AND ${keyColumn}=$2`;
   const exists = async () =>
-    (await tx.query(`SELECT 1 FROM ${table} WHERE ${nativeHome} AND ${keyColumn}=$2`, [partition, key])).rowCount === 1;
+    (await tx.query(`SELECT 1 FROM ${table} WHERE ${nativeKey}`, [partition, key])).rowCount === 1;
   const nativePresent = await exists();
   if (!nativePresent) {
     const removed = await tx.query(
