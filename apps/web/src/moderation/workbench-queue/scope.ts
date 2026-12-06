@@ -19,6 +19,7 @@ export type WorkbenchSearch = ReportSelection & {
   container?: string;
   realm?: string;
   place?: string;
+  publicationKind?: 'review';
   cursor?: string;
   realmsCursor?: string;
   boardsCursor?: string;
@@ -102,6 +103,7 @@ export function workbenchSearch(search: Record<string, unknown>): WorkbenchSearc
     order: selection.order,
     ...(realm ? { realm } : {}),
     ...(place ? { place } : {}),
+    ...(place && search.publicationKind === 'review' ? { publicationKind: 'review' as const } : {}),
     ...(history ? { history } : {}),
     ...(historyCursor ? { historyCursor } : {}),
     ...(historyTargetKind ? { historyTargetKind } : {}),
@@ -125,6 +127,7 @@ export function workbenchWithoutContinuation(search: WorkbenchSearch): Workbench
     ...(search.container ? { container: search.container } : {}),
     ...(search.realm ? { realm: search.realm } : {}),
     ...(search.place ? { place: search.place } : {}),
+    ...(search.publicationKind ? { publicationKind: search.publicationKind } : {}),
     // Queue restarts and filters preserve the independent directory return frontier.
     ...(search.directory
       ? {
@@ -157,6 +160,7 @@ export function workbenchQueueSearchParams(search: WorkbenchSearch): URLSearchPa
   if (search.container) params.set('container', search.container);
   if (search.realm) params.set('realm', search.realm);
   if (search.place) params.set('place', search.place);
+  if (search.publicationKind) params.set('publicationKind', search.publicationKind);
   if (search.cursor) params.set('cursor', search.cursor);
   if (search.case) params.set('case', search.case);
   if (search.history) params.set('history', 'true');
@@ -190,6 +194,7 @@ export function workbenchReadKey(search: WorkbenchSearch): string {
   const realmId = scope.kind === 'realm' ? scope.realmId : scope.kind === 'board' ? (scope.realmId ?? '') : '';
   return JSON.stringify([
     scope.kind,
+    search.publicationKind ?? 'discussion',
     scope.kind === 'board' ? scope.boardId : '',
     realmId,
     ...(scope.kind === 'container' ? [scope.target.kind, scope.target.id] : []),
@@ -232,6 +237,7 @@ export function workbenchCaseHref(item: { kind: 'report' | 'appeal'; id: string 
   if (item.kind === 'appeal') return workbenchQueueHref({ ...search, case: item.id });
   return reportCaseHref(item.id, {
     boardId: scope.boardId,
+    ...(search.publicationKind ? { publicationKind: search.publicationKind } : {}),
     status: search.queue === 'resolved' ? 'resolved' : 'pending',
     targetKind: search.targetKind,
     order: search.order,

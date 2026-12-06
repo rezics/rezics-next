@@ -148,7 +148,13 @@ test('admitted requests preserve exact revision and idempotency inputs, placemen
         JSON.stringify(idempotencyKey),
       ],
       ['DELETE', '/v1/libraryPins/collection', { revision: '37' }, '', JSON.stringify(idempotencyKey)],
-      ['POST', '/v1/collections/collection/members', {}, JSON.stringify({ subjectId: 'subject' }), idempotencyKey],
+      [
+        'POST',
+        '/v1/collections/collection/members',
+        {},
+        JSON.stringify({ subjectId: 'subject' }),
+        JSON.stringify(idempotencyKey),
+      ],
     ]);
 
     for (const [nativeStatus, nativeCode, pinReason, memberResult] of [

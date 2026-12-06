@@ -929,11 +929,6 @@ export declare function EVENT_TYPES(): Readonly<{
         accountId: Type.TString;
         realmIds: Type.TArray<Type.TString>;
     }>;
-    readonly 'com.rezics.community.realm.board-scheme.v1': Type.TObject<{
-        realmId: Type.TString;
-        revisionId: Type.TString;
-        schemeId: Type.TString;
-    }>;
     readonly 'com.rezics.community.publication.adopted.v1': Type.TObject<{
         publicationId: Type.TString;
         realmId: Type.TString;
@@ -1298,12 +1293,6 @@ export declare function EVENT_TYPES(): Readonly<{
         revisionId: Type.TString;
         actorId: Type.TString;
         previousSubjectIds: Type.TOptional<Type.TArray<Type.TString>>;
-    }>;
-    readonly 'com.rezics.content.board.created.v1': Type.TObject<{
-        boardId: Type.TString;
-        realmId: Type.TUnion<[Type.TString, Type.TNull]>;
-        conceptId: Type.TString;
-        actorId: Type.TString;
     }>;
     readonly 'com.rezics.content.authored-field.created.v1': Type.TObject<{
         id: Type.TString;

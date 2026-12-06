@@ -74,7 +74,7 @@ function PlacePublicationSignals() {
       page={page}
       isCurrent={current}
       canCommand={owner?.canCommand}
-      prepareReview={captureReviewSender}
+      prepareReview={() => captureReviewSender(read.input.publicationKind)}
       onNavigate={(href) => void router.navigate({ href })}
       onRetry={() => {
         if (!owner || owner.canRecover()) void router.invalidate({ sync: true });
@@ -83,9 +83,10 @@ function PlacePublicationSignals() {
   );
 }
 
-function captureReviewSender(): SendPublicationSignalReview {
+function captureReviewSender(publicationKind?: 'review'): SendPublicationSignalReview {
   const headers = new Headers(csrfHeaders());
-  return (data) => markPublicationSignalReviewed({ data, headers });
+  return (data) =>
+    markPublicationSignalReviewed({ data: { ...data, ...(publicationKind ? { publicationKind } : {}) }, headers });
 }
 
 const subscribeIdle = () => () => {};

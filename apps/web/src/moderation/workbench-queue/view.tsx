@@ -353,6 +353,28 @@ export function WorkbenchView({
                 {m.moderation_directory_return()}
               </Button>
             ) : null}
+            {scope.kind === 'board' ? (
+              <div className="flex flex-wrap gap-1" aria-label={m.moderation_filter_kind()}>
+                {(['discussion', 'review'] as const).map((kind) => (
+                  <Button
+                    key={kind}
+                    type="button"
+                    variant={(search.publicationKind ?? 'discussion') === kind ? 'secondary' : 'ghost'}
+                    aria-pressed={(search.publicationKind ?? 'discussion') === kind}
+                    onClick={() =>
+                      onSearch(
+                        workbenchSearch({
+                          ...workbenchWithoutContinuation(search),
+                          publicationKind: kind,
+                        }),
+                      )
+                    }
+                  >
+                    {kind === 'discussion' ? m.board_directory_discussion() : m.realm_board_purpose_reviews()}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
             <nav aria-label={m.moderation_tabs_label()} className="flex min-w-0 flex-col gap-1">
               {(['reports', 'appeals', 'resolved'] as const)
                 .filter((queue) => scope.kind === 'board' || queue !== 'appeals')
@@ -412,7 +434,9 @@ export function WorkbenchView({
                     variant: 'ghost',
                     className: `${control} w-full justify-start text-left`,
                   })}
-                  href={localizeHref(publicationSignalsHref(scope.boardId))}
+                  href={localizeHref(
+                    publicationSignalsHref(scope.boardId, undefined, 'pending', search.publicationKind),
+                  )}
                   onClick={(event) => {
                     if (isCurrent?.() === false) {
                       event.preventDefault();
@@ -428,7 +452,9 @@ export function WorkbenchView({
                     )
                       return;
                     event.preventDefault();
-                    const href = localizeHref(publicationSignalsHref(scope.boardId));
+                    const href = localizeHref(
+                      publicationSignalsHref(scope.boardId, undefined, 'pending', search.publicationKind),
+                    );
                     departure.requestNavigation(() => void router.navigate({ href }));
                   }}
                 >
@@ -450,7 +476,6 @@ export function WorkbenchView({
                     <Select
                       items={[
                         { value: 'all', label: m.moderation_filter_all_kinds() },
-                        { value: 'board', label: m.moderation_queue_board() },
                         { value: 'thread', label: m.moderation_queue_thread() },
                         { value: 'post', label: m.moderation_queue_post() },
                       ]}
@@ -470,7 +495,6 @@ export function WorkbenchView({
                       <SelectContent>
                         <SelectGroup>
                           <SelectItem value="all">{m.moderation_filter_all_kinds()}</SelectItem>
-                          <SelectItem value="board">{m.moderation_queue_board()}</SelectItem>
                           <SelectItem value="thread">{m.moderation_queue_thread()}</SelectItem>
                           <SelectItem value="post">{m.moderation_queue_post()}</SelectItem>
                         </SelectGroup>

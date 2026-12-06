@@ -34,7 +34,7 @@ export async function readNativePublicationSignals(
     return await withVerificationDeadline(async (deadline) => {
       const response = await client['publication-places']({ placeId: input.placeId }).moderation.publicationSignals.get({
         headers: { authorization },
-        query: { kind: 'discussion',
+        query: { kind: input.publicationKind ?? 'discussion',
           ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
           ...(input.state === undefined ? {} : { state: input.state }),
         },

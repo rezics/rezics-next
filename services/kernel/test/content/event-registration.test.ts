@@ -103,12 +103,6 @@ const fixtures = {
     ...threadIndex,
     previousSubjectIds: [itemId],
   },
-  'com.rezics.content.board.created.v1': {
-    boardId: containerId,
-    realmId: crypto.randomUUID(),
-    conceptId: crypto.randomUUID(),
-    actorId,
-  },
   'com.rezics.content.authored-field.created.v1': {
     id: revisionId,
     subject: itemId,
@@ -168,6 +162,13 @@ const fixtures = {
   'com.rezics.content.report-locator.coverage.v1': { partition: 0 },
   'com.rezics.content.catalogue-report.projected.v1': { reportId },
   'com.rezics.content.report.resolved.v1': { reportId },
+  'com.rezics.content.thread.reading-position.changed.v1': {},
+  'com.rezics.content.favorite.changed.v1': {},
+  'com.rezics.content.knowledge.collaborator.changed.v1': { notebookId: containerId },
+  'com.rezics.content.moderation.publication-signal-reviewed.v1': { boardId: containerId, signalId: itemId },
+  'com.rezics.content.report.withdrawn.v1': { reportId },
+  'com.rezics.content.community-poll.ballot-changed.v1': { accountId: actorId, threadId },
+  'com.rezics.content.community-poll.closed.v1': {},
   'com.rezics.content.report.created.v1': { reportId, targetKind: 'post', targetId: itemId, revisionId },
   'com.rezics.content.report-target.projected.v1': { reportId, targetKind: 'post', targetId: itemId },
   'com.rezics.content.reaction.changed.v1': {
@@ -326,7 +327,7 @@ test('native registerEffects accepts every closed content event', () => {
 test('the ESM catalogue shares the module schema values', async () => {
   const again = await import('../../src/events/log.ts');
   expect(again.EVENT_TYPES()).toBe(EVENT_TYPES());
-  expect(Object.keys(CONTENT_EVENTS())).toEqual(Object.keys(fixtures));
+  expect(Object.keys(CONTENT_EVENTS()).sort()).toEqual(Object.keys(fixtures).sort());
   for (const [type, schema] of Object.entries(CONTENT_EVENTS())) {
     expect(Reflect.get(EVENT_TYPES(), type)).toBe(schema);
   }

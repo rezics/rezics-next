@@ -36,7 +36,7 @@ test('member DELETE sends the loaded parent revision in one bodyless request wit
   expect(request.url).toBe(`https://kernel.example.test/v1/collections/${collectionId}/members/${memberId}?revision=7`);
   expect(request.body).toBeNull();
   expect(request.headers.get('authorization')).toBe('Bearer access-token');
-  expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+  expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
 });
 
 test('member DELETE rejects invalid numeric revisions before sending a request', async () => {

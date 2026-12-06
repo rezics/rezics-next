@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useReaderAddress, useWorkspaceAdmission } from '../session/reader';
 import { parseSearch } from '../router-search';
 import { searchApplication, searchQueryOptions } from './search-query-options';
@@ -124,6 +125,8 @@ export function useSearchQuery(
     if (revealed !== next) setRevealed(next);
   }
   const waiting = !currentWindow || (query.isFetching && revealed !== current);
+  const [retrying, setRetrying] = useState<{ window: typeof current }>();
+  useLoadingFeedback(enabled && matches && query.isFetching && (waiting || retrying?.window === current));
   const data = waiting
     ? searchApplication.loadingPage(params)
     : query.isError
@@ -137,7 +140,10 @@ export function useSearchQuery(
     data,
     readerOwner: owner,
     retry: () => {
-      if (enabled) void query.refetch();
+      if (!enabled || !matches) return;
+      const retry = { window: current };
+      setRetrying(retry);
+      void query.refetch().finally(() => setRetrying((active) => (active === retry ? undefined : active)));
     },
   };
 }

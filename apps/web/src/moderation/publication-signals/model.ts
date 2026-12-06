@@ -5,6 +5,7 @@ export const publicationSignalsPageSize = 10;
 
 const id = v.pipe(v.string(), v.uuid());
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
+const publicationKind = v.optional(v.literal('review'));
 const reviewState = v.picklist(['pending', 'reviewed']);
 const timestamp = v.pipe(
   v.string(),
@@ -42,8 +43,8 @@ const page = v.object({
   viewer: v.object({ markReviewed: v.picklist(['permitted', 'denied']) }),
 });
 
-const input = v.object({ placeId: id, cursor: v.optional(cursor), state: v.optional(reviewState) });
-const reviewInput = v.object({ placeId: id, signalId: id, idempotencyKey: v.string() });
+const input = v.object({ placeId: id, publicationKind, cursor: v.optional(cursor), state: v.optional(reviewState) });
+const reviewInput = v.object({ placeId: id, publicationKind, signalId: id, idempotencyKey: v.string() });
 const reviewReceipt = v.object({ placeId: id, signalId: id, reviewedAt: timestamp });
 
 export type PublicationSignalsInput = v.InferOutput<typeof input>;
@@ -68,23 +69,31 @@ export function publicationSignalsSearch(search: Record<string, unknown>): Omit<
   const position = v.safeParse(cursor, search.cursor);
   const state = v.safeParse(reviewState, search.state);
   return {
+    ...(search.publicationKind === 'review' ? { publicationKind: 'review' as const } : {}),
     ...(position.success ? { cursor: position.output } : {}),
     ...(state.success ? { state: state.output } : {}),
   };
 }
 
-export function publicationSignalsReadKey({ placeId, cursor, state = 'pending' }: PublicationSignalsInput): string {
-  return JSON.stringify(['publication-signals', placeId, state, cursor ?? null]);
+export function publicationSignalsReadKey({
+  placeId,
+  publicationKind,
+  cursor,
+  state = 'pending',
+}: PublicationSignalsInput): string {
+  return JSON.stringify(['publication-signals', placeId, publicationKind ?? 'discussion', state, cursor ?? null]);
 }
 
 export function publicationSignalsHref(
   placeId: string,
   cursor?: string,
   state: PublicationSignalState = 'pending',
+  publicationKind?: 'review',
 ): string {
   const path = `/moderation/publication-signals/${encodeURIComponent(placeId)}`;
   const search = new URLSearchParams();
   if (state !== 'pending') search.set('state', state);
+  if (publicationKind) search.set('publicationKind', publicationKind);
   if (cursor) search.set('cursor', cursor);
   return search.size ? `${path}?${search}` : path;
 }

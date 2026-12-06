@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 const FILES = [
-  'board-scheme.test.ts',
   'growth-space-address.test.ts',
   'realm-votes.test.ts',
   '../content/revision-pages.test.ts',

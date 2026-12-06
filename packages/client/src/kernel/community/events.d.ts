@@ -230,11 +230,6 @@ export declare function COMMUNITY_EVENTS(): {
         accountId: Type.TString;
         realmIds: Type.TArray<Type.TString>;
     }>;
-    readonly 'com.rezics.community.realm.board-scheme.v1': Type.TObject<{
-        realmId: Type.TString;
-        revisionId: Type.TString;
-        schemeId: Type.TString;
-    }>;
     readonly 'com.rezics.community.publication.adopted.v1': Type.TObject<{
         publicationId: Type.TString;
         realmId: Type.TString;

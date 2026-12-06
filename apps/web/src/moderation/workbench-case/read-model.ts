@@ -18,6 +18,7 @@ export type WorkbenchCaseSearch = {
   targetKind: 'all' | 'board' | 'thread' | 'post';
   order: 'newest' | 'oldest';
   realm?: string;
+  publicationKind?: 'review';
   queue?: 'reports' | 'resolved';
   directory?: true;
   directoryCursor?: string;
@@ -77,6 +78,7 @@ export function parseWorkbenchCaseSearch(input: Record<string, unknown>): Workbe
     };
   return {
     boardId: input.boardId as string,
+    ...(input.publicationKind === 'review' ? { publicationKind: 'review' as const } : {}),
     ...selection,
     ...(typeof input.thread === 'string' && input.thread ? { thread: input.thread } : {}),
     ...(typeof input.post === 'string' && input.post ? { post: input.post } : {}),
@@ -126,6 +128,7 @@ export function workbenchCaseSearchParams(search: WorkbenchCaseSearch): URLSearc
   if (search.post) params.set('post', search.post);
   if (search.cursor) params.set('cursor', search.cursor);
   if (search.realm) params.set('realm', search.realm);
+  if (search.publicationKind) params.set('publicationKind', search.publicationKind);
   if (search.directory) params.set('directory', 'true');
   if (search.directoryCursor) params.set('directoryCursor', search.directoryCursor);
   if (search.directoryRealm) params.set('directoryRealm', search.directoryRealm);
@@ -152,6 +155,7 @@ function asCaseSearch(input: WorkbenchCaseSearch | ReportReadInput): WorkbenchCa
     };
   return {
     boardId: input.boardId,
+    ...('publicationKind' in input && input.publicationKind === 'review' ? { publicationKind: 'review' as const } : {}),
     ...selection,
     ...(thread ? { thread } : {}),
     ...(post ? { post } : {}),
@@ -183,6 +187,7 @@ export function workbenchCaseQueueHref(input: WorkbenchCaseSearch | ReportReadIn
     params.set('container', search.container.id);
   }
   if (search.realm) params.set('realm', search.realm);
+  if (search.publicationKind) params.set('publicationKind', search.publicationKind);
   if (search.directory) params.set('directory', 'true');
   if (search.directoryCursor) params.set('directoryCursor', search.directoryCursor);
   if (search.directoryRealm) params.set('directoryRealm', search.directoryRealm);

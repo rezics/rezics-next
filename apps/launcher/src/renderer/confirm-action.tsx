@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +31,7 @@ export function ConfirmAction({
 }) {
   const [open, setOpen] = useState(false);
   const action = useAction();
+  useLoadingFeedback(open && action.pending, 'cover');
   return (
     <AlertDialog
       open={open}

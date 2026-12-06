@@ -100,11 +100,12 @@ export type WorkbenchNativeSource = {
     cursor: string | undefined,
     selection: {
       status: 'pending' | 'resolved';
+      publicationKind?: 'review';
       targetKind: WorkbenchSearch['targetKind'];
       order: WorkbenchSearch['order'];
     },
   ) => Promise<ScopedReportPage>;
-  boardAppeals: (boardId: string, cursor?: string, inspect?: string) => Promise<AppealPage>;
+  boardAppeals: (boardId: string, cursor?: string, inspect?: string, publicationKind?: 'review') => Promise<AppealPage>;
   containerReports?: (
     target: CommunityReportTarget,
     cursor: string | undefined,
@@ -273,7 +274,7 @@ export async function readWorkbench(
     };
   }
   if (search.queue === 'appeals') {
-    const page = await source.boardAppeals(scope.boardId, search.cursor, search.case);
+    const page = await source.boardAppeals(scope.boardId, search.cursor, search.case, search.publicationKind);
     const listed = bounded(page.appeals).flatMap((appeal) => {
       const item = appealCase(appeal);
       return item ? [{ item, appeal }] : [];
@@ -294,6 +295,7 @@ export async function readWorkbench(
     status: search.queue === 'resolved' ? 'resolved' : 'pending',
     targetKind: search.targetKind,
     order: search.order,
+    ...(search.publicationKind ? { publicationKind: search.publicationKind } : {}),
   });
   const reports = bounded(page.reports);
   return {
@@ -322,9 +324,15 @@ function nativeSource(
     history: historySource(client, authorization, signal),
     directory: nativeModerationDirectory(client, authorization, signal),
     async boardReports(boardId, cursor, selection) {
+      const { publicationKind, ...query } = selection;
       const result = await client['publication-places']({ placeId: boardId }).reports.get({
         ...headers,
-        query: { ...selection, kind: 'discussion', limit: WORKBENCH_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+        query: {
+          ...query,
+          kind: publicationKind ?? 'discussion',
+          limit: WORKBENCH_PAGE_SIZE,
+          ...(cursor ? { cursor } : {}),
+        },
       });
       if (result.error) throw new WorkbenchReadFailure(listFailure(result.status, result.error.value));
       if (!result.data) throw new WorkbenchReadFailure('unavailable');
@@ -368,10 +376,15 @@ function nativeSource(
         next: result.data.next,
       };
     },
-    async boardAppeals(boardId, cursor, inspect) {
+    async boardAppeals(boardId, cursor, inspect, publicationKind) {
       const page = await readModerationAppealPage(
         client,
-        { boardId, ...(cursor ? { cursor } : {}), ...(inspect ? { inspect } : {}) },
+        {
+          boardId,
+          ...(cursor ? { cursor } : {}),
+          ...(inspect ? { inspect } : {}),
+          ...(publicationKind ? { publicationKind } : {}),
+        },
         authorization,
         origin?.subject ?? '',
         origin,
@@ -521,7 +534,11 @@ export async function readWorkbenchRelatedReports(
   } as const;
   const queue =
     scope.kind === 'board'
-      ? await source.boardReports(scope.boardId, search.cursor, { ...selection, targetKind: search.targetKind })
+      ? await source.boardReports(scope.boardId, search.cursor, {
+          ...selection,
+          targetKind: search.targetKind,
+          ...(search.publicationKind ? { publicationKind: search.publicationKind } : {}),
+        })
       : await source.containerReports?.(scope.target, search.cursor, selection);
   if (!queue) return [];
 
@@ -543,8 +560,10 @@ export async function readWorkbenchRelatedReports(
   const report = exact.reports[0];
   if (
     exact.state !== 'ready' ||
-    !('inspection' in exact) || exact.inspection?.currentState !== 'available' ||
-    !('relatedCases' in exact) || !Array.isArray(exact.relatedCases) ||
+    !('inspection' in exact) ||
+    exact.inspection?.currentState !== 'available' ||
+    !('relatedCases' in exact) ||
+    !Array.isArray(exact.relatedCases) ||
     report?.id !== anchor.id ||
     report.target.kind !== anchor.target.kind ||
     report.target.id !== anchor.target.id ||

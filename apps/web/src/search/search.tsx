@@ -44,7 +44,17 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { cn } from '@rezics/ui/utils';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { deLocalizeUrl, getLocale, locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { kernelClient } from '../kernel/client.ts';
@@ -410,6 +420,18 @@ export function SearchPage({
       !(data.discovery.status === 'restart' && searchRequiresCurrentReader(data.queryState)),
   });
   if (data?.discovery && personal.state) data = { ...data, discovery: personal.state };
+  // The overlay mount fixes the criteria. Retain only rows already revealed under the same reader.
+  const previousWindow = useRef<{ reader: string | undefined; page: SearchPageData } | undefined>(undefined);
+  const pendingWindow =
+    overlay && data?.recovery?.status === 'loading' && previousWindow.current?.reader === readerOwner
+      ? previousWindow.current?.page
+      : undefined;
+  useLayoutEffect(() => {
+    if (overlay && data?.recovery?.status === 'ready' && (data.result || data.discovery?.status === 'ready'))
+      previousWindow.current = { reader: readerOwner, page: data };
+    else if (data?.recovery?.status !== 'loading' || previousWindow.current?.reader !== readerOwner)
+      previousWindow.current = undefined;
+  }, [overlay, data, readerOwner]);
   const options = messageOptions(locale);
   const unitMessages = {
     missing: () => m.search_quantity_unit_missing({}, options),
@@ -815,6 +837,7 @@ export function SearchPage({
       type={type}
       selectedFacets={selectedFacets}
       data={data}
+      pendingWindow={pendingWindow}
       onRetry={onRetry}
       retryState={committedState}
       recoveryOwnerKey={recoveryOwnerKey}

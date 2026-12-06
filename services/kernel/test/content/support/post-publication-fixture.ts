@@ -1,6 +1,4 @@
 import { expect } from 'bun:test';
-import { threadTarget } from '../../../src/content/commands.ts';
-import { routeOf } from '../../../src/route/route.ts';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
@@ -77,84 +75,9 @@ export async function postPublicationFixture() {
       value: (await response.json()) as Record<string, any>,
     };
   }
-  let probedAppliedThreadFailure = false;
   async function command(path: string, body: unknown, status = 201, method = 'POST', head?: string) {
     const key = crypto.randomUUID();
     const result = await call(method, path, body, { key, ...(head === undefined ? {} : { head }) });
-    if (
-      !probedAppliedThreadFailure &&
-      method === 'POST' &&
-      path === '/v1/threads' &&
-      result.status === 404 &&
-      result.value.effect_status === 'applied'
-    ) {
-      probedAppliedThreadFailure = true;
-      try {
-        const target = threadTarget(system.routeKey, author.actor.accountId, key);
-        const stored = (
-          await pool.query<{
-            thread_id: string;
-            first_post_id: string | null;
-            board_id: string;
-            visibility: string;
-            availability: string;
-          }>(
-            `SELECT thread_id,first_post_id,board_id,visibility,availability
-                 FROM content.thread WHERE route=$1 AND thread_id=$2`,
-            [target.route, target.id],
-          )
-        ).rows;
-        const boardId =
-          stored[0]?.board_id ??
-          (body && typeof body === 'object' && 'boardId' in body && typeof body.boardId === 'string'
-            ? body.boardId
-            : null);
-        const boards = boardId
-          ? (
-              await pool.query<{ realm_id: string | null }>(
-                'SELECT realm_id FROM content.board WHERE route=$1 AND board_id=$2',
-                [routeOf(boardId), boardId],
-              )
-            ).rows
-          : [];
-        const paths: { kind: string; path: string }[] = [{ kind: 'thread', path: `/v1/threads/${target.id}` }];
-        if (stored[0]?.first_post_id)
-          paths.push({ kind: 'post', path: `/v1/threads/${target.id}/posts/${stored[0].first_post_id}` });
-        if (boardId) paths.push({ kind: 'board', path: `/v1/audiences/${boardId}` });
-        if (boards[0]?.realm_id) paths.push({ kind: 'realm', path: `/v1/realms/${boards[0].realm_id}` });
-        const reads = [];
-        for (const candidate of paths) {
-          const read = await call('GET', candidate.path);
-          reads.push({
-            kind: candidate.kind,
-            status: read.status,
-            code: typeof read.value.code === 'string' ? read.value.code : null,
-            requestId: typeof read.value.request_id === 'string' ? read.value.request_id : null,
-          });
-        }
-        console.info(
-          'post-create-disclosure-probe',
-          JSON.stringify({
-            fixture: 'publication',
-            originalStatus: result.status,
-            originalRequestId: result.value.request_id,
-            target,
-            stored,
-            boardId,
-            realmId: boards[0]?.realm_id ?? null,
-            reads,
-          }),
-        );
-      } catch (error) {
-        console.info(
-          'post-create-disclosure-probe',
-          JSON.stringify({
-            fixture: 'publication',
-            unavailable: error instanceof Error ? error.message.slice(0, 300) : 'unknown probe failure',
-          }),
-        );
-      }
-    }
     expect(result.status, JSON.stringify(result.value)).toBe(status);
     return result.value;
   }
@@ -177,22 +100,6 @@ export async function postPublicationFixture() {
   }
   try {
     await bootstrapRelease(pool, bundledRelease);
-    const { subject: scheme } = await command('/v1/subjects', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Publication' },
-    });
-    const { subject: concept } = await command('/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Publication board' },
-      statements: {
-        'skos:inScheme': [
-          {
-            property: { id: 'skos:inScheme' },
-            value: { type: 'value', content: scheme.id },
-          },
-        ],
-      },
-    });
     const { space } = await command('/v1/spaces', { title: 'Publication' });
     const { realm } = await command('/v1/realms', {
       spaceId: space.spaceId,
@@ -200,19 +107,13 @@ export async function postPublicationFixture() {
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
     });
-    await command(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, 200, 'PUT', realm.headRevisionId);
-    const { board } = await command(`/v1/realms/${realm.realmId}/audiences`, {
-      conceptId: concept.id,
-      title: 'Publication',
-      visibility: 'published',
-    });
     async function thread(visibility: 'draft' | 'published' = 'published', body = fromPlainText('Opening')) {
       const { thread } = await command('/v1/threads', {
         title: 'Publication',
         body,
         licence: 'MIT',
         subjectIds: [],
-        boardId: board.id,
+        placeId: realm.realmId,
         visibility,
       });
       return thread as { id: string; firstPost: PublicationPost };
@@ -253,7 +154,6 @@ export async function postPublicationFixture() {
       system,
       pool,
       author,
-      board,
       realm,
       call,
       command,

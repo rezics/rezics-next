@@ -18,13 +18,11 @@ const { createPool } = await import('../../src/database/pool.ts');
 const { configureTestReceiptKeys } = await import('../support/receipt-keys.ts');
 const { readAccount } = await import('../../src/access/account-data.ts');
 const { createAccess } = await import('../../src/access/index.ts');
-const { setBoardScheme } = await import('../../src/community/board-scheme.ts');
 const { createRealmMembership } = await import('../../src/community/membership.ts');
 const { publish, reject, withdraw } = await import('../../src/community/publication.ts');
 const { createRealm, updateRealm } = await import('../../src/community/realm.ts');
 const { claimSpaceAddress } = await import('../../src/community/space-address.ts');
 const { createSpace, updateSpace } = await import('../../src/community/space.ts');
-const { createBoard } = await import('../../src/content/board-create.ts');
 const { createPost, createThread, revisePost } = await import('../../src/content/commands.ts');
 const { EVENT_TYPES: EVENT_TYPESGetter, readBatch } = await import('../../src/events/log.ts');
 const EVENT_TYPES = EVENT_TYPESGetter();
@@ -63,7 +61,6 @@ const seenCommunity = [
   'com.rezics.community.publication.adopted.v1',
   'com.rezics.community.publication.rejected.v1',
   'com.rezics.community.publication.withdrawn.v1',
-  'com.rezics.community.realm.board-scheme.v1',
   'com.rezics.community.realm.created.v1',
   'com.rezics.community.realm.membership.terminalized.v1',
   'com.rezics.community.realm.membership.v1',
@@ -78,7 +75,6 @@ const seenCommunity = [
 ];
 const schemaOnly = ['com.rezics.community.space.address-reservation-skipped.v1'];
 const contentCreated = [
-  'com.rezics.content.board.created.v1',
   'com.rezics.content.post.created.v1',
   'com.rezics.content.revision.created.v1',
   'com.rezics.content.thread.created.v1',
@@ -385,14 +381,6 @@ test('community and content commands leave a log readBatch decodes, each emitted
   }
 
   const schemeId = await step('scheme', () => subject('skos:ConceptScheme'));
-  await step('board scheme', () =>
-    setBoardScheme(
-      deps(),
-      actor,
-      { realmId: realm.value.realmId, schemeId, expectedHead: realmUpdated.value.revisionId },
-      context(),
-    ),
-  );
   const conceptId = await step('concept', () => subject('skos:Concept', schemeId));
   const adopted = await step('publish', () =>
     publish(deps(), actor, { realmId: realm.value.realmId, subjectId: conceptId }, context()),
@@ -413,14 +401,6 @@ test('community and content commands leave a log readBatch decodes, each emitted
       context(),
     ),
   );
-  const board = await step('board', () =>
-    createBoard(
-      deps(),
-      actor,
-      { realmId: realm.value.realmId, conceptId, title: 'Fiction board', visibility: 'published' },
-      context(),
-    ),
-  );
   const thread = await step('thread', () =>
     createThread(
       deps(),
@@ -430,7 +410,7 @@ test('community and content commands leave a log readBatch decodes, each emitted
         body: fromPlainText('First exact authored body'),
         licence: 'MIT',
         subjectIds: [],
-        boardId: board.value.boardId,
+        placeId: realm.value.realmId,
         visibility: 'published',
       },
       request(),

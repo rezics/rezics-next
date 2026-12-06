@@ -1,4 +1,5 @@
 import type { Instance, LauncherReleaseActivation } from '@rezics/launcher-contract';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -84,6 +85,7 @@ function ReleaseActivationDialog({
   const result = resolution.pending || resolution.error ? undefined : resolution.data;
   const [installed, setInstalled] = useState<Instance>();
   const receipt = installed ?? (result?.kind === 'installed' ? result.instance : undefined);
+  useLoadingFeedback(resolution.pending && !receipt, 'cover');
   const review = result?.kind === 'review' ? result.review : undefined;
   const installing = useRef(false);
   const title = useRef<HTMLHeadingElement>(null);
@@ -116,7 +118,7 @@ function ReleaseActivationDialog({
         )}
         {receipt ? (
           <>
-            <InstalledReleaseCatalogue api={api} instance={receipt} back={dismiss} backLabel="Close" />
+            <InstalledReleaseCatalogue api={api} instance={receipt} back={dismiss} backLabel="Close" inDialog />
             <Button
               className="justify-self-start"
               onClick={() => {

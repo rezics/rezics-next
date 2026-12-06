@@ -1,4 +1,5 @@
 import { useRouter, useRouterState } from '@tanstack/react-router';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from './page-heading';
 import { pendingRouteRetries } from './dependency-recovery/retry-owner';
@@ -39,6 +40,7 @@ const block = 'rounded-lg bg-muted motion-safe:animate-pulse motion-reduce:anima
 
 /** A fixed decorative shape, independent of underlying result size or retired loader data. */
 export function RouteLoading({ layout = 'page' }: { layout?: PendingLayout | undefined }) {
+  useLoadingFeedback(true, 'cover');
   const label =
     layout === 'feed'
       ? m.route_loading_feed()
@@ -114,6 +116,7 @@ function RouterPendingPage({ layout }: { layout?: PendingLayout | undefined }) {
     },
     structuralSharing: false,
   });
+  useLoadingFeedback(typeof pending !== 'string');
   return typeof pending === 'string' ? <RouteLoading layout={pending} /> : pending;
 }
 

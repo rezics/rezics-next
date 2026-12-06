@@ -235,7 +235,7 @@ export async function setAcceptedAnswer(
         return noEffect(null);
       const result = await tx.query(
         `UPDATE content.thread SET answer_selection_id=$3, accepted_answer_post_id=$4, accepted_answer_revision_id=$5
-         WHERE route=$1 AND thread_id=$2 AND board_id=$6 AND kind='discussion'`,
+         WHERE route=$1 AND thread_id=$2 AND publication_place_id=$6 AND kind='discussion'`,
         [route, threadId, newId(route), answer?.postId ?? null, answer?.revisionId ?? null, placeId],
       );
       if (result.rowCount !== 1) throw new ContentNotFoundError();

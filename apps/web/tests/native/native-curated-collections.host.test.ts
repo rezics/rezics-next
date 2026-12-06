@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { expect as browserExpect } from 'playwright/test';
 import type { Page, Response as PlaywrightResponse } from 'playwright';
+import { LIBRARY_PAGE_LIMIT } from '../../src/library/reads.ts';
 import {
   startNativeCuratedCollectionsFixture,
   type NativeCuratedCollectionsFixture,
@@ -11,7 +12,7 @@ import {
 const lifecycle = new NativeTestLifecycle('native curated Collections');
 
 let fixture: NativeCuratedCollectionsFixture;
-const pageResponses: { url: string; method: string; status: number }[] = [];
+const pageResponses: { path: string; method: string; status: number }[] = [];
 
 nativeBeforeAll(lifecycle, 900_000, async () => {
   fixture = await startNativeCuratedCollectionsFixture();
@@ -40,14 +41,14 @@ type NativePage<T> = { items: T[]; next: string | null };
 function observePage(page: Page): void {
   page.on('response', (response: PlaywrightResponse) => {
     pageResponses.push({
-      url: response.url(),
+      path: new URL(response.url()).pathname,
       method: response.request().method(),
       status: response.status(),
     });
   });
   page.on('requestfailed', (request) => {
     pageResponses.push({
-      url: request.url(),
+      path: new URL(request.url()).pathname,
       method: request.method(),
       status: 0,
     });
@@ -63,9 +64,8 @@ function occurrenceRow(page: Page, id: string) {
 }
 
 async function json<T>(response: Response, status: number, action: string): Promise<T> {
-  const raw = await response.text();
-  expect(response.status, `${action}: ${raw}`).toBe(status);
-  return JSON.parse(raw) as T;
+  expect(response.status, action).toBe(status);
+  return (await response.json()) as T;
 }
 
 async function nativeCollection(
@@ -115,38 +115,23 @@ async function addSubjectFromSubjectPage(
   collectionTitle: string,
   times = 1,
 ): Promise<void> {
-  await page.goto(new URL(subject.href, fixture.stack.web).href, {
-    waitUntil: 'domcontentloaded',
-  });
-  await pageReady(page);
-  const disclosure = page.locator('details[data-add-to-collection]');
-  const summary = disclosure.locator('summary');
-  if (!(await disclosure.evaluate((element) => (element as HTMLDetailsElement).open))) await summary.click();
-  const load = disclosure.getByRole('button', {
-    name: 'Load collections',
-    exact: true,
-  });
-  if (await load.isVisible()) {
-    const response = await Promise.all([
-      page.waitForResponse(
-        (response) => response.request().method() === 'POST' && response.url().includes('_serverFn'),
-      ),
-      load.click(),
-    ]).then(([result]) => result);
-    expect(response.status()).toBeLessThan(400);
-  }
-  const collection = disclosure.getByRole('button', {
-    name: new RegExp(collectionTitle, 'i'),
-  });
-  await browserExpect(collection).toBeVisible();
   for (let index = 0; index < times; index++) {
-    const response = await Promise.all([
-      page.waitForResponse(
-        (response) => response.request().method() === 'POST' && response.url().includes('_serverFn'),
-      ),
-      collection.click(),
-    ]).then(([result]) => result);
-    expect(response.status()).toBeLessThan(400);
+    await page.goto(new URL(subject.href, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
+    await pageReady(page);
+    await page.getByRole('button', { name: 'Add to collection', exact: true }).click();
+    await browserExpect(page.getByRole('heading', { name: 'Your collections', exact: true })).toBeVisible();
+    const load = page.getByRole('button', { name: 'Load collections', exact: true });
+    if (await load.isVisible()) await load.click();
+    await page
+      .locator('[data-collection-rows]')
+      .getByRole('button', { name: `Inspect ${collectionTitle}`, exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Choose this collection', exact: true }).click();
+    const review = page.locator('[data-add-collection-review]');
+    await browserExpect(review).toContainText(`Selected collection: ${collectionTitle}`);
+    await clickServerAction(page, () =>
+      review.getByRole('button', { name: 'Add to this collection', exact: true }).click(),
+    );
     await browserExpect(page.getByRole('alert').filter({ hasText: 'Added to collection.' })).toBeVisible();
   }
 }
@@ -221,6 +206,77 @@ nativeTest(
   lifecycle,
 );
 
+async function createPrivateCollectionInLibrary(alicePage: Page, collectionTitle: string): Promise<string> {
+  await fixture.stack.syncKernelRequests();
+  const beforeCollectionsPage = fixture.stack.kernelRequests().length;
+  await alicePage.goto(new URL('/en/library/collections', fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
+  await pageReady(alicePage);
+  const createCollectionLink = alicePage.getByRole('link', {
+    name: 'New collection',
+    exact: true,
+  });
+  try {
+    await createCollectionLink.waitFor({ state: 'visible' });
+  } catch (error) {
+    const requests = await collectionRequestsSince(beforeCollectionsPage);
+    throw new Error(
+      `New collection link was unavailable at ${new URL(alicePage.url()).pathname}. Collection transport: ${JSON.stringify(requests)}`,
+      { cause: error },
+    );
+  }
+  await createCollectionLink.click();
+  await pageReady(alicePage);
+  const titleInput = alicePage.getByRole('textbox', {
+    name: 'Title',
+    exact: true,
+  });
+  await titleInput.fill(collectionTitle);
+  const privateRadio = alicePage.getByRole('radio', { name: /Private/ });
+  await privateRadio.click();
+  await browserExpect(titleInput).toHaveValue(collectionTitle);
+  await browserExpect(privateRadio).toHaveAttribute('aria-checked', 'true');
+  await clickServerAction(alicePage, () =>
+    alicePage.getByRole('button', { name: 'Create collection', exact: true }).click(),
+  );
+  try {
+    await alicePage.waitForURL((url) => /\/en\/collections\/[0-9a-f-]+$/i.test(url.pathname));
+  } catch (error) {
+    const requests = await collectionRequestsSince(beforeCollectionsPage);
+    throw new Error(
+      `Collection creation did not navigate from ${new URL(alicePage.url()).pathname}. Collection transport: ${JSON.stringify(requests)}`,
+      { cause: error },
+    );
+  }
+  expect(await collectionRequestsSince(beforeCollectionsPage)).toContainEqual({
+    method: 'POST',
+    path: '/v1/collections',
+    status: 201,
+  });
+  const collectionId = decodeURIComponent(new URL(alicePage.url()).pathname.split('/').at(-1)!);
+  const privateCreated = await nativeCollection(collectionId);
+  expect(privateCreated).toMatchObject({
+    curatorAccountId: (await fixture.stack.authPersona('alice')).accountId,
+    title: collectionTitle,
+    visibility: 'private',
+    memberCount: 0,
+  });
+  return collectionId;
+}
+
+async function collectionRequestsSince(start: number) {
+  await fixture.stack.syncKernelRequests();
+  return fixture.stack
+    .kernelRequests()
+    .slice(start)
+    .filter(({ fixtureRequest }) => !fixtureRequest)
+    .map(({ method, url, responseStatus }) => ({
+      method,
+      path: new URL(url, fixture.stack.kernelOrigin).pathname,
+      status: responseStatus,
+    }))
+    .filter(({ path }) => path === '/v1/collections');
+}
+
 async function editAndPublishCollections() {
   const alicePage = await fixture.page('alice');
   const bobPage = await fixture.page('bob');
@@ -236,81 +292,7 @@ async function editAndPublishCollections() {
     fixture.createSubject(`Native curated hidden ${crypto.randomUUID().slice(0, 6)}`),
   ]);
 
-  const beforeCollectionsPage = fixture.stack.kernelRequests().length;
-  await alicePage.goto(new URL('/en/library/collections', fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
-  await pageReady(alicePage);
-  const createCollectionLink = alicePage.getByRole('link', {
-    name: 'New collection',
-    exact: true,
-  });
-  try {
-    await createCollectionLink.waitFor({ state: 'visible' });
-  } catch (error) {
-    const body = await alicePage
-      .locator('body')
-      .innerText()
-      .catch(() => '<unavailable>');
-    const exposureResponse = await fixture.stack.kernel('/v1/platform/exposure', {}, 'alice');
-    const exposureBody = await exposureResponse.text();
-    const kernelRequests = fixture.stack
-      .kernelRequests()
-      .slice(beforeCollectionsPage)
-      .map(({ method, url, failure }) => ({
-        method,
-        url,
-        status: failure?.status ?? 200,
-        failure,
-      }));
-    throw new Error(
-      `New collection link was unavailable at ${alicePage.url()}: ${body}; page responses=${JSON.stringify(pageResponses.filter(({ status }) => status >= 400))}; kernel requests=${JSON.stringify(kernelRequests)}; viewer exposure=${exposureResponse.status}: ${exposureBody}; web output=${fixture.stack.webOutput()}`,
-      { cause: error },
-    );
-  }
-  await createCollectionLink.click();
-  await pageReady(alicePage);
-  const titleInput = alicePage.getByRole('textbox', {
-    name: 'Title',
-    exact: true,
-  });
-  await titleInput.fill(collectionTitle);
-  const privateRadio = alicePage.getByRole('radio', { name: /Private/ });
-  await privateRadio.click();
-  const createFields = {
-    title: await titleInput.inputValue(),
-    idempotencyKey: await alicePage.locator('input[name="idempotencyKey"]').inputValue(),
-    visibilityChecked: await privateRadio.getAttribute('aria-checked'),
-    radioHtml: await privateRadio.evaluate((element) => element.outerHTML),
-  };
-  expect(createFields.title).toBe(collectionTitle);
-  expect(createFields.idempotencyKey).toMatch(
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-  );
-  expect(createFields.visibilityChecked).toBe('true');
-  const createResponse = await clickServerAction(alicePage, () =>
-    alicePage.getByRole('button', { name: 'Create collection', exact: true }).click(),
-  );
-  const createResponseBody = await createResponse.text();
-  try {
-    await alicePage.waitForURL((url) => /\/en\/collections\/[0-9a-f-]+$/i.test(url.pathname));
-  } catch (error) {
-    const alerts = await alicePage.getByRole('alert').allTextContents();
-    const exposureResponse = await fixture.stack.kernel('/v1/platform/exposure', {}, 'alice');
-    const exposureBody = await exposureResponse.text();
-    const kernelRequests = fixture.stack.kernelRequests().slice(beforeCollectionsPage);
-    throw new Error(
-      `Collection creation did not navigate: url=${alicePage.url()}; fields=${JSON.stringify(createFields)}; server function response=${createResponseBody}; alerts=${JSON.stringify(alerts)}; kernel requests=${JSON.stringify(kernelRequests)}; viewer exposure=${exposureResponse.status}: ${exposureBody}; web output=${fixture.stack.webOutput()}`,
-      { cause: error },
-    );
-  }
-  const collectionId = decodeURIComponent(new URL(alicePage.url()).pathname.split('/').at(-1)!);
-  const privateCreated = await nativeCollection(collectionId);
-  expect(privateCreated).toMatchObject({
-    curatorAccountId: (await fixture.stack.authPersona('alice')).accountId,
-    title: collectionTitle,
-    visibility: 'private',
-    memberCount: 0,
-  });
-
+  const collectionId = await createPrivateCollectionInLibrary(alicePage, collectionTitle);
   await addSubjectFromSubjectPage(alicePage, firstSubject, collectionTitle, 2);
   await addSubjectFromSubjectPage(alicePage, secondSubject, collectionTitle);
   await addSubjectFromSubjectPage(alicePage, hiddenSubject, collectionTitle);
@@ -790,7 +772,7 @@ async function editAndPublishCollections() {
     exportedSubjects.map((href) => new URL(href).pathname),
   );
   expect(
-    pageResponses.some(({ method, url, status }) => method === 'POST' && url.includes('_serverFn') && status < 400),
+    pageResponses.some(({ method, path, status }) => method === 'POST' && path.includes('_serverFn') && status < 400),
   ).toBe(true);
   expect(pageResponses.filter(({ status }) => status === 0 || status >= 500)).toEqual([]);
   await bobPage.close();
@@ -803,3 +785,221 @@ function subjectHrefFor(id: string, subjects: NativeCuratedSubject[]): string {
   if (!subject) throw new Error(`Unknown fixture subject ${id}`);
   return subject.href;
 }
+
+async function openCollectionEditor(page: Page) {
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await browserExpect(page.getByRole('button', { name: 'Save collection', exact: true })).toBeEnabled();
+}
+
+async function saveCollectionDraft(page: Page) {
+  await page.getByRole('button', { name: 'Save collection', exact: true }).click();
+  try {
+    await browserExpect(page.locator('[data-collection-save]')).toHaveCount(0, { timeout: 30_000 });
+  } catch (cause) {
+    const outcomes = await page
+      .locator('[data-save-outcome]')
+      .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-save-outcome')));
+    const departurePrompt = await page.getByRole('alertdialog').isVisible();
+    throw new Error(
+      `Collection editor did not close after Save. Outcomes: ${JSON.stringify(outcomes)}. Departure prompt: ${departurePrompt}`,
+      { cause },
+    );
+  }
+}
+
+async function moveToCollectionBoundary(page: Page, member: NativeMember, boundary: 'start' | 'end') {
+  const row = occurrenceRow(page, member.id);
+  await row.getByRole('button', { name: /^More actions:/ }).click();
+  await clickServerAction(page, () => page.getByRole('menuitem', { name: `Move to ${boundary}`, exact: true }).click());
+  await browserExpect(page.locator('[data-collection-boundary]')).toContainText(`to the Collection ${boundary}.`);
+}
+
+async function padCollectionForMountedPagination(collectionId: string, subjectId: string) {
+  let { revision } = await nativeCollection(collectionId);
+  // The exact Book occurrences are authored in the browser. The unannotated rows fill its first page.
+  for (let index = 1; index < LIBRARY_PAGE_LIMIT; index++) {
+    const response = await fixture.stack.kernel(
+      `/v1/collections/${collectionId}/members`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': JSON.stringify(crypto.randomUUID()),
+          'if-match': JSON.stringify(String(revision)),
+        },
+        body: JSON.stringify({ subjectId }),
+      },
+      'alice',
+    );
+    await json<unknown>(response, 201, `Append pagination fixture row ${index}`);
+    const currentRevision = Number(response.headers.get('Library-Collection-Revision'));
+    if (!Number.isSafeInteger(currentRevision) || currentRevision <= revision)
+      throw new Error(`Pagination fixture row ${index} returned no advanced Collection revision`);
+    revision = currentRevision;
+  }
+}
+
+async function sharePublishedBookOccurrence() {
+  const owner = await fixture.page('alice');
+  const marker = crypto.randomUUID().slice(0, 8);
+  const title = `Book occurrence notes ${marker}`;
+  const book = await fixture.createSubject(`Shared Book ${marker}`);
+  const filler = await fixture.createSubject(`Pagination Book ${marker}`);
+  const firstNote = 'First copy has the illustrated introduction.';
+  const sharedNote = 'Second copy includes the annotated map and the complete index.';
+  const collectionId = await createPrivateCollectionInLibrary(owner, title);
+  const listUrl = new URL(`/en/collections/${collectionId}?layout=list`, fixture.stack.web);
+  await addSubjectFromSubjectPage(owner, book, title, 2);
+  const [first, shared] = await nativeMembers(collectionId);
+  if (!first || !shared) throw new Error('Expected two separately saved Book occurrences');
+  expect([first.subjectId, shared.subjectId]).toEqual([book.id, book.id]);
+  expect(first.id).not.toBe(shared.id);
+
+  await owner.goto(listUrl.href, { waitUntil: 'domcontentloaded' });
+  await pageReady(owner);
+  await openCollectionEditor(owner);
+  const review = owner.locator('[data-collection-edit-review]');
+  for (const [member, note] of [
+    [first, firstNote],
+    [shared, sharedNote],
+  ] as const) {
+    const row = occurrenceRow(owner, member.id);
+    await row.locator('[data-collection-note-editor] > summary').click();
+    await row.getByRole('textbox', { name: `Note: ${book.label}`, exact: true }).fill(note);
+    await browserExpect(review.locator(`[data-operation-kind="note"][data-member-id="${member.id}"]`)).toContainText(
+      note,
+    );
+  }
+  expect((await nativeMembers(collectionId)).map(({ note }) => note)).toEqual([null, null]);
+  await saveCollectionDraft(owner);
+  expect((await nativeMembers(collectionId)).map(({ id, note }) => [id, note])).toEqual([
+    [first.id, firstNote],
+    [shared.id, sharedNote],
+  ]);
+
+  await padCollectionForMountedPagination(collectionId, filler.id);
+  await owner.reload({ waitUntil: 'domcontentloaded' });
+  await pageReady(owner);
+  await openCollectionEditor(owner);
+  await moveToCollectionBoundary(owner, shared, 'end');
+  const ordered = await nativeMembers(collectionId, 'alice', LIBRARY_PAGE_LIMIT);
+  expect(ordered).toHaveLength(LIBRARY_PAGE_LIMIT + 1);
+  expect(ordered[0]?.id).toBe(first.id);
+  expect(ordered.at(-1)?.id).toBe(shared.id);
+
+  await owner.goto(listUrl.href, { waitUntil: 'domcontentloaded' });
+  await pageReady(owner);
+  await openCollectionEditor(owner);
+  await owner.locator('[data-collection-details] > summary').click();
+  await owner.locator('[data-collection-advanced-settings] > summary').click();
+  await owner.getByRole('radio', { name: /^Public/ }).click();
+  await browserExpect(
+    review.locator('[data-metadata-field="visibility"] [data-metadata-after="public"]'),
+  ).toBeVisible();
+  expect((await nativeCollection(collectionId)).visibility).toBe('private');
+  await saveCollectionDraft(owner);
+  expect((await nativeCollection(collectionId, 'anonymous')).visibility).toBe('public');
+
+  const sender = await fixture.page('anonymous');
+  await sender.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: listUrl.origin });
+  await sender.goto(listUrl.href, { waitUntil: 'domcontentloaded' });
+  await pageReady(sender);
+  await browserExpect(sender.locator(`#collection-member-${first.id}`)).toBeVisible();
+  await browserExpect(sender.locator(`#collection-member-${shared.id}`)).toHaveCount(0);
+  await sender.getByRole('link', { name: 'More', exact: true }).click();
+  await browserExpect(sender).toHaveURL((url) => url.searchParams.has('cursor'));
+  const shareRow = sender.locator(`#collection-member-${shared.id}`);
+  await shareRow.getByRole('button', { name: /^Inspect details:/ }).click();
+  const detail = shareRow.getByRole('region', { name: `${book.label} (item 1 on this page)`, exact: true });
+  await browserExpect(detail.getByText(sharedNote, { exact: true })).toBeVisible();
+  await sender.bringToFront();
+  await detail.getByRole('button', { name: 'Copy collection link from this item', exact: true }).click();
+  await browserExpect(detail.getByText('Link copied.', { exact: true })).toBeVisible();
+  const sharedUrl = new URL(await sender.evaluate(() => navigator.clipboard.readText()));
+  expect(sharedUrl.origin).toBe(listUrl.origin);
+  expect(sharedUrl.pathname).toBe(`${listUrl.pathname}/members/${shared.id}`);
+  expect(sharedUrl.searchParams.has('cursor')).toBe(false);
+  expect(sharedUrl.hash).toBe(`#collection-member-${shared.id}`);
+  const returnAddress = sharedUrl.pathname + sharedUrl.search + sharedUrl.hash;
+
+  const readerContext = await fixture.auth.newContext('anonymous', {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const reader = await readerContext.newPage();
+  await reader.goto(sharedUrl.href, { waitUntil: 'domcontentloaded' });
+  await pageReady(reader);
+  const landing = reader.locator('[data-collection-shared-member]');
+  const chosen = landing.locator(`#collection-member-${shared.id}`);
+  const note = chosen.locator('[data-slot="collection-member-note"]');
+  await browserExpect(note).toHaveText(sharedNote);
+  await browserExpect(landing.getByText(sharedNote, { exact: true })).toHaveCount(1);
+  await browserExpect(landing.getByText(firstNote, { exact: true })).toHaveCount(0);
+  const bookLink = chosen.getByRole('link', { name: book.label, exact: true });
+  const bookTitle = chosen.getByRole('heading', { name: book.label, exact: true });
+  await bookTitle.scrollIntoViewIfNeeded();
+  // The row's stretched link leaves its independent Inspect button above the center of the row.
+  const titleTarget = await bookTitle.evaluate((heading) => {
+    const text = heading.ownerDocument.createRange();
+    text.selectNodeContents(heading);
+    const bounds = text.getClientRects()[0];
+    if (!bounds?.width || !bounds.height) return null;
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    const link = heading.ownerDocument.elementFromPoint(x, y)?.closest('a');
+    return { x, y, href: link?.getAttribute('href') };
+  });
+  if (!titleTarget?.href) throw new Error('The visible Book title does not reach the share row link');
+  expect(titleTarget.href).toBe(await bookLink.getAttribute('href'));
+  await reader.touchscreen.tap(titleTarget.x, titleTarget.y);
+  await browserExpect(reader).toHaveURL(
+    (url) => url.pathname === book.href && url.searchParams.get('via') === returnAddress,
+  );
+  await browserExpect(reader.getByRole('heading', { name: book.label, level: 1, exact: true })).toBeVisible();
+
+  await owner.bringToFront();
+  await owner.getByRole('link', { name: 'More', exact: true }).click();
+  await browserExpect(owner).toHaveURL((url) => url.searchParams.has('cursor'));
+  await pageReady(owner);
+  await browserExpect(owner.locator(`#collection-member-${shared.id}`)).toBeVisible();
+  // The public shell's More actions can render before the owner session is admitted.
+  await browserExpect(owner.getByText('Filter by applied subject', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await browserExpect(owner.getByRole('button', { name: 'Add items', exact: true })).toBeEnabled();
+  await openCollectionEditor(owner);
+  await moveToCollectionBoundary(owner, shared, 'start');
+  const reordered = await nativeMembers(collectionId, 'anonymous', LIBRARY_PAGE_LIMIT);
+  expect(reordered.slice(0, 2).map(({ id, note }) => [id, note])).toEqual([
+    [shared.id, sharedNote],
+    [first.id, firstNote],
+  ]);
+
+  await reader.bringToFront();
+  await reader
+    .getByRole('link', { name: 'Return to the source page', exact: true })
+    .and(reader.locator(`a[href=${JSON.stringify(returnAddress)}]`))
+    .click();
+  await browserExpect(reader).toHaveURL(sharedUrl.href);
+  await browserExpect(note).toHaveText(sharedNote);
+  await landing.getByRole('link', { name: 'Find this entry in the Collection', exact: true }).click();
+  await browserExpect(reader).toHaveURL(
+    (url) => url.pathname === sharedUrl.pathname && url.searchParams.get('view') === 'context',
+  );
+  await browserExpect(chosen).toBeFocused();
+  await browserExpect(landing.locator('li[id^="collection-member-"]').first()).toHaveAttribute(
+    'id',
+    `collection-member-${shared.id}`,
+  );
+  await browserExpect(chosen.locator('[data-collection-note-available]')).toContainText(sharedNote);
+  await browserExpect(landing.locator(`#collection-member-${first.id} [data-collection-note-available]`)).toContainText(
+    firstNote,
+  );
+}
+
+nativeTest(
+  'first-public Collection shares the owner-published Book occurrence across reorder',
+  480_000,
+  sharePublishedBookOccurrence,
+  lifecycle,
+);

@@ -316,12 +316,6 @@ export declare function CONTENT_EVENTS(): {
         actorId: Type.TString;
         previousSubjectIds: Type.TOptional<Type.TArray<Type.TString>>;
     }>;
-    readonly 'com.rezics.content.board.created.v1': Type.TObject<{
-        boardId: Type.TString;
-        realmId: Type.TUnion<[Type.TString, Type.TNull]>;
-        conceptId: Type.TString;
-        actorId: Type.TString;
-    }>;
     readonly 'com.rezics.content.authored-field.created.v1': Type.TObject<{
         id: Type.TString;
         subject: Type.TString;

@@ -10,6 +10,7 @@ import {
 import { EmptyState } from '@rezics/ui/empty-state';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -162,6 +163,7 @@ export function Saves({
     [api, instanceId, refresh],
   );
   const action = useAction();
+  useLoadingFeedback(deleting !== undefined && action.pending, 'cover');
   const backupState = automatic.status?.state;
   const previousBackupState = useRef(backupState);
   useEffect(() => {

@@ -23,6 +23,23 @@ export type SearchWindowDataset = keyof typeof searches;
 export const searchWindowGap = 10;
 export const searchWindowFinal = 2420;
 
+let heldWindow: { cursor: string; wait: Promise<void>; release: () => void } | undefined;
+
+export function holdSearchResultWindow(cursor: string) {
+  heldWindow?.release();
+  const gate = Promise.withResolvers<void>();
+  const hold = {
+    cursor,
+    wait: gate.promise,
+    release: () => {
+      if (heldWindow === hold) heldWindow = undefined;
+      gate.resolve();
+    },
+  };
+  heldWindow = hold;
+  return hold.release;
+}
+
 export function searchWindowKey(dataset: SearchWindowDataset): string {
   return `fixture-search-${dataset}`;
 }
@@ -94,6 +111,7 @@ export const routes: FakeRoute[] = [
         searchHit,
       );
       if (!page) return { status: 409, code: 'search_restart_required' };
+      if (heldWindow && heldWindow.cursor === cursor) await heldWindow.wait;
       reportFixtureWindow(key, {
         method: request.method,
         path: '/v1/subjects:search',

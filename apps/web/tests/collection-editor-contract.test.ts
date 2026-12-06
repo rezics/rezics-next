@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { idempotencyKeyOf } from '../../../services/kernel/src/http/idempotency-key.ts';
 import {
   createCollectionRecord,
   updateCollectionRecord,
@@ -64,7 +65,7 @@ test('current native metadata preserves omission, explicit clear, exact Type and
   expect(preserved).not.toHaveProperty('coverMediaId');
   for (const request of requests) {
     expect(request.headers.get('authorization')).toBe('Bearer owner-token');
-    expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+    expect(idempotencyKeyOf(request.headers.get('idempotency-key'))).toBe(idempotencyKey);
   }
 });
 

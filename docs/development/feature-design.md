@@ -51,7 +51,13 @@ visual order and geometry of the visible controls on the matched viewport.
 For a filter, sort, pagination action or background refresh within the same reading scope, keep the last
 successful render while the replacement is pending. Preserve the page frame, title, controls, focus and
 unrelated data. Update the smallest affected region when fresh data arrives. Give that region its own pending
-and retry states. Design any progress animation at the same boundary and respect reduced-motion preferences.
+and retry states.
+
+Show one progress bar at the top of the application while a foreground navigation, filter, sort, pagination
+or manual retry is waiting. Connect it to the operation's pending state and remove it when the result settles or
+the operation is superseded. Use an indeterminate indicator when progress is unknown and keep a static visible
+indicator with reduced motion. A visible loading screen, skeleton or blocking loading overlay takes precedence.
+Prefetch and automatic background refresh do not show the top bar. Web and Launcher share this indicator.
 
 Use a skeleton for a region that has no usable data yet. If the previous rows or count stay visible during a
 filter change, keep them associated with the applied filter until the replacement arrives. A failed optional
@@ -61,8 +67,8 @@ content, metadata and actions together. An observed account change, sign-out or 
 disclosure scope takes effect as soon as it is known. [Web page states](../goals/web.capabilities.md#page-states)
 
 Exercise the pending state with an intentionally delayed response. Check that already visible content and focus
-survive, only the affected region reports busy, and the latest request owns the final result. Verify the initial
-load and a change of reading scope separately.
+survive, the bar is visible without a covering loading surface, and the latest request owns the final result.
+Verify the initial load and a change of reading scope separately.
 
 [React Suspense and already revealed content](https://react.dev/reference/react/Suspense#preventing-already-revealed-content-from-hiding) ·
 [TanStack Query on retaining the previous result](https://tanstack.com/query/latest/docs/framework/react/guides/paginated-queries) ·

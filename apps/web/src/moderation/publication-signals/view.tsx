@@ -104,6 +104,7 @@ function SignalRow({
 
 export function PublicationSignalsView({
   placeId,
+  publicationKind,
   cursor,
   state = 'pending',
   page,
@@ -114,6 +115,7 @@ export function PublicationSignalsView({
   onNavigate,
 }: {
   placeId: string;
+  publicationKind?: 'review' | undefined;
   cursor?: string | undefined;
   state?: PublicationSignalState | undefined;
   page: PublicationSignalsPage;
@@ -134,7 +136,7 @@ export function PublicationSignalsView({
   };
   const ready = page.state === 'ready';
   const queue = ready ? page.queue : state;
-  const restartHref = localizeHref(publicationSignalsHref(placeId, undefined, queue));
+  const restartHref = localizeHref(publicationSignalsHref(placeId, undefined, queue, publicationKind));
   const first = (
     <a
       className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 whitespace-normal' })}
@@ -156,6 +158,7 @@ export function PublicationSignalsView({
     <section className="mx-auto grid w-full min-w-0 max-w-4xl gap-5">
       <BoardModerationHeader
         boardId={placeId}
+        {...(publicationKind ? { publicationKind } : {})}
         activeTab="signals"
         title={m.moderation_signals_title()}
         description={m.moderation_signals_intro()}
@@ -175,7 +178,7 @@ export function PublicationSignalsView({
                 <a
                   key={tab}
                   className={buttonVariants({ variant: 'outline', className })}
-                  href={localizeHref(publicationSignalsHref(placeId, undefined, tab))}
+                  href={localizeHref(publicationSignalsHref(placeId, undefined, tab, publicationKind))}
                   onClick={guard}
                 >
                   {label}
@@ -212,7 +215,7 @@ export function PublicationSignalsView({
               {page.nextCursor ? (
                 <a
                   className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 whitespace-normal' })}
-                  href={localizeHref(publicationSignalsHref(placeId, page.nextCursor, queue))}
+                  href={localizeHref(publicationSignalsHref(placeId, page.nextCursor, queue, publicationKind))}
                   onClick={guard}
                 >
                   {m.threads_next_page()}

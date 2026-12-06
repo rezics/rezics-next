@@ -97,7 +97,7 @@ test('Website reads the native revision header and can replay the same guarded a
     expect(request.method).toBe('POST');
     expect(request.headers.get('if-match')).toBe('"7"');
     expect(request.headers.get('authorization')).toBe('Bearer owner-access-token');
-    expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
     expect(await request.json()).toEqual({ subjectId: edition });
   }
   expect(requests[2]!.headers.get('if-match')).toBeNull();

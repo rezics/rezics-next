@@ -21,7 +21,7 @@ import { ArrowDown, ArrowUp, Download, Package, Search } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
-import { Failure, Pager, Pending, useAction, usePaging, useRemote } from './actions';
+import { Failure, Pager, Pending, useAction, useCatalogueRead, usePaging, useRemote } from './actions';
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
 import { MinecraftModFolderPanel } from './minecraft-mod-folder';
 import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
@@ -570,7 +570,7 @@ function CatalogBrowser(props: CatalogBrowserProps) {
   const load = useCallback(() => api.listPackages(kind, query, cursor), [api, kind, query, cursor]);
   const instanceId = 'instanceId' in props ? props.instanceId : undefined;
   const scope = useMemo(() => ({ api, kind, instanceId }), [api, kind, instanceId]);
-  const packages = useRemote(load, scope);
+  const packages = useCatalogueRead(load, scope);
 
   function search(next: string) {
     setQuery(next);
@@ -582,7 +582,6 @@ function CatalogBrowser(props: CatalogBrowserProps) {
   return (
     <>
       <SearchField key={kind} search={search} placeholder={catalogSearchLabel[kind]} />
-      {packages.pending && <Pending>Loading REZICS catalog…</Pending>}
       <Failure error={packages.error} retry={packages.reload} />
       {!packages.error && packages.data?.items.length === 0 && (
         <EmptyState density="compact" headingLevel={3} title="No packages found." />
@@ -648,7 +647,7 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
   const { cursor } = paging;
   const load = useCallback(() => api.listReleases(packageId, cursor), [api, packageId, cursor]);
   const scope = useMemo(() => ({ api, packageId }), [api, packageId]);
-  const releases = useRemote(load, scope);
+  const releases = useCatalogueRead(load, scope);
   const [selected, setSelected] = useState<string>();
   const returnFocus = useRef<HTMLButtonElement>(null);
   const page = releases.error ? undefined : releases.data;
@@ -660,7 +659,6 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
   }
   return (
     <div className="version-list">
-      {releases.pending && <Pending>Loading versions…</Pending>}
       <Failure error={releases.error} retry={releases.reload} />
       {page?.items.length === 0 && <EmptyState density="compact" headingLevel={4} title="No releases available." />}
       {page && (
@@ -768,7 +766,7 @@ function ModrinthBrowser({
   const [selected, setSelected] = useState<ModrinthProject>();
   const load = useCallback(() => api.searchMods(instanceId, query), [api, instanceId, query]);
   const scope = useMemo(() => ({ api, instanceId }), [api, instanceId]);
-  const mods = useRemote(load, scope);
+  const mods = useCatalogueRead(load, scope);
   return (
     <>
       <SearchField
@@ -779,7 +777,6 @@ function ModrinthBrowser({
           else setQuery(next);
         }}
       />
-      {mods.pending && <Pending>Searching Modrinth…</Pending>}
       <Failure error={mods.error} retry={mods.reload} />
       {!mods.error && mods.data?.length === 0 && (
         <EmptyState density="compact" headingLevel={3} title="No compatible mods found." />
@@ -836,7 +833,7 @@ function ModrinthVersions({
   onInstall: () => void;
 }) {
   const load = useCallback(() => api.modVersions(instanceId, projectId), [api, instanceId, projectId]);
-  const versions = useRemote(load);
+  const versions = useCatalogueRead(load);
   const [selected, setSelected] = useState<string>();
   const returnFocus = useRef<HTMLButtonElement>(null);
   function closeReview() {
@@ -845,10 +842,9 @@ function ModrinthVersions({
   }
   return (
     <div className="version-list">
-      {versions.pending && <Pending>Loading compatible versions…</Pending>}
       <Failure error={versions.error} retry={versions.reload} />
       {versions.data?.length === 0 && <EmptyState density="compact" headingLevel={4} title="No compatible releases." />}
-      <ul className="rows">
+      <ul className="rows" aria-busy={versions.pending || undefined}>
         {versions.data?.map((release) => (
           <li key={release.id} className="row-item">
             <div className="row-content">

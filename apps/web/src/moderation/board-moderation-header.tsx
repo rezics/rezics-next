@@ -10,6 +10,7 @@ type BoardModerationTab = 'reports' | 'appeals' | 'signals';
 
 export function BoardModerationHeader({
   boardId,
+  publicationKind,
   boardTitle,
   threadId,
   postId,
@@ -22,6 +23,7 @@ export function BoardModerationHeader({
   onNavigate,
 }: {
   boardId?: string | undefined;
+  publicationKind?: 'review';
   boardTitle?: string | null | undefined;
   threadId?: string | undefined;
   postId?: string | undefined;
@@ -37,9 +39,10 @@ export function BoardModerationHeader({
   const queuePath = boardId ? localizeHref('/moderation/workbench') : '';
   const query = new URLSearchParams(selection);
   if (boardId) query.set('place', boardId);
+  if (publicationKind) query.set('publicationKind', publicationKind);
   if (threadId) query.set('thread', threadId);
   if (postId) query.set('post', postId);
-  const signalHref = boardId && localizeHref(publicationSignalsHref(boardId));
+  const signalHref = boardId && localizeHref(publicationSignalsHref(boardId, undefined, 'pending', publicationKind));
   const tabs: BoardModerationTab[] = ['reports', 'appeals'];
   if (activeTab === 'signals' || (admitted && activeTab === 'reports' && signalHref && !threadId && !postId))
     tabs.push('signals');

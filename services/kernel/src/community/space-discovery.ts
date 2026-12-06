@@ -37,7 +37,7 @@ const spaceTypes = [
   'address-claim-accepted',
   'address-activated',
 ].map((name) => `com.rezics.community.space.${name}.v1`);
-const realmTypes = ['created', 'updated', 'removed', 'restored', 'board-scheme'].map(
+const realmTypes = ['created', 'updated', 'removed', 'restored'].map(
   (name) => `com.rezics.community.realm.${name}.v1`,
 );
 const realmGateType = 'com.rezics.community.realm-discovery.changed.v1';

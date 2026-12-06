@@ -5,6 +5,7 @@ import type { ModerationTarget } from './target-content';
 
 export type AppealReadInput = {
   boardId: string;
+  publicationKind?: 'review';
   threadId?: string;
   postId?: string;
   cursor?: string;
@@ -38,6 +39,7 @@ export function moderationAppealInput(boardId: string, search: Record<string, un
 export function appealReadKey(input: AppealReadInput): string {
   return JSON.stringify([
     input.boardId,
+    input.publicationKind ?? 'discussion',
     input.threadId ?? '',
     input.postId ?? '',
     input.cursor ?? '',

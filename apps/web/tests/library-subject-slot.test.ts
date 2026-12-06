@@ -895,14 +895,18 @@ test(
       await page.getByRole('button', { name: /add to collection/i }).click();
       const menu = page.getByRole('menu');
       await menu.getByRole('button', { name: /load collections/i }).click();
-      await menu.getByRole('button', { name: /my shelf/i }).click();
+      await menu.getByRole('button', { name: /^Inspect my shelf$/i }).click();
+      await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
+      await menu.getByRole('button', { name: 'Add to this collection', exact: true }).click();
       await eventually(() => members.has(shelfId));
       const write = calls.find(
         (call) => call.method === 'POST' && call.path.endsWith(`/collections/${shelfId}/members`),
       )!;
-      expect(write.key).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(write.key).toMatch(/^"[0-9a-f-]{36}"$/i);
       expect(write.body).toEqual({ subjectId });
-      await menu.getByRole('button', { name: /full shelf/i }).click();
+      await menu.getByRole('button', { name: /^Inspect full shelf$/i }).click();
+      await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
+      await menu.getByRole('button', { name: 'Add to this collection', exact: true }).click();
       await eventually(async () => /5,?000/.test(await page.getByRole('alert').innerText()));
     } finally {
       await closeContext(page.context());

@@ -68,7 +68,7 @@ export function CollectionMetadataEditor({
     previousDetailsOpen.current = detailsOpen;
   }, [detailsOpen]);
   return (
-    <form noValidate id="collection-edit-form" className="min-w-0" onSubmit={onSubmit}>
+    <form method="post" noValidate id="collection-edit-form" className="min-w-0" onSubmit={onSubmit}>
       <details
         ref={detailsRef}
         data-collection-details

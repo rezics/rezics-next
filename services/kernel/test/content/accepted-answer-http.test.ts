@@ -58,7 +58,7 @@ async function call(
   return text;
 }
 
-test('the question author and Realm moderator manage the exact accepted reply on the configured Board', async () => {
+test('the question author and Realm moderator manage the exact accepted reply at the configured publication place', async () => {
   const fixture = await postPublicationFixture();
   try {
     const { other: author, moderator } = fixture.system.actors;
@@ -70,7 +70,7 @@ test('the question author and Realm moderator manage the exact accepted reply on
       tokens: fixture.system.tokenKeys,
       receiptKeys: testReceiptKeys(),
       requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
-      content: readContentConfig({ CONTENT_ACCEPTED_ANSWER_BOARD_ID: fixture.board.id }),
+      content: readContentConfig({ CONTENT_ACCEPTED_ANSWER_PLACE_ID: fixture.realm.realmId }),
       writeRate: createWriteRateLimiter({ secret: crypto.randomUUID() + crypto.randomUUID() }),
       ratePeer: () => '127.0.0.1',
     });
@@ -82,7 +82,7 @@ test('the question author and Realm moderator manage the exact accepted reply on
         body: fromPlainText('How do I find the first edition?'),
         licence: 'MIT',
         subjectIds: [],
-        boardId: fixture.board.id,
+        placeId: fixture.realm.realmId,
         visibility: 'published',
       },
       { other: true },

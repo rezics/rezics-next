@@ -77,9 +77,8 @@ function entryFor(client: QueryClient): ClientEntry {
 }
 
 function startRead(entry: ClientEntry, read: (() => Promise<unknown>) | undefined): void {
-  if (entry.readStarted) return;
+  if (!read || entry.readStarted) return;
   entry.readStarted = true;
-  if (!read) return;
   try {
     void read().catch(() => {});
   } catch {

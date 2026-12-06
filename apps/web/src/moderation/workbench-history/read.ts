@@ -12,7 +12,10 @@ export type HistoryEntry = Pick<
 >;
 type Result = { status: number; data?: unknown; error?: { value: unknown } | null; source?: string | null };
 export type HistorySource = {
-  page: (boardId: string, query: { limit: number; targetKind: HistoryTargetKind; cursor?: string }) => Promise<Result>;
+  page: (
+    boardId: string,
+    query: { limit: number; targetKind: HistoryTargetKind; cursor?: string; kind?: 'review' },
+  ) => Promise<Result>;
   exact: (id: string) => Promise<Result>;
 };
 export type HistoryTargetKind = 'all' | 'board' | 'thread' | 'post';
@@ -33,7 +36,10 @@ export function historySource(client: KernelClient, authorization: string, signa
   return {
     async page(boardId, query) {
       signal?.throwIfAborted();
-      const result = await client['publication-places']({ placeId: boardId })['moderation-history'].get({ ...options, query: { ...query, kind: 'discussion' } });
+      const result = await client['publication-places']({ placeId: boardId })['moderation-history'].get({
+        ...options,
+        query: { ...query, kind: query.kind ?? 'discussion' },
+      });
       signal?.throwIfAborted();
       return { ...result, source: new Headers(result.headers).get(SESSION_HEADER) };
     },
@@ -136,6 +142,7 @@ export async function readWorkbenchHistory(
     const result = await source.page(search.place, {
       limit: 20,
       targetKind: search.historyTargetKind ?? 'all',
+      ...(search.publicationKind ? { kind: search.publicationKind } : {}),
       ...(search.historyCursor ? { cursor: search.historyCursor } : {}),
     });
     signal?.throwIfAborted();

@@ -239,10 +239,6 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         roles: readonly [];
     }>;
     'com.rezics.community.realm.ban.v1': EventClassification;
-    'com.rezics.community.realm.board-scheme.v1': Readonly<{
-        kind: 'non-personal';
-        roles: readonly [];
-    }>;
     'com.rezics.community.realm.claim-withdrawn.v1': EventClassification;
     'com.rezics.community.realm.created.v1': Readonly<{
         kind: 'non-personal';
@@ -308,7 +304,6 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
-    'com.rezics.content.board.created.v1': EventClassification;
     'com.rezics.content.media.available.v1': EventClassification;
     'com.rezics.content.media.collected.v1': EventClassification;
     'com.rezics.content.media.collection-pending.v1': EventClassification;

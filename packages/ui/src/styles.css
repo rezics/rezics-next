@@ -7,6 +7,41 @@
 @import './hitbox.css';
 
 @layer components {
+  [data-slot='loading-feedback'] {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    height: 3px;
+    overflow: hidden;
+    pointer-events: none;
+    direction: ltr;
+    background: color-mix(in oklab, var(--brand) 30%, var(--background));
+  }
+
+  [data-slot='loading-feedback'] > span {
+    display: block;
+    height: 100%;
+    background: var(--brand);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot='loading-feedback'] > span {
+      width: 30%;
+      @apply animate-indeterminate;
+    }
+  }
+
+  @media (forced-colors: active) {
+    [data-slot='loading-feedback'] {
+      forced-color-adjust: none;
+      background: Canvas;
+    }
+
+    [data-slot='loading-feedback'] > span {
+      background: Highlight;
+    }
+  }
+
   [data-slot='native-disclosure-summary'] {
     list-style: none;
     cursor: pointer;
@@ -342,7 +377,7 @@
   --font-work-serif: 'Iowan Old Style', 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif;
   --font-code: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Logo identity only. Never use this for text or controls. */
+  /* Logo identity and the application loading indicator. */
   --brand: #df3d35;
 
   /* Names custom components already use, pointed at official tokens. */

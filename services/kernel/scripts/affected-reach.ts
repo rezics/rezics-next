@@ -44,9 +44,4 @@ export const REACH: ReachEntry[] = [
     site: '`../../src/content/${name}.sql`',
     globs: ['services/kernel/src/content/*.sql'],
   },
-  {
-    module: 'services/kernel/test/community/board-scheme.test.ts',
-    site: 'modulePath',
-    globs: ['services/kernel/src/community/board-scheme.ts'],
-  },
 ];

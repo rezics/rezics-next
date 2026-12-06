@@ -264,7 +264,7 @@ test('A curator moves a chosen occurrence from a later Collection page to its re
     const firstMove = (await moves())[0]!;
     expect(firstMove.path).toBe(`/v1/collections/${id}/members/${originalId}:move`);
     expect(firstMove.body).toEqual({});
-    expect(firstMove.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(firstMove.key).toMatch(/^"[0-9a-f-]{36}"$/);
     expect(firstMove.authorization).toBe('Bearer owner');
     expect((await memberReads()).length).toBe(readsBeforeMove);
     expect(await page.getByRole('button', { name: m.library_collection_cancel(), exact: true }).isDisabled()).toBe(

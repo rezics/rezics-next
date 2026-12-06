@@ -28,7 +28,7 @@ export async function sendNativePublicationSignalReview(
         .$markReviewed.post(
           {},
           {
-            query: { kind: 'discussion' },
+            query: { kind: input.publicationKind ?? 'discussion' },
             headers: moderationCommandHeaders(authorization, input.idempotencyKey),
             fetch: { cache: 'no-store', redirect: 'manual', signal: deadline },
           },

@@ -61,7 +61,7 @@ export const updateSubjectApplication = createServerFn({ method: 'POST' })
     const session = await writeSession(request, env as Partial<SessionEnv>);
     if (!('authorization' in session)) return { state: 'refused' as const };
     const { target, appliedSubjectId, present, key } = data;
-    const options = { headers: kernelHeaders(session.authorization, JSON.stringify(key)) };
+    const options = { headers: kernelHeaders(session.authorization, key) };
     const client = kernelClient();
     const response =
       target.scope === 'personal'
