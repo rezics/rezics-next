@@ -2,6 +2,7 @@ import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
+import { kernelHeaders } from './collection-records';
 import { changePersonalLibraryEntry, libraryEntryStateWrite, removePersonalLibraryEntry } from './entries-read';
 import type { SubjectLibraryMutation, SubjectLibraryMutationResponse, SubjectSlotEntry } from './subject-slot';
 
@@ -73,13 +74,15 @@ export async function applySubjectLibraryMutation(
     const authorization = viewerCredential(request);
     if (!authorization) return { result: 'unavailable' };
     const client = kernelClient();
-    const headers = { authorization, 'idempotency-key': input.idempotencyKey };
     if (!input.collectionId) return { result: 'unavailable' };
     const added = await client
       .collections({ collectionId: input.collectionId })
       .members.post(
         { subjectId: input.subjectId },
-        { headers: headers as never, fetch: { cache: 'no-store', redirect: 'manual' } },
+        {
+          headers: kernelHeaders(authorization, input.idempotencyKey),
+          fetch: { cache: 'no-store', redirect: 'manual' },
+        },
       );
     if (added.error) {
       if (isPlatformClosedProblem(added.status, added.error.value)) return { result: 'closed' };

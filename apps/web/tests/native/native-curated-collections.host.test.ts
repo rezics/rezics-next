@@ -124,9 +124,9 @@ async function addSubjectFromSubjectPage(
     if (await load.isVisible()) await load.click();
     await page
       .locator('[data-collection-rows]')
-      .getByRole('button')
-      .filter({ has: page.getByText(collectionTitle, { exact: true }) })
+      .getByRole('button', { name: `Inspect ${collectionTitle}`, exact: true })
       .click();
+    await page.getByRole('button', { name: 'Choose this collection', exact: true }).click();
     const review = page.locator('[data-add-collection-review]');
     await browserExpect(review).toContainText(`Selected collection: ${collectionTitle}`);
     await clickServerAction(page, () =>
@@ -795,7 +795,7 @@ async function openCollectionEditor(page: Page) {
 async function saveCollectionDraft(page: Page) {
   const save = page.getByRole('button', { name: 'Save collection', exact: true });
   await clickServerAction(page, () => save.click());
-  await browserExpect(save).toHaveCount(0);
+  await browserExpect(page.locator('[data-collection-save]')).toHaveCount(0);
 }
 
 async function moveToCollectionBoundary(page: Page, member: NativeMember, boundary: 'start' | 'end') {
