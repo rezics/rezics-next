@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
-import type { Pool, PoolClient, QueryArrayResult, QueryResult, QueryResultRow } from 'pg';
+import { EventEmitter } from 'node:events';
+import type { Pool, PoolClient, QueryArrayResult, QueryResult, QueryResultRow, TransactionStatus } from 'pg';
 import { deadlineClient } from '../src/access/deadline.ts';
 import { AccessUnavailableError } from '../src/access/unavailable.ts';
 import {
@@ -556,6 +557,56 @@ test('settled PostgreSQL transaction errors remain recoverable before the deadli
     expect(releases).toEqual([undefined]);
   }
 });
+
+test.each(['received', 'missing'])(
+  'a PostgreSQL ErrorResponse retains custody until a %s ReadyForQuery',
+  async (ready) => {
+    const serverError = Object.assign(new Error('division by zero'), { code: '22012', severity: 'ERROR' });
+    const waiting = deferred<void>();
+    const calls: string[] = [];
+    const releases: Array<Error | boolean | undefined> = [];
+    let status: TransactionStatus = 'I';
+    const backend = Object.assign(
+      new EventEmitter(),
+      fakeClient(
+        ({ text }) => {
+          calls.push(text!);
+          if (text === 'ROLLBACK') {
+            status = 'I';
+            return queryResult([]);
+          }
+          backend.readyForQuery = false;
+          return Promise.reject(serverError);
+        },
+        (error) => releases.push(error),
+      ),
+      { readyForQuery: true, getTransactionStatus: () => status },
+    );
+    backend.on('newListener', (name) => {
+      if (name === 'drain') waiting.resolve();
+    });
+    const pool = fakePool(async () => backend);
+    const read = withBoundedReadConnection(pool, Date.now() + 100, (client) => client.query('SELECT broken'));
+    const result = read.catch((error: unknown) => error);
+    await waiting.promise;
+    expect(releases).toEqual([]);
+    if (ready === 'received') {
+      status = 'E';
+      backend.readyForQuery = true;
+      backend.emit('drain');
+      expect(await result).toBe(serverError);
+      expect(calls).toEqual(['SELECT broken', 'ROLLBACK']);
+      expect(releases).toEqual([undefined]);
+    } else {
+      const error = await result;
+      expect(error).toBeInstanceOf(BoundedReadDeadlineError);
+      expect(calls).toEqual(['SELECT broken']);
+      expect(releases).toEqual([error]);
+    }
+    expect(backend.listenerCount('drain')).toBe(0);
+    expect(backend.listenerCount('end')).toBe(0);
+  },
+);
 
 test('failed manual terminal commands retain unresolved custody until expiry', async () => {
   for (const terminal of ['COMMIT', 'ROLLBACK']) {

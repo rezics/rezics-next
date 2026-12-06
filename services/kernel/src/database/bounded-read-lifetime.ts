@@ -136,6 +136,21 @@ function before(deadline: number, deadlineError: () => Error): number {
   return Math.max(1, Math.floor(deadline - Date.now()));
 }
 
+/** pg rejects an ErrorResponse before its receive loop handles ReadyForQuery. */
+function waitForPostgresDrain(client: PoolClient) {
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  function finish(ready: boolean) {
+    client.off('drain', drained);
+    client.off('end', abandon);
+    resolve(ready);
+  }
+  const drained = () => finish(true);
+  const abandon = () => finish(false);
+  client.once('drain', drained);
+  client.once('end', abandon);
+  return { promise, abandon };
+}
+
 /** Share one alarm while allowing settled operations to leave the deadline set. */
 function deadlineAlarm(deadline: number, deadlineError: () => Error) {
   const waiters = new Set<() => void>();
@@ -264,6 +279,15 @@ export function withBoundedReadLifetime<T>(
     before(deadline, deadlineError);
     options.signal?.throwIfAborted();
 
+    const backend = raw as PoolClient & { readonly readyForQuery?: boolean };
+    let pendingDrain: ReturnType<typeof waitForPostgresDrain> | undefined;
+    const observedTransactionState = () => {
+      const status = backend.getTransactionStatus?.();
+      if (status === 'I') return 'none';
+      if (status === 'T' || status === 'E') return 'open';
+      return undefined;
+    };
+
     const client = Object.create(raw) as PoolClient;
     // The lease can request disposal, but the checkout owner releases after cleanup.
     client.release = (error) => {
@@ -305,8 +329,8 @@ export function withBoundedReadLifetime<T>(
           ? Math.min(config.query_timeout, timeout)
           : timeout;
 
-      const transactionAfter = transactionStateAfter(config.text);
-      if (transactionAfter === 'none' && pendingQueries > 0)
+      const queuedTransactionAfter = pendingQueries > 0 ? transactionStateAfter(config.text) : undefined;
+      if (queuedTransactionAfter === 'none')
         return completeWithCallback(
           Promise.reject(new Error('A terminal transaction query cannot follow unsettled SQL')),
         );
@@ -327,16 +351,26 @@ export function withBoundedReadLifetime<T>(
         (result) => {
           // Observe native completion even if the deadline already retired the wrapper.
           // A late terminal response must never undo an earlier discard.
-          if (dispatched && transactionAfter !== undefined) transaction = transactionAfter;
+          transaction =
+            observedTransactionState() ?? queuedTransactionAfter ?? transactionStateAfter(config.text) ?? transaction;
           settled = true;
           pendingQueries -= 1;
           if (dispatched) activeQueries -= 1;
           return result;
         },
-        (error: unknown) => {
+        async (error: unknown) => {
           // A native rejection alone does not prove that the server finished the query.
-          settled = isPostgresServerError(error);
           nativeFailed = true;
+          if (dispatched && isPostgresServerError(error)) {
+            if (backend.readyForQuery === false) {
+              const drain = (pendingDrain ??= waitForPostgresDrain(backend));
+              settled = await drain.promise;
+              if (pendingDrain === drain) pendingDrain = undefined;
+            } else {
+              settled = true;
+            }
+            if (settled) transaction = observedTransactionState() ?? transaction;
+          }
           if (!dispatched || settled) pendingQueries -= 1;
           if (dispatched && settled) activeQueries -= 1;
           throw error;
@@ -344,7 +378,7 @@ export function withBoundedReadLifetime<T>(
       );
 
       const completion = alarm.wait(observed).catch((error: unknown) => {
-        const settledServerError = nativeFailed && isPostgresServerError(error);
+        const settledServerError = settled && nativeFailed && isPostgresServerError(error);
         const mapped = mapError(error, options);
         if (settledServerError) {
           settledServerErrors.add(error);
@@ -417,6 +451,7 @@ export function withBoundedReadLifetime<T>(
       throw firstFailure;
     } finally {
       retire();
+      pendingDrain?.abandon();
       if (deferredDiscard && !uncertain) markForDiscard(deferredDiscard);
     }
   });
