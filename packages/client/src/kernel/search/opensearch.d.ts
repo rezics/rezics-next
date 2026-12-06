@@ -12,6 +12,8 @@ export type SearchRequestWork = Readonly<{
 }>;
 export type SearchRequestOptions = {
     query?: SearchQuery;
+    /** Internal native task group used to drain an explicitly retired reader. */
+    opaqueId?: string;
     timeoutMs?: number;
     work?: SearchRequestWork;
     /** Lower the native response byte ceiling for a contract with a smaller reply. */

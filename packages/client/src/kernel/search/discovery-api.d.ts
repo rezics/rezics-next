@@ -293,6 +293,8 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
     kindCountLeaf?: number;
 };
 export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'actor' | 'deadline'> & {
+    /** Content authorizes the exact anonymous default Home lane. */
+    publishedHomeOrder?: true;
     /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
     bookDisclosure?: Readonly<{
         check: BookPageDisclosureCheck;

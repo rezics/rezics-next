@@ -54,9 +54,18 @@ export type PublicFilterCoveragePage = Readonly<{
 type Opener = (context: PublicFilterConsumerContext, capture?: Extract<PublicFilterConsumerCapture, {
     status: 'captured';
 }>) => PublicFilterCoveragePage;
+type HomeCustodyHandoff = (capture: Extract<PublicFilterConsumerCapture, {
+    status: 'captured';
+}>) => boolean;
 /** Installed only by the real consumer factory, including its resource-owner wrapper. */
 export declare function installPublicFilterCoveragePage(operations: PublicFilterConsumerOperations, open: Opener): void;
 export declare function forwardPublicFilterCoveragePage(original: PublicFilterConsumerOperations, wrapper: PublicFilterConsumerOperations): void;
+/** The worker can release local custody only of an actual independent native capture.
+ * Its durable serving PIT claim continues to own recovery and retirement. */
+export declare function installHomeCustodyHandoff(operations: PublicFilterConsumerOperations, handoff: HomeCustodyHandoff): void;
+export declare function handHomeCustodyToPublisher(operations: PublicFilterConsumerOperations, capture: Extract<PublicFilterConsumerCapture, {
+    status: 'captured';
+}>): boolean;
 export declare function openPublicFilterCoveragePage(operations: PublicFilterConsumerOperations, context: PublicFilterConsumerContext, capture?: Extract<PublicFilterConsumerCapture, {
     status: 'captured';
 }>): PublicFilterCoveragePage;

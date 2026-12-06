@@ -51,6 +51,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
     openDiscovery(registry: DiscoveryRegistry, scope: DiscoveryTarget, digest: string, context: PublicFilterConsumerContext, queried?: PublicFilterQueriedObservation, mode?: DiscoveryOpenMode, bookSelection?: BookDiscoverySelection): Promise<PublicDiscoveryConsumerOperations>;
     prepareDefaultHome(target: DiscoveryTarget, context: PublicFilterConsumerContext, population?: DiscoveryPopulation): Promise<PublicFilterConsumerJob | undefined>;
+    publishDefaultHomeView(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<void>;
     resolveDefaultHomeCandidateRegistration(target: DiscoveryTarget, registry: DiscoveryRegistry, context: PublicFilterConsumerContext): Promise<DiscoveryCandidateRegistration | undefined>;
     /** Observe the named Book receipt and physical checkpoint. Publication must revalidate under its own custody. */
     readBookCandidateCoverage(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<BookCandidateCoverage>;
@@ -103,6 +104,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     facetProvider(context?: PublicFilterConsumerContext): Promise<FacetDiscoveryProvider | undefined>;
     close(context?: PublicFilterConsumerContext): Promise<void>;
 }>;
+export declare function searchBeforeDeadline(search: OpenSearch, context: PublicFilterConsumerContext): OpenSearch;
 /** Trusted default composition. Neither Source nor Actor nor physical identity is injectable. */
 export declare function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRuntimeConfig): DefaultPublicFilterRuntime;
 export type PublicSearchRead<T> = Readonly<{

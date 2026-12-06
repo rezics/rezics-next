@@ -417,6 +417,7 @@ export type FeedDiscoveryPort = Readonly<{
         spaceId?: string;
         cursor?: string;
         deadline: number;
+        publishedHomeOrder?: true;
     }): Promise<FeedLaneLoad>;
 }>;
 export type FeedFollowingPort = Readonly<{

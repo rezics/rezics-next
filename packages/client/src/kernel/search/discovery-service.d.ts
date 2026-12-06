@@ -11,6 +11,7 @@ import type { IndexedSubject, RelationFacetMatch } from './source.ts';
 import type { PublicFilterConsumerJob, PublicDiscoveryConsumerOperations, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import { type SearchDisclosureApplication } from './disclosure-application.ts';
 import { type BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
+import { type HomeOrderedRead } from './home-ordered-view.ts';
 type Principal = 'anonymous' | `account:${string}`;
 export type { DiscoverySearch } from './discovery-api.ts';
 export type RetainedDiscoveryRead = Readonly<{
@@ -62,6 +63,7 @@ type DiscoveryConfiguration = {
         incarnation: string;
     }): ReturnType<DiscoveryConfiguration['asOf']>;
     now(): number;
+    openHomeOrder?(plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput, cursor: string | undefined, binding: import('./cursor.ts').SearchCursorBinding, now: number): Promise<HomeOrderedRead | undefined>;
     asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
     prepareConceptFilter?(input: Readonly<{
         principal: string;

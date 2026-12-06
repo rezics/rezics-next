@@ -5,6 +5,24 @@ import type { SearchSortValue } from './cursor.ts';
 import type { CreditSearchWitness } from './credit-search.ts';
 import { type EngineMatchEvidence, type MatchEvidenceQuery } from './match-evidence.ts';
 export type DiscoveryOrder = 'id' | 'name' | 'relevance';
+export declare const discoveryNameSort: ({
+    id: string;
+    kind?: never;
+    identity?: never;
+} | {
+    id?: never;
+    kind: string;
+    identity?: never;
+} | {
+    id?: never;
+    kind?: never;
+    identity: string;
+} | {
+    name_sort: {
+        order: string;
+        missing: string;
+    };
+})[];
 export type DiscoveryCandidate = {
     key: DiscoveryUnionKey;
     document: DiscoveryDocumentValue;
