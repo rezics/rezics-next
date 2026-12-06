@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { readFencesInSnapshot, type SourceFenceTuple } from '../content/source-fences.ts';
-import type { AccessClient, ReadDecisionEligibility } from '../request/access.ts';
+import type { AccessClient, ReadDecisionEligibility, ReadDecisions } from '../request/access.ts';
 import { checkBookCardCoversInSnapshot, nativeContentLifecycle } from './adapters/content-lifecycle.ts';
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
 import {
@@ -14,6 +14,7 @@ import type {
   CopyWorkListPresentationOptions,
   CopyWorkSearchEvidencePort,
 } from './copy-work-reader-port.ts';
+import { prepareSubjectReadDecisions } from './eligibility.ts';
 import { fenceKey } from './fences.ts';
 import {
   bookListPublicationView,
@@ -124,9 +125,17 @@ type PublishedBookSummary = Pick<BookCardPublication, 'original' | 'languages' |
 async function prepareSummaryClose(
   deps: CopyWorkListPresentationDependencies,
   cards: readonly PublishedBookSummary[],
-  lookahead?: BookCardLookahead,
-  retainedSummary?: SubjectSummaryBatchAuthorizer,
-  onStaleCover?: (original: string) => void,
+  {
+    lookahead,
+    retainedSummary,
+    onStaleCover,
+    prepared,
+  }: {
+    lookahead?: BookCardLookahead | undefined;
+    retainedSummary?: SubjectSummaryBatchAuthorizer;
+    onStaleCover?: ((original: string) => void) | undefined;
+    prepared?: Promise<ReadDecisions>;
+  } = {},
 ) {
   const cover = nativeContentLifecycle();
   const ids = [
@@ -153,7 +162,7 @@ async function prepareSummaryClose(
   const partitions = [
     ...new Set(cards.flatMap(({ summaryInputs }) => summaryInputs.basis.homes.map(({ partition }) => partition))),
   ];
-  const decide = retainedSummary ?? (await prepareSummaryDecisions(deps));
+  const decide = retainedSummary ?? (await prepareSummaryDecisions(deps, prepared));
   const readIds = [...new Set(lookahead ? [...ids, lookahead.id] : ids)];
   const readKeys = summaryKeys(readIds);
   return async (client: AccessClient) => {
@@ -246,7 +255,7 @@ export async function preparePublishedBookSummary(
       !isDeepStrictEqual(card.languages, languages)
     )
       return;
-    const close = await prepareSummaryClose(deps, [card], undefined, decide);
+    const close = await prepareSummaryClose(deps, [card], { retainedSummary: decide });
     return (await close(client)) ? structuredClone(card.summary) : undefined;
   };
 }
@@ -379,9 +388,12 @@ export function openPublishedBookCards(
     summaries,
     facts: list.provisional,
     async prepare(lookahead?: BookCardLookahead, onStaleCover?: (original: string) => void) {
+      // Both owners use the same actor and action here. They still decide
+      // their own IDs and eligibility on the closing snapshot.
+      const prepared = prepareSubjectReadDecisions(deps);
       const [summary, facts] = await Promise.allSettled([
-        prepareSummaryClose(deps, cards, lookahead, undefined, onStaleCover),
-        list.prepare(),
+        prepareSummaryClose(deps, cards, { lookahead, onStaleCover, prepared }),
+        list.prepare(prepared),
       ]);
       if (summary.status === 'rejected') throw summary.reason;
       if (facts.status === 'rejected') throw facts.reason;

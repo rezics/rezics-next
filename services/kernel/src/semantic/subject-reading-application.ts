@@ -28,15 +28,16 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartitions, readPartition } from '../partition/partition.ts';
 import {
   accessCheck,
-  prepareReadDecisions,
   type Access,
   type AccessCheck,
   type AccessClient,
   type Actor,
   type ReadDecisionEligibility,
+  type ReadDecisions,
 } from '../request/access.ts';
 import {
   readAuthorizedSubjectIdentity,
+  prepareSubjectReadDecisions,
   relatedReadDecisionEligibility,
   relatedReadEligibility,
 } from './eligibility.ts';
@@ -316,18 +317,11 @@ export function canBatchSummaryDecisions({ access, work }: Pick<SummaryReaderDep
   return Boolean(access.prepareReadDecisions && !work && accessRoot(access) === access);
 }
 
-export async function prepareSummaryDecisions(deps: {
-  access: Access;
-  actor: Actor;
-  pool: Pool;
-  deadline: number;
-}): Promise<SubjectSummaryBatchAuthorizer> {
-  const { access, actor, pool, deadline } = deps;
-  const decisions = await prepareReadDecisions(access, {
-    actor,
-    actions: new Set(['subject:read']),
-    context: { pool, deadline },
-  });
+export async function prepareSummaryDecisions(
+  deps: Pick<SummaryReaderDependencies, 'access' | 'actor' | 'pool' | 'deadline'>,
+  prepared: Promise<ReadDecisions> = prepareSubjectReadDecisions(deps),
+): Promise<SubjectSummaryBatchAuthorizer> {
+  const decisions = await prepared;
   const related = relatedReadDecisionEligibility();
   return async (client, ids, eligibility = related) => {
     const allowed = new Map<string, boolean>();

@@ -6,6 +6,8 @@ import {
   openingBookTermMembership,
   readBookFilterTermsOnIdentitySnapshot,
 } from '../../src/semantic/search-candidate-page.ts';
+import permissionTime from '../../src/access/permission-time.sql';
+import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
@@ -171,8 +173,20 @@ test('native Book card delivery warms locale changes and statement visibility be
     const ordered = openPublishedBookCards(deps, [retained, book], { languages, workContext: true }, evidence, loaded);
     expect(ordered).toBeDefined();
     expect([...ordered!.facts.keys()]).toEqual([retained, book]);
-    const current = await ordered!.prepare();
-    expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
+    const closingTrace = observeSql(fixture.pool);
+    try {
+      const current = await ordered!.prepare();
+      expect(
+        closingTrace.records.filter(({ statement }) => statement === permissionTime['~standard'].query.text),
+      ).toHaveLength(1);
+      expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
+      expect(
+        closingTrace.records.filter(({ statement }) => statement === anonymousPermission['~standard'].query.text)
+          .length,
+      ).toBeGreaterThanOrEqual(2);
+    } finally {
+      await closingTrace.close();
+    }
     expect((await readPublishedBookCards(fixture.pool, [book], ['fr'])).size).toBe(0);
     const localizedOriginals = [retained, book];
     const simplified = ['zh-Hans', 'zh', 'zh-Hant'];

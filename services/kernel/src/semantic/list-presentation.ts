@@ -15,7 +15,7 @@ import { readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '.
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartitions } from '../partition/partition.ts';
-import { accessCheck, prepareReadDecisions, type AccessClient, type ReadDecisions } from '../request/access.ts';
+import { accessCheck, type AccessClient, type ReadDecisions } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type {
@@ -37,7 +37,7 @@ import {
   type WorkTarget,
 } from './list-presentation-work-context.ts';
 import { activeRelease, verifiedBaseRelease } from './definition-release-read.ts';
-import { subjectReadEligibility, subjectRevisionEligibility } from './eligibility.ts';
+import { prepareSubjectReadDecisions, subjectReadEligibility, subjectRevisionEligibility } from './eligibility.ts';
 import { fenceKey, sourceTuple } from './fences.ts';
 import {
   observeIdentityMappingsForRecheck,
@@ -229,12 +229,9 @@ async function prepareListSubjectAccess(
   deps: Dependencies,
   ids: string[],
   floors?: ReadonlyMap<string, string>,
+  prepared: Promise<ReadDecisions> = prepareSubjectReadDecisions(deps),
 ): Promise<PreparedListSubjectAccess> {
-  const decisions = await prepareReadDecisions(deps.access, {
-    actor: deps.actor,
-    actions: new Set(['subject:read']),
-    context: { pool: deps.pool, deadline: deps.deadline },
-  });
+  const decisions = await prepared;
   const captured =
     floors ??
     (await withBoundedReadConnection(
@@ -1330,8 +1327,8 @@ export function openPublishedBookListPage(
   if (ids.length > 100 || accounts.length > 100) return;
   return {
     provisional: structuredClone(provisional),
-    async prepare() {
-      const prepared = await prepareListSubjectAccess(deps, ids);
+    async prepare(decisions?: Promise<ReadDecisions>) {
+      const prepared = await prepareListSubjectAccess(deps, ids, undefined, decisions);
       // A composed Summary close can supply the active home-zero release on this client and snapshot.
       return (client: AccessClient, activation?: Readonly<typeof active>) =>
         withListPresentationRead(deps.deadline, async () => {
