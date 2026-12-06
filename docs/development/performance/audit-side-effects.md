@@ -472,7 +472,9 @@ the registry. A rank-only adoption with the same projected edges skips the regis
 For affected keys, a Context supplies selected candidate IDs, rejection IDs or a suppress policy. The
 command reuses the disclosed edge payload, including unresolved and inbound-only qualifier keys,
 and checks Context grants at the authoritative command time. A 327,680-case comparison matched
-the previous sparse delta implementation. Native SQL verified the grant expiry boundary.
+the previous sparse delta implementation. Native SQL verified the grant expiry boundary. The
+mounted 74-registration edit went from 105 to 102 SQL statements and retained disclosure custody.
+Run `mxccmjsy-4c847e36` also verified both receiving directions, mixed-layer reversal and replay.
 [Edge and command-time evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-counts/receipt.md)
 
 Moving the remaining fanout requires a completeness check before ordered selection. An explicit
@@ -482,6 +484,12 @@ a suppression. An after-page disclosure check only sees candidates already prese
 Reconstructing an older delta against a newer local decision can leave a suppression behind. A holder
 key refresh can copy the stale suppression with a newer revision and prevent the correct tombstone
 from applying.
+
+The command's delta reducer uses one unchanged Context intent for both Global inputs. Ordered
+historical replay would have to preserve the triggering editorial and security revisions and seek the
+local heads at that revision. A newer key refresh or a security-only edit can otherwise outrank an
+older membership change. A worker using the current intent needs to reconcile positive, suppressed
+and absent membership for every dirty key, including keys removed from Global.
 
 A deferred repair can use the current native selection for each complete dirty edge key. The holder
 command records the union of old and new normalized keys and the originating generation in the same
