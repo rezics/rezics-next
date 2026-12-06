@@ -1,4 +1,5 @@
 import type { QueryConfig } from 'pg';
+import { boundedReadCoversDeadline } from '../database/bounded-read-lifetime.ts';
 import type { AccessClient } from '../request/access.ts';
 import { AuthenticationError } from './contract/index.ts';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
@@ -12,35 +13,43 @@ export function remaining(deadline: number): number {
 }
 
 /** Also bounds pool queueing and transports that do not honor AbortSignal. */
-export async function within<T>(deadline: number, work: () => Promise<T>): Promise<T> {
+export function within<T>(deadline: number, work: () => Promise<T>): Promise<T> {
+  return boundWork(deadline, work, false);
+}
+
+async function boundWork<T>(deadline: number, work: () => Promise<T>, boundTransport: boolean): Promise<T> {
   const ms = remaining(deadline);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const result = await Promise.race([
-      Promise.resolve().then(work),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new AccessUnavailableError('deadline')), ms);
-      }),
-    ]);
+    const pending = Promise.resolve().then(work);
+    const result = boundTransport
+      ? await pending
+      : await Promise.race([
+          pending,
+          new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(() => reject(new AccessUnavailableError('deadline')), ms);
+          }),
+        ]);
     remaining(deadline);
     return result;
   } catch (error) {
     throwAccessUnavailable(error, deadline);
     throw error;
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
 /** Preserve pg's decoding capabilities when wrapping reylo's query transport. */
 export function deadlineClient(client: AccessClient, deadline: number): AccessClient {
   const bounded = Object.create(client) as AccessClient;
+  const boundTransport = boundedReadCoversDeadline(client, deadline);
   bounded.query = ((query: QueryConfig | string, values?: unknown[]) => {
     const config = {
       ...(typeof query === 'string' ? { text: query, values: values ?? [] } : query),
       query_timeout: remaining(deadline),
     };
-    return within(deadline, () => client.query(config));
+    return boundWork(deadline, () => client.query(config), boundTransport);
   }) as AccessClient['query'];
   return bounded;
 }

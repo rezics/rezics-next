@@ -46,6 +46,13 @@ export type BoundedReadLifetimeOptions = Readonly<{
 type Checkout = <T>(work: (client: PoolClient) => Promise<T>) => Promise<T>;
 type Discard = (client: PoolClient, error: Error) => void;
 const deferredReadDiscards = new WeakMap<PoolClient, (error: Error) => void>();
+const nativeReadDeadlines = new WeakMap<Pick<PoolClient, 'query'>, number>();
+
+/** Only the lease's own query transport can supply an existing deadline. */
+export function boundedReadCoversDeadline(client: Pick<PoolClient, 'query'>, deadline: number): boolean {
+  const leaseDeadline = nativeReadDeadlines.get(client);
+  return leaseDeadline !== undefined && leaseDeadline <= deadline;
+}
 
 /** A nested owner can request disposal without taking over physical release. */
 export function discardBoundedReadLease(client: PoolClient, error: Error): boolean {
@@ -263,6 +270,7 @@ export function withBoundedReadLifetime<T>(
       if (error) deferDiscard(asError(error));
     };
     deferredReadDiscards.set(client, deferDiscard);
+    nativeReadDeadlines.set(client, deadline);
     client.query = ((input: NativeReadQueryConfig | string, valuesOrCallback?: unknown, callbackArgument?: unknown) => {
       const callback = typeof valuesOrCallback === 'function' ? valuesOrCallback : callbackArgument;
       const completeWithCallback = (completion: Promise<unknown>) => {

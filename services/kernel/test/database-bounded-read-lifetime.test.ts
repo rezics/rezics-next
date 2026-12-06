@@ -1,5 +1,7 @@
 import { expect, spyOn, test } from 'bun:test';
 import type { Pool, PoolClient, QueryArrayResult, QueryResult, QueryResultRow } from 'pg';
+import { deadlineClient } from '../src/access/deadline.ts';
+import { AccessUnavailableError } from '../src/access/unavailable.ts';
 import {
   BoundedReadDeadlineError,
   NestedPoolCheckoutError,
@@ -63,6 +65,35 @@ test('a lease shares one JavaScript deadline across its native statements and cl
     expect(timer).toHaveBeenCalledTimes(1);
   } finally {
     timer.mockRestore();
+  }
+});
+
+test('Access shares an inherited lease alarm and keeps an independent shorter deadline', async () => {
+  const native = deferred<FakeQueryResult>();
+  const releases: Array<Error | boolean | undefined> = [];
+  const database = fakePool(async () =>
+    fakeClient(
+      (config) => (config.text === 'SELECT slow' ? native.promise : queryResult([{ current: true }])),
+      (error) => releases.push(error),
+    ),
+  );
+  const timer = spyOn(globalThis, 'setTimeout');
+  try {
+    const deadline = Date.now() + 5000;
+    const visit = withBoundedReadConnection(database, deadline, async (client) => {
+      const aligned = deadlineClient(client, deadline);
+      const result = await aligned.query('SELECT current');
+      expect(result.rows).toEqual([{ current: true }]);
+      expect(timer).toHaveBeenCalledTimes(1);
+
+      return deadlineClient(client, Date.now() + 20).query('SELECT slow');
+    });
+    await expect(visit).rejects.toBeInstanceOf(AccessUnavailableError);
+    expect(timer).toHaveBeenCalledTimes(2);
+    expect(releases[0]).toBeInstanceOf(AccessUnavailableError);
+  } finally {
+    timer.mockRestore();
+    native.resolve(queryResult([]));
   }
 });
 
