@@ -15,7 +15,6 @@ import type { SearchRequest } from './service-contract.ts';
 import type { BookOwnerAdmission } from './book-owner-readiness.ts';
 import type { SearchFreshness } from './search-context.ts';
 import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
-import type { BookOwnerAdmission } from './book-owner-readiness.ts';
 import type { BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import type { IndexedSubject, RelationFacetMatch, SubjectSource } from './source.ts';
 import type { TextNode } from './text.ts';
