@@ -4,6 +4,7 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { readBookDiscoveryScope } from '../../src/search/discovery-owner-registry.ts';
 import { discoveryPhysicalTargetMatches } from '../../src/search/indices.ts';
+import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../../src/semantic/public-filter-coverage-maintenance.ts';
 import { readConfig, startServer } from '../../src/server.ts';
 import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
@@ -39,11 +40,11 @@ test('cold Book publication replaces an acknowledged baseline when a native acco
     for (let index = 0; index < 6; index++) {
       const account = await fixtures.person('publication' + index);
       const route = routeOf(account.accountId)!;
-      actors.push({ id: account.accountId, route, home: partitionOf(route) });
+      actors.push({ account, home: partitionOf(route) });
     }
     const nonLeader = actors.filter((actor) => actor.home !== 0).sort((a, b) => a.home - b.home)[0];
     if (!nonLeader) throw new Error('The test needs an account outside the receiver leader home');
-    const { id: account, route, home } = nonLeader;
+    const { account, home } = nonLeader;
     const create = async (body: Record<string, unknown>) => {
       const response = await driver.request('editor', 'POST', '/v1/subjects', body, discoveryKey());
       expect(response.status).toBe(201);
@@ -114,22 +115,35 @@ test('cold Book publication replaces an acknowledged baseline when a native acco
            JOIN semantic.public_filter_repair_step t ON (t.partition_no,t.bootstrap,t.execution)=(0,b.bootstrap,h.acknowledged_execution)
            WHERE r.partition_no=0 AND starts_with(r.physical_target,$1) AND r.state='active'
              AND semantic.discovery_book_view_capture(d.capture) AND t.complete AND t.verified_root IS NOT NULL
-             AND t.ack_after<4096 AND NOT h.behind
+             AND t.ack_after<=$2 AND NOT h.behind
+             AND EXISTS (
+               SELECT FROM pg_locks
+               WHERE locktype='advisory' AND classid=5395802 AND objid=1112493931 AND objsubid=2 AND NOT granted
+             )
              AND NOT EXISTS (SELECT FROM search.discovery_book_view WHERE prefix=$1)
            LIMIT 1`,
           [prefix, home],
         );
         return rows[0];
       });
-      expect(
-        (
-          await pool.query('UPDATE access.account SET display_name=$3 WHERE (route,account_id)=($1,$2)', [
-            route,
-            account,
-            'Updated during Book publication',
-          ])
-        ).rowCount,
-      ).toBe(1);
+      console.info('Book publication observed its original home ACK');
+      await fixtures.renewCredential(account, 120_000);
+      // The native command also emits the event that wakes the coverage worker for this home.
+      const edit = await fixtures.send(
+        account,
+        'PATCH',
+        `/v1/accounts/${account.accountId}`,
+        { displayName: 'Updated during Book publication' },
+        discoveryKey(),
+      );
+      expect(edit.status, JSON.stringify(edit.body)).toBe(200);
+      const { rows: pending } = await pool.query<{ enqueue: string }>(
+        `SELECT enqueue_revision::text AS enqueue FROM semantic.public_filter_privacy_pending
+         WHERE (partition_no,input_key)=($1,$2)`,
+        [home, PUBLIC_FILTER_ACCOUNT_DOMAIN],
+      );
+      expect(BigInt(pending[0]!.enqueue)).toBe(BigInt(original.enqueue) + 1n);
+      console.info('Book publication Account edit committed its native enqueue');
       await waitFor('new native account operand never reached the original receiver', 60_000, async () => {
         const { rows } = await pool.query<{ enqueue: string }>(
           `SELECT native_enqueue_revision::text AS enqueue FROM search.public_filter_coverage_home
