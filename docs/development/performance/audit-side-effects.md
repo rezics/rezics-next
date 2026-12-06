@@ -487,6 +487,14 @@ checks while reducing the write from 102 SQL statements to 100. The two registra
 use one query for both decisions.
 [Context page SQL comparison](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/intent-page-sql.log)
 
+Receiving pages share a Source-role lookup by exact holder and candidate across their Global and
+Context rows. The receiving transaction still enrolls the roles of each physical copy. A PostgreSQL
+comparison preserved the role sets for 100 recipient positions across two homes with one lookup,
+including repeated sources and a missing candidate.
+Mounted run `mxcet6wa-8189d5d2` issued one provenance query per receiver in the mixed-layer
+fixture and retained the actor locators on the physical Context copies in the adoption fixture.
+[Source-role comparison](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/copy-role-sql.log)
+
 Moving the remaining fanout requires a completeness check before ordered selection. An explicit
 replacement may select the same candidate as Global. When Global drops that candidate, the community
 layer needs a positive row even if local intent stays unchanged. A new Global key can also require
