@@ -28,7 +28,8 @@ export declare function requireLiveJob(context: JobContext): void;
 export declare class Admission {
     private readonly limits;
     private readonly active;
-    private readonly queue;
+    private readonly queues;
+    private queued;
     private readonly normalJobs;
     private reservedNormalReturns;
     constructor(limits?: Limits);
@@ -43,10 +44,10 @@ export declare class Admission {
     prepare<T>(context: JobContext, job: () => Promise<T>, permit?: AdmissionYield): Promise<T>;
     run<T>(lane: AdmissionWork, context: JobContext, job: (yieldPermit: AdmissionYield) => T | Promise<T>): Promise<T>;
     private acquire;
-    private lastQueuedBearer;
     private available;
     private release;
     private clear;
+    private detach;
     private remove;
     private drain;
 }

@@ -41,6 +41,12 @@ updating the Subject and the candidate first waited inserting its revision. Both
 release and persisted the requested label. The isolated lock shortcut failed to remove the user-visible
 wait and was rejected.
 
+Prefilling `canonical_name` on INSERT does not replace the fact-driven UPDATE. That UPDATE advances the
+Kind Type anchor, identity writer and dirty witness, home canonical generation and global traversal sequence.
+It also takes the changed-row path through the purge hold check and schedules deferred erasure capture.
+The label batch intentionally emits a signal for each mutation. Any replacement must compare those exact
+effects for ordinary Create and Terms edits, then verify the published name and receiver acknowledgement.
+
 Another isolated candidate read current-transaction erasure provenance in the same native statement as the
 role list. Four blocks in reference/candidate/candidate/reference order created 48 Books. The recorded
 locator and source membership counts matched by role and store for each input, and all four sampled
