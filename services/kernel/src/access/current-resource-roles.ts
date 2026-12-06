@@ -131,7 +131,7 @@ export async function readCurrentResourceRolePage(
         'subjectRole',p.subject_role,'intervalKey',p.interval_key::text,'valid',g.valid::text)
         ORDER BY p.grant_role,p.subject_kind,p.subject_id,p.subject_role,p.interval_key)
       FROM page p LEFT JOIN LATERAL (
-        SELECT source.* FROM access.resource_role_grant source
+        SELECT source.* FROM access.resource_role_intervals source
         WHERE source.erasure_key >= p.interval_key AND source.erasure_key <= p.interval_key
         ORDER BY source.erasure_key LIMIT 1
       ) g ON g.route=p.route AND g.resource_id=p.resource_id AND g.grant_role=p.grant_role
@@ -290,7 +290,7 @@ export async function readCurrentResourceRoleCandidates(
          'route',p.route,'resourceId',p.resource_id,'intervalKey',p.interval_key::text,'current',g.erasure_key IS NOT NULL)
          ORDER BY p.route,p.resource_id,p.interval_key)
        FROM page p LEFT JOIN LATERAL (
-         SELECT g.* FROM access.resource_role_grant g
+         SELECT g.* FROM access.resource_role_intervals g
          WHERE g.erasure_key >= p.interval_key AND g.erasure_key <= p.interval_key
          ORDER BY g.erasure_key LIMIT 1
        ) g ON g.erasure_key=p.interval_key

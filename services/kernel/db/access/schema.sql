@@ -253,19 +253,31 @@ CREATE FUNCTION access.advance_current_resource_roles(p_at timestamp with time z
     AS $$
 DECLARE install access.current_resource_role_install; subjects access.current_resource_role_subject_install;
   source access.resource_role_grant; item access.current_resource_role_due;
-  anchor timestamptz; touched integer := 0;
+  anchor timestamptz; touched integer := 0; candidate record;
   subject_routes integer[] := ARRAY[]::integer[];
   subject_anchors timestamptz[] := ARRAY[]::timestamptz[];
 BEGIN
   LOCK TABLE access.resource_role_grant IN ACCESS SHARE MODE;
   SELECT * INTO STRICT install FROM access.current_resource_role_install WHERE singleton FOR UPDATE;
   IF NOT install.complete THEN
-    FOR source IN SELECT * FROM access.resource_role_grant
+    FOR candidate IN
+      SELECT route,resource_id,erasure_key,initial_ballot FROM access.resource_role_intervals
       WHERE erasure_key > install.after_key AND erasure_key <= install.cut
-      ORDER BY erasure_key LIMIT 100 FOR UPDATE
+      ORDER BY erasure_key LIMIT 100
     LOOP
-      PERFORM access.index_current_resource_role(source);
-      install.after_key := source.erasure_key;
+      IF candidate.initial_ballot THEN
+        SELECT v.route,v.resource_id,v.subject_kind,v.subject_id,v.subject_role,v.grant_role,
+          v.valid,v.transaction_id,v.erasure_key INTO source
+        FROM access.resource_role_intervals v JOIN access.resource_initialization i
+          ON (i.route,i.resource_id)=(v.route,v.resource_id)
+        WHERE v.initial_ballot AND v.erasure_key=candidate.erasure_key
+          AND i.ballot_role_key=v.erasure_key AND NOT i.ballot_role_revoked FOR SHARE OF i;
+      ELSE
+        SELECT * INTO source FROM access.resource_role_grant
+        WHERE erasure_key=candidate.erasure_key FOR UPDATE;
+      END IF;
+      IF FOUND THEN PERFORM access.index_current_resource_role(source,true,false,candidate.initial_ballot); END IF;
+      install.after_key := candidate.erasure_key;
       touched := touched+1;
     END LOOP;
     UPDATE access.current_resource_role_install SET after_key=install.after_key,
@@ -297,7 +309,17 @@ BEGIN
       ORDER BY due_at,route,resource_id,interval_key LIMIT 1;
     EXIT WHEN NOT FOUND;
     -- Take the same source-before-frontier order as the source writer and recheck the scheduled key.
-    SELECT * INTO source FROM access.resource_role_grant WHERE route=item.route AND erasure_key=item.interval_key FOR SHARE;
+    IF item.initial_ballot THEN
+      SELECT v.route,v.resource_id,v.subject_kind,v.subject_id,v.subject_role,v.grant_role,
+        v.valid,v.transaction_id,v.erasure_key INTO source
+      FROM access.resource_role_intervals v JOIN access.resource_initialization i
+        ON (i.route,i.resource_id)=(v.route,v.resource_id)
+      WHERE v.initial_ballot AND (v.route,v.resource_id,v.erasure_key)=(item.route,item.resource_id,item.interval_key)
+        AND i.ballot_role_key=v.erasure_key AND NOT i.ballot_role_revoked FOR SHARE OF i;
+    ELSE
+      SELECT * INTO source FROM access.resource_role_grant
+      WHERE route=item.route AND erasure_key=item.interval_key FOR SHARE;
+    END IF;
     IF NOT FOUND THEN CONTINUE; END IF;
     SELECT processed_at INTO STRICT anchor FROM access.current_resource_role_frontier
       WHERE route=item.route AND resource_id=item.resource_id FOR UPDATE;
@@ -309,8 +331,8 @@ BEGIN
     subject_anchors := array_append(subject_anchors,anchor);
     DELETE FROM access.current_resource_role_key WHERE route=item.route AND interval_key=item.interval_key;
     IF source.valid @> anchor THEN
-      INSERT INTO access.current_resource_role_key VALUES
-        (source.route,source.resource_id,source.grant_role,source.subject_kind,source.subject_id,source.subject_role,source.erasure_key)
+      INSERT INTO access.current_resource_role_key(route,resource_id,grant_role,subject_kind,subject_id,subject_role,interval_key,initial_ballot) VALUES
+        (source.route,source.resource_id,source.grant_role,source.subject_kind,source.subject_id,source.subject_role,source.erasure_key,item.initial_ballot)
         ON CONFLICT DO NOTHING;
     END IF;
     UPDATE access.current_resource_role_frontier SET processed_at=anchor,version=version+1
@@ -1071,6 +1093,43 @@ END; $$;
 
 
 --
+-- Name: capture_initial_subject_ballot_role(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.capture_initial_subject_ballot_role() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE anchor timestamptz;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.ballot_role_key IS NULL THEN RETURN NULL; END IF;
+    PERFORM access.index_current_resource_role(
+      ROW(NEW.route,NEW.resource_id,'active_accounts','00000000-0000-0000-0000-000000000000'::uuid,'',
+          'semantic.subject.classification_ballot_standing',tstzrange(NEW.ballot_role_at,NULL,'[)'),
+          NEW.ballot_role_transaction,NEW.ballot_role_key)::access.resource_role_grant,
+      false,true,true);
+    PERFORM core.bump_publication_authority(NEW.route/16);
+    RETURN NULL;
+  END IF;
+  IF TG_OP = 'UPDATE' AND ((NEW.route,NEW.resource_id,NEW.ballot_role_at,NEW.ballot_role_key,NEW.ballot_role_transaction)
+     IS DISTINCT FROM (OLD.route,OLD.resource_id,OLD.ballot_role_at,OLD.ballot_role_key,OLD.ballot_role_transaction)
+     OR (OLD.ballot_role_revoked AND NOT NEW.ballot_role_revoked)) THEN
+    RAISE EXCEPTION 'initial subject ballot role origin is immutable' USING ERRCODE='23514';
+  END IF;
+  IF OLD.ballot_role_key IS NULL OR OLD.ballot_role_revoked
+     OR (TG_OP='UPDATE' AND NOT NEW.ballot_role_revoked) THEN RETURN NULL; END IF;
+  UPDATE access.current_resource_role_frontier SET version=version+1
+  WHERE route=OLD.route AND resource_id=OLD.resource_id RETURNING processed_at INTO STRICT anchor;
+  PERFORM access.touch_current_resource_role_subject('00000000-0000-0000-0000-000000000000'::uuid,anchor);
+  DELETE FROM access.current_resource_role_key WHERE route=OLD.route AND interval_key=OLD.ballot_role_key;
+  DELETE FROM access.current_resource_role_due WHERE route=OLD.route AND interval_key=OLD.ballot_role_key;
+  PERFORM core.bump_publication_authority(OLD.route/16);
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: capture_resource_role_provenance(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -1726,6 +1785,28 @@ $$;
 
 
 --
+-- Name: guard_explicit_subject_ballot_role(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.guard_explicit_subject_ballot_role() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE birth_at timestamptz; revoked boolean;
+BEGIN
+  -- The initializer and explicit insertion share a native lock even before the resource row exists.
+  PERFORM access.lock_initial_subject_ballot_role(NEW.resource_id);
+  SELECT ballot_role_at,ballot_role_revoked INTO birth_at,revoked
+  FROM access.resource_initialization
+  WHERE route=NEW.route AND resource_id=NEW.resource_id FOR UPDATE;
+  IF birth_at IS NOT NULL AND NOT revoked AND NEW.valid && tstzrange(birth_at,NULL,'[)') THEN
+    RAISE EXCEPTION 'overlapping initial subject ballot role interval' USING ERRCODE='23P01';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_identity_technical_source(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -1735,6 +1816,27 @@ CREATE FUNCTION access.guard_identity_technical_source() RETURNS trigger
 BEGIN
  RAISE EXCEPTION 'Accepted Accounts technical custody requires its native consumer release';
 END; $$;
+
+
+--
+-- Name: guard_initial_subject_ballot_role(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.guard_initial_subject_ballot_role() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM access.lock_initial_subject_ballot_role(NEW.resource_id);
+  IF EXISTS (
+    SELECT FROM access.resource_role_grant g
+    WHERE (g.route,g.resource_id,g.subject_kind,g.subject_id,g.subject_role,g.grant_role)=
+      (NEW.route,NEW.resource_id,'active_accounts','00000000-0000-0000-0000-000000000000'::uuid,'',
+       'semantic.subject.classification_ballot_standing')
+      AND g.valid && tstzrange(NEW.ballot_role_at,NULL,'[)')
+  ) THEN RAISE EXCEPTION 'overlapping initial subject ballot role interval' USING ERRCODE='23P01'; END IF;
+  RETURN NEW;
+END;
+$$;
 
 
 --
@@ -2151,6 +2253,17 @@ $$;
 --
 
 CREATE FUNCTION access.index_current_resource_role(source access.resource_role_grant, replace_existing boolean, defer_future_insert boolean) RETURNS void
+    LANGUAGE sql
+    AS $$
+  SELECT access.index_current_resource_role(source,replace_existing,defer_future_insert,false)
+$$;
+
+
+--
+-- Name: index_current_resource_role(access.resource_role_grant, boolean, boolean, boolean); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.index_current_resource_role(source access.resource_role_grant, replace_existing boolean, defer_future_insert boolean, initial_ballot boolean) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE anchor timestamptz;
@@ -2171,13 +2284,13 @@ BEGIN
     DELETE FROM access.current_resource_role_due WHERE route=source.route AND interval_key=source.erasure_key;
   END IF;
   IF source.valid @> anchor THEN
-    INSERT INTO access.current_resource_role_key VALUES
-      (source.route,source.resource_id,source.grant_role,source.subject_kind,source.subject_id,source.subject_role,source.erasure_key);
+    INSERT INTO access.current_resource_role_key(route,resource_id,grant_role,subject_kind,subject_id,subject_role,interval_key,initial_ballot) VALUES
+      (source.route,source.resource_id,source.grant_role,source.subject_kind,source.subject_id,source.subject_role,source.erasure_key,initial_ballot);
   END IF;
   INSERT INTO access.current_resource_role_due
-    (route,resource_id,due_at,interval_key,subject_kind,subject_id,subject_role,grant_role)
+    (route,resource_id,due_at,interval_key,subject_kind,subject_id,subject_role,grant_role,initial_ballot)
     SELECT source.route,source.resource_id,boundary,source.erasure_key,
-      source.subject_kind,source.subject_id,source.subject_role,source.grant_role
+      source.subject_kind,source.subject_id,source.subject_role,source.grant_role,initial_ballot
     FROM (VALUES (lower(source.valid)),(upper(source.valid))) b(boundary)
     WHERE boundary > anchor ON CONFLICT DO NOTHING;
 END; $$;
@@ -2383,6 +2496,17 @@ BEGIN
  IF octet_length(result::text)>1024 THEN RETURN NULL; END IF;
  RETURN result;
 END $$;
+
+
+--
+-- Name: lock_initial_subject_ballot_role(uuid); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.lock_initial_subject_ballot_role(resource_id uuid) RETURNS void
+    LANGUAGE sql
+    AS $$
+  SELECT pg_advisory_xact_lock(hashtextextended('semantic.subject.classification_ballot_standing/'||resource_id::text,0));
+$$;
 
 
 --
@@ -2768,9 +2892,16 @@ END; $$;
 CREATE FUNCTION access.reset_current_resource_role_subjects() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE ballot_cut bigint; at timestamptz:=clock_timestamp();
 BEGIN
+  SELECT coalesce(max(ballot_role_key),0) INTO ballot_cut
+  FROM access.resource_initialization WHERE NOT ballot_role_revoked;
+  IF ballot_cut>0 THEN
+    UPDATE access.current_resource_role_install
+    SET cut=ballot_cut,after_key=0,initialized_at=at,complete=false WHERE singleton;
+  END IF;
   UPDATE access.current_resource_role_subject_install
-    SET epoch=gen_random_uuid(),cut=0,after_key=0,initialized_at=clock_timestamp(),complete=true
+    SET epoch=gen_random_uuid(),cut=0,after_key=0,initialized_at=at,complete=true
     WHERE singleton;
   DELETE FROM access.current_resource_role_subject_frontier;
   RETURN NULL;
@@ -3702,7 +3833,13 @@ CREATE TABLE access.current_resource_role_due (
     subject_kind text,
     subject_id uuid,
     subject_role text,
-    grant_role text
+    grant_role text,
+    initial_ballot boolean DEFAULT false NOT NULL,
+    explicit_interval_key bigint GENERATED ALWAYS AS (
+CASE
+    WHEN (NOT initial_ballot) THEN interval_key
+    ELSE NULL::bigint
+END) STORED
 );
 
 
@@ -3743,7 +3880,13 @@ CREATE TABLE access.current_resource_role_key (
     subject_kind text NOT NULL,
     subject_id uuid NOT NULL,
     subject_role text NOT NULL,
-    interval_key bigint NOT NULL
+    interval_key bigint NOT NULL,
+    initial_ballot boolean DEFAULT false NOT NULL,
+    explicit_interval_key bigint GENERATED ALWAYS AS (
+CASE
+    WHEN (NOT initial_ballot) THEN interval_key
+    ELSE NULL::bigint
+END) STORED
 );
 
 
@@ -4687,6 +4830,11 @@ CREATE TABLE access.resource_initialization (
     resource_type text NOT NULL,
     creator_id uuid,
     initialized_at timestamp with time zone,
+    ballot_role_at timestamp with time zone,
+    ballot_role_key bigint,
+    ballot_role_transaction uuid,
+    ballot_role_revoked boolean DEFAULT false NOT NULL,
+    CONSTRAINT initial_subject_ballot_role_shape CHECK ((((ballot_role_key IS NULL) AND (ballot_role_at IS NULL) AND (ballot_role_transaction IS NULL) AND (NOT ballot_role_revoked)) OR ((resource_type = 'semantic.subject'::text) AND (ballot_role_key IS NOT NULL) AND (ballot_role_key > 0) AND (ballot_role_at IS NOT NULL) AND (ballot_role_transaction IS NOT NULL)))),
     CONSTRAINT resource_initialization_attribution_check CHECK (((creator_id IS NULL) = (initialized_at IS NULL))),
     CONSTRAINT resource_initialization_check CHECK ((route = ((get_byte(uuid_send(resource_id), 10) * 256) + get_byte(uuid_send(resource_id), 11)))),
     CONSTRAINT resource_initialization_route_check CHECK (((route >= 0) AND (route <= 65535)))
@@ -4705,6 +4853,37 @@ ALTER TABLE access.resource_role_grant ALTER COLUMN erasure_key ADD GENERATED AL
     NO MAXVALUE
     CACHE 1
 );
+
+
+--
+-- Name: resource_role_intervals; Type: VIEW; Schema: access; Owner: -
+--
+
+CREATE VIEW access.resource_role_intervals AS
+ SELECT resource_role_grant.route,
+    resource_role_grant.resource_id,
+    resource_role_grant.subject_kind,
+    resource_role_grant.subject_id,
+    resource_role_grant.subject_role,
+    resource_role_grant.grant_role,
+    resource_role_grant.valid,
+    resource_role_grant.transaction_id,
+    resource_role_grant.erasure_key,
+    false AS initial_ballot
+   FROM access.resource_role_grant
+UNION ALL
+ SELECT resource_initialization.route,
+    resource_initialization.resource_id,
+    'active_accounts'::text AS subject_kind,
+    '00000000-0000-0000-0000-000000000000'::uuid AS subject_id,
+    ''::text AS subject_role,
+    'semantic.subject.classification_ballot_standing'::text AS grant_role,
+    tstzrange(resource_initialization.ballot_role_at, NULL::timestamp with time zone, '[)'::text) AS valid,
+    resource_initialization.ballot_role_transaction AS transaction_id,
+    resource_initialization.ballot_role_key AS erasure_key,
+    true AS initial_ballot
+   FROM access.resource_initialization
+  WHERE ((resource_initialization.ballot_role_key IS NOT NULL) AND (NOT resource_initialization.ballot_role_revoked));
 
 
 --
@@ -6461,6 +6640,13 @@ CREATE INDEX erasure_write_rate_counter_account ON access.write_rate_counter USI
 
 
 --
+-- Name: initial_subject_ballot_role_key; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE UNIQUE INDEX initial_subject_ballot_role_key ON access.resource_initialization USING btree (ballot_role_key) WHERE (ballot_role_key IS NOT NULL);
+
+
+--
 -- Name: lifecycle_coordination_purpose_page; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -7114,6 +7300,13 @@ CREATE TRIGGER erasure_publication_authority AFTER INSERT OR DELETE OR UPDATE OF
 
 
 --
+-- Name: resource_role_grant explicit_subject_ballot_role_guard; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER explicit_subject_ballot_role_guard BEFORE INSERT OR UPDATE ON access.resource_role_grant FOR EACH ROW WHEN (((new.subject_kind = 'active_accounts'::text) AND (new.grant_role = 'semantic.subject.classification_ballot_standing'::text))) EXECUTE FUNCTION access.guard_explicit_subject_ballot_role();
+
+
+--
 -- Name: account follow_count_new_account; Type: TRIGGER; Schema: access; Owner: -
 --
 
@@ -7188,6 +7381,20 @@ CREATE CONSTRAINT TRIGGER identity_technical_source_native_commit AFTER INSERT O
 --
 
 CREATE TRIGGER identity_technical_source_no_truncate BEFORE TRUNCATE ON access.agent_identity_technical_source FOR EACH STATEMENT EXECUTE FUNCTION access.guard_identity_technical_source();
+
+
+--
+-- Name: resource_initialization initial_subject_ballot_role_capture; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER initial_subject_ballot_role_capture AFTER INSERT OR DELETE OR UPDATE OF route, resource_id, ballot_role_at, ballot_role_key, ballot_role_transaction, ballot_role_revoked ON access.resource_initialization FOR EACH ROW EXECUTE FUNCTION access.capture_initial_subject_ballot_role();
+
+
+--
+-- Name: resource_initialization initial_subject_ballot_role_guard; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER initial_subject_ballot_role_guard BEFORE INSERT ON access.resource_initialization FOR EACH ROW WHEN ((new.ballot_role_key IS NOT NULL)) EXECUTE FUNCTION access.guard_initial_subject_ballot_role();
 
 
 --
@@ -7453,7 +7660,7 @@ CREATE TRIGGER resource_grant_publication_authority AFTER INSERT OR DELETE OR UP
 -- Name: resource_initialization resource_initialization_publication_authority; Type: TRIGGER; Schema: access; Owner: -
 --
 
-CREATE TRIGGER resource_initialization_publication_authority AFTER INSERT OR DELETE OR UPDATE ON access.resource_initialization FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+CREATE TRIGGER resource_initialization_publication_authority AFTER INSERT OR DELETE OR UPDATE OF route, resource_id, resource_type, creator_id, initialized_at ON access.resource_initialization FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
 
 
 --
@@ -7719,7 +7926,7 @@ ALTER TABLE ONLY access.current_action_grant_key
 --
 
 ALTER TABLE ONLY access.current_resource_role_due
-    ADD CONSTRAINT current_resource_role_due_interval_key_fkey FOREIGN KEY (route, interval_key) REFERENCES access.resource_role_grant(route, erasure_key) ON DELETE CASCADE;
+    ADD CONSTRAINT current_resource_role_due_interval_key_fkey FOREIGN KEY (route, explicit_interval_key) REFERENCES access.resource_role_grant(route, erasure_key) ON DELETE CASCADE;
 
 
 --
@@ -7727,7 +7934,7 @@ ALTER TABLE ONLY access.current_resource_role_due
 --
 
 ALTER TABLE ONLY access.current_resource_role_key
-    ADD CONSTRAINT current_resource_role_key_interval_key_fkey FOREIGN KEY (route, interval_key) REFERENCES access.resource_role_grant(route, erasure_key) ON DELETE CASCADE;
+    ADD CONSTRAINT current_resource_role_key_interval_key_fkey FOREIGN KEY (route, explicit_interval_key) REFERENCES access.resource_role_grant(route, erasure_key) ON DELETE CASCADE;
 
 
 --

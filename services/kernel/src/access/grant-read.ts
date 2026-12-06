@@ -188,7 +188,7 @@ export async function readResourceGrants(
         UNION ALL
         SELECT 'role'::text, erasure_key::text, subject_kind, subject_id, subject_role,
                grant_role, valid::text, lower(valid), upper(valid), valid @> $3::timestamptz
-        FROM access.resource_role_grant
+        FROM access.resource_role_intervals
         WHERE route = $1 AND resource_id = $2 AND valid && tstzrange($3::timestamptz, NULL, '[)')
           AND ($4::text < 'role' OR ($4 = 'role' AND erasure_key > $5::bigint))
       ) page ORDER BY kind, key::bigint LIMIT 21`,
