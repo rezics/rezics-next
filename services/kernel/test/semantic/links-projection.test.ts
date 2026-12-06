@@ -6,6 +6,8 @@ import { LINKS_PROJECTED } from '../../src/semantic/events.ts';
 import { LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import deleteMovedAgentLinks from '../../src/semantic/account-agent-reversal-delete-links.sql';
+import { runSemanticCopyCommand } from '../../src/semantic/erasure-producer.ts';
 import listOutboundKeyReemit from '../../src/semantic/list-outbound-key-reemit.sql';
 import listOutboundPage from '../../src/semantic/list-outbound-links-by-property.sql';
 import listInboundPage from '../../src/semantic/list-inbound-links-by-property.sql';
@@ -241,6 +243,67 @@ test('the relay writes mixed Context layers in one batch per receiver', async ()
     [holderRoute, subject, property, zero, targetRoute, target],
   );
   expect(counts.rows).toEqual([{ forward: 1, inverse: 1 }]);
+
+  const receipt = {
+    route: targetRoute,
+    receipt_id: randomUUID(),
+    account_id: newId(targetRoute),
+    survivor: target,
+    moved_from: newId(targetRoute),
+    links: [GLOBAL_CONTEXT, suppressed].map((context_id) => ({
+      context_id,
+      property,
+      source_subject_id: subject,
+      statement_id: selected,
+      filter_value: zero,
+    })),
+  };
+  const receiver = { partition: targetPartition, clientId: 'mixed-context-reversal-fixture' };
+  await runSemanticCopyCommand(pool, receiver, async (tx) => {
+    for (const link of receipt.links)
+      await tx.query(
+        `INSERT INTO semantic.account_agent_moved_link
+         (route,receipt_id,account_id,survivor,moved_from,property,source_subject_id,statement_id,filter_value,context_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [
+          targetRoute,
+          receipt.receipt_id,
+          receipt.account_id,
+          target,
+          receipt.moved_from,
+          link.property,
+          link.source_subject_id,
+          link.statement_id,
+          link.filter_value,
+          link.context_id,
+        ],
+      );
+    return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [target] } }] };
+  });
+  for (let replay = 0; replay < 2; replay++) {
+    await runSemanticCopyCommand(pool, receiver, async (tx) => {
+      await deleteMovedAgentLinks.run(tx, receipt);
+      return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [target] } }] };
+    });
+    const remaining = await admin.query(
+      `SELECT context_id::text AS context FROM semantic.inbound_link
+       WHERE route=$1 AND subject_id=$2 AND source_subject_id=$3 AND present`,
+      [targetRoute, target, subject],
+    );
+    expect(remaining.rows).toEqual([{ context: augmented }]);
+    const receipts = await admin.query(
+      `SELECT bool_and(reversed) AS reversed, count(*)::integer AS keys
+       FROM semantic.account_agent_moved_link WHERE route=$1 AND receipt_id=$2`,
+      [targetRoute, receipt.receipt_id],
+    );
+    expect(receipts.rows).toEqual([{ reversed: true, keys: 2 }]);
+    const global = await admin.query(
+      `SELECT value::integer AS value FROM semantic.inbound_link_count
+       WHERE route=$1 AND subject_id=$2 AND property=$3 AND filter_value=$4`,
+      [targetRoute, target, property, zero],
+    );
+    expect(global.rows).toEqual([{ value: 0 }]);
+  }
 });
 
 test('outbound mirror re-emission retires moved Context keys and ignores stale revisions', async () => {

@@ -320,7 +320,8 @@ export async function* contextLinkIntents(
       } else if (row.mode === 'suppress' || (row.mode === null && defaults.get(context)![property] === 'suppress')) {
         yield { context, intent: { mode: 'suppress' } };
       } else if (row.rejected?.length) {
-        yield { context, intent: { mode: 'inherit', rejected: new Set(row.rejected) } };
+        const rejected = new Set(row.rejected.filter((candidate) => candidate !== null));
+        yield { context, intent: { mode: 'inherit', rejected } };
       }
     }
   }
