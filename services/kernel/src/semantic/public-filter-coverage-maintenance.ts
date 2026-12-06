@@ -276,6 +276,10 @@ export async function maintainPublicFilterCoverageHome(
     BigInt(keyset[0]) > BigInt(captured.captured_enrollment_generation)
   )
     throw new Error('Retained Source enrollment frontier exceeds its captured window');
+  // One additional indexed receipt can prove that the final legacy receiver
+  // exhausts a withdrawal turn. Keep the apply limit and the shared receiver's
+  // independent intake allowance unchanged.
+  const pageSize = context.subjectWithdrawal && !captured.captured_shared_v1 ? Math.min(limit + 1, 100) : limit;
   const enrollments = await withConnection(
     pool,
     async (client) =>
@@ -286,18 +290,18 @@ export async function maintainPublicFilterCoverageHome(
      FROM semantic.public_filter_enrollment_page($1,$2,$3,$4,$5,$6,$7,$8) e
      JOIN semantic.public_filter_home_enrollment h ON (h.partition_no,h.bootstrap)=($1,e.bootstrap)
      ORDER BY e.enrollment_generation,e.registration_partition,e.registration COLLATE "C",e.bootstrap`,
-          [partition, captured.input_key, captured.captured_enrollment_generation, ...keyset, limit],
+          [partition, captured.input_key, captured.captured_enrollment_generation, ...keyset, pageSize],
         )
       ).rows,
   );
   let applied = 0;
   let next = captured.fanout_frontier;
-  for (const enrollment of enrollments) {
+  for (const enrollment of enrollments.slice(0, limit)) {
     if (!(await apply(pool, captured, enrollment, context.deadline))) break;
     applied++;
     next = frontier(enrollment);
   }
-  const legacyDone = applied === enrollments.length && enrollments.length < limit;
+  const legacyDone = applied === enrollments.length && enrollments.length < pageSize;
   if (legacyDone && captured.captured_shared_v1) {
     await transaction(pool, context.deadline, async (client) => {
       await client.query('SELECT search.receive_subject_privacy_v1($1,$2,$3,$4)', [
