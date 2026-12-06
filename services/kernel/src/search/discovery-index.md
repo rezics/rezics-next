@@ -62,6 +62,20 @@ Decision: Search discovery batches at most 128 durable owner/partition frontiers
 Initial population batches can commit empty first pages together after fresh capability checks. Each producer checks
 for raw candidates in its exact homes. Review also compares fresh native cuts across two snapshots. A home with raw
 candidates or an inconclusive observation uses the ordinary page and its continuation.
+For a cold generation, an untouched frontier can settle initial population and certification in the same
+checkpoint. Account and Semantic supply raw key absence beside their census in the native snapshot. Existing
+producer cuts and physical generation custody cover the remaining owners. Every early certificate retains its home
+and owner position for final full-inventory checks and replay. A first birth or authorization change can reopen its
+home through those ordinary checks.
+
+Eight alternating PostgreSQL 19.0 pairs settled 500 empty owner frontiers against the same cut. Median SQL executor
+time went from 13.693 ms to 5.236 ms and median WAL went from 469,548 to 202,938 bytes. Each raw Account
+or Semantic check used 100 index-only probes for 100 requested homes. Four native tests passed with 131 assertions.
+They cover the 4,096 replay checkpoints, the active population inventory, concurrent home cuts and fences, and
+64 mixed homes through early certification, first Account birth, replay, removal, and physical recreation.
+[Allocation](../../test/search/discovery-empty-checkpoint.test.ts) ·
+[Core snapshot](../../test/search/core-reconciliation-snapshot.test.ts) ·
+[Finalization](../../test/search/discovery-finalization.test.ts)
 Initial empty frontiers within a selection of at most 100 homes can share one complete search under physical
 generation custody. A hit or inconclusive result leaves the ordinary eight-frontier waves in charge. Counts,
 positions, ownership epochs and

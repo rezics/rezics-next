@@ -1906,9 +1906,18 @@ async function certifyEmptyDiscoveryFrontiers(
   projection: DiscoveryProjection,
   populations: readonly Population[],
   checkCapability: () => Promise<void>,
+  phase: 'populating' | 'reconciling',
 ) {
   const { registry, target, metadataProducers } = projection;
-  const candidates = initialEmptyCandidates(populations);
+  const early = phase === 'populating';
+  const candidates = initialEmptyCandidates(
+    early
+      ? populations.filter(
+          (row) =>
+            row.position === '0' && row.native_epoch === null && row.revision === '0' && row.claim_revision === '0',
+        )
+      : populations,
+  );
   if (candidates.length <= DISCOVERY_POPULATION_CONCURRENCY) return new Set<Population>();
 
   const account = registry.get('account');
@@ -1922,15 +1931,19 @@ async function certifyEmptyDiscoveryFrontiers(
       const accounts = rows.filter((row) => row.owner === 'accounts').map((row) => row.partition);
       const subjects = rows.filter((row) => row.owner === 'semantic').map((row) => row.partition);
       const counts = {
-        accounts: accountCounts && accounts.length ? await accountCounts(accounts) : undefined,
-        semantic: subjectCounts && subjects.length ? await subjectCounts(subjects) : undefined,
+        accounts:
+          accountCounts && accounts.length ? await accountCounts(accounts, { includeRawAbsence: early }) : undefined,
+        semantic:
+          subjectCounts && subjects.length ? await subjectCounts(subjects, { includeRawAbsence: early }) : undefined,
       };
       const witnesses = await readAccountDiscoveryWitness(pool, [...new Set([...accounts, ...subjects])]);
       return rows.flatMap((row) => {
         if (row.owner !== 'accounts' && row.owner !== 'semantic') return [];
         const count = counts[row.owner]?.get(row.partition);
         const witness = witnesses.get(row.partition);
-        return count?.count === 0 && witness ? [{ row, position: count.position, witness }] : [];
+        return count?.count === 0 && (!early || count.rawEmpty === true) && witness
+          ? [{ row, position: count.position, witness }]
+          : [];
       });
     });
   }
@@ -1990,7 +2003,7 @@ async function certifyEmptyDiscoveryFrontiers(
   })();
   if (!proved.length) return new Set<Population>();
   const rows = proved.map(({ row }) => row);
-  const certificates = initialEmptyCertificates(pool, target, rows);
+  const certificates = initialEmptyCertificates(pool, target, rows, phase);
   await Promise.all(proved.map((proof) => certificates.save(proof.row, proof.position, proof.epoch, proof.witness)));
   return new Set(rows);
 }
@@ -2025,7 +2038,7 @@ function reconciliationEmptyIndexProbe(
     async () =>
       coreScopes.length >= 2 && metadataScopes.length > 0 && optionalEmpty([...coreScopes, ...metadataScopes]),
   );
-  const certificates = initialEmptyCertificates(pool, target, candidates);
+  const certificates = initialEmptyCertificates(pool, target, candidates, 'reconciling');
   let coreEmpty: Promise<boolean> | undefined;
   let metadataEmpty: Promise<boolean> | undefined;
   return {
@@ -2055,7 +2068,12 @@ function reconciliationEmptyIndexProbe(
   };
 }
 
-function initialEmptyCertificates(pool: Pool, target: DiscoveryTarget, candidates: readonly Population[]) {
+function initialEmptyCertificates(
+  pool: Pool,
+  target: DiscoveryTarget,
+  candidates: readonly Population[],
+  phase: 'populating' | 'reconciling',
+) {
   const proofs: {
     partition: number;
     owner: string;
@@ -2074,24 +2092,27 @@ function initialEmptyCertificates(pool: Pool, target: DiscoveryTarget, candidate
         `WITH bound AS MATERIALIZED (
            SELECT 1 FROM search.discovery_generation
            WHERE partition_no=0 AND prefix=$1 AND generation=$2
-             AND index_uuid=$3 AND incarnation=$4::uuid AND state='reconciling'
+             AND index_uuid=$3 AND incarnation=$4::uuid AND state=$6::text
            FOR SHARE
          ), locked AS MATERIALIZED (
            SELECT p.partition_no,p.owner,i.observed_position,i.epoch,i.revision,i.claim_revision FROM bound,
              jsonb_to_recordset($5::jsonb) AS i(partition integer,owner text,position bigint,observed_position bigint,
                prior_epoch integer,epoch integer,prior_revision bigint,prior_claim_revision bigint,revision bigint,claim_revision bigint)
              JOIN search.discovery_population p ON p.partition_no=i.partition AND p.owner=i.owner
-           WHERE p.prefix=$1 AND p.generation=$2 AND p.complete AND NOT p.native_complete AND NOT p.certified
+           WHERE p.prefix=$1 AND p.generation=$2 AND p.complete=($6::text='reconciling')
+             AND NOT p.native_complete AND NOT p.certified
              AND p.after_route IS NULL AND p.after_id IS NULL AND p.continuation IS NULL AND p.reconcile_position IS NULL
              AND p.indexed=0 AND p.census=0 AND p.position=i.position AND p.native_epoch IS NOT DISTINCT FROM i.prior_epoch
              AND (p.revision,p.claim_revision)=(i.prior_revision,i.prior_claim_revision)
            ORDER BY p.partition_no,p.owner FOR UPDATE OF p
          )
-         UPDATE search.discovery_population p SET native_complete=(l.owner NOT IN ('accounts','semantic')),
+         UPDATE search.discovery_population p
+         SET complete=true,position=CASE WHEN $6::text='populating' THEN l.observed_position ELSE p.position END,
+           native_complete=(l.owner NOT IN ('accounts','semantic')),
            certified=true,reconcile_position=l.observed_position,native_epoch=l.epoch,
            revision=l.revision,claim_revision=l.claim_revision
          FROM locked l WHERE p.prefix=$1 AND p.generation=$2 AND (p.partition_no,p.owner)=(l.partition_no,l.owner)`,
-        [target.prefix, target.generation, target.uuid, target.incarnation, JSON.stringify(proofs)],
+        [target.prefix, target.generation, target.uuid, target.incarnation, JSON.stringify(proofs), phase],
       ),
     ),
   );
@@ -3028,10 +3049,22 @@ async function advanceDiscoveryTurn(
         : populations;
       let settled: ReadonlySet<Population>;
       try {
-        settled =
-          phase === 'populating'
-            ? await populateEmptyDiscoveryFrontiers(pool, projection, candidates, checkCapability)
-            : await certifyEmptyDiscoveryFrontiers(pool, search, projection, candidates, checkCapability);
+        if (phase === 'populating') {
+          // The receiver was registered before allocation. Only the cold candidate
+          // can settle untouched raw and physical absence before ordinary replay.
+          const certified = active
+            ? new Set<Population>()
+            : await certifyEmptyDiscoveryFrontiers(pool, search, projection, candidates, checkCapability, phase);
+          const populated = await populateEmptyDiscoveryFrontiers(
+            pool,
+            projection,
+            candidates.filter((row) => !certified.has(row)),
+            checkCapability,
+          );
+          settled = new Set([...certified, ...populated]);
+        } else {
+          settled = await certifyEmptyDiscoveryFrontiers(pool, search, projection, candidates, checkCapability, phase);
+        }
       } catch (error) {
         if (!(error instanceof DiscoveryPhysicalTargetChangedError)) throw error;
         await retireDiscoveryCapability(pool, target);
