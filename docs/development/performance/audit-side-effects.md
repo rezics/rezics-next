@@ -111,6 +111,22 @@ equal. The standing permission formula's warm p50/p95 changed from 0.342/0.384 t
 [Access owner contract](../../../services/kernel/src/access/README.md) ·
 [Mounted grant and ballot test](../../../services/kernel/test/access/initial-subject-ballot-role.test.ts)
 
+## Admit retries on their actual home
+
+Ordinary commands retain the real home queue and the native home and identity-birth locks. A serialization
+failure no longer adds the unrelated parity queue. Randomized backoff still follows rollback, and an ordinary
+HTTP request can yield its permit while it waits to return. Each writer attempt repeats its transactional checks.
+
+In the mounted PostgreSQL control, two Books go to different identity-birth stripes that shared the old retry
+group. PostgreSQL raises a controlled 40001 on each first insert, then an independent lock holds the first Book's
+retry. Both observations of the original application hit the independent-Book timeout. The candidate completed
+the second Book while the first stayed held. Replaying each committed Book returned its original response and
+left one Subject, one receipt and one creation event per home. The control prices independence under a
+deliberate conflict. Approved native run `mxc5ocw1-abc63922` passed all six selected retry, timeout, and
+Book-birth cases on the combined source. Real mixed throughput still needs matched offers and publication checks.
+[Mounted retry control](../../../services/kernel/test/semantic/book-create-retry.test.ts) ·
+[Approved and reference receipts](../../../.temp/neon-performance-audit/side-effects-wave-1/retry-home)
+
 ## Move read work to the smallest provable boundary
 
 **Search and Detail closing proof.** Assemble eligible data on one snapshot per actual owner, then close with a
@@ -215,6 +231,38 @@ activation. Publish only after both native replay and the physical key set conve
 sparse cap alone postpones the full rescan and enlarges the exclusive hold.
 [Discovery owner contract](../../../services/kernel/src/search/discovery-index.md#build-catch-up-and-publication) ·
 [Subject sparse proof](../../../services/kernel/src/search/generation-publication-sparse.ts)
+
+## Bound maintenance without moving its authority
+
+**Definitions.** Retain immutable bodies in bounded caches. Keep verified identity on a weak map keyed by the
+actual frozen object. Carry the base digest with each verified layer and use the stored parent chain on a cache
+miss. Editorial revisions need the base actually used for their facts even if another request evicts the composed
+body before the transaction. Composite registration must finish in its owning store before another writer can
+reuse it. A process-level digest entry cannot establish database identity or the outcome of an enclosing
+transaction. Exercise eviction while a writer holds a composed release and rollback after registration.
+[Definitions implementation](../../../services/kernel/src/semantic/definition-release-read.ts) ·
+[Editorial revision](../../../services/kernel/src/semantic/candidate-command.ts)
+
+**Global candidate adoption.** Keep the native change and its publication intent in the originating transaction.
+Put a durable dirty key on the exact Subject slot and selected revision. Let the relation owner seek affected
+Contexts by ordered pages and reconcile each against current native truth. If a consumer needs a precise old/new
+transition, bind both revisions durably, or first migrate that consumer to exact keyed repair. A single wake
+without a progress frontier cannot cover Contexts that move, disappear or are missed during recovery. Preserve
+fresh visibility at read time until all affected Contexts are reconciled. Qualify a mutation at high fanout while
+a Context is created or removed, and interrupt the worker between projection and checkpoint.
+[Adoption path](../../../services/kernel/src/semantic/candidate-adoption.ts)
+
+**Event admission.** Batch contiguous receipt inserts with no intervening callback. Native callbacks still run
+in envelope and event order and can depend on their admitted row. Keep native transfer in the same transaction
+and the existing workflow ownership and checkpoint conditions. Generalize across callback boundaries only after
+the owner API declares and tests that callbacks are independent of each other's rows. Price real ready group
+sizes, replay, duplicate workflow IDs and a throw in the middle of the batch.
+[Effects admission and transfer](../../../services/kernel/src/events/effects.ts)
+
+The current Auth consent worker already replaces the original all-clients walk with one due account/client page
+per default tick. It advances the native cursor and checks for residue before completion in the same transaction.
+Use a populated due backlog to price another batch size and verify stale schedule and late residue behavior.
+[Consent erasure](../../../services/auth/src/consent-erasure.ts)
 
 ## Smaller shortcuts and execution order
 

@@ -67,7 +67,6 @@ export type PrincipalCommandReceipt = {
 export type PrincipalCommandOptions = PrincipalCommandIdentity & {
     partition: number;
     deadline?: number;
-    serializationRetryGroup?: symbol;
     receipt?: PrincipalCommandReceipt;
     authorization?: CommandAuthorization | undefined;
     /** Trusted service configuration only, never a request timestamp. */
@@ -222,7 +221,6 @@ export declare class TooManyEventsError extends Error {
 export type LegacyCommandOptions = {
     partition: number;
     deadline?: number;
-    serializationRetryGroup?: symbol;
     /** Ordinary callers may release their admission during backoff after the attempt has closed. */
     waitForContentionRetry?: (wait: () => Promise<void>) => Promise<void>;
     basis?: CommandBasis;
