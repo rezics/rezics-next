@@ -356,6 +356,7 @@ export async function* contextSlotAdoptionViews(
           ? []
           : undefined;
       const rejected = new Set(row.rejected);
+      if (local === undefined && rejected.size === 0 && (before.expanded || !suppressedByDefault)) continue;
       const inherited = (facts: readonly FactRow[]) => facts.filter((fact) => !rejected.has(fact.statement_id!));
       yield {
         context,
