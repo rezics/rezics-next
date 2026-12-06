@@ -31,4 +31,12 @@ export declare function createNativeSearchDisclosure(search: OpenSearch): {
         matchesTexts: (subjects: readonly import("./source.ts").IndexedSubject[], query: import("@rezics/search-text").TextNode) => Promise<import("./source.ts").RelationFacetMatch[]>;
         matchesPrefix: (subject: import("./source.ts").IndexedSubject, prefix: string) => Promise<import("./source.ts").RelationFacetMatch>;
     };
+    currentTextForIncarnation: (index: string, indexUuid: string, deadline: () => number) => {
+        matcher: {
+            matchesText: (subject: import("./source.ts").IndexedSubject, query: import("@rezics/search-text").TextNode) => Promise<import("./source.ts").RelationFacetMatch>;
+            matchesTexts: (subjects: readonly import("./source.ts").IndexedSubject[], query: import("@rezics/search-text").TextNode) => Promise<import("./source.ts").RelationFacetMatch[]>;
+            matchesPrefix: (subject: import("./source.ts").IndexedSubject, prefix: string) => Promise<import("./source.ts").RelationFacetMatch>;
+        };
+        retain: () => void;
+    };
 };

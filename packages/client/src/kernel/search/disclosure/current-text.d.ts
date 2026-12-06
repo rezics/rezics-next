@@ -18,3 +18,12 @@ export declare function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnal
     matchesTexts: (subjects: readonly IndexedSubject[], query: TextNode) => Promise<RelationFacetMatch[]>;
     matchesPrefix: (subject: IndexedSubject, prefix: string) => Promise<RelationFacetMatch>;
 };
+/** Keep pending work inside each caller. Publish completed tokens after its native incarnation check succeeds. */
+export declare function createRetainedCurrentTextMatchers(): (index: string, indexUuid: string, analyze: CurrentTextAnalysis) => {
+    matcher: {
+        matchesText: (subject: IndexedSubject, query: TextNode) => Promise<RelationFacetMatch>;
+        matchesTexts: (subjects: readonly IndexedSubject[], query: TextNode) => Promise<RelationFacetMatch[]>;
+        matchesPrefix: (subject: IndexedSubject, prefix: string) => Promise<RelationFacetMatch>;
+    };
+    retain: () => void;
+};

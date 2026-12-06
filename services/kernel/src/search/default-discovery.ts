@@ -399,17 +399,9 @@ export function createDefaultDiscoverySearch(
   const disclosureApplication =
     config.disclosure ??
     createSearchDisclosureApplication({
-      analyze: (index, analyzer, texts) => analyzeInstalledMany(config.search, index, { analyzer, text: texts }),
+      analyze: (index, analyzer, texts, options) =>
+        analyzeInstalledMany(config.search, index, { analyzer, text: texts }, options),
     });
-  const textDisclosures = new Map<string, ReturnType<SearchDisclosureApplication['currentText']>>();
-  const textDisclosure = (physicalTarget: string) => {
-    let disclosure = textDisclosures.get(physicalTarget);
-    if (!disclosure) disclosure = disclosureApplication.currentText(physicalTarget);
-    textDisclosures.delete(physicalTarget);
-    textDisclosures.set(physicalTarget, disclosure);
-    if (textDisclosures.size > 4) textDisclosures.delete(textDisclosures.keys().next().value!);
-    return disclosure;
-  };
   const firstBookOwners = createBookOwnerReadiness((kinds) => resolveFirstBookDiscoveryOwners(producers, kinds));
   const retainedBookOwners = createBookOwnerReadiness((kinds) =>
     resolveDiscoveryOwnerAdapters(producers, kinds, 'population', 'overlap'),
@@ -472,7 +464,14 @@ export function createDefaultDiscoverySearch(
         if (presentation?.recover) close.recover = presentation.recover;
         return close;
       }
-      const generation = activeGeneration.generation;
+      const { generation, uuid } = activeGeneration;
+      const textTarget = discoveryIndexName(config.prefix, generation);
+      let textDisclosure: ReturnType<SearchDisclosureApplication['currentTextForIncarnation']> | undefined;
+      function currentText(target: string) {
+        if (target !== textTarget) throw new ProblemError('search_restart_required');
+        return (textDisclosure ??= disclosureApplication.currentTextForIncarnation(target, uuid, () => deadline))
+          .matcher;
+      }
       const observe = (
         stage: DiscoveryServingObservation['stage'],
         result: DiscoveryServingObservation['result'],
@@ -709,8 +708,8 @@ export function createDefaultDiscoverySearch(
           registry,
           ...('observeOmittedKinds' in ownerAdapters && { observeOmittedKinds: ownerAdapters.observeOmittedKinds }),
         }),
-        currentTextMatches: (target, subject, query) => textDisclosure(target).matchesText(subject, query),
-        currentBookTextMatches: (target, subjects, query) => textDisclosure(target).matchesTexts(subjects, query),
+        currentTextMatches: (target, subject, query) => currentText(target).matchesText(subject, query),
+        currentBookTextMatches: (target, subjects, query) => currentText(target).matchesTexts(subjects, query),
         ...(mountedBookDisclosure &&
           observeBookListOpening && {
             async readBookPageSummaries(ids, { limit, exhausted, openingTerms }, summaryContext) {
@@ -875,7 +874,10 @@ export function createDefaultDiscoverySearch(
         search: () => read.search(),
         currentPrimaryCandidates: (keys) => read.currentPrimaryCandidates(keys),
         currentSelectedCandidates: (keys) => read.currentSelectedCandidates(keys),
-        finish: () => read.finish(),
+        async finish() {
+          await read.finish();
+          if (Date.now() < deadline) textDisclosure?.retain();
+        },
         ...(mountedBookDisclosure && {
           installBookPresentation(prepare: BookPagePresentationClose) {
             if (bookPresentation) throw new TypeError('Book presentation already belongs to this page');

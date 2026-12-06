@@ -25,7 +25,11 @@ import { SearchOperationError, SearchUnavailableError } from './operation-outcom
 import { discoveryCandidateScanBound } from './service-request.ts';
 import { conceptSelections, conceptSelectionIdentity, type EngineToken } from './disclosure/admission.ts';
 import { checkHits } from './disclosure/check.ts';
-import { createCurrentTextMatcher, type CurrentTextAnalyzer as Analyzer } from './disclosure/current-text.ts';
+import {
+  createCurrentTextMatcher,
+  createRetainedCurrentTextMatchers,
+  type CurrentTextAnalyzer as Analyzer,
+} from './disclosure/current-text.ts';
 import {
   readOwnerCandidates,
   readOwnerBatches,
@@ -42,7 +46,12 @@ export { ownerSummaryUnchanged, revalidateOwnerCurrentSummaries } from './disclo
 
 /** Request-scoped analysis is supplied by the installed native adapter, never by HTTP. */
 export type SearchDisclosurePorts = Readonly<{
-  analyze(index: string, analyzer: Analyzer, texts: readonly string[]): Promise<readonly (readonly EngineToken[])[]>;
+  analyze(
+    index: string,
+    analyzer: Analyzer,
+    texts: readonly string[],
+    options?: { timeoutMs: number },
+  ): Promise<readonly (readonly EngineToken[])[]>;
 }>;
 
 /** Native hierarchy/storage costs retain the existing admitted reservation dimensions. */
@@ -68,6 +77,7 @@ export type ConceptDiscoveryPorts = Readonly<{
 
 /** Finite request work is owned here; physical analyzer and native persistence are adapters. */
 export function createSearchDisclosureApplication(ports: SearchDisclosurePorts) {
+  const openCurrentText = createRetainedCurrentTextMatchers();
   return {
     checkHits,
     discloseOwnerHits,
@@ -76,6 +86,12 @@ export function createSearchDisclosureApplication(ports: SearchDisclosurePorts) 
     prepareConceptFilter: prepareConceptDisclosure,
     currentText: (index: string) =>
       createCurrentTextMatcher((analyzer, texts) => ports.analyze(index, analyzer, texts)),
+    currentTextForIncarnation: (index: string, indexUuid: string, deadline: () => number) =>
+      openCurrentText(index, indexUuid, (analyzer, texts) => {
+        const timeoutMs = Math.floor(deadline() - Date.now());
+        if (timeoutMs < 1) throw new SearchUnavailableError('Current text analysis deadline elapsed');
+        return ports.analyze(index, analyzer, texts, { timeoutMs });
+      }),
   };
 }
 export type SearchDisclosureApplication = ReturnType<typeof createSearchDisclosureApplication>;

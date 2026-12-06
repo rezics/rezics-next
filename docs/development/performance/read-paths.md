@@ -918,20 +918,25 @@ gave no consistent improvement.
 
 ### Retention of analyzed text on a serving generation
 
-The Discovery service keeps a current-text matcher for each of its four most
-recently used physical targets. A matcher used to retain every distinct analyzer
-input and its tokens for its entire lifetime. New catalogue text and new query
-operands therefore grew its memory use even with one client.
+The historical Discovery service retained each physical target's completed
+analysis by name. The current Catalogue and Discovery matcher keeps in-flight
+analyses, query-only inputs and prefix matching in the request. A shared entry
+contains process-keyed input and CJK token fingerprints plus token positions.
+Admission and reuse require a freshly selected public Source value and the
+same physical index name and UUID. The public disclosure closes before a
+request contributes completed entries. The shared cache holds at most 4,096
+entries and charges up to 4 MiB for encoded keys and tokens. Request allocations
+and runtime overhead are separate.
 
-Each matcher now keeps at most 4,096 completed analyses and a 4 MiB allowance
-for their keys and tokens. The allowance accounts for UTF-8 bytes and a fixed
-per-token charge. Heap usage also includes runtime overhead and in-flight
-requests. Concurrent matching requests can share an ongoing analysis. Eviction
-drops the completed entry and the next request for that text uses the installed
-analyzer again. Authorization, current text reads and final disclosure still
-run for each request.
+The private OpenSearch 3.10.1 fixture used one Analyze call for a cold public
+phrase, zero for its warm repeat, and one after replacing the index with a
+fresh UUID under the same name. Each query-only probe analyzed its unique
+query operand. Against an in-memory analyzer control the warm fingerprint
+matcher added a median 95 microseconds per request for eight Books and
+41 distinct inputs. That CPU comparison excludes OpenSearch transport,
+the native Source and the complete HTTP response.
 
-A single-client retention test used one matcher, a deterministic analyzer and
+A historical single-client retention test used one matcher, a deterministic analyzer and
 32,768 distinct values. Between 4,096 and 32,768 values, live objects after
 forced garbage collection increased by about 172,000 on the previous matcher
 and fewer than 150 with bounded retention. The first value required a new

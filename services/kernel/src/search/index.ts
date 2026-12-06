@@ -107,6 +107,7 @@ export { createNativeLibraryScopeWork } from './adapters/index.ts';
 /** Complete native application: one installed instance owns matching, owner hydration, concept admission and final disclosure. */
 export function createNativeSearchDisclosure(search: OpenSearch) {
   return createSearchDisclosureApplication({
-    analyze: (index, analyzer, texts) => analyzeInstalledMany(search, index, { analyzer, text: texts }),
+    analyze: (index, analyzer, texts, options) =>
+      analyzeInstalledMany(search, index, { analyzer, text: texts }, options),
   });
 }

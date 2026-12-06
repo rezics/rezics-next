@@ -154,7 +154,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
   readTerminalSubject?(
     plan: PublicFilterConsumerCaptureInput,
     context: PublicFilterConsumerContext,
-  ): Promise<Readonly<{ hits: readonly SearchHit[]; finish(): Promise<boolean> }> | undefined>;
+  ): Promise<Readonly<{ hits: readonly SearchHit[]; incarnation: string; finish(): Promise<boolean> }> | undefined>;
   bindRequest(
     request: Readonly<{ plan: PublicFilterConsumerCaptureInput; snapshot: 'pit' | 'prepared' | 'bounded-relevance' }>,
     context: PublicFilterConsumerContext,
@@ -585,6 +585,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     if (!finish) notReady();
     return {
       hits,
+      incarnation: window.incarnation,
       async finish() {
         return (await readSubjectIndexUuid(search, config.prefix, active)) === window.incarnation && finish();
       },

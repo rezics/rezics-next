@@ -13,7 +13,9 @@ export { createCurrentTextMatcher, CURRENT_TEXT_LIMITS } from './disclosure/curr
 export { ownerSummaryUnchanged, revalidateOwnerCurrentSummaries } from './disclosure/owner-current.ts';
 /** Request-scoped analysis is supplied by the installed native adapter, never by HTTP. */
 export type SearchDisclosurePorts = Readonly<{
-    analyze(index: string, analyzer: Analyzer, texts: readonly string[]): Promise<readonly (readonly EngineToken[])[]>;
+    analyze(index: string, analyzer: Analyzer, texts: readonly string[], options?: {
+        timeoutMs: number;
+    }): Promise<readonly (readonly EngineToken[])[]>;
 }>;
 /** Native hierarchy/storage costs retain the existing admitted reservation dimensions. */
 export type ConceptDiscoveryPorts = Readonly<{
@@ -49,6 +51,14 @@ export declare function createSearchDisclosureApplication(ports: SearchDisclosur
         matchesText: (subject: import("./source.ts").IndexedSubject, query: import("@rezics/search-text").TextNode) => Promise<import("./source.ts").RelationFacetMatch>;
         matchesTexts: (subjects: readonly import("./source.ts").IndexedSubject[], query: import("@rezics/search-text").TextNode) => Promise<import("./source.ts").RelationFacetMatch[]>;
         matchesPrefix: (subject: import("./source.ts").IndexedSubject, prefix: string) => Promise<import("./source.ts").RelationFacetMatch>;
+    };
+    currentTextForIncarnation: (index: string, indexUuid: string, deadline: () => number) => {
+        matcher: {
+            matchesText: (subject: import("./source.ts").IndexedSubject, query: import("@rezics/search-text").TextNode) => Promise<import("./source.ts").RelationFacetMatch>;
+            matchesTexts: (subjects: readonly import("./source.ts").IndexedSubject[], query: import("@rezics/search-text").TextNode) => Promise<import("./source.ts").RelationFacetMatch[]>;
+            matchesPrefix: (subject: import("./source.ts").IndexedSubject, prefix: string) => Promise<import("./source.ts").RelationFacetMatch>;
+        };
+        retain: () => void;
     };
 };
 export type SearchDisclosureApplication = ReturnType<typeof createSearchDisclosureApplication>;

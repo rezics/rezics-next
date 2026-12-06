@@ -1,9 +1,15 @@
 import { expect, test } from 'bun:test';
 import { createCurrentTextDisclosure, CURRENT_TEXT_LIMITS } from '../../src/search/current-text-adapter.ts';
-import { CJK_ANALYZER, ENGINE_ANALYSIS_LIMITS, NAME_PREFIX_ANALYZER } from '../../src/search/engine-analysis.ts';
+import {
+  analyzeInstalledMany,
+  CJK_ANALYZER,
+  ENGINE_ANALYSIS_LIMITS,
+  NAME_PREFIX_ANALYZER,
+} from '../../src/search/engine-analysis.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
 import { parseText } from '../../src/search/text.ts';
 import { createCurrentTextMatcher } from '../../src/search/disclosure/current-text.ts';
+import { createSearchDisclosureApplication } from '../../src/search/disclosure-application.ts';
 import { RELEASED_NAME_ID, releasedMultilingualSubject } from './support/released-names.ts';
 
 function client(
@@ -11,6 +17,7 @@ function client(
     method: Parameters<OpenSearch['request']>[0],
     path: string,
     body?: unknown,
+    options?: Parameters<OpenSearch['request']>[3],
   ) => Promise<{ status: number; body: unknown }>,
 ): OpenSearch {
   return {
@@ -56,6 +63,102 @@ test('current-text analyzer concurrency is the installed owner limit', () => {
   expect(CURRENT_TEXT_LIMITS.concurrency).toBe(ENGINE_ANALYSIS_LIMITS.concurrency);
 });
 
+test('separate current-text requests reuse only verified analysis of the exact index, analyzer and input', async () => {
+  const calls: { index: string; analyzer: string; text: readonly string[] }[] = [];
+  const search = client(async (_method, path, body, options) => {
+    expect(options?.timeoutMs).toBeGreaterThan(0);
+    expect(options?.timeoutMs).toBeLessThanOrEqual(10_000);
+    const request = body as { analyzer: string; text: readonly string[] };
+    calls.push({ index: path, ...request });
+    return { status: 200, body: { tokens: tokens(request.text) } };
+  });
+  const disclosure = createSearchDisclosureApplication({
+    analyze: (index, analyzer, text, options) => analyzeInstalledMany(search, index, { analyzer, text }, options),
+  });
+  const open = (index: string, uuid: string) =>
+    disclosure.currentTextForIncarnation(index, uuid, () => Date.now() + 10_000);
+  const book = releasedMultilingualSubject({
+    labels: [{ language: 'en', value: 'Rust book' }],
+    aliases: [],
+    descriptions: [],
+    statements: [],
+  });
+  const query = parseText('"Rust book"');
+  const cold = open('catalogue', 'first');
+  expect(await cold.matcher.matchesText(book, query)).toBe(true);
+  expect(await open('catalogue', 'first').matcher.matchesText(book, query)).toBe(true);
+  expect(calls.length).toBe(2);
+
+  cold.retain();
+  const warm = open('catalogue', 'first');
+  expect(await warm.matcher.matchesText(book, query)).toBe(true);
+  expect(calls.length).toBe(2);
+  expect(await warm.matcher.matchesText(book, parseText('"book Rust"'))).toBe(false);
+  expect(calls.at(-1)?.text).toEqual(['book Rust']);
+  expect(await warm.matcher.matchesText(book, parseText('rust'))).toBe(true);
+  expect(calls.at(-1)?.text).toEqual(['rust']);
+  expect(await warm.matcher.matchesPrefix(book, 'Rust')).toBe(true);
+  expect(calls.at(-1)).toEqual({
+    index: '/catalogue/_analyze',
+    analyzer: NAME_PREFIX_ANALYZER,
+    text: ['Rust', 'Rust book'],
+  });
+
+  warm.retain();
+  expect(await open('catalogue', 'first').matcher.matchesText(book, parseText('rust'))).toBe(true);
+  expect(calls.at(-1)?.text).toEqual(['rust']);
+  expect(await open('catalogue', 'first').matcher.matchesPrefix(book, 'Rust')).toBe(true);
+  expect(calls.at(-1)?.analyzer).toBe(NAME_PREFIX_ANALYZER);
+  expect(await open('catalogue', 'first').matcher.matchesText({ ...book, visibility: 'hidden' }, query)).toBe(true);
+  expect(calls.at(-1)?.text).toEqual(['Rust book']);
+
+  expect(await open('catalogue', 'replacement').matcher.matchesText(book, query)).toBe(true);
+  expect(await open('other', 'first').matcher.matchesText(book, query)).toBe(true);
+  expect(calls.slice(-2)).toEqual([
+    { index: '/catalogue/_analyze', analyzer: CJK_ANALYZER, text: ['Rust book'] },
+    { index: '/other/_analyze', analyzer: CJK_ANALYZER, text: ['Rust book'] },
+  ]);
+});
+
+test('an aborted pending analysis leaves another request and its retained tokens independent', async () => {
+  const { promise: started, resolve: start } = Promise.withResolvers<void>();
+  const { promise: blocked, reject: abort } = Promise.withResolvers<never>();
+  let calls = 0;
+  const timeouts: number[] = [];
+  const disclosure = createSearchDisclosureApplication({
+    async analyze(_index, _analyzer, texts, options) {
+      timeouts.push(options!.timeoutMs);
+      if (++calls === 1) {
+        start();
+        return blocked;
+      }
+      return texts.map((token) => [{ token, position: 0, startOffset: 0, endOffset: token.length }]);
+    },
+  });
+  const open = (budgetMs: number) =>
+    disclosure.currentTextForIncarnation('catalogue', 'first', () => Date.now() + budgetMs);
+  const book = releasedMultilingualSubject({
+    labels: [{ language: 'en', value: 'Rust' }],
+    aliases: [],
+    descriptions: [],
+    statements: [],
+  });
+  const query = parseText('Rust');
+  const first = open(100);
+  const pending = first.matcher.matchesText(book, query);
+  await started;
+  const second = open(10_000);
+  expect(await second.matcher.matchesText(book, query)).toBe(true);
+  second.retain();
+
+  abort(new SearchUnavailableError('Caller deadline elapsed'));
+  await expect(pending).rejects.toThrow('Caller deadline elapsed');
+  expect(await open(100).matcher.matchesText(book, query)).toBe(true);
+  expect(calls).toBe(2);
+  expect(timeouts[0]).toBeLessThanOrEqual(100);
+  expect(timeouts[1]).toBeGreaterThanOrEqual(9_000);
+});
+
 test('a cold Book window shares native analysis and keeps per-Book match decisions', async () => {
   const books = Array.from({ length: 102 }, (_, index) =>
     releasedMultilingualSubject({
@@ -77,7 +180,7 @@ test('a cold Book window shares native analysis and keeps per-Book match decisio
       analyzing((_, texts) => groupedCalls.push(texts)),
       'subjects-test-1',
     );
-    const reference = [];
+    const reference: Awaited<ReturnType<typeof scalar.matchesText>>[] = [];
     for (const book of books) reference.push(await scalar.matchesText(book, query));
     expect(reference).toEqual(books.map((_, index) => index % 2 === 1));
     expect(await grouped.matchesTexts(books, query)).toEqual(reference);

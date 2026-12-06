@@ -65,16 +65,25 @@ function status(response: HttpResponse, expected: number) {
   expect(response.status, JSON.stringify(response.body)).toBe(expected);
   return response;
 }
-async function ready(body: unknown): Promise<HttpResponse> {
-  const deadline = Date.now() + 60_000;
+async function ready(body: unknown, expectedIds?: readonly string[]): Promise<HttpResponse> {
+  const deadline = Date.now() + (expectedIds ? 240_000 : 60_000);
   for (;;) {
     const response = await fixture.request('anonymous', 'POST', '/v1/subjects:search', body);
-    if (response.status === 200) return response;
-    status(response, 503);
-    assert(typeof response.body.code === 'string');
-    expect(['index_not_ready', 'semantic_not_ready']).toContain(response.body.code);
+    if (response.status === 200) {
+      const subjects = response.body.subjects as { id: string }[];
+      if (
+        !expectedIds ||
+        (subjects.length === expectedIds.length && subjects.every(({ id }, i) => id === expectedIds[i]))
+      )
+        return response;
+    } else {
+      status(response, 503);
+      assert(typeof response.body.code === 'string');
+      expect(['index_not_ready', 'semantic_not_ready']).toContain(response.body.code);
+      expect(response.body).not.toHaveProperty('subjects');
+    }
     if (Date.now() >= deadline) throw new Error(`Current Search never became ready: ${JSON.stringify(response.body)}`);
-    await Bun.sleep(25);
+    await Bun.sleep(100);
   }
 }
 
@@ -97,6 +106,49 @@ async function analyzedRefusal(index: string, request: () => Promise<HttpRespons
   for (const key of ['subjects', 'facets', 'kinds', 'next', 'total', 'count'])
     expect(result.body).not.toHaveProperty(key);
 }
+
+test('mounted Catalogue reuses current public Book text without another Analyze request', async () => {
+  const sharedLabel = 'cataloguewarmtext';
+  async function createBook() {
+    const made = await fixture.request(
+      'editor',
+      'POST',
+      '/v1/subjects',
+      { type: 'schema:Book', labels: { en: sharedLabel } },
+      discoveryKey(),
+    );
+    return status(made, 201).body.subject as Subject;
+  }
+  const firstBook = await createBook();
+  const secondBook = await createBook();
+  const ids = [firstBook.id, secondBook.id].sort();
+  const query = { text: sharedLabel, filter: { type: { in: ['schema:Book'] } }, sort: 'id', limit: 10 };
+  const first = await ready(query, ids);
+  const rows = first.body.subjects as { id: string; type: string; labels: Record<string, string> }[];
+  expect(rows.map(({ id, type, labels }) => ({ id, type, labels }))).toEqual(
+    ids.map((id) => ({ id, type: 'schema:Book', labels: { en: sharedLabel } })),
+  );
+  expect(first.body.next).toBeNull();
+
+  const { active } = await subjectGenerations(search, fixture.search!.indexPrefix);
+  assert(active !== null);
+  const index = subjectIndexName(fixture.search!.indexPrefix, active);
+  const repeatGate = fixture.search!.barrier({ phase: 'request', method: 'POST', path: `/${index}/_analyze` });
+  const repeat = fixture.request('anonymous', 'POST', '/v1/subjects:search', query);
+  try {
+    const warm = await Promise.race([
+      repeat,
+      repeatGate.reached.then(() => {
+        throw new Error('Repeated Catalogue Search reanalyzed verified text');
+      }),
+    ]);
+    expect(status(warm, 200).body.subjects).toEqual(rows);
+    expect(warm.body.next).toBeNull();
+  } finally {
+    repeatGate.release();
+    await repeat;
+  }
+}, 300_000);
 
 test('native current text keeps cap-plus-one uncertainty through disclosure, Search continuation and prefix', async () => {
   const records: { subject: CreatedSubject; field: 'alias' | 'description'; input: ReturnType<typeof terms> }[] = [];

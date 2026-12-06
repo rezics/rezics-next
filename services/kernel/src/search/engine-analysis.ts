@@ -1,6 +1,6 @@
 import { CJK_ANALYZER, NAME_PREFIX_ANALYZER, type EngineToken } from './disclosure/admission.ts';
 export { CJK_ANALYZER, NAME_PREFIX_ANALYZER, type EngineToken } from './disclosure/admission.ts';
-import { OpenSearchError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
+import { OpenSearchError, SearchUnavailableError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 
 /** Released development analysis plugin. The unmodified upstream image does not install it. */
 export const ANALYSIS_ICU_PLUGIN = 'analysis-icu';
@@ -138,9 +138,10 @@ export async function analyzeInstalledMany(
   search: OpenSearch,
   index: string | undefined,
   request: EngineAnalyzeManyRequest,
+  options?: Pick<SearchRequestOptions, 'timeoutMs'>,
 ): Promise<readonly (readonly EngineToken[])[]> {
   if (request.text.length === 0) return [];
-  const tokens = await readAnalysisTokens(search, index, request);
+  const tokens = await readAnalysisTokens(search, index, request, options);
   const starts: number[] = [];
   let offset = 0;
   for (let i = 0; i < request.text.length; i++) {
@@ -181,20 +182,26 @@ async function readAnalysisTokens(
   search: OpenSearch,
   index: string | undefined,
   request: AnalysisRequest,
+  options?: Pick<SearchRequestOptions, 'timeoutMs'>,
 ): Promise<readonly EngineToken[]> {
   const texts = typeof request.text === 'string' ? [request.text] : request.text;
   if (texts.some((text) => !text.isWellFormed())) throw new TypeError('Analysis text must be well-formed UTF-16');
   const path = index ? `/${index}/_analyze` : '/_analyze';
   let response: { status: number; body: unknown };
   try {
-    response = await search.request<unknown>('POST', path, {
-      text: Array.isArray(request.text) ? [...request.text] : request.text,
-      ...(request.analyzer === undefined ? {} : { analyzer: request.analyzer }),
-      ...(request.normalizer === undefined ? {} : { normalizer: request.normalizer }),
-      ...(request.tokenizer === undefined ? {} : { tokenizer: request.tokenizer }),
-      ...(request.char_filter === undefined ? {} : { char_filter: [...request.char_filter] }),
-      ...(request.filter === undefined ? {} : { filter: [...request.filter] }),
-    });
+    response = await search.request<unknown>(
+      'POST',
+      path,
+      {
+        text: Array.isArray(request.text) ? [...request.text] : request.text,
+        ...(request.analyzer === undefined ? {} : { analyzer: request.analyzer }),
+        ...(request.normalizer === undefined ? {} : { normalizer: request.normalizer }),
+        ...(request.tokenizer === undefined ? {} : { tokenizer: request.tokenizer }),
+        ...(request.char_filter === undefined ? {} : { char_filter: [...request.char_filter] }),
+        ...(request.filter === undefined ? {} : { filter: [...request.filter] }),
+      },
+      options,
+    );
   } catch (error) {
     if (error instanceof SearchUnavailableError) throw error;
     if (error instanceof OpenSearchError) analysisHttpFailure(error.status, error.body);

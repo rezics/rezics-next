@@ -378,8 +378,11 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
   const disclosure =
     suppliedDisclosure ??
     createSearchDisclosureApplication({
-      analyze: (index, analyzer, texts) => analyzeInstalledMany(client, index, { analyzer, text: texts }),
+      analyze: (index, analyzer, texts, options) =>
+        analyzeInstalledMany(client, index, { analyzer, text: texts }, options),
     });
+  const currentTextForIncarnation = (index: string, indexUuid: string) =>
+    disclosure.currentTextForIncarnation(index, indexUuid, requestDeadline);
   const readActiveRelease = () => boundedActiveRelease(pool, requestDeadline(), indexNotReady);
   const { request: requestPlanner, cursor: cursorPlanner, result: resultAssembler } = modules;
   const scopePreparation = createScopePreparationStore(pool, prefix);
@@ -703,8 +706,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     const index = subjectIndexName(prefix, generation);
     const indexUuid = formats?.indexUuid ?? (await indexRequest(() => discoveryIndexUuid(client, index)));
     const physical: CalendarPhysicalIdentity = { generation, indexUuid, incarnation: indexUuid };
-    const currentTextDisclosure = text ? disclosure.currentText(index) : undefined;
-    const currentText = bindReleaseSearchText(currentTextDisclosure, text, () => {
+    const currentTextDisclosure = text ? currentTextForIncarnation(index, indexUuid) : undefined;
+    const currentText = bindReleaseSearchText(currentTextDisclosure?.matcher, text, () => {
       throw indexNotReady();
     });
 
@@ -912,7 +915,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           });
       await assertRelease();
       await assertPhysical();
-      return { ...page, as_of: await asOf(generation, deadline) };
+      const as_of = await asOf(generation, deadline);
+      if (currentTextDisclosure) {
+        requireRequestTime(deadline);
+        currentTextDisclosure.retain();
+      }
+      return { ...page, as_of };
     } catch (error) {
       if (error instanceof ReleaseSearchCursorInvalid) invalid(child ? '/childCursor' : '/cursor', 'invalid_format');
       if (error instanceof ReleaseGroupingRestartRequired) throw new ProblemError('search_restart_required');
@@ -1414,7 +1422,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       // independently bracket its engine observation and bind any continuation to that exact index.
       const readDirectIndex = async () => {
         const uuid = await indexRequest(() => readSubjectIndexUuid(client, prefix, generation));
-        if (!publicFilters || !directGeo) return uuid;
+        if (!publicFilters || !directGeo) return { uuid, cursor: uuid };
         const freshness = await sourceRequest(() =>
           readRecoveryFreshness(
             pool,
@@ -1425,11 +1433,15 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         );
         const indexed = recoveryCut(freshness);
         if (!indexed) throw indexNotReady();
-        return createHash('sha256')
-          .update(JSON.stringify([uuid, indexed.digest]))
-          .digest('hex');
+        return {
+          uuid,
+          cursor: createHash('sha256')
+            .update(JSON.stringify([uuid, indexed.digest]))
+            .digest('hex'),
+        };
       };
-      const directIndexUuid = publicFilters && !directGeo ? undefined : await readDirectIndex();
+      const directIndex = publicFilters && !directGeo ? undefined : await readDirectIndex();
+      const directIndexUuid = directIndex?.cursor;
       if (cursor && directIndexUuid !== undefined && cursorIndexUuid !== directIndexUuid)
         throw new ProblemError('search_restart_required');
       const directCursor = directIndexUuid === undefined ? {} : { indexUuid: directIndexUuid };
@@ -1444,7 +1456,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             })
           : undefined;
       const assertDirectIndex = async () => {
-        if (directIndexUuid !== undefined && (await readDirectIndex()) !== directIndexUuid)
+        if (directIndexUuid !== undefined && (await readDirectIndex()).cursor !== directIndexUuid)
           throw new ProblemError('search_restart_required');
       };
       // The Search cut must cover the native changes that could alter this early spatial restriction.
@@ -1463,7 +1475,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
 
       const compiledText = text ? compileText(text, { field: 'search_text', prefix: 't' }) : undefined;
       const matchEvidencePlan = compiledText ? compileMatchEvidence(compiledText) : undefined;
-      const currentTextDisclosure = text ? disclosure.currentText(subjectIndexName(prefix, generation!)) : undefined;
+      const physicalTarget = subjectIndexName(prefix, generation);
+      let retainedText = text && directIndex ? currentTextForIncarnation(physicalTarget, directIndex.uuid) : undefined;
+      let requestText: ReturnType<SearchDisclosureApplication['currentText']> | undefined;
       const compiledFilter =
         admitted && !preparedScope
           ? compileFilter(admitted as FilterDocument, {
@@ -1592,6 +1606,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           }
         }
         sourcePositions.clear();
+        const currentTextDisclosure = text
+          ? (retainedText?.matcher ?? (requestText ??= disclosure.currentText(physicalTarget)))
+          : undefined;
         const { passed, relationRejected } = await sourceRequest(() =>
           disclosure.checkHits(disclosureSource, hits, clauses, {
             ...((rankTypes || text || (admitted && 'type' in admitted)) &&
@@ -1886,6 +1903,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           runtime?.readTerminalSubject
             ? await indexRequest(() => runtime.readTerminalSubject!(capturePlan, context))
             : undefined;
+        if (terminal && text) retainedText = currentTextForIncarnation(physicalTarget, terminal.incarnation);
         const terminalCandidates = terminal ? await checkCandidates(terminal.hits) : undefined;
         if (runtime && !rankPage && !terminal) {
           if (retained) {
@@ -1926,6 +1944,11 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           }
         }
         const installed = operations;
+        if (installed && text) {
+          const queried = capture?.status === 'captured' ? capture.queried : retained?.queried;
+          if (queried?.consumer.physicalTarget === physicalTarget)
+            retainedText = currentTextForIncarnation(physicalTarget, queried.consumer.incarnation);
+        }
         const retainedRead = installed
           ? await indexRequest(async () => {
               const page = await readPublicSearchPage({
@@ -2366,6 +2389,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (settleGeoPage) await sourceRequest(settleGeoPage);
         await assertCurrentGeoAuthority();
         if (terminal && !(await sourceRequest(terminal.finish))) throw indexNotReady();
+        if (retainedText) {
+          requireRequestTime(deadline);
+          retainedText.retain();
+        }
         published = true;
         return response;
       } finally {

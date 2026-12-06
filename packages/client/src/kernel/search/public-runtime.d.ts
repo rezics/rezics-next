@@ -71,6 +71,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     }> | undefined>;
     readTerminalSubject?(plan: PublicFilterConsumerCaptureInput, context: PublicFilterConsumerContext): Promise<Readonly<{
         hits: readonly SearchHit[];
+        incarnation: string;
         finish(): Promise<boolean>;
     }> | undefined>;
     bindRequest(request: Readonly<{

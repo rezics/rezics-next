@@ -1,4 +1,5 @@
 import { allCurrentMatch, anyCurrentMatch, notCurrentMatch } from '../current-filter-plan.ts';
+import { createHmac, randomBytes } from 'node:crypto';
 import { publicNames } from '../document-names.ts';
 import type { IndexedSubject, RelationFacetMatch } from '../source.ts';
 import { conjunctiveSeparators, type TextNode } from '../text.ts';
@@ -11,6 +12,7 @@ export type CurrentTextAnalysis = (
   texts: readonly string[],
 ) => Promise<readonly (readonly EngineToken[])[]>;
 type Analyzer = CurrentTextAnalyzer;
+type Tokens = readonly Pick<EngineToken, 'token' | 'position'>[];
 export const CURRENT_TEXT_LIMITS = Object.freeze({
   scanBytes: 32 * 1024,
   batchBytes: 4 * 1024,
@@ -70,12 +72,43 @@ function analysisBatches(texts: readonly string[]): string[][] {
   return batches;
 }
 
-/** Analyze current native text with the same analyzer installed on the queried Search generation. */
-export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
-  type Tokens = readonly EngineToken[];
-  const cache = new Map<string, { tokens: Tokens; bytes: number }>();
-  const inflight = new Map<string, Promise<Tokens>>();
+function createAnalysisCache() {
+  const entries = new Map<string, { tokens: Tokens; bytes: number; retain: boolean }>();
   let retainedBytes = 0;
+
+  function get(key: string): Tokens | undefined {
+    const entry = entries.get(key);
+    if (!entry) return;
+    entries.delete(key);
+    entries.set(key, entry);
+    return entry.tokens;
+  }
+
+  function set(key: string, tokens: Tokens, bytes: number, retain = false) {
+    if (bytes > CURRENT_TEXT_LIMITS.retainedBytes) return;
+    const existing = entries.get(key);
+    if (existing) {
+      entries.delete(key);
+      retainedBytes -= existing.bytes;
+    }
+    entries.set(key, { tokens, bytes, retain });
+    retainedBytes += bytes;
+    while (entries.size > CURRENT_TEXT_LIMITS.retainedValues || retainedBytes > CURRENT_TEXT_LIMITS.retainedBytes) {
+      const [oldest, entry] = entries.entries().next().value!;
+      entries.delete(oldest);
+      retainedBytes -= entry.bytes;
+    }
+  }
+
+  return { get, set, entries };
+}
+
+function currentTextMatcher(
+  analyzeCurrent: CurrentTextAnalysis,
+  retained?: { cache: ReturnType<typeof createAnalysisCache>; identity: string; secret: Buffer },
+) {
+  const cache = createAnalysisCache();
+  const inflight = new Map<string, Promise<Tokens>>();
   const waiting: (() => void)[] = [];
   let active = 0;
 
@@ -91,17 +124,27 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
     }
   }
 
-  async function analyze(analyzer: Analyzer, texts: readonly string[], grouped = false): Promise<readonly Tokens[]> {
+  async function analyze(
+    analyzer: Analyzer,
+    texts: readonly string[],
+    grouped = false,
+    publicTexts?: ReadonlySet<string>,
+  ): Promise<readonly Tokens[]> {
     const reads = new Map<string, Tokens | Promise<Tokens>>();
     const missing: string[] = [];
+    const keys = new Map<string, { key: string; retain: boolean }>();
+    // CJK terms and phrases compare token equality and positions. Prefix matching uses the native token text.
+    const shared = analyzer === CJK_ANALYZER ? retained : undefined;
     for (const text of new Set(texts)) {
-      const key = JSON.stringify([analyzer, text]);
-      const entry = cache.get(key);
-      if (entry) {
-        cache.delete(key);
-        cache.set(key, entry);
-        reads.set(text, entry.tokens);
-      } else {
+      const input = JSON.stringify([analyzer, text]);
+      const key = shared
+        ? shared.identity + createHmac('sha256', shared.secret).update('input\0').update(input).digest('base64url')
+        : input;
+      const retain = shared !== undefined && publicTexts?.has(text) === true;
+      keys.set(text, { key, retain });
+      const tokens = cache.get(key) ?? (retain ? shared?.cache.get(key) : undefined);
+      if (tokens) reads.set(text, tokens);
+      else {
         const pending = inflight.get(key);
         if (pending) reads.set(text, pending);
         else missing.push(text);
@@ -111,26 +154,20 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
       const pending = schedule(() => analyzeCurrent(analyzer, batch));
       for (let i = 0; i < batch.length; i++) {
         const text = batch[i]!;
-        const key = JSON.stringify([analyzer, text]);
+        const { key, retain } = keys.get(text)!;
         const result = pending
           .then((values) => {
-            const tokens = values[i]!;
+            const tokens = shared
+              ? values[i]!.map((entry) => ({
+                  position: entry.position,
+                  token: createHmac('sha256', shared.secret).update('token\0').update(entry.token).digest('base64url'),
+                }))
+              : values[i]!;
             const bytes = tokens.reduce(
               (total, token) => total + Buffer.byteLength(token.token) + 32,
               Buffer.byteLength(key),
             );
-            if (bytes <= CURRENT_TEXT_LIMITS.retainedBytes) {
-              cache.set(key, { tokens, bytes });
-              retainedBytes += bytes;
-              while (
-                cache.size > CURRENT_TEXT_LIMITS.retainedValues ||
-                retainedBytes > CURRENT_TEXT_LIMITS.retainedBytes
-              ) {
-                const oldest = cache.entries().next().value!;
-                cache.delete(oldest[0]);
-                retainedBytes -= oldest[1].bytes;
-              }
-            }
+            cache.set(key, tokens, bytes, retain);
             return tokens;
           })
           .finally(() => inflight.delete(key));
@@ -247,8 +284,16 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
       const selected = subjects.slice(offset, offset + CURRENT_TEXT_LIMITS.subjectsPerGroup);
       const values = selected.map((subject) => uniqueValues(subject, true));
       const inputs = [...new Set([...literals, ...values.flatMap(({ values }) => values)])];
+      const publicTexts = retained
+        ? new Set(
+            values.flatMap(({ values }, index) => {
+              const subject = selected[index]!;
+              return subject.visibility === 'visible' && subject.redirect === null ? values : [];
+            }),
+          )
+        : undefined;
       try {
-        const analyzed = await analyze(CJK_ANALYZER, inputs, selected.length > 1);
+        const analyzed = await analyze(CJK_ANALYZER, inputs, selected.length > 1, publicTexts);
         const byText = new Map(inputs.map((text, index) => [text, analyzed[index]!]));
         for (const value of values) matches.push(evaluateText(query, leaves, value, byText));
       } catch (error) {
@@ -281,5 +326,29 @@ export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
     return matched ? true : complete ? false : 'not_proven';
   }
 
-  return { matchesText, matchesTexts, matchesPrefix };
+  function retain() {
+    if (!retained) return;
+    for (const [key, entry] of cache.entries) {
+      if (entry.retain) retained.cache.set(key, entry.tokens, entry.bytes);
+    }
+  }
+
+  return { matcher: { matchesText, matchesTexts, matchesPrefix }, retain };
+}
+
+/** Analyze current native text with the same analyzer installed on the queried Search generation. */
+export function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis) {
+  return currentTextMatcher(analyzeCurrent).matcher;
+}
+
+/** Keep pending work inside each caller. Publish completed tokens after its native incarnation check succeeds. */
+export function createRetainedCurrentTextMatchers() {
+  const cache = createAnalysisCache();
+  let secret: Buffer | undefined;
+  return (index: string, indexUuid: string, analyze: CurrentTextAnalysis) =>
+    currentTextMatcher(analyze, {
+      cache,
+      identity: JSON.stringify([index, indexUuid]),
+      secret: (secret ??= randomBytes(32)),
+    });
 }
