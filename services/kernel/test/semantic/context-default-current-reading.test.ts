@@ -156,13 +156,14 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       selection: [{ candidate: replacement, rank: 'normal' }],
     }),
   );
-  const registrations = scopes.filter((sql) => sql.includes('semantic.relation_context_slot'));
-  const overrides = scopes.filter((sql) => sql.includes('AS wanted(context_id, default_suppressed)'));
+  const overlays = scopes.filter((sql) => sql.includes('semantic.relation_context_slot'));
   console.info(
-    `CONTEXT_GLOBAL_ADOPTION registered=${retired.length + 4} SQL=${scopes.length} defaults=${registrations.length} overlays=${overrides.length}`,
+    `CONTEXT_GLOBAL_ADOPTION registered=${retired.length + 4} SQL=${scopes.length} pages=${overlays.length}`,
   );
-  expect(registrations).toHaveLength(2);
-  expect(overrides).toHaveLength(2);
+  expect(overlays).toHaveLength(2);
+  expect(
+    overlays.every((sql) => sql.includes('semantic.context AS context') && sql.includes('semantic.adoption')),
+  ).toBe(true);
   await reading(suppressed.id, null);
   await reading(inherited.id, null);
   await reading(overridden.id, 'preferred');
@@ -271,7 +272,6 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   scopes.length = 0;
   await withQueryAccounting(accounting, () => select(GLOBAL_CONTEXT, 'replace', replacement, 'preferred'));
   expect(scopes.some((sql) => sql.includes('semantic.relation_context_slot'))).toBe(false);
-  expect(scopes.some((sql) => sql.includes('AS wanted(context_id, default_suppressed)'))).toBe(false);
   expect(
     (await candidates(GLOBAL_CONTEXT)).candidates.find((row: { id: string }) => row.id === replacement)?.rank,
   ).toBe('preferred');

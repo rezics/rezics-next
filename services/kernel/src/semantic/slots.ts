@@ -2,7 +2,7 @@ import { jsonParameter } from '../database/json.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { collectSemanticRecordFacts } from './record-source-set.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
-import type { CommandTransaction } from '../command/command.ts';
+import { authoritativeTimeValue, currentCommand, type CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import { statementAudience } from './statement-disclosure.ts';
 import type { ContextLinkIntent } from './link-changes.ts';
@@ -279,52 +279,41 @@ export async function slotView(
   return disclosedSlotView(tx, subject, property, context, defaults, slot, head);
 }
 
-/** Read unchanged Context intent for the already disclosed edges affected by a Global edit. */
-export async function* contextLinkIntents(
+/** Read a Context's registered intent and default at the same authorizing observation. */
+export async function readContextLinkIntentPage(
   tx: CommandTransaction,
   subject: string,
   property: string,
   slot: string,
   globalCandidates: string[],
-  defaults: ReadonlyMap<string, Readonly<Record<string, 'inherit' | 'suppress'>>>,
-): AsyncGenerator<{ context: string; intent: ContextLinkIntent }> {
-  const route = routeOf(subject)!;
-  const contexts = defaults.keys();
-  for (;;) {
-    const page: string[] = [];
-    for (let index = 0; index < 64; index++) {
-      const next = contexts.next();
-      if (next.done) break;
-      page.push(next.value);
+  after: string,
+): Promise<{ context: string; intent: ContextLinkIntent | null }[]> {
+  const rows = await nativeSourceQuery(
+    tx,
+    readContextOverlays,
+    {
+      route: routeOf(subject)!,
+      subject_id: subject,
+      slot_id: slot,
+      property,
+      after,
+      at: authoritativeTimeValue(currentCommand(tx).time),
+      global_candidates: globalCandidates,
+    },
+    { name: 'semantic_context_slot_overlays_v2' },
+  );
+  return rows.map((row) => {
+    const context = row.context_id;
+    if (row.mode === 'replace') {
+      const selection = row.selection as Adoption['selection'];
+      return { context, intent: { mode: 'replace', selected: new Set(selection.map((entry) => entry.candidate)) } };
     }
-    if (!page.length) return;
-    const rows = await nativeSourceQuery(
-      tx,
-      readContextOverlays,
-      {
-        route,
-        subject_id: subject,
-        slot_id: slot,
-        contexts: page,
-        default_suppressed: page.map((context) => defaults.get(context)![property] === 'suppress'),
-        global_candidates: globalCandidates,
-      },
-      { name: 'semantic_context_slot_overlays_v1' },
-    );
-    const overlays = new Map(rows.map((row) => [row.context_id, row]));
-    for (const context of page) {
-      const row = overlays.get(context)!;
-      if (row.mode === 'replace') {
-        const selection = row.selection as Adoption['selection'];
-        yield { context, intent: { mode: 'replace', selected: new Set(selection.map((entry) => entry.candidate)) } };
-      } else if (row.mode === 'suppress' || (row.mode === null && defaults.get(context)![property] === 'suppress')) {
-        yield { context, intent: { mode: 'suppress' } };
-      } else if (row.rejected?.length) {
-        const rejected = new Set(row.rejected.filter((candidate) => candidate !== null));
-        yield { context, intent: { mode: 'inherit', rejected } };
-      }
-    }
-  }
+    if (row.mode === 'suppress' || (row.mode === null && row.default_suppressed))
+      return { context, intent: { mode: 'suppress' } };
+    if (row.rejected?.length)
+      return { context, intent: { mode: 'inherit', rejected: new Set(row.rejected.filter((id) => id !== null)) } };
+    return { context, intent: null };
+  });
 }
 
 /** All declared scalar slots share one indexed head read on the same subject snapshot. */
