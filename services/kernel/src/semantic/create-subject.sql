@@ -1,13 +1,26 @@
-WITH created AS (
+WITH prepared AS MATERIALIZED (
+  SELECT input.route,input.subject_id,input.type,input.transaction_id,input.current_facts,input.current_release,
+    label.name,CASE WHEN label.name IS NOT NULL THEN
+      set_config('semantic.canonical_book_birth',input.subject_id::text,true) END AS canonical_birth
+  FROM (SELECT :route::integer AS route,:subject_id::uuid AS subject_id,:type::text AS type,
+    :transaction_id::uuid AS transaction_id,:current_facts::integer AS current_facts,
+    :current_release::text AS current_release,:canonical_book_labels::nullable(jsonb) AS labels) input
+  LEFT JOIN LATERAL (
+    SELECT l.body #>> '{}' AS name
+    FROM jsonb_to_recordset(input.labels) l(language text,slot_id uuid,log_seq integer,body jsonb)
+    WHERE input.type='schema:Book' AND jsonb_typeof(l.body)='string'
+    ORDER BY l.language COLLATE "C",l.slot_id DESC,l.log_seq DESC LIMIT 1
+  ) label ON true
+), created AS (
   INSERT INTO semantic.subject
-    (route, subject_id, type, recorded_transaction_id, current_facts, current_release, book_birth_lineage)
-  SELECT :route::integer, :subject_id::uuid, input.type, :transaction_id::uuid,
-         :current_facts::integer, :current_release::text,
+    (route, subject_id, type, recorded_transaction_id, current_facts, current_release, book_birth_lineage, canonical_name)
+  SELECT input.route,input.subject_id,input.type,input.transaction_id,input.current_facts,input.current_release,
          CASE WHEN input.type='schema:Book' THEN (
            SELECT core.subject_retention_store_v1()||'/'||restore.restore_generation::text
            FROM dbos.workflow_writer_fence_domain restore WHERE restore.singleton
-         ) END
-  FROM (VALUES (:type::text)) input(type)
+         ) END,
+         CASE WHEN input.canonical_birth IS NOT NULL THEN input.name END
+  FROM prepared input
   RETURNING route, subject_id
 )
 -- A Subject born after generation repair needs its own privacy position on its first public read.
