@@ -208,6 +208,7 @@ async function createUnlabeledAgent(
     transaction_id: transactionId,
     current_facts: 0,
     current_release: release,
+    canonical_book_labels: null,
   });
   await createRevision.run(tx, { route, subject_id: id, release, transaction_id: transactionId, source: null });
   await identityEpochStore().initializeSubject(tx, id);
