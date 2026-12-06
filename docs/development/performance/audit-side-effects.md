@@ -373,6 +373,23 @@ timeouts, both statements' work admission, snapshot semantics, restored session 
 discard on each error. The extended-protocol prototype corrupted prepared-statement name reuse after an error.
 [Native cancellation and exchange probe](../../../.temp/neon-performance-audit/side-effects-wave-1/single-statement-deadline-probe.log)
 
+## Keep Definition bodies bounded and observe committed lineage
+
+Each process retains up to 16 published bodies, 16 composed bodies, and 64 extension bodies. A weak
+verification record follows the lifetime of the exact frozen body. A write that stores a composed digest
+checks its native registration in the relevant store. The extension home emits a registration event only
+when its insert succeeds. A later read can recover the exact published base through the stored parent chain
+after eviction, and ordinary Subject birth stores that base on the revision while facts retain their own
+effective release. In the focused native control, an existing composite costs six queries and two checkouts,
+versus 13 queries and three checkouts for a missing one.
+
+Global Detail resolves the exact effective release in the Subject snapshot and uses that body for labels.
+The previous route tried to read the effective digest back from the store before any writer had registered it.
+The paired mounted control observed HTTP 500 on the previous source and HTTP 200 on the candidate, with no
+composite row and the new term available. The late Subject/Source and related target decisions still run.
+[Definition owner](../../../services/kernel/src/semantic/README.md) ·
+[Definition and Detail receipts](../../../.temp/neon-performance-audit/side-effects-wave-2/definitions)
+
 ## Derive Context relation overlays from current Global changes
 
 Global adoption currently reads the before and after view of every registered Context in the command.
