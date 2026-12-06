@@ -75,6 +75,7 @@ import {
 import { proveCurrentKindCounts } from './type-facet.ts';
 import { kindWitnessCounts, predicateIdentity, selectCurrentPredicatePage } from './current-predicate.ts';
 import { projectKindDirectoryCounts } from './kind-count-proof.ts';
+import { isHomeViewCursor, type HomeOrderedRead } from './home-ordered-view.ts';
 
 const ready = () => new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
 const invalid = (pointer: string) =>
@@ -193,6 +194,12 @@ type DiscoveryConfiguration = {
   ): Promise<(Omit<RankedBookWindow, 'finish'> & { finishBook(): Promise<void> }) | undefined>;
   terminalAsOf?(physical: { physicalTarget: string; incarnation: string }): ReturnType<DiscoveryConfiguration['asOf']>;
   now(): number;
+  openHomeOrder?(
+    plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
+    cursor: string | undefined,
+    binding: import('./cursor.ts').SearchCursorBinding,
+    now: number,
+  ): Promise<HomeOrderedRead | undefined>;
   asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
   prepareConceptFilter?(
     input: Readonly<{
@@ -574,7 +581,8 @@ function executeDiscoverySearch(
         kindAfter = token.after[2];
       }
       const hitCursor = request.cursor;
-      if (hitCursor) {
+      const homeCursor = isHomeViewCursor(hitCursor) ? hitCursor : undefined;
+      if (hitCursor && !homeCursor) {
         const token = await decodeCursor(binding.operation, (candidate) =>
           decodeDiscoveryCursor(config.keys, candidate, hitCursor, now),
         );
@@ -644,6 +652,10 @@ function executeDiscoverySearch(
         registry,
         release,
       );
+      const home =
+        !hitCursor || homeCursor ? await config.openHomeOrder?.(nativePlan, homeCursor, binding, now) : undefined;
+      if (homeCursor && !home) throw new ProblemError('search_restart_required');
+      let homeAfter = home?.after;
       const bookView = isBookViewRequest(request);
       const terminalBook =
         bookView &&
@@ -681,7 +693,7 @@ function executeDiscoverySearch(
           terminal.generation !== terminalDirectory.generation)
       )
         throw new ProblemError('search_restart_required');
-      if (!observationOpened && !terminal) {
+      if (!observationOpened && !terminal && !home) {
         const selectedBookWindow =
           bookView &&
           !request.cursor &&
@@ -905,8 +917,32 @@ function executeDiscoverySearch(
           if ((!exhausted && hits.length !== admitted.limit) || (resumeBook && consumed <= resumeBook.consumed))
             throw ready();
         }
-        let preparedTraversal = !terminal && queried.snapshot.kind === 'prepared';
-        scan: while (!terminal) {
+        if (home) {
+          const scanBound = taggedWorkRawBound(false, undefined, admitted.limit);
+          const original: Array<{
+            rows: readonly DiscoveryEngineHit[];
+            current: Awaited<ReturnType<typeof currentRows>>;
+          }> = [];
+          for (let round = 0; round < 3 && examined < scanBound; round++) {
+            const size = Math.min(200, scanBound - examined, 2 * (admitted.limit - hits.length) + 1);
+            const rows = await home.read(homeAfter, size);
+            if (rows.length > size) throw ready();
+            examined += rows.length;
+            const { selected, current } = await selectRows(rows, rows.length < size);
+            original.push({ rows, current });
+            if (selected.consumed > 0) homeAfter = rows[selected.consumed - 1]!.sort;
+            exhausted = rows.length < size && selected.consumed === rows.length;
+            if (exhausted || hits.length === admitted.limit) break;
+          }
+          if (!exhausted && (hits.length !== admitted.limit || !homeAfter)) throw ready();
+          finalCurrent = async () => {
+            for (const { rows, current } of original)
+              if (!isDeepStrictEqual(current, await currentRows(rows))) return false;
+            return true;
+          };
+        }
+        let preparedTraversal = !terminal && !home && queried.snapshot.kind === 'prepared';
+        scan: while (!terminal && !home) {
           const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
             const batch = await (bookView &&
@@ -1030,7 +1066,7 @@ function executeDiscoverySearch(
           }
           break scan;
         }
-        if (!terminal && (!last || (!exhausted && hits.length < admitted.limit))) {
+        if (!terminal && !home && (!last || (!exhausted && hits.length < admitted.limit))) {
           // Advance actual finite preparation, never publish an empty cursor chain.
           if (repair) {
             await prepare(repair);
@@ -1176,19 +1212,26 @@ function executeDiscoverySearch(
           !request.kindPage?.cursor &&
           queried?.snapshot.kind === 'pit' &&
           coverage.closeExhausted !== undefined;
-        const closed = terminalBook
-          ? { finish: terminalBook.finishBook }
-          : terminal && 'finish' in terminal
-            ? {
-                async finish() {
-                  if (!finalCurrent || !(await finalCurrent()) || !(await terminal.finish())) throw ready();
-                },
-              }
-            : bookExhausted
-              ? { finish: () => coverage.finish(undefined, 'close-exhausted') }
-              : bookView && !exhausted && queried.snapshot.kind === 'pit'
-                ? { finish: () => coverage.finish(undefined, 'keep-cursor') }
-                : coverage;
+        const closed = home
+          ? {
+              async finish() {
+                if (!finalCurrent || !(await finalCurrent())) throw ready();
+                await home.finish();
+              },
+            }
+          : terminalBook
+            ? { finish: terminalBook.finishBook }
+            : terminal && 'finish' in terminal
+              ? {
+                  async finish() {
+                    if (!finalCurrent || !(await finalCurrent()) || !(await terminal.finish())) throw ready();
+                  },
+                }
+              : bookExhausted
+                ? { finish: () => coverage.finish(undefined, 'close-exhausted') }
+                : bookView && !exhausted && queried.snapshot.kind === 'pit'
+                  ? { finish: () => coverage.finish(undefined, 'keep-cursor') }
+                  : coverage;
         config.bookCandidateChecksForPage?.(bookCandidateChecks);
         const page = await disclosure.finishDiscoveryDisclosure(closed, async () => {
           await spacePopulation?.finish();
@@ -1206,15 +1249,16 @@ function executeDiscoverySearch(
           });
           const omitted = omittedObservation ? await omittedObservation : knownOmissions;
           const registryDigest = () => (checkedRegistryDigest ??= digestRegistry(omitted));
-          const physical = terminal ?? queried.consumer;
+          const physical = terminal ?? queried?.consumer;
           if (
             bookFreshness &&
-            (bookFreshness.physicalTarget !== physical.physicalTarget ||
-              bookFreshness.incarnation !== physical.incarnation)
+            (bookFreshness.physicalTarget !== physical?.physicalTarget ||
+              bookFreshness.incarnation !== physical?.incarnation)
           )
             throw new ProblemError('search_restart_required');
-          const observed = await (bookFreshness?.observed ??
-            (terminal ? config.terminalAsOf!(terminal) : config.asOf(queried)));
+          const observed = home
+            ? new Date(home.cutAt).toISOString()
+            : await (bookFreshness?.observed ?? (terminal ? config.terminalAsOf!(terminal) : config.asOf(queried)));
           const projected: DiscoveryPage = {
             hits: boundMatchEvidencePage(
               hits.map((hit) => ({
@@ -1236,40 +1280,42 @@ function executeDiscoverySearch(
           const bookCursor = terminalBook && !exhausted ? terminalBook.retain(consumed) : undefined;
           projected.next = exhausted
             ? null
-            : await encodeDiscoveryCursor(
-                config.keys,
-                binding,
-                admitted.collectionDirectory
-                  ? {
-                      release: digest,
-                      registry: registryDigest(),
-                      queried,
-                      after: directoryNextAfter!,
-                    }
-                  : bookCursor
+            : home
+              ? await home.cursor(homeAfter!)
+              : await encodeDiscoveryCursor(
+                  config.keys,
+                  binding,
+                  admitted.collectionDirectory
                     ? {
                         release: digest,
                         registry: registryDigest(),
-                        queried: bookCursor.queried,
-                        after: [],
-                        retained: {
-                          kind: 'complete-book-window',
-                          execution: bookCursor.execution,
-                          consumed: bookCursor.consumed,
-                        },
-                      }
-                    : {
-                        release: digest,
-                        registry: registryDigest(),
                         queried,
-                        after: [],
-                        retained: { execution: execution!.execution, consumed },
-                        ...(repair ? { repair } : {}),
-                      },
-                now,
-              );
+                        after: directoryNextAfter!,
+                      }
+                    : bookCursor
+                      ? {
+                          release: digest,
+                          registry: registryDigest(),
+                          queried: bookCursor.queried,
+                          after: [],
+                          retained: {
+                            kind: 'complete-book-window',
+                            execution: bookCursor.execution,
+                            consumed: bookCursor.consumed,
+                          },
+                        }
+                      : {
+                          release: digest,
+                          registry: registryDigest(),
+                          queried,
+                          after: [],
+                          retained: { execution: execution!.execution, consumed },
+                          ...(repair ? { repair } : {}),
+                        },
+                  now,
+                );
           projected.kinds.next =
-            remaining.length <= selected.length
+            home || remaining.length <= selected.length
               ? null
               : await encodeSearchCursor(
                   config.keys,

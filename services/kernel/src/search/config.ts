@@ -12,6 +12,7 @@ export type SearchConfig = {
   subjectSubscriptionProtocol?: 1;
   discoveryShardCheckpoint?: true;
   provisionBookRank?: true;
+  homeOrderedView?: true;
 };
 
 /** `undefined` when search is not configured. The URL and prefix are refused by name. */
@@ -39,6 +40,7 @@ export function readSearchConfig(env: SearchEnvironment): SearchConfig | undefin
     ...(enabled('KERNEL_SEARCH_SUBJECT_ACK_PROTOCOL') ? { subjectAckProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL') ? { subjectSubscriptionProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_DISCOVERY_SHARD_CHECKPOINT') ? { discoveryShardCheckpoint: true } : {}),
+    ...(enabled('KERNEL_SEARCH_HOME_ORDERED_VIEW') ? { homeOrderedView: true } : {}),
   };
 }
 

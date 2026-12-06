@@ -4889,7 +4889,10 @@ CREATE TABLE search.public_filter_pit_claim (
     retry_after bigint NOT NULL,
     state text DEFAULT 'new'::text NOT NULL,
     consumer_work text,
+    home_published_at bigint,
+    home_release_head bigint,
     CONSTRAINT public_filter_pit_claim_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
+    CONSTRAINT public_filter_pit_claim_home_view_check CHECK ((((home_published_at IS NULL) AND (home_release_head IS NULL)) OR ((home_published_at IS NOT NULL) AND (home_release_head IS NOT NULL) AND (home_published_at > 0) AND (home_release_head > 0) AND (home_published_at < deadline)))),
     CONSTRAINT public_filter_pit_claim_state_check CHECK ((state = ANY (ARRAY['new'::text, 'opening'::text, 'retained'::text, 'handed'::text, 'closing'::text, 'uncertain'::text])))
 );
 
@@ -6667,6 +6670,13 @@ CREATE INDEX public_filter_observation_registration ON search.public_filter_obse
 --
 
 CREATE INDEX public_filter_pit_claim_due ON search.public_filter_pit_claim USING btree (target_prefix, retry_after, partition_no, bootstrap) WHERE (state <> 'uncertain'::text);
+
+
+--
+-- Name: public_filter_pit_claim_home_view; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_pit_claim_home_view ON search.public_filter_pit_claim USING btree (target_prefix, home_published_at DESC, bootstrap DESC) WHERE (home_published_at IS NOT NULL);
 
 
 --

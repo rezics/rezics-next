@@ -172,6 +172,11 @@ export function createFeedApplication(
               limit: widths.discovery,
               languages,
               deadline,
+              ...(stream === 'home' &&
+                actor.kind === 'anonymous' &&
+                query.kind === undefined &&
+                query.spaceId === undefined &&
+                query.ratingQuestionId === undefined && { publishedHomeOrder: true as const }),
               ...(query.kind === undefined ? {} : { kind: query.kind }),
               ...(space ? { spaceId: space.spaceId } : {}),
               ...(position.discovery ? { cursor: position.discovery } : {}),

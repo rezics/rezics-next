@@ -189,6 +189,23 @@ digest and part/count bindings. Total cursor size is capped at 32 KiB and expire
 Native discovery membership/freshness remains owned by its retained cursor. `asOf` is
 the private page boundary or anonymous discovery's native freshness timestamp.
 
+### Published order for anonymous default Home
+
+With `KERNEL_SEARCH_HOME_ORDERED_VIEW=1`, the Search worker can publish one fixed Discovery order for anonymous Home without kind, Space, or rating-question
+selectors. The view covers the ordinary Book, Series and Edition population in native name order. It uses the same
+physical generation, Source registration, and PIT retirement as other Discovery observations. The short-lived Search
+frontier binds the exact publication and last consumed native sort tuple. A missing publication leaves the ordinary
+first-page path available. An expired or retired publication requires restart for its continuations. The view expires
+45 seconds after capture, including when an enclosing Feed cursor is still valid. The anonymous `asOf` on this path is
+the published capture time.
+
+The reader consumes rejected raw rows and keeps the rank of surviving rows from that view. Current Subject
+disclosure and the independent check after Content enrichment still own the returned cards and cursor. Expiry and
+erasure fence new engine reads and drain admitted database holders before deleting the native PIT. Search checks the
+native coordinating and shard tasks tagged to that view before settling retirement, including after a lost local
+connection. Each raw window holds one read-only PostgreSQL checkout for the engine request. Card disclosure and signing
+follow after releasing it. Measure the checkout hold time and the worker's publication cost alongside serving WAL.
+
 ### Cost: Home and Subject conversation activity assembly
 
 - **Touches:** compose selected Home/Subject references, both activity snapshots, all page hydration and final

@@ -17,7 +17,7 @@ import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import { discoveryGenerations } from '../../src/search/generations.ts';
-import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import type { FeedItem, FeedPage } from '../../src/content/feed-contract.ts';
 import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
@@ -27,6 +27,11 @@ import { ProblemError } from '../../src/http/problem.ts';
 import { createFeedActivityStore } from '../../src/content/feed-activity.ts';
 import { decodeFeedCursor, feedBinding, fingerprint } from '../../src/content/feed-cursor.ts';
 import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
+import { isHomeViewCursor } from '../../src/search/home-ordered-view.ts';
+import { lockHomeOrderRead } from '../../src/search/home-order-lock.ts';
+import { decode } from '../../src/search/public-filter-codec.ts';
+import type { PublicFilterQueriedObservation } from '../../src/search/public-filter-consumer-contract.ts';
+import { stepRetainedObservationErasure } from '../../src/search/public-filter-custody.ts';
 
 const normalFixtureWaitMs = 150_000;
 const mixedHomeSetupWaitMs = process.env.REZICS_MIXED_HOME_EXTENDED_SETUP === '1' ? 600_000 : normalFixtureWaitMs;
@@ -475,7 +480,7 @@ test(
   240_000 + mixedHomeSetupWaitMs - normalFixtureWaitMs,
 );
 
-test('First-public Home serves bibliographic Discovery with Search closed and binds the mixed stream to its selected native kind', async () => {
+async function runFirstPublicHomeCase(orderedView: boolean) {
   const endpoint = process.env.OPENSEARCH_URL;
   if (!endpoint) throw new Error('OPENSEARCH_URL must name the native test service');
   let mounted!: KernelDependencies;
@@ -557,6 +562,7 @@ test('First-public Home serves bibliographic Discovery with Search closed and bi
       AUTH_JWKS_URL: runtime.authJwksUrl,
       OPENSEARCH_URL: endpoint,
       KERNEL_SEARCH_PREFIX: prefix,
+      ...(orderedView && { KERNEL_SEARCH_HOME_ORDERED_VIEW: '1' }),
       KERNEL_PORT: '0',
     });
     worker = startOutcomeWorkerProcess(env);
@@ -648,6 +654,94 @@ test('First-public Home serves bibliographic Discovery with Search closed and bi
     for (const kind of BOOK_CATALOGUE_TYPES) {
       const selected = await page(kind, 'home', 1, undefined, false);
       expect(selected.feedItems.map(({ key }) => key.id)).toEqual([subjects[kind]!]);
+    }
+    if (orderedView) {
+      const publicFirst = await eventually(
+        async () => {
+          const first = await page(undefined, 'home', 1, undefined, false);
+          if (!first.next) return;
+          const position = await decodeFeedCursor(
+            mounted.tokens!,
+            feedBinding({ kind: 'anonymous' }, 'home', 1, ['en']),
+            first.next,
+            new Date(),
+          );
+          return typeof position.discovery === 'string' && isHomeViewCursor(position.discovery) ? first : undefined;
+        },
+        () => console.info('Published ordered Home readiness', serving),
+      );
+      const [publicSecond, duplicate] = await Promise.all([
+        page(undefined, 'home', 1, publicFirst.next!, false),
+        page(undefined, 'home', 1, publicFirst.next!, false),
+      ]);
+      expect(duplicate.feedItems).toEqual(publicSecond.feedItems);
+      expect(duplicate.asOf).toBe(publicFirst.asOf);
+      expect(new Set([...publicFirst.feedItems, ...publicSecond.feedItems].map(({ key }) => key.id)).size).toBe(2);
+      for (const item of [...publicFirst.feedItems, ...publicSecond.feedItems]) {
+        expect(item.source).toBe('discovery');
+        expect(BOOK_CATALOGUE_TYPES).toContain(item.key.kind as (typeof BOOK_CATALOGUE_TYPES)[number]);
+      }
+      const {
+        rows: [publication],
+      } = await driver.fixtures.pool.query<{ registration: string; observation: string; queried: string }>(
+        `SELECT c.registration,o.observation,o.queried FROM search.public_filter_pit_claim c
+         JOIN search.public_filter_observation o ON (o.partition_no,o.registration,o.observation)=
+           (c.partition_no,c.registration,'0:'||c.bootstrap::text)
+         WHERE c.target_prefix=$1 AND c.home_published_at=$2`,
+        [prefix, Date.parse(publicFirst.asOf)],
+      );
+      expect(publication).toBeDefined();
+      const queried = decode<PublicFilterQueriedObservation>(publication!.queried);
+      if (queried.snapshot.kind !== 'pit') throw new Error('Expected a published native PIT');
+      const pit = queried.snapshot.pit;
+      const retire = (engine = search) =>
+        stepRetainedObservationErasure(
+          driver.fixtures.pool,
+          {
+            partition: 0,
+            registration: publication!.registration,
+            observation: publication!.observation,
+            incarnation: queried.consumer.incarnation,
+          },
+          engine,
+          { deadline: Date.now() + 5_000 },
+        );
+      const present = () => search.request('POST', '/_search', { pit: { id: pit }, size: 0 });
+      const holder = await driver.fixtures.pool.connect();
+      try {
+        await holder.query('BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY');
+        expect((await holder.query(lockHomeOrderRead, [publication!.observation])).rows[0]?.locked).toBe(true);
+        await driver.fixtures.pool.query(
+          `UPDATE search.public_filter_pit_claim SET deadline=home_published_at+1,retry_after=home_published_at+60000
+           WHERE (partition_no,registration,bootstrap)=(0,$1,substring($2 from 3)::uuid)`,
+          [publication!.registration, publication!.observation],
+        );
+        const expired = await response(new URLSearchParams({ limit: '1', cursor: publicFirst.next! }), false);
+        expect(expired.status).toBe(409);
+        expect(expired.body.code).toBe('search_restart_required');
+        expect(await retire()).toMatchObject({ state: 'pending', reason: 'in-use' });
+        expect((await present()).status).toBe(200);
+      } finally {
+        await holder.query('ROLLBACK').finally(() => holder.release());
+      }
+      const malformed = {
+        ...search,
+        async request<T>(...args: Parameters<OpenSearch['request']>) {
+          return args[1] === '/_tasks'
+            ? { status: 200, body: { error: 'malformed', tasks: [] } as T }
+            : search.request<T>(...args);
+        },
+      };
+      expect(await retire(malformed)).toMatchObject({ state: 'pending', reason: 'in-use' });
+      const retained = await driver.fixtures.pool.query(
+        `SELECT state FROM search.public_filter_pit WHERE (partition_no,observation)=(0,$1) AND state='owned'`,
+        [publication!.observation],
+      );
+      expect(retained.rowCount).toBe(1);
+      await expect(present()).rejects.toMatchObject({ status: 404 });
+      await eventually(async () => ((await retire()).state === 'removed' ? true : undefined), undefined, 10_000);
+      await expect(present()).rejects.toMatchObject({ status: 404 });
+      return;
     }
     const publicFirst = await page(undefined, 'home', 1, undefined, false);
     expect(publicFirst.next).toBeString();
@@ -999,4 +1093,16 @@ test('First-public Home serves bibliographic Discovery with Search closed and bi
       }
     }
   }
-}, 240_000);
+}
+
+test(
+  'First-public Home serves bibliographic Discovery with Search closed and binds the mixed stream to its selected native kind',
+  () => runFirstPublicHomeCase(false),
+  240_000,
+);
+
+test(
+  'Anonymous default Home continues a published native order and drains it before erasure',
+  () => runFirstPublicHomeCase(true),
+  240_000,
+);

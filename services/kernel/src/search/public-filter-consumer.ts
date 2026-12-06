@@ -57,6 +57,7 @@ import {
 import { isDeepStrictEqual } from 'node:util';
 import {
   BookCardPresentationStale,
+  installHomeCustodyHandoff,
   installPublicFilterCoveragePage,
   withBookRankFinalCuts,
   withBookRankStableSeal,
@@ -807,7 +808,7 @@ import {
 } from './discovery.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { isBookFilterPopulationCapture } from './discovery-candidate-coverage.ts';
-import { readDiscoveryEngineResult } from './discovery-query.ts';
+import { discoveryNameSort, readDiscoveryEngineResult } from './discovery-query.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
 
 const emptyConsumerCost = (): CustodyCost => ({
@@ -2831,7 +2832,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         plan.sort === 'relevance'
           ? [{ _score: 'desc' }, { id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }]
           : plan.sort === 'name'
-            ? [{ name_sort: { order: 'asc', missing: '_last' } }, { id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }]
+            ? discoveryNameSort
             : [{ id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }];
       const response = await m.native.request<unknown>(
         'POST',
@@ -4871,7 +4872,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               async (client) => {
                 delete resumePage.unconfirmedContinuation;
                 if (resumed?.rankedScope)
-                  await confirmBookFirstWindow(resumed.rankedScope, resumePage, q, resumed.use, resumed.execution, client);
+                  await confirmBookFirstWindow(
+                    resumed.rankedScope,
+                    resumePage,
+                    q,
+                    resumed.use,
+                    resumed.execution,
+                    client,
+                  );
               },
             )
           : await planWindow(restored);
@@ -4895,7 +4903,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         reserveAtStart,
         firstBookHandoff,
         firstBookReservation,
-        preparedMixed,
       } = planned;
       if (page && !firstBookHandoff && !firstBookReservation && !reserveAtStart && !resumed) {
         await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, restoring);
@@ -6370,7 +6377,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             const deferred = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
             const firstWindow = deferred && 'claim' in deferred ? deferred : undefined;
             const deferWork = Boolean(
-              fenceUse && firstWindow?.completion.exhausted && page.finalPrefix?.consumed === firstWindow.completion.raw,
+              fenceUse &&
+              firstWindow?.completion.exhausted &&
+              page.finalPrefix?.consumed === firstWindow.completion.raw,
             );
             const sealed = firstWindow
               ? (
@@ -6800,5 +6809,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
   }
   installPublicFilterCoveragePage(operations, openPage);
+  installHomeCustodyHandoff(operations, (capture) => {
+    const page = captures.get(capture);
+    const { queried } = capture;
+    if (
+      !page ||
+      page.use ||
+      queried.snapshot.kind !== 'pit' ||
+      !unpublishedPits.has(queried) ||
+      !owned.has(queried.snapshot.observation)
+    )
+      return false;
+    // A durable independent claim already owns this exact PIT. It must survive
+    // this factory closing even when the publisher loses the commit response.
+    finishPublicFilterPit(queried, true);
+    owned.delete(queried.snapshot.observation);
+    captures.delete(capture);
+    return true;
+  });
   return operations;
 };

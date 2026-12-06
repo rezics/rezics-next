@@ -1189,6 +1189,44 @@ both versions. The grouped transaction rolled back the seal, left the original p
 with zero reader leases, and the next request served a complete page. Native custody can retire
 an abandoned open page through its existing recovery path.
 
+### Shared ordered view for anonymous Home
+
+The opt-in Home view moves the independent native population capture to the Search worker. One
+active Search allocation and Semantic release own the view. Only anonymous Home without kind,
+Space, or rating-question selectors uses it. The existing page consumes raw order through omitted
+rows and repeats current disclosure after Content enrichment. The cursor expires 45 seconds after
+capture, and the worker retires the exact native PIT through its durable claim. The grouped Home
+control above used 760–761 serving WAL syncs for 80 pages per process.
+
+A private PostgreSQL 19.0 control held the read-only checkout for one second. The closer refused to
+settle while it was held and acquired the advisory lock after rollback. The reader emitted zero WAL
+records. A separate abrupt-loss control terminated the reader backend while a tagged native
+OpenSearch 3.10.1 coordinator and query-phase child ran. Exact PIT deletion and 404 for a fresh lookup
+left both original tasks active. The closer's task inventory refused at 123 ms and accepted after the
+original request completed at 1,375 ms. Missing or malformed task evidence and node or task failures
+also refused. This establishes the combined check on the bundled single-node engine.
+
+Each eligible raw window has one data-pool checkout held across the native engine request, with up
+to three windows per page. Card composition runs after that checkout returns. The default HTTP
+admission has eight permits including two reserved, with ten data-pool sessions. At `R` eligible pages
+per second, the engine-window holds consume `R × mean(sum of checkout seconds per page)` sessions.
+A private 41-row name-order read from 8,000 synthetic documents held the checkout for mean/p95
+8.47/9.71 ms at one client and 23.14/70.40 ms at six clients. The six-client mean would occupy 3.47
+sessions at 150 pages/s with one raw window per page. This control used a point-read stand-in for the
+live view proof and omitted Content, concurrent writes and the worker.
+
+The focused approved mount passed 454 assertions in `mxc5ufk4-a9c175cf`. It observed concurrent
+cursor replay, application expiry, a held checkout that blocked erasure retirement, malformed
+task evidence retaining the exact locator, and confirmed physical retirement. The earlier mixed
+fixture reached the anonymous checks, then could not qualify its signed-in Continue lane.
+[Mounted and private engine receipts](../../../.temp/neon-performance-audit/side-effects-wave-1/home-view/mounted)
+
+A bounded separate pool protects ordinary data-pool slots at the cost of extra database sessions or
+a smaller ordinary pool. An engine-only drain would remove the hold and requires exact task
+termination evidence across nodes after lost transport. Leave the shared reader opt-in until a
+matched mounted run attributes serving WAL, worker publication, backend occupancy and continuation
+outcomes and qualifies retirement in the intended topology.
+
 ### Current disclosure for candidates of different catalogue kinds
 
 A Search page can nominate several catalogue kinds backed by the same Subject source. After

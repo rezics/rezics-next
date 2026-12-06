@@ -12,6 +12,8 @@ export type SearchQuery = Record<string, string | number | boolean>;
 export type SearchRequestWork = Readonly<{ bytes: number; deadline: number; settle(bytes: number): void }>;
 export type SearchRequestOptions = {
   query?: SearchQuery;
+  /** Internal native task group used to drain an explicitly retired reader. */
+  opaqueId?: string;
   timeoutMs?: number;
   work?: SearchRequestWork;
   /** Lower the native response byte ceiling for a contract with a smaller reply. */
@@ -254,6 +256,10 @@ export function createOpenSearch(
 
     const headers = new Headers({ accept: 'application/json' });
     if (contentType) headers.set('content-type', contentType);
+    if (requestOptions.opaqueId !== undefined) {
+      if (!/^[a-z0-9-]{1,80}$/.test(requestOptions.opaqueId)) throw new TypeError('Invalid OpenSearch task group');
+      headers.set('X-Opaque-Id', requestOptions.opaqueId);
+    }
     const controller = new AbortController();
     const abort = () => controller.abort(requestOptions.signal?.reason);
     if (requestOptions.signal?.aborted) abort();

@@ -6,7 +6,12 @@ import { bookRelevanceBound } from './book-relevance-bound.ts';
 import { bookPageRelease } from './book-page-publication.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isDeepStrictEqual } from 'node:util';
-import { forwardPublicFilterCoveragePage, openPublicFilterCoveragePage } from './public-filter-coverage-page.ts';
+import {
+  forwardPublicFilterCoveragePage,
+  handHomeCustodyToPublisher,
+  openPublicFilterCoveragePage,
+} from './public-filter-coverage-page.ts';
+import { homeViewNeedsPublication, publishHomeView } from './home-ordered-view.ts';
 import type { RetainedSearchContinuation } from './cursor.ts';
 import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
@@ -114,6 +119,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     context: PublicFilterConsumerContext,
     population?: DiscoveryPopulation,
   ): Promise<PublicFilterConsumerJob | undefined>;
+  publishDefaultHomeView(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<void>;
   resolveDefaultHomeCandidateRegistration(
     target: DiscoveryTarget,
     registry: DiscoveryRegistry,
@@ -221,6 +227,26 @@ function checkDeadline(context: PublicFilterConsumerContext): number {
   return remaining;
 }
 
+export function searchBeforeDeadline(search: OpenSearch, context: PublicFilterConsumerContext): OpenSearch {
+  return {
+    ...search,
+    async request<T>(
+      method: Parameters<OpenSearch['request']>[0],
+      path: string,
+      body?: unknown,
+      options?: SearchRequestOptions,
+    ) {
+      const remaining = checkDeadline(context);
+      const response = await search.request<T>(method, path, body, {
+        ...options,
+        timeoutMs: Math.min(options?.timeoutMs ?? Infinity, remaining),
+      });
+      checkDeadline(context);
+      return response;
+    },
+  };
+}
+
 /** Trusted default composition. Neither Source nor Actor nor physical identity is injectable. */
 export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRuntimeConfig): DefaultPublicFilterRuntime {
   const scopedFacets = createScopedFacetApplication({
@@ -246,23 +272,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     return meaning;
   }
   function requestSearch(context: PublicFilterConsumerContext): OpenSearch {
-    return {
-      ...config.search,
-      async request<T>(
-        method: Parameters<OpenSearch['request']>[0],
-        path: string,
-        body?: unknown,
-        options?: SearchRequestOptions,
-      ) {
-        const remaining = checkDeadline(context);
-        const response = await config.search.request<T>(method, path, body, {
-          ...options,
-          timeoutMs: Math.min(options?.timeoutMs ?? Infinity, remaining),
-        });
-        checkDeadline(context);
-        return response;
-      },
-    };
+    return searchBeforeDeadline(config.search, context);
   }
   async function openSubjectPublication(
     context: PublicFilterConsumerContext,
@@ -780,6 +790,31 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           return capture.status === 'preparing' ? capture.repair : undefined;
         } finally {
           await operations.close(context);
+        }
+      });
+    },
+    publishDefaultHomeView(target, context) {
+      return track(async () => {
+        const candidate = await discoveryPopulationTarget(target, context, 'home');
+        if (!candidate || candidate.scope.state !== 'active') return;
+        const { scope, release, registry, plan } = candidate;
+        const view = { target: scope, release };
+        if (!(await homeViewNeedsPublication(config.pool, view, context.deadline))) return;
+        const operations = await create(
+          discoveryIndexName(config.prefix, scope.generation),
+          release,
+          context,
+          registry,
+          scope,
+        );
+        try {
+          const cutAt = Date.now();
+          const capture = await operations.captureDiscovery({ plan, snapshot: 'pit' }, context);
+          if (capture.status !== 'captured' || !handHomeCustodyToPublisher(operations, capture)) return;
+          if (!(await publishHomeView(config.pool, view, capture.queried, cutAt, context.deadline)))
+            await operations.closeObservation(capture.queried, { deadline: Date.now() + 2_000 });
+        } finally {
+          await operations.close({ deadline: Date.now() + 2_000 });
         }
       });
     },
