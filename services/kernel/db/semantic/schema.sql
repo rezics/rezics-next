@@ -12523,6 +12523,50 @@ CREATE TABLE semantic.relation_context_slot (
 
 
 --
+-- Name: relation_publication; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.relation_publication (
+    partition_no integer NOT NULL,
+    origin_epoch integer NOT NULL,
+    origin_position bigint NOT NULL,
+    publication_id uuid NOT NULL,
+    dirty_keys integer NOT NULL,
+    generation integer DEFAULT 1 NOT NULL,
+    phase text DEFAULT 'queued'::text NOT NULL,
+    after_context uuid,
+    CONSTRAINT relation_publication_check CHECK (((after_context IS NULL) OR (phase = ANY (ARRAY['projected'::text, 'settling'::text, 'complete'::text])))),
+    CONSTRAINT relation_publication_dirty_keys_check CHECK ((dirty_keys > 0)),
+    CONSTRAINT relation_publication_generation_check CHECK ((generation > 0)),
+    CONSTRAINT relation_publication_origin_epoch_check CHECK ((origin_epoch > 0)),
+    CONSTRAINT relation_publication_origin_position_check CHECK ((origin_position > 0)),
+    CONSTRAINT relation_publication_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT relation_publication_phase_check CHECK ((phase = ANY (ARRAY['queued'::text, 'arming'::text, 'armed'::text, 'projected'::text, 'settling'::text, 'complete'::text, 'retiring'::text])))
+);
+
+
+--
+-- Name: relation_publication_delivery; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.relation_publication_delivery (
+    partition_no integer NOT NULL,
+    origin_epoch integer NOT NULL,
+    origin_position bigint NOT NULL,
+    generation integer NOT NULL,
+    page integer NOT NULL,
+    receiver_partition integer NOT NULL,
+    ranges jsonb NOT NULL,
+    arm_receipt jsonb,
+    settlement_receipt jsonb,
+    CONSTRAINT relation_publication_delivery_generation_check CHECK ((generation > 0)),
+    CONSTRAINT relation_publication_delivery_page_check CHECK ((page >= 0)),
+    CONSTRAINT relation_publication_delivery_ranges_check CHECK (((jsonb_typeof(ranges) = 'array'::text) AND ((jsonb_array_length(ranges) >= 1) AND (jsonb_array_length(ranges) <= 100)))),
+    CONSTRAINT relation_publication_delivery_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095)))
+);
+
+
+--
 -- Name: relation_receiver_coverage; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -15200,6 +15244,22 @@ ALTER TABLE ONLY semantic.relation_context_slot
 
 
 --
+-- Name: relation_publication_delivery relation_publication_delivery_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_delivery
+    ADD CONSTRAINT relation_publication_delivery_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position, generation, page);
+
+
+--
+-- Name: relation_publication relation_publication_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication
+    ADD CONSTRAINT relation_publication_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position);
+
+
+--
 -- Name: relation_receiver_coverage relation_receiver_coverage_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -17028,6 +17088,27 @@ CREATE INDEX record_source_set_native_transaction ON semantic.record_source_set 
 --
 
 CREATE UNIQUE INDEX redirect_erasure_key ON semantic.redirect USING btree (erasure_key, route);
+
+
+--
+-- Name: relation_publication_delivery_to_arm; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX relation_publication_delivery_to_arm ON semantic.relation_publication_delivery USING btree (partition_no, origin_epoch, origin_position, generation, page) WHERE (arm_receipt IS NULL);
+
+
+--
+-- Name: relation_publication_delivery_to_settle; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX relation_publication_delivery_to_settle ON semantic.relation_publication_delivery USING btree (partition_no, origin_epoch, origin_position, generation, page) WHERE (settlement_receipt IS NULL);
+
+
+--
+-- Name: relation_publication_pending; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX relation_publication_pending ON semantic.relation_publication USING btree (partition_no, origin_epoch, origin_position) WHERE (phase <> 'complete'::text);
 
 
 --
@@ -21486,6 +21567,14 @@ ALTER TABLE ONLY semantic.record_source_set_member
 
 ALTER TABLE ONLY semantic.redirect
     ADD CONSTRAINT redirect_route_subject_id_fkey FOREIGN KEY (route, subject_id) REFERENCES semantic.subject(route, subject_id);
+
+
+--
+-- Name: relation_publication_delivery relation_publication_delivery_partition_no_origin_epoch_or_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_delivery
+    ADD CONSTRAINT relation_publication_delivery_partition_no_origin_epoch_or_fkey FOREIGN KEY (partition_no, origin_epoch, origin_position) REFERENCES semantic.relation_publication(partition_no, origin_epoch, origin_position) ON DELETE CASCADE;
 
 
 --

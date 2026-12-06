@@ -1,0 +1,8 @@
+-- The writer appends its link event at this position in the same command.
+INSERT INTO semantic.relation_publication (
+  partition_no, origin_epoch, origin_position, publication_id, dirty_keys
+)
+SELECT home.partition_no, home.epoch, home.position + 1, :publication_id::uuid, :dirty_keys::integer
+FROM core.partition AS home
+WHERE home.partition_no = :partition::integer AND home.write_state = 'active'
+RETURNING publication_id::text;

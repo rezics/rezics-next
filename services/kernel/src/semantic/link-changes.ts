@@ -5,6 +5,7 @@ import { LINKS_CHANGED } from './events.ts';
 import { holderKeys, positionKey } from './link-keys.ts';
 import type { FactRow } from './item.ts';
 import { isRelationProperty, relationSlotForStatement, statementSlotId } from './item.ts';
+import type { RelationRepairMarker } from './relation-publication.ts';
 
 export type LinkChange = {
   context_id?: string;
@@ -28,7 +29,13 @@ export type LinkChange = {
 type LinkChangeEvent = {
   type: typeof LINKS_CHANGED;
   subject: string;
-  data: { subject: string; revision: number; security_revision: number; changes: LinkChange[] };
+  data: {
+    subject: string;
+    revision: number;
+    security_revision: number;
+    changes: LinkChange[];
+    context_repair?: RelationRepairMarker;
+  };
 };
 
 /** Keep every change at the original command position while bounding each retained event. */
@@ -37,12 +44,19 @@ export function linkChangeEvents(
   revision: number,
   securityRevision: number,
   changes: readonly LinkChange[],
+  contextRepair?: RelationRepairMarker,
 ): LinkChangeEvent[] {
   if (!changes.length) return [];
   const event: LinkChangeEvent = {
     type: LINKS_CHANGED,
     subject,
-    data: { subject, revision, security_revision: securityRevision, changes: [] },
+    data: {
+      subject,
+      revision,
+      security_revision: securityRevision,
+      changes: [],
+      ...(contextRepair ? { context_repair: contextRepair } : {}),
+    },
   };
   // Core adds a UUID before History measures the serialized event.
   const baseBytes = Buffer.byteLength(JSON.stringify({ ...event, id: '00000000-0000-0000-0000-000000000000' }));
@@ -279,6 +293,23 @@ export type ContextLinkIntent =
 
 type GlobalRelationChange = { statement: string; before?: RelationEdge; after?: RelationEdge };
 
+/** Reconcile a sparse row against the Global membership at the receiving cut.
+ * A Context selection equal to that membership owes an explicit absent row during repair.
+ */
+export function contextRelationMembership(
+  edge: RelationEdge,
+  context: string,
+  globalContains: boolean,
+  contextSelects: boolean,
+): LinkChange {
+  return {
+    ...edge,
+    context_id: context,
+    present: globalContains !== contextSelects,
+    suppressed: globalContains && !contextSelects,
+  };
+}
+
 /** A Global edit can only change a community overlay at a changed Global edge key. */
 export function changedGlobalRelationEdges(
   before: readonly LinkFact[],
@@ -313,7 +344,7 @@ export function contextChangesForGlobalEdges(
       const hasBase = base !== undefined;
       const chosen = intent.mode === 'inherit' ? hasBase && !rejected : selected;
       if (hasBase === chosen) return undefined;
-      return { ...(base ?? edge), context_id: context, present: true, suppressed: hasBase };
+      return contextRelationMembership(base ?? edge, context, hasBase, chosen);
     };
     const previous = overlay(before);
     const next = overlay(after);

@@ -2,10 +2,24 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
+import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { SubjectNotFoundError } from '../../src/semantic/contract/subject-errors.ts';
+import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS } from '../../src/semantic/events.ts';
 import { listSubjectLinks, listSubjectRelations } from '../../src/semantic/links.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import {
+  advanceRelationPublication,
+  checkpointRelationPublication,
+  deliverRelationPublicationPage,
+  prepareRelationPublication,
+  readNextRelationPublication,
+  readRelationPublication,
+  relationPublicationSource,
+  type RelationPublicationAttempt,
+} from '../../src/semantic/relation-publication.ts';
+import { settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
 
 const f = await createDeletionFixture();
@@ -161,9 +175,52 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     `CONTEXT_GLOBAL_ADOPTION registered=${retired.length + 4} SQL=${scopes.length} pages=${overlays.length}`,
   );
   expect(overlays).toHaveLength(2);
+  expect(scopes.filter((sql) => sql.includes('INSERT INTO semantic.relation_publication'))).toHaveLength(1);
   expect(
     overlays.every((sql) => sql.includes('semantic.context AS context') && sql.includes('semantic.adoption')),
   ).toBe(true);
+  const partition = partitionOf(route);
+  async function latestOrigin() {
+    const {
+      rows: [row],
+    } = await f.admin.query<{
+      origin_epoch: number;
+      origin_position: string;
+      publication_id: string;
+    }>(
+      `SELECT p.origin_epoch, p.origin_position::text, p.publication_id::text
+        FROM semantic.relation_publication p WHERE partition_no = $1
+        ORDER BY origin_epoch DESC, origin_position DESC LIMIT 1`,
+      [partition],
+    );
+    return { partition, epoch: row!.origin_epoch, position: BigInt(row!.origin_position), id: row!.publication_id };
+  }
+  const origin = await latestOrigin();
+  const retained = await readRelationPublication(f.admin, origin);
+  expect(retained).toMatchObject({
+    publication_id: origin.id,
+    dirty_keys: 2,
+    generation: 1,
+    phase: 'queued',
+  });
+  const envelope = await readCommittedProjectionEnvelope(f.admin, origin, 64, 'projector');
+  expect(envelope).toBeDefined();
+  if (!envelope) throw new Error('Missing the retained Global adoption envelope');
+  const source = relationPublicationSource(envelope, retained!);
+  expect(relationPublicationSource({ ...envelope, position: envelope.position + 1n }, retained!)).toBeNull();
+  expect(source!.slot).toBe(address!.slot);
+  expect(source!.changes.map(({ statement, present }) => ({ statement, present }))).toEqual(
+    [
+      { statement: original, present: false },
+      { statement: replacement, present: true },
+    ].sort((left, right) => left.statement.localeCompare(right.statement)),
+  );
+  expect(
+    relationPublicationSource(
+      { ...envelope, events: envelope.events.filter(({ type }) => type !== LINKS_CHANGED) },
+      retained!,
+    ),
+  ).toBeNull();
   await reading(suppressed.id, null);
   await reading(inherited.id, null);
   await reading(overridden.id, 'preferred');
@@ -272,7 +329,66 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   scopes.length = 0;
   await withQueryAccounting(accounting, () => select(GLOBAL_CONTEXT, 'replace', replacement, 'preferred'));
   expect(scopes.some((sql) => sql.includes('semantic.relation_context_slot'))).toBe(false);
+  expect(await latestOrigin()).toEqual(origin);
   expect(
     (await candidates(GLOBAL_CONTEXT)).candidates.find((row: { id: string }) => row.id === replacement)?.rank,
   ).toBe('preferred');
+
+  // A later edit leaves both origins addressable, including the first edit's removed key.
+  await select(GLOBAL_CONTEXT, 'replace', original);
+  const nextOrigin = await latestOrigin();
+  expect(nextOrigin.position > origin.position).toBe(true);
+  expect(await readRelationPublication(f.admin, origin)).toMatchObject({ dirty_keys: 2, phase: 'queued' });
+  expect(await readRelationPublication(f.admin, nextOrigin)).toMatchObject({ dirty_keys: 2, phase: 'queued' });
+  expect(await readNextRelationPublication(f.admin, partition)).toMatchObject({ publication_id: origin.id });
+
+  const outward = { route, subject, property, inbound: false };
+  const inward = { route: routeOf(target)!, subject: target, property, inbound: true };
+  const ranges = [outward, inward];
+  const homes = new Set(ranges.map((range) => partitionOf(range.route))).size;
+  const progress = { type: RELATION_PUBLICATION_PROGRESS, data: { partition, publication_id: origin.id } };
+  const sourceWrite = (body: (tx: CommandTransaction) => Promise<boolean>) =>
+    runCommand(f.pool, { partition }, async (tx) =>
+      (await body(tx)) ? { value: true, events: [progress] } : noEffect(false),
+    ).then(({ value }) => value);
+  const firstAttempt: RelationPublicationAttempt = { ...origin, generation: 1 };
+  // A receiver that has already retired this exact generation refuses the provisional plan.
+  await runCommand(f.pool, { partition: partitionOf(inward.route) }, async (tx) => {
+    expect(await settleRelationReceiver(tx, firstAttempt, [inward])).toBe(true);
+    return { value: null, events: [progress] };
+  });
+  expect(await prepareRelationPublication(f.pool, envelope)).toEqual(firstAttempt);
+  expect(await prepareRelationPublication(f.pool, envelope)).toEqual(firstAttempt);
+  expect(await sourceWrite((tx) => advanceRelationPublication(tx, firstAttempt, 'armed'))).toBe(false);
+  let outcome: Awaited<ReturnType<typeof deliverRelationPublicationPage>>;
+  do outcome = await deliverRelationPublicationPage(f.pool, firstAttempt, 'arm');
+  while (outcome === 'delivered');
+  expect(outcome).toBe('refused');
+  expect(await sourceWrite((tx) => advanceRelationPublication(tx, firstAttempt, 'abandoned'))).toBe(false);
+  for (let page = 0; page < homes; page++)
+    expect(await deliverRelationPublicationPage(f.pool, firstAttempt, 'settle')).toBe('delivered');
+  expect(await sourceWrite((tx) => advanceRelationPublication(tx, firstAttempt, 'abandoned'))).toBe(true);
+
+  // A restarted worker sees the newer attempt and cannot deliver pages from the retired one.
+  expect(await deliverRelationPublicationPage(f.pool, firstAttempt, 'arm')).toBe('idle');
+  const restarted = await readRelationPublication(f.admin, origin);
+  expect(restarted).toMatchObject({ generation: 2, phase: 'queued' });
+  const secondAttempt = { ...origin, generation: restarted!.generation };
+  expect(await prepareRelationPublication(f.pool, envelope)).toEqual(secondAttempt);
+  for (let page = 0; page < homes; page++)
+    expect(await deliverRelationPublicationPage(f.pool, secondAttempt, 'arm')).toBe('delivered');
+  expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'armed'))).toBe(true);
+  await f.caughtUp(subject);
+  expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'projected'))).toBe(true);
+  expect(await sourceWrite((tx) => checkpointRelationPublication(tx, firstAttempt, null, suppressed.id))).toBe(false);
+  expect(await sourceWrite((tx) => checkpointRelationPublication(tx, secondAttempt, null, suppressed.id))).toBe(true);
+  expect(await sourceWrite((tx) => checkpointRelationPublication(tx, secondAttempt, null, late.id))).toBe(false);
+  expect(await readRelationPublication(f.admin, origin)).toMatchObject({ after_context: suppressed.id });
+  expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'settling'))).toBe(true);
+  expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'complete'))).toBe(false);
+  for (let page = 0; page < homes; page++)
+    expect(await deliverRelationPublicationPage(f.pool, secondAttempt, 'settle')).toBe('delivered');
+  expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'complete'))).toBe(true);
+  expect(await readRelationPublication(f.admin, nextOrigin)).toMatchObject({ generation: 1, phase: 'queued' });
+  expect(await readNextRelationPublication(f.admin, partition)).toMatchObject({ publication_id: nextOrigin.id });
 }, 60_000);

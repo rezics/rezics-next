@@ -10,9 +10,12 @@ import { applyRelationProjection, listSubjectLinks } from '../../src/semantic/li
 import {
   armRelationReceiver,
   relationReceiverCurrent,
+  relationReceiverMemberships,
   RelationReceiverStaleError,
   settleRelationReceiver,
 } from '../../src/semantic/relation-receiver-coverage.ts';
+import { GLOBAL_SUBJECT_CONTEXT } from '../../src/semantic/contract/subject-values.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
 
@@ -177,6 +180,22 @@ test('community ordered reads withhold armed ranges until the current receiver s
   const event = envelope!.events.find(({ type }) => type === LINKS_CHANGED)!;
   const data = event.data as Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
   const edge = data.changes.find(({ property, target }) => property === inbound.property && target === person)!;
+  const member = { statement: edge.statement, filter: edge.filter_value ?? '00000000-0000-0000-0000-000000000000' };
+  const keys = [
+    { ...outbound, ...member, inbound: false, slot: edge.slot_id!, opposite: person },
+    { ...inbound, ...member, inbound: true, opposite: work },
+    { ...missingMirror, ...member, inbound: true, opposite: work },
+  ] as const;
+  const memberships = (field: string) =>
+    withReadTransaction(f.pool, (tx) => relationReceiverMemberships(tx, field, keys));
+  const globalMember = {
+    suppressed: false,
+    revision: data.revision,
+    securityRevision: BigInt(data.security_revision),
+  };
+  const overlayMember = { ...globalMember, suppressed: true };
+  expect(await memberships(GLOBAL_SUBJECT_CONTEXT)).toEqual([globalMember, globalMember, undefined]);
+  expect(await memberships(context)).toEqual([undefined, undefined, undefined]);
   const repair = {
     ...envelope!,
     events: [
@@ -191,7 +210,24 @@ test('community ordered reads withhold armed ranges until the current receiver s
   await expect(applyRelationProjection(f.pool, [repair], { id: rangeId, generation: 3 })).rejects.toBeInstanceOf(
     RelationReceiverStaleError,
   );
+  await applyRelationProjection(
+    f.pool,
+    [
+      {
+        ...repair,
+        events: [
+          {
+            ...event,
+            data: { ...data, changes: [{ ...edge, context_id: context, suppressed: true, project_outbound: false }] },
+          },
+        ],
+      },
+    ],
+    { id: rangeId, generation: 4 },
+  );
+  expect(await memberships(context)).toEqual([undefined, overlayMember, undefined]);
   await applyRelationProjection(f.pool, [repair], { id: rangeId, generation: 4 });
+  expect(await memberships(context)).toEqual([overlayMember, overlayMember, undefined]);
   await drain();
   await read(contextual(forward), 503);
   await read(contextual(inverse), 503);
@@ -238,6 +274,7 @@ test('community ordered reads withhold armed ranges until the current receiver s
   await receive(armRelationReceiver, outbound, 5);
   await receive(armRelationReceiver, inbound, 5);
   await applyRelationProjection(f.pool, [withdrawal], { id: rangeId, generation: 5 });
+  expect(await memberships(context)).toEqual([undefined, undefined, undefined]);
   const {
     rows: [outward],
   } = await f.admin.query(

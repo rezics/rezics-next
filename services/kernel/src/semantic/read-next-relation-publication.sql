@@ -1,0 +1,5 @@
+SELECT partition_no, origin_epoch, origin_position::text, publication_id::text, dirty_keys,
+  generation, phase, after_context::text
+FROM semantic.relation_publication
+WHERE partition_no = :partition::integer AND phase <> 'complete'
+ORDER BY origin_epoch, origin_position LIMIT 1;

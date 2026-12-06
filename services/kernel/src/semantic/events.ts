@@ -76,6 +76,7 @@ export const LINKS_CHANGED = 'com.rezics.semantic.links.changed.v1' as const;
 export const LINK_KEYS_CHANGED = 'com.rezics.semantic.links.keys-changed.v1' as const;
 export const LINKS_VISIBILITY_CHANGED = 'com.rezics.semantic.links.visibility-changed.v1' as const;
 export const LINKS_PROJECTED = 'com.rezics.semantic.links.projected.v1' as const;
+export const RELATION_PUBLICATION_PROGRESS = 'com.rezics.semantic.relation-publication.progress.v1' as const;
 export const IDENTITY_SCOPE_RETIREMENT = 'com.rezics.semantic.identity-scope.retirement.v1' as const;
 export const IDENTITY_SCOPE_NATIVE_ASSOCIATED = 'com.rezics.semantic.identity-scope.native-associated.v1' as const;
 export const IDENTITY_SCOPE_DIRECTORY_ENROLLED = 'com.rezics.semantic.identity-scope.directory-enrolled.v1' as const;
@@ -405,11 +406,18 @@ export const SEMANTIC_EVENTS = {
       revision,
       security_revision: Type.Integer({ minimum: 0 }),
       changes: Type.Array(linkChange, { minItems: 1 }),
+      context_repair: Type.Optional(
+        Type.Object({ publication_id: UUID, slot_id: UUID }, { additionalProperties: false }),
+      ),
     },
     { additionalProperties: false },
   ),
   'com.rezics.semantic.links.projected.v1': Type.Object(
     { subjects: Type.Array(UUID, { minItems: 1 }) },
+    { additionalProperties: false },
+  ),
+  [RELATION_PUBLICATION_PROGRESS]: Type.Object(
+    { partition: Type.Integer({ minimum: 0, maximum: 4095 }), publication_id: UUID },
     { additionalProperties: false },
   ),
 } as const;

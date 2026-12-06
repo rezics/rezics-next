@@ -1,13 +1,13 @@
 -- unbound: inspect the bounded tail of the current owner's ordered outbox.
--- An oversized or minimized event cannot certify the read. Keep its position
--- in the result so an incomplete envelope always fails validation.
+-- An oversized event cannot certify an inline read. A projector reading one exact
+-- envelope may load the full retained payload. Keep every position for validation.
 WITH input AS (
   SELECT * FROM unnest($1::integer[], $2::integer[], $3::bigint[], $4::bigint[])
     i(home,epoch,checkpoint,through)
 ), bounds AS (SELECT $5::integer AS cap), bounded AS (
   SELECT i.home AS partition_no,p.epoch AS head_epoch,e.position,e.event_seq,e.event_count,e.epoch,e.id,
          CASE WHEN e.payload_state='present' THEN e.type END AS type,
-         e.subject,CASE WHEN pg_column_compression(e.data) IS NULL AND pg_column_size(e.data)<=8192
+         e.subject,CASE WHEN $6::boolean OR (pg_column_compression(e.data) IS NULL AND pg_column_size(e.data)<=8192)
                         THEN e.data END AS data,e.payload_state,
          to_char(e.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time
   FROM input i

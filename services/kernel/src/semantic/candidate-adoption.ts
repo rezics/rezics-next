@@ -22,6 +22,7 @@ import {
   linkChanges,
 } from './link-changes.ts';
 import { contextSnapshot } from './context.ts';
+import { recordRelationPublication, type RelationRepairMarker } from './relation-publication.ts';
 import registerRelationContext from './relation-context-register.sql';
 import changeCurrentFacts from './change-current-facts.sql';
 import readAdoptionSubject from './candidates-read-adoption-subject.sql';
@@ -279,10 +280,12 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
             options.context === GLOBAL_CONTEXT
               ? linkChanges(beforeFacts, afterFacts, dataTypes, metadata)
               : contextLinkChanges(globalFacts, beforeFacts, afterFacts, dataTypes, metadata, options.context);
+          let contextRepair: RelationRepairMarker | undefined;
           if (relation && options.context === GLOBAL_CONTEXT && state.expanded && changes.length) {
             const edges = changedGlobalRelationEdges(beforeFacts, afterFacts, dataTypes, metadata);
             if (edges.length) {
               const candidates = [...new Set(edges.map((edge) => edge.statement))];
+              const dirtyKeys = changes.length;
               let after = '00000000-0000-0000-0000-000000000000';
               for (;;) {
                 const page = await readContextLinkIntentPage(
@@ -293,6 +296,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
                   candidates,
                   after,
                 );
+                if (page.length && !contextRepair) contextRepair = await recordRelationPublication(tx, slot, dirtyKeys);
                 for (const { context, intent } of page)
                   if (intent) changes.push(...contextChangesForGlobalEdges(edges, context, intent));
                 if (page.length < 64) break;
@@ -300,7 +304,9 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
               }
             }
           }
-          events.push(...linkChangeEvents(options.subject, revision, Number(subject.security_revision), changes));
+          events.push(
+            ...linkChangeEvents(options.subject, revision, Number(subject.security_revision), changes, contextRepair),
+          );
           if (options.context === GLOBAL_CONTEXT && options.property === 'schema:datePublished') {
             for (const direction of ['holder', 'target'] as const)
               events.push({

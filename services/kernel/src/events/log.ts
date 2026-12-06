@@ -185,10 +185,11 @@ async function projectionSuffixRows(
   client: Pick<PoolClient, 'query'>,
   suffixes: readonly ProjectionSuffix[],
   maximum: number,
+  projectorPayload = false,
 ) {
   return (
     await client.query<LogRow & { partition_no: number }>({
-      name: 'events_projection_suffixes_v1',
+      name: 'events_projection_suffixes_v2',
       text: readProjectionSuffix.sql,
       values: [
         suffixes.map(({ partition }) => partition),
@@ -196,20 +197,29 @@ async function projectionSuffixRows(
         suffixes.map(({ after }) => String(after)),
         suffixes.map(({ through }) => String(through)),
         maximum + 1,
+        projectorPayload,
       ],
     })
   ).rows;
 }
 
-/** Read one complete envelope from its active owner without establishing consumer coverage. */
+/** Read one complete envelope from its active owner without establishing consumer coverage.
+ * Projectors can load compressed payloads in this exact envelope.
+ */
 export async function readCommittedProjectionEnvelope(
   client: Pick<PoolClient, 'query'>,
   { partition, epoch, position }: { partition: number; epoch: number; position: bigint },
   maximum: number,
+  payload: 'inline' | 'projector' = 'inline',
 ): Promise<Envelope | undefined> {
   if (position <= 0n || !Number.isInteger(maximum) || maximum < 1 || maximum > BATCH_ENVELOPES) return;
   const after = position - 1n;
-  const rows = await projectionSuffixRows(client, [{ partition, epoch, after, through: position }], maximum);
+  const rows = await projectionSuffixRows(
+    client,
+    [{ partition, epoch, after, through: position }],
+    maximum,
+    payload === 'projector',
+  );
   if (rows.length > maximum || rows.some((row) => row.data === null)) return;
   const { envelopes, reason } = parseRows(rows, partition, { epoch, position: after });
   if (!reason && envelopes.length === 1 && envelopes[0]!.position === position) return envelopes[0];

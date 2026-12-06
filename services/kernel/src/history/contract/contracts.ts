@@ -399,6 +399,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.semantic.links.moving.v1': personal('subject'),
   'com.rezics.semantic.links.projected.v1': nonPersonal,
   'com.rezics.semantic.links.visibility-changed.v1': personal('subject'),
+  'com.rezics.semantic.relation-publication.progress.v1': nonPersonal,
   // Public subject-page publication envelopes have no account payload; command identity stays independent.
   'com.rezics.semantic.subject_page.dependencies_changed.v1': nonPersonal,
   'com.rezics.semantic.subject_page.repair_queued.v1': nonPersonal,

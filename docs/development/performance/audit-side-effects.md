@@ -527,11 +527,61 @@ result on both receiving homes. Qualify withdrawal after source observation, aft
 commit and after a restart. Preserve legitimate restoration, including a key whose old carrier has
 been removed.
 
+The authoring transaction now records a publication against its exact home, epoch and outbox position
+when a changed Global relation slot has registered Contexts. The existing History envelope owns the
+normalized additions and removals. The work row retains the expected key count and the attempt.
+The source commits the receiving routes before sending any arm requests, and records the actual
+per-home command receipts in bounded pages. Retiring a refused attempt needs terminal receipts for
+every planned page, including requests that might arrive late. Restart then uses a newer generation.
+An earlier attempt cannot acknowledge delivery or move the Context cursor. A partly minimized
+envelope cannot prove the original key set. Each delivery lookup used one indexed row after 4,096
+earlier acknowledgements in the generic-plan probe.
+[Origin and receiver plan evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-origin/local-sql-analysis.log)
+
+The link relay must stop at the publication before applying its dependent Global mirrors. Its current
+batch reducer applies all link effects before dispatching individual events. The projection checkpoint
+can now record an applied prefix and retain the first paused envelope. It must retain the dependent
+Global envelope until both mirrors commit. If the sparse worker will outlive that checkpoint, its
+normalized inputs need owned durable custody beyond History minimization and outbox retention.
+The inline suffix reader keeps its payload budget. An exact projector retry can read a compressed
+origin envelope by active home, epoch and position under the event-count cap. A complete validated
+envelope is required in both cases.
+
 The command's delta reducer uses one unchanged Context intent for both Global inputs. Ordered
 historical replay would have to preserve the triggering editorial and security revisions and seek the
 local heads at that revision. A newer key refresh or a security-only edit can otherwise outrank an
 older membership change. A worker using the current intent needs to reconcile positive, suppressed
 and absent membership for every dirty key, including keys removed from Global.
+
+A worker can derive that absolute membership against the Global mirror cut that it actually
+published, with a current authorized Context observation. A later editorial Global change can
+exist while its own mirrors remain uncommitted. Using that later selection as the earlier overlay's
+base would drop a still-selected Context edge. Keep the earlier hold until its cut is proved, or
+transfer every obligation to a later armed cut that covers the same keys.
+
+The receiving read observes both homes in one native snapshot. It addresses the full mirror
+key, including the Context, statement and qualifier filter, and returns the live membership's
+own revision and suppression. The absence of a live row proves the observed membership is absent.
+Source disposition and receiving write authority still determine whether it is safe to settle.
+The PostgreSQL control distinguished a single receiving commit from both mirrors, rejected
+duplicate live tuples through the returned addresses, and observed withdrawal as absence. With
+8,192 other statements in the same Context and 8,192 other Contexts for the same edge on each
+side, each requested key took one indexed seek with the Context in the index condition.
+[Observed receiver membership evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-origin/receiver-membership-native.log)
+
+A Source withdrawal must invalidate outstanding copies before physical erasure completes. Reuse
+the existing Source ownership and erasure roles for each pending copy. The Source may revoke the
+attempt while delivery is in flight. Receiving homes need a terminal fence for its scope and
+receipts that any committed partial copy was withdrawn before the old attempt can be closed.
+Exact membership reads distinguish already-applied copies from missing copies during recovery.
+The dirty keys and receiver plan need custody while a retry can use them. Preserve terminal
+receipt coordinates and release routed keys once no outstanding delivery needs them.
+
+Mounted run `mxcgd34j-46dbcbf9` passed all five focused checks for the applied checkpoint prefix,
+original Global envelope, interrupted receiving delivery, observed mirror membership and Book birth.
+The staged command still issued 102 SQL exchanges and walked two registry pages at 74 registered
+Contexts. Keep the foreground path until the background repair and its withdrawal controls qualify.
+[Mounted source and receiver checks](../../../.temp/neon-performance-audit/side-effects-wave-3/context-origin/native-origin-verified.log)
 
 A deferred repair can use the current native selection for each complete dirty edge key. The holder
 command records the union of old and new normalized keys and the originating generation in the same

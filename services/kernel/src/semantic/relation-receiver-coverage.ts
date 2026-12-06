@@ -1,9 +1,11 @@
 import type { PoolClient } from 'pg';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
+import { partitionReadClients } from '../database/pool.ts';
 import { partitionOf } from '../route/route.ts';
 import { SubjectProjectionPreparingError } from './contract/subject-errors.ts';
 import armReceiver from './arm-relation-receiver.sql';
 import currentReceiver from './current-relation-receiver.sql';
+import readReceiverMembership from './read-relation-receiver-membership.sql';
 import readPendingReceiver from './read-relation-receiver-pending.sql';
 import settleReceiver from './settle-relation-receiver.sql';
 
@@ -14,8 +16,13 @@ export type RelationRange = {
   property: string | null;
 };
 
-type ReceiverRange = RelationRange & { property: string };
+export type ReceiverRange = RelationRange & { property: string };
 export type RelationPublication = { id: string; generation: number };
+export type ReceiverMemberKey = Omit<ReceiverRange, 'inbound'> & {
+  statement: string;
+  filter: string;
+  opposite: string;
+} & ({ inbound: true } | { inbound: false; slot: string });
 
 export class RelationReceiverStaleError extends Error {
   constructor() {
@@ -48,12 +55,12 @@ export async function armRelationReceiver(
 }
 
 /** Release a completed generation, or retire a provisional request before it can arrive on replay. */
-export function settleRelationReceiver(
+export async function settleRelationReceiver(
   tx: CommandTransaction,
   publication: RelationPublication,
   ranges: readonly ReceiverRange[],
 ) {
-  return settleReceiver.run(tx, receiverInput(tx, publication, ranges));
+  return (await settleReceiver.run(tx, receiverInput(tx, publication, ranges)))?.settled === true;
 }
 
 /**
@@ -77,6 +84,46 @@ export async function requireCurrentRelationReceiver(
 ) {
   if (ranges.length && !(await relationReceiverCurrent(tx, publication, ranges)))
     throw new RelationReceiverStaleError();
+}
+
+/** Read the exact memberships on both receiving homes within the caller's native snapshot. */
+export async function relationReceiverMemberships(
+  client: PoolClient,
+  context: string,
+  keys: readonly ReceiverMemberKey[],
+) {
+  if (keys.length > 100) throw new RangeError('Relation membership reads require a bounded page');
+  if (!keys.length) return [];
+  await partitionReadClients(client, [...new Set(keys.map(({ route }) => partitionOf(route)))]);
+  const rows = await readReceiverMembership.run(client, {
+    context_id: context,
+    keys: keys.map((key) => ({
+      route: key.route,
+      subject_id: key.subject,
+      inbound: key.inbound,
+      property: key.property,
+      filter_value: key.filter,
+      statement_id: key.statement,
+      opposite_id: key.opposite,
+      slot_id: key.inbound ? null : key.slot,
+    })),
+  });
+  const byAddress = new Map<number, (typeof rows)[number]>();
+  for (const row of rows) {
+    if (row.address === null || row.address < 0 || row.address >= keys.length || byAddress.has(row.address))
+      throw new Error('Invalid live relation membership address');
+    byAddress.set(row.address, row);
+  }
+  return keys.map((_, address) => {
+    const row = byAddress.get(address);
+    return (
+      row && {
+        suppressed: row.suppressed,
+        revision: row.source_revision,
+        securityRevision: BigInt(row.source_security_revision),
+      }
+    );
+  });
 }
 
 /** Use the same snapshot for coverage and the ordered seek. Null property means every property on this anchor. */
