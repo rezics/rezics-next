@@ -1265,11 +1265,26 @@ task evidence retaining the exact locator, and confirmed physical retirement. Th
 fixture reached the anonymous checks, then could not qualify its signed-in Continue lane.
 [Mounted and private engine receipts](../../../.temp/neon-performance-audit/side-effects-wave-1/home-view/mounted)
 
+A local mounted pair used two identically warmed servers on the same PostgreSQL 19 database,
+OpenSearch 3.10.1 index, and ordinary worker. Twelve alternating first/continuation pairs per arm
+returned the same ordered complete bodies and valid cursors, with 20 cards on each page. Against
+retained reads, the shared view moved p50/p95 from 194.72/307.93 to 79.22/99.07 ms, native
+statement dispatches from 2,496 to 2,065, and checkout count from 1,056 to 552. The mean summed
+checkout time per page moved from 186.67 to 72.98 ms. Shared engine-window holds accounted for
+17.32 ms of that mean. The stable serving backends went from 3,116 records, 672,557 bytes, and
+138 each for WAL writes and syncs to zero. At 150 pages/s, the shared single-client mean projects
+to 10.95 session equivalents before load effects, above the default ten data sessions.
+
+The worker emitted 23,776 WAL records, 2,846,777 bytes, 835 writes, and 834 syncs during the
+pair. The same Home claim served the whole comparison. This measures total concurrent worker
+activity and foreground savings on a ready view, with incremental publication renewal still unpriced.
+[Matched local mount and harness](../../../.temp/neon-performance-audit/side-effects-wave-1/home-view/paired)
+
 A bounded separate pool protects ordinary data-pool slots at the cost of extra database sessions or
 a smaller ordinary pool. An engine-only drain would remove the hold and requires exact task
 termination evidence across nodes after lost transport. Leave the shared reader opt-in until a
-matched mounted run attributes serving WAL, worker publication, backend occupancy and continuation
-outcomes and qualifies retirement in the intended topology.
+loaded comparison on the intended topology prices renewal alongside data-pool occupancy,
+continuation outcomes, publication lag, and retirement.
 
 ### Current disclosure for candidates of different catalogue kinds
 
