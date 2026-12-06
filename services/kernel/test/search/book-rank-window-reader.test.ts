@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
+import { Admission } from '../../src/http/admission.ts';
 import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
 import {
   BookRankCapacityError,
@@ -60,11 +61,14 @@ function fixture() {
   const boot = crypto.randomUUID();
   const calls = { grant: 0, parent: 0, rank: 0, retained: 0 };
   let checkouts = 0;
+  let activeCheckouts = 0;
   let active = true;
+  let onDispatch: (() => Promise<void>) | undefined;
   const hint = () => ({ boot, id: grantId, epoch: 1, reader, expires: Date.now() + 90_000 });
   const pool = {
     async connect() {
       checkouts++;
+      activeCheckouts++;
       return {
         async query(query: { text: string; name?: string }) {
           if (/^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(query.text)) return { rows: [] };
@@ -94,7 +98,9 @@ function fixture() {
           }
           return unused();
         },
-        release() {},
+        release() {
+          activeCheckouts--;
+        },
       };
     },
   } as unknown as Pool;
@@ -106,6 +112,7 @@ function fixture() {
     {
       async rank() {
         calls.rank++;
+        await onDispatch?.();
         throw refusal;
       },
     },
@@ -126,6 +133,10 @@ function fixture() {
   return {
     calls,
     checkouts: () => checkouts,
+    activeCheckouts: () => activeCheckouts,
+    onDispatch(work: () => Promise<void>) {
+      onDispatch = work;
+    },
     hint,
     close() {
       active = false;
@@ -254,4 +265,78 @@ test('capacity and unverified native responses never seed a reusable Book refusa
   await expect(f.visit()).rejects.toBe(failure);
   await expect(f.visit()).rejects.toBe(failure);
   expect(f.calls).toEqual({ grant: 4, parent: 4, rank: 4, retained: 0 });
+});
+
+test('a parked signed refusal cannot start the independent PIT after the original request aborts', async () => {
+  const f = fixture();
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 1 });
+  const controller = new AbortController();
+  const context = { deadline: Date.now() + 5_000, signal: controller.signal };
+  const started = Promise.withResolvers<void>();
+  const settle = Promise.withResolvers<void>();
+  const occupied = Promise.withResolvers<void>();
+  const blocker = Promise.withResolvers<void>();
+  const abort = new Error('original request aborted');
+  f.refuse(new BookRankCapacityError());
+  f.onDispatch(async () => {
+    expect(f.activeCheckouts()).toBe(0);
+    expect(admission.running.normal).toBe(0);
+    started.resolve();
+    await settle.promise;
+  });
+  const visit = admission.run('normal', context, (waitForRank) =>
+    f.visit({ deadline: context.deadline, signal: context.signal, waitForRank }),
+  );
+  void visit.catch(() => {});
+  await started.promise;
+  const other = admission.run('normal', { deadline: context.deadline }, async () => {
+    occupied.resolve();
+    await blocker.promise;
+  });
+  await occupied.promise;
+  await expect(admission.run('normal', { deadline: context.deadline }, async () => {})).rejects.toMatchObject({
+    code: 'overloaded',
+  });
+  controller.abort(abort);
+  settle.resolve();
+  await expect(visit).rejects.toBe(abort);
+  expect(f.calls).toEqual({ grant: 1, parent: 1, rank: 1, retained: 0 });
+  blocker.resolve();
+  await other;
+  expect(admission.running.normal).toBe(0);
+});
+
+test('an authenticated signed refusal can fall back only after the reserved return enters the normal lane', async () => {
+  const f = fixture();
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 1 });
+  const context = { deadline: Date.now() + 5_000 };
+  const started = Promise.withResolvers<void>();
+  const settle = Promise.withResolvers<void>();
+  const blocker = Promise.withResolvers<void>();
+  const occupied = Promise.withResolvers<void>();
+  let fellBack = false;
+  f.refuse(new BookRankCapacityError());
+  f.onDispatch(async () => {
+    started.resolve();
+    await settle.promise;
+  });
+  const visit = admission.run('normal', context, async (waitForRank) => {
+    expect(await f.visit({ deadline: context.deadline, waitForRank })).toBeUndefined();
+    expect(admission.running.normal).toBe(1);
+    fellBack = true;
+  });
+  await started.promise;
+  const other = admission.run('normal', context, async () => {
+    occupied.resolve();
+    await blocker.promise;
+  });
+  await occupied.promise;
+  settle.resolve();
+  await Bun.sleep(0);
+  expect(fellBack).toBe(false);
+  blocker.resolve();
+  await Promise.all([visit, other]);
+  expect(fellBack).toBe(true);
+  expect(f.calls.rank).toBe(1);
+  expect(admission.running.normal).toBe(0);
 });

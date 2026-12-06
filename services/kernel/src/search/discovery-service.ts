@@ -189,6 +189,7 @@ type DiscoveryConfiguration = {
   readBookRankWindow?(
     plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
     resume?: BookRankWindowCursor,
+    ownerReadsFinished?: () => boolean,
   ): Promise<(Omit<RankedBookWindow, 'finish'> & { finishBook(): Promise<void> }) | undefined>;
   terminalAsOf?(physical: { physicalTarget: string; incarnation: string }): ReturnType<DiscoveryConfiguration['asOf']>;
   now(): number;
@@ -529,8 +530,16 @@ function executeDiscoverySearch(
       void observed.catch(() => {});
     };
     const knownOmissions = registry.omittedKinds ?? [];
+    let omittedReadsFinished = observeOmittedKinds === undefined;
     const omittedObservation =
-      observeOmittedKinds && withRequestDeadline(context.deadline, async () => observeOmittedKinds());
+      observeOmittedKinds &&
+      withRequestDeadline(context.deadline, async () => {
+        try {
+          return await observeOmittedKinds();
+        } finally {
+          omittedReadsFinished = true;
+        }
+      });
     void omittedObservation?.catch(() => {});
     let checkedRegistryDigest = omittedObservation ? undefined : digestRegistry(knownOmissions);
     try {
@@ -649,7 +658,7 @@ function executeDiscoverySearch(
         admitted.text &&
         !admitted.textField &&
         admitted.sort === 'relevance'
-          ? await config.readBookRankWindow(nativePlan, resumeBook)
+          ? await config.readBookRankWindow(nativePlan, resumeBook, () => omittedReadsFinished)
           : undefined;
       if (resumeBook && !terminalBook) throw new ProblemError('search_restart_required');
       const terminal =

@@ -71,6 +71,7 @@ import type { SearchDisclosureApplication } from './disclosure-application.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { createFreshness } from './freshness.ts';
 import { createBookOwnerReadiness } from './book-owner-readiness.ts';
+import type { AdmissionYield } from '../http/admission.ts';
 import { searchObservation } from './search-context.ts';
 import type {
   PublicDiscoveryConsumerOperations,
@@ -135,6 +136,8 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       subjects: DiscoveryProducerEntry['subjects'];
       deadline: number;
       rankGrantHint?: BookRankGrantHint | null;
+      waitForRank?: AdmissionYield;
+      signal?: AbortSignal;
       resume?: BookRankWindowCursor;
     }>,
   ): Promise<RankedBookWindow | undefined>;
@@ -794,7 +797,11 @@ export function createDefaultDiscoverySearch(
           bookSelection &&
           mountedBookDisclosure &&
           config.readBookRankWindow && {
-            async readBookRankWindow(plan: DiscoveryConsumerCaptureInput, resume?: BookRankWindowCursor) {
+            async readBookRankWindow(
+              plan: DiscoveryConsumerCaptureInput,
+              resume?: BookRankWindowCursor,
+              ownerReadsFinished?: () => boolean,
+            ) {
               const result = await config.readBookRankWindow!({
                 plan,
                 registry,
@@ -804,6 +811,12 @@ export function createDefaultDiscoverySearch(
                 subjects,
                 deadline,
                 ...(bookSelection.rankGrantHint !== undefined && { rankGrantHint: bookSelection.rankGrantHint }),
+                ...(ownerAdmission &&
+                  ownerReadsFinished && {
+                    waitForRank: (dispatch, options) =>
+                      ownerReadsFinished() ? ownerAdmission.wait(dispatch, options) : dispatch(),
+                    ...(ownerAdmission.job.signal && { signal: ownerAdmission.job.signal }),
+                  }),
                 ...(resume && { resume }),
               });
               if (!result) return;

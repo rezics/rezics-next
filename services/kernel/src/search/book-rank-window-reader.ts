@@ -124,7 +124,19 @@ export function createBookRankWindowReader(
       refusals.delete(refusals.keys().next().value!);
     refusals.set(key, until);
   }
-  return async ({ plan, registry, target, meaning, source, subjects, deadline, rankGrantHint, resume }) => {
+  return async ({
+    plan,
+    registry,
+    target,
+    meaning,
+    source,
+    subjects,
+    deadline,
+    rankGrantHint,
+    waitForRank,
+    signal,
+    resume,
+  }) => {
     const index = discoveryIndexName(target.prefix, target.generation);
     const keyForReader = ({ boot, id, epoch, reader }: BookRankGrantHint) =>
       JSON.stringify([index, target.uuid, target.incarnation, boot, id, epoch, reader]);
@@ -307,18 +319,22 @@ export function createBookRankWindowReader(
       const attempt = randomUUID();
       let body: BookRankHitBody;
       try {
-        const response = await receiver.rank(
-          {
-            boot: fresh.boot,
-            id: fresh.id,
-            epoch: fresh.epoch,
-            index,
-            attempt,
-            expires: Math.min(deadline, fresh.expires, Date.now() + 5_000),
-            payload: rank.payload,
-          },
-          { deadline },
-        );
+        const dispatch = () =>
+          receiver.rank(
+            {
+              boot: fresh.boot,
+              id: fresh.id,
+              epoch: fresh.epoch,
+              index,
+              attempt,
+              expires: Math.min(deadline, fresh.expires, Date.now() + 5_000),
+              payload: rank.payload,
+            },
+            { deadline, ...(signal && { signal }) },
+          );
+        // Opening has released its checkout. Fall back on a signed refusal only
+        // after the normal lane has been reacquired.
+        const response = await (waitForRank ? waitForRank(dispatch, { reserveReturn: true }) : dispatch());
         body = response.body as BookRankHitBody;
         verification = { attempt, requestDigest: response.requestDigest };
       } catch (error) {

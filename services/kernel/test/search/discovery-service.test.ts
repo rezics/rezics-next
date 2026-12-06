@@ -452,6 +452,48 @@ test.each(['current', 'unavailable', 'replaced'] as const)(
   },
 );
 
+test('rank transport can release the normal lane only after outside-view owner reads finish', async () => {
+  const f = fixture(false, true);
+  const owner = Promise.withResolvers<void>();
+  const reachedRank = Promise.withResolvers<void>();
+  const search = createDiscoverySearch({
+    ...f.config,
+    async resolve(request) {
+      const scope = await f.config.resolve(request);
+      return {
+        ...scope,
+        async observeOmittedKinds() {
+          await owner.promise;
+          return [];
+        },
+      };
+    },
+    async terminalAsOf() {
+      throw new Error('This test uses the ordinary PIT result');
+    },
+    async readBookRankWindow(_plan, resume, ownerReadsFinished) {
+      expect(resume).toBeUndefined();
+      expect(ownerReadsFinished?.()).toBe(false);
+      reachedRank.resolve();
+      await owner.promise;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(ownerReadsFinished?.()).toBe(true);
+      return undefined;
+    },
+  });
+  const pending = search('anonymous', f.request, f.context);
+  try {
+    await Promise.race([reachedRank.promise, pending]);
+    expect(f.calls).toEqual(['open']);
+    owner.resolve();
+    expect((await pending).next).toBeNull();
+    expect(f.calls).toContain('close-exhausted');
+  } finally {
+    owner.resolve();
+    await Promise.allSettled([pending]);
+  }
+});
+
 test('a refused Book FINAL uses ordinary failed-page cleanup', async () => {
   const f = fixture(false, true);
   f.refuseFinal();
