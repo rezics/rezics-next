@@ -7,7 +7,15 @@ import {
   type SourceBindingRepairSettlementRequest,
 } from '../semantic/source-binding-port.ts';
 import { lockPublicationAdmission, readPublicationFence } from './publication-admission.ts';
-import { encode, decode, encodeRetainedWindow, requireValue, tree, treeByteLength } from './public-filter-codec.ts';
+import {
+  encode,
+  decode,
+  copyCustodyInput,
+  encodeRetainedWindow,
+  requireValue,
+  tree,
+  treeByteLength,
+} from './public-filter-codec.ts';
 import { encodeGenerationPublicationQueried } from './generation-publication-pin.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { canonicalDiscoveryCatalogue, publicFilterCatalogue } from './discovery-catalogue.ts';
@@ -2153,7 +2161,7 @@ export function createPublicFilterCustody(
       });
     },
     openPit(request, search, context, admitPhysicalOpen, claimWork) {
-      const input = decode<typeof request>(encode(request));
+      const input = copyCustodyInput(request);
       lifetime(input.keepAliveMs);
       const rankedOpen = claimWork?.rankedOpen;
       requireValue((input.claim !== undefined) === Boolean(admitPhysicalOpen || rankedOpen));
@@ -2554,7 +2562,7 @@ export function createPublicFilterCustody(
       });
     },
     retainPrepared(request, context) {
-      const input = decode<typeof request>(encode(request));
+      const input = copyCustodyInput(request);
       rows(input.rows);
       text(input.build);
       text(input.covered.observation);
@@ -2598,7 +2606,7 @@ export function createPublicFilterCustody(
       });
     },
     readPreparationFrontier(request, context) {
-      const input = decode<typeof request>(encode(request));
+      const input = copyCustodyInput(request);
       registration(input.registration);
       text(input.build);
       requireValue(typeof input.generation === 'bigint' && input.generation > 0n);
@@ -2620,7 +2628,7 @@ export function createPublicFilterCustody(
       });
     },
     appendPreparationSegment(request, context) {
-      const input = decode<typeof request>(encode(request));
+      const input = copyCustodyInput(request);
       registration(input.registration);
       text(input.consumer.physicalTarget);
       text(input.consumer.incarnation);
@@ -2778,7 +2786,7 @@ export function createPublicFilterCustody(
       });
     },
     retainPreparedSegments(request, context) {
-      const input = decode<typeof request>(encode(request));
+      const input = copyCustodyInput(request);
       registration(input.registration);
       text(input.build);
       text(input.covered.observation);
@@ -2861,7 +2869,7 @@ export function createPublicFilterCustody(
       });
     },
     completePreparationBuild(request, context) {
-      const input = decode<typeof request>(encode(request));
+      const input = copyCustodyInput(request);
       queried(input.queried);
       requireValue(input.queried.snapshot.kind === 'prepared');
       requireValue(
@@ -3023,7 +3031,7 @@ export function createPublicFilterCustody(
       });
     },
     readPreparedWindow(request, context) {
-      const input = decode<typeof request>(encode(request));
+      const input = copyCustodyInput(request);
       queried(input.queried);
       requireValue(input.queried.snapshot.kind === 'prepared');
       text(input.use.token);
@@ -3080,7 +3088,7 @@ export function createPublicFilterCustody(
       );
     },
     acquire(q, context, readConsumerWork = false, previousExecution, continuation) {
-      const input = decode<typeof q>(encode(q));
+      const input = copyCustodyInput(q);
       queried(input);
       if (previousExecution !== undefined) text(previousExecution);
       if (continuation)
@@ -3217,7 +3225,7 @@ export function createPublicFilterCustody(
       });
     },
     appendExecution(request, context) {
-      const input = decode<typeof request>(encode(request));
+      const input = copyCustodyInput(request);
       text(input.execution.id);
       text(input.execution.start.observation);
       rows(input.execution.ownRows);
@@ -3299,7 +3307,7 @@ export function createPublicFilterCustody(
       });
     },
     retainPit(request, context) {
-      const input = decode<typeof request>(encode(request));
+      const input = copyCustodyInput(request);
       text(input.pit);
       queried(input.queried);
       return run(context, async (meter) => {
@@ -3376,7 +3384,7 @@ export function createPublicFilterCustody(
       });
     },
     renewPit(q, keepAliveMs, search, context) {
-      const input = decode<typeof q>(encode(q));
+      const input = copyCustodyInput(q);
       queried(input);
       lifetime(keepAliveMs);
       return run(context, async (meter, context) => {
@@ -3464,7 +3472,7 @@ export function createPublicFilterCustody(
       });
     },
     fenceExhaustedBook(q, release, client, context) {
-      const input = decode<typeof q>(encode(q));
+      const input = copyCustodyInput(q);
       queried(input);
       requireValue(input.snapshot.kind === 'pit' && release.observation === input.snapshot.observation);
       return run(context, async (meter) => {
@@ -3473,7 +3481,7 @@ export function createPublicFilterCustody(
       });
     },
     closeObservation(q, search, context, release, retireBookSource, committedFence) {
-      const input = decode<typeof q>(encode(q));
+      const input = copyCustodyInput(q);
       queried(input);
       if (release) requireValue(release.observation === input.snapshot.observation);
       const ownBookSource =
