@@ -267,11 +267,10 @@ two dedicated to health probes. Budget those connections per server alongside wo
 `KERNEL_HTTP_PERMITS` sets concurrent native HTTP jobs (default 8, range 1–128). Four independent permits verify
 bearers. Admission has at most 32 queued waiters across lanes. A signed request for a gated route, rate-charged
 route or marked native read returns `503 overloaded` before its account lookup if normal work can neither start
-nor enter the queue. Normal and health work can displace a queued bearer. Subject Search, Subject Create and
-other native work share the normal permits. Their waiting queues drain in rotation and preserve arrival order
-within each class. At saturation an arriving class can take a waiting slot from a longer class by refusing
-its newest eligible waiter. Started jobs and funded permit returns keep their place. Search uses its normal
-permit for sequential Access preparation. Size native permits from measured held time and size connections from measured
+nor enter the queue. Normal and health work can displace a queued bearer. Subject Search uses one normal permit
+for its opening platform gates and sequential Access preparation. Subject Create uses its normal permit for
+its mounted write-rate charge and creation, including receipt replay. Size native permits from measured held
+time and size connections from measured
 checkout demand and database headroom. The worker also requires
 `KERNEL_RATING_COUNTER_SECRET`, a canonical base64url value containing at least 32 bytes, shared by every worker
 instance so controller counts remain stable.

@@ -214,12 +214,11 @@ test('an overloaded request is served as a problem document', async () => {
   await holder;
 });
 
-test('mounted Book Search claims its queue class before reading the current platform opening', async () => {
-  const admission = new Admission({ permits: 1, reserved: 1, queue: 2 });
+test('mounted Book Search reads the current platform opening only when admitted', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 1 });
   const busy = gate();
   const running = admission.run('normal', later(), () => busy.opened);
   const first = admission.run('normal', later(), () => 'oldest');
-  const replaced = admission.run('normal', later(), () => 'tail').catch((error: unknown) => error);
   const app = searchRoutes(createApp({ pool, admission }), { pool, routeKey: new Uint8Array(32).fill(13) });
   const trace = observeSql(pool);
   const openings = () => trace.records.filter(({ statement }) => statement === openingAdmission.sql);
@@ -241,14 +240,15 @@ test('mounted Book Search claims its queue class before reading the current plat
         }),
       }),
     );
-  const reply = search();
   try {
-    expect(await Promise.race([replaced, reply])).toMatchObject({ code: 'overloaded' });
-    expect(admission.waiting).toBe(2);
+    const overloaded = await search();
+    expect(overloaded.status).toBe(503);
+    expect(await overloaded.json()).toMatchObject({ code: 'overloaded' });
+    expect(admission.waiting).toBe(1);
     expect(openings()).toHaveLength(0);
     busy.open();
     expect(await first).toBe('oldest');
-    const response = await reply;
+    const response = await search();
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({ code: 'platform_closed' });
     expect(openings()).toHaveLength(1);

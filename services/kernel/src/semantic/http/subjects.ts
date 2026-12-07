@@ -64,7 +64,6 @@ import {
   idempotencyKeyOf,
   requestDigest,
   nativeWritePreflight,
-  requestAdmissionGroup,
   requiresNativeAdmission,
   SESSION_HEADER,
 } from '../../http/request.ts';
@@ -865,7 +864,6 @@ function subjectRoutes(
         },
         detail: {
           operationId: 'subject.create',
-          [requestAdmissionGroup]: 'subject-create',
           [nativeWritePreflight]: true,
           'x-exposure': 'public',
           'x-action': 'subject:create',

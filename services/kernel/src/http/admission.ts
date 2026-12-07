@@ -5,19 +5,15 @@ export const ADMISSION_LIMITS = { permits: 8, reserved: 2, bearer: 4, queue: 32 
 const MAX_RESERVED_NORMAL_RETURNS = 2;
 
 export type AdmissionLane = 'normal' | 'reserved';
-const normalQueues = ['normal', 'subject-search', 'subject-create'] as const;
-type NormalQueue = (typeof normalQueues)[number];
-export type RequestAdmissionGroup = Exclude<NormalQueue, 'normal'>;
-export type JobContext = { deadline: number; signal?: AbortSignal; admissionGroup?: RequestAdmissionGroup };
+export type JobContext = { deadline: number; signal?: AbortSignal };
+
 type AdmissionWork = AdmissionLane | 'bearer';
-type Queue = NormalQueue | Exclude<AdmissionWork, 'normal'>;
 
 type HeldNormalJob = { context: JobContext; pending?: Promise<unknown> };
 type Limits = { permits: number; reserved: number; bearer?: number; queue: number; normalQueue?: number };
 type Waiter = {
-  queue: Queue;
+  lane: AdmissionWork;
   context: JobContext;
-  protectedReturn: boolean;
   resolve: (release: () => void) => void;
   reject: (reason: unknown) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -53,14 +49,7 @@ export function requireLiveJob(context: JobContext): void {
 export class Admission {
   private readonly limits: Limits & { bearer: number };
   private readonly active = { normal: 0, reserved: 0, bearer: 0 };
-  private readonly queues: Record<Queue, WaitQueue> = {
-    normal: waitQueue(),
-    'subject-search': waitQueue(),
-    'subject-create': waitQueue(),
-    reserved: waitQueue(),
-    bearer: waitQueue(),
-  };
-  private nextNormalQueue = 0;
+  private readonly queues = { normal: waitQueue(), reserved: waitQueue(), bearer: waitQueue() };
   private queued = 0;
   private readonly normalJobs = new WeakMap<AdmissionYield, HeldNormalJob>();
   private reservedNormalReturns = 0;
@@ -90,48 +79,16 @@ export class Admission {
 
   private requireNormalCapacity(context: JobContext): void {
     requireLiveJob(context);
-    if (!this.available('normal') && this.waitingAdmission(context.admissionGroup ?? 'normal') === false)
-      throw overloaded();
+    if (!this.available('normal') && this.queueFull() && !this.queues.bearer.tail) throw overloaded();
   }
 
   private queueFull() {
     return this.queued + this.reservedNormalReturns >= this.limits.queue;
   }
 
-  private normalWaiting() {
-    return this.queues.normal.size + this.queues['subject-search'].size + this.queues['subject-create'].size;
-  }
-
-  /** An arriving class can claim a slot from a longer normal queue. Running work and funded returns keep custody. */
-  private waitingAdmission(queue: Queue): Waiter | true | false {
-    const full = this.queueFull();
-    const normal = queue !== 'reserved' && queue !== 'bearer';
-    const normalFull =
-      normal &&
-      this.limits.normalQueue !== undefined &&
-      this.normalWaiting() + this.reservedNormalReturns >= this.limits.normalQueue;
-    if (!full && !normalFull) return true;
-    if (queue === 'bearer') return false;
-    if (!normalFull && this.queues.bearer.tail) return this.queues.bearer.tail;
-    if (!normal) return false;
-    let largest = this.queues[queue].size + 1;
-    let displaced: Waiter | undefined;
-    for (const other of normalQueues) {
-      const waiting = this.queues[other];
-      if (waiting.size <= largest) continue;
-      let tail = waiting.tail;
-      while (tail?.protectedReturn) tail = tail.previous;
-      if (tail) {
-        largest = waiting.size;
-        displaced = tail;
-      }
-    }
-    return displaced ?? false;
-  }
-
   private canReserveNormalReturn() {
     if (this.reservedNormalReturns >= MAX_RESERVED_NORMAL_RETURNS) return false;
-    const queuedNormal = this.normalWaiting();
+    const queuedNormal = this.queues.normal.size;
     // Releasing this permit drains one normal waiter synchronously. Its queue
     // position can fund the return even when the queue is currently full.
     const handoff = queuedNormal > 0 ? 1 : 0;
@@ -188,7 +145,7 @@ export class Admission {
         failure = error;
         failed = true;
       } finally {
-        // Exchange this position for the class's FIFO reacquisition in the same turn.
+        // Exchange this position for the FIFO reacquisition in the same turn.
         if (reserveReturn) this.reservedNormalReturns--;
       }
       if (finished) {
@@ -197,7 +154,7 @@ export class Admission {
       }
       if (!context.signal?.aborted) {
         try {
-          const acquired = await this.acquire(lane, context, reserveReturn);
+          const acquired = await this.acquire(lane, context);
           if (finished) {
             acquired();
             throw new Error('Admission job finished before permit reacquisition');
@@ -233,25 +190,34 @@ export class Admission {
     }
   }
 
-  private async acquire(lane: AdmissionWork, context: JobContext, protectedReturn = false): Promise<() => void> {
+  private async acquire(lane: AdmissionWork, context: JobContext): Promise<() => void> {
     requireLiveJob(context);
     const available = this.available(lane);
     if (available) {
       this.active[lane]++;
       return this.release(lane);
     }
-    const name = lane === 'normal' ? (context.admissionGroup ?? lane) : lane;
-    const admission = this.waitingAdmission(name);
-    if (admission === false) throw overloaded();
-    if (admission !== true) this.remove(admission, overloaded());
+    const normalQueue = this.limits.normalQueue;
+    if (
+      lane === 'normal' &&
+      normalQueue !== undefined &&
+      this.queues.normal.size + this.reservedNormalReturns >= normalQueue
+    ) {
+      return Promise.reject(overloaded());
+    }
+    if (this.queueFull()) {
+      // An untouched bearer can retry. Keep room for work that already authenticated.
+      const displaced = lane === 'bearer' ? undefined : this.queues.bearer.tail;
+      if (!displaced) throw overloaded();
+      this.remove(displaced, overloaded());
+    }
 
     return new Promise((resolve, reject) => {
       const remaining = Math.max(0, context.deadline - Date.now());
-      const queue = this.queues[name];
+      const queue = this.queues[lane];
       const waiter: Waiter = {
-        queue: name,
+        lane,
         context,
-        protectedReturn,
         resolve,
         reject,
         timer: setTimeout(() => this.remove(waiter, overloaded()), remaining),
@@ -290,7 +256,7 @@ export class Admission {
   }
 
   private detach(waiter: Waiter): boolean {
-    const queue = this.queues[waiter.queue];
+    const queue = this.queues[waiter.lane];
     const { previous, next } = waiter;
     if (!previous && queue.head !== waiter) return false;
     if (previous) previous.next = next;
@@ -310,9 +276,9 @@ export class Admission {
   }
 
   private drain(lane: AdmissionWork): void {
-    while (this.available(lane)) {
-      const waiter = lane === 'normal' ? this.nextNormalWaiter() : this.queues[lane].head;
-      if (!waiter) break;
+    const queue = this.queues[lane];
+    while (queue.head && this.available(lane)) {
+      const waiter = queue.head;
       this.detach(waiter);
       if (waiter.context.signal?.aborted) {
         waiter.reject(abortReason(waiter.context.signal));
@@ -324,17 +290,6 @@ export class Admission {
       }
       this.active[lane]++;
       waiter.resolve(this.release(lane));
-    }
-  }
-
-  private nextNormalWaiter(): Waiter | undefined {
-    for (let offset = 0; offset < normalQueues.length; offset++) {
-      const index = (this.nextNormalQueue + offset) % normalQueues.length;
-      const waiter = this.queues[normalQueues[index]!].head;
-      if (waiter) {
-        this.nextNormalQueue = (index + 1) % normalQueues.length;
-        return waiter;
-      }
     }
   }
 }

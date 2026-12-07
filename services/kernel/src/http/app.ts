@@ -258,11 +258,7 @@ export function createApp({
     })
     .derive(async ({ request, route, set }) => {
       const mounted = mountedFor(request, route);
-      const job = {
-        deadline: deadlineFor(requestDeadlineMs),
-        signal: request.signal,
-        ...(mounted?.admissionGroup !== undefined && { admissionGroup: mounted.admissionGroup }),
-      };
+      const job = { deadline: deadlineFor(requestDeadlineMs), signal: request.signal };
       const actor =
         request.headers.get('authorization') === null || invalidJsonBodies.has(request)
           ? { kind: 'anonymous' as const }

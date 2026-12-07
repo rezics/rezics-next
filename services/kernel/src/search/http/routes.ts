@@ -38,7 +38,7 @@ import { noteKernelSearchMode } from '../../telemetry.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { createApp } from '../../http/app.ts';
-import { actionCatalogue, requestAdmissionGroup, type AdmissionYield } from '../../http/request.ts';
+import { actionCatalogue, requiresNativeAdmission, type AdmissionYield } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { globalReadEligibility } from '../../semantic/eligibility.ts';
@@ -327,7 +327,7 @@ export function searchRoutes<App>(
         },
         detail: {
           operationId: 'subject.search',
-          [requestAdmissionGroup]: 'subject-search',
+          [requiresNativeAdmission]: true,
           'x-exposure': 'public',
           'x-action': 'subject:read',
           'x-private-response': true,

@@ -113,12 +113,10 @@ and sustained acceptance still open.
 
 ### Admission queue work
 
-The normal, reserved and bearer lanes share one waiting budget. Normal service rotates among
-Subject Search, Subject Create and the other mounted native operations, preserving FIFO within
-each class. At saturation the newest eligible waiter in a longer normal class can yield its
-waiting slot to a shorter class. Active permits and funded returns stay with their jobs.
-Reserved and bearer service keep their own FIFO order.
-In the earlier shared-FIFO local paired Bun run, the median CPU for 1,800 full 32-slot queue waves fell from 81.31 to
+Native, reserved and bearer waiters each use a FIFO, with one shared waiting budget. Removing a
+cancelled waiter, taking the next waiter, and displacing the most recent untouched bearer use
+constant queue work. The cancelled and displaced waiters leave the remaining per-lane order intact.
+In a local paired Bun run, the median CPU for 1,800 full 32-slot queue waves fell from 81.31 to
 76.67 ms over eight samples per arm. Each wave matched all outcomes, including middle cancellation
 and newest bearer displacement. This prices the queue in isolation. The mounted admission and
 yield suites cover saturation, independent health capacity, deadlines and reserved return.
