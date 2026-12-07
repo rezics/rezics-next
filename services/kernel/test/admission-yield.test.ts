@@ -8,6 +8,67 @@ function gate() {
   return { open, opened };
 }
 
+test('shared admission serves distinct request classes in turn and displaces only an unstarted tail', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, bearer: 1, queue: 5, normalQueue: 4 });
+  const release = gate();
+  const running = admission.run('normal', later(), () => release.opened);
+  const order: string[] = [];
+  const first = admission.run('normal', later(), () => order.push('detail one'));
+  const second = admission.run('normal', later(), () => order.push('detail two'));
+  const displaced = [3, 4].map((n) =>
+    admission.run('normal', later(), () => order.push(`detail ${n}`)).catch((error: unknown) => error),
+  );
+  const search = { ...later(), admissionGroup: 'subject-search' as const };
+  const create = { ...later(), admissionGroup: 'subject-create' as const };
+  expect(await admission.verify(create, true, async () => 'verified')).toBe('verified');
+  const searched = admission.run('normal', search, () => order.push('search'));
+  const created = admission.run('normal', create, () => order.push('create'));
+  expect(admission.waiting).toBe(4);
+  for (const result of await Promise.all(displaced)) {
+    expect(result).toMatchObject({ code: 'overloaded', headers: { 'retry-after': '1' } });
+  }
+  expect(await admission.run('reserved', later(), async () => 'healthy')).toBe('healthy');
+  release.open();
+  await Promise.all([running, first, second, searched, created]);
+  expect(order).toEqual(['detail one', 'search', 'create', 'detail two']);
+  expect(admission.running).toEqual({ normal: 0, bearer: 0, reserved: 0 });
+  expect(admission.waiting).toBe(0);
+});
+
+test('a funded normal return keeps its queue position under competing request classes', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 3 });
+  const startYield = gate();
+  const returnNow = gate();
+  const active = gate();
+  const waiting = Promise.withResolvers<void>();
+  const order: string[] = [];
+  const returning = admission.run('normal', later(), async (yieldPermit) => {
+    await startYield.opened;
+    await yieldPermit(
+      () => {
+        waiting.resolve();
+        return returnNow.opened;
+      },
+      { reserveReturn: true },
+    );
+    order.push('returned');
+  });
+  const first = admission.run('normal', later(), () => active.opened);
+  const older = admission.run('normal', later(), () => order.push('older'));
+  const tail = admission.run('normal', later(), () => order.push('tail')).catch((error: unknown) => error);
+  startYield.open();
+  await waiting.promise;
+  returnNow.open();
+  await returnNow.opened;
+  await Promise.resolve();
+  const search = admission.run('normal', { ...later(), admissionGroup: 'subject-search' }, () => order.push('search'));
+  expect(await tail).toMatchObject({ code: 'overloaded' });
+  active.open();
+  await Promise.all([first, older, returning, search]);
+  expect(order).toEqual(['search', 'older', 'returned']);
+  expect(admission.waiting).toBe(0);
+});
+
 test('a yielded normal permit admits queued work and reacquires before the reader continues', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 2 });
   const pause = gate();

@@ -63,6 +63,7 @@ import {
   IDEMPOTENCY_HEADER,
   idempotencyKeyOf,
   requestDigest,
+  requestAdmissionGroup,
   requiresNativeAdmission,
   SESSION_HEADER,
 } from '../../http/request.ts';
@@ -863,6 +864,7 @@ function subjectRoutes(
         },
         detail: {
           operationId: 'subject.create',
+          [requestAdmissionGroup]: 'subject-create',
           'x-exposure': 'public',
           'x-action': 'subject:create',
           'x-resource-types': ['semantic.subject', 'semantic.revision'],

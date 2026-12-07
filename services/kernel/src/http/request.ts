@@ -1,12 +1,15 @@
 export { idempotencyKeyOf } from './idempotency-key.ts';
 export { requestDigest, anonymousCommandTarget, anonymousRequestDigest } from '../command/request.ts';
 import type { ActionCatalogue } from '../request/access.ts';
+import type { RequestAdmissionGroup } from './admission.ts';
 import { kernelWriteRateFor } from './write-rate-routes.ts';
 export { SESSION_HEADER, IDEMPOTENCY_HEADER } from './headers.ts';
 export type { Admission, AdmissionYield, JobContext } from './admission.ts';
 
 /** Marks public uncharged handlers that enter the normal lane after authentication. */
 export const requiresNativeAdmission = Symbol('requiresNativeAdmission');
+/** A mounted operation's native queue class. */
+export const requestAdmissionGroup = Symbol('requestAdmissionGroup');
 
 const ACTION_PATTERN = /^[a-z][a-z_]*:[a-z][a-z_]*$/;
 const OPERATION_PATTERN = /^[a-z][a-z_]*\.[a-z][a-z_]*$/;
@@ -17,6 +20,7 @@ export type MountedRoute = {
   path: string;
   hooks?: { detail?: unknown };
   requiresNormal?: boolean;
+  admissionGroup?: RequestAdmissionGroup;
 };
 
 type RouteApp = {
@@ -141,12 +145,16 @@ export class MountedRouteCatalogue {
       if (detail['x-rate-limit'] === undefined && composedRate) detail['x-rate-limit'] = composedRate;
       const rate = detail['x-rate-limit'];
       if (isRecord(rate)) detail['x-rate-limit'] = Object.freeze({ ...rate });
+      const group = requestAdmissionGroup in detail ? detail[requestAdmissionGroup] : undefined;
+      const admissionGroup = group === 'subject-search' || group === 'subject-create' ? group : undefined;
       const requiresNormal =
+        admissionGroup !== undefined ||
         (requiresNativeAdmission in detail && detail[requiresNativeAdmission] === true) ||
         rate !== undefined ||
         (typeof detail['x-exposure'] === 'string' && detail['x-exposure'].startsWith('gate:'));
       const mounted = Object.freeze({
         requiresNormal,
+        ...(admissionGroup !== undefined && { admissionGroup }),
         method: route.method.toUpperCase(),
         path: route.path,
         hooks: Object.freeze({ detail: Object.freeze(detail) }),

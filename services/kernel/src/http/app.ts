@@ -250,11 +250,16 @@ export function createApp({
       if (error) throw error;
     })
     .derive(async ({ request, route, set }) => {
-      const job = { deadline: deadlineFor(requestDeadlineMs), signal: request.signal };
+      const mounted = mountedFor(request, route);
+      const job = {
+        deadline: deadlineFor(requestDeadlineMs),
+        signal: request.signal,
+        ...(mounted?.admissionGroup !== undefined && { admissionGroup: mounted.admissionGroup }),
+      };
       const actor =
         request.headers.get('authorization') === null || invalidJsonBodies.has(request)
           ? { kind: 'anonymous' as const }
-          : await admission.verify(job, mountedFor(request, route)?.requiresNormal === true, () =>
+          : await admission.verify(job, mounted?.requiresNormal === true, () =>
               measurePostHistoryPhase('authentication', async () => {
                 try {
                   return await actorOf(accessForApp(), request, { pool, deadline: job.deadline, signal: job.signal });
