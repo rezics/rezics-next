@@ -1,5 +1,5 @@
 -- Only Global links contribute to stored aggregate counts.
-WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), changes AS MATERIALIZED (
+WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), proposed AS MATERIALIZED (
   SELECT change.*, COALESCE(change.context_id, '00000000-0000-8000-8000-000000000000'::uuid) AS ctx,
     COALESCE(change.suppressed, false) AS suppression, :transaction_id::uuid AS transaction_id
   FROM jsonb_to_recordset(:changes::jsonb) AS change(
@@ -8,6 +8,11 @@ WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), changes AS MAT
     source_revision integer, source_security_revision bigint, source_key_revision integer, refresh_keys text,
     target_revision integer, target_type text, external text, value text, present boolean
   )
+), sources AS MATERIALIZED (
+  SELECT subject_id, statement_id, semantic.relation_source_copy_allowed(subject_id, statement_id) AS allowed
+  FROM (SELECT DISTINCT subject_id, statement_id FROM proposed) AS keys
+), changes AS MATERIALIZED (
+  SELECT proposed.* FROM proposed JOIN sources USING (subject_id, statement_id) WHERE sources.allowed
 ), refreshed_holder AS (
   UPDATE semantic.outbound_link AS link
   SET source_key_revision = COALESCE(c.source_key_revision, c.source_revision),

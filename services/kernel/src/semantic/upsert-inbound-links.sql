@@ -1,11 +1,16 @@
 -- Only Global links contribute to stored aggregate counts.
-WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), changes AS MATERIALIZED (
+WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), proposed AS MATERIALIZED (
   SELECT change.*, COALESCE(change.context_id, '00000000-0000-8000-8000-000000000000'::uuid) AS ctx, COALESCE(change.suppressed, false) AS suppression, :transaction_id::uuid AS transaction_id
   FROM jsonb_to_recordset(:changes::jsonb) AS change(
     erasure_roles jsonb, context_id uuid, suppressed boolean, subject_id uuid, property text, source_subject_id uuid, statement_id uuid,
     source_revision integer, source_security_revision bigint, source_key_revision integer, refresh_keys boolean, present boolean,
     source_type text, source_published_at timestamptz, order_key text, filter_value uuid
   )
+), sources AS MATERIALIZED (
+  SELECT source_subject_id, statement_id, semantic.relation_source_copy_allowed(source_subject_id, statement_id) AS allowed
+  FROM (SELECT DISTINCT source_subject_id, statement_id FROM proposed) AS keys
+), changes AS MATERIALIZED (
+  SELECT proposed.* FROM proposed JOIN sources USING (source_subject_id, statement_id) WHERE sources.allowed
 ), refreshed AS (
   -- A scan captures keys outside this write. It has no authority to recreate membership.
   UPDATE semantic.inbound_link AS link

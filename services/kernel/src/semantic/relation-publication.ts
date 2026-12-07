@@ -12,7 +12,6 @@ import { redirectOf } from './subject-redirect.ts';
 import {
   armRelationReceiver,
   RelationReceiverStaleError,
-  requireCurrentRelationReceiver,
   settleRelationReceiver,
   type ReceiverMemberKey,
   type ReceiverRange,
@@ -29,8 +28,7 @@ import readNextPublication from './read-next-relation-publication.sql';
 import recordPublication from './record-relation-publication.sql';
 import readPublication from './read-relation-publication.sql';
 import readRepairCandidates from './read-relation-repair-candidates.sql';
-import readWithdrawalContexts from './read-relation-withdrawal-contexts.sql';
-import readWithdrawalRedirects from './read-relation-withdrawal-redirects.sql';
+import readWithdrawalMembers from './read-relation-withdrawal-members.sql';
 import removeWithdrawnMembers from './remove-withdrawn-relation-members.sql';
 
 export type RelationRepairMarker = Readonly<{ publication_id: string; slot_id: string }>;
@@ -63,13 +61,15 @@ export type RelationPublicationSource = RelationOrigin & {
   needsPayloads?: true;
 };
 type RelationPublicationWork = NonNullable<Awaited<ReturnType<typeof readRelationPublication>>>;
+type PhysicalRelationKey = { key: string; route: number };
 type RelationWithdrawal = {
   candidate: string;
-  after: string | null;
+  inbound: boolean;
+  after: PhysicalRelationKey | null;
   page: {
-    through: string;
+    through: PhysicalRelationKey;
     next: number;
-    deliveries: ReceiverMemberKey[][];
+    deliveries: PhysicalRelationKey[][];
   } | null;
 };
 type WithdrawalReceipt = { partition: number; epoch: number; position: string; transaction_id: string };
@@ -137,43 +137,30 @@ export function readRelationPublicationSources(
   });
 }
 
-/** Remove one addressed page of physical copies after the owning Source has irreversibly withdrawn. */
-export async function withdrawRelationPublicationMembers(
+/** Remove a physical page at its receiving home, including receivers that now redirect. */
+async function withdrawRelationPublicationMembers(
   pool: Pool,
   attempt: RelationPublicationAttempt,
   source: Pick<RelationPublicationSource, 'subject' | 'slot'>,
-  keys: readonly ReceiverMemberKey[],
+  candidate: string,
+  inbound: boolean,
+  keys: readonly PhysicalRelationKey[],
 ) {
-  if (!keys.length || keys.length > 100) throw new RangeError('Relation withdrawal requires a bounded receiving page');
+  if (!keys.length || keys.length > 64) throw new RangeError('Relation withdrawal requires a bounded receiving page');
   const partition = partitionOf(keys[0]!.route);
-  for (const key of keys) {
-    if (
-      routeOf(key.subject) !== key.route ||
-      partitionOf(key.route) !== partition ||
-      (key.inbound ? key.opposite !== source.subject : key.subject !== source.subject || key.slot !== source.slot)
-    )
-      throw new TypeError('Relation withdrawal requires exact receiving keys for its Source');
-  }
-  const candidates = [...new Set(keys.map(({ statement }) => statement))];
+  if (keys.some(({ route }) => partitionOf(route) !== partition))
+    throw new TypeError('Relation withdrawal requires one receiving home');
   return runCommand(pool, { partition, basis: relationWithdrawalBasis }, async (tx, { transactionId }) => {
-    await requireCurrentRelationReceiver(tx, attempt, keys);
-    const states = await readRelationPublicationSources(tx, source, candidates);
-    if (states.length !== candidates.length || states.some(({ state }) => state !== 'withdrawn')) return noEffect(null);
+    const states = await readRelationPublicationSources(tx, source, [candidate]);
+    if (states[0]?.state !== 'withdrawn') return noEffect(false);
     await recordSemanticSourceCommit(tx, transactionId);
-    const removed = await removeWithdrawnMembers.run(tx, {
-      keys: keys.map((key) => ({
-        route: key.route,
-        subject_id: key.subject,
-        context_id: key.context,
-        property: key.property,
-        inbound: key.inbound,
-        opposite_id: key.opposite,
-        statement_id: key.statement,
-        filter_value: key.filter,
-        slot_id: key.inbound ? null : key.slot,
-      })),
+    await removeWithdrawnMembers.run(tx, {
+      source_subject: source.subject,
+      candidate,
+      inbound,
+      keys: keys.map(({ route, key }) => ({ route, erasure_key: key })),
     });
-    return { value: removed.removed, events: [publicationProgress(attempt)] };
+    return { value: true, events: [publicationProgress(attempt)] };
   });
 }
 
@@ -419,14 +406,21 @@ async function stepRelationWithdrawal(
     await save(withdrawal, null, null);
     return;
   }
-  const { after, candidate, page } = withdrawal;
+  const { after, candidate, inbound, page } = withdrawal;
   if (page) {
-    const received = await withdrawRelationPublicationMembers(pool, attempt, source, page.deliveries[page.next]!);
-    if (received.value !== 0) return;
+    const received = await withdrawRelationPublicationMembers(
+      pool,
+      attempt,
+      source,
+      candidate,
+      inbound,
+      page.deliveries[page.next]!,
+    );
+    if (!received.value) return;
     const next = page.next + 1;
     await save(
       next === page.deliveries.length
-        ? { candidate, after: page.through, page: null }
+        ? { ...withdrawal, after: page.through, page: null }
         : { ...withdrawal, page: { ...page, next } },
       null,
       {
@@ -438,49 +432,34 @@ async function stepRelationWithdrawal(
     );
     return;
   }
-  const addresses = source.changes
-    .filter(({ statement }) => statement === candidate)
-    .flatMap((change) => relationPublicationMemberKeys(source, change, change.target ?? undefined));
-  if (!addresses.length) throw new Error('Relation withdrawal has no receiving addresses');
-  const contexts = await withReadTransaction(pool, async (client) => {
-    const route = routeOf(source.subject)!;
-    await partitionReadClient(client, partitionOf(route));
-    if (after === null) {
-      const receivers = [...new Set([source.subject, ...addresses.map(({ subject }) => subject)])];
-      for (let offset = 0; offset < receivers.length; offset += 100) {
-        const history = await readWithdrawalRedirects.run(client, { targets: receivers.slice(offset, offset + 100) });
-        // A moved copy can still exist at an earlier terminal, outside the current receiving plan.
-        if (history.has_history) return;
-      }
-      return [GLOBAL_SUBJECT_CONTEXT];
-    }
-    const rows = await readWithdrawalContexts.run(client, {
-      route,
-      subject_id: source.subject,
-      slot_id: source.slot,
-      after,
-      page_size: Math.max(1, Math.floor(64 / addresses.length)),
+  const members = await withReadTransaction(pool, async (client) => {
+    const states = await readRelationPublicationSources(client, source, [candidate]);
+    if (states[0]?.state !== 'withdrawn') return;
+    const rows = await readWithdrawalMembers.run(client, {
+      source_route: routeOf(source.subject)!,
+      source_subject: source.subject,
+      candidate,
+      inbound,
+      after_key: after?.key ?? '0',
+      after_route: after?.route ?? 0,
     });
-    return rows.map(({ context_id }) => context_id!);
+    return rows.map(({ erasure_key, route }) => ({ key: erasure_key!, route: route! }));
   });
-  if (!contexts) return;
-  if (!contexts.length) {
-    await save(null, candidate, null);
+  if (!members) return;
+  if (!members.length) {
+    if (inbound) await save(null, candidate, null);
+    else await save({ ...withdrawal, inbound: true, after: null }, null, null);
     return;
   }
-  const homes = new Map<number, ReceiverMemberKey[]>();
-  for (const address of addresses) {
-    const partition = partitionOf(address.route);
+  const homes = new Map<number, PhysicalRelationKey[]>();
+  for (const member of members) {
+    const partition = partitionOf(member.route);
     const keys = homes.get(partition) ?? [];
-    for (const context of contexts) keys.push({ ...address, context });
+    keys.push(member);
     homes.set(partition, keys);
   }
-  const deliveries: ReceiverMemberKey[][] = [];
-  for (const [, keys] of [...homes].sort(([left], [right]) => left - right)) {
-    for (let offset = 0; offset < keys.length; offset += 100) deliveries.push(keys.slice(offset, offset + 100));
-  }
-  const through = after === null ? NIL_UUID : contexts.at(-1)!;
-  await save({ ...withdrawal, page: { through, next: 0, deliveries } }, null, null);
+  const deliveries = [...homes].sort(([left], [right]) => left - right).map(([, keys]) => keys);
+  await save({ ...withdrawal, page: { through: members.at(-1)!, next: 0, deliveries } }, null, null);
 }
 
 /** Resolve origin ranges on a read snapshot, then reserve them before any receiving command. */
@@ -569,7 +548,7 @@ export async function stepRelationPublication(
     if (work.phase === 'armed' || work.phase === 'projected') {
       const pending = work.withdrawal as RelationWithdrawal | null;
       const candidate = pending ? null : await findWithdrawnCandidate(pool, source, withdrawn);
-      const withdrawal = pending ?? (candidate ? { candidate, after: null, page: null } : null);
+      const withdrawal = pending ?? (candidate ? { candidate, inbound: false, after: null, page: null } : null);
       if (withdrawal) {
         await stepRelationWithdrawal(pool, source, attempt, work, withdrawal);
         return false;

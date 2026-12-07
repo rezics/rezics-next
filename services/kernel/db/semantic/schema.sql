@@ -269,6 +269,22 @@ END $$;
 
 
 --
+-- Name: advance_relation_source_erasure_home(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.advance_relation_source_erasure_home() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE semantic.relation_source_erasure_home
+  SET generation = generation + 1
+  WHERE partition_no = NEW.route / 16;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: advance_subject_privacy_fanout_v1(integer, text, bigint, integer); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -6549,6 +6565,41 @@ $$;
 
 
 --
+-- Name: relation_source_copy_allowed(uuid, uuid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.relation_source_copy_allowed(source_subject uuid, statement_id uuid) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+DECLARE source_route integer;
+DECLARE source_private boolean;
+DECLARE home_state text;
+BEGIN
+  source_route := get_byte(uuid_send(source_subject), 10) * 256 + get_byte(uuid_send(source_subject), 11);
+  SELECT candidate.erasure_private, home.write_state INTO source_private, home_state
+  FROM semantic.candidate AS candidate
+  LEFT JOIN LATERAL (
+    SELECT topology.write_state FROM semantic.identity_home AS topology
+    WHERE topology.partition_no = source_route / 16
+    FOR SHARE OF topology NOWAIT
+  ) AS home ON true
+  WHERE (candidate.route, candidate.subject_id, candidate.candidate_id) = (source_route, source_subject, statement_id)
+    AND candidate.relation
+  FOR SHARE OF candidate NOWAIT;
+  IF NOT FOUND THEN
+    PERFORM FROM semantic.relation_source_erasure_home AS erasure
+    WHERE erasure.partition_no = source_route / 16 FOR SHARE OF erasure NOWAIT;
+    RETURN FOUND;
+  END IF;
+  IF home_state IS DISTINCT FROM 'active' THEN
+    RAISE EXCEPTION 'Relation Source home is unavailable' USING ERRCODE = '40001';
+  END IF;
+  RETURN NOT source_private;
+END;
+$$;
+
+
+--
 -- Name: require_record_source_member(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -12586,7 +12637,9 @@ CREATE TABLE semantic.relation_publication_withdrawal_receipt (
     origin_position bigint CONSTRAINT relation_publication_withdrawal_receip_origin_position_not_null NOT NULL,
     generation integer NOT NULL,
     candidate_id uuid NOT NULL,
-    through_context uuid CONSTRAINT relation_publication_withdrawal_receip_through_context_not_null NOT NULL,
+    inbound boolean NOT NULL,
+    through_key bigint NOT NULL,
+    through_route integer NOT NULL,
     delivery_no integer NOT NULL,
     receiver_partition integer CONSTRAINT relation_publication_withdrawal_rec_receiver_partition_not_null NOT NULL,
     receiver_epoch integer NOT NULL,
@@ -12596,7 +12649,9 @@ CREATE TABLE semantic.relation_publication_withdrawal_receipt (
     CONSTRAINT relation_publication_withdrawal_receipt_delivery_no_check CHECK ((delivery_no >= 0)),
     CONSTRAINT relation_publication_withdrawal_receipt_generation_check CHECK ((generation > 0)),
     CONSTRAINT relation_publication_withdrawal_receipt_receiver_epoch_check CHECK ((receiver_epoch > 0)),
-    CONSTRAINT relation_publication_withdrawal_receipt_receiver_position_check CHECK ((receiver_position > 0))
+    CONSTRAINT relation_publication_withdrawal_receipt_receiver_position_check CHECK ((receiver_position > 0)),
+    CONSTRAINT relation_publication_withdrawal_receipt_through_key_check CHECK ((through_key > 0)),
+    CONSTRAINT relation_publication_withdrawal_receipt_through_route_check CHECK (((through_route >= 0) AND (through_route <= 65535)))
 );
 
 
@@ -12615,6 +12670,18 @@ CREATE TABLE semantic.relation_receiver_coverage (
     CONSTRAINT relation_receiver_coverage_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT relation_receiver_coverage_generation_check CHECK ((generation > 0)),
     CONSTRAINT relation_receiver_coverage_property_check CHECK ((property <> ''::text))
+);
+
+
+--
+-- Name: relation_source_erasure_home; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.relation_source_erasure_home (
+    partition_no integer NOT NULL,
+    generation bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT relation_source_erasure_home_generation_check CHECK ((generation >= 0)),
+    CONSTRAINT relation_source_erasure_home_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
 );
 
 
@@ -15298,7 +15365,7 @@ ALTER TABLE ONLY semantic.relation_publication
 --
 
 ALTER TABLE ONLY semantic.relation_publication_withdrawal_receipt
-    ADD CONSTRAINT relation_publication_withdrawal_receipt_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position, generation, candidate_id, through_context, delivery_no);
+    ADD CONSTRAINT relation_publication_withdrawal_receipt_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position, generation, candidate_id, inbound, through_key, through_route, delivery_no);
 
 
 --
@@ -15307,6 +15374,14 @@ ALTER TABLE ONLY semantic.relation_publication_withdrawal_receipt
 
 ALTER TABLE ONLY semantic.relation_receiver_coverage
     ADD CONSTRAINT relation_receiver_coverage_pkey PRIMARY KEY (route, subject_id, inbound, property, publication_id);
+
+
+--
+-- Name: relation_source_erasure_home relation_source_erasure_home_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_source_erasure_home
+    ADD CONSTRAINT relation_source_erasure_home_pkey PRIMARY KEY (partition_no);
 
 
 --
@@ -16762,6 +16837,13 @@ CREATE INDEX inbound_link_present ON semantic.inbound_link USING btree (route, s
 
 
 --
+-- Name: inbound_link_source_rows; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX inbound_link_source_rows ON semantic.inbound_link USING btree (source_subject_id, statement_id, erasure_key, route);
+
+
+--
 -- Name: inbound_quotation_feed_page; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -16829,6 +16911,13 @@ CREATE INDEX outbound_link_maintenance ON semantic.outbound_link USING btree (ro
 --
 
 CREATE INDEX outbound_link_present ON semantic.outbound_link USING btree (route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id) INCLUDE (relation, target_type, suppressed) WHERE present;
+
+
+--
+-- Name: outbound_link_source_rows; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX outbound_link_source_rows ON semantic.outbound_link USING btree (route, subject_id, statement_id, erasure_key);
 
 
 --
@@ -19742,6 +19831,13 @@ CREATE TRIGGER redirect_immutable BEFORE INSERT OR DELETE OR UPDATE ON semantic.
 --
 
 CREATE TRIGGER redirect_search_canonical_generation AFTER INSERT OR DELETE OR UPDATE ON semantic.redirect FOR EACH ROW EXECUTE FUNCTION semantic.bump_search_canonical_generation();
+
+
+--
+-- Name: candidate relation_source_erasure_home; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER relation_source_erasure_home AFTER UPDATE OF erasure_private ON semantic.candidate FOR EACH ROW WHEN ((new.relation AND new.erasure_private AND (NOT old.erasure_private))) EXECUTE FUNCTION semantic.advance_relation_source_erasure_home();
 
 
 --

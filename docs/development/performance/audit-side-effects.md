@@ -645,27 +645,37 @@ With 8,192 unrelated rows in each receiving relation, the generic plan sought th
 outward statement and inward primary-key prefixes.
 [Native withdrawal controls](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/native-sql.log)
 
-For a staged origin with exact unredirected receiving addresses, the relay now walks the Global
-key and the complete slot registry, including inactive Context registrations. Its withdrawal cursor
-advances only after recording a native receiving commit that found the addressed page empty. The
-receipts and cursor advance together on the Source home. The regular repair cursor and its frozen
-membership order stay in place, so the relay can resume the other candidates after the sweep.
-The mounted PostgreSQL test interrupted delivery between the receiving commit and Source
-acknowledgment. A restarted worker continued at the saved page, collected both homes' native
-receipts through 74 registered Contexts and completed the healthy selection in the same origin.
+The relay now seeks physical pages by the Source holder and candidate, including inactive Global
+and Context rows. The outbound path addresses the original holder. The inbound path discovers all
+physical receiving homes on the shared database, including earlier redirect targets. The cursor
+uses the native erasure key and receiver route. Each receiving command removes the exact addressed
+rows and applies Global count deltas. The Source acknowledges its native commit before advancing
+the page. The ordinary repair cursor and its frozen membership order stay in place, so the relay
+can resume the other candidates after the sweep.
 The pending-origin lookup orders by the native integer position, including the boundary from
 99 to 100 when the returned position is encoded as text.
-[Mounted relay withdrawal](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/local-withdrawal-relay.log)
+The mounted fixture retained 71 live and inactive inbound rows at a former receiver, redirected
+it, then interrupted the Source acknowledgment after the first receiver commit. Restart drained
+both physical ranges, recorded native receipts, repaired the old Global count and preserved the
+other candidate in its frozen Context page. Delayed ordinary delivery did not recreate copies.
+[Mounted historical withdrawal](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/local-compact-writer-fence.log)
 
-Redirect history keeps withdrawal pending. An earlier terminal can keep physical rows and counts
-after a repoint or verification reversal. A Source-and-statement index on inward memberships,
-including tombstones, would enumerate the actual receiving addresses even when redirect history
-has been compacted. A synthetic 65,536-row PostgreSQL control sought 64 physical members in one
-index range on Source, statement and erasure key. The receiver-first index required a scan and
-sort. Qualify the index's mounted write cost and use the native candidate lock in projection and
-identity copy writers before accepting an empty page as terminal. Foreground Context repair
-requires those controls before moving to the relay.
-[Historical receiver lookup control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/historical-receiver-index.log)
+Normal projection, key refresh, compatibility moves and native identity moves check the same
+candidate fence before membership changes and count calculations. Each copy of an expanded
+relation holds the native candidate and its current topology through commit. Minimization
+orders against that lock. A replay filters private candidates before writing either live or
+inactive rows. A compact copy holds an existing Source-home witness. The native minimizer
+advances that witness in the same transaction as the candidate scrub, so a snapshot taken
+before expansion cannot mistake the missing candidate for a current compact statement.
+[Compact snapshot control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/historical-compact-proof-fixed.log)
+
+The synthetic 65,536-row lookup sought 64 historical inbound members in one index range.
+The receiver-first index required a scan and sort. A separate synthetic insert control used
+8,192 rows per direction and observed roughly 1.17 MB of extra WAL per direction for the
+new index. The full workload must still account for that cost, copy admission and withdrawal
+processing before moving foreground Context repair to the relay.
+[Historical receiver lookup](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/historical-receiver-index.log) ·
+[Copy fence and index write controls](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/historical-writer-proof.log)
 
 The authoring transaction records the ordered Global edge addresses, their membership bits,
 ordering mode and originating revisions. A minimized envelope uses these addresses with the same

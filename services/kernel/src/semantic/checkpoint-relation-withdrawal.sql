@@ -13,14 +13,22 @@ WITH requested AS (
     AND publication.phase IN ('armed', 'projected')
     AND publication.withdrawal IS NOT DISTINCT FROM requested.expected
     AND publication.withdrawn_candidates = :withdrawn::uuid[]
+    AND (requested.receipt IS NULL OR EXISTS (
+      SELECT FROM semantic.erasure_source_commit AS committed
+      WHERE (committed.partition_no, committed.epoch, committed.position, committed.transaction_id) = (
+        (requested.receipt ->> 'partition')::integer, (requested.receipt ->> 'epoch')::integer,
+        (requested.receipt ->> 'position')::bigint, (requested.receipt ->> 'transaction_id')::uuid
+      )
+    ))
   RETURNING publication.partition_no, publication.origin_epoch, publication.origin_position, publication.generation
 ), acknowledged AS (
   INSERT INTO semantic.relation_publication_withdrawal_receipt (
-    partition_no, origin_epoch, origin_position, generation, candidate_id, through_context, delivery_no,
+    partition_no, origin_epoch, origin_position, generation, candidate_id, inbound, through_key, through_route, delivery_no,
     receiver_partition, receiver_epoch, receiver_position, receiver_transaction_id
   )
   SELECT advanced.partition_no, advanced.origin_epoch, advanced.origin_position, advanced.generation,
-    (requested.expected ->> 'candidate')::uuid, (requested.expected #>> '{page,through}')::uuid,
+    (requested.expected ->> 'candidate')::uuid, (requested.expected ->> 'inbound')::boolean,
+    (requested.expected #>> '{page,through,key}')::bigint, (requested.expected #>> '{page,through,route}')::integer,
     (requested.expected #>> '{page,next}')::integer,
     (requested.receipt ->> 'partition')::integer, (requested.receipt ->> 'epoch')::integer,
     (requested.receipt ->> 'position')::bigint, (requested.receipt ->> 'transaction_id')::uuid

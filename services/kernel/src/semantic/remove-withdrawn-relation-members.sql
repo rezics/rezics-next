@@ -1,34 +1,17 @@
 WITH keys AS MATERIALIZED (
-  SELECT DISTINCT * FROM jsonb_to_recordset(:keys::jsonb) AS key(
-    route integer, subject_id uuid, context_id uuid, property text, inbound boolean,
-    opposite_id uuid, statement_id uuid, filter_value uuid, slot_id uuid
-  )
-), outward_keys AS MATERIALIZED (
-  SELECT member.tid, member.route FROM keys
-  CROSS JOIN LATERAL (
-    SELECT link.ctid AS tid, link.route FROM semantic.outbound_link AS link
-    WHERE (link.route, link.subject_id, link.context_id, link.property, link.filter_value, link.statement_id) =
-          (keys.route, keys.subject_id, keys.context_id, keys.property, keys.filter_value, keys.statement_id)
-      AND (link.target_subject_id, link.slot_id) = (keys.opposite_id, keys.slot_id)
-    LIMIT 100
-  ) AS member
-  WHERE NOT keys.inbound LIMIT 100
-), inward_keys AS MATERIALIZED (
-  SELECT member.tid, member.route FROM keys
-  CROSS JOIN LATERAL (
-    SELECT link.ctid AS tid, link.route FROM semantic.inbound_link AS link
-    WHERE (link.route, link.subject_id, link.context_id, link.property, link.source_subject_id, link.statement_id, link.filter_value) =
-          (keys.route, keys.subject_id, keys.context_id, keys.property, keys.opposite_id, keys.statement_id, keys.filter_value)
-    LIMIT 1
-  ) AS member
-  WHERE keys.inbound LIMIT 100
+  SELECT DISTINCT * FROM jsonb_to_recordset(:keys::jsonb) AS key(route integer, erasure_key bigint)
+), requested AS NOT MATERIALIZED (
+  SELECT :source_subject::uuid AS source_subject, :candidate::uuid AS candidate,
+    :inbound::boolean AS inbound
 ), removed_outward AS (
-  DELETE FROM semantic.outbound_link AS link USING outward_keys
-  WHERE link.route = outward_keys.route AND link.ctid = outward_keys.tid
+  DELETE FROM semantic.outbound_link AS link USING keys, requested
+  WHERE NOT requested.inbound AND (link.erasure_key, link.route) = (keys.erasure_key, keys.route)
+    AND (link.subject_id, link.statement_id) = (requested.source_subject, requested.candidate)
   RETURNING link.route, link.subject_id, link.context_id, link.property, link.filter_value, link.present, link.relation
 ), removed_inward AS (
-  DELETE FROM semantic.inbound_link AS link USING inward_keys
-  WHERE link.route = inward_keys.route AND link.ctid = inward_keys.tid
+  DELETE FROM semantic.inbound_link AS link USING keys, requested
+  WHERE requested.inbound AND (link.erasure_key, link.route) = (keys.erasure_key, keys.route)
+    AND (link.source_subject_id, link.statement_id) = (requested.source_subject, requested.candidate)
   RETURNING link.route, link.subject_id, link.context_id, link.property, link.filter_value, link.present
 ), outward_delta AS (
   SELECT route, subject_id, property, filter_value, count(*) AS removed
