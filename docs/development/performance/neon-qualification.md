@@ -2127,3 +2127,50 @@ bash run-profile-mix-a.sh ef217477808b1
 [Mixed A grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-continuation-admission/grade.json) ·
 [PostgreSQL timing grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-continuation-admission/lease-grade.json) ·
 [Mixed input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-continuation-admission/mix-input.sha256)
+
+### Book Detail presentation exchanges
+
+The timed Detail sample supplies 31.1 exchanges per successful response. The common post-holder
+pattern includes separate foreign-identity disclosure, publication and related-presentation snapshots.
+The earlier shared later snapshot saved four to five exchanges and increased mean occupied
+connection time by 0.684 ms. Retain the three cuts and remove dependent submissions within them.
+
+`b942eb1d9d38a` reads the selected language's stored Summary and its live closing inputs in one
+exchange. The packet's own edition, representative selection and recorded homes select the closing
+probes. The same current Access, release, home epochs and revisions, cover custody and source fences
+still admit the Summary. The native Summary remains available when the packet is absent or stale.
+
+On the related-presentation snapshot, labels remain provisional until one Access batch decides
+the requested original IDs and the Summary targets. A redirected original and its target retain
+separate decisions. The Summary still proves its own rows, and later selected editions have
+their own native decisions. `735f36a65bf32` adds a mounted withdrawal after the holder transaction
+commits and observes the batched Access exchange on the related snapshot.
+
+Single A run `mxdw6wou-3100330e` on `735f36a65bf32` passed both mounted Detail cases and the
+imported-source withdrawal case. Its validated client tree supplied the two declaration changes in
+`0a86b744bf1a3`. The candidate's native Book fixture initially coupled a representative edition with
+the Book used for statement moderation. The run passed the initial byte-parity and closing-input
+assertions, then failed an independent List locator's revision check. `00a9fa1c6d742` moves the
+edition coverage to a separate Book within the fixture. The original mounted Detail and withdrawal
+receipts still apply after this fixture-only change. A run `mxdwdpi0-95a1ebc0` repeated only the
+publication case and passed all 156 assertions. That case observed one packet read and one closing-input
+read in the same statement, including a selected edition, and preserved native reconstruction after
+a packet miss or invalidation. The exact mounted response used 29 SQL submissions with its published
+Summary and 40 with the ordinary reconstruction on the same candidate and fixture. This comparison
+prices the two installed paths and leaves the isolated timing effect open.
+
+[Bundled A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-presentation-exchanges/run-a.sh) ·
+[Bundled A log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-presentation-exchanges/native-a.log) ·
+[Bundled input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-presentation-exchanges/input.sha256) ·
+[Publication follow-up command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-presentation-exchanges/run-book-a.sh) ·
+[Publication follow-up log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-presentation-exchanges/book-native-a.log) ·
+[Publication follow-up input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-presentation-exchanges/book-input.sha256)
+
+Two fewer exchanges on the common path cover part of the measured demand. The 32 normal
+permits can supply at most 24.6 permit-ms per successful HTTP request averaged across 750 standalone
+Details, 150 three-request Search journeys and 100 Creates per second. That budget excludes
+refused and retried work. The instrumented saturated Detail median was 362.5 ms of permit hold.
+An isolated exchange saving cannot close that gap by itself. The next structural comparison should
+price set-oriented reads for distinct ready originals and the full cost of a natively revalidated
+Detail projection. Both must preserve independent deadlines, exact responses across a concurrent
+edit and withdrawal, and durability and publisher capacity under mixed traffic.
