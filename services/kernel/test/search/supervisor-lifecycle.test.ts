@@ -293,6 +293,8 @@ test('Search pause leaves real semantic relation work alive; resume replaces onl
       await pool.end();
     }
     expect((await indexed())[0]!._source.statements).not.toContain(`schema:author=${target}`);
+    const paused = (await f.rpc.request<SupervisorObservation>('inspect')).workerStats!;
+    expect(paused.searchStarterInvocations).toBe(1);
     await f.rpc.request('indexing', { state: 'running' });
     await f.rpc.request('indexing', { state: 'running' });
     await eventually(async () =>
@@ -302,8 +304,8 @@ test('Search pause leaves real semantic relation work alive; resume replaces onl
     expect(stats.searchStarterInvocations).toBe(2);
     expect(stats.registrationCounts).toEqual(ready.workerStats.registrationCounts);
     expect(stats.startedServices).toEqual({
-      ...ready.workerStats.startedServices,
-      search: ready.workerStats.startedServices.search! * 2,
+      ...paused.startedServices,
+      search: paused.startedServices.search! + 1,
     });
     const rebuilt = await f.rpc.request<{ generation: number }>('rebuild');
     expect(rebuilt.generation).toBeGreaterThan(0);
