@@ -20,7 +20,7 @@ function perRequest(query: { sql: string; params: readonly string[] }) {
 
 const identities = `SELECT request.ordinal,identity.*
 FROM ${requests} CROSS JOIN LATERAL (${perRequest(readIdentity)}) identity`;
-const holders = `SELECT request.ordinal,holder.*
+export const subjectDetailHolderBatchSql = `SELECT request.ordinal,holder.*
 FROM ${requests} CROSS JOIN LATERAL (${perRequest(readHolder)}) holder
 ORDER BY request.ordinal,holder.slot_id,holder.log_seq`;
 
@@ -98,7 +98,7 @@ async function dispatch(pool: Pool, members: Member[]) {
         const read = selected.length
           ? await client.query<SubjectReadRow & { ordinal: number }>({
               name: 'semantic_detail_primary_holders_v1',
-              text: holders,
+              text: subjectDetailHolderBatchSql,
               values: [JSON.stringify(selected.map(({ ordinal }) => keys[ordinal]))],
             })
           : undefined;

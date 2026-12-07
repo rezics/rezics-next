@@ -18,6 +18,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { activeRelease } from '../../src/semantic/definition-release-read.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
+import { subjectDetailHolderBatchSql } from '../../src/semantic/subject-detail-primary-batch.ts';
 
 import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -751,7 +752,7 @@ test('distinct ready Details share holder reads and independently disclose their
       const time = permissionTime['~standard'].query.text;
       const first = trace.hold({ statement: time }, 'after');
       const second = trace.hold({ statement: time, occurrence: 2 }, 'after');
-      const commit = afterHolder && trace.hold({ statement: 'COMMIT' }, 'after');
+      const holderRead = afterHolder && trace.hold({ statement: subjectDetailHolderBatchSql }, 'after');
       const replies = ids.map(read);
       async function reach(gate: Promise<unknown>, failure: string) {
         await Promise.race([
@@ -765,10 +766,10 @@ test('distinct ready Details share holder reads and independently disclose their
         await reach(Promise.all([first.entered, second.entered]), 'Detail completed before both originals were ready');
         first.release();
         second.release();
-        if (commit) {
-          await reach(commit.entered, 'Detail completed before the shared holder committed');
+        if (holderRead) {
+          await reach(holderRead.entered, 'Detail completed before the shared holder query');
           await afterHolder!();
-          commit.release();
+          holderRead.release();
         }
         const values = await Promise.all(replies.map(async (reply) => response(await reply)));
         const executed = trace.records.slice(start);
@@ -786,7 +787,7 @@ test('distinct ready Details share holder reads and independently disclose their
       } finally {
         first.release();
         second.release();
-        commit?.release();
+        holderRead?.release();
         await Promise.allSettled(replies);
       }
     }
