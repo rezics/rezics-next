@@ -12,7 +12,7 @@ specific evidence still needed. The 100× projection remains an open target.
 
 | Neon item | Status | Installed work or remaining decision |
 | --- | --- | --- |
-| P0-1 HTTP process topology and ingress | Incomplete | Isolated four-listener runs exercise the ordinary server. The proposed default 4–6-process launcher still needs an aggregate admission and connection-budget qualification. The historical one- and four-process rates span distinct revisions and seeds. |
+| P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Native A verifies four direct listeners and pooled connection totals. The mounted parser budget uses one shared counter. Matched A throughput under the new launcher is still required before choosing a default. The historical one- and four-process rates span distinct revisions and seeds. |
 | P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. The all-route single-entry and one-checkout targets remain open. |
 | P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
@@ -1117,3 +1117,64 @@ python3 grade-search-admission.py native-search-continuation-a.log
 [Continuation A run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/native-search-continuation-a.log) ·
 [Continuation A trace grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/native-search-continuation-a-grade.json) ·
 [Continuation A input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/continuation-input.sha256)
+
+### Shared-port HTTP listener budgets
+
+The ordinary Kernel CLI accepts an explicit listener count on Linux. Each listener uses a
+separate Bun isolate, its own event loop and direct socket attribution. The launcher splits
+normal permits, data and health connections, bearer permits, waiting positions and reserved
+normal returns from the configured totals. The local FIFO remains the owner of each listener's
+work. Each listener must receive at least one data connection and one permit from each running
+budget. Four listeners therefore need an explicit health budget of at least four. The launcher
+drains the listener group when one exits or on an operating-system shutdown signal.
+
+The old four-listener allocator could overcommit the mounted parser budget by 53,128,112 bytes.
+An equal byte split would refuse valid bodies above one quarter of the total. The CLI shares one
+atomic byte counter among the listeners and checks the route ceiling at the existing parser
+boundary. For a deployment with `N` total normal permits, the budget is `N + 32` MiB plus
+twice the largest mounted route limit. The group is drained as a unit after a listener failure,
+so a replacement group starts with a fresh budget. This budget covers the mounted parser.
+Self-parsing Content and Stripe routes use their own reader limits. Pre-parser transport
+memory and group RSS still need measurement.
+
+The first native A batch, `mxdk1tix-8bdffb82` from base `3f2b7a68ed606`, recorded 23 passing
+cases across admission, body limits, rate attribution and the existing single-listener startup
+paths. The new four-listener startup failed because the worker isolate did not have the Reylo
+SQL loader before the module graph linked. The scoped compiler also found three errors in the
+new listener and server wiring. The follow-up installs the loader before importing the server
+in each worker and fixes the selected diagnostics. The existing runtime passes cover unchanged
+body and admission logic.
+
+In `mxdk7ho2-67ef2463`, scoped compiler, lint and formatting passed with the loader in place.
+The mounted lifecycle test stopped the launcher at its synthetic 25-second startup deadline.
+The diagnostic rerun `mxdkcznc-2067ab68` used the same production source plus private readiness
+logs and a 65-second test budget. Four worker threads bound the same address and announced
+readiness 42.24 seconds after launcher entry. The real CLI opened 11 foreground and five
+health sessions, served the health and Subject routes, closed every socket and returned to
+the original PostgreSQL session count after SIGTERM. The file passed in 58.15 seconds.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 180000 --max-ms 780000 . -- \
+  env KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check \
+  src/server.ts src/http/listeners.ts src/http/listener-worker.ts test/server.test.ts \
+  -- --test-name-pattern 'four CLI listeners'
+
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 190000 --max-ms 800000 . -- \
+  env KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/server.test.ts -- --test-name-pattern 'four CLI listeners'
+```
+
+The serving implementation is `28dcb763e489b`. Its acceptance still needs an actual one- versus
+four-listener single-A comparison with the same aggregate budgets, exact seed, scheduled mixed
+arrivals, durability and both publishers. The independent event loops can lower foreground
+runnable delay. Partitioning the FIFO can increase refusals on a busy listener while another
+has room. Record these effects per listener along with correct route rates and publication
+queue depth and age.
+
+[Pinned Bun port-sharing probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/http-worker-topology/probe.log) ·
+[First A batch](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/http-worker-topology/native-listeners-a.log) ·
+[First A input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/http-worker-topology/input.sha256) ·
+[A boot deadline and compiler result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/http-worker-topology/native-listeners-bootstrap-a.log) ·
+[A four-listener lifecycle and readiness](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/http-worker-topology/native-listeners-readiness-a.log) ·
+[A readiness input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/http-worker-topology/readiness-input.sha256) ·
+[Bun worker runtime](https://bun.com/docs/runtime/workers)
