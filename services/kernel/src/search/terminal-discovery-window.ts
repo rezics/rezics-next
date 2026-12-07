@@ -10,7 +10,7 @@ import { measurePublicFilterIteratorSteps } from './public-filter-consumer.ts';
 import { assertCompleteSearch, exactSearchWindow } from './complete-search.ts';
 import { discoveryNativeQuery } from './discovery-native-query.ts';
 import { readProjectedDiscoveryHits } from './discovery-query.ts';
-import { TERMINAL_DISCOVERY_SOURCE_FIELDS } from './discovery-documents.ts';
+import { DISCOVERY_ROW_SOURCE_FIELDS } from './discovery-documents.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryEngineHit, DiscoveryRegistry } from './discovery.ts';
 import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 
@@ -122,7 +122,7 @@ export async function prepareTerminalDiscoveryWindow(
         {
           query: posting.query(ranked),
           highlight: evidence.highlight,
-          _source: TERMINAL_DISCOVERY_SOURCE_FIELDS,
+          _source: DISCOVERY_ROW_SOURCE_FIELDS,
           size,
           sort,
           profile: true,
@@ -143,7 +143,7 @@ export async function prepareTerminalDiscoveryWindow(
       if (measurePublicFilterIteratorSteps(response.body) > 128 * size * (text.leaves.length + 1))
         throw new SearchUnavailableError('Terminal discovery work exceeded its request allowance');
       const raw = response.body.hits.hits;
-      const rows = readProjectedDiscoveryHits(response.body, registry, target, size, 'relevance');
+      const rows = readProjectedDiscoveryHits(response.body, registry, target, { size, sort: 'relevance' });
       if (!(await posting.close())) throw new SearchUnavailableError();
       if (rows.some(({ key }) => key.owner !== 'semantic')) return;
       // At the fetch limit, only a complete count of the mandatory posting can prove exhaustion.

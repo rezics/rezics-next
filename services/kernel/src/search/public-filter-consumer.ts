@@ -812,7 +812,8 @@ import {
 } from './discovery.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { isBookFilterPopulationCapture } from './discovery-candidate-coverage.ts';
-import { discoveryNameSort, discoveryNameSortFields, readDiscoveryEngineResult } from './discovery-query.ts';
+import { discoveryNameSort, discoveryNameSortFields, readProjectedDiscoveryHits } from './discovery-query.ts';
+import { DISCOVERY_NAME_ROW_SOURCE_FIELDS, DISCOVERY_ROW_SOURCE_FIELDS } from './discovery-documents.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
 
 const emptyConsumerCost = (): CustodyCost => ({
@@ -2838,6 +2839,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         {
           query: compiled.query,
           ...(compiled.matchEvidence ? { highlight: compiled.matchEvidence.highlight } : {}),
+          _source: plan.sort === 'name' ? DISCOVERY_NAME_ROW_SOURCE_FIELDS : DISCOVERY_ROW_SOURCE_FIELDS,
           pit: { id: q.snapshot.pit },
           size,
           sort,
@@ -2867,14 +2869,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         body.hits.hits.length > size
       )
         throw new ConsumerFailure('dependency_unavailable');
-      const raw = readDiscoveryEngineResult(body, config.registry, target, {
+      const raw = readProjectedDiscoveryHits(body, config.registry, target, {
         sort: plan.sort === 'name' ? 'name' : plan.sort === 'relevance' ? 'relevance' : 'id',
         size,
-        filter: {},
         ...(after === undefined ? {} : { after }),
         ...(compiled.matchEvidence ? { matchEvidence: compiled.matchEvidence } : {}),
         ...(compiled.creditEvidence ? { creditEvidence: true } : {}),
-      }).hits;
+      });
       const measured = profile ? iteratorSteps(body) : response.measuredIteratorSteps;
       if (measured !== undefined) m.cost.engineIteratorSteps += measured;
       const exhausted = raw.length < size || (countWindow && exactSearchWindow(body.hits.total, raw.length));

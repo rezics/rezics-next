@@ -5,7 +5,7 @@ import {
   discoveryDocumentActions,
   discoveryDocumentId,
   discoveryIndexDefinition,
-  TERMINAL_DISCOVERY_SOURCE_FIELDS,
+  DISCOVERY_ROW_SOURCE_FIELDS,
 } from '../../src/search/discovery-documents.ts';
 import { requiresAdvancedDiscoverySearch } from '../../src/search/discovery-request.ts';
 import { readDiscoveryEngineResult, readProjectedDiscoveryHits } from '../../src/search/discovery-query.ts';
@@ -51,13 +51,14 @@ const plan = { sort: 'id' as const, size: 3, filter: { match_all: {} } };
 
 test('projected ranking keeps exact owner and revision even for a non-Subject row', () => {
   const source = Object.fromEntries(
-    TERMINAL_DISCOVERY_SOURCE_FIELDS.flatMap((field) =>
+    DISCOVERY_ROW_SOURCE_FIELDS.flatMap((field) =>
       Object.hasOwn(document, field) ? [[field, document[field as keyof typeof document]]] : [],
     ),
   );
   const rank = [0, ...sort];
   const raw = { ...hit, _score: 0, sort: rank, _source: source, matched_queries: ['terminal_anchor'] };
-  const decode = (rows: unknown[]) => readProjectedDiscoveryHits(complete(rows), registry, index, 3, 'relevance');
+  const decode = (rows: unknown[]) =>
+    readProjectedDiscoveryHits(complete(rows), registry, index, { size: 3, sort: 'relevance' });
   expect(decode([raw])).toEqual([
     {
       key,

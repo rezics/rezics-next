@@ -983,6 +983,25 @@ safe integer range.
 [Decode pairs](../../../.temp/neon-performance-audit/side-effects-wave-10/terminal-projection/decoder.log) ·
 [Projected decoder](../../../services/kernel/src/search/discovery-query.ts)
 
+The retained Discovery PIT reader uses the same row projection for ID, name
+and relevance order. The requested name projection adds the stored name and
+uses the native doc value to bind the name sort key. Each receiving owner
+still checks its exact revision, Source position and applicable version,
+including the null version on Collections. Text evidence and credited-name
+inner hits retain their existing decoders and page allowances. PIT renewal,
+raw consumption, current disclosure and FINAL still run.
+
+A paired OpenSearch 3.10.1 control used the same PIT for full and projected
+requests. Each order returned the same seven Subject, Account, Collection,
+review and Space hits across three pages. Exact scores, tuples, versions
+and text evidence agreed. A separate credited-name query retained its exact
+nested witness. The three-page replies in bytes were 11,958 / 5,055 by ID,
+12,350 / 5,640 by name, and 13,487 / 6,585 by relevance with text evidence.
+The credited-name reply was 4,002 / 1,615 bytes. These comparisons measure
+the engine replies for this fixture.
+[Retained PIT comparisons](../../../.temp/neon-performance-audit/side-effects-wave-11/retained-projection/pair.log) ·
+[Native PIT reader](../../../services/kernel/src/search/public-filter-consumer.ts)
+
 ### Reading ordinary text candidates across Subject homes
 
 One ordinary eight-hit text page opened 100 repeatable-read transactions. Each

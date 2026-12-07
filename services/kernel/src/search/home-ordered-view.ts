@@ -267,7 +267,12 @@ export function readHomeViewPage(input: {
       if (response.status !== 200 || response.body?.pit_id !== view.pit || Date.now() >= deadline)
         throw new ProblemError('search_restart_required');
       const index = discoveryIndexName(scope.target.prefix, scope.target.generation);
-      const hits = readProjectedDiscoveryHits(response.body, registry, index, size, 'name', after);
+      const hits = readProjectedDiscoveryHits(response.body, registry, index, {
+        size,
+        sort: 'name',
+        includeMatched: false,
+        ...(after && { after }),
+      });
       if (hits.some(({ key }) => key.owner !== 'semantic' || !kinds.has(key.kind)))
         throw new ProblemError('search_restart_required');
       return hits;

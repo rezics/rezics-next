@@ -10,6 +10,7 @@ import type { CreditSearchWitness } from './credit-search.ts';
 import {
   MATCH_EVIDENCE_LIMITS,
   readEngineMatchEvidence,
+  readSubjectMatchEvidencePage,
   type EngineMatchEvidence,
   type MatchEvidenceQuery,
 } from './match-evidence.ts';
@@ -247,36 +248,53 @@ export function readProjectedDiscoveryHits(
   body: unknown,
   registry: DiscoveryRegistry,
   index: string,
-  size: number,
-  order: 'name' | 'relevance',
-  after?: readonly SearchSortValue[],
+  plan: Pick<DiscoveryQueryPlan, 'size' | 'sort' | 'after' | 'matchEvidence' | 'creditEvidence'> & {
+    includeMatched?: false;
+  },
 ): DiscoveryEngineHit[] {
   assertCompleteSearch(body);
-  if (!record(body) || !record(body.hits) || !Array.isArray(body.hits.hits) || body.hits.hits.length > size)
+  if (!record(body) || !record(body.hits) || !Array.isArray(body.hits.hits) || body.hits.hits.length > plan.size)
     malformed();
+  const order = plan.sort;
+  const raw = body.hits.hits;
   const seen = new Set<string>();
-  let previous = after;
-  return body.hits.hits.map((hit: unknown) => {
-    const { key, name, sourcePosition, revision } = parseDiscoveryHitProjection(registry, hit, order);
+  let previous = plan.after;
+  const hits = raw.map((hit: unknown) => {
+    const { key, name, sourcePosition, revision, sourceVersion } = parseDiscoveryHitProjection(registry, hit, order);
     if (
       !record(hit) ||
       hit._index !== index ||
       !tuple(hit.sort, order) ||
-      (order === 'name' ? !matchesNameSort(hit, hit.sort[0], name) : hit.sort[0] !== hit._score) ||
-      hit.sort[1] !== key.id ||
-      hit.sort[2] !== key.kind ||
-      hit.sort[3] !== hit._id ||
+      hit.sort.at(-3) !== key.id ||
+      hit.sort.at(-2) !== key.kind ||
+      hit.sort.at(-1) !== hit._id ||
       seen.has(`${key.kind}:${key.id}`) ||
       (previous && compareDiscoveryTuple(previous, hit.sort, order) >= 0)
     )
       malformed();
-    const matched = order === 'relevance' ? hit.matched_queries : undefined;
+    const score = hit._score;
+    if (score !== undefined && score !== null && (typeof score !== 'number' || !Number.isFinite(score))) malformed();
+    if (order === 'relevance' && hit.sort[0] !== score) malformed();
+    if (order === 'name' && !matchesNameSort(hit, hit.sort[0], name)) malformed();
+    const matched = plan.includeMatched === false ? undefined : hit.matched_queries;
     if (matched !== undefined && (!Array.isArray(matched) || !matched.every((name) => typeof name === 'string')))
       malformed();
     previous = hit.sort;
     seen.add(`${key.kind}:${key.id}`);
-    return { key, index, sourcePosition, revision, matched: matched ?? [], sort: hit.sort };
+    return {
+      key,
+      index,
+      sourcePosition,
+      revision,
+      ...(sourceVersion === undefined ? {} : { sourceVersion }),
+      matched: matched ?? [],
+      ...(plan.creditEvidence ? { creditEvidence: creditEvidenceOf(hit) } : {}),
+      sort: hit.sort,
+    };
   });
+  if (!plan.matchEvidence) return hits;
+  const evidence = readSubjectMatchEvidencePage(raw, plan.matchEvidence);
+  return hits.map((hit, index) => ({ ...hit, engineEvidence: evidence[index]! }));
 }
 
 /** Inner hits are third-party engine output: each credited-name document must parse as one exact witness. */

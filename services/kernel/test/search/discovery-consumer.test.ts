@@ -105,29 +105,18 @@ test('Home validates the reduced source proof and keeps the last raw order exact
     name_sort: 'A Book',
   };
   const raw = { _index: index, _id: identity, _source: source, sort, fields: { name_sort: ['a book'] } };
-  expect(readProjectedDiscoveryHits(complete([raw]), registry, index, 1, 'name')).toEqual([
+  const plan = { size: 1, sort: 'name' as const };
+  expect(readProjectedDiscoveryHits(complete([raw]), registry, index, plan)).toEqual([
     { key, index, sourcePosition: '17', revision: '11', matched: [], sort },
   ]);
-  expect(() => readProjectedDiscoveryHits(complete([raw]), registry, index, 1, 'name', sort)).toThrow(
+  expect(() => readProjectedDiscoveryHits(complete([raw]), registry, index, { ...plan, after: sort })).toThrow(
     SearchUnavailableError,
   );
   expect(() =>
-    readProjectedDiscoveryHits(
-      complete([{ ...raw, _source: { ...source, partition: 9 } }]),
-      registry,
-      index,
-      1,
-      'name',
-    ),
+    readProjectedDiscoveryHits(complete([{ ...raw, _source: { ...source, partition: 9 } }]), registry, index, plan),
   ).toThrow(SearchUnavailableError);
   expect(() =>
-    readProjectedDiscoveryHits(
-      complete([{ ...raw, fields: { name_sort: ['b book'] } }]),
-      registry,
-      index,
-      1,
-      'name',
-    ),
+    readProjectedDiscoveryHits(complete([{ ...raw, fields: { name_sort: ['b book'] } }]), registry, index, plan),
   ).toThrow(SearchUnavailableError);
 });
 

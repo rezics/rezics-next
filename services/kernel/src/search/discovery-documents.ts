@@ -51,7 +51,10 @@ const SUBJECT_PROOF_FIELDS = [...COMMON_FIELDS, 'type', 'security_revision'];
 const ACCOUNT_PROOF_FIELDS = [...COMMON_FIELDS, 'revision'];
 const SECOND_SCOPE_PROOF_FIELDS = [...ACCOUNT_PROOF_FIELDS, 'source_version'];
 export const HOME_ORDER_SOURCE_FIELDS = [...SUBJECT_PROOF_FIELDS, 'name_sort'];
-export const TERMINAL_DISCOVERY_SOURCE_FIELDS = [...SUBJECT_PROOF_FIELDS, 'revision', 'source_version'];
+export const DISCOVERY_ROW_SOURCE_FIELDS = [...SUBJECT_PROOF_FIELDS, 'revision', 'source_version'];
+export const DISCOVERY_NAME_ROW_SOURCE_FIELDS = [...DISCOVERY_ROW_SOURCE_FIELDS, 'name_sort'];
+const ACCOUNT_NAME_PROOF_FIELDS = [...ACCOUNT_PROOF_FIELDS, 'name_sort'];
+const SECOND_SCOPE_NAME_PROOF_FIELDS = [...SECOND_SCOPE_PROOF_FIELDS, 'name_sort'];
 const ACCOUNT_FIELDS = [
   ...COMMON_FIELDS,
   'account_kind',
@@ -132,7 +135,7 @@ function nullableText(value: unknown): value is string | null {
 function validSourceVersion(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 && value.isWellFormed();
 }
-function validSecondScopeSourceVersion(kind: SecondScopeDiscoveryKey['kind'], value: unknown): boolean {
+function validSecondScopeSourceVersion(kind: SecondScopeDiscoveryKey['kind'], value: unknown): value is string | null {
   if (value === null) return kind !== 'review';
   return kind !== 'collection' && validSourceVersion(value) && (kind !== 'space' || routeOf(value) !== null);
 }
@@ -617,7 +620,11 @@ export function parseDiscoveryHit(registry: DiscoveryRegistry, hit: unknown) {
 }
 
 /** Verify the raw evidence needed by a bounded ordered window before it reads any owner. */
-export function parseDiscoveryHitProjection(registry: DiscoveryRegistry, hit: unknown, order: 'name' | 'relevance') {
+export function parseDiscoveryHitProjection(
+  registry: DiscoveryRegistry,
+  hit: unknown,
+  order: 'id' | 'name' | 'relevance',
+) {
   try {
     if (!record(hit) || typeof hit._id !== 'string') throw new TypeError('Missing discovery hit identity');
     const key = parseDiscoveryDocumentKey(registry, hit._id);
@@ -634,25 +641,32 @@ export function parseDiscoveryHitProjection(registry: DiscoveryRegistry, hit: un
       !decimalVersion(source.source_position)
     )
       throw new TypeError('Invalid discovery identity evidence');
-    const sourcePosition = source.source_position;
+    const name = source.name_sort;
+    if (order === 'name' && !nullableText(name)) throw new TypeError('Invalid discovery name');
+    const row = { key, sourcePosition: source.source_position, ...(order === 'name' && { name }) };
     if (key.owner === 'semantic') {
       if (
         !exactFields(source, order === 'name' ? HOME_ORDER_SOURCE_FIELDS : SUBJECT_PROOF_FIELDS) ||
         source.type !== key.kind ||
-        !safeInteger(source.security_revision) ||
-        (order === 'name' && !nullableText(source.name_sort))
+        !safeInteger(source.security_revision)
       )
         throw new TypeError('Invalid Subject ordering evidence');
-      return { key, sourcePosition, revision: String(source.security_revision), name: source.name_sort };
+      return { ...row, revision: String(source.security_revision) };
     }
+    const revision = source.revision;
+    if (!decimalVersion(revision)) throw new TypeError('Invalid discovery revision');
+    if (key.owner === 'accounts') {
+      if (!exactFields(source, order === 'name' ? ACCOUNT_NAME_PROOF_FIELDS : ACCOUNT_PROOF_FIELDS))
+        throw new TypeError('Invalid Account ordering evidence');
+      return { ...row, revision };
+    }
+    const sourceVersion = source.source_version;
     if (
-      order !== 'relevance' ||
-      !exactFields(source, key.owner === 'accounts' ? ACCOUNT_PROOF_FIELDS : SECOND_SCOPE_PROOF_FIELDS) ||
-      !decimalVersion(source.revision) ||
-      (key.owner !== 'accounts' && !validSecondScopeSourceVersion(key.kind, source.source_version))
+      !exactFields(source, order === 'name' ? SECOND_SCOPE_NAME_PROOF_FIELDS : SECOND_SCOPE_PROOF_FIELDS) ||
+      !validSecondScopeSourceVersion(key.kind, sourceVersion)
     )
-      throw new TypeError('Invalid foreign owner ordering evidence');
-    return { key, sourcePosition, revision: source.revision };
+      throw new TypeError('Invalid metadata owner ordering evidence');
+    return { ...row, revision, sourceVersion };
   } catch {
     throw new SearchUnavailableError('OpenSearch discovery ordering evidence is missing or malformed');
   }
