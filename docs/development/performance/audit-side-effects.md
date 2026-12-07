@@ -660,10 +660,25 @@ The pending-origin lookup orders by the native integer position, including the b
 Redirect history keeps withdrawal pending. An earlier terminal can keep physical rows and counts
 after a repoint or verification reversal. A Source-and-statement index on inward memberships,
 including tombstones, would enumerate the actual receiving addresses even when redirect history
-has been compacted. Qualify its write cost and use the native candidate lock in projection and
-identity copy writers before accepting an empty page as terminal. Give the publication a narrowly
-scoped routing record that can survive minimization of its event body, and release it after the
-final receipts. Foreground Context repair requires those controls before moving to the relay.
+has been compacted. A synthetic 65,536-row PostgreSQL control sought 64 physical members in one
+index range on Source, statement and erasure key. The receiver-first index required a scan and
+sort. Qualify the index's mounted write cost and use the native candidate lock in projection and
+identity copy writers before accepting an empty page as terminal. Foreground Context repair
+requires those controls before moving to the relay.
+[Historical receiver lookup control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/historical-receiver-index.log)
+
+The authoring transaction records the ordered Global edge addresses, their membership bits,
+ordering mode and originating revisions. A minimized envelope uses these addresses with the same
+frozen Context page. Copy payloads come from the current authorized candidate and holder at
+delivery time. The receiving command rechecks candidate authority and holds the native candidate
+lock until its copy commits. Current display keys carry their own key revision while membership
+uses the original cut. The pending record carries no external URI, statement body or display
+keys. Settlement clears the authoring addresses when the last receiving receipt is accepted.
+The mounted fixture performs the physical outbox rewrite in queued and projected phases, then
+uses the normal relay decoder to recover. It proves that the receiver keeps the original
+membership revision while advancing current display keys independently. Production History
+minimization of relation events still requires native owner registration and consumer readiness.
+[Mounted minimized-origin recovery](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/local-minimized-origin.log)
 
 Mounted run `mxciaezb-d8a99031` passed 13 focused tests and 435 assertions. It minimized a
 candidate after an outward copy, rejected the delayed inward send and removed the addressed

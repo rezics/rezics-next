@@ -297,7 +297,6 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
             const edges = changedGlobalRelationEdges(beforeFacts, afterFacts, dataTypes, metadata);
             if (edges.length) {
               const candidates = [...new Set(edges.map((edge) => edge.statement))];
-              const dirtyKeys = changes.length;
               let after = '00000000-0000-0000-0000-000000000000';
               for (;;) {
                 const page = await readContextLinkIntentPage(
@@ -308,7 +307,14 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
                   candidates,
                   after,
                 );
-                if (page.length && !contextRepair) contextRepair = await recordRelationPublication(tx, slot, dirtyKeys);
+                if (page.length && !contextRepair)
+                  contextRepair = await recordRelationPublication(tx, {
+                    subject: options.subject,
+                    slot,
+                    revision,
+                    securityRevision: Number(subject.security_revision),
+                    changes,
+                  });
                 for (const { context, intent } of page)
                   if (intent) changes.push(...contextChangesForGlobalEdges(edges, context, intent));
                 if (page.length < 64) break;

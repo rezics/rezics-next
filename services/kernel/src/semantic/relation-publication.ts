@@ -38,13 +38,30 @@ type PublicationOrigin = Pick<Envelope, 'partition' | 'epoch' | 'position'>;
 export type RelationPublicationAttempt = Readonly<PublicationOrigin & { id: string; generation: number }>;
 type PublicationTransition = 'armed' | 'projected' | 'settling' | 'retiring' | 'abandoned' | 'complete';
 type RelationSourceEvent = Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
+export type RelationRepairChange = RelationSourceEvent['changes'][number] & { source_key_revision?: number };
+type RelationOrigin = {
+  subject: string;
+  slot: string;
+  revision: number;
+  securityRevision: number;
+};
+type RelationOriginInput = RelationOrigin & {
+  changes: (Pick<RelationRepairChange, 'property' | 'statement' | 'target' | 'present'> & {
+    project_outbound: boolean;
+    filter_value: string;
+    outbound_order: NonNullable<RelationRepairChange['outbound_order']> | null;
+  })[];
+};
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 const relationWithdrawalBasis = {
   actorAccountId: '00000000-0000-8000-8000-000000000001',
   clientId: 'internal-semantic-relation-withdrawal',
   requestedBy: null,
 };
-export type RelationPublicationSource = NonNullable<ReturnType<typeof relationPublicationSource>>;
+export type RelationPublicationSource = RelationOrigin & {
+  changes: RelationRepairChange[];
+  needsPayloads?: true;
+};
 type RelationPublicationWork = NonNullable<Awaited<ReturnType<typeof readRelationPublication>>>;
 type RelationWithdrawal = {
   candidate: string;
@@ -62,6 +79,15 @@ export type RelationRepairPage = {
   contexts: { context: string; membership: string }[];
 };
 export type RepairProjectedRelation = {
+  authorizeSources(
+    client: Pick<PoolClient, 'query'>,
+    source: Pick<RelationPublicationSource, 'subject' | 'slot'>,
+    candidates: readonly string[],
+  ): Promise<boolean>;
+  readPayloads(
+    source: RelationPublicationSource,
+    changes: RelationRepairChange[],
+  ): Promise<RelationRepairChange[] | undefined>;
   plan(source: RelationPublicationSource, afterContext: string | null): Promise<RelationRepairPage | null | undefined>;
   apply(
     envelope: Envelope,
@@ -172,17 +198,35 @@ function requirePublicationHome(tx: CommandTransaction, origin: PublicationOrigi
     throw new TypeError('Relation publication requires its source home');
 }
 
-/** Retain the authoring envelope as the source of the ordered dirty keys. */
+/** Preserve the ordered operation addresses on the actual authoring command. */
 export async function recordRelationPublication(
   tx: CommandTransaction,
-  slot: string,
-  dirtyKeys: number,
+  source: RelationPublicationSource,
 ): Promise<RelationRepairMarker> {
   const { partition, transactionId } = currentCommand(tx);
+  const { subject, slot, revision, securityRevision, changes } = source;
+  const originInput: RelationOriginInput = {
+    subject,
+    slot,
+    revision,
+    securityRevision,
+    changes: changes.map(
+      ({ property, statement, target, present, project_outbound, filter_value, outbound_order }) => ({
+        property,
+        statement,
+        target,
+        present,
+        project_outbound: project_outbound ?? false,
+        filter_value: filter_value ?? NIL_UUID,
+        outbound_order: outbound_order ?? null,
+      }),
+    ),
+  };
   const rows = await recordPublication.run(tx, {
     partition,
     publication_id: transactionId,
-    dirty_keys: dirtyKeys,
+    dirty_keys: changes.length,
+    origin_input: originInput,
   });
   if (rows.length !== 1) throw new Error('The active relation publication home could not record its origin');
   return { publication_id: transactionId, slot_id: slot };
@@ -214,7 +258,7 @@ export async function relationPublicationIndex(pool: Pool, envelopes: readonly E
   return hidden !== -1 && hidden < through ? hidden : marker;
 }
 
-/** The retained envelope owns the dirty keys. A partly minimized envelope cannot prove coverage. */
+/** Use the authoring addresses when any marked payload may have been removed. */
 export function relationPublicationSource(
   envelope: Envelope,
   publication: Readonly<{
@@ -223,14 +267,26 @@ export function relationPublicationSource(
     origin_position: string;
     publication_id: string;
     dirty_keys: number;
+    origin_input: unknown;
   }>,
-) {
+): RelationPublicationSource | null {
   if (
     publication.partition_no !== envelope.partition ||
     publication.origin_epoch !== envelope.epoch ||
     publication.origin_position !== envelope.position.toString()
   )
     return null;
+  if (mayHaveMinimizedRelationPublication(envelope)) {
+    const origin = publication.origin_input as RelationOriginInput | null;
+    if (!origin || origin.changes.length !== publication.dirty_keys) return null;
+    const route = routeOf(origin.subject);
+    if (route === null || partitionOf(route) !== envelope.partition || routeOf(origin.slot) !== route) return null;
+    return {
+      ...origin,
+      needsPayloads: true,
+      changes: origin.changes.map((change) => ({ ...change, relation: true, slot_id: origin.slot })),
+    };
+  }
   let root: RelationSourceEvent | undefined;
   const changes: RelationSourceEvent['changes'] = [];
   for (const event of envelope.events) {

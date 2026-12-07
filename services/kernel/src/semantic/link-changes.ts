@@ -92,6 +92,27 @@ const linkKey = (link: { property: string; statement: string; target: string | n
   return `${link.property}\0${link.statement}\0${link.target ?? ''}\0${row.external ?? ''}\0${row.filter_value ?? ''}`;
 };
 
+type RelationQualifiers = readonly { property: string; value: { type: string; content?: unknown } }[];
+
+function positionOrder(qualifiers: RelationQualifiers): string {
+  return (
+    qualifiers
+      .filter((q) => q.property === 'schema:position' && q.value.type === 'value')
+      .map((q) => positionKey(q.value.content))
+      .sort()[0] ?? '1'
+  );
+}
+
+function relationCharacter(qualifiers: RelationQualifiers) {
+  return qualifiers.find(
+    (q) =>
+      q.property === 'wdt:P453' &&
+      q.value.type === 'value' &&
+      typeof q.value.content === 'string' &&
+      routeOf(q.value.content) !== null,
+  )?.value.content;
+}
+
 function linkTarget(
   fact: LinkFact,
   dataTypes: Readonly<Record<string, string>>,
@@ -109,7 +130,7 @@ function linkTarget(
   const body = fact.body as {
     rank?: unknown;
     value?: unknown;
-    qualifiers?: { property: string; value: { type: string; content?: unknown } }[];
+    qualifiers?: RelationQualifiers;
   };
   if (body.rank !== 'normal' && body.rank !== 'preferred') return null;
   if (body.value === null || typeof body.value !== 'object' || Array.isArray(body.value)) return null;
@@ -138,6 +159,36 @@ function linkTarget(
   return null;
 }
 
+/** Rebuild copy fields from the authorized exact candidate and current holder keys. */
+export function relationRepairPayload(address: LinkChange, statement: object, holder: ReturnType<typeof holderKeys>) {
+  const body = { ...statement, rank: 'normal' } as { rank: string; qualifiers?: RelationQualifiers };
+  const target = linkTarget(
+    { kind: 'statement', operation: 'assert', property: address.property, statement_id: address.statement, body },
+    { [address.property]: 'wikibase-item' },
+  );
+  if (!target) return;
+  const qualifiers = body.qualifiers ?? [];
+  if (address.project_outbound) {
+    if (target.target !== address.target) return;
+  } else if (
+    address.property !== 'wdt:P725' ||
+    target.value !== 'value' ||
+    !target.target ||
+    relationCharacter(qualifiers) !== address.target
+  ) {
+    return;
+  }
+  const position = address.outbound_order === 'position' ? positionOrder(qualifiers) : '';
+  return {
+    value: target.value ?? ('value' as const),
+    external: target.external ?? null,
+    outbound_order_key: position,
+    order_key:
+      address.outbound_order === 'name' ? holder.name : address.outbound_order === 'date' ? holder.date : position,
+    source_type: holder.source_type,
+  };
+}
+
 function linksOf(
   facts: readonly LinkFact[],
   dataTypes: Readonly<Record<string, string>>,
@@ -157,22 +208,11 @@ function linksOf(
       links.set(linkKey(link), link);
       continue;
     }
-    const body = fact.body as { qualifiers?: { property: string; value: { type: string; content?: unknown } }[] };
+    const body = fact.body as { qualifiers?: RelationQualifiers };
     const qualifiers = body.qualifiers ?? [];
-    const positions = qualifiers
-      .filter((q) => q.property === 'schema:position' && q.value.type === 'value')
-      .map((q) => positionKey(q.value.content))
-      .sort();
     const order = relation?.order;
-    const order_key =
-      order === 'name'
-        ? holder.name
-        : order === 'date'
-          ? holder.date
-          : order === 'position'
-            ? (positions[0] ?? '1')
-            : '';
-    const outbound_order_key = order === 'position' ? (positions[0] ?? '1') : '';
+    const position = order === 'position' ? positionOrder(qualifiers) : '';
+    const order_key = order === 'name' ? holder.name : order === 'date' ? holder.date : position;
     const slot_id =
       relationStatement && metadata.subject
         ? relationSlotForStatement(metadata.subject, link.property, fact.body, relation)
@@ -197,7 +237,7 @@ function linksOf(
         external: link.external ?? null,
         ...(link.value === undefined ? {} : { value: link.value }),
         outbound_order: relationStatement ? (order ?? null) : null,
-        outbound_order_key: relationStatement ? outbound_order_key : '',
+        outbound_order_key: relationStatement ? position : '',
         source_type: holder.source_type,
         order_key,
         filter_value,
@@ -205,13 +245,7 @@ function linksOf(
       links.set(linkKey(keyed), keyed);
     }
     if (link.property === 'wdt:P725' && relation?.slotKey === 'wdt:P453' && link.value === 'value' && link.target) {
-      const character = qualifiers.find(
-        (qualifier) =>
-          qualifier.property === 'wdt:P453' &&
-          qualifier.value.type === 'value' &&
-          typeof qualifier.value.content === 'string' &&
-          routeOf(qualifier.value.content) !== null,
-      )?.value.content;
+      const character = relationCharacter(qualifiers);
       if (typeof character === 'string') {
         const keyed = {
           ...link,
@@ -222,7 +256,7 @@ function linksOf(
           external: null,
           value: 'value' as const,
           outbound_order: relationStatement ? (order ?? null) : null,
-          outbound_order_key: relationStatement ? outbound_order_key : '',
+          outbound_order_key: relationStatement ? position : '',
           source_type: holder.source_type,
           order_key,
           filter_value: character,

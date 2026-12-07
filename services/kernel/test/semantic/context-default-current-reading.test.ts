@@ -27,7 +27,6 @@ import {
   readNextRelationPublication,
   readRelationPublication,
   readRelationPublicationSources,
-  relationPublicationIndex,
   relationPublicationSource,
   RelationPublicationSourceUnavailableError,
   type RelationPublicationAttempt,
@@ -237,6 +236,10 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const source = relationPublicationSource(envelope, retained!);
   expect(relationPublicationSource({ ...envelope, position: envelope.position + 1n }, retained!)).toBeNull();
   expect(source!.slot).toBe(address!.slot);
+  expect(retained!.origin_input).toMatchObject({ subject, slot: address!.slot, revision: source!.revision });
+  const custodyInput = JSON.stringify(retained!.origin_input);
+  for (const field of ['external', 'source_type', 'order_key', 'references', 'Correction'])
+    expect(custodyInput).not.toContain(field);
   expect(source!.changes.map(({ statement, present }) => ({ statement, present }))).toEqual(
     [
       { statement: original, present: false },
@@ -423,20 +426,24 @@ test('persisted Context defaults agree across correction readings and rebuilt re
 
   await request('DELETE', `/v1/contexts/${suppressed.id}`);
   expect((await f.call('GET', `/v1/contexts/${suppressed.id}`, 'owner')).status).toBe(404);
-  await select(GLOBAL_CONTEXT, 'replace', original);
+  const nextSelection = await select(GLOBAL_CONTEXT, 'replace', original);
   const nextOrigin = await latestOrigin();
-  await select(GLOBAL_CONTEXT, 'replace', replacement);
+  const laterSelection = await select(GLOBAL_CONTEXT, 'replace', replacement);
   const laterOrigin = await latestOrigin();
   expect(laterOrigin.position > nextOrigin.position).toBe(true);
   expect(await readNextRelationPublication(f.admin, partition)).toMatchObject({ publication_id: nextOrigin.id });
-  const nextEnvelope = (await readCommittedProjectionEnvelope(f.admin, nextOrigin, 64, 'projector'))!;
-  const minimized = {
-    ...nextEnvelope,
-    events: nextEnvelope.events.map((event) =>
-      event.type === LINKS_CHANGED ? { ...event, type: 'com.rezics.history.minimized.v1', data: {} } : event,
-    ),
-  };
-  expect(await relationPublicationIndex(f.pool, [minimized])).toBe(0);
+  async function minimizeRelationPayloads(point: typeof nextOrigin) {
+    // Exercise the actual outbox decoder with the same physical rewrite as History.
+    const minimized = await f.admin.query(
+      `UPDATE core.outbox SET payload_state='minimized', subject=NULL, data='{}'::jsonb
+       WHERE (partition_no, epoch, position, type) = ($1, $2, $3, $4) AND payload_state='present'
+       RETURNING payload_state,subject,data`,
+      [point.partition, point.epoch, point.position.toString(), LINKS_CHANGED],
+    );
+    expect(minimized.rowCount).toBeGreaterThan(0);
+    for (const row of minimized.rows) expect(row).toEqual({ payload_state: 'minimized', subject: null, data: {} });
+  }
+  await minimizeRelationPayloads(nextOrigin);
 
   let releaseSparseRepair = false;
   let holdWithdrawalRepair = false;
@@ -445,6 +452,8 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const pause = new Error('Interrupted before the inward repair committed');
   const nativeRepair = contextRelationRepair(f.pool, f.routeKey);
   const repair: RepairProjectedRelation = {
+    authorizeSources: nativeRepair.authorizeSources,
+    readPayloads: nativeRepair.readPayloads,
     async plan(...args) {
       repairEntries++;
       return nativeRepair.plan(...args);
@@ -515,6 +524,19 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   await expect(redirect()).rejects.toBeInstanceOf(SubjectProjectionPreparingError);
   await advanceUntil(restartedRelay, 'projected');
   expect(await globalMembership()).toEqual([original]);
+  const recoveredVersions = await f.admin.query(
+    `SELECT source_revision,source_key_revision FROM semantic.outbound_link
+     WHERE (route,subject_id,context_id,statement_id)=($1,$2,$3,$4) AND present
+     UNION ALL SELECT source_revision,source_key_revision FROM semantic.inbound_link
+     WHERE (route,subject_id,context_id,statement_id,source_subject_id)=($5,$6,$3,$4,$2) AND present`,
+    [route, subject, GLOBAL_CONTEXT, original, routeOf(target), target],
+  );
+  expect(recoveredVersions.rows).toEqual(
+    Array.from({ length: 2 }, () => ({
+      source_revision: nextSelection.revision,
+      source_key_revision: laterSelection.revision,
+    })),
+  );
   expect(await checkpoint()).toBe(nextOrigin.position - 1n);
   expect(await restartedRelay.run(partition)).toEqual({ status: 'busy' });
   expect(repairEntries).toBe(1);
@@ -547,6 +569,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await suppressedMirrors(original)).toEqual(['in', 'out']);
   expect(await readRelationPublication(f.admin, nextOrigin)).toMatchObject({ repair_page: null });
   await advanceUntil(restartedRelay, 'complete');
+  expect(await readRelationPublication(f.admin, nextOrigin)).toMatchObject({ origin_input: null });
   expect(await checkpoint()).toBe(nextOrigin.position);
   expect(await globalMembership()).toEqual([original]);
   expect(await readRelationPublication(f.admin, laterOrigin)).toMatchObject({ phase: 'queued' });
@@ -635,6 +658,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const withdrawn = await sourceStates();
   expect(withdrawn.get(original)).toBe('withdrawn');
   expect(withdrawn.get(replacement)).toBe('available');
+  await minimizeRelationPayloads(withdrawalOrigin);
   await expect(applyRelationProjection(f.pool, repairEnvelope(true), attempt)).rejects.toBeInstanceOf(
     RelationPublicationSourceUnavailableError,
   );
@@ -711,6 +735,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     withdrawal: null,
     withdrawn_candidates: [original],
     repair_exhausted: true,
+    origin_input: null,
   });
   expect(await checkpoint()).toBe(withdrawalOrigin.position);
   expect(await globalMembership()).toEqual([]);
@@ -724,9 +749,9 @@ test('persisted Context defaults agree across correction readings and rebuilt re
 
   // Pending-origin recovery must seek numerically across decimal positions.
   await f.admin.query(
-    `INSERT INTO semantic.relation_publication(partition_no,origin_epoch,origin_position,publication_id,dirty_keys)
-     VALUES ($1,$2,99,$3,1), ($1,$2,100,$4,1)`,
-    [partition, withdrawalOrigin.epoch + 1, randomUUID(), randomUUID()],
+    `INSERT INTO semantic.relation_publication(partition_no,origin_epoch,origin_position,publication_id,dirty_keys,origin_input)
+     VALUES ($1,$2,99,$3,2,$5), ($1,$2,100,$4,2,$5)`,
+    [partition, withdrawalOrigin.epoch + 1, randomUUID(), randomUUID(), retained!.origin_input],
   );
   expect(await readNextRelationPublication(f.admin, partition)).toMatchObject({ origin_position: '99' });
 }, 60_000);

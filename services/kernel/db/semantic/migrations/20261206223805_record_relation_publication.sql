@@ -5,6 +5,7 @@ CREATE TABLE semantic.relation_publication (
   origin_position bigint NOT NULL CHECK (origin_position > 0),
   publication_id uuid NOT NULL,
   dirty_keys integer NOT NULL CHECK (dirty_keys > 0),
+  origin_input jsonb,
   generation integer NOT NULL DEFAULT 1 CHECK (generation > 0),
   phase text NOT NULL DEFAULT 'queued'
     CHECK (phase IN ('queued', 'arming', 'armed', 'projected', 'settling', 'complete', 'retiring')),
@@ -17,6 +18,8 @@ CREATE TABLE semantic.relation_publication (
   CHECK (repair_page IS NULL OR (phase = 'projected' AND NOT repair_exhausted)),
   CHECK (NOT repair_exhausted OR phase IN ('projected', 'settling', 'complete')),
   CHECK (withdrawal IS NULL OR phase IN ('armed', 'projected')),
+  CHECK ((origin_input IS NULL) = (phase = 'complete')),
+  CHECK (origin_input IS NULL OR (jsonb_array_length(origin_input -> 'changes') = dirty_keys) IS TRUE),
   PRIMARY KEY (partition_no, origin_epoch, origin_position)
 );
 

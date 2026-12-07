@@ -12,6 +12,7 @@ WITH wanted AS (
 )
 UPDATE semantic.relation_publication AS publication
 SET phase = CASE WHEN successor.action = 'abandoned' THEN 'queued' ELSE successor.action END,
+    origin_input = CASE WHEN successor.action = 'complete' THEN NULL ELSE publication.origin_input END,
     generation = publication.generation + (successor.action = 'abandoned')::integer
 FROM successor
 WHERE (publication.partition_no, publication.origin_epoch, publication.origin_position, publication.generation)

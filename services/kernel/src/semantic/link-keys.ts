@@ -64,8 +64,8 @@ export function labelOrderKey(labels: Record<string, string>): string {
 export async function holderFacts(
   tx: CommandTransaction,
   subject: string,
-  _release: Release,
-): Promise<{ type: string; facts: FactRow[] }> {
+  _release?: Release,
+): Promise<{ type: string; facts: FactRow[]; revision: number }> {
   const rows = await readSubject.run(tx, { route: routeOf(subject)!, subject_id: subject });
   const type = rows[0]?.type;
   if (!type) throw new Error('Link holder is missing');
@@ -74,13 +74,13 @@ export async function holderFacts(
     .map((row) => ({ ...row, kind: 'label' as const, operation: row.operation as FactRow['operation'] }));
   facts.push(...(await slotView(tx, subject, 'schema:datePublished')).facts);
   await collectSemanticRecordFacts(tx, subject, facts);
-  return { type, facts };
+  return { type, facts, revision: rows[0]!.revision! };
 }
 
 /** The identity keys needed by one page of target-key re-emission. */
 export async function readHolderKeys(pool: Pool, subject: string) {
   return withConnection(pool, async (client) => {
-    const identity = await holderFacts(client, subject, {} as Release);
+    const identity = await holderFacts(client, subject);
     return holderKeys(identity.facts, identity.type);
   });
 }
