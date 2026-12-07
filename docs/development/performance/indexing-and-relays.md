@@ -766,6 +766,29 @@ record bytes across 43 chunks and one unbroken read for both its partitioned wri
 [Chunk control](../../../.temp/neon-performance-audit/side-effects-wave-16/wal-chunk-primitive-check.log) ·
 [PostgreSQL WAL inspection](https://www.postgresql.org/docs/19/pgwalinspect.html)
 
+The expanded trace matched 280 of 287 sampled worker commit waits. Its largest identified commit
+group submitted 695 canonical-generation announcements through the Semantic source worker and
+accounted for 7.546 sampled backend-seconds in `WALWrite` and 1.800 in `WalSync`. Those native
+commands write a home announcement marker and outbox event. The generic fence SQL includes a
+conditional receipt statement and this caller supplies no receipt. Unclassified worker queries and
+commits still account for 58.961 of 99.210 sampled worker backend-seconds in `WALWrite`.
+
+The existing Rating reader requires full home coverage of the current Semantic generation, including
+an empty ranked continuation. A fresh Book invalidates that coverage under the current contract.
+Putting the service-owned notification in the authored Create envelope would attach the author's
+History and erasure obligations to it and change the expected shape of the Book rank proof. A
+replacement needs an exact Rating-owned coverage certificate or a native system command that serves
+both Source announcement and receiving work while preserving independent recovery. Measure the
+receiver and its backlog before moving work to the foreground transaction.
+
+The profiling interval's oldest segment was recycled before the chunk read. The diagnostic now holds
+a temporary physical slot for the interval on the disposable check database. In the small native
+control, the slot retained the original block references across six switches and a checkpoint with
+a 32 MiB WAL target, then disappeared on connection close.
+[Expanded sampled trace](../../../.temp/neon-performance-audit/side-effects-wave-16/ordinary-wal-chunked-waits.json) ·
+[Native retention control](../../../.temp/neon-performance-audit/side-effects-wave-16/wal-slot-primitive-check.log) ·
+[Rating coverage contract](../../../services/kernel/src/rating/cost-realm-order.md#scored-canonical-call-and-update-protocol)
+
 ### Shared transport and distinct search corpora
 
 On private OpenSearch 3.10.1, two indexes used the shipped Subject analyzer and mapping plus a keyword lane
