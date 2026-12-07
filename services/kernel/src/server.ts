@@ -1,3 +1,4 @@
+import { parentPort, workerData } from 'node:worker_threads';
 import { composeGeoSearch } from './composition/geo-search.ts';
 import { createGeoProjection, readGeoServiceConfig, type GeoServiceConfig } from './composition/geo-transport.ts';
 import { composeRatingDependencies } from './composition/rating.ts';
@@ -73,6 +74,7 @@ import { createDiscoveryProducerEntry } from './composition/discovery.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
 import { Admission, ADMISSION_LIMITS } from './http/admission.ts';
+import { planHttpListeners, runHttpListeners, type HttpListener } from './http/listeners.ts';
 import { installNativeHistory } from './composition/history.ts';
 import type { SearchNativePorts } from './search/composition.ts';
 import type { BookCardPublicationReader } from './search/book-card-opening.ts';
@@ -87,6 +89,8 @@ export type ServerConfig = {
   databaseUrl: string;
   httpPermits?: number;
   httpPoolSize?: number;
+  httpHealthPermits?: number;
+  httpBearerPermits?: number;
   poolAcquireTimeoutMillis: number;
   normalQueueLimit?: number;
   /** Test override for verifying that the server pool survives its idle eviction interval. */
@@ -135,6 +139,18 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const poolAcquireTimeoutMillis = readPoolAcquireTimeoutMillis(env);
   const httpPermits = readHttpLimit(env.KERNEL_HTTP_PERMITS, 'KERNEL_HTTP_PERMITS', ADMISSION_LIMITS.permits, 128);
   const httpPoolSize = readHttpLimit(env.KERNEL_HTTP_POOL_SIZE, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
+  const httpHealthPermits = readHttpLimit(
+    env.KERNEL_HTTP_HEALTH_PERMITS,
+    'KERNEL_HTTP_HEALTH_PERMITS',
+    ADMISSION_LIMITS.reserved,
+    8,
+  );
+  const httpBearerPermits = readHttpLimit(
+    env.KERNEL_HTTP_BEARER_PERMITS,
+    'KERNEL_HTTP_BEARER_PERMITS',
+    ADMISSION_LIMITS.bearer,
+    32,
+  );
   const routeKey = decodeKey(required(env, 'KERNEL_ROUTE_KEY'), 'KERNEL_ROUTE_KEY', 32);
   const defaults = createKernelRuntimeDefaults({ env });
   createWriteRateStage(defaults.writeRate, defaults.rateAttribution); // Validate trusted transport configuration at startup.
@@ -179,6 +195,8 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     databaseUrl,
     httpPermits,
     httpPoolSize,
+    httpHealthPermits,
+    httpBearerPermits,
     poolAcquireTimeoutMillis,
     ...(normalQueueLimit === undefined ? {} : { normalQueueLimit }),
     hostname,
@@ -226,15 +244,20 @@ async function fillPool(pool: Pool): Promise<void> {
   if (failure?.status === 'rejected') throw failure.reason;
 }
 
-export function startServer(config: ServerConfig): Promise<RunningServer> & RunningServer {
+export function startServer(config: ServerConfig, listener?: HttpListener): Promise<RunningServer> & RunningServer {
   const paymentMethods = config.buyerPaymentMethods;
   if (paymentMethods) {
     validateTestPaymentProfilesConfig(paymentMethods.stripe);
     if (!/^pk_test_[A-Za-z0-9_]+$/.test(paymentMethods.publishableKey))
       throw new ConfigError('buyer payment methods test publishable key');
   }
-  const httpPermits = readHttpLimit(config.httpPermits, 'KERNEL_HTTP_PERMITS', ADMISSION_LIMITS.permits, 128);
-  const httpPoolSize = readHttpLimit(config.httpPoolSize, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
+  const httpPermits =
+    listener?.limits.permits ?? readHttpLimit(config.httpPermits, 'KERNEL_HTTP_PERMITS', ADMISSION_LIMITS.permits, 128);
+  const httpPoolSize =
+    listener?.limits.connections ?? readHttpLimit(config.httpPoolSize, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
+  const healthPermits = listener?.limits.reserved ?? config.httpHealthPermits ?? ADMISSION_LIMITS.reserved;
+  const bearerPermits = listener?.limits.bearer ?? config.httpBearerPermits ?? ADMISSION_LIMITS.bearer;
+  const normalQueueLimit = listener?.limits.normalQueue ?? config.normalQueueLimit;
   composeRatingDependencies();
   installNativeHistory();
   let defaults: KernelRuntimeDefaults;
@@ -245,8 +268,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
   const pool = createPool(config.databaseUrl, { ...poolOptions, max: httpPoolSize, min: httpPoolSize });
   const healthPool = createPool(config.databaseUrl, {
     ...poolOptions,
-    max: ADMISSION_LIMITS.reserved,
-    min: ADMISSION_LIMITS.reserved,
+    max: healthPermits,
+    min: healthPermits,
   });
   const receiptKeys = readReceiptKeyRing(process.env, config.receiptKeys ?? configuredReceiptKeys(pool));
   configureReceiptKeys(pool, receiptKeys);
@@ -414,8 +437,12 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       admission: new Admission({
         ...ADMISSION_LIMITS,
         permits: httpPermits,
-        ...(config.normalQueueLimit === undefined ? {} : { normalQueue: config.normalQueueLimit }),
+        reserved: healthPermits,
+        bearer: bearerPermits,
+        ...(normalQueueLimit === undefined ? {} : { normalQueue: normalQueueLimit }),
+        ...(listener === undefined ? {} : { queue: listener.limits.queue, returning: listener.limits.returning }),
       }),
+      ingressBody: listener?.ingressBody ?? { permits: httpPermits, queue: ADMISSION_LIMITS.queue },
       routeKey: config.routeKey,
       subjectReading: defaults.subjectReading,
       tokens: defaults.tokens,
@@ -540,7 +567,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
   // Bind first so a rejected listener leaves no database connections or background work.
   const server = Bun.serve({
     hostname: config.hostname,
-    port: config.port,
+    port: listener?.port ?? config.port,
+    reusePort: listener !== undefined,
     maxRequestBodySize: MAX_HTTP_BODY_LIMIT(),
     async fetch(request, transport) {
       let finish!: () => void;
@@ -612,25 +640,60 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
   return Object.assign(pending, running);
 }
 
-if (import.meta.main) {
+const httpListener =
+  parentPort && workerData?.kind === 'kernel-http-listener' ? (workerData as HttpListener) : undefined;
+if (import.meta.main || httpListener) {
+  const shutdown = new AbortController();
+  const stop = () => shutdown.abort();
+  if (httpListener) parentPort!.once('message', stop);
+  else {
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  }
   let stopTelemetry: Awaited<ReturnType<typeof startKernelTelemetry>>;
   try {
     const config = readConfig(process.env);
-    stopTelemetry = await startKernelTelemetry();
-    const server = await startServer(config);
-    console.info(server.url.href);
-    const stop = () => {
-      void server
-        .stop()
-        .finally(() => stopTelemetry?.())
-        .finally(() => process.exit(0));
-    };
-    process.once('SIGINT', stop);
-    process.once('SIGTERM', stop);
+    const plan = httpListener
+      ? []
+      : planHttpListeners(process.env, {
+          permits: config.httpPermits ?? ADMISSION_LIMITS.permits,
+          connections: config.httpPoolSize ?? KERNEL_POOL_MAX,
+          reserved: config.httpHealthPermits ?? ADMISSION_LIMITS.reserved,
+          bearer: config.httpBearerPermits ?? ADMISSION_LIMITS.bearer,
+          ...(config.normalQueueLimit === undefined ? {} : { normalQueue: config.normalQueueLimit }),
+        });
+    if (plan.length) await runHttpListeners(config.port, plan, shutdown.signal, (url) => console.info(url));
+    else {
+      stopTelemetry = await startKernelTelemetry();
+      if (!shutdown.signal.aborted) {
+        const server = startServer(config, httpListener);
+        try {
+          await server;
+          if (!shutdown.signal.aborted) {
+            if (httpListener) parentPort!.postMessage(server.url.href);
+            else console.info(server.url.href);
+            await new Promise<void>((resolve) =>
+              shutdown.signal.addEventListener('abort', () => resolve(), { once: true }),
+            );
+          }
+        } finally {
+          await server.stop();
+        }
+      }
+    }
   } catch (error) {
-    await stopTelemetry?.();
     if (error instanceof ConfigError) console.error(error.message);
     else console.error(error);
     process.exitCode = 1;
+  } finally {
+    try {
+      await stopTelemetry?.();
+    } finally {
+      if (httpListener) parentPort!.close();
+      else {
+        process.off('SIGINT', stop);
+        process.off('SIGTERM', stop);
+      }
+    }
   }
 }

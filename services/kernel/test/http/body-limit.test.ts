@@ -167,6 +167,20 @@ test('body reservations refuse overflow before reading and never exceed the ingr
   expect(budget.reserved).toBe(0);
 });
 
+test('different listeners use one ingress body limit even for a route larger than an equal share', () => {
+  const shared = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
+  const first = new IngressBodyBudget(10, shared);
+  const second = new IngressBodyBudget(10, shared);
+  expect(first.reserve(7)).toBe(true);
+  expect(second.reserve(4)).toBe(false);
+  expect(second.reserve(3)).toBe(true);
+  expect(first.reserved).toBe(10);
+  first.release(7);
+  expect(second.reserve(7)).toBe(true);
+  second.release(10);
+  expect(first.reserved).toBe(0);
+});
+
 test('oversized body failures use the existing 413 problem', async () => {
   const source = streamed([new Uint8Array(2)]);
   try {

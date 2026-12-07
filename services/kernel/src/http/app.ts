@@ -58,6 +58,7 @@ export function createApp({
   healthPool = pool,
   requestDeadlineMs = REQUEST_DEADLINE_MS(),
   admission = new Admission(),
+  ingressBody,
   access = createAccess,
   tokens,
   writeRate = createWriteRateLimiter(),
@@ -69,6 +70,7 @@ export function createApp({
   healthPool?: Pool;
   requestDeadlineMs?: number;
   admission?: Admission;
+  ingressBody?: { permits: number; queue: number; shared?: SharedArrayBuffer };
   access?: Access | AccessFactory;
   tokens?: KeyRing;
   writeRate?: WriteRateLimiter;
@@ -422,7 +424,10 @@ export function createApp({
       largest = Math.max(largest, bodyLimitOf(route.hooks?.detail as Record<string, unknown> | undefined));
     }
     bodyBudget ??= new IngressBodyBudget(
-      (ADMISSION_LIMITS.permits + ADMISSION_LIMITS.queue) * DEFAULT_BODY_LIMIT + 2 * largest,
+      ((ingressBody?.permits ?? ADMISSION_LIMITS.permits) + (ingressBody?.queue ?? ADMISSION_LIMITS.queue)) *
+        DEFAULT_BODY_LIMIT +
+        2 * largest,
+      ingressBody?.shared,
     );
     function handleTimedRequest(request: Request) {
       return withCommandTiming(() => {

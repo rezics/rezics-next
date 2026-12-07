@@ -1,0 +1,121 @@
+import { Worker } from 'node:worker_threads';
+import { ConfigError } from '../commerce/config.ts';
+import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission.ts';
+
+type ListenerLimits = {
+  permits: number;
+  connections: number;
+  reserved: number;
+  bearer: number;
+  queue: number;
+  returning: number;
+  normalQueue?: number;
+};
+
+export type HttpListener = {
+  kind: 'kernel-http-listener';
+  port: number;
+  limits: ListenerLimits;
+  ingressBody: { permits: number; queue: number; shared: SharedArrayBuffer };
+};
+
+export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerLimits, 'queue' | 'returning'>) {
+  const setting = env.KERNEL_HTTP_WORKERS ?? '1';
+  if (!/^[1-8]$/.test(setting)) throw new ConfigError('KERNEL_HTTP_WORKERS');
+  const count = Number(setting);
+  if (count === 1) return [];
+  if (process.platform !== 'linux')
+    throw new ConfigError('KERNEL_HTTP_WORKERS requires Linux for shared-port listeners');
+  for (const [amount, setting] of [
+    [limits.permits, 'KERNEL_HTTP_PERMITS'],
+    [limits.connections, 'KERNEL_HTTP_POOL_SIZE'],
+    [limits.reserved, 'KERNEL_HTTP_HEALTH_PERMITS'],
+    [limits.bearer, 'KERNEL_HTTP_BEARER_PERMITS'],
+  ] as const) {
+    if (amount < count) throw new ConfigError(`${setting} must cover KERNEL_HTTP_WORKERS`);
+  }
+  const share = (amount: number, index: number) => Math.floor(amount / count) + Number(index < amount % count);
+  const ingressBody = {
+    permits: limits.permits,
+    queue: ADMISSION_LIMITS.queue,
+    shared: new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT),
+  };
+  return Array.from({ length: count }, (_, index): Omit<HttpListener, 'port'> => ({
+    kind: 'kernel-http-listener',
+    limits: {
+      permits: share(limits.permits, index),
+      connections: share(limits.connections, index),
+      reserved: share(limits.reserved, index),
+      bearer: share(limits.bearer, index),
+      queue: share(ADMISSION_LIMITS.queue, index),
+      returning: share(ADMISSION_RETURN_LIMIT, index),
+      ...(limits.normalQueue === undefined ? {} : { normalQueue: share(limits.normalQueue, index) }),
+    },
+    ingressBody,
+  }));
+}
+
+/** Drain the entire group when a listener exits so its shared accounting cannot outlive it. */
+export async function runHttpListeners(
+  port: number,
+  plan: readonly Omit<HttpListener, 'port'>[],
+  signal: AbortSignal,
+  announce: (url: string) => void,
+): Promise<void> {
+  if (signal.aborted) return;
+  const [first, ...rest] = plan;
+  if (!first) throw new Error('Kernel HTTP listener plan is empty');
+  const listeners: { worker: Worker; exited: Promise<number> }[] = [];
+  const closed = Promise.withResolvers<void>();
+  let stopping = false;
+  let failure: Error | undefined;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    for (const { worker } of listeners) worker.postMessage('stop');
+    closed.resolve();
+  };
+  function start(listener: Omit<HttpListener, 'port'>, port: number): Promise<URL> {
+    const worker = new Worker(new URL('./listener-worker.ts', import.meta.url), { workerData: { ...listener, port } });
+    const ready = Promise.withResolvers<URL>();
+    const exited = new Promise<number>((resolve) => {
+      worker.once('exit', (code) => {
+        const error = new Error(`Kernel HTTP listener exited with status ${code}`);
+        if (!stopping || code !== 0) failure ??= error;
+        ready.reject(error);
+        resolve(code);
+        stop();
+      });
+    });
+    worker.once('error', (error) => {
+      failure ??= error instanceof Error ? error : new Error('Kernel HTTP listener failed', { cause: error });
+      ready.reject(error);
+      stop();
+    });
+    worker.once('message', (url: string) => ready.resolve(new URL(url)));
+    listeners.push({ worker, exited });
+    return ready.promise;
+  }
+
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    let url: URL;
+    if (port === 0) {
+      url = await start(first, port);
+      if (!stopping) await Promise.all(rest.map((listener) => start(listener, Number(url.port))));
+    } else {
+      [url] = await Promise.all([start(first, port), ...rest.map((listener) => start(listener, port))]);
+    }
+    if (!stopping) {
+      announce(url.href);
+      await closed.promise;
+    }
+  } catch (error) {
+    if (!signal.aborted) throw failure ?? error;
+  } finally {
+    stop();
+    await Promise.all(listeners.map(({ exited }) => exited));
+    signal.removeEventListener('abort', stop);
+  }
+  if (failure) throw failure;
+}

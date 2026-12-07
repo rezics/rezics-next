@@ -76,6 +76,8 @@ test('the server reads its configuration from the environment and names, never e
   refusal('KERNEL_SESSION_KEYS', `1:${current},`);
   refusal('KERNEL_PORT', '65536');
   refusal('KERNEL_PORT', '80a');
+  refusal('KERNEL_HTTP_HEALTH_PERMITS', '0');
+  refusal('KERNEL_HTTP_BEARER_PERMITS', '33');
 });
 
 test('an occupied API port fails before opening the server database pool', async () => {
@@ -113,6 +115,89 @@ test('a started server answers health and the subject routes over HTTP, then sto
   }
   await expect(fetch(`${origin}/health`)).rejects.toThrow();
 });
+
+test.skipIf(process.platform !== 'linux')(
+  'four CLI listeners share one port and the configured database budget',
+  async () => {
+    const observer = new Pool({ connectionString: databaseUrl, max: 1 });
+    const connections = async () => {
+      const { rows } = await observer.query<{ count: number }>(`
+      SELECT count(*)::int AS count FROM pg_stat_activity
+      WHERE datname=current_database() AND backend_type='client backend' AND pid<>pg_backend_pid()
+    `);
+      return rows[0]!.count;
+    };
+    let child: ReturnType<typeof Bun.spawn> | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let startupExpired = false;
+    try {
+      const before = await connections();
+      const running = Bun.spawn({
+        cmd: [process.execPath, new URL('../src/server.ts', import.meta.url).pathname],
+        cwd: new URL('..', import.meta.url).pathname,
+        env: {
+          ...process.env,
+          ...env,
+          KERNEL_PORT: '0',
+          KERNEL_HTTP_WORKERS: '4',
+          KERNEL_HTTP_PERMITS: '13',
+          KERNEL_HTTP_POOL_SIZE: '11',
+          KERNEL_HTTP_HEALTH_PERMITS: '5',
+          KERNEL_HTTP_BEARER_PERMITS: '4',
+        },
+        stdout: 'pipe',
+        stderr: 'inherit',
+      });
+      child = running;
+      timeout = setTimeout(() => {
+        startupExpired = true;
+        running.kill('SIGTERM');
+      }, 65_000);
+      const reader = running.stdout.getReader();
+      const decoder = new TextDecoder();
+      let stdout = '';
+      let origin: URL;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done)
+            throw new Error(
+              startupExpired
+                ? 'Kernel listener group startup timed out'
+                : 'Kernel listener group exited before readiness',
+            );
+          stdout += decoder.decode(value, { stream: true });
+          const address = /^http:\/\/127\.0\.0\.1:\d+\/\r?$/m.exec(stdout);
+          if (address) {
+            origin = new URL(address[0]);
+            break;
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      clearTimeout(timeout);
+      expect(await connections()).toBe(before + 11 + 5);
+      const health = await fetch(new URL('/health', origin));
+      expect([health.status, await health.json()]).toEqual([200, { status: 'ok' }]);
+      const missing = await fetch(new URL(`/v1/subjects/${newId(0x0042)}`, origin));
+      expect(missing.status).toBe(404);
+      await missing.body?.cancel();
+      running.kill('SIGTERM');
+      expect(await running.exited).toBe(0);
+      expect(await connections()).toBe(before);
+      await expect(fetch(new URL('/health', origin))).rejects.toThrow();
+    } finally {
+      if (timeout) clearTimeout(timeout);
+      if (child && child.exitCode === null) {
+        child.kill('SIGTERM');
+        await child.exited;
+      }
+      await observer.end();
+    }
+  },
+  90_000,
+);
 
 test('production Economy starts closed and configured routes still require admission', async () => {
   const previousEnvironment = process.env.NODE_ENV;

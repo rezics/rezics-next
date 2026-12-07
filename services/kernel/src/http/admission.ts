@@ -2,7 +2,7 @@ import { ProblemError } from './problem.ts';
 import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
 
 export const ADMISSION_LIMITS = { permits: 8, reserved: 2, bearer: 4, queue: 32 } as const;
-const MAX_RESERVED_NORMAL_RETURNS = 2;
+export const ADMISSION_RETURN_LIMIT = 2;
 
 export type AdmissionLane = 'normal' | 'reserved';
 export type JobContext = { deadline: number; signal?: AbortSignal };
@@ -10,7 +10,14 @@ export type JobContext = { deadline: number; signal?: AbortSignal };
 type AdmissionWork = AdmissionLane | 'bearer';
 
 type HeldNormalJob = { context: JobContext; pending?: Promise<unknown> };
-type Limits = { permits: number; reserved: number; bearer?: number; queue: number; normalQueue?: number };
+type Limits = {
+  permits: number;
+  reserved: number;
+  bearer?: number;
+  queue: number;
+  normalQueue?: number;
+  returning?: number;
+};
 type Waiter = {
   lane: AdmissionWork;
   context: JobContext;
@@ -47,7 +54,7 @@ export function requireLiveJob(context: JobContext): void {
 }
 
 export class Admission {
-  private readonly limits: Limits & { bearer: number };
+  private readonly limits: Limits & { bearer: number; returning: number };
   private readonly active = { normal: 0, reserved: 0, bearer: 0 };
   private readonly queues = { normal: waitQueue(), reserved: waitQueue(), bearer: waitQueue() };
   private queued = 0;
@@ -55,7 +62,11 @@ export class Admission {
   private reservedNormalReturns = 0;
 
   constructor(limits: Limits = ADMISSION_LIMITS) {
-    this.limits = { ...limits, bearer: limits.bearer ?? ADMISSION_LIMITS.bearer };
+    this.limits = {
+      ...limits,
+      bearer: limits.bearer ?? ADMISSION_LIMITS.bearer,
+      returning: limits.returning ?? ADMISSION_RETURN_LIMIT,
+    };
   }
 
   get running(): Readonly<Record<AdmissionWork, number>> {
@@ -91,7 +102,7 @@ export class Admission {
   }
 
   private canReserveNormalReturn() {
-    if (this.reservedNormalReturns >= MAX_RESERVED_NORMAL_RETURNS) return false;
+    if (this.reservedNormalReturns >= this.limits.returning) return false;
     const queuedNormal = this.queues.normal.size;
     // Releasing this permit drains one normal waiter synchronously. Its queue
     // position can fund the return even when the queue is currently full.

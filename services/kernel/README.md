@@ -263,9 +263,10 @@ Run `bun run db up`, then `bun run dev` from this workspace to serve the API loc
 secrets once and keeps them in `.env` across restarts. `KERNEL_POOL_ACQUIRE_TIMEOUT_MS` defaults to 200 ms and accepts
 whole millisecond values from 50 through 10,000; other values fail startup. `KERNEL_HTTP_POOL_SIZE` sets the foreground
 PostgreSQL pool size (default 10, range 1–100). Before serving, the server opens and retains that many connections plus
-two dedicated to health probes. Budget those connections per server alongside worker, Auth and operational clients.
-`KERNEL_HTTP_PERMITS` sets concurrent native HTTP jobs (default 8, range 1–128). Four independent permits verify
-bearers. Admission has at most 32 queued waiters across lanes. A signed request for a gated route, rate-charged
+`KERNEL_HTTP_HEALTH_PERMITS` connections for health probes (default 2, range 1–8). Budget these connections alongside
+worker, Auth and operational clients. `KERNEL_HTTP_PERMITS` sets concurrent native HTTP jobs (default 8, range 1–128).
+`KERNEL_HTTP_BEARER_PERMITS` sets the independent bearer verification limit (default 4, range 1–32).
+Admission has at most 32 queued waiters across lanes. A signed request for a gated route, rate-charged
 route or marked native read returns `503 overloaded` before its account lookup if normal work can neither start
 nor enter the queue. Normal and health work can displace a queued bearer. Subject Search uses one normal permit
 for its opening platform gates and sequential Access preparation. Subject Create uses its normal permit for
@@ -275,10 +276,19 @@ checkout demand and database headroom. The worker also requires
 `KERNEL_RATING_COUNTER_SECRET`, a canonical base64url value containing at least 32 bytes, shared by every worker
 instance so controller counts remain stable.
 
-`KERNEL_NORMAL_QUEUE_LIMIT` sets how many normal requests an API process can queue while all eight normal permits
+`KERNEL_NORMAL_QUEUE_LIMIT` sets how many normal requests the API can queue while its normal permits
 are in use. It accepts whole numbers from 0 through 32. Dedicated Search processes can set it independently.
-By default normal and reserved requests share all 32 waiting slots. The two reserved permits and the shared ceiling
-of 32 waiting requests apply with every setting.
+By default all three lanes share the configured listener's waiting slots.
+
+On Linux, set `KERNEL_HTTP_WORKERS` to 2 through 8 to run direct HTTP listeners on one address in separate Bun
+worker isolates. The default is one listener. The configured native permits, foreground sessions, health sessions,
+bearer permits, waiting slots and reserved return positions are totals for this launch. Each listener needs at
+least one permit or connection from each configured running budget. For example, four listeners on an isolated
+host can use `KERNEL_HTTP_WORKERS=4 KERNEL_HTTP_PERMITS=32 KERNEL_HTTP_POOL_SIZE=40 KERNEL_HTTP_HEALTH_PERMITS=4`,
+with the default four bearer permits. Mounted body parsing uses one shared byte budget based on the total native
+and queue limits and the largest mounted body limit. Each listener uses its own socket peer for rate attribution.
+The launcher announces the address once every listener has opened its pools and drains the whole group on a
+shutdown signal or a listener failure. The publication worker remains a separate service.
 
 Commerce settings are optional and all or nothing: `STRIPE_SECRET_KEY`, `STRIPE_MANAGED_PAYMENTS`,
 `CHECKOUT_SUCCESS_URL` and `CHECKOUT_CANCEL_URL` are required when enabled; the API also requires

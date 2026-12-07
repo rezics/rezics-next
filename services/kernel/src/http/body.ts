@@ -16,25 +16,35 @@ type OwnedBody = Readonly<{ bytes: Uint8Array; wireBytes: number }>;
 const bodies = new WeakMap<Request, OwnedBody>();
 
 export class IngressBodyBudget {
-  private used = 0;
+  private readonly used: Int32Array;
 
-  constructor(readonly limit: number) {
-    if (!Number.isSafeInteger(limit) || limit < 1) throw new TypeError('Ingress body budget must be positive');
+  constructor(
+    readonly limit: number,
+    shared?: SharedArrayBuffer,
+  ) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 0x7fffffff)
+      throw new TypeError('Ingress body budget must fit in a positive signed integer');
+    this.used = shared ? new Int32Array(shared, 0, 1) : new Int32Array(1);
   }
 
   get reserved(): number {
-    return this.used;
+    return Atomics.load(this.used, 0);
   }
 
   reserve(bytes: number): boolean {
-    if (!Number.isSafeInteger(bytes) || bytes < 0 || this.used + bytes > this.limit) return false;
-    this.used += bytes;
-    return true;
+    if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > this.limit) return false;
+    let used = this.reserved;
+    while (used + bytes <= this.limit) {
+      const observed = Atomics.compareExchange(this.used, 0, used, used + bytes);
+      if (observed === used) return true;
+      used = observed;
+    }
+    return false;
   }
 
   release(bytes: number): void {
-    this.used -= bytes;
-    if (this.used < 0) throw new Error('Ingress body reservation underflow');
+    const previous = Atomics.sub(this.used, 0, bytes);
+    if (previous < bytes) throw new Error('Ingress body reservation underflow');
   }
 }
 
