@@ -243,9 +243,11 @@ export async function preparePublishedBookSummary(
   original: string,
   languages: readonly string[],
   digest: string,
+  prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>,
 ) {
   if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes || !canBatchSummaryDecisions(deps)) return;
-  const decide = await prepareSummaryDecisions(deps);
+  // The request-scoped handle shares preparation only. It decides on this summary's closing snapshot.
+  const decide = await prepareDecisions();
   return async (client: AccessClient, card: PublishedBookSummary) => {
     if (
       card.original !== original ||

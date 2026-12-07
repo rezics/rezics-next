@@ -150,6 +150,7 @@ export type SubjectReadingPorts = SubjectReadingNativePort<
       original: string,
       languages: readonly string[],
       digest: string,
+      prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>,
     ): Promise<SubjectSummary | undefined>;
   }>;
 
@@ -2355,7 +2356,13 @@ async function readSubjectPage(
         ...(reuseSnapshotEvidence &&
           ports.readPublishedBookSummary && {
             readPublishedBookSummary: (original, digest) =>
-              ports.readPublishedBookSummary!(runtime, original, input.languages, digest),
+              ports.readPublishedBookSummary!(
+                runtime,
+                original,
+                input.languages,
+                digest,
+                input.authorization.prepareSummaryBatch,
+              ),
           }),
         ...(input.reviewIdentity ? { reviewIdentity: input.reviewIdentity } : {}),
         ...(input.selectedSynopsis

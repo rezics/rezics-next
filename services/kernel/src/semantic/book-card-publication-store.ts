@@ -23,6 +23,7 @@ import {
 } from './list-presentation.ts';
 import { summaryKeys } from './book-summary-publication-inputs.ts';
 import { withReadTransaction } from './read.ts';
+import type { SubjectSummaryBatchAuthorizer } from './subject-reading-application.ts';
 
 const created = 'com.rezics.subject.created.v1';
 const visibilityChanged = 'com.rezics.subject.visibility_changed.v1';
@@ -61,10 +62,11 @@ export async function readPublishedBookSummary(
   original: string,
   languages: readonly string[],
   digest: string,
+  prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>,
 ) {
   const route = routeOf(original);
   if (route === null || !supportsLanguages(languages)) return;
-  const confirm = await preparePublishedBookSummary(deps, original, languages, digest);
+  const confirm = await preparePublishedBookSummary(deps, original, languages, digest, prepareDecisions);
   if (!confirm) return;
   const summary = await withReadTransaction(
     deps.pool,

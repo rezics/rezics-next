@@ -22,9 +22,15 @@ export function createNativeSubjectReadingPort(): SubjectReadingPorts {
       if (context === GLOBAL_SUBJECT_CONTEXT) return Promise.resolve(null);
       return contextSnapshot(connection as Pool, context);
     },
-    async readPublishedBookSummary(runtime, original, languages, digest) {
+    async readPublishedBookSummary(runtime, original, languages, digest, prepareDecisions) {
       const { readPublishedBookSummary } = await import('../book-card-publication-store.ts');
-      return readPublishedBookSummary({ ...runtime, coLocatedHomes: true }, original, languages, digest);
+      return readPublishedBookSummary(
+        { ...runtime, coLocatedHomes: true },
+        original,
+        languages,
+        digest,
+        prepareDecisions,
+      );
     },
     async readActiveRelease(connection) {
       const active = await activeRelease(connection as Parameters<typeof activeRelease>[0]);
