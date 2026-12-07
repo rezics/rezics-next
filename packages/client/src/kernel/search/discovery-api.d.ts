@@ -15,6 +15,7 @@ import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-
 import type { BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import type { IndexedSubject, RelationFacetMatch, SubjectSource } from './source.ts';
 import type { TextNode } from './text.ts';
+import type { StockBookRankOpening } from './stock-book-rank-window.ts';
 export type DiscoveryKey = {
     owner: 'semantic';
     kind: string;
@@ -305,6 +306,7 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
     }>;
     /** Mounted Book requests can share an opening owner observation and yield while waiting. */
     bookOwnerAdmission?: BookOwnerAdmission;
+    bookStockRank?: StockBookRankOpening;
     languages?: readonly string[];
     collectionQuery?: import('../library/collection-discovery-source.ts').CollectionDiscoveryQuery;
     descriptions?: boolean;

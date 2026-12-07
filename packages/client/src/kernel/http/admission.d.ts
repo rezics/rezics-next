@@ -50,6 +50,8 @@ export declare class Admission {
     private canReserveNormalReturn;
     /** A sequential Access preparation may use the enclosing native job's live permit. */
     prepare<T>(context: JobContext, job: () => Promise<T>, permit?: AdmissionYield): Promise<T>;
+    /** A funded group runs one original at a time, with that original's own Access job and deadline. */
+    runNormalMember<T>(permit: AdmissionYield, context: JobContext, work: () => Promise<T>): Promise<T>;
     run<T>(lane: AdmissionWork, context: JobContext, job: (yieldPermit: AdmissionYield) => T | Promise<T>, stage?: 'entry' | 'owner_readiness'): Promise<T>;
     private acquire;
     private available;
