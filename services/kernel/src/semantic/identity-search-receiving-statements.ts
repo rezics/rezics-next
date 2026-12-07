@@ -131,7 +131,7 @@ function sourceStatementCosts(): readonly (readonly [string, Cost])[] {
         [releaseRead.sql, [1, 1, 1, 65536, 1]],
         [activeReleaseRead.sql, [1, 1, 1, 1024, 1]],
         [readListingCounts.sql, [1, 1, 1, 1024, 1]],
-        [readPublicFigures.sql, [1, 1, 1, 2048, 1]],
+        [readPublicFigures['~standard'].query.text, [1, 1, 1, 2048, 1]],
         [readCanonicalStatementCountSql, [SEARCH_INDEX_SMALL_WINDOW + 1, SEARCH_INDEX_SMALL_WINDOW + 1, 1, 1024, 1]],
         [readCanonicalStatementPresenceSql, [1, 1, 1, 512, 1]],
         [readCreatorTermBudgetSql, [1, 1, 1, 512, 1]],
