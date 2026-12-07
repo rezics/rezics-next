@@ -306,12 +306,21 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
          (SELECT count(*)::int FROM search.public_filter_execution e
           WHERE e.partition_no=0 AND e.observation=p.locator->>'observation') AS children
        FROM search.public_preparation p WHERE (p.partition_no,p.prefix,p.kind)=(0,$1,'close')
-         AND p.locator ? 'stockWindow' AND p.due_at>floor(extract(epoch FROM clock_timestamp())*1000)::bigint`,
+         AND p.locator ? 'stockWindow'
+         AND (p.locator->'stockWindow'->>'expiresAt')::bigint>floor(extract(epoch FROM clock_timestamp())*1000)::bigint`,
           [`close:${prefix}`],
         )
       ).rows;
     const paid = await retainedRank();
     expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1 }]);
+    await until('The complete Book rank kept its physical PIT', 30_000, async () => {
+      const { rows } = await fixture.inspect<{ released: boolean }>(
+        `SELECT count(*) FILTER (WHERE state='owned')=0 AND count(*) FILTER (WHERE state='released')>0 AS released
+         FROM search.public_filter_pit WHERE (partition_no,observation)=(0,$1)`,
+        [paid[0]!.observation],
+      );
+      return rows[0]?.released ? true : undefined;
+    });
     const ordinaryLast = page(await send(1, ordinarySplit.next!), predecessor.generation);
     expect(ordinaryLast.hits).toEqual(first.hits.slice(1));
     expect(ordinaryLast.next).toBeNull();

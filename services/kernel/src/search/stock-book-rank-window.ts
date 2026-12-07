@@ -18,7 +18,7 @@ const observationHash = (encoded: string) => createHash('sha256').update(encoded
 // Retain a locator for that child, with its original observation as the expiry owner.
 const firstStockRank = `FROM search.public_filter_observation o
   JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
-  JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(o.partition_no,o.observation,$3)
+  JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(o.partition_no,o.observation,$3::text)
   JOIN search.public_filter_coverage_page p ON (p.partition_no,p.id)=(e.partition_no,e.page_id)
   JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(o.partition_no,substring(o.observation from 3)::uuid)
   JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
@@ -60,12 +60,21 @@ export async function retainStockBookRankWindow(
 ): Promise<boolean> {
   const values = coordinates(cursor, capture, deadline);
   const result = await client.query(
-    `INSERT INTO search.public_preparation AS stored
+    `WITH admitted AS MATERIALIZED (
+       SELECT o.partition_no,o.observation,t.incarnation,e.id::uuid AS execution
+       ${firstStockRank}
+     ), marked AS (
+       UPDATE search.public_filter_observation target SET stock_rank_execution=a.execution
+       FROM admitted a WHERE (target.partition_no,target.observation)=(a.partition_no,a.observation)
+         AND target.state='open' AND target.queried=$2
+         AND (target.stock_rank_execution IS NULL OR target.stock_rank_execution=a.execution)
+       RETURNING target.partition_no,target.observation,target.registration,target.expires_at,a.incarnation,a.execution
+     ) INSERT INTO search.public_preparation AS stored
        (partition_no,prefix,id,kind,locator,due_at,expires_at)
-     SELECT 0,$10,$11,'close',jsonb_build_object('kind','close','key',$12::text,'observation',o.observation,
-       'stockWindow',jsonb_build_object('registration',o.registration,'incarnation',t.incarnation,
-         'execution',e.id,'expiresAt',o.expires_at)),o.expires_at,$13
-     ${firstStockRank}
+     SELECT o.partition_no,$10,$11,'close',jsonb_build_object('kind','close','key',$12::text,'observation',o.observation,
+       'stockWindow',jsonb_build_object('registration',o.registration,'incarnation',o.incarnation,
+         'execution',o.execution,'expiresAt',o.expires_at)),floor(extract(epoch FROM clock_timestamp())*1000)::bigint,$13
+     FROM marked o
      ON CONFLICT (partition_no,prefix,kind,(locator ->> 'key')) DO UPDATE SET id=stored.id
        WHERE stored.locator=EXCLUDED.locator RETURNING id`,
     [...values, `close:${prefix}`, randomUUID(), observationHash(values[1]), Number.MAX_SAFE_INTEGER],
@@ -85,7 +94,7 @@ type StockRankRow = {
 
 const readRank = `WITH retained AS (
   SELECT e.consumer_window AS payload,e.page_raw AS count,o.registration,
-    o.book_rank_copy_cut AS original,o.expires_at ${firstStockRank}
+    o.book_rank_copy_cut AS original,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
 )
   SELECT retained.payload,retained.count,retained.registration,retained.original AS "originalCut",
     a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",

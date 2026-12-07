@@ -142,6 +142,19 @@ export async function retainBookRankWindowExpiry(
 function publicCloseLease(pool: Pool, prefix: string, id: string, revision: string, deadline: number) {
   return {
     deadline,
+    async deferUntil(due: number) {
+      await withBoundedReadConnection(
+        pool,
+        deadline,
+        (client) =>
+          client.query(
+            `UPDATE search.public_preparation SET due_at=$4,lease_until=0
+           WHERE partition_no=0 AND prefix=$1 AND id=$2 AND revision=$3`,
+            [closePrefix(prefix), id, revision, due],
+          ),
+        lifetimeOptions,
+      );
+    },
     async complete() {
       await withBoundedReadConnection(
         pool,

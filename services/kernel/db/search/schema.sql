@@ -4648,6 +4648,7 @@ CREATE TABLE search.public_filter_observation (
     prepared_build text COLLATE pg_catalog."C",
     prepared_generation numeric,
     book_rank_copy_cut jsonb,
+    stock_rank_execution uuid,
     CONSTRAINT public_filter_observation_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_observation_covered_check CHECK ((octet_length(covered) <= 4096)),
     CONSTRAINT public_filter_observation_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
@@ -4655,7 +4656,8 @@ CREATE TABLE search.public_filter_observation (
     CONSTRAINT public_filter_observation_prepared_rows_check CHECK ((octet_length(prepared_rows) <= 1048576)),
     CONSTRAINT public_filter_observation_queried_check CHECK ((octet_length(queried) <= 65536)),
     CONSTRAINT public_filter_observation_revision_check CHECK ((revision > 0)),
-    CONSTRAINT public_filter_observation_state_check CHECK ((state = ANY (ARRAY['open'::text, 'closing'::text, 'closed'::text])))
+    CONSTRAINT public_filter_observation_state_check CHECK ((state = ANY (ARRAY['open'::text, 'closing'::text, 'closed'::text]))),
+    CONSTRAINT public_filter_observation_stock_rank_owner CHECK (((stock_rank_execution IS NULL) OR ((prepared_build IS NULL) AND (book_rank_copy_cut IS NOT NULL))))
 );
 
 

@@ -3132,6 +3132,7 @@ export function createPublicFilterCustody(
               JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
               JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
               WHERE o.queried=i.queried AND o.state='open' AND o.expires_at>$3 AND r.state='active'
+                AND o.stock_rank_execution IS NULL
                 AND r.physical_target=$4 AND t.incarnation=$5 AND NOT EXISTS (SELECT 1 FROM search.identity_writer_gate
                   WHERE partition_no=0 AND physical_target=$4 AND publication_fence IS NOT NULL)
               ORDER BY o.observation FOR UPDATE OF o FOR SHARE OF r,t), enrolled AS (
@@ -3180,6 +3181,7 @@ export function createPublicFilterCustody(
           JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
           JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
           WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3 AND o.state='open'
+            AND o.stock_rank_execution IS NULL
             AND ${withWindow ? 'o.expires_at>$4' : '(o.expires_at>$4 OR (o.consumer_bootstrap=$10::text AND o.consumer_work IS NOT NULL))'}
             AND r.state='active' AND t.incarnation=$7
             AND NOT EXISTS (SELECT 1 FROM search.identity_writer_gate g
@@ -3341,7 +3343,8 @@ export function createPublicFilterCustody(
             SELECT o.partition_no,i.* FROM jsonb_to_recordset($1) i(observation text,queried text,token uuid,hash text,pit text,successor text)
             JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=($2,i.observation)
             JOIN search.public_filter_reference f ON (f.partition_no,f.observation,f.token)=(o.partition_no,i.observation,i.token)
-            WHERE o.queried=i.queried AND o.state<>'closed' AND f.expires_at>$3 ORDER BY o.observation FOR UPDATE OF o),
+            WHERE o.queried=i.queried AND o.state<>'closed' AND o.stock_rank_execution IS NULL
+              AND f.expires_at>$3 ORDER BY o.observation FOR UPDATE OF o),
             owned AS (INSERT INTO search.public_filter_pit SELECT partition_no,observation,hash,pit,'owned' FROM locked ON CONFLICT DO NOTHING)
             UPDATE search.public_filter_observation o SET queried=i.successor,revision=revision+1 FROM locked i
             WHERE (o.partition_no,o.observation)=(i.partition_no,i.observation)
@@ -3362,7 +3365,7 @@ export function createPublicFilterCustody(
           SELECT o.partition_no,o.observation FROM search.public_filter_observation o
           JOIN search.public_filter_reference f USING(partition_no,observation)
           WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3 AND o.state<>'closed'
-          AND f.token=$4 AND f.expires_at>$5 FOR UPDATE OF o
+          AND o.stock_rank_execution IS NULL AND f.token=$4 AND f.expires_at>$5 FOR UPDATE OF o
         ), owned AS (
           INSERT INTO search.public_filter_pit SELECT partition_no,observation,$6,$7,'owned' FROM locked
           ON CONFLICT DO NOTHING
@@ -3452,6 +3455,7 @@ export function createPublicFilterCustody(
             meter,
             `UPDATE search.public_filter_observation o SET queried=$4,expires_at=$5,revision=o.revision+1 FROM search.public_filter_registration r JOIN search.public_filter_target t USING (partition_no,physical_target)
             WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3 AND o.revision=$6 AND o.state='open' AND o.expires_at>$7
+            AND o.stock_rank_execution IS NULL
             AND (r.partition_no,r.id)=(o.partition_no,o.registration) AND r.state='active' AND t.incarnation=$8 RETURNING o.observation`,
             [
               partition(input.snapshot.observation),
@@ -3719,6 +3723,59 @@ async function deletePits(
 ) {
   const receipt = await engine(search, meter, context, 'DELETE', '/_search/point_in_time', { pit_id: pits });
   assertRetainedPitDeletions(pits, receipt);
+}
+
+/** A sealed complete stock execution owns its rows until expiry. Its old PIT can drain independently. */
+export async function releaseStockBookRankPits(
+  pool: Pool,
+  q: PublicFilterQueriedObservation,
+  execution: string,
+  search: OpenSearch,
+  incoming: PublicFilterConsumerContext,
+): Promise<boolean> {
+  if (q.snapshot.kind !== 'pit' || partition(q.snapshot.observation) !== 0) return false;
+  const context = requestContext(incoming);
+  const meter = operationCost(pool, context);
+  const batch = 16;
+  const keys = [q.snapshot.observation, encode(q), execution];
+  const result = await sql(
+    pool,
+    meter,
+    `SELECT
+      (o.queried=$2 AND o.stock_rank_execution=$3::uuid) IS TRUE AS matched,
+      NOT EXISTS (SELECT FROM search.public_filter_reference f
+        WHERE (f.partition_no,f.observation)=(o.partition_no,o.observation) AND f.expires_at>$4) AS drained,
+      coalesce((SELECT jsonb_agg(row_to_json(p)) FROM (
+        SELECT p.id,p.locator FROM search.public_filter_pit p
+        WHERE (p.partition_no,p.observation,p.state)=(o.partition_no,o.observation,'owned')
+        ORDER BY p.id LIMIT $5
+      ) p),'[]'::jsonb) AS pits
+    FROM search.public_filter_observation o WHERE (o.partition_no,o.observation)=(0,$1)`,
+    [...keys, Date.now(), batch],
+  );
+  const row = result.rows[0] as
+    | { matched: boolean; drained: boolean; pits: { id: string; locator: string }[] }
+    | undefined;
+  if (!row) return true;
+  if (!row.matched || !row.drained) return false;
+  if (!row.pits.length) return true;
+  await deletePits(
+    row.pits.map(({ locator }) => locator),
+    search,
+    context,
+    meter,
+  );
+  await sql(
+    pool,
+    meter,
+    `UPDATE search.public_filter_pit p SET state='released'
+    FROM search.public_filter_observation o WHERE (o.partition_no,o.observation)=(0,$1)
+      AND o.queried=$2 AND o.stock_rank_execution=$3::uuid
+      AND (p.partition_no,p.observation)=(o.partition_no,o.observation)
+      AND p.state='owned' AND p.id=ANY($4::text[])`,
+    [...keys, row.pits.map(({ id }) => id)],
+  );
+  return row.pits.length < batch;
 }
 
 /** Native admission is fenced and the PIT is gone. A reader that lost its local

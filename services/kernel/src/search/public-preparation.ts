@@ -11,7 +11,7 @@ import type {
 } from './public-filter-consumer-contract.ts';
 import type { GenerationPublicationJob } from './generation-publication.ts';
 import type { DefaultPublicFilterRuntime } from './public-runtime.ts';
-import { stepRetainedObservationErasure } from './public-filter-custody.ts';
+import { releaseStockBookRankPits, stepRetainedObservationErasure } from './public-filter-custody.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { INDEX_UUID_QUERY, SearchUnavailableError } from './opensearch.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -515,6 +515,17 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
             const receipt = await claimDuePublicClose(options.pool, options.prefix, closeDeadline);
             if (!receipt) break;
             const stock = receipt.locator.stockWindow;
+            if (stock && Date.now() < stock.expiresAt) {
+              const queried = await readPublicClose(options.pool, receipt.locator, closeDeadline);
+              if (
+                !queried ||
+                (await releaseStockBookRankPits(options.pool, queried, stock.execution, options.search, {
+                  deadline: closeDeadline,
+                }))
+              )
+                await receipt.deferUntil(stock.expiresAt);
+              continue;
+            }
             const window = stock ?? receipt.locator.bookWindow;
             if (window) {
               let removed = false;

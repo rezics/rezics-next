@@ -6409,6 +6409,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 writes: 0,
               });
             }
+            if (page.stockRank) {
+              if (!page.roleClient) throw new ConsumerFailure('observation_lost');
+              const locked = await pageSql(
+                page,
+                { points: 1, keys: 2, writes: 0 },
+                `SELECT 1 FROM search.public_filter_observation WHERE (partition_no,observation)=(0,$1)
+                 AND queried=$2 AND state='open' AND stock_rank_execution IS NULL FOR NO KEY UPDATE`,
+                () => [page.stockRank!.queried.snapshot.observation, encodeNative(page.stockRank!.queried)],
+                page.roleClient,
+              );
+              if (locked.rowCount !== 1) throw new ConsumerFailure('observation_lost');
+            }
             if (writeContinuation && !(await writeContinuation())) return 'first-window-unsealed';
             const deferred = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
             const firstWindow = deferred && 'claim' in deferred ? deferred : undefined;
