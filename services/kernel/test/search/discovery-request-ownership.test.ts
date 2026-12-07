@@ -74,7 +74,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function registry(ownerAdapters?: DiscoveryOwnerAdapterSlots): DiscoveryRegistry {
+function registry(ownerAdapters?: DiscoveryOwnerAdapterSlots): DiscoveryRegistry & DiscoveryOwnerRegistry {
   return createDiscoveryRegistry({
     release: bundledRelease,
     semantic: {
@@ -622,6 +622,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   let holdFreshness: Promise<void> | undefined;
   let rankedHits: DiscoveryEngineHit[] = [];
   let queries = 0;
+  const registryLanguages: (readonly string[] | undefined)[] = [];
   const captures: ('ordinary' | 'selected')[] = [];
   const finalClient = { query: unused } as AccessClient;
   const finalDispositions: ('close-exhausted' | 'keep-cursor' | undefined)[] = [];
@@ -694,10 +695,13 @@ test('default Book Discovery finishes current authority before closing an exhaus
       digest: releaseDigest,
     })),
     spyOn(hydration, 'createNativeDiscoveryRegistry').mockImplementation(() => registry()),
-    spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async (_pool, _route, _source, options) => ({
-      ...registry(options?.ownerAdapters),
-      ...(options?.omittedKinds && { omittedKinds: options.omittedKinds }),
-    })),
+    spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async (_pool, _route, _source, options) => {
+      registryLanguages.push(options?.languages);
+      return {
+        ...registry(options?.ownerAdapters),
+        ...(options?.omittedKinds && { omittedKinds: options.omittedKinds }),
+      };
+    }),
     spyOn(publicRuntime, 'createDefaultPublicFilterRuntime').mockImplementation((config) => ({
       ...createRuntime(config),
       async openDiscovery(_registry, target, digest, _context, _queried, mode, selection) {
@@ -738,6 +742,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   const releaseReview = deferred();
   let reviewState: 'ready' | 'preparing' | 'unavailable' = 'ready';
   let reviewFailure = false;
+  let reviewReads = 0;
   let readReviewSample: (() => Promise<typeof reviewState>) | undefined;
   const producers = createDiscoveryProducerEntry({
     ...config,
@@ -748,6 +753,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
       count: unused,
       page: unused,
       async pageWithCut(partition, after, limit) {
+        reviewReads++;
         expect([partition, after, limit]).toEqual([0, null, 1]);
         reviewStarted.resolve();
         await releaseReview.promise;
@@ -923,6 +929,17 @@ test('default Book Discovery finishes current authority before closing an exhaus
     await fallback.finish();
     await fallback.close();
     expect(calls).toEqual(['freshness', 'native-final', 'capability', 'dispose', 'close-observation']);
+
+    const previousAssemblies = registryLanguages.length;
+    const previousReviewReads = reviewReads;
+    for (const languages of [['en'], ['fr', 'en'], ['fr', 'en']]) {
+      const repeated = await open({ ...request, languages });
+      expect((await repeated.search()).kinds.omitted).toEqual(legacy.omittedKinds);
+      await repeated.finish();
+      await repeated.close();
+    }
+    expect(registryLanguages.slice(previousAssemblies)).toEqual([['fr', 'en']]);
+    expect(reviewReads - previousReviewReads).toBe(3);
 
     calls.length = 0;
     combinedClose = true;

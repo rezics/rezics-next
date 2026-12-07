@@ -413,6 +413,14 @@ export function createDefaultDiscoverySearch(
   producers: DiscoveryProducerEntry,
 ): DefaultDiscoverySearch {
   const freshness = new Map<number, ReturnType<typeof createFreshness>>();
+  const registries = new Map<
+    true | 'verified-agent',
+    {
+      release: NonNullable<Awaited<ReturnType<typeof activeRelease>>>['release'];
+      languages: readonly string[];
+      registry: Awaited<ReturnType<typeof nativeDiscoveryRegistry>>;
+    }
+  >();
   const runtime = createDefaultPublicFilterRuntime(config);
   const source = searchSourcePublicationApplication().publicFilterSource(config);
   const { subjects, accounts } = producers;
@@ -542,14 +550,29 @@ export function createDefaultDiscoverySearch(
         // reader cannot start another full repair for a subset of this generation.
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
       }
-      const registry = await nativeDiscoveryRegistry(config.pool, config.routeKey, subjects, {
-        release: current.release,
-        languages,
-        accountContext,
-        ownerAdapters: ownerAdapters.ownerAdapters,
-        accounts,
-        ...('omittedKinds' in ownerAdapters && { omittedKinds: ownerAdapters.omittedKinds }),
-      });
+      // Reuse immutable dispatch metadata only after observing the current owners.
+      const previous = registries.get(accountContext);
+      const omittedKinds = 'omittedKinds' in ownerAdapters ? ownerAdapters.omittedKinds : undefined;
+      let registry: Awaited<ReturnType<typeof nativeDiscoveryRegistry>>;
+      if (
+        previous?.release === current.release &&
+        isDeepStrictEqual(previous.languages, languages) &&
+        isDeepStrictEqual(previous.registry.ownerAdapters, ownerAdapters.ownerAdapters) &&
+        isDeepStrictEqual(previous.registry.omittedKinds ?? [], omittedKinds ?? [])
+      ) {
+        registry = previous.registry;
+      } else {
+        const registryLanguages = [...languages];
+        registry = await nativeDiscoveryRegistry(config.pool, config.routeKey, subjects, {
+          release: current.release,
+          languages: registryLanguages,
+          accountContext,
+          ownerAdapters: ownerAdapters.ownerAdapters,
+          accounts,
+          ...(omittedKinds && { omittedKinds }),
+        });
+        registries.set(accountContext, { release: current.release, languages: registryLanguages, registry });
+      }
       const bound = () => {
         if (!operations) throw new Error('Discovery capture or retained resume must precede consumer work');
         return operations;
