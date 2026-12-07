@@ -6,7 +6,6 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { loadRelatedIdentities, readRelated } from '../../src/semantic/related-subject-read.ts';
 import identityPoints from '../../src/semantic/read-related-identities.sql';
-import labelPoints from '../../src/semantic/read-related.sql';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { deadline, globalResource, identityFixture, release } from './identity-fixture.ts';
@@ -166,23 +165,28 @@ test('related identities follow fresh redirect and visibility state without retu
   const original = await f.create(0x6e10, 'Original label');
   const survivor = await f.create(0x6e20, 'Survivor label');
   const readIdentity = async (id: string) => (await loadRelatedIdentities(db.pool, [id])).get(id);
-  const trace = observeSql(db.pool);
   const client = await db.pool.connect();
+  const counted = Object.create(client) as PoolClient;
+  const query = client.query;
+  let statements = 0;
+  counted.query = ((...args: unknown[]) => {
+    statements++;
+    return Reflect.apply(query, client, args);
+  }) as PoolClient['query'];
   try {
     const ids = [original, survivor, original, 'not-a-subject'];
-    expect([...(await loadRelatedIdentities(client, ids))]).toEqual([
+    expect([...(await loadRelatedIdentities(counted, ids))]).toEqual([
       [original, { id: original, visibility: 'visible', redirect: null }],
       [survivor, { id: survivor, visibility: 'visible', redirect: null }],
     ]);
-    expect(await readRelated(client, ids)).toEqual({
+    expect(statements).toBe(1);
+    expect(await readRelated(counted, ids)).toEqual({
       [original]: { labels: { en: 'Original label' } },
       [survivor]: { labels: { en: 'Survivor label' } },
     });
-    expect(trace.records.filter(({ statement }) => statement.trim() === identityPoints.sql.trim())).toHaveLength(1);
-    expect(trace.records.filter(({ statement }) => statement.trim() === labelPoints.sql.trim())).toHaveLength(1);
+    expect(statements).toBe(2);
   } finally {
     client.release();
-    await trace.close();
   }
   const route = routeOf(original)!;
   expect(
