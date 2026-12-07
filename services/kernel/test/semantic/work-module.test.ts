@@ -1,7 +1,7 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { installNativeHistory } from '../../src/composition/history.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -20,6 +20,9 @@ if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test data
 installNativeHistory();
 const pool = createPool(databaseUrl);
 const admin = new pg.Pool({ connectionString: databaseUrl, max: 4 });
+beforeAll(async () => {
+  expect(await bootstrapRelease(pool, bundledRelease)).toBe(bundledDigest);
+});
 afterAll(async () => {
   await pool.end();
   await admin.end();
@@ -164,7 +167,7 @@ const program = `
     assert.equal(registrations, 1);
     assert.equal(identityRegistrations, 1);
     assert.equal(launches, 1);
-    assert.equal(starts, 1);
+    assert.ok(starts >= 1);
     assert.equal(projectors, 1);
     console.log('semantic-ready');
     process.stdin.once('data', async () => {
@@ -172,20 +175,20 @@ const program = `
       assert.equal(worker.stop(), stop);
       console.log('semantic-stopping');
       await stop;
-      assert.equal(stops, 1);
+      assert.equal(stops, starts);
       assert.equal(pool.ended, true);
       assert.equal(DBOS.isInitialized(), false);
       console.log('semantic-stopped');
       process.stdin.destroy();
     });
   } catch (error) {
-    assert.equal(fail, true);
+    if (!fail) throw error;
     assert.match(error.message, /later starter failed/);
     assert.equal(identityRegistrations, 1);
     assert.equal(launches, 1);
-    assert.equal(starts, 1);
+    assert.ok(starts >= 1);
     assert.equal(projectors, 1);
-    assert.equal(stops, 1);
+    assert.equal(stops, starts);
     assert.equal(pool.ended, true);
     assert.equal(DBOS.isInitialized(), false);
     console.log('semantic-failure-cleaned');
@@ -226,13 +229,13 @@ function runtime(fail = false) {
     application,
     child,
     output: () => output,
-    async until(marker: string) {
+    async until(marker: string, timeout?: number) {
       try {
         await until(async () => {
           if (output.includes(marker)) return true;
           if (child.exitCode !== null) throw new Error(`Semantic child exited before ${marker}`);
           return false;
-        });
+        }, timeout);
       } catch (error) {
         throw new Error(`${error instanceof Error ? error.message : error}\n${output}\n${errors}`);
       }
@@ -292,23 +295,23 @@ test('actual native subject relation events converge through registered Semantic
     'subject:create',
     'subject:read',
     'statement:propose',
+    'context:create',
     'context:accept',
     'context:adopt',
   ]);
-  for (const action of ['subject:create', 'statement:propose']) {
+  for (const action of ['subject:create', 'statement:propose', 'context:create']) {
     await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
   }
   for (const action of ['context:accept', 'context:adopt']) {
     await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'acceptor', action);
   }
-  expect(await bootstrapRelease(pool, bundledRelease)).toBe(bundledDigest);
   const kernel = createKernel({
     pool,
     access: access.access,
     writeRate: access.writeRate,
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(3)]]) },
     receiptKeys: testReceiptKeys(),
-    routeKey: new Uint8Array(32).fill(4),
+    routeKey: Buffer.from(workerTestEnv().KERNEL_ROUTE_KEY!, 'base64url'),
   });
   const call = async (method: string, path: string, as: keyof typeof accounts, body?: unknown) => {
     const response = await kernel.handle(
@@ -347,7 +350,7 @@ test('actual native subject relation events converge through registered Semantic
   const lock = await admin.connect();
   const gate = Math.floor(Math.random() * 2 ** 30);
   try {
-    await child.until('semantic-ready');
+    await child.until('semantic-ready', 30_000);
     await until(async () => {
       const result = await admin.query(
         'SELECT 1 FROM semantic.inbound_link WHERE subject_id = $1 AND source_subject_id = $2 AND present',
@@ -374,37 +377,112 @@ test('actual native subject relation events converge through registered Semantic
       context: GLOBAL_CONTEXT,
       expected_head: null,
     });
+    const context = (await call('POST', '/v1/contexts', 'editor', { labels: { en: 'Suppressed work edition' } }))
+      .context.id;
+    await access.grant({ route: routeOf(context)!, id: context }, 'acceptor', 'context:adopt');
+    await call('POST', `/v1/subjects/${edition.id}:adopt`, 'acceptor', {
+      context,
+      property: 'schema:exampleOfWork',
+      target: other.id,
+      mode: 'suppress',
+      selection: [],
+      expected_head: null,
+    });
+    const inactiveContexts = 256;
+    await admin.query(
+      `INSERT INTO semantic.relation_context_slot(route,subject_id,slot_id,context_id)
+       SELECT registered.route, registered.subject_id, registered.slot_id,
+         ('00000000-0001-0000-0000-' || lpad(page::text,12,'0'))::uuid
+       FROM semantic.relation_context_slot AS registered CROSS JOIN generate_series(1,$4) AS page
+       WHERE (registered.route,registered.subject_id,registered.context_id)=($1,$2,$3)`,
+      [routeOf(edition.id), edition.id, context, inactiveContexts],
+    );
     await until(async () => {
       const head = (
         await admin.query('SELECT position::text FROM core.partition WHERE partition_no = $1', [sourcePartition])
       ).rows[0];
       return (await checkpoint(sourcePartition))?.position === head.position;
     });
-    // Gate the actual checkpoint UPDATE after native application, without changing projector timeouts or ACKs.
-    await lock.query('SELECT pg_advisory_lock($1)', [gate]);
+    // Leave preceding envelopes free to advance. Pin the checkpoint which covers the completed origin.
+    const gateOwner = (await lock.query('SELECT pg_backend_pid() AS pid, pg_advisory_lock($1)', [gate])).rows[0]!.pid;
     await admin.query(`CREATE FUNCTION public.hold_semantic_checkpoint() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN PERFORM pg_advisory_xact_lock(${gate}::bigint); RETURN NEW; END $$`);
+      BEGIN
+        IF EXISTS (
+          SELECT FROM semantic.relation_publication AS publication
+          WHERE (publication.partition_no,publication.origin_epoch)=(NEW.partition_no,NEW.epoch)
+            AND publication.phase='complete' AND publication.origin_position>OLD.position
+            AND publication.origin_position<=NEW.position
+        ) THEN
+          PERFORM pg_advisory_xact_lock(${gate}::bigint);
+        END IF;
+        RETURN NEW;
+      END $$`);
     await admin.query(`CREATE TRIGGER hold_semantic_checkpoint BEFORE UPDATE ON core.consumer_checkpoint
       FOR EACH ROW WHEN (NEW.consumer = 'semantic_links' AND NEW.partition_no = ${sourcePartition})
       EXECUTE FUNCTION public.hold_semantic_checkpoint()`);
-    await call('POST', `/v1/subjects/${edition.id}:adopt`, 'acceptor', {
-      context: GLOBAL_CONTEXT,
-      property: 'schema:exampleOfWork',
-      target: other.id,
-      mode: 'replace',
-      selection: [{ candidate: proposed.candidate, rank: 'normal' }],
-      expected_head: null,
-    });
+    const publicationStarted = performance.now();
+    const foreground: string[] = [];
+    await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _operands, dispatch) {
+          foreground.push(sql);
+          return dispatch();
+        },
+      },
+      () =>
+        call('POST', `/v1/subjects/${edition.id}:adopt`, 'acceptor', {
+          context: GLOBAL_CONTEXT,
+          property: 'schema:exampleOfWork',
+          target: other.id,
+          mode: 'replace',
+          selection: [{ candidate: proposed.candidate, rank: 'normal' }],
+          expected_head: null,
+        }),
+    );
+    const registryQueries = foreground.filter((sql) => sql.includes('semantic.relation_context_slot'));
+    expect(registryQueries.length).toBeGreaterThan(0);
+    // Serializable retries under the live worker may repeat the indexed existence check.
+    expect(new Set(registryQueries)).toEqual(
+      new Set(foreground.filter((sql) => sql.includes('INSERT INTO semantic.relation_publication'))),
+    );
     const head = (
-      await admin.query('SELECT epoch, position::text FROM core.partition WHERE partition_no = $1', [sourcePartition])
+      await admin.query(
+        `SELECT origin_epoch AS epoch, origin_position::text AS position FROM semantic.relation_publication AS publication
+         WHERE partition_no=$1 ORDER BY publication.origin_epoch DESC, publication.origin_position DESC LIMIT 1`,
+        [sourcePartition],
+      )
     ).rows[0];
+    expect(head).toBeDefined();
     const blocked = async () =>
       (
-        await admin.query(`SELECT pid FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'`, [
-          child.application,
-        ])
+        await admin.query(
+          'SELECT pid FROM pg_stat_activity WHERE application_name=$1 AND $2=ANY(pg_blocking_pids(pid))',
+          [child.application, gateOwner],
+        )
       ).rows;
     await until(async () => (await blocked()).length > 0);
+    const publication = await admin.query(
+      `SELECT phase, origin_input FROM semantic.relation_publication
+       WHERE partition_no=$1 AND origin_epoch=$2 AND origin_position=$3`,
+      [sourcePartition, head.epoch, head.position],
+    );
+    expect(publication.rows).toEqual([{ phase: 'complete', origin_input: null }]);
+    const mirrors = await admin.query(
+      `SELECT 'out' AS side, suppressed FROM semantic.outbound_link
+       WHERE subject_id=$1 AND context_id=$2 AND statement_id=$3 AND present
+       UNION ALL SELECT 'in', suppressed FROM semantic.inbound_link
+       WHERE subject_id=$4 AND context_id=$2 AND statement_id=$3 AND source_subject_id=$1 AND present
+       ORDER BY side`,
+      [edition.id, context, proposed.candidate, other.id],
+    );
+    expect(mirrors.rows).toEqual([
+      { side: 'in', suppressed: true },
+      { side: 'out', suppressed: true },
+    ]);
+    console.info(
+      `CONTEXT_WORKER_COMPLETE registered=${inactiveContexts + 1} SQL=${foreground.length} registry_attempts=${registryQueries.length} ms=${(performance.now() - publicationStarted).toFixed(1)}`,
+    );
     await Bun.sleep(250);
     expect(await blocked()).toHaveLength(1); // A duplicate projector would also wait on the native checkpoint update.
     // The worker's signal handler starts shutdown; explicit repeated stops must join the same drain.

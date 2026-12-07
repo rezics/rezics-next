@@ -10,7 +10,7 @@ import { createKernel } from '../../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import * as semantic from '../../../src/semantic/index.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
-import { linkProjection } from '../../../src/semantic/links.ts';
+import { contextRelationRepair, linkProjection } from '../../../src/semantic/links.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../../support/growth.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
 import { receiptKeysFor } from '../../../src/command/receipt-key.ts';
@@ -164,7 +164,7 @@ export async function createDeletionFixture(database?: Pick<GrowthDatabase, 'poo
     ).rows;
   }
   async function caughtUp(subject: string) {
-    const projection = linkProjection(pool);
+    const projection = linkProjection(pool, contextRelationRepair(pool, routeKey));
     for (let i = 0; i < 200; i++) {
       const result = await projection.run(partitionOf(routeOf(subject)!));
       if (result.status !== 'busy' && result.envelopes === 0) return;

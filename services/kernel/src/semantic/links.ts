@@ -1212,7 +1212,11 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
 }
 
 /** The sparse repair owns completion once a deferred projection has applied the Global cut. */
-export function linkProjection(pool: Pool, repair?: RepairProjectedRelation): Relay {
+export function linkProjection(
+  pool: Pool,
+  repair?: RepairProjectedRelation,
+  { repairSteps = 1 }: { repairSteps?: number } = {},
+): Relay {
   return {
     consumer: LINKS_CONSUMER,
     scanPriority: (client) => scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER }),
@@ -1220,30 +1224,33 @@ export function linkProjection(pool: Pool, repair?: RepairProjectedRelation): Re
       projectBatch(pool, {
         consumer: LINKS_CONSUMER,
         partition,
-        noEffects: (envelopes) =>
-          linksUnaffected(envelopes) && (!repair || !envelopes.some(mayHaveMinimizedRelationPublication)),
+        noEffects: (envelopes) => linksUnaffected(envelopes) && !envelopes.some(mayHaveMinimizedRelationPublication),
         apply: async (envelopes) => {
-          if (!repair) return applyLinkBatch(pool, envelopes);
           const next = await relationPublicationIndex(pool, envelopes);
           if (next === -1) return applyLinkBatch(pool, envelopes);
           if (next > 0) {
             await applyLinkBatch(pool, envelopes.slice(0, next));
             return { appliedEnvelopes: next };
           }
+          if (!repair) throw new Error('Context relation projection requires a repair worker');
           const origin = envelopes[0]!;
-          if (
-            !(await stepRelationPublication(
+          const deadline = performance.now() + 50;
+          for (let step = 0; step < repairSteps; step++) {
+            const result = await stepRelationPublication(
               pool,
               origin,
               (source, attempt, withdrawn) => applyGlobalRelationCut(pool, origin, source, attempt, withdrawn, repair),
               repair,
-            ))
-          )
-            return { appliedEnvelopes: 0 };
-          await applyLinkBatch(pool, [
-            { ...origin, events: origin.events.filter((event) => !isRelationPublicationEvent(event)) },
-          ]);
-          return { appliedEnvelopes: 1 };
+            );
+            if (result === 'complete') {
+              await applyLinkBatch(pool, [
+                { ...origin, events: origin.events.filter((event) => !isRelationPublicationEvent(event)) },
+              ]);
+              return { appliedEnvelopes: 1 };
+            }
+            if (result === 'waiting' || performance.now() >= deadline) break;
+          }
+          return { appliedEnvelopes: 0 };
         },
         ...(trace ? { trace } : {}),
       }),

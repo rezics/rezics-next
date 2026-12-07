@@ -13,7 +13,12 @@ import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-ad
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { resumeIdentityEpochJob, waitIdentityEpochPublished } from '../../src/semantic/identity-epoch-coordinator.ts';
 import selectJobById from '../../src/semantic/identity-epoch-store-select-job-by-id.sql';
-import { linkProjection, listSubjectLinks, listSubjectRelations } from '../../src/semantic/links.ts';
+import {
+  contextRelationRepair,
+  linkProjection,
+  listSubjectLinks,
+  listSubjectRelations,
+} from '../../src/semantic/links.ts';
 import { startWorker } from '../../src/worker.ts';
 import { createRealAccess } from './real-access.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
@@ -51,7 +56,7 @@ const kernel = createKernel({
   tokens: ring,
   receiptKeys: testReceiptKeys(),
 });
-const projection = linkProjection(pool);
+const projection = linkProjection(pool, contextRelationRepair(pool, routeKey));
 const itemProperty = (id: string, group: 'appearance' | 'credit' | 'classification') => ({
   iri: `https://example.test/${id.slice(3)}`,
   labels: { en: id },

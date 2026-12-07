@@ -14,13 +14,7 @@ import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from './events.ts';
 import { recordPrivacyReduction } from './public-filter-source.ts';
 import { factDataTypes, isRelationProperty, SubjectInputError } from './item.ts';
 import { holderFacts } from './link-keys.ts';
-import {
-  changedGlobalRelationEdges,
-  contextChangesForGlobalEdges,
-  contextLinkChanges,
-  linkChangeEvents,
-  linkChanges,
-} from './link-changes.ts';
+import { contextLinkChanges, linkChangeEvents, linkChanges } from './link-changes.ts';
 import { contextSnapshot } from './context.ts';
 import { recordRelationPublication, type RelationRepairMarker } from './relation-publication.ts';
 import registerRelationContext from './relation-context-register.sql';
@@ -36,7 +30,6 @@ import {
   currentAcceptance,
   expandSlot,
   insertAdoption,
-  readContextLinkIntentPage,
   resolveSlot,
   slotId,
   slotView,
@@ -293,35 +286,14 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
                   globalFacts,
                 );
           let contextRepair: RelationRepairMarker | undefined;
-          if (relation && options.context === GLOBAL_CONTEXT && state.expanded && changes.length) {
-            const edges = changedGlobalRelationEdges(beforeFacts, afterFacts, dataTypes, metadata);
-            if (edges.length) {
-              const candidates = [...new Set(edges.map((edge) => edge.statement))];
-              let after = '00000000-0000-0000-0000-000000000000';
-              for (;;) {
-                const page = await readContextLinkIntentPage(
-                  tx,
-                  options.subject,
-                  options.property,
-                  slot,
-                  candidates,
-                  after,
-                );
-                if (page.length && !contextRepair)
-                  contextRepair = await recordRelationPublication(tx, {
-                    subject: options.subject,
-                    slot,
-                    revision,
-                    securityRevision: Number(subject.security_revision),
-                    changes,
-                  });
-                for (const { context, intent } of page)
-                  if (intent) changes.push(...contextChangesForGlobalEdges(edges, context, intent));
-                if (page.length < 64) break;
-                after = page.at(-1)!.context;
-              }
-            }
-          }
+          if (relation && options.context === GLOBAL_CONTEXT && state.expanded && changes.length)
+            contextRepair = await recordRelationPublication(tx, {
+              subject: options.subject,
+              slot,
+              revision,
+              securityRevision: Number(subject.security_revision),
+              changes,
+            });
           events.push(
             ...linkChangeEvents(options.subject, revision, Number(subject.security_revision), changes, contextRepair),
           );

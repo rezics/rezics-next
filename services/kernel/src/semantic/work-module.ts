@@ -34,7 +34,7 @@ import { createBookCardPublicationEffect } from './book-card-publication-store.t
 import { registerBookCardPublicationWork } from './book-card-publication-work.ts';
 import { createSemanticCopyWorkEvidencePort } from '../search/composition.ts';
 import { registerSubjectPagePublicationWork } from './publication-work.ts';
-import { linkProjection, LINKS_CONSUMER } from './links.ts';
+import { contextRelationRepair, linkProjection, LINKS_CONSUMER } from './links.ts';
 import { importCatalogueLinkRelayObservers } from './import-catalogue-link-trace.ts';
 import { installIdentityEpochBootstrap } from './identity-epoch-bootstrap-install.ts';
 import { synchronizeAccountAgent } from '../access/account-agent-effect.ts';
@@ -200,7 +200,11 @@ export function createSemanticWorkModule(
         }));
         return startRelays(
           context.pool,
-          [linkProjection(context.pool), providerReviewProjection(context.pool), relay],
+          [
+            linkProjection(context.pool, contextRelationRepair(context.pool, config.routeKey), { repairSteps: 8 }),
+            providerReviewProjection(context.pool),
+            relay,
+          ],
           { concurrency: relayConcurrencyForPool(context.pool), ...importCatalogueLinkRelayObservers(LINKS_CONSUMER) },
         );
       });

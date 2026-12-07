@@ -20,7 +20,7 @@ import {
   readSubjectRevisionReleases,
   verifiedBaseRelease,
 } from '../../src/semantic/definition-release-read.ts';
-import { linkProjection } from '../../src/semantic/links.ts';
+import { contextRelationRepair, linkProjection } from '../../src/semantic/links.ts';
 import { readSubject } from '../../src/semantic/subject.ts';
 import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -43,15 +43,16 @@ const actions = [
 ];
 const access = await createRealAccess(admin, { editor }, actions);
 const ring = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(51)]]) };
+const routeKey = new Uint8Array(32).fill(50);
 const kernel = createKernel({
   receiptKeys: testReceiptKeys(),
   pool,
   access: access.access,
   writeRate: access.writeRate,
-  routeKey: new Uint8Array(32).fill(50),
+  routeKey,
   tokens: ring,
 });
-const projection = linkProjection(pool);
+const projection = linkProjection(pool, contextRelationRepair(pool, routeKey));
 const base: Release = {
   format: 'https://rezics.com/definitions/release/1',
   catalogue: { id: 'https://example.test/custom-relation-types', version: '1' },

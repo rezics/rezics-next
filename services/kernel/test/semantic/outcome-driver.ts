@@ -38,7 +38,7 @@ import { setupPresentation } from '../../src/presentation/setup.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { installNativeHistoryPreload } from '../../src/composition/preload.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { linkProjection } from '../../src/semantic/links.ts';
+import { contextRelationRepair, linkProjection } from '../../src/semantic/links.ts';
 import { setupSemantic } from '../../src/semantic/setup.ts';
 import { setupContent } from '../../src/content/setup.ts';
 import { sharedAuth, type OwnedResourceObserver } from './outcome-auth.ts';
@@ -835,7 +835,9 @@ async function startDriver(
     timer.mark('fixture grants and suspension');
 
     if ((options.linkProjection ?? 'owned') === 'owned')
-      relays = startRelays(runtimePool, [linkProjection(runtimePool)], { intervalMs: 25 });
+      relays = startRelays(runtimePool, [linkProjection(runtimePool, contextRelationRepair(runtimePool, routeKey))], {
+        intervalMs: 25,
+      });
 
     const driver: SemanticDriver = {
       globalContext: GLOBAL_CONTEXT,

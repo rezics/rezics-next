@@ -4,7 +4,7 @@ import {
   cancelIdentityEpochAdmission,
   stepIdentityEpochAdmission,
 } from '../../../src/semantic/identity-epoch-admission.ts';
-import { linkProjection } from '../../../src/semantic/links.ts';
+import { contextRelationRepair, linkProjection } from '../../../src/semantic/links.ts';
 import { withReadTransaction } from '../../../src/semantic/read.ts';
 import { checkRelationIdentityQuotient } from '../../../src/semantic/relation-graph-constraint.ts';
 import { installStagedFollowsReservation } from '../../../src/semantic/selected-follows-adoption-reservation.ts';
@@ -224,7 +224,7 @@ export async function runSelectedFollowsWitness(
     const community = contextBody.id;
     await driver.grant('acceptor', ['context:read', 'context:accept', 'context:adopt'], community);
     const partitions = new Set(subjects.map((id) => partitionOf(routeOf(id)!)));
-    const projection = linkProjection(driver.fixtures.pool);
+    const projection = linkProjection(driver.fixtures.pool, contextRelationRepair(driver.fixtures.pool, routeKey));
     const selectionHeads = new Map<string, number>();
 
     function selectionKey(holder: string, target: string, context: string): string {

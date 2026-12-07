@@ -35,6 +35,7 @@ export type RelationRepairMarker = Readonly<{ publication_id: string; slot_id: s
 type PublicationOrigin = Pick<Envelope, 'partition' | 'epoch' | 'position'>;
 export type RelationPublicationAttempt = Readonly<PublicationOrigin & { id: string; generation: number }>;
 type PublicationTransition = 'armed' | 'projected' | 'settling' | 'retiring' | 'abandoned' | 'complete';
+type RelationPublicationStep = 'advanced' | 'waiting' | 'complete';
 type RelationSourceEvent = Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
 export type RelationRepairChange = RelationSourceEvent['changes'][number] & { source_key_revision?: number };
 type RelationOrigin = {
@@ -185,11 +186,11 @@ function requirePublicationHome(tx: CommandTransaction, origin: PublicationOrigi
     throw new TypeError('Relation publication requires its source home');
 }
 
-/** Preserve the ordered operation addresses on the actual authoring command. */
+/** Preserve the ordered operation addresses when the slot has registered Contexts. */
 export async function recordRelationPublication(
   tx: CommandTransaction,
   source: RelationPublicationSource,
-): Promise<RelationRepairMarker> {
+): Promise<RelationRepairMarker | undefined> {
   const { partition, transactionId } = currentCommand(tx);
   const { subject, slot, revision, securityRevision, changes } = source;
   const originInput: RelationOriginInput = {
@@ -211,12 +212,14 @@ export async function recordRelationPublication(
   };
   const rows = await recordPublication.run(tx, {
     partition,
+    route: routeOf(subject)!,
+    subject,
+    slot,
     publication_id: transactionId,
     dirty_keys: changes.length,
     origin_input: originInput,
   });
-  if (rows.length !== 1) throw new Error('The active relation publication home could not record its origin');
-  return { publication_id: transactionId, slot_id: slot };
+  if (rows.length) return { publication_id: transactionId, slot_id: slot };
 }
 
 /** Reopen the exact original envelope's continuation from its owning partition. */
@@ -388,7 +391,7 @@ async function stepRelationWithdrawal(
 ) {
   const expected = work.withdrawal as RelationWithdrawal | null;
   async function save(next: RelationWithdrawal | null, completed: string | null, receipt: WithdrawalReceipt | null) {
-    await runCommand(pool, { partition: attempt.partition }, async (tx) => {
+    const result = await runCommand(pool, { partition: attempt.partition }, async (tx) => {
       const rows = await checkpointWithdrawal.run(tx, {
         ...attemptInput(attempt),
         phase: work.phase,
@@ -401,11 +404,9 @@ async function stepRelationWithdrawal(
       if (!rows.length) return noEffect(false);
       return { value: true, events: [publicationProgress(attempt)] };
     });
+    return result.value;
   }
-  if (!expected) {
-    await save(withdrawal, null, null);
-    return;
-  }
+  if (!expected) return save(withdrawal, null, null);
   const { after, candidate, inbound, page } = withdrawal;
   if (page) {
     const received = await withdrawRelationPublicationMembers(
@@ -416,9 +417,9 @@ async function stepRelationWithdrawal(
       inbound,
       page.deliveries[page.next]!,
     );
-    if (!received.value) return;
+    if (!received.value) return false;
     const next = page.next + 1;
-    await save(
+    return save(
       next === page.deliveries.length
         ? { ...withdrawal, after: page.through, page: null }
         : { ...withdrawal, page: { ...page, next } },
@@ -430,7 +431,6 @@ async function stepRelationWithdrawal(
         transaction_id: received.transactionId,
       },
     );
-    return;
   }
   const members = await withReadTransaction(pool, async (client) => {
     const states = await readRelationPublicationSources(client, source, [candidate]);
@@ -445,12 +445,9 @@ async function stepRelationWithdrawal(
     });
     return rows.map(({ erasure_key, route }) => ({ key: erasure_key!, route: route! }));
   });
-  if (!members) return;
-  if (!members.length) {
-    if (inbound) await save(null, candidate, null);
-    else await save({ ...withdrawal, inbound: true, after: null }, null, null);
-    return;
-  }
+  if (!members) return false;
+  if (!members.length)
+    return inbound ? save(null, candidate, null) : save({ ...withdrawal, inbound: true, after: null }, null, null);
   const homes = new Map<number, PhysicalRelationKey[]>();
   for (const member of members) {
     const partition = partitionOf(member.route);
@@ -459,7 +456,7 @@ async function stepRelationWithdrawal(
     homes.set(partition, keys);
   }
   const deliveries = [...homes].sort(([left], [right]) => left - right).map(([, keys]) => keys);
-  await save({ ...withdrawal, page: { through: members.at(-1)!, next: 0, deliveries } }, null, null);
+  return save({ ...withdrawal, page: { through: members.at(-1)!, next: 0, deliveries } }, null, null);
 }
 
 /** Resolve origin ranges on a read snapshot, then reserve them before any receiving command. */
@@ -515,10 +512,10 @@ export async function stepRelationPublication(
     withdrawn: ReadonlySet<string>,
   ) => Promise<boolean>,
   repair: RepairProjectedRelation,
-): Promise<boolean> {
+): Promise<RelationPublicationStep> {
   const work = await readRelationPublication(pool, envelope);
-  if (!work) return false;
-  if (work.phase === 'complete') return true;
+  if (!work) return 'waiting';
+  if (work.phase === 'complete') return 'complete';
   const attempt = {
     partition: envelope.partition,
     epoch: envelope.epoch,
@@ -533,63 +530,63 @@ export async function stepRelationPublication(
         return { value: true, events: [publicationProgress(attempt)] };
       })
     ).value;
+  const progress = (changed: boolean): RelationPublicationStep => (changed ? 'advanced' : 'waiting');
   const transition = (action: PublicationTransition) => commit((tx) => advanceRelationPublication(tx, attempt, action));
   // Finishing native deliveries only needs the exact receiving plan, even if History removed the original payload.
   if (work.phase === 'retiring' || work.phase === 'settling') {
-    if ((await deliverRelationPublicationPage(pool, attempt, 'settle')) !== 'idle') return false;
-    if (work.phase === 'settling') return transition('complete');
+    const delivery = await deliverRelationPublicationPage(pool, attempt, 'settle');
+    if (delivery !== 'idle') return progress(delivery === 'delivered');
+    if (work.phase === 'settling') return (await transition('complete')) ? 'complete' : 'waiting';
     await transition('abandoned');
-    return false;
+    return 'waiting';
   }
   const source = relationPublicationSource(envelope, work);
-  if (!source) return false;
+  if (!source) return 'waiting';
   try {
     const withdrawn = new Set(work.withdrawn_candidates);
     if (work.phase === 'armed' || work.phase === 'projected') {
       const pending = work.withdrawal as RelationWithdrawal | null;
       const candidate = pending ? null : await findWithdrawnCandidate(pool, source, withdrawn);
       const withdrawal = pending ?? (candidate ? { candidate, inbound: false, after: null, page: null } : null);
-      if (withdrawal) {
-        await stepRelationWithdrawal(pool, source, attempt, work, withdrawal);
-        return false;
-      }
+      if (withdrawal) return progress(await stepRelationWithdrawal(pool, source, attempt, work, withdrawal));
     }
     switch (work.phase) {
       case 'queued':
-        await prepareRelationPublication(pool, envelope);
-        break;
-      case 'arming':
-        if ((await deliverRelationPublicationPage(pool, attempt, 'arm')) === 'idle') await transition('armed');
-        break;
+        return progress((await prepareRelationPublication(pool, envelope)) !== null);
+      case 'arming': {
+        const delivery = await deliverRelationPublicationPage(pool, attempt, 'arm');
+        if (delivery === 'idle') return progress(await transition('armed'));
+        return progress(delivery === 'delivered');
+      }
       case 'armed':
-        if (await project(source, attempt, withdrawn)) await transition('projected');
-        break;
+        return progress((await project(source, attempt, withdrawn)) && (await transition('projected')));
       case 'projected': {
-        if (work.repair_exhausted) {
-          await transition('settling');
-          break;
-        }
+        if (work.repair_exhausted) return progress(await transition('settling'));
         if (!work.repair_page) {
           const page = await repair.plan(source, work.after_context);
-          if (page !== undefined)
-            await commit((tx) => planRelationRepairPage(tx, attempt, work.after_context, page, source.changes.length));
-          break;
+          return progress(
+            page !== undefined &&
+              (await commit((tx) =>
+                planRelationRepairPage(tx, attempt, work.after_context, page, source.changes.length),
+              )),
+          );
         }
         const page = work.repair_page as RelationRepairPage;
-        if (await repair.apply(envelope, source, attempt, page, withdrawn))
-          await commit((tx) => checkpointRelationPublication(tx, attempt, work.after_context, page.through));
-        break;
+        return progress(
+          (await repair.apply(envelope, source, attempt, page, withdrawn)) &&
+            (await commit((tx) => checkpointRelationPublication(tx, attempt, work.after_context, page.through))),
+        );
       }
     }
   } catch (error) {
-    if (error instanceof RelationPublicationSourceUnavailableError) return false;
+    if (error instanceof RelationPublicationSourceUnavailableError) return 'waiting';
     if (!(error instanceof RelationReceiverStaleError)) throw error;
     const latest = await readRelationPublication(pool, envelope);
     // A concurrent projector may already have moved the source. A lost hold on
     // the same attempt needs recovery before this origin can advance.
     if (latest?.generation === work.generation && latest.phase === work.phase) throw error;
   }
-  return false;
+  return 'waiting';
 }
 
 /** Freeze the chosen memberships before dispatch. A null plan proves the registry is exhausted. */

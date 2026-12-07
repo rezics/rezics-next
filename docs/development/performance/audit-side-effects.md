@@ -673,7 +673,7 @@ The synthetic 65,536-row lookup sought 64 historical inbound members in one inde
 The receiver-first index required a scan and sort. A separate synthetic insert control used
 8,192 rows per direction and observed roughly 1.17 MB of extra WAL per direction for the
 new index. The full workload must still account for that cost, copy admission and withdrawal
-processing before moving foreground Context repair to the relay.
+processing before qualifying the cutover.
 [Historical receiver lookup](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/historical-receiver-index.log) ·
 [Copy fence and index write controls](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/historical-writer-proof.log)
 
@@ -689,6 +689,34 @@ uses the normal relay decoder to recover. It proves that the receiver keeps the 
 membership revision while advancing current display keys independently. Production History
 minimization of relation events still requires native owner registration and consumer readiness.
 [Mounted minimized-origin recovery](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/local-minimized-origin.log)
+
+Global adoption now uses one indexed registration existence check in its origin insert and
+emits the changed Global keys. The Semantic work module starts the repair relay with its native
+route key. The worker can take up to eight advancing steps per batch and starts no further step
+after 50 ms. An unavailable Source and a retiring receiving attempt yield before another retry.
+Consumer completion still requires the last native receiving receipt. A new registration writes
+its own sparse layer in the Context command, including when an earlier publication passed its
+registry address. The worker checks the current owner grant for defaults and retains policy for
+a restorable Context.
+
+The mounted 74-registration authoring command issued 99 SQL statements and one registry lookup.
+The previous measured command issued 102 statements and two registry pages on this fixture.
+A PostgreSQL generic plan over 65,536 registrations sought one index entry for a slot with
+4,096 Contexts and sought no rows for an unregistered slot.
+Keep the separate budgets for foreground command time, receiving work and the duration affected
+reads wait on publication. A temporarily withheld Source can still park the ordered relay and
+needs a verified lifecycle handoff before claiming bounded freshness in that case.
+[Registry existence check](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/context-cutover-registry.log)
+
+In the mounted default-worker test, a slot with 257 registrations used the same indexed request
+query on two serializable attempts, for 149 foreground SQL statements including the retry.
+Both Context mirrors and the completed publication were observed 1.63 seconds after the HTTP
+command began. The test pins the actual consumer checkpoint commit after those effects and
+then confirms that the worker drains it during shutdown. A separate fixture first registered a
+Context behind a parked cursor and verified both mirrors after the later Global and Context
+events drained.
+[Registered worker and timing](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/native-context-cutover-worker-proven.log) ·
+[Foreground and ordered repair checks](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/native-context-cutover-verified.log)
 
 Mounted run `mxciaezb-d8a99031` passed 13 focused tests and 435 assertions. It minimized a
 candidate after an outward copy, rejected the delayed inward send and removed the addressed

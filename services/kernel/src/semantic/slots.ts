@@ -1,11 +1,9 @@
 import { jsonParameter } from '../database/json.ts';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { collectSemanticRecordFacts } from './record-source-set.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
-import { authoritativeTimeValue, currentCommand, type CommandTransaction } from '../command/command.ts';
+import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import { statementAudience } from './statement-disclosure.ts';
-import type { ContextLinkIntent } from './link-changes.ts';
 import { writeFacts } from './write-facts.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { StaleEditorialHeadError } from './contract/definition-values.ts';
@@ -16,7 +14,6 @@ import insertAdoptionHead from './slots-insert-adoption.sql';
 import insertCandidate from './slots-insert-candidate.sql';
 import insertExpandedAdoption from './slots-insert-expanded-adoption.sql';
 import readCurrentAcceptance from './slots-read-acceptance.sql';
-import readContextOverlays from './slots-read-context-overlays.sql';
 import readLatestAdoption from './slots-read-adoption.sql';
 import readCompactFacts from './slots-read-compact.sql';
 import readGlobalCandidates from './slots-read-global-candidates.sql';
@@ -277,43 +274,6 @@ export async function slotView(
 ) {
   const head = await readSlotOperation.run(tx, { route: routeOf(subject)!, subject_id: subject, slot_id: slot });
   return disclosedSlotView(tx, subject, property, context, defaults, slot, head);
-}
-
-/** Read a Context's registered intent and default at the same authorizing observation. */
-export async function readContextLinkIntentPage(
-  tx: CommandTransaction,
-  subject: string,
-  property: string,
-  slot: string,
-  globalCandidates: string[],
-  after: string,
-): Promise<{ context: string; intent: ContextLinkIntent | null }[]> {
-  const rows = await nativeSourceQuery(
-    tx,
-    readContextOverlays,
-    {
-      route: routeOf(subject)!,
-      subject_id: subject,
-      slot_id: slot,
-      property,
-      after,
-      at: authoritativeTimeValue(currentCommand(tx).time),
-      global_candidates: globalCandidates,
-    },
-    { name: 'semantic_context_slot_overlays_v2' },
-  );
-  return rows.map((row) => {
-    const context = row.context_id;
-    if (row.mode === 'replace') {
-      const selection = row.selection as Adoption['selection'];
-      return { context, intent: { mode: 'replace', selected: new Set(selection.map((entry) => entry.candidate)) } };
-    }
-    if (row.mode === 'suppress' || (row.mode === null && row.default_suppressed))
-      return { context, intent: { mode: 'suppress' } };
-    if (row.rejected?.length)
-      return { context, intent: { mode: 'inherit', rejected: new Set(row.rejected.filter((id) => id !== null)) } };
-    return { context, intent: null };
-  });
 }
 
 /** All declared scalar slots share one indexed head read on the same subject snapshot. */

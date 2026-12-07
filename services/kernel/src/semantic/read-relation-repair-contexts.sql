@@ -18,7 +18,19 @@ WITH scope AS NOT MATERIALIZED (
          WHEN home.write_state IS DISTINCT FROM 'active' THEN 'unavailable'
          WHEN context.state = 'active' OR (context.state = 'deleted' AND context.purge_after > statement_timestamp())
            THEN 'retained' ELSE 'gone' END AS state,
-    COALESCE(context.defaults ->> scope.property = 'suppress', false) AS default_suppressed
+    COALESCE(
+      context.defaults ->> scope.property = 'suppress'
+      AND (context.kind <> 'community' OR EXISTS (
+        SELECT FROM access.resource_role_grant AS role
+        JOIN access.account AS account
+          ON account.route = get_byte(uuid_send(role.subject_id),10) * 256 + get_byte(uuid_send(role.subject_id),11)
+         AND account.account_id = role.subject_id
+        WHERE role.route = context.route AND role.resource_id = context.context_id
+          AND role.subject_kind = 'identity' AND role.subject_role = ''
+          AND role.grant_role = 'semantic.context.owner' AND role.valid @> statement_timestamp()
+          AND account.state = 'active' AND NOT account.authn_fenced
+      )), false
+    ) AS default_suppressed
   FROM registered CROSS JOIN scope
   LEFT JOIN core.partition AS home ON home.partition_no = registered.context_route / 16
   LEFT JOIN semantic.context AS context
