@@ -789,6 +789,16 @@ a 32 MiB WAL target, then disappeared on connection close.
 [Native retention control](../../../.temp/neon-performance-audit/side-effects-wave-16/wal-slot-primitive-check.log) ·
 [Rating coverage contract](../../../services/kernel/src/rating/cost-realm-order.md#scored-canonical-call-and-update-protocol)
 
+The retained C run joined sampled PostgreSQL transaction IDs to their WAL block references. Of 96.842
+sampled worker backend-seconds in `WALWrite`, 34.618 belonged to transactions that modified DBOS
+workflow tables and 28.810 to transactions that modified the consumer checkpoint. Those two sets were
+disjoint in the capture. They identify the waiting transactions. The aggregate WAL interval also contains
+75,355,532 bytes of relation-tagged records for Semantic erasure locators and immutable Source records.
+Keep that writer inventory recoverable. Test worker delivery and checkpoint changes against the same
+durable originals, physical documents, and pending ages in both indexes.
+[Retained native run](../../../.temp/neon-performance-audit/side-effects-wave-16/ordinary-wal-retained-c.log) ·
+[Transaction and relation attribution](../../../.temp/neon-performance-audit/side-effects-wave-16/ordinary-wal-retained-attribution.json)
+
 ### Shared transport and distinct search corpora
 
 On private OpenSearch 3.10.1, two indexes used the shipped Subject analyzer and mapping plus a keyword lane

@@ -88,7 +88,8 @@ def main():
         sql("CHECKPOINT")
         settings = json.loads(sql("""SELECT json_object_agg(name,setting) FROM pg_settings WHERE name IN
             ('fsync','synchronous_commit','full_page_writes','wal_sync_method','shared_buffers','block_size',
-             'max_connections','checkpoint_timeout','synchronous_standby_names')"""))
+             'max_connections','checkpoint_timeout','synchronous_standby_names',
+             'max_wal_size','wal_buffers','wal_compression')"""))
         if any(settings[name] != "on" for name in ("fsync", "synchronous_commit", "full_page_writes")):
             raise RuntimeError("PostgreSQL local durability is disabled")
         filesystem = execute("sh", "-c", 'stat -f -c %T "$PGDATA"')

@@ -59,3 +59,19 @@ Follow the smallest causal test with matched-version baseline/settings compariso
 do not attribute a combined change to only one knob. Retain the same Detail/Search/Create contract, count useful
 per-route throughput, p95/p99, retries/drops, peak memory/device queue and publication freshness/backlog age.
 Record physical settings and measured deltas; a hot-cache win is insufficient. The new version and tuning have not been qualified for performance or deployed by this assessment.
+
+The four-listener C diagnostic retained 268,546,152 bytes of WAL in the ordinary Book offer and client-drain
+interval. Full-page images accounted for 53,958,800 bytes, or 20.1% of the interval. This fixture uses 32 MiB
+shared buffers and a 256 MiB WAL target. Snapshot the effective compression, WAL target and WAL buffers in
+future capacity receipts before comparing with a registered A result.
+[Native WAL attribution](../../../.temp/neon-performance-audit/side-effects-wave-16/ordinary-wal-retained-attribution.json) ·
+[Capacity settings capture](../../../services/kernel/scripts/database-capacity.py)
+
+In the bounded synthetic PostgreSQL 18 fixture, updating the same 128 metadata rows immediately after
+checkpoint generated 582,790 WAL bytes with compression off, 131,904 with LZ4, and 111,026 with Zstandard.
+Every arm retained fsync, synchronous commit and full-page writes. The uncompressed and Zstandard run
+postimages matched after an immediate stop and restart. This probe prices compressible full-page images.
+Qualify useful throughput, CPU and recovery on the same matched service workload before adopting a setting.
+[Restart and byte check](../../../.temp/neon-performance-audit/side-effects-wave-16/wal-compression-primitive.log) ·
+[LZ4 control](../../../.temp/neon-performance-audit/side-effects-wave-16/wal-compression-lz4-primitive.log) ·
+[PostgreSQL WAL compression](https://www.postgresql.org/docs/19/runtime-config-wal.html#GUC-WAL-COMPRESSION)
