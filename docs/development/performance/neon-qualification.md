@@ -13,7 +13,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | Neon item | Status | Installed work or remaining decision |
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Matched A measured 110.95 correct/s with one listener and 77.95 with four at the same configured totals. The four-listener mode remains available for controlled topologies. `4fd49115be701` charges owner body readers to the shared ingress counter. |
-| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. The all-route single-entry and one-checkout targets remain open. |
+| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. `21f7d9d4f25ba` shares prepared Access inputs between related reads and the published Summary while retaining each live decision. The all-route single-entry and one-checkout targets remain open. |
 | P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
@@ -1467,3 +1467,79 @@ bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 90000 --max-ms 27000
 ```
 
 [Kernel client output-tree run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/client-tree-custody-a.log)
+
+### Book Detail Access preparation and mixed Detail roster
+
+The published Summary used to prepare the same anonymous `subject:read` inputs
+again after the request prepared its related checks. Revision `21f7d9d4f25ba`
+reuses the request-owned Access handle. Each related or Summary read still calls
+Access on its own native snapshot with the exact current IDs and eligibility.
+The Summary still checks the edition, representative inputs, cover, Source
+fences and database deadline. Signed and separately metered readers retain
+their existing entry points.
+
+A run `mxdnj0jl-7dfb2125` at base `dc4c97e310a31` with the hashed source overlay
+compared one mounted Book and its related author and Concept in a one-connection
+pool. The control uses the same reader with an independent preparation for its
+published Summary. After six warm-up pairs, the 24 alternating scored pairs
+returned identical response bytes, session token, ETag, cache control and
+content type. Each control used eight checkouts, 33 SQL submissions and three
+Access time submissions. Each candidate used seven, 32 and two. Mean aggregate
+hold went from 31.444 to 30.813 ms and the candidate held less in 10 pairs. The
+paired median candidate was 0.522 ms slower in hold and 0.678 ms slower end to
+end. This establishes less dispatched work and a small mean hold reduction on
+the measured sample. The paired latency result does not establish a speedup.
+
+The after-holder withdrawal case and both native Book-card tests passed. The
+same allocation ran the emitter and construct. The verified output tree landed
+with two changed declarations in `d21de37fd4af9`.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 220000 --max-ms 660000 \
+  --output-tree kernel-client-v1 . -- bash -c '
+    BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
+      test/semantic/book-detail-summary-access-pair.test.ts test/semantic/book-card-publication-store.test.ts
+    checks=$?
+    bun run --cwd services/kernel typecheck --emit-client --generate-only
+    declarations=$?
+    printf "Focused checks exit %s, declarations exit %s\\n" "$checks" "$declarations"
+    if [ "$checks" -ne 0 ]; then exit "$checks"; fi
+    exit "$declarations"
+  '
+```
+
+[A native pair, Book cards and emitter](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-summary-access/native-a.log) ·
+[Pair grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-summary-access/pair-grade.json) ·
+[Input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-summary-access/input.sha256)
+
+The matched listener fixture used one ordered Search case and selected the first
+Book on that case's second page for every standalone Detail. Revision
+`fae1fc2aae6e0` adds an independently frozen standalone Book roster. The scored
+Search still follows the same exact two pages and reads its original linked
+Detail. Create still uses the selected case's native filter facts and actor
+schedule. The issuer uses the planned arrival count for scoring, excludes the
+executor's extra boundary ordinal and retains its raw drop count separately.
+
+`bun test scripts/performance/book-journey.test.js` passed six cases. The
+isolated loopback k6 smoke sent 20 planned originals. It counted 15 exact
+standalone Details split 8/7 across two independent Books, two exact linked
+Search journeys, and the injected first-page refusal. It verified the full
+body digest across both standalone subjects. Native mixed performance remains
+unmeasured on the diversified roster.
+
+[Reference and issuer contract](../../../scripts/performance/README.md#ordinary-book-journeys-under-mixed-traffic) ·
+[Issuer smoke report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/mixed-detail-roster/report.json) ·
+[Loopback fixture and assertions](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/mixed-detail-roster/smoke-issuer.ts)
+
+The next Detail decision compares duplicate arrivals already waiting for admission
+with combining the anonymous Access deadline witness and required native SQL.
+The first could share a complete read for repeated originals. Bound its
+enrollment before the first native observation and measure the same control and
+candidate on both one-Book and diversified rosters without adding a gather
+delay. A request entering after a committed hide or Source withdrawal must
+observe a fresh native read. The second has a smaller potential saving across
+all originals. Reprice the current statement intervals before modifying Access's
+proof boundary. The previous snapshot merger increased mean hold even with
+fewer checkouts. Reserve the full A mix for a candidate with a meaningful
+service improvement, and capture both complete publication queues at its
+drain edges.
