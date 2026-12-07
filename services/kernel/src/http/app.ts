@@ -41,9 +41,13 @@ import { withCommandTiming } from '../command/timing.ts';
 import { deadlineFor, httpRequestDeadline, withRequestDeadline } from '../request/deadline.ts';
 import { measurePostHistoryPhase, withPostHistoryTiming } from '../request/post-history-timing.ts';
 import {
+  bindIngressBodyBudget,
   bodyLimitOf,
   bodyModeOf,
+  ingressBodyRefusal,
   parseBoundedBody,
+  releaseIngressBody,
+  reserveIngressBody,
   DEFAULT_BODY_LIMIT,
   MAX_BODY_LIMIT,
   IngressBodyBudget,
@@ -94,7 +98,6 @@ export function createApp({
   // Undefined means "try the next parser" to Elysia. Preserve an absent wire
   // body through parsing, then restore it before the route's schema checks.
   const absentBody = Symbol('absent request body');
-  const bodyReservations = new WeakMap<Request, number>();
   let bodyBudget: IngressBodyBudget;
   const selfParsingRoutes = new Set([
     'POST /v1/threads',
@@ -144,6 +147,7 @@ export function createApp({
   const app = new Elysia()
     .onRequest(({ request, set }) => {
       idFor(request);
+      bindIngressBodyBudget(request, bodyBudget);
       if (new URL(request.url).pathname === '/v1/viewerActions') set.headers['cache-control'] = 'private, no-store';
     })
     .onParse('global', async ({ request, route }) => {
@@ -153,14 +157,8 @@ export function createApp({
       if (selfParsingRoutes.has(key)) return;
       const detail = mounted.hooks?.detail as Record<string, unknown> | undefined;
       const limit = bodyLimitOf(detail);
-      const declared = Number(request.headers.get('content-length'));
-      const reservation =
-        request.headers.has('content-length') && Number.isSafeInteger(declared) && declared >= 0
-          ? Math.min(declared, limit)
-          : limit;
       try {
-        if (!bodyBudget.reserve(reservation)) throw new ProblemError('overloaded', { headers: { 'retry-after': '1' } });
-        bodyReservations.set(request, reservation);
+        reserveIngressBody(request, limit);
         const body = await parseBoundedBody(request, limit, bodyModeOf(detail));
         return body === undefined ? absentBody : body;
       } catch (error) {
@@ -168,13 +166,7 @@ export function createApp({
         return {};
       }
     })
-    .onAfterResponse(({ request }) => {
-      const reservation = bodyReservations.get(request);
-      if (reservation !== undefined) {
-        bodyBudget.release(reservation);
-        bodyReservations.delete(request);
-      }
-    })
+    .onAfterResponse(({ request }) => releaseIngressBody(request))
     .onError('global', ({ error, request, route }) => {
       let action: string | undefined;
       let mounted: MountedRoute | undefined;
@@ -207,7 +199,9 @@ export function createApp({
       }
       // Native validation can fail before beforeHandle; retain the original body pointers.
       const bodyError = error instanceof ValidationError ? invalidJsonBodies.get(request) : undefined;
-      const problem = problemResponse(bodyError ?? error, {
+      // Elysia can replace an owner parser's overload with a generic ParseError.
+      const cause = ingressBodyRefusal(request) ?? bodyError ?? error;
+      const problem = problemResponse(cause, {
         method: request.method,
         id: idFor(request),
         route: mounted?.path ?? (typeof route === 'string' ? route : undefined),
@@ -218,14 +212,14 @@ export function createApp({
       if (
         problem.status === 500 ||
         (problem.status === 503 &&
-          (!(error instanceof ProblemError) || error.code === 'overloaded') &&
-          classifyUnavailability(error) !== 'deadline')
+          (!(cause instanceof ProblemError) || cause.code === 'overloaded') &&
+          classifyUnavailability(cause) !== 'deadline')
       ) {
         logInternalError({
           requestId: idFor(request),
           method: request.method,
           route: mounted?.path ?? (typeof route === 'string' ? route : undefined),
-          cause: bodyError ?? error,
+          cause,
           ...(problem.status === 503 ? { event: 'dependency_unavailable' as const } : {}),
         });
       }

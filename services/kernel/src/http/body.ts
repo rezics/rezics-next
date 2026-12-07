@@ -14,6 +14,7 @@ export function MAX_HTTP_BODY_LIMIT() {
 export type BodyMode = 'json' | 'raw';
 type OwnedBody = Readonly<{ bytes: Uint8Array; wireBytes: number }>;
 const bodies = new WeakMap<Request, OwnedBody>();
+const ingress = new WeakMap<Request, { budget: IngressBodyBudget; reserved?: number; refusal?: ProblemError }>();
 
 export class IngressBodyBudget {
   private readonly used: Int32Array;
@@ -46,6 +47,35 @@ export class IngressBodyBudget {
     const previous = Atomics.sub(this.used, 0, bytes);
     if (previous < bytes) throw new Error('Ingress body reservation underflow');
   }
+}
+
+export function bindIngressBodyBudget(request: Request, budget: IngressBodyBudget): void {
+  if (request.body !== null) ingress.set(request, { budget });
+}
+
+/** Charge at the read boundary so specialized parsers can keep their wire rules. */
+export function reserveIngressBody(request: Request, limit: number): void {
+  const entry = ingress.get(request);
+  if (!entry || entry.reserved !== undefined) return;
+  const declared = request.headers.get('content-length');
+  const length = declared === null ? NaN : Number(declared);
+  const bytes = Number.isSafeInteger(length) && length >= 0 ? Math.min(length, limit) : limit;
+  if (!entry.budget.reserve(bytes)) {
+    entry.refusal = new ProblemError('overloaded', { headers: { 'retry-after': '1' } });
+    throw entry.refusal;
+  }
+  entry.reserved = bytes;
+}
+
+export function ingressBodyRefusal(request: Request): ProblemError | undefined {
+  return ingress.get(request)?.refusal;
+}
+
+export function releaseIngressBody(request: Request): void {
+  const entry = ingress.get(request);
+  if (!entry) return;
+  if (entry.reserved !== undefined) entry.budget.release(entry.reserved);
+  ingress.delete(request);
 }
 
 export function requestBody(request: Request): OwnedBody | undefined {

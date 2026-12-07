@@ -16,11 +16,12 @@ import { createPool } from '../../src/database/pool.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { ADMISSION_LIMITS } from '../../src/http/admission.ts';
 import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { parseReportBody } from '../../src/content/report-admission.ts';
 
-function streamed(chunks: Uint8Array[], extraHeaders: Record<string, string> = {}) {
+function streamed(chunks: Uint8Array[], extraHeaders: Record<string, string> = {}, path = '/probe') {
   let reads = 0;
   let cancelled = false;
-  const request = new Request('http://localhost/probe', {
+  const request = new Request('http://localhost' + path, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...extraHeaders },
     body: new ReadableStream<Uint8Array>(
@@ -442,6 +443,53 @@ test('mounted reservations release on success, duplicate, syntax, schema and nat
   } finally {
     for (const item of held) await drain(item, '{"value":');
   }
+});
+
+test('an owner JSON reader shares admission before reading and retains its original byte limit', async () => {
+  const shared = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
+  const capacity = DEFAULT_BODY_LIMIT + 2 * MAX_BODY_LIMIT();
+  const neighbor = new IngressBodyBudget(capacity, shared);
+  const oversized = new WeakSet<Request>();
+  const app = createApp({
+    pool: nativePool,
+    ingressBody: { permits: 1, queue: 0, shared },
+    writeRate: {
+      async spend() {
+        return { allowed: true as const };
+      },
+    },
+    ratePeer: () => '192.0.2.44',
+  }).post(
+    '/v1/reports',
+    {
+      parse: [(context) => parseReportBody(context, oversized), 'json'],
+      transform: ({ request }) => {
+        if (oversized.delete(request)) throw new ProblemError('content_too_large');
+      },
+      body: writeSchema,
+      detail: writeDetail,
+    },
+    ({ body }) => body,
+  );
+
+  expect(neighbor.reserve(capacity)).toBe(true);
+  const held = streamed([encoder.encode('{"value":1}')], {}, '/v1/reports');
+  const refused = await app.handle(held.request);
+  expect(refused.status).toBe(503);
+  expect(await refused.json()).toMatchObject({ code: 'overloaded' });
+  expect(held.reads()).toBe(0);
+  expect(neighbor.reserved).toBe(capacity);
+  neighbor.release(capacity);
+
+  const oversizedBody = streamed([new Uint8Array(65_537)], {}, '/v1/reports');
+  const tooLarge = await app.handle(oversizedBody.request);
+  expect(tooLarge.status).toBe(413);
+  expect(oversizedBody.cancelled()).toBe(true);
+  expect(neighbor.reserved).toBe(0);
+  const exact = streamed([encoder.encode('{"value":1}')], {}, '/v1/reports');
+  const accepted = await app.handle(exact.request);
+  expect([accepted.status, await accepted.json()]).toEqual([200, { value: 1 }]);
+  expect(neighbor.reserved).toBe(0);
 });
 
 test('mounted raw webhook-style ingress retains duplicate text and non-UTF8 bytes verbatim', async () => {

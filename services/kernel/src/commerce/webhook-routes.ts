@@ -1,3 +1,4 @@
+import { reserveIngressBody } from '../http/body.ts';
 import { t } from 'elysia';
 import type { createApp } from '../http/app.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
@@ -8,6 +9,7 @@ const MAX_BODY_BYTES = 256 * 1024;
 
 async function readRawBody(request: Request): Promise<Uint8Array> {
   if (!request.body) return new Uint8Array();
+  reserveIngressBody(request, MAX_BODY_BYTES);
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -49,7 +51,7 @@ export function stripeWebhookRoutes(
       response: {
         200: t.Object({ received: t.Literal(true) }, { additionalProperties: false }),
         400: problemSchema('invalid_request', 'invalid_signature'),
-        503: problemSchema('dependency_unavailable'),
+        503: problemSchema('dependency_unavailable', 'overloaded'),
       },
     },
     async ({ request }) => {

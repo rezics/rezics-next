@@ -1,3 +1,4 @@
+import { reserveIngressBody } from '../http/body.ts';
 import type { BookReviewStarBand } from '@rezics/composition';
 import { memoizedValue } from '../memoized.ts';
 import { readAuthorErasureAdmission, type AuthorErasureAdmission } from './author-erasure-admission.ts';
@@ -486,6 +487,7 @@ async function parseContentBody(
   oversized: WeakSet<Request>,
 ) {
   if (contentType !== 'application/json' || !request.body) throw new ProblemError('invalid_request');
+  reserveIngressBody(request, MAX_DOCUMENT_BYTES);
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;

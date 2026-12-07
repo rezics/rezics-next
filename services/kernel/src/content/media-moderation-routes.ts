@@ -1,3 +1,4 @@
+import { reserveIngressBody } from '../http/body.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import { memoizedValue } from '../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
@@ -14,6 +15,8 @@ import { strictContentSchema } from './schemas.ts';
 import { takedownMedia } from './media-moderation.ts';
 import type { ModerationDependencies } from './moderation.ts';
 import type { sourceFenceGovernanceRoutes } from './source-fence-governance-routes.ts';
+
+const MAX_BODY_BYTES = 8192;
 
 function body() {
   return memoizedValue(body, () =>
@@ -73,6 +76,7 @@ export function mediaModerationRoutes(
       parse: [
         async ({ request, contentType }) => {
           if (contentType !== 'application/json' || !request.body) throw new ProblemError('invalid_request');
+          reserveIngressBody(request, MAX_BODY_BYTES);
           const reader = request.body.getReader();
           const chunks: Uint8Array[] = [];
           let length = 0;
@@ -81,7 +85,7 @@ export function mediaModerationRoutes(
               const { done, value } = await reader.read();
               if (done) break;
               length += value.byteLength;
-              if (length > 8192) {
+              if (length > MAX_BODY_BYTES) {
                 await reader.cancel();
                 oversized.add(request);
                 return {};

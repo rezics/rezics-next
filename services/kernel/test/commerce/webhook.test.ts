@@ -8,6 +8,7 @@ import { stripeWebhookRoutes } from '../../src/commerce/webhook-routes.ts';
 import { STRIPE_EVENT_WORKFLOW, WORKFLOWS_QUEUE } from '../../src/commerce/work-contract.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createApp } from '../../src/http/app.ts';
+import { DEFAULT_BODY_LIMIT, IngressBodyBudget, MAX_BODY_LIMIT } from '../../src/http/body.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { declareKernelWriteRates } from '../../src/http/write-rate-routes.ts';
 
@@ -21,10 +22,15 @@ let client: DBOSClient;
 let app: ReturnType<typeof makeApp>;
 const eventId = () => `evt_${crypto.randomUUID().replaceAll('-', '')}`;
 
-function makeApp(work = createCommerceWork(client), secrets: readonly string[] = [secret]) {
+function makeApp(
+  work = createCommerceWork(client),
+  secrets: readonly string[] = [secret],
+  ingressBody?: NonNullable<Parameters<typeof createApp>[0]['ingressBody']>,
+) {
   const app = stripeWebhookRoutes(
     createApp({
       pool,
+      ...(ingressBody === undefined ? {} : { ingressBody }),
       writeRate: {
         async spend() {
           return { allowed: true as const };
@@ -308,4 +314,30 @@ test('Valid bounded overlapping signatures retain raw-body verification rotation
     expect(await rows(input.id)).toHaveLength(1);
     expect((await client.getWorkflow(`stripe:${input.id}`))?.status).toBe('ENQUEUED');
   }
+});
+
+test('raw Stripe ingress shares the body budget and releases it after each settled request', async () => {
+  const shared = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
+  const capacity = DEFAULT_BODY_LIMIT + 2 * MAX_BODY_LIMIT();
+  const neighbor = new IngressBodyBudget(capacity, shared);
+  const target = makeApp(undefined, undefined, { permits: 1, queue: 0, shared });
+  const input = event('checkout.session.completed');
+  const raw = JSON.stringify(input, null, 2) + '\n';
+  const signature = await sign(raw);
+  expect(neighbor.reserve(capacity)).toBe(true);
+  const refused = await deliver(raw, signature, target);
+  expect(refused.response.status).toBe(503);
+  expect(refused.body.code).toBe('overloaded');
+  expect(await rows(input.id)).toHaveLength(0);
+  expect(neighbor.reserved).toBe(capacity);
+  neighbor.release(capacity);
+
+  const invalid = await deliver(raw, null, target);
+  expect(invalid.response.status).toBe(400);
+  expect(invalid.body.code).toBe('invalid_signature');
+  expect(neighbor.reserved).toBe(0);
+  const accepted = await deliver(raw, signature, target);
+  expect(accepted.response.status).toBe(200);
+  expect(await rows(input.id)).toHaveLength(1);
+  expect(neighbor.reserved).toBe(0);
 });

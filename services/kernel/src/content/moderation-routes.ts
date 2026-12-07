@@ -1,3 +1,4 @@
+import { reserveIngressBody } from '../http/body.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -41,6 +42,8 @@ import {
   OperationSchema,
   strictContentSchema,
 } from './schemas.ts';
+
+const MAX_BODY_BYTES = 8192;
 
 const publicationKind = t.Union([t.Literal('discussion'), t.Literal('review')]);
 const placeParams = t.Object({ placeId: ContentIdSchema }, { additionalProperties: false });
@@ -185,6 +188,7 @@ export function moderationRoutes(
   const parse = [
     async ({ request, contentType }: { request: Request; contentType: string }) => {
       if (contentType !== 'application/json' || !request.body) throw new ProblemError('invalid_request');
+      reserveIngressBody(request, MAX_BODY_BYTES);
       const reader = request.body.getReader();
       const chunks: Uint8Array[] = [];
       let length = 0;
@@ -193,7 +197,7 @@ export function moderationRoutes(
           const { done, value } = await reader.read();
           if (done) break;
           length += value.byteLength;
-          if (length > 8192) {
+          if (length > MAX_BODY_BYTES) {
             await reader.cancel();
             oversized.add(request);
             return {};

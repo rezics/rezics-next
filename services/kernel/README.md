@@ -285,8 +285,9 @@ worker isolates. The default is one listener. The configured native permits, for
 bearer permits, waiting slots and reserved return positions are totals for this launch. Each listener needs at
 least one permit or connection from each configured running budget. For example, four listeners on an isolated
 host can use `KERNEL_HTTP_WORKERS=4 KERNEL_HTTP_PERMITS=32 KERNEL_HTTP_POOL_SIZE=40 KERNEL_HTTP_HEALTH_PERMITS=4`,
-with the default four bearer permits. Mounted body parsing uses one shared byte budget based on the total native
-and queue limits and the largest mounted body limit. Each listener uses its own socket peer for rate attribution.
+with the default four bearer permits. Mounted body readers share a byte budget based on the total native and
+queue limits and the largest mounted body limit. The standard parser, Content readers and raw Stripe verifier
+charge at their existing read boundary. Each listener uses its own socket peer for rate attribution.
 The launcher announces the address once every listener has opened its pools and drains the whole group on a
 shutdown signal or a listener failure. The publication worker remains a separate service.
 

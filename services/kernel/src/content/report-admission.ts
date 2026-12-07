@@ -1,3 +1,4 @@
+import { reserveIngressBody } from '../http/body.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import { communityReportReadCheck, communityReportTargetFacts } from '../community/report-targets.ts';
 import { accessCheck } from './access-port.ts';
@@ -47,6 +48,7 @@ export async function parseReportBody(
   oversized: WeakSet<Request>,
 ): Promise<unknown> {
   if (contentType !== 'application/json' || !request.body) throw new ProblemError('invalid_request');
+  reserveIngressBody(request, MAX_REPORT_BYTES);
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
