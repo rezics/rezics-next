@@ -14,12 +14,12 @@ specific evidence still needed. The 100× projection remains an open target.
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | Isolated four-listener runs exercise the ordinary server. The proposed default 4–6-process launcher still needs an aggregate admission and connection-budget qualification. The historical one- and four-process rates span distinct revisions and seeds. |
 | P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. The all-route single-entry and one-checkout targets remain open. |
-| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. Qualification still needs aggregate body, bearer and data caps across listeners under competing traffic. |
+| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
 | P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Stateful retirement and ordered continuation still require native evidence. |
-| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. General single-snapshot and O(1) closing-proof claims remain unqualified. |
+| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. General single-snapshot and O(1) closing-proof claims remain unqualified. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. A general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. The cross-request registry, proposed CPU target and general byte-forwarding require complete Search timing and current disclosure proof. |
 | P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. `e6de5539c6b96` opens fresh preparation gates on a replacement service in the same worker. Durable-ready Subject transport still needs its remaining recovery and load qualification. |
@@ -426,3 +426,123 @@ bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 160000 --max-ms 6500
 [Combined native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/detail-and-merge-native.log) ·
 [Initial mounted deadline follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/mounted-deadline-native.log) ·
 [Mounted deadline during a read](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/mounted-deadline-during-read-native.log)
+
+### Search and Create under shared native admission
+
+The original single-A candidate issued all 3,000 Search requests. Its listener logs recorded 2,892
+Search overloads, including 2,852 from the shared queue's full admission branch and 31 from the
+pre-verification capacity guard. These counts select request IDs minted inside the offered window.
+The score independently reported zero timely correct Search journeys and eleven late correct results.
+On the separate lease attribution run, the anonymous opening SQL appeared once for each of the
+456 sampled Search requests and accounted for 3,748 ms of SQL submission-to-reply time. The
+opening gates then ran before native Search admission. The earlier admission structure also let
+Create charge its rate bucket under one normal permit and queue again for its body.
+
+`5829387bad3fa` keeps the configured active, normal queue and shared queue ceilings. A full
+normal queue can admit a shorter class by refusing a longer class's most recent eligible pending
+request. Service rotates among Subject Search, Subject Create and the other native operations.
+The signed capacity preflight applies the same room check as the actual queue, with unchanged
+credential verification before work. Health and bearer lanes keep independent running budgets.
+The experimental Admission tests covered displacement, per-class FIFO order and funded return custody.
+
+`4bf28c94931c2` uses the acquired normal permit for the Search, Advanced Search and Geo opening
+gates on the Subject Search endpoint. It keeps their order relative to validation and their
+existing close checks on the admitted request. `7295471e9ff99` uses one normal permit for the
+existing native rate charge and the Subject Create body. Every admitted HTTP attempt, including
+receipt replay, still uses the original write rate stage. Rate charging and the command start
+after that permit is acquired. The database receipt, publication and retry
+paths remain in their existing owners.
+
+The pure admission suite passed ten cases. The first mounted check passed 13 existing cases.
+Its new fixture used the legacy Elysia registration order and failed before reaching admission.
+The mounted Book Search replacement subsequently passed and observed zero opening queries while
+queued, followed by one query and the current `platform_closed` response. The B run
+`mxdcpezh-8e15569c` at `4bf28c94931c2` passed 14 selected cases, including live closing
+permission, grouped Search and metadata continuation. One separate Suggest assertion failed
+because the router silently drops an unknown query parameter and returned 200. The installed
+router reproduced that behavior with an isolated closed query schema. The Suggest source is
+unchanged in this batch.
+
+The durable C run `mxdcta68-207adf2e` at `7295471e9ff99` passed all nine selected Create
+tests and the selected compiler, lint and format scope. The mounted permit case confirmed zero
+rate spends and no effective release read on refusal, then one charge and one native permit for
+each of successful creation and byte-identical replay. The regression also exercised a
+conflicting writer, both uncertain commit outcomes and deadline rollback.
+
+Final FIFO run `mxdd4sse-ee60627f` verified no platform opening SQL on a refused Book Search
+and one native permit for Create and replay. The standalone closing-permission case then exposed
+an extra SQL dispatch on the cold, ordinary one-group opening. Its earlier wider test warmed the
+driver path in preceding cases. `9d1bb1a717be4` replaces ordinary opening dispatch with the
+compiled query and its codec. Authoritative-time and metered scopes retain their original
+transport and accounting. The follow-up isolates the cold Search fixture and exercises its
+ordinary platform and mounted Zone callers. C run `mxddaai1-b22411ad` at `9d1bb1a717be4`
+passed all eight selected cases, covering the standalone close check, native platform open,
+close and grant behavior, and Zone replay and current membership. The final FIFO and compiled
+opening checks together cover the affected mounting and gate paths.
+
+The paired A fixture uses `5829387bad3fa` in both arms. A private fixture flag suppresses
+the route classes in the control. Both arms restore one durable database seed, use the same
+actor schedule and exact Book reference, and run both publishers with coordinate wakes.
+The pair isolates queue policy. It precedes the Search gate and Create preflight changes.
+
+| Single-A arm | Correct Detail/s | Correct Search/s | Correct Create/s | Total correct/s | Failed scheduled originals | Unissued scheduled originals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Shared FIFO | 172.85 | 0 | 1.25 | 174.10 | 16,384 | 0 |
+| Rotating classes | 55.85 | 0.05 | 1.00 | 56.90 | 18,793 | 0 |
+
+Run `mxdck89f-1d29f356` used 20 seconds of scheduled arrivals per arm. Each arm settled all
+20,000 planned originals. The rotating arm issued five additional ordinals beyond the plan.
+The route scores exclude those ordinals. No route reached 95% timely correctness, so the planned
+arrival p95 is unbounded for both arms. Through client drain there were 29 durable Creates with
+shared FIFO and 25 with rotation. Subject and Discovery each covered every one of those commits,
+with zero pending and no oldest pending age at drain or at the final observation.
+
+Rotation removed 223 Search enqueue refusals in the in-window listener counts and completed one
+more timely Search journey. Total timely throughput fell 67.3%, with fewer timely Detail and Create
+outcomes. `c5307c6c395ec` restores the shared FIFO. Class partitioning can redistribute waiting
+positions. A later capacity decision needs the cost of an admitted Search and the effect of
+removing early gate and Create queue work.
+
+The paired run took about 13.4 minutes. From worker boot to the exact first and continuation page
+reference, the two arms spent about 297 and 280 seconds. The two offered windows took 20 seconds
+each. Local admission tests and the two selected mounted checks isolated the code effects.
+
+```sh
+bun test --config /dev/null services/kernel/test/admission-yield.test.ts
+
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 1150000 --max-ms 2500000 \
+  --returns .temp/final-book-mixed . -- env BOOK_CREATE_PAIR=1 BOOK_FINAL_MIX_RATE=1000 \
+  bun run --cwd services/kernel check --tests-only test/search/final-book-mixed.test.ts
+
+bun scripts/remote-check.ts --allowed-hosts c,b --estimate-ms 240000 --max-ms 900000 . -- \
+  env KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check src/search/http/routes.ts \
+  test/admission.test.ts test/search/routes.test.ts test/search/route-authorization-deadline.test.ts \
+  -- --test-name-pattern 'mounted Book Search claims|search and suggest|signed Book search|denied subject:read|malformed bodies|service problems|semantic readiness|grouped release|without a search service|kernel instant|initial counts|opaque metadata continuation|late authorization checkout|expired current check|mounted anonymous Book result'
+
+bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 240000 --max-ms 900000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check \
+  src/http/app.ts src/http/request.ts src/semantic/http/subjects.ts test/semantic/subjects-http.test.ts \
+  -- --test-name-pattern 'Book create and its replay|a Book create replays|a create is 201|a committed Book create|a create needs|a queued creation|deferred source check|ordinary Subject POST'
+
+bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 220000 --max-ms 880000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
+  test/admission.test.ts test/search/route-authorization-deadline.test.ts \
+  test/semantic/subjects-http.test.ts -- --test-name-pattern \
+  'mounted Book Search reads the current platform opening|mounted anonymous Book result closes both gates|Book create and its replay'
+
+bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 190000 --max-ms 780000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
+  test/search/route-authorization-deadline.test.ts test/access/gates/admission.test.ts \
+  test/zones/page-window-replay.test.ts test/zones/subject-list-current-source.test.ts \
+  -- --test-name-pattern 'mounted anonymous Book result closes both gates|closed gate returns|a gate grant admits|opening is public|a configured Zone list|Zone subject list rechecks'
+```
+
+[A admission comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-admission/mixed-simple-a.log) ·
+[Fixed-window route scores and publisher checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-admission/mixed-simple-a.json) ·
+[Overload origin counts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-admission/mixed-overload-origins.json) ·
+[Paired fixture hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-admission/mixed-input.sha256) ·
+[Search opening checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-admission/native-search-opening-c.log) ·
+[Create permit checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-admission/native-create-shared-permit-c.log) ·
+[Final FIFO contract checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-admission/native-final-fifo-c.log) ·
+[Compiled opening checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-admission/native-compiled-opening-c.log) ·
+[Isolated query normalization control](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-admission/elysia-query-control.jsonl)
