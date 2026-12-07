@@ -42,14 +42,13 @@ test('native Book card delivery warms locale changes and statement visibility be
     const edition = await fixture.create('bf:Instance');
     const retained = await fixture.create(
       'schema:Book',
-      { 'schema:author': author, 'rezics:representativeEdition': edition },
+      { 'schema:author': author },
       { en: 'Retained native Book', 'zh-Hans': '简体书名', 'zh-Hant': '繁體書名' },
     );
     const historical = [retained];
     for (let index = 0; index < 4; index++) {
-      historical.push(
-        await fixture.create('schema:Book', { 'schema:author': author }, { en: `Historical Book ${index}` }),
-      );
+      const statements = { 'schema:author': author, ...(index === 3 && { 'rezics:representativeEdition': edition }) };
+      historical.push(await fixture.create('schema:Book', statements, { en: `Historical Book ${index}` }));
     }
     const evidence = createSemanticCopyWorkEvidencePort();
     const deps = { ...(await fixture.deps()), coLocatedHomes: true as const };
@@ -170,6 +169,13 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect((await read(historical)).size).toBe(4);
     await warm();
     expect((await read(historical)).size).toBe(5);
+    const editionBook = historical.at(-1)!;
+    const withEdition = await detail(editionBook);
+    expect(withEdition.response.status).toBe(200);
+    expect(withEdition.published).toBe(1);
+    expect(withEdition.closingInputs).toBe(1);
+    expect(withEdition.reconstructed).toBe(0);
+    expect((await read([editionBook])).get(editionBook)?.summaryInputs.edition).toBe(edition);
     const loaded = await read([retained, book]);
     expect(loaded.get(book)?.summary.label?.value).toBe('Initial native Book');
     expect(loaded.get(retained)?.summary.label?.value).toBe('Retained native Book');
@@ -248,7 +254,6 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(refreshedDetail.published).toBe(1);
     expect(refreshedDetail.closingInputs).toBe(1);
     expect(refreshedDetail.reconstructed).toBe(0);
-    expect((await read([retained])).get(retained)?.summaryInputs.edition).toBe(edition);
     await warm();
     await warm();
     expect(await publicationVersion(retained)).toEqual(refreshed);
