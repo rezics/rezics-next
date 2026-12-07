@@ -7,6 +7,7 @@ import {
   type BookRankGrant,
 } from '../../../../../src/search/book-rank-receiver.ts';
 import { COMPLETE_BOOK_KEYWORDS, pruneBookKeywordCandidates } from '../../../../../src/search/book-keyword-pruning.ts';
+import { DISCOVERY_ROW_SOURCE_FIELDS } from '../../../../../src/search/discovery-documents.ts';
 import { createOpenSearch } from '../../../../../src/search/opensearch.ts';
 
 const { OPENSEARCH_URL, REZICS_BOOK_RANK_REQUEST_KEY, REZICS_BOOK_RANK_RECEIPT_KEY } = process.env;
@@ -69,6 +70,15 @@ async function fixture(name: string, options: Fixture, run: (grant: BookRankGran
         { index: { _index: index, _id: `copy-${i}` } },
         {
           id: `copy-${i}`,
+          identity: `copy-${i}`,
+          document_format: 1,
+          owner: 'semantic',
+          kind: 'schema:Book',
+          type: 'schema:Book',
+          route: 0,
+          partition: 0,
+          source_position: '9007199254740997',
+          security_revision: 7,
           names: [title],
           statements,
           relation_facet_overflow: [property, ...(legacyOrWithheld ? [] : [COMPLETE_BOOK_KEYWORDS])],
@@ -154,7 +164,7 @@ const scopedWord = pruneBookKeywordCandidates(stockWord, keyword);
 const optional = { bool: { must: [stock], should: [(scoped.bool as { filter: unknown[] }).filter[0]] } };
 
 const sort = [{ _score: 'desc' }, { id: 'asc' }];
-type Hit = { _id: string; _score: number; sort: [number, string] };
+type Hit = { _id: string; _score: number; _source: Record<string, unknown>; sort: [number, string] };
 type Ranking = { hits: { total: { value: number; relation: string }; hits: Hit[] } };
 const scoreKeys = (body: Ranking) => body.hits.hits.map(({ _id, _score, sort }) => ({ _id, _score, sort }));
 
@@ -208,6 +218,13 @@ async function check(
   assert.deepEqual(ranked.hits.total, { value: expected.length, relation: 'eq' });
   assert.deepEqual(ranked.hits.hits.map(({ _id }) => _id).sort(), [...expected].sort());
   assert.deepEqual(scoreKeys(ranked), scoreKeys(plain));
+  if (candidate)
+    assert.deepEqual(
+      ranked.hits.hits.map(({ _source }) => _source),
+      plain.hits.hits.map(({ _source }) =>
+        Object.fromEntries(Object.entries(_source).filter(([field]) => DISCOVERY_ROW_SOURCE_FIELDS.includes(field))),
+      ),
+    );
   console.log(`${name}: ${expected.length} signed hit(s) with the original scores and order`);
   return ranked;
 }

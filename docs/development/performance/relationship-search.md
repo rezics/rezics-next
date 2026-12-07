@@ -55,6 +55,21 @@ The rank receiver recognizes the required exact-keyword or missing-completeness-
 
 A signed receiver comparison used 33 Books with the same title and 300 other certified Books in the same physical index. The exact pinned stock image refused the single-match window before scoring. The candidate image admitted that window at a limit of one, including with the same unselective word-count predicate. It matched the ordinary engine's scores and order with several matching Books, kept the legacy and withheld copies eligible, and verified the exact signed request identity. The native controls also refused missing marker values, mismatched field options, missing per-document statements, a changed tag, an optional clause, a 257-title stream, and ordinal exhaustion. The original selective word-count proof passed on both images. [Signed physical fixture](../../../services/kernel/db/search/opensearch/book-rank-receiver/test/title-directed-keyword-native.ts) · [Stock and candidate receipts](../../../.temp/neon-performance-audit/tag-pruning-native/title-directed/)
 
+The signed rank receiver now fetches the identity, route, Source position and security revision needed
+by each ranked hit. It selects this projection on the receiver after admitting the original signed query.
+The client authenticates the returned bytes and checks the projected row before it reads current owner
+evidence. The scoring, reader and FINAL checks continue to bind the original ranked population.
+The separate writer verification endpoint still obtains complete original documents.
+
+On paired private OpenSearch 3.10.1 images, eight wide Books produced the same ranked identities, scores,
+tuples, highlights and evidence. The signed response fell from 58,368 to 6,440 bytes. The full-source
+receiver refused a valid 32-hit rank at its 128 KiB response bound. The projected receiver returned all
+32 signed hits in 25,239 bytes and matched the independent native ranking and evidence under that
+same ceiling. The signed pre-score controls also passed on the projected receiver.
+[Signed rank receiver](../../../services/kernel/db/search/opensearch/book-rank-receiver/src/BookRankReceiver.java) ·
+[Matched signed responses](../../../.temp/neon-performance-audit/side-effects-wave-12/signed-rank-projection) ·
+[Receiver controls](../../../.temp/neon-performance-audit/side-effects-wave-12/signed-rank-projection/native-guard.log)
+
 ### First request for a Book with a tag, title and minimum word count
 
 The guest web flow selects mixed Discovery for a tag or quantity range. The candidate batches the current Book labels, descriptions and word counts for the engine's candidate IDs. The relation owner still resolves tag membership. The native scorer supplies the order and tie keys. The request retains its independent closing check. Sixteen component cases passed across query disclosure and preparation repair. [Web route selection](../../../apps/web/src/search/search-request.ts) · [Book candidate reader](../../../services/kernel/src/semantic/search-candidate-page.ts) · [Filter contract](../../../services/kernel/src/search/book-filter-predicate.ts)

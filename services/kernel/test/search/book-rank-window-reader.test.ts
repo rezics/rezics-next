@@ -14,7 +14,7 @@ import {
 } from '../../src/search/book-rank-receiver.ts';
 import { createBookRankWindowReader } from '../../src/search/book-rank-window-reader.ts';
 import { bookRankParentDigest, newBookRankWindowCursor } from '../../src/search/book-rank-window.ts';
-import type { DiscoveryEngineHit } from '../../src/search/discovery.ts';
+import { DISCOVERY_DOCUMENT_FORMAT, type DiscoveryEngineHit } from '../../src/search/discovery.ts';
 import type { SubjectSnapshot } from '../../src/search/source.ts';
 import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
@@ -66,7 +66,7 @@ function keywordIdentityRows(count: number) {
   ];
 }
 
-function fixture() {
+function fixture(nativeReply?: (index: string) => unknown) {
   const subjects = { read: unused, count: unused, readBookAnchorsOnSnapshot: unused };
   const registry = createDiscoveryRegistry({
     release: bundledRelease,
@@ -207,9 +207,10 @@ function fixture() {
     pool,
     new Uint8Array(32),
     {
-      async rank() {
+      async rank({ index }) {
         calls.rank++;
         await onDispatch?.();
+        if (nativeReply) return { body: nativeReply(index), requestDigest: 'rank-request' };
         throw refusal;
       },
     },
@@ -284,6 +285,52 @@ function fixture() {
     },
   };
 }
+
+test('a projected signed Book hit opens with its original identity and native versions', async () => {
+  const id = newId(0);
+  const kind = 'schema:Book';
+  const identity = `discovery-v1:${encodeURIComponent(kind)}:${id}`;
+  const sourcePosition = '9007199254740997';
+  const sort = [1, id, kind, identity];
+  const key = { owner: 'semantic', kind, route: 0, id };
+  const f = fixture((index) => ({
+    _shards: { total: 1, successful: 1, skipped: 0, failed: 0 },
+    timed_out: false,
+    hits: {
+      total: { relation: 'eq', value: 1 },
+      hits: [
+        {
+          _index: index,
+          _id: identity,
+          _score: 1,
+          sort,
+          _source: {
+            ...key,
+            identity,
+            document_format: DISCOVERY_DOCUMENT_FORMAT,
+            type: kind,
+            partition: 0,
+            security_revision: 1,
+            source_position: sourcePosition,
+          },
+        },
+      ],
+    },
+  }));
+  const opened = await f.visit();
+  expect(opened?.hits).toEqual([
+    {
+      key,
+      index: f.consumer.physicalTarget,
+      sourcePosition,
+      revision: '1',
+      matched: [],
+      sort,
+      engineEvidence: { matched: [] },
+    },
+  ]);
+  expect(f.activeCheckouts()).toBe(0);
+});
 
 test('a repeated first-page window refusal skips parent and rank until the request or exact grant changes', async () => {
   const f = fixture();

@@ -30,7 +30,7 @@ import { assertCompleteSearch } from './complete-search.ts';
 import type { DefaultDiscoverySearchConfig } from './default-discovery.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta } from './discovery-book-rank-delta.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
-import { readDiscoveryEngineResult } from './discovery-query.ts';
+import { readProjectedDiscoveryHits } from './discovery-query.ts';
 import type { BookRankGrantHint } from './discovery-owner-registry.ts';
 import type { BookRankWindowCursor } from './discovery-service.ts';
 import { discoveryIndexName } from './indices.ts';
@@ -361,12 +361,11 @@ export function createBookRankWindowReader(
         throw error;
       }
       assertCompleteSearch(body);
-      ({ hits } = readDiscoveryEngineResult(body, registry, index, {
+      hits = readProjectedDiscoveryHits(body, registry, index, {
         size,
         sort: 'relevance',
-        filter: {},
         ...(compiled.matchEvidence && { matchEvidence: compiled.matchEvidence }),
-      }));
+      });
       const total = body.hits.total;
       if (
         body._shards.total !== 1 ||

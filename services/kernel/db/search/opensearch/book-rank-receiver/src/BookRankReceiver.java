@@ -87,6 +87,10 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
     private static final Set<String> RANK_FIELDS = Set.of(
         "query", "highlight", "sort", "size", "track_total_hits", "terminate_after"
     );
+    private static final String[] RANK_ROW_SOURCE_FIELDS = {
+        "identity", "document_format", "owner", "kind", "id", "route", "partition", "source_position",
+        "type", "security_revision"
+    };
     private static final HexFormat HEX = HexFormat.of();
     private static final String BOOK_DOCUMENT_PREFIX = "discovery-v1:schema%3ABook:";
     private static final int MAX_WINNERS = 32;
@@ -510,6 +514,8 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                 }
             }
             RankGuardBuilder.checkInput(source.query(), limit, indexUuid, reader);
+            // Each ranked hit carries the exact row anchors used by current disclosure.
+            source.fetchSource(RANK_ROW_SOURCE_FIELDS, null);
             return channel -> {
                 var shard = localPrimaries.get(indexUuid);
                 if (shard == null || !shard.shardId().getIndex().getName().equals(index) || !qualified(shard))
