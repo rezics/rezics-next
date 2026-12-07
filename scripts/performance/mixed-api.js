@@ -49,6 +49,8 @@ const bookJourney = bookJourneyFixture
       return [{ ...fixture, sha256: digest }];
     })[0]
   : undefined;
+const bookDetails =
+  bookJourney?.details ?? bookJourney?.cases.map(({ second, detailSha256 }) => ({ id: second[0], detailSha256 }));
 if (typeLabelFixture && !rawCorpus)
   throw new Error('MIXED_PUBLIC_TYPE_LABEL_FIXTURE requires the public Discovery workload');
 const typeLabels = typeLabelFixture
@@ -581,9 +583,8 @@ export async function setup() {
 let lastReceipt;
 export function mixed({ run, seed, receipts }) {
   const index = execution.scenario.iterationInTest;
-  // The executor can schedule one iteration at the duration boundary. A paired
-  // writer diagnostic uses the same planned originals in both restored stores.
-  if (createOnly && index >= rate * seconds) return;
+  // The executor can start an extra iteration at the duration boundary.
+  if (index >= rate * seconds) return;
   if (index === 0) {
     windowStart.add(execution.scenario.startTime);
     console.info(`Mixed request window opened at ${new Date(execution.scenario.startTime).toISOString()}`);
@@ -595,7 +596,7 @@ export function mixed({ run, seed, receipts }) {
   const account = accounts[actor];
   const bookCase = bookJourney?.cases[occurrence % bookJourney.cases.length];
   const subject = bookCase
-    ? { id: bookCase.second[0], detailSha256: bookCase.detailSha256 }
+    ? bookDetails[occurrence % bookDetails.length]
     : subjects.length
       ? subjects[occurrence % subjects.length]
       : seed && { id: seed.id, text: seed.key };
@@ -737,9 +738,9 @@ export function handleSummary({ metrics }) {
   const planned = rate * seconds;
   const dispatched = values('mixed_started').count ?? 0;
   const dropped = values('dropped_iterations').count ?? 0;
-  // The executor can schedule a final iteration exactly on the duration boundary.
+  // Keep the executor's raw drop counter alongside the fixed plan used to score arrivals.
   const scheduled = dispatched + dropped;
-  const offered = offeredByOperation(mix, Math.max(planned, scheduled));
+  const offered = offeredByOperation(mix, planned);
   const operation = (name) => {
     const v = values(`mixed_${name}_valid`);
     const inWindow = values(`mixed_${name}_success_in_window`).count ?? 0;
@@ -766,7 +767,7 @@ export function handleSummary({ metrics }) {
   const probes = values('index_probe_visible');
   const bookCases = bookJourney?.cases;
   const fixtureCount = bookCases
-    ? new Set(bookCases.flatMap((row) => [...row.first, ...row.second])).size
+    ? new Set([...bookCases.flatMap((row) => [...row.first, ...row.second]), ...bookDetails.map(({ id }) => id)]).size
     : subjects.length || (measureVisibility ? 1 : 0);
   const report = {
     actorAndSubjectSha256: sha256(
@@ -819,6 +820,8 @@ export function handleSummary({ metrics }) {
       bookJourney: {
         fixtureSha256: bookJourney.sha256,
         queryCases: bookCases.length,
+        standaloneDetailSubjects: new Set(bookDetails.map(({ id }) => id)).size,
+        standaloneDetailReferenceSha256: sha256(JSON.stringify(bookDetails), 'hex'),
         scoredUnit: 'complete-original-action',
         detailAcceptLanguage: 'zh-Hant,en',
         firstPageHttpArrivalBudget: arrivalBudget(
@@ -862,8 +865,8 @@ export function handleSummary({ metrics }) {
     scheduled,
     dispatched,
     droppedByK6: dropped,
-    missedArrivals: Math.max(planned, scheduled) - dispatched,
-    failedArrivals: Math.max(planned, scheduled) - inWindow,
+    missedArrivals: planned - dispatched,
+    failedArrivals: planned - inWindow,
     unfinished: dispatched - successful - failed,
     successful,
     failed,

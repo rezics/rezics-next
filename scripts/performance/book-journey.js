@@ -32,6 +32,16 @@ export function validateBookJourneyCases(fixture) {
   return fixture.cases;
 }
 
+export function validateBookJourneyDetailIds(ids) {
+  if (
+    !Array.isArray(ids) ||
+    ids.length === 0 ||
+    ids.some((id) => typeof id !== 'string' || !uuid.test(id)) ||
+    new Set(ids).size !== ids.length
+  )
+    throw new Error('Book journey standalone Details require distinct Book IDs');
+}
+
 export function validateBookJourneyFixture(fixture) {
   for (const { first, second, detailSha256, evidenceSha256 } of validateBookJourneyCases(fixture)) {
     if (typeof detailSha256 !== 'string' || !sha256Hex.test(detailSha256))
@@ -43,6 +53,12 @@ export function validateBookJourneyFixture(fixture) {
       ids.some((id) => typeof evidenceSha256[id] !== 'string' || !sha256Hex.test(evidenceSha256[id]))
     )
       throw new Error('Book journey requires an exact match-evidence digest per expected Book');
+  }
+  if (fixture.details !== undefined) {
+    const { details } = fixture;
+    validateBookJourneyDetailIds(Array.isArray(details) ? details.map((row) => row?.id) : undefined);
+    if (details.some(({ detailSha256 }) => typeof detailSha256 !== 'string' || !sha256Hex.test(detailSha256)))
+      throw new Error('Book journey standalone Details require full body digests');
   }
   return fixture;
 }

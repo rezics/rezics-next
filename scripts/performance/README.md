@@ -266,6 +266,13 @@ ordered Auth accounts, offered arrival schedule and initial database and index s
 The existing native Create receipt audit can bind the successful writer slots through
 `MIXED_ACK_CAPTURE_ID`.
 
+The capture input can also include `detailIds`, an ordered list of distinct public Book IDs for
+the standalone Detail arrivals. The frozen fixture stores their full response digests in `details`.
+The issuer cycles through that roster independently of Search, whose linked Detail remains the
+first Book on the second page. With the same Search references and writer schedule, use separate
+one-Book and diversified Detail rosters to measure sensitivity to repeated lookup keys. The run
+report includes the standalone roster's distinct Book count and digest.
+
 The fixture contains a `cases` array. Each entry has the following fields:
 
 - `tag` is the ID of an existing public Concept used by `schema:keywords`.

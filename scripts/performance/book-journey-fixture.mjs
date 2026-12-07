@@ -7,6 +7,7 @@ import {
   bookJourneySearchBody,
   matchesBookJourneyPage,
   validateBookJourneyCases,
+  validateBookJourneyDetailIds,
   validateBookJourneyFixture,
 } from './book-journey.js';
 
@@ -27,6 +28,35 @@ export async function captureBookJourneyFixture(origin, expected, request = fetc
     if (response.status !== 200) throw new Error(`Reference ${path} returned HTTP ${response.status}`);
     return response;
   };
+  const detailIds = expected.detailIds;
+  if (detailIds !== undefined) validateBookJourneyDetailIds(detailIds);
+  const capturedDetails = new Map();
+  const detail = async (id, englishTitle) => {
+    let captured = capturedDetails.get(id);
+    if (!captured) {
+      const response = await read(`/v1/subjects/${id}`, {
+        headers: { 'Accept-Language': 'zh-Hant,en' },
+      });
+      const bytes = Buffer.from(await response.arrayBuffer());
+      const body = JSON.parse(bytes.toString('utf8'));
+      if (
+        body?.subject?.id !== id ||
+        body.subject.type !== 'schema:Book' ||
+        !Object.values(body.subject.labels ?? {}).some((label) => typeof label === 'string' && label.trim()) ||
+        !Object.hasOwn(body, 'summary') ||
+        (body.summary !== null && body.summary?.id !== id) ||
+        !body.related ||
+        typeof body.related !== 'object' ||
+        Array.isArray(body.related)
+      )
+        throw new Error(`Reference Book Detail failed the readable representation check for ${id}`);
+      captured = { detailSha256: sha256(bytes), title: body.subject.labels?.en };
+      capturedDetails.set(id, captured);
+    }
+    if (englishTitle !== undefined && captured.title !== englishTitle)
+      throw new Error(`Reference Book Detail failed the expected English title check for ${id}`);
+    return captured.detailSha256;
+  };
   const frozen = [];
   for (const [ordinal, { tag, minimumWordCount, text, first, second, detailEnglishTitle }] of cases.entries()) {
     const query = { tag, minimumWordCount };
@@ -45,30 +75,16 @@ export async function captureBookJourneyFixture(origin, expected, request = fetc
     };
     const firstPage = await page(first);
     const secondPage = await page(second, firstPage.next);
-    const detailId = second[0];
-    const detail = await read(`/v1/subjects/${detailId}`, {
-      headers: { 'Accept-Language': 'zh-Hant,en' },
-    });
-    const bytes = Buffer.from(await detail.arrayBuffer());
-    const body = JSON.parse(bytes.toString('utf8'));
-    if (
-      body?.subject?.id !== detailId ||
-      body.subject.type !== 'schema:Book' ||
-      !Object.values(body.subject.labels ?? {}).some((label) => typeof label === 'string' && label.trim()) ||
-      (detailEnglishTitle !== undefined && body.subject.labels?.en !== detailEnglishTitle) ||
-      !Object.hasOwn(body, 'summary') ||
-      (body.summary !== null && body.summary?.id !== detailId) ||
-      !body.related ||
-      typeof body.related !== 'object' ||
-      Array.isArray(body.related)
-    )
-      throw new Error(`Reference Book Detail failed the readable representation check for ${detailId}`);
+    const detailSha256 = await detail(second[0], detailEnglishTitle);
     const evidenceSha256 = Object.fromEntries(
       [...firstPage.hits, ...secondPage.hits].map((hit) => [hit.key.id, sha256(bookJourneyEvidenceText(hit))]),
     );
-    frozen.push({ ...query, text, first, second, detailSha256: sha256(bytes), evidenceSha256 });
+    frozen.push({ ...query, text, first, second, detailSha256, evidenceSha256 });
   }
-  return validateBookJourneyFixture({ cases: frozen });
+  if (!detailIds) return validateBookJourneyFixture({ cases: frozen });
+  const details = [];
+  for (const id of detailIds) details.push({ id, detailSha256: await detail(id) });
+  return validateBookJourneyFixture({ cases: frozen, details });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

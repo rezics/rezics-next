@@ -40,6 +40,13 @@ test('Book journey fixture freezes two exact ranked pages and the complete Detai
     () => validateBookJourneyFixture({ cases: [{ ...bookCase, evidenceSha256: { [first]: 'b'.repeat(64) } }] }),
     /match-evidence digest/,
   );
+  const detail = { id: first, detailSha256: 'e'.repeat(64) };
+  assert.deepEqual(validateBookJourneyFixture({ ...fixture, details: [detail] }).details, [detail]);
+  assert.throws(() => validateBookJourneyFixture({ ...fixture, details: [detail, detail] }), /distinct Book IDs/);
+  assert.throws(
+    () => validateBookJourneyFixture({ ...fixture, details: [{ ...detail, detailSha256: 'empty' }] }),
+    /full body digests/,
+  );
 });
 
 test('Book journey uses the same title, tag and word-count filter through the continuation', () => {
@@ -113,29 +120,43 @@ const expected = {
   ],
 };
 
-test('reference capture follows the exact cursor and freezes presentation bytes against expected IDs', async () => {
+test('reference capture follows the exact cursor and freezes the independent Detail roster', async () => {
   const requests = [];
   const responseBytes = JSON.stringify(
     { subject: { id: second, type: 'schema:Book', labels: { en: 'A readable book' } }, summary: null, related: {} },
     null,
     2,
   );
+  const otherBytes = JSON.stringify({
+    subject: { id: first, type: 'schema:Book', labels: { en: 'Another readable book' } },
+    summary: null,
+    related: {},
+  });
   const replies = [
     Response.json({ bookDisclosureChecked: true, hits: [hit(first)], next: 'exact-next' }),
     Response.json({ bookDisclosureChecked: true, hits: [hit(second)], next: null }),
     new Response(responseBytes),
+    new Response(otherBytes),
   ];
-  const frozen = await captureBookJourneyFixture('http://reference.test', expected, async (url, options) => {
-    requests.push({ path: url.pathname, ...options });
-    return replies.shift();
-  });
+  const frozen = await captureBookJourneyFixture(
+    'http://reference.test',
+    { ...expected, detailIds: [first, second] },
+    async (url, options) => {
+      requests.push({ path: url.pathname, ...options });
+      return replies.shift();
+    },
+  );
   assert.deepEqual(
     requests.map(({ path }) => path),
-    ['/v1/subjects:search', '/v1/subjects:search', '/v1/subjects/' + second],
+    ['/v1/subjects:search', '/v1/subjects:search', '/v1/subjects/' + second, '/v1/subjects/' + first],
   );
   assert.deepEqual(JSON.parse(requests[1].body), { ...JSON.parse(requests[0].body), cursor: 'exact-next' });
   assert.deepEqual(requests[2].headers, { 'Accept-Language': 'zh-Hant,en' });
   assert.equal(frozen.cases[0].detailSha256, createHash('sha256').update(responseBytes).digest('hex'));
+  assert.deepEqual(frozen.details, [
+    { id: first, detailSha256: createHash('sha256').update(otherBytes).digest('hex') },
+    { id: second, detailSha256: frozen.cases[0].detailSha256 },
+  ]);
   const evidence = createHash('sha256')
     .update(bookJourneyEvidenceText(hit(first)))
     .digest('hex');
@@ -174,6 +195,6 @@ test('reference capture cannot bless a different order or a partial Detail repre
   );
   await assert.rejects(
     () => captureBookJourneyFixture('http://reference.test', expected, async () => replies.shift()),
-    /failed the readable representation check/,
+    /failed the expected English title check/,
   );
 });
