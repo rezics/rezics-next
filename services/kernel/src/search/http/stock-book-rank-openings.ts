@@ -1,0 +1,142 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
+import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { ProblemError } from '../../http/problem-error.ts';
+import {
+  STOCK_BOOK_RANK_GROUP_LIMIT,
+  type StockBookRankLocator,
+  type StockBookRankMember,
+  type StockBookRankOpening,
+} from '../stock-book-rank-window.ts';
+
+type Opening<Prepared, Page> = {
+  prepare(permit: AdmissionYield): Promise<Prepared>;
+  read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
+};
+
+/** Group exact waiting openings before their normal slot starts. Each native role runs in the original request scope. */
+export function createStockBookRankOpenings<Prepared, Page>() {
+  type Member = Opening<Prepared, Page> & {
+    job: JobContext;
+    rankMember: StockBookRankMember;
+    answer: PromiseWithResolvers<Page>;
+    settled: boolean;
+    release?: () => void;
+  };
+  type Group = { members: Member[] };
+  const queues = new WeakMap<Admission, Map<string, Group>>();
+
+  const individually = (admission: Admission, job: JobContext, opening: Opening<Prepared, Page>) =>
+    admission.run('normal', job, async (permit) => opening.read(permit, await opening.prepare(permit)));
+
+  async function serve(admission: Admission, group: Group, close: () => void) {
+    const fallback: Member[] = [];
+    try {
+      await admission.run('normal', { deadline: group.members[0]!.job.deadline }, async (permit) => {
+        close();
+        const admitted: { member: Member; prepared: Prepared }[] = [];
+        for (const member of group.members) {
+          if (member.settled) continue;
+          try {
+            admitted.push({
+              member,
+              prepared: await admission.runNormalMember(permit, member.job, () => member.prepare(permit)),
+            });
+          } catch (error) {
+            member.answer.reject(error);
+          }
+        }
+        const [leader, ...followers] = admitted.filter(({ member }) => !member.settled);
+        if (!leader) return;
+
+        let rank: StockBookRankLocator | undefined;
+        const opening: StockBookRankOpening | undefined = followers.length
+          ? {
+              kind: 'open',
+              members: followers.map(({ member }) => member.rankMember),
+              retained(value) {
+                rank = value;
+              },
+            }
+          : undefined;
+        try {
+          const { member, prepared } = leader;
+          member.release?.();
+          member.answer.resolve(
+            await admission.runNormalMember(permit, member.job, () => member.read(permit, prepared, opening)),
+          );
+        } catch (error) {
+          leader.member.answer.reject(error);
+        }
+
+        for (const { member, prepared } of followers) {
+          if (member.settled) continue;
+          if (!rank) {
+            fallback.push(member);
+            continue;
+          }
+          member.release?.();
+          try {
+            const borrowed: StockBookRankOpening = { kind: 'borrow', rank, member: member.rankMember };
+            member.answer.resolve(
+              await admission.runNormalMember(permit, member.job, () => member.read(permit, prepared, borrowed)),
+            );
+          } catch (error) {
+            if (error instanceof ProblemError && ['search_restart_required', 'index_not_ready'].includes(error.code))
+              fallback.push(member);
+            else member.answer.reject(error);
+          }
+        }
+      });
+    } catch (error) {
+      for (const member of group.members) member.answer.reject(error);
+    } finally {
+      close();
+      for (const member of fallback) {
+        member.release?.();
+        if (!member.settled) member.answer.resolve(individually(admission, member.job, member));
+      }
+    }
+  }
+
+  return function open(key: string, admission: Admission, job: JobContext, opening: Opening<Prepared, Page>) {
+    requireLiveJob(job);
+    const queue = queues.get(admission) ?? new Map<string, Group>();
+    queues.set(admission, queue);
+    const waiting = queue.get(key);
+    const release = waiting ? admission.reserveNormalFollower(job) : undefined;
+    if (waiting && !release) return individually(admission, job, opening);
+
+    const group = waiting ?? { members: [] };
+    const answer = Promise.withResolvers<Page>();
+    const member: Member = {
+      job,
+      rankMember: { id: randomUUID(), deadline: job.deadline },
+      answer,
+      prepare: AsyncLocalStorage.bind(opening.prepare),
+      read: AsyncLocalStorage.bind(opening.read),
+      settled: false,
+      ...(release && { release }),
+    };
+    const abort = () => answer.reject(job.signal?.reason ?? new ProblemError('deadline_exceeded'));
+    const timer = setTimeout(abort, Math.max(1, Math.ceil(job.deadline - Date.now())));
+    job.signal?.addEventListener('abort', abort, { once: true });
+    const result = answer.promise.finally(() => {
+      member.settled = true;
+      clearTimeout(timer);
+      job.signal?.removeEventListener('abort', abort);
+      release?.();
+    });
+
+    const close = () => {
+      if (queue.get(key) === group) queue.delete(key);
+    };
+    group.members.push(member);
+    if (!waiting) {
+      queue.set(key, group);
+      void serve(admission, group, close);
+    }
+    if (group.members.length === STOCK_BOOK_RANK_GROUP_LIMIT) close();
+    return result;
+  };
+}

@@ -82,7 +82,10 @@ export interface ReleasedDiscoveryRuntime extends ReleasedNativeConsumers {
   converge(subjects: readonly CreatedSubject[]): Promise<void>;
   rebuild(): Promise<{ generation: number; previous: number | null }>;
   /** Run the ordinary HTTP composition against this fixture's worker and Search transport. */
-  startDefaultSearchServer(observeServing: (observation: DiscoveryServingObservation) => void): Promise<URL>;
+  startDefaultSearchServer(
+    observeServing: (observation: DiscoveryServingObservation) => void,
+    httpPermits?: number,
+  ): Promise<URL>;
   /** Allocate through the canonical rebuild command, leaving execution to the running worker. */
   requestDiscoveryRebuild(): Promise<{ generation: number; previous: number | null }>;
   barrier(boundary: ReleasedTransportBoundary): ReleasedTransportBarrier;
@@ -344,10 +347,14 @@ export function releasedDiscoveryRuntime(
       operation(() =>
         workerOperation(() => workerRequest<Awaited<ReturnType<ReleasedDiscoveryRuntime['rebuild']>>>('rebuild')),
       ),
-    startDefaultSearchServer: (observeDiscoveryServing) =>
+    startDefaultSearchServer: (observeDiscoveryServing, httpPermits) =>
       operation(async () => {
         if (!env || defaultServer) throw new Error('Default Search server is unavailable or already started');
-        defaultServer = startServer({ ...readConfig({ ...env, KERNEL_PORT: '0' }), observeDiscoveryServing });
+        defaultServer = startServer({
+          ...readConfig({ ...env, KERNEL_PORT: '0' }),
+          observeDiscoveryServing,
+          ...(httpPermits === undefined ? {} : { httpPermits }),
+        });
         return (await defaultServer).url;
       }),
     requestDiscoveryRebuild: () =>

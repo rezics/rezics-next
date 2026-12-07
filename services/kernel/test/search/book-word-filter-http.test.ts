@@ -53,8 +53,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await fixture.setup.openFeatures(['search', 'search_advanced']);
     const native = fixture.search!;
     const observations: { observation: DiscoveryServingObservation; observedAt: number }[] = [];
-    const origin = await native.startDefaultSearchServer((observation) =>
-      observations.push({ observation, observedAt: performance.now() }),
+    const origin = await native.startDefaultSearchServer(
+      (observation) => observations.push({ observation, observedAt: performance.now() }),
+      1,
     );
     const tag = await fixture.createSubject('skos:Concept', 'Sea stories');
     const other = await fixture.createSubject('skos:Concept', 'Mountain stories');
@@ -295,24 +296,43 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
-    const ordinarySplit = page(await send(1), predecessor.generation);
-    expect(ordinarySplit.hits).toEqual(first.hits.slice(0, 1));
-    expect(ordinarySplit.next).toEqual(expect.any(String));
+    const busy = native.barrier({ phase: 'request', method: 'POST', path: '/_search' });
+    const blocker = send(10);
+    let openings: Promise<Awaited<ReturnType<typeof send>>[]>;
+    try {
+      await reach(busy.reached, 'The ordinary search did not occupy the normal permit', 2_000);
+      openings = Promise.all([send(1), send(1)]);
+      await Bun.sleep(75);
+    } finally {
+      busy.release();
+    }
+    expect((await blocker).response.status).toBe(200);
+    const [ordinarySplit, peerSplit] = (await openings).map(({ response, body, detail }) => {
+      expect(response.status, detail).toBe(200);
+      expect(body.bookDisclosureChecked).toBe(true);
+      expect(body.hits).toEqual(first.hits.slice(0, 1));
+      expect(body.next).toEqual(expect.any(String));
+      return body;
+    });
     await assertLiveRankCut(request.filter);
     const retainedRank = async () =>
       (
-        await fixture.inspect<{ observation: string; execution: string; children: number }>(
+        await fixture.inspect<{ observation: string; execution: string; children: number; members: number }>(
           `SELECT p.locator->>'observation' AS observation,p.locator->'stockWindow'->>'execution' AS execution,
          (SELECT count(*)::int FROM search.public_filter_execution e
-          WHERE e.partition_no=0 AND e.observation=p.locator->>'observation') AS children
-       FROM search.public_preparation p WHERE (p.partition_no,p.prefix,p.kind)=(0,$1,'close')
+          WHERE e.partition_no=0 AND e.observation=p.locator->>'observation') AS children,
+         coalesce(jsonb_array_length(semantic.public_filter_native_json(o.consumer_work::jsonb)->'stockRankMembers'),0)
+           AS members
+       FROM search.public_preparation p
+       JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,p.locator->>'observation')
+       WHERE (p.partition_no,p.prefix,p.kind)=(0,$1,'close')
          AND p.locator ? 'stockWindow'
          AND (p.locator->'stockWindow'->>'expiresAt')::bigint>floor(extract(epoch FROM clock_timestamp())*1000)::bigint`,
           [`close:${prefix}`],
         )
       ).rows;
     const paid = await retainedRank();
-    expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1 }]);
+    expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1, members: 1 }]);
     await until('The complete Book rank kept its physical PIT', 30_000, async () => {
       const { rows } = await fixture.inspect<{ released: boolean }>(
         `SELECT count(*) FILTER (WHERE state='owned')=0 AND count(*) FILTER (WHERE state='released')>0 AS released
@@ -321,10 +341,10 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       );
       return rows[0]?.released ? true : undefined;
     });
-    const ordinaryLast = page(await send(1, ordinarySplit.next!), predecessor.generation);
+    const ordinaryLast = page(await send(1, peerSplit!.next!), predecessor.generation);
     expect(ordinaryLast.hits).toEqual(first.hits.slice(1));
     expect(ordinaryLast.next).toBeNull();
-    const fromAnotherReader = page(await send(1, ordinarySplit.next!), predecessor.generation);
+    const fromAnotherReader = page(await send(1, ordinarySplit!.next!), predecessor.generation);
     expect(fromAnotherReader.hits).toEqual(ordinaryLast.hits);
     expect(fromAnotherReader.next).toBeNull();
     expect(await retainedRank()).toEqual(paid);

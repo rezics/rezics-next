@@ -662,6 +662,7 @@ function executeDiscoverySearch(
           ? await config.readBookRankWindow(nativePlan, resumeBook, () => omittedReadsFinished)
           : undefined;
       if (resumeBook && !terminalBook) throw new ProblemError('search_restart_required');
+      if (context.bookStockRank?.kind === 'borrow' && !terminalBook) throw ready();
       const terminal =
         terminalBook ??
         (!observationOpened &&
@@ -1197,6 +1198,7 @@ function executeDiscoverySearch(
           }
         }
         const execution = last;
+        let stockRank: BookRankWindowCursor | undefined;
         const bookExhausted =
           bookView &&
           exhausted &&
@@ -1273,7 +1275,7 @@ function executeDiscoverySearch(
             : terminalBook
               ? terminalBook.retain(consumed)
               : config.stockBookRank && bookView && !request.cursor && execution
-                ? coverage.retainStockRank?.(execution.execution, consumed)
+                ? (stockRank = coverage.retainStockRank?.(execution.execution, consumed))
                 : undefined;
           projected.next = exhausted
             ? null
@@ -1350,6 +1352,10 @@ function executeDiscoverySearch(
           });
           return projected;
         });
+        if (stockRank && context.bookStockRank?.kind === 'open') {
+          const { queried, execution } = stockRank;
+          context.bookStockRank.retained({ queried, execution });
+        }
         retained = page.next !== null && !admitted.collectionDirectory;
         return page;
       } catch (error) {

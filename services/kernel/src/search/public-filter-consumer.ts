@@ -10,7 +10,11 @@ import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
 import { BOOK_RANK_WINDOW_LIMIT } from './book-rank-window.ts';
-import { retainStockBookRankWindow } from './stock-book-rank-window.ts';
+import {
+  retainStockBookRankWindow,
+  STOCK_BOOK_RANK_GROUP_LIMIT,
+  type StockBookRankMember,
+} from './stock-book-rank-window.ts';
 import {
   DISCOVERY_BOOK_RANK_CLAIM_KEYS,
   DISCOVERY_BOOK_RANK_CUT_KEYS,
@@ -966,6 +970,7 @@ function singlePublishedBookKeyword(filter: DiscoveryConsumerCaptureInput['filte
 
 type ConsumerWork = {
   independentPit?: true;
+  stockRankMembers?: readonly StockBookRankMember[];
   registration: CustodyRegistration;
   bootstrap: Omit<PublicSourceBootstrap, 'definition'>;
   queried: PublicFilterQueriedObservation | null;
@@ -3984,6 +3989,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     preparationMeter?: Meter,
     selectBookFirstWindow = false,
     waitForRank?: BookRankWait,
+    stockRankMembers?: readonly StockBookRankMember[],
   ): Promise<PublicFilterConsumerCapture> {
     let unpublished: { registration: string; bootstrap: string } | undefined;
     let undispatchedRank: typeof unpublished;
@@ -4027,6 +4033,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               const remaining = m.inputLimit - m.cost.inputKeys - attachedInputKeys;
               if (remaining < DISCOVERY_BOOK_RANK_CLAIM_KEYS) return { reason: 'source_pending' };
               const work = initialCaptureWork({ partition: 0, id: registration }, retainedBootstrap(bootstrap), true);
+              if (stockRankMembers?.length) work.stockRankMembers = stockRankMembers;
               let encoded: string;
               try {
                 encoded = boundedWork(work);
@@ -6225,9 +6232,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       snapshot: 'pit' | 'prepared',
       selectBookFirstWindow = false,
       waitForRank?: BookRankWait,
+      members?: readonly StockBookRankMember[],
     ) {
+      const stockRankMembers = members?.map(({ id, deadline }) => ({ id, deadline }));
       return run(async () => {
         if (page.id !== null || page.queried !== null) throw new ConsumerFailure('observation_lost');
+        if (
+          stockRankMembers &&
+          (stockRankMembers.length >= STOCK_BOOK_RANK_GROUP_LIMIT ||
+            new Set(stockRankMembers.map(({ id }) => id)).size !== stockRankMembers.length ||
+            stockRankMembers.some(
+              ({ id, deadline }) =>
+                !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) || !Number.isSafeInteger(deadline),
+            ))
+        )
+          throw new ConsumerFailure('observation_lost');
         const result = await capturePlan(
           plan,
           snapshot,
@@ -6237,6 +6256,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           undefined,
           selectBookFirstWindow,
           waitForRank,
+          stockRankMembers,
         );
         if (result.status === 'captured') page.queried = result.queried;
         else page.failed = true;
@@ -6261,8 +6281,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         !page.continuationNotClaimed && !page.observationClosedOnFailure && page.bookCloseLease === undefined,
       captureWitness: () => page.captureWitness,
       capture: capturePage,
-      captureBookFirstWindow: (plan: PublicCanonicalCaptureInput, waitForRank?: BookRankWait) =>
-        capturePage(plan, 'pit', true, waitForRank),
+      captureBookFirstWindow: (
+        plan: PublicCanonicalCaptureInput,
+        waitForRank?: BookRankWait,
+        members?: readonly StockBookRankMember[],
+      ) => capturePage(plan, 'pit', true, waitForRank, members),
       query: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
         query(q, refill, false) as Promise<PublicFilterConsumerQuery>,
       queryDiscovery: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>

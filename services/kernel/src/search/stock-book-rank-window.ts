@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { BookRankWindowCursor } from './discovery-service.ts';
 import type { DiscoveryEngineHit } from './discovery.ts';
-import { decode, encode } from './public-filter-codec.ts';
+import { decode, encode, tree } from './public-filter-codec.ts';
 import { BOOK_RANK_WINDOW_LIMIT, isBookHit } from './book-rank-window.ts';
 
 export type StockBookRankExpiry = Readonly<{
@@ -11,6 +11,23 @@ export type StockBookRankExpiry = Readonly<{
   execution: string;
   expiresAt: number;
 }>;
+
+export const STOCK_BOOK_RANK_GROUP_LIMIT = 8;
+
+export type StockBookRankMember = Readonly<{ id: string; deadline: number }>;
+export type StockBookRankLocator = Omit<BookRankWindowCursor, 'consumed'>;
+export type StockBookRankBorrow = Readonly<{
+  rank: StockBookRankLocator;
+  member: StockBookRankMember;
+}>;
+
+export type StockBookRankOpening =
+  | Readonly<{
+      kind: 'open';
+      members: readonly StockBookRankMember[];
+      retained(rank: StockBookRankLocator): void;
+    }>
+  | (Readonly<{ kind: 'borrow' }> & StockBookRankBorrow);
 
 const observationHash = (encoded: string) => createHash('sha256').update(encoded).digest('hex');
 
@@ -35,7 +52,7 @@ const firstStockRank = `FROM search.public_filter_observation o
     AND e.page_status='complete' AND e.page_engine_started AND e.page_raw BETWEEN 2 AND ${BOOK_RANK_WINDOW_LIMIT}
     AND p.tail_consumed BETWEEN 1 AND e.page_raw-1 AND e.consumer_window IS NOT NULL`;
 
-function coordinates(cursor: BookRankWindowCursor, capture: string, deadline: number) {
+function coordinates(cursor: StockBookRankLocator, capture: string, deadline: number) {
   const { queried, execution } = cursor;
   const { consumer, snapshot } = queried;
   return [
@@ -95,6 +112,11 @@ type StockRankRow = {
 const readRank = `WITH retained AS (
   SELECT e.consumer_window AS payload,e.page_raw AS count,o.registration,
     o.book_rank_copy_cut AS original,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
+    AND ($13::jsonb IS NULL OR EXISTS (
+      SELECT FROM jsonb_array_elements(o.consumer_work::jsonb->1) AS fields(field)
+      CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN field->>0='stockRankMembers'
+        THEN field->1->1 ELSE '[]'::jsonb END) AS members(member)
+      WHERE member=$13::jsonb))
 )
   SELECT retained.payload,retained.count,retained.registration,retained.original AS "originalCut",
     a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",
@@ -111,20 +133,28 @@ const readRank = `WITH retained AS (
 export async function readStockBookRankWindow(
   client: Pick<PoolClient, 'query'>,
   prefix: string,
-  cursor: BookRankWindowCursor,
+  read: BookRankWindowCursor | StockBookRankBorrow,
   capture: string,
   deadline: number,
 ) {
-  if (cursor.queried.snapshot.kind !== 'pit') return;
+  const cursor = 'member' in read ? read.rank : read;
+  const member = 'member' in read ? read.member : undefined;
+  if (cursor.queried.snapshot.kind !== 'pit' || (member && member.deadline !== deadline)) return;
   const values = coordinates(cursor, capture, deadline);
   const {
     rows: [row],
   } = await client.query<StockRankRow>({
-    name: 'stock_book_rank_window_v1',
+    name: 'stock_book_rank_window_v2',
     text: readRank,
-    values: [...values, `close:${prefix}`, observationHash(values[1]), false],
+    values: [
+      ...values,
+      `close:${prefix}`,
+      observationHash(values[1]),
+      false,
+      member ? JSON.stringify(tree(member, 'value')) : null,
+    ],
   });
-  if (!row || cursor.consumed < 1 || cursor.consumed >= row.count) return;
+  if (!row || ('consumed' in read && (read.consumed < 1 || read.consumed >= row.count))) return;
   const window = decode<{
     parent: string | null;
     before: unknown;
@@ -151,27 +181,31 @@ export async function readStockBookRankWindow(
 export async function stockBookRankWindowCurrent(
   client: Pick<PoolClient, 'query'>,
   prefix: string,
-  cursor: BookRankWindowCursor,
+  read: BookRankWindowCursor | StockBookRankBorrow,
   capture: string,
   previous: StockRankRow,
   cut: Readonly<Record<string, unknown>>,
   deadline: number,
 ) {
+  const cursor = 'member' in read ? read.rank : read;
+  const member = 'member' in read ? read.member : undefined;
+  if (member && member.deadline !== deadline) return false;
   const values = coordinates(cursor, capture, deadline);
   const result = await client.query({
-    name: 'stock_book_rank_window_final_v1',
+    name: 'stock_book_rank_window_final_v2',
     text: `SELECT 1 FROM (${readRank}) stock
-       WHERE stock.payload=$13 AND stock."erasureRevision"=$14 AND stock."writerRevision"=$15
-         AND stock."originalCut"=$16::jsonb
+       WHERE stock.payload=$14 AND stock."erasureRevision"=$15 AND stock."writerRevision"=$16
+         AND stock."originalCut"=$17::jsonb
          AND CASE WHEN stock."currentCut" IS NULL THEN false
-           WHEN stock."currentCut"=$17::jsonb THEN true
-           ELSE search.discovery_book_pit_open_excludes($4,$6,$17::jsonb,stock."currentCut",$8)
+           WHEN stock."currentCut"=$18::jsonb THEN true
+           ELSE search.discovery_book_pit_open_excludes($4,$6,$18::jsonb,stock."currentCut",$8)
          END`,
     values: [
       ...values,
       `close:${prefix}`,
       observationHash(values[1]),
       cut.scope === true,
+      member ? JSON.stringify(tree(member, 'value')) : null,
       previous.payload,
       previous.erasureRevision,
       previous.writerRevision,

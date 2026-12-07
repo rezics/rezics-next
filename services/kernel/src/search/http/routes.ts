@@ -1,3 +1,4 @@
+import canonicalize from 'canonicalize';
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import type { TextNode } from '@rezics/search-text';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
@@ -53,6 +54,8 @@ import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
 import { readEmptyRecovery, type EmptyRecoveryAction, type EmptyRecoveryCandidate } from '../empty-recovery.ts';
 import { EmptyRecoveryActionsSchema, EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
+import { createStockBookRankOpenings } from './stock-book-rank-openings.ts';
+import type { StockBookRankOpening } from '../stock-book-rank-window.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
 import {
   geoClusterPageSchema,
@@ -164,6 +167,10 @@ export function searchRoutes<App>(
   };
   const catalogueResponses = createCatalogueResponseAdapter({ pool, routeKey });
   const { fill } = catalogueResponses;
+  const bookRankOpenings = createStockBookRankOpenings<
+    { needsAdvanced: boolean; check: AccessCheck },
+    DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage
+  >();
 
   const trending = createTrendingSearchesService({ pool, clock });
   const mounted = knowledgeDiscoveryRoutes(app, {
@@ -563,92 +570,117 @@ export function searchRoutes<App>(
             },
           });
         }
-        async function mixed(): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
-          set.headers['cache-control'] = 'private, no-store';
-          return admission.run('normal', job, async (permit) => {
-            const { needsAdvanced } = await admitOpening();
-            const check = await prepare(permit);
-            if (
-              !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
-                deadlineError: () => new ProblemError('deadline_exceeded'),
-              }))
-            )
-              throw new ProblemError('forbidden');
-            if (body.kindPage?.metadataOnly) {
-              if (!discoveryKinds) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-              const { limit, cursor } = body.kindPage;
-              return searchHttpExecute(nativeBody, () =>
-                discoveryKinds(
-                  searchHttpPrincipal(actor),
-                  {
-                    limit,
-                    ...(cursor === undefined ? {} : { cursor }),
-                    ...(body.languages === undefined ? {} : { languages: body.languages }),
-                  },
-                  job.deadline,
-                ),
-              );
-            }
-            if (!discovery) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-            const ownerAccess: Access | undefined = routeAccess();
-            if (!ownerAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-            const observeRelationRelease = createActiveRelationReleaseObserver(pool, job.deadline);
-            const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
-            const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(
-              await searchHttpExecute(nativeBody, () =>
-                discovery(
-                  searchHttpPrincipal(actor),
-                  { ...nativeBody, representation: 'discovery-v1' },
-                  {
-                    access: ownerAccess,
-                    actor,
-                    deadline: job.deadline,
-                    ...(needsAdvanced && actor.kind === 'anonymous'
-                      ? {
-                          bookOwnerAdmission: {
-                            job,
-                            wait: permit,
-                            hasQueuedNativeWork: () => admission.waitingNormal > 0,
-                          },
-                          bookDisclosure: {
-                            async check(client: Parameters<AccessCheck>[0]) {
-                              const time = await mintReadTime(client, clock);
-                              try {
-                                const groups = await readExposureGroupsAt(client, ['search', 'search_advanced'], time);
-                                if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
-                                if (!(await check(client, time))) throw new ProblemError('forbidden');
-                                bookDisclosure.state = 'checked';
-                              } finally {
-                                releaseOperationalTime(time);
-                              }
-                            },
-                            confirmed() {
-                              if (bookDisclosure.state === 'checked') bookDisclosure.state = 'confirmed';
-                            },
-                          },
-                        }
-                      : {}),
-                    ...(body.languages === undefined ? {} : { languages: body.languages }),
-                    descriptions: body.descriptions === true,
-                    ...(body.spoilerThreshold === undefined
-                      ? {}
-                      : { spoilerThreshold: body.spoilerThreshold as 0 | 1 | 2 }),
-                    observeRelationRelease,
-                  },
-                ),
+        async function prepareMixed(permit: AdmissionYield) {
+          const { needsAdvanced } = await admitOpening();
+          const check = await prepare(permit);
+          if (
+            !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
+              deadlineError: () => new ProblemError('deadline_exceeded'),
+            }))
+          )
+            throw new ProblemError('forbidden');
+          return { needsAdvanced, check };
+        }
+        async function readMixed(
+          permit: AdmissionYield,
+          { needsAdvanced, check }: Awaited<ReturnType<typeof prepareMixed>>,
+          stock?: StockBookRankOpening,
+        ): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
+          if (body.kindPage?.metadataOnly) {
+            if (!discoveryKinds) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+            const { limit, cursor } = body.kindPage;
+            return searchHttpExecute(nativeBody, () =>
+              discoveryKinds(
+                searchHttpPrincipal(actor),
+                {
+                  limit,
+                  ...(cursor === undefined ? {} : { cursor }),
+                  ...(body.languages === undefined ? {} : { languages: body.languages }),
+                },
+                job.deadline,
               ),
             );
-            const emptyRecovery = await recoveryForPage(
-              permit,
-              { count: page.hits.length, next: page.next, as_of: page.as_of },
-              ownerAccess ? { access: ownerAccess, actor, deadline: job.deadline, routeKey } : undefined,
-            );
-            return {
-              ...page,
-              ...(emptyRecovery ? { emptyRecovery } : {}),
-              ...(bookDisclosure.state === 'confirmed' ? { bookDisclosureChecked: true as const } : {}),
-            };
-          });
+          }
+          if (!discovery) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+          const ownerAccess: Access | undefined = routeAccess();
+          if (!ownerAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+          const observeRelationRelease = createActiveRelationReleaseObserver(pool, job.deadline);
+          const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
+          const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(
+            await searchHttpExecute(nativeBody, () =>
+              discovery(
+                searchHttpPrincipal(actor),
+                { ...nativeBody, representation: 'discovery-v1' },
+                {
+                  access: ownerAccess,
+                  actor,
+                  deadline: job.deadline,
+                  ...(needsAdvanced && actor.kind === 'anonymous'
+                    ? {
+                        bookOwnerAdmission: {
+                          job,
+                          wait: stock ? (work, options) => (options?.ifUnfunded ?? work)() : permit,
+                          hasQueuedNativeWork: () => admission.waitingNormal > 0,
+                        },
+                        ...(stock && { bookStockRank: stock }),
+                        bookDisclosure: {
+                          async check(client: Parameters<AccessCheck>[0]) {
+                            const time = await mintReadTime(client, clock);
+                            try {
+                              const groups = await readExposureGroupsAt(client, ['search', 'search_advanced'], time);
+                              if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
+                              if (!(await check(client, time))) throw new ProblemError('forbidden');
+                              bookDisclosure.state = 'checked';
+                            } finally {
+                              releaseOperationalTime(time);
+                            }
+                          },
+                          confirmed() {
+                            if (bookDisclosure.state === 'checked') bookDisclosure.state = 'confirmed';
+                          },
+                        },
+                      }
+                    : {}),
+                  ...(body.languages === undefined ? {} : { languages: body.languages }),
+                  descriptions: body.descriptions === true,
+                  ...(body.spoilerThreshold === undefined
+                    ? {}
+                    : { spoilerThreshold: body.spoilerThreshold as 0 | 1 | 2 }),
+                  observeRelationRelease,
+                },
+              ),
+            ),
+          );
+          const emptyRecovery = await recoveryForPage(
+            permit,
+            { count: page.hits.length, next: page.next, as_of: page.as_of },
+            ownerAccess ? { access: ownerAccess, actor, deadline: job.deadline, routeKey } : undefined,
+          );
+          return {
+            ...page,
+            ...(emptyRecovery ? { emptyRecovery } : {}),
+            ...(bookDisclosure.state === 'confirmed' ? { bookDisclosureChecked: true as const } : {}),
+          };
+        }
+        function mixed(shareStockRank = false): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
+          set.headers['cache-control'] = 'private, no-store';
+          if (
+            shareStockRank &&
+            discovery &&
+            actor.kind === 'anonymous' &&
+            body.geo === undefined &&
+            body.population === undefined &&
+            body.cursor === undefined &&
+            body.kindCursor === undefined &&
+            body.kindPage?.cursor === undefined &&
+            !body.kindPage?.metadataOnly &&
+            isBookViewRequest({ ...nativeBody, representation: 'discovery-v1' })
+          ) {
+            const key = canonicalize(nativeBody);
+            if (key !== undefined)
+              return bookRankOpenings(key, admission, job, { prepare: prepareMixed, read: readMixed });
+          }
+          return admission.run('normal', job, async (permit) => readMixed(permit, await prepareMixed(permit)));
         }
         async function catalogue(): Promise<SearchHttpResponse> {
           return runBookCatalogueRead(admission, job, async (permit) => {
@@ -772,7 +804,7 @@ export function searchRoutes<App>(
           projection.viewer = actor.kind === 'account' ? 'signed-in' : 'anonymous';
           return projection;
         }
-        if (body.representation === 'discovery-v1') return mixed();
+        if (body.representation === 'discovery-v1') return mixed(true);
         if (body.representation === 'release-groups-v1') return grouped();
         return catalogue();
       },

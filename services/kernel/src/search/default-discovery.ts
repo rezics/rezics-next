@@ -90,6 +90,7 @@ import { SearchOperationError } from './operation-outcomes.ts';
 import { createFreshness } from './freshness.ts';
 import { createBookOwnerReadiness } from './book-owner-readiness.ts';
 import type { AdmissionYield } from '../http/admission.ts';
+import type { StockBookRankBorrow } from './stock-book-rank-window.ts';
 import { searchObservation } from './search-context.ts';
 import type {
   PublicDiscoveryConsumerOperations,
@@ -160,6 +161,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       waitForRank?: AdmissionYield;
       signal?: AbortSignal;
       resume?: BookRankWindowCursor;
+      stockFirst?: StockBookRankBorrow;
     }>,
   ): Promise<RankedBookWindow | undefined>;
   observeServing?(observation: DiscoveryServingObservation): void;
@@ -653,6 +655,7 @@ export function createDefaultDiscoverySearch(
                         ifUnfunded: () => Promise.resolve(),
                       })
                   : undefined,
+                context.bookStockRank?.kind === 'open' ? context.bookStockRank.members : undefined,
               )
             : native.capture(plan, snapshot));
           config.observeServing?.({
@@ -956,6 +959,7 @@ export function createDefaultDiscoverySearch(
                     ...(ownerAdmission.job.signal && { signal: ownerAdmission.job.signal }),
                   }),
                 ...(resume && { resume }),
+                ...(context.bookStockRank?.kind === 'borrow' && { stockFirst: context.bookStockRank }),
               });
               if (!result) return;
               observe('query', 'queried');

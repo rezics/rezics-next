@@ -9,7 +9,7 @@ export type JobContext = { deadline: number; signal?: AbortSignal };
 
 type AdmissionWork = AdmissionLane | 'bearer';
 
-type HeldNormalJob = { context: JobContext; pending?: Promise<unknown> };
+type HeldNormalJob = { context: JobContext; pending?: Promise<unknown>; member?: true };
 type Limits = {
   permits: number;
   reserved: number;
@@ -150,6 +150,25 @@ export class Admission {
       return await pending;
     } finally {
       delete held.pending;
+    }
+  }
+
+  /** A funded group runs one original at a time, with that original's own Access job and deadline. */
+  async runNormalMember<T>(permit: AdmissionYield, context: JobContext, work: () => Promise<T>): Promise<T> {
+    const held = this.normalJobs.get(permit);
+    if (!held || held.member || held.pending) throw new Error('Normal group permit is unavailable');
+    requireLiveJob(context);
+    const group = held.context;
+    held.member = true;
+    held.context = context;
+    try {
+      const result = await work();
+      requireLiveJob(context);
+      return result;
+    } finally {
+      if (held.pending) await held.pending.catch(() => {});
+      held.context = group;
+      delete held.member;
     }
   }
 

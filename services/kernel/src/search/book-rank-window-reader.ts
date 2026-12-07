@@ -197,14 +197,18 @@ export function createBookRankWindowReader(
     waitForRank,
     signal,
     resume,
+    stockFirst,
   }) => {
+    if (resume && stockFirst) return;
+    const retained = resume ?? stockFirst?.rank;
+    const stockRead = stockFirst ?? (resume?.queried.snapshot.kind === 'pit' ? resume : undefined);
     const index = discoveryIndexName(target.prefix, target.generation);
     const keyForReader = ({ boot, id, epoch, reader }: BookRankGrantHint) =>
       JSON.stringify([index, target.uuid, target.incarnation, boot, id, epoch, reader]);
     // This observation can only select the independent PIT path for a new visit.
     // A signed opening or continuation always verifies its own current authority.
     if (
-      !resume &&
+      !retained &&
       (!receiver ||
         !lifetime ||
         (rankGrantHint !== undefined &&
@@ -249,35 +253,34 @@ export function createBookRankWindowReader(
       return scope.state === 'ready' && scope.terminal === requestedKeyword && scope.count === 1 ? scope.basis : null;
     };
     if (
-      resume &&
-      (resume.queried.consumer.physicalTarget !== index || resume.queried.consumer.incarnation !== target.uuid)
+      retained &&
+      (retained.queried.consumer.physicalTarget !== index || retained.queried.consumer.incarnation !== target.uuid)
     )
       return;
 
     // Only visits already opening this query can share its signed scorer. The
     // hint enrolls candidates; the exact live grant and Source parent qualify use.
     const cohort =
-      !resume && rankGrantHint
+      !retained && rankGrantHint
         ? enroll(JSON.stringify([keyForReader(rankGrantHint), meaning.digest, meaning.head, requestCapture]))
         : undefined;
     const opened = await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
-      const stock =
-        resume?.queried.snapshot.kind === 'pit'
-          ? await readStockBookRankWindow(client, target.prefix, resume, requestCapture, deadline)
-          : undefined;
+      const stock = stockRead
+        ? await readStockBookRankWindow(client, target.prefix, stockRead, requestCapture, deadline)
+        : undefined;
       const saved =
         resume?.queried.snapshot.kind === 'prepared'
           ? await readCurrentBookRankWindow(client, resume, deadline)
           : undefined;
-      const fresh = !resume && lifetime ? await readActiveBookRankGrant(client, target, lifetime) : undefined;
-      if (resume ? !saved && !stock : !fresh || fresh.expires <= deadline) return;
+      const fresh = !retained && lifetime ? await readActiveBookRankGrant(client, target, lifetime) : undefined;
+      if (retained ? !saved && !stock : !fresh || fresh.expires <= deadline) return;
       const readerKey = fresh ? keyForReader(fresh) : undefined;
       // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
       if (readerKey && refused(readerKey)) return;
       const basis = await keywordBasis(client);
       if (basis === null) {
         // A target merge can change keyword membership without changing the Book copies.
-        if (resume) throw new ProblemError('search_restart_required');
+        if (retained) throw new ProblemError('search_restart_required');
         return;
       }
       let rank: { payload: string; key: string; readerKey: string } | undefined;
@@ -336,19 +339,19 @@ export function createBookRankWindowReader(
         values: [...targetArgs, requestCapture, ...coverageArgs, meaning.head],
       });
       if (!binding) {
-        if (resume) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+        if (retained) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
         return;
       }
       const predicate = JSON.parse(binding.predicate) as { keywords: string[] };
       if (predicate.keywords.length !== 1 || predicate.keywords[0] !== keyword) return;
-      if (resume && (saved || stock)) {
+      if (retained && (saved || stock)) {
         if (
           binding.registration !== (saved?.registration ?? stock?.row.registration) ||
-          binding.consumer !== encode(resume.queried.consumer) ||
+          binding.consumer !== encode(retained.queried.consumer) ||
           (saved && bookRankParentDigest(binding.identity) !== saved.parentDigest)
         )
           return;
-        const hits = saved ? await readBookRankWindowHits(client, resume, saved) : stock!.hits;
+        const hits = resume && saved ? await readBookRankWindowHits(client, resume, saved) : stock!.hits;
         return { binding, coverageArgs, basis, saved, stock, hits };
       }
       if (!fresh || !rank || binding.registration !== fresh.registration || binding.definition !== fresh.definition)
@@ -371,9 +374,9 @@ export function createBookRankWindowReader(
       saved?.stableCut ??
       (stock && isDeepStrictEqual(stock.row.currentCut, stock.row.originalCut) ? stock.row.originalCut : undefined);
     const currentCut =
-      resume && !stableCut
+      retained && !stableCut
         ? await readDiscoveryBookRankDelta({
-            queried: resume.queried,
+            queried: retained.queried,
             target,
             registry,
             capture: plan,
@@ -539,7 +542,7 @@ export function createBookRankWindowReader(
       retain(consumed) {
         if (!Number.isInteger(consumed) || consumed <= (resume?.consumed ?? 0) || consumed >= hits.length)
           throw new ProblemError('search_restart_required');
-        if (resume) return { ...resume, consumed };
+        if (retained) return { ...retained, consumed };
         if (!receipt) throw new ProblemError('search_restart_required');
         const window = (receipt.retained ??= { cursor: newBookRankWindowCursor(consumer, 0) });
         retainsRank = true;
@@ -548,11 +551,11 @@ export function createBookRankWindowReader(
       async finish(check) {
         await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
           const rankCurrent =
-            resume && stock && confirmedCut
+            stockRead && stock && confirmedCut
               ? await stockBookRankWindowCurrent(
                   client,
                   target.prefix,
-                  resume,
+                  stockRead,
                   requestCapture,
                   stock.row,
                   confirmedCut,
