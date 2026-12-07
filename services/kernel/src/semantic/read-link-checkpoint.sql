@@ -1,6 +1,9 @@
 -- A session and the Subject anchor can require two positions from the same home.
-WITH input AS (SELECT :consumer::text AS consumer), behind AS (
-  SELECT seen.partition_no, seen.epoch, seen.position,
+WITH input AS (
+  SELECT :consumer::text AS consumer, :route::integer AS route, :subject_id::uuid AS subject_id,
+         NULLIF(:anchor_epoch::integer, 0) AS anchor_epoch, :anchor_position::bigint AS anchor_position
+), behind AS MATERIALIZED (
+  SELECT seen.partition_no, seen.epoch, seen.position, seen.ordinal,
          checkpoint.epoch AS checkpoint_epoch, checkpoint.position AS checkpoint_position
   FROM unnest(:partitions::integer[], :epochs::integer[], :positions::bigint[])
        WITH ORDINALITY AS seen(partition_no, epoch, position, ordinal)
@@ -10,11 +13,26 @@ WITH input AS (SELECT :consumer::text AS consumer), behind AS (
     LIMIT 1
   ) AS checkpoint ON true
   WHERE checkpoint.epoch IS NULL OR (checkpoint.epoch, checkpoint.position) < (seen.epoch, seen.position)
-  ORDER BY seen.ordinal
-  LIMIT 1
+), first_behind AS MATERIALIZED (
+  SELECT * FROM behind ORDER BY ordinal LIMIT 1
+), suffix_candidate AS MATERIALIZED (
+  SELECT true AS can_check_suffix
+  FROM first_behind AS first CROSS JOIN input
+  WHERE first.partition_no = input.route / 16 AND first.epoch = input.anchor_epoch
+    AND first.checkpoint_epoch = input.anchor_epoch AND first.checkpoint_position > 0
+    AND input.anchor_position - first.checkpoint_position BETWEEN 1 AND :suffix_limit::bigint
+), selected AS (
+  SELECT first.*, false AS after_anchor FROM first_behind AS first
+  UNION ALL
+  (
+    SELECT b.*, true AS after_anchor
+    FROM behind AS b CROSS JOIN input CROSS JOIN suffix_candidate
+    WHERE (b.partition_no <> input.route / 16 OR b.epoch <> input.anchor_epoch OR b.position > input.anchor_position)
+    ORDER BY b.ordinal LIMIT 1
+  )
 ), checkpoint_result AS (
   SELECT behind.*, observation.*
-  FROM behind
+  FROM selected AS behind
   -- Only the marked catalogue GET observes the missing row's owner in the refusing snapshot.
   LEFT JOIN LATERAL (
     SELECT owner.write_state AS owner_state, owner.epoch AS owner_epoch, owner.position AS owner_position,
@@ -32,18 +50,18 @@ WITH input AS (SELECT :consumer::text AS consumer), behind AS (
     WHERE :observe_missing::boolean AND behind.checkpoint_position IS NULL AND behind.position > 0
     LIMIT 1
   ) AS observation ON true
+), pending AS MATERIALIZED (
+  SELECT m.member_id FROM semantic.merge_member AS m CROSS JOIN input
+  WHERE (NOT EXISTS (SELECT FROM first_behind) OR EXISTS (SELECT FROM suffix_candidate))
+    AND m.route = input.route AND m.subject_id = input.subject_id AND m.phase <> 'done'
   LIMIT 1
 )
--- One native snapshot covers the unanchored poll's checkpoint and unfinished merge.
--- Anchored reads can still inspect a maintenance suffix in their existing transaction.
-SELECT c.*, pending.member_id IS NOT NULL AS pending_merge
+-- The fallback requirement and pending merge are facts from this snapshot. The caller
+-- can use them only after independently proving the complete local suffix.
+SELECT c.*, pending.member_id IS NOT NULL AS pending_merge,
+       EXISTS (SELECT FROM suffix_candidate) AS can_check_suffix
 FROM (VALUES (true)) AS request(required)
 LEFT JOIN checkpoint_result AS c ON true
-LEFT JOIN LATERAL (
-  SELECT m.member_id FROM semantic.merge_member AS m
-  WHERE :include_pending::boolean AND c.partition_no IS NULL
-    AND m.route = :route::integer AND m.subject_id = :subject_id::uuid AND m.phase <> 'done'
-  LIMIT 1
-) AS pending ON true
+LEFT JOIN pending ON true
 WHERE c.partition_no IS NOT NULL OR pending.member_id IS NOT NULL
-LIMIT 1;
+ORDER BY c.after_anchor NULLS FIRST;

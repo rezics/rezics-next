@@ -433,13 +433,14 @@ test('a covered Subject reads its authorized identity, checkpoints, pending merg
     expect(result.response.status).toBe(200);
     expect(result.body.subject.id).toBe(book.id);
     const records = observer.records;
-    const positions = [identitySql, checkpointSql, pendingMemberSql, subjectSql].map((sql) =>
+    const positions = [identitySql, checkpointSql, subjectSql].map((sql) =>
       records.findIndex(({ statement }) => statement === sql),
     );
     expect(positions[0]).toBeGreaterThanOrEqual(0);
     for (let index = 1; index < positions.length; index++)
       expect(positions[index]).toBeGreaterThan(positions[index - 1]!);
     const span = records.slice(positions[0], positions.at(-1)! + 1);
+    expect(span.map(({ statement }) => statement)).not.toContain(pendingMemberSql);
     expect(new Set(span.map(({ connectionId }) => connectionId)).size).toBe(1);
     expect(span.some(({ statement }) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/i.test(statement))).toBe(false);
   } finally {
@@ -492,8 +493,8 @@ test('Subject GET sees the applied relation while the link checkpoint trails its
       .slice(identity, detail)
       .filter(({ connectionId }) => connectionId === backend)
       .map(({ statement }) => statement);
-    expect(snapshot).toContain(checkpointSql);
-    expect(snapshot).toContain(pendingMemberSql);
+    expect(snapshot.filter((statement) => statement === checkpointSql)).toHaveLength(1);
+    expect(snapshot).not.toContain(pendingMemberSql);
     expect(snapshot).not.toContain('COMMIT');
   } finally {
     await observer.close();
@@ -510,12 +511,43 @@ test('Subject GET sees the applied relation while the link checkpoint trails its
     [partition],
   );
   expect(progress.rows[0]?.position).toBe(String(book.component.position));
-  const foreign = await createFixed((partition + 1) % 4096, 'schema:Person', 'Pending foreign Subject');
+  const futureLocal = encodeSession(tokens, `account:${accounts.reader}`, [
+    { ...book.component, position: unrelated.component.position + 1n },
+  ]);
+  expect((await read(futureLocal)).body.code).toBe('semantic_not_ready');
+
+  const member = [book.route, book.id, unrelated.id];
+  await admin.query('INSERT INTO semantic.merge_member (route,subject_id,member_id) VALUES ($1,$2,$3)', member);
+  try {
+    // The complete maintenance tail cannot certify an unrelated unfinished merge.
+    expect((await read()).body.code).toBe('semantic_not_ready');
+  } finally {
+    await admin.query('DELETE FROM semantic.merge_member WHERE route=$1 AND subject_id=$2 AND member_id=$3', member);
+  }
+
+  const foreignPartition = (partition + 1) % 4096;
+  const foreign = await createFixed(foreignPartition, 'schema:Person', 'Pending foreign Subject');
   const pending = encodeSession(tokens, `account:${accounts.reader}`, [
     { ...book.component, position },
     foreign.component,
   ]);
   expect((await read(pending)).body.code).toBe('semantic_not_ready');
+  await catchUpLinks(foreignPartition);
+  const recovered = observeSql(pool);
+  try {
+    const completed = await read(pending);
+    expect(completed.response.status).toBe(200);
+    expect(completed.body.subject.statements['schema:author'][0].value.content).toBe(author.id);
+    const identity = recovered.records.findIndex(({ statement }) => statement === identitySql);
+    const detail = recovered.records.findIndex(({ statement }) => statement === subjectSql);
+    expect(identity).toBeGreaterThanOrEqual(0);
+    expect(detail).toBeGreaterThan(identity);
+    const snapshot = recovered.records.slice(identity, detail).map(({ statement }) => statement);
+    expect(snapshot.filter((statement) => statement === checkpointSql)).toHaveLength(1);
+    expect(snapshot).not.toContain(pendingMemberSql);
+  } finally {
+    await recovered.close();
+  }
 }, 60_000);
 
 test('a term-only Book summary reuses its original labels and checks final Access and home changes', async () => {
@@ -690,7 +722,7 @@ test('live subject construction preserves projection freshness and final authori
     expect(liveRequest.body.subject.statements['schema:author'][0].value.content).toBe(target.id);
     const liveWaits = projectionWaitReads(observer);
     expect(liveWaits.some(({ statement }) => statement === checkpointSql)).toBe(true);
-    expect(liveWaits.some(({ statement }) => statement === pendingMemberSql)).toBe(true);
+    expect(liveWaits.some(({ statement }) => statement === pendingMemberSql)).toBe(false);
     expect(observer.records.some(({ statement }) => statement.includes('semantic.outbound_link'))).toBe(true);
 
     const deniedPartition = freshPartition();

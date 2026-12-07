@@ -59,7 +59,7 @@ export async function pendingMergeSources(
   return pending;
 }
 
-type Behind = NonNullable<Awaited<ReturnType<typeof readLinkCheckpoint.run>>>;
+type Behind = Awaited<ReturnType<typeof readLinkCheckpoint.run>>[number];
 
 type CheckpointTrace = { partition: number; epoch: number; after: string; through: string; observedAtMs: number };
 const tracedCheckpoints = new Set<string>();
@@ -92,18 +92,6 @@ function traceWalkCheckpoint(pool: Pool, home: number, trace: CheckpointTrace, d
     .finally(() => {
       checkpointTracePending = false;
     });
-}
-
-async function coversSubjectAnchor(client: PoolClient, behind: Behind, anchor: SessionComponent): Promise<boolean> {
-  if (
-    behind.partition_no !== anchor.partition ||
-    behind.epoch !== anchor.epoch ||
-    behind.checkpoint_epoch !== anchor.epoch ||
-    behind.checkpoint_position === null
-  )
-    return false;
-  const suffix = { ...anchor, after: BigInt(behind.checkpoint_position), through: anchor.position };
-  return readUnaffectingProjectionSuffixes(client, [suffix], linksUnaffected);
 }
 
 function checkpointWaitReason(row: Behind, subject: string): SubjectLinkWaitReason {
@@ -156,45 +144,44 @@ export async function subjectLinksCovered(
   observeCheckpoint?: (checkpoint: CheckpointTrace) => void,
 ): Promise<boolean> {
   observe?.('checkpoint-deadline');
+  const route = routeOf(subject)!;
+  const requirements = linkRequirements(anchor ? [...seen, anchor] : seen, observeMissing);
+  if (!requirements.partitions.length) {
+    observe?.('merge-deadline');
+    const pending = await readPendingMember.run(client, { route, subject_id: subject });
+    observe?.(pending === null ? 'deadline' : 'merge');
+    return pending === null;
+  }
   const transport = preparedStatementClient(
     client,
     readLinkCheckpoint['~standard'].query.text,
-    'semantic_subject_link_checkpoint_v2',
+    'semantic_subject_link_checkpoint_v3',
   );
-  const requirements = linkRequirements(anchor ? [...seen, anchor] : seen, observeMissing);
-  const hasRequirements = requirements.partitions.length > 0;
-  const checkpoint = (input: ReturnType<typeof linkRequirements>, includePending: boolean) =>
-    readLinkCheckpoint.run(transport, {
-      ...input,
-      include_pending: includePending,
-      route: routeOf(subject)!,
-      subject_id: subject,
-    });
-  let behind = hasRequirements ? await checkpoint(requirements, true) : null;
-  // If no checkpoint is behind, the same statement has already examined the pending merge.
-  if (hasRequirements && (!anchor || behind === null || behind.pending_merge)) {
-    observe?.(behind?.pending_merge ? 'merge' : behind ? checkpointWaitReason(behind, subject) : 'deadline');
-    return behind === null;
+  const localAnchor = anchor?.partition === partitionOf(route) ? anchor : undefined;
+  const [first, afterAnchor] = await readLinkCheckpoint.run(transport, {
+    ...requirements,
+    anchor_epoch: localAnchor?.epoch ?? 0,
+    anchor_position: localAnchor?.position ?? 0n,
+    suffix_limit: BATCH_ENVELOPES,
+    route,
+    subject_id: subject,
+  });
+  if (!first || first.partition_no === null) {
+    observe?.(first ? 'merge' : 'deadline');
+    return !first;
   }
-  // Only the detail reader supplies its authorized Subject home anchor. A positive link
-  // checkpoint plus a complete suffix classified by the same link worker proves there is no outstanding link work.
+  let behind: Behind | undefined = first;
   if (
-    behind &&
-    anchor &&
-    anchor.partition === partitionOf(routeOf(subject)!) &&
-    (await coversSubjectAnchor(client, behind, anchor))
-  ) {
-    const otherRequirements = linkRequirements(
-      seen.filter(
-        (component) =>
-          component.partition !== anchor.partition ||
-          component.epoch !== anchor.epoch ||
-          component.position > anchor.position,
-      ),
-      observeMissing,
-    );
-    behind = otherRequirements.partitions.length ? await checkpoint(otherRequirements, false) : null;
-  }
+    localAnchor &&
+    first.can_check_suffix &&
+    first.checkpoint_position !== null &&
+    (await readUnaffectingProjectionSuffixes(
+      client,
+      [{ ...localAnchor, after: BigInt(first.checkpoint_position), through: localAnchor.position }],
+      linksUnaffected,
+    ))
+  )
+    behind = afterAnchor;
   if (behind) {
     const reason = checkpointWaitReason(behind, subject);
     observe?.(reason);
@@ -216,10 +203,8 @@ export async function subjectLinksCovered(
       });
     return false;
   }
-  observe?.('merge-deadline');
-  const pending = await readPendingMember.run(client, { route: routeOf(subject)!, subject_id: subject });
-  observe?.(pending === null ? 'deadline' : 'merge');
-  return pending === null;
+  observe?.(first.pending_merge ? 'merge' : 'deadline');
+  return !first.pending_merge;
 }
 
 /** Public relation pages can certify all requested Link work for the exact displayed Subject. */

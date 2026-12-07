@@ -72,6 +72,17 @@ Current mixed-load p95 and correct throughput require a matching load run.
 [Observed admission trace](../../../.temp/neon-performance-audit/a-mixed-durable-result/observed-http/listener-0/admission.json) ·
 [Managed A workload](capacity.md#post-merge-mixed-diagnostic)
 
+On an authorized Detail snapshot, the Link checkpoint query now carries the first remaining caller
+requirement and the pending merge result for a viable local suffix. The existing native outbox read
+still verifies every envelope in that suffix before either observation can establish readiness.
+The mounted comparison deliberately leaves the checkpoint behind the Link worker's own completion.
+Checkpoint and merge-probe statements fell from two to one with a same-home session and from three
+to one when a foreign session component also had to be checked. Each arm retained the independent
+suffix read. An ahead same-home requirement, an uncovered foreign component and an unfinished merge
+each refused Detail. A current foreign checkpoint allowed the complete response.
+[Baseline native receipt](../../../.temp/neon-performance-audit/side-effects-wave-7/detail-link-freshness/control-native.log) ·
+[Candidate native receipt](../../../.temp/neon-performance-audit/side-effects-wave-7/detail-link-freshness/candidate-exact.log)
+
 ## Calendar search opening metadata
 
 Calendar-filtered Subject and released Search share one mapping observation for the name-sort format
