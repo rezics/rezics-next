@@ -14,7 +14,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Matched A measured 110.95 correct/s with one listener and 77.95 with four at the same configured totals. The four-listener mode remains available for controlled topologies. `4fd49115be701` charges owner body readers to the shared ingress counter. |
 | P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. `21f7d9d4f25ba` shares prepared Access inputs between related reads and the published Summary while retaining each live decision. `d5904abdbcc5f` shares queued anonymous Global Detail reads with the same original and language profile. The all-route single-entry and one-checkout targets remain open. |
-| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
+| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. `4b67576960cb1` keeps current owner readiness on the held permit under pressure and uses a member’s funded return for an eligible cohort. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
@@ -1672,3 +1672,86 @@ bash run-a.sh d5904abdbcc5f
 [Route, schedule and publication grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail-mix/grade.json) ·
 [Run command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail-mix/run-a.sh) ·
 [Pinned fixture hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail-mix/input.sha256)
+
+### Book Search owner readiness under a full normal queue
+
+The latest 24-Book mixed run had 3,000 first pages. Joining their original
+request IDs to the listener receipts gives the following client elapsed
+times for the first HTTP response. These samples include every in-window
+original that reported its first step, including those that settled after
+cutoff. Each interval runs from the first client request to its response and
+includes queueing and native work.
+
+| First-page disposition | Count | Median HTTP elapsed | p95 HTTP elapsed |
+| --- | ---: | ---: | ---: |
+| Normal entry queue full | 2,712 | 15 ms | 34 ms |
+| Normal return queue full | 252 | 990.5 ms | 1,247 ms |
+| Index not ready | 30 | 2,026 ms | 2,271 ms |
+| Exact first page | 6 | 1,341 ms | 1,621 ms |
+
+The ordinary mixed Book route used an unreserved return when it waited for a
+shared owner readiness observation. The separate rank retry already reserved
+its return or resumed immediately through the native claim check. The ordinary
+readiness path now uses the normal permit in hand when other work is queued.
+Each request still reads current owner state. Idle overlap can share a fresh
+observation only with a funded return, and the chosen member performs that read
+after its own return. The cohort no longer needs a separate leader acquisition.
+An unfunded member keeps its permit and reads independently. A cancelled
+member that has yet to start a read leaves the observation to another live
+member. An in-progress leader keeps custody while the bounded native read
+drains, and the result is still available to live peers.
+
+The 288 first pages that passed entry set an upper limit of 14.4 complete
+journeys/s at the observed entry rate, even if every one finishes on time. The earlier queue rotation
+also decreased aggregate timely goodput. A candidate that shares more native
+rank work must give each original an expiring continuation reference and its
+own live disclosure. Sharing an ordinary PIT locator across independent
+observations can let one cursor's exhaustion delete the other reader's
+locator. The trial boundary is a warmed identical and distinct-query
+comparison, with fresh late arrivals and both continuations consumed in
+opposite orders.
+
+[First-page stage join](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-owner-return/baseline-first-page-stages.json) ·
+[Stage join command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-owner-return/first-page-stages.py) ·
+[Independent reader custody constraints](serving-design-derivation.md#can-a-book-first-page-use-a-live-reader)
+
+A local parser control used the exact 583-byte Book Search request from the
+mixed run. Four alternating 3,000-request blocks per arm compared request
+construction and budget binding with and without the installed bounded JSON
+reader. Reserving, reading, parsing and releasing the body added 0.0307
+CPU-ms and 0.0197 wall-ms per original on average. Pricing the 2,712 entry
+refusals at that CPU cost gives about 4.2 CPU-ms/s for that slice. Route
+matching, validation, transport, and scheduling remain separate costs.
+Retain the existing body admission and error order for this workload.
+
+Revision `4b67576960cb1` holds the tested source and verified declaration. A run
+`mxdp18jt-80daffc4` with the hashed candidate at base `9d2fffdcb77b1`
+passed five owner-readiness cases, the default Book Discovery ownership case,
+and the ordinary mounted Book filter case. The cases covered a full FIFO
+after return reservation, an unfunded caller, queued native work, leader
+cancellation, draining active work on shutdown, distinct fresh observations,
+mounted exact pages and current Detail across a physical Discovery replacement
+and withdrawal. The native fixture used the isolated durability overlay. A
+single allocation also passed declaration emission and construct. No new
+scheduled mixed capacity score is attached to this change.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 360000 --max-ms 1050000 \
+  --output-tree kernel-client-v1 . -- bash -c '
+    BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
+      test/search/book-owner-readiness.test.ts test/search/discovery-request-ownership.test.ts \
+      test/search/book-word-filter-http.test.ts -- \
+      --test-name-pattern "Book owner|funded|default Book Discovery|ordinary Book filter HTTP"
+    checks=$?
+    bun run --cwd services/kernel typecheck --emit-client --generate-only
+    declarations=$?
+    printf "Focused checks exit %s, declarations exit %s\\n" "$checks" "$declarations"
+    if [ "$checks" -ne 0 ]; then exit "$checks"; fi
+    exit "$declarations"
+  '
+```
+
+[Bounded JSON parser sample](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-owner-return/rejected-book-body-grade.json) ·
+[Parser sample command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-owner-return/rejected-book-body.ts) ·
+[A regression and verified output tree](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-owner-return/native-a.log) ·
+[Native input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-owner-return/input.sha256)
