@@ -102,6 +102,7 @@ import listInboundKeyReemit from './list-inbound-key-reemit.sql';
 import readOutboundForTargetReemit from './read-outbound-for-target-reemit.sql';
 import listOutboundVisibility from './list-outbound-visibility.sql';
 import scanLinkReadDemand from './links-scan-read-demand.sql';
+import blockedLinkPublicationHomes from './links-blocked-publication-homes.sql';
 
 export const LINKS_CONSUMER = 'semantic_links';
 const FRESHNESS_TARGET_SECONDS = 10;
@@ -1220,6 +1221,10 @@ export function linkProjection(
   return {
     consumer: LINKS_CONSUMER,
     scanPriority: (client) => scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER }),
+    async blockedHomes(client, homes) {
+      const blocked = await blockedLinkPublicationHomes.run(client, { consumer: LINKS_CONSUMER, homes });
+      return new Set(blocked.map(({ partition_no }) => partition_no));
+    },
     run: (partition, trace) =>
       projectBatch(pool, {
         consumer: LINKS_CONSUMER,

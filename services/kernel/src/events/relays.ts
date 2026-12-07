@@ -14,6 +14,8 @@ export type Relay = {
   consumer: string;
   run(partition: number, trace?: (progress: ProjectionTrace) => void): Promise<BatchResult>;
   scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
+  /** Defer dispatch while the consumer can prove a durable dependency at the checkpoint. */
+  blockedHomes?(client: PoolClient, homes: number[]): Promise<ReadonlySet<number>>;
 };
 
 type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted' | 'parked';
@@ -182,6 +184,21 @@ export function startRelays(
   };
   const idle = () =>
     inFlight.size === 0 && !ticking ? Promise.resolve() : new Promise<void>((resolve) => waiters.push(resolve));
+
+  const readyHomes = async <Home extends RelayHome>(client: PoolClient, relay: Relay, homes: readonly Home[]) => {
+    if (!relay.blockedHomes || !homes.length) return homes;
+    try {
+      const blocked = await relay.blockedHomes(
+        client,
+        homes.map(({ partition_no }) => partition_no),
+      );
+      return homes.filter(({ partition_no }) => !blocked.has(partition_no));
+    } catch (error) {
+      if (!(max <= 1 && isPoolAcquireTimeout(error)))
+        console.error(`Relay ${relay.consumer} dependency scan failed`, error);
+      return homes;
+    }
+  };
 
   const run = async (relay: Relay, home: QueuedRelayHome, singleBatch: boolean) => {
     const partition = home.partition_no;
@@ -367,7 +384,9 @@ export function startRelays(
         if (stopped || paused) break;
         const scanPriority = relay.scanPriority?.bind(relay);
         if (scanPriority) {
-          const homes = await withConnection(pool, scanPriority).catch((error: unknown) => {
+          const homes = await withConnection(pool, async (client) =>
+            readyHomes(client, relay, await scanPriority(client)),
+          ).catch((error: unknown) => {
             if (!(max <= 1 && isPoolAcquireTimeout(error)))
               console.error(`Relay ${relay.consumer} priority scan failed`, error);
             return [];
@@ -397,11 +416,16 @@ export function startRelays(
       if (!available.length) return;
       const backlogs = await discover(available.map((relay) => relay.consumer));
       for (const relay of available) {
+        const backlog = backlogs.get(relay.consumer)!;
+        const ready =
+          relay.blockedHomes && backlog.length
+            ? await withConnection(pool, (client) => readyHomes(client, relay, backlog))
+            : backlog;
         if (paused || stopped) break;
         // A scan can still see the old checkpoint. Only a head beyond the
         // active grant's captured bound can warrant its next ordinary turn.
         for (const grant of inFlight.values()) if (grant.relay === relay) delete grant.successor;
-        const homes = backlogs.get(relay.consumer)!.filter((row) => {
+        const homes = ready.filter((row) => {
           const grant = inFlight.get(key(relay, row.partition_no));
           if (grant) rememberSuccessor(grant, row);
           return !grant;

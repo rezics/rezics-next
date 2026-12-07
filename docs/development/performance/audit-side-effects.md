@@ -767,13 +767,41 @@ The mounted 74-registration authoring command issued 99 SQL statements and one r
 The previous measured command issued 102 statements and two registry pages on this fixture.
 A PostgreSQL generic plan over 65,536 registrations sought one index entry for a slot with
 4,096 Contexts and sought no rows for an unregistered slot.
-Keep the separate budgets for foreground command time, receiving work and the duration affected
-reads wait on publication. A temporarily withheld Source can still park the ordered relay. A
-lifecycle handoff can move that obligation to a durable item keyed by the exact candidate,
-publication and generation. Keep the disclosure fence on the affected receiver scope through
-restoration or terminal withdrawal. Before allowing a later relay position to advance, verify
-that overlapping updates preserve membership order and that either lifecycle outcome resumes
-the existing fenced work after a restart.
+Keep separate budgets for foreground commands, receiving work, and publication age. Scheduler
+discovery now suppresses ordinary and read-priority dispatch for a frozen nonempty repair page
+at the exact next origin when native candidate lifecycle proves a temporary deletion. The frozen
+generation and candidate addresses retain the dependency across restart. Restoration and a
+candidate that needs terminal proof become eligible on the next scan, including when retention
+committed without an outbox event. The receiving fence and original page remain active. Missing
+or private candidate facts and in-progress physical withdrawal remain eligible for the native
+worker. The discovery query seeks the origin, candidate and lifecycle indexes by their full keys.
+[Dispatch lookup plan](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/lifecycle-dispatch-keyset-plan.log)
+
+Mounted run `mxcoh21f-b3c73701` observed three or more scheduler checks with zero grants
+for the held home after restart. The original page and its one committed mirror stayed intact.
+A native restoration reopened the page. Irreversible record minimization also reopened the
+worker and the historical sweep closed with native receiving receipts. Both generic scheduler
+suites passed. Backlog discovery still measures the held position and uses a separate dependency
+query when the Link backlog is nonempty.
+[Mounted lifecycle and scheduler checks](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/lifecycle-dispatch-exact.log)
+
+Same-home work behind the wait still needs an independent dispatch path. Advance a bounded
+scan past a paused origin only when a later envelope has proven disjoint source and receiving
+ranges from every earlier unresolved envelope. Include the ordinary link changes from deletion
+and restoration in those checks. Keep unknown, minimized and redirecting envelopes as ordering
+barriers until their dependencies can be proven. Record whole-envelope completion after the
+publication and any sibling effects, and fold contiguous receipts into the existing checkpoint.
+History, Global link listing and copy work use that checkpoint as completion evidence. A source
+cut can have an outbound commit and still lack an inbound replacement when a deletion blocks
+the second write. Independent reader freshness requires coverage for the exact requested scope.
+The mounted acceptance must append a disjoint publication after deletion, keep a later overlapping
+publication queued even when it overlaps only a second unresolved envelope, and settle the original
+generation and both mirrors after restart for each lifecycle outcome.
+
+Coalescing the older publication into the deletion or restoration requires a supersession proof for
+every old receiving key, including historical destinations and scopes in the frozen repair page.
+Today's lifecycle delta records the memberships changed by that command. Use disjoint dispatch first
+so the original generation can still close on its own receipts.
 [Registry existence check](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/context-cutover-registry.log)
 
 In the mounted default-worker test, a slot with 257 registrations used the same indexed request

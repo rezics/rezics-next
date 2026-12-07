@@ -2,10 +2,11 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
+import { withConnection, withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
 import { noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { effectsRelay, launchWork, registerEffects, shutdownWork } from '../../src/events/effects.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
+import { startRelays } from '../../src/events/relays.ts';
 import { minimizeHistoryOutbox } from '../../src/history/adapters/outbox.ts';
 import { minimizeRecordHistoryPurge, prepareRecordHistoryPurge } from '../../src/history/adapters/record-purge.ts';
 import { observeSemanticLinkOutboxReadiness } from '../../src/history/adapters/semantic-link-consumer.ts';
@@ -576,12 +577,45 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await suppressedMirrors(original)).toEqual(['out']);
   const beforeRetryPlans = repairEntries;
   const retried = linkProjection(f.pool, repair);
+  const blockedHomes = (relay = retried) =>
+    withConnection(f.pool, (client) => relay.blockedHomes!(client, [partition]));
+  async function expectParkedOnRestart() {
+    let scans = 0;
+    let claims = 0;
+    await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _operands, dispatch) {
+          if (sql.includes("jsonb_array_length(repair_page -> 'contexts')")) scans++;
+          return dispatch();
+        },
+      },
+      async () => {
+        const worker = startRelays(f.pool, [linkProjection(f.pool, repair)], {
+          intervalMs: 10,
+          observeSchedule(event) {
+            if (event.kind === 'claim' && event.partition === partition) claims++;
+          },
+        });
+        try {
+          for (let poll = 0; scans < 3 && poll < 100; poll++) await Bun.sleep(10);
+          expect(scans).toBeGreaterThanOrEqual(3);
+          expect(claims).toBe(0);
+        } finally {
+          await worker.stop();
+        }
+      },
+    );
+  }
   // A retained plan cannot deliver positive membership while the native Source is withheld.
   await request('DELETE', `${candidatePath}/${original}`);
   expect(await retried.run(partition)).toEqual({ status: 'busy' });
+  expect(await blockedHomes()).toEqual(new Set([partition]));
+  await expectParkedOnRestart();
   expect(await readRelationPublication(f.admin, nextOrigin)).toMatchObject({ repair_page: interrupted!.repair_page });
   expect(await suppressedMirrors(original)).toEqual(['out']);
   await request('POST', `${candidatePath}/${original}:restoreDeleted`, {});
+  expect(await blockedHomes()).toEqual(new Set());
   expect(await retried.run(partition)).toEqual({ status: 'busy' });
   expect(repairEntries).toBe(beforeRetryPlans);
   expect(await suppressedMirrors(original)).toEqual(['in', 'out']);
@@ -727,6 +761,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       ),
     );
   expect((await sourceStates()).get(original)).toBe('withheld');
+  expect(await blockedHomes()).toEqual(new Set([partition]));
   f.setNow(new Date(f.clock().getTime() + 30 * 86_400_000));
   const retention = f.retention();
   for (let page = 0; (await sourceStates()).get(original) !== 'withdrawn' && page < 16; page++)
@@ -734,6 +769,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const withdrawn = await sourceStates();
   expect(withdrawn.get(original)).toBe('withdrawn');
   expect(withdrawn.get(replacement)).toBe('available');
+  expect(await blockedHomes()).toEqual(new Set());
   await minimizeRelationPayloads(withdrawalOrigin);
   await expect(applyRelationProjection(f.pool, repairEnvelope(true), attempt)).rejects.toBeInstanceOf(
     RelationPublicationSourceUnavailableError,
