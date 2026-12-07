@@ -174,6 +174,14 @@ Its latency is the later of the two first successful responses. Each Book contri
 
 The reported successful requests/s count semantically valid responses completed inside the fixed arrival window. The report includes late completions in total successes, along with failure causes, per-operation 503 problem codes, unfinished arrivals, dropped work, per-operation latency and visibility samples. Supply `MIXED_MIN_RPS` for a measured throughput threshold. Keep the report with the server revision, hardware, dataset, durability settings and worker configuration for the run.
 
+Set `MIXED_SCHEDULE_TRACE=1` to keep one outcome per dispatched original. A Book Search
+outcome records each reached step in order, including its status, start, finish and
+correctness. Error steps record the problem code and request ID when the server supplied
+them, so listener refusals can be joined to their actual journey. Setup and publication
+probes have no scheduled outcome. Use the ordinal to separate scheduled originals
+from any extra request the executor starts at the window boundary. Keep the same
+trace setting across comparison arms.
+
 Use `MIXED_PROFILE=create-only` for a matched Book writer diagnostic. Supply the same ordered native Auth
 accounts with Global `subject:create` and the same `MIXED_RUN_ID` on independent restores. At `MIXED_RATE=100`
 and `MIXED_SECONDS=20`, the driver offers up to 2,000 ordinary Book POSTs using the same input keys in both arms.

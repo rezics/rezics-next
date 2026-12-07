@@ -39,6 +39,7 @@ if (rankBoundary !== undefined && (rankBoundary !== 'exhausted' || !rankFixture)
 const detailFixture = __ENV.MIXED_PUBLIC_DETAIL_FIXTURE;
 const typeLabelFixture = __ENV.MIXED_PUBLIC_TYPE_LABEL_FIXTURE;
 const bookJourneyFixture = __ENV.MIXED_BOOK_JOURNEY_FIXTURE;
+const scheduleTrace = __ENV.MIXED_SCHEDULE_TRACE === '1';
 const bookJourney = bookJourneyFixture
   ? new SharedArray('ordinary Book journeys', () => {
       const text = open(bookJourneyFixture);
@@ -432,7 +433,23 @@ function search(account, subject, limit = timeout, languages) {
   };
 }
 
-function readBookJourney(row) {
+function traceStep(step, response, startedAtMs, finishedAtMs, correct, body) {
+  const status = response.status;
+  const problem = status >= 400 ? (body ?? value(response)) : null;
+  const id = problem?.request_id;
+  const code = problem?.code;
+  return {
+    step,
+    status,
+    startedAtMs,
+    finishedAtMs,
+    correct,
+    ...(typeof id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) && { requestId: id }),
+    ...(typeof code === 'string' && /^[a-z0-9_]{1,80}$/.test(code) && { code }),
+  };
+}
+
+function readBookJourney(row, steps) {
   const page = (step, expected, cursor) => {
     const start = Date.now();
     const response = request(
@@ -447,7 +464,9 @@ function readBookJourney(row) {
       response.status === 200 &&
       matchesBookJourneyPage(body, expected, step === 'second') &&
       body.hits.every((hit) => sha256(bookJourneyEvidenceText(hit), 'hex') === row.evidenceSha256[hit.key.id]);
-    const elapsed = Date.now() - start;
+    const end = Date.now();
+    const elapsed = end - start;
+    if (steps) steps.push(traceStep(step, response, start, end, found, body));
     bookSteps[step].valid.add(found);
     bookSteps[step].latency.add(elapsed);
     if (step === 'first') bookFirstPageWithinBudget.add(found && elapsed <= bookFirstPageBudgetMs ? 1 : 0);
@@ -460,14 +479,17 @@ function readBookJourney(row) {
   const id = second.body.hits[0].key.id;
   const start = Date.now();
   const response = request('subject.read', `/v1/subjects/${id}`, 'GET');
-  const detail = value(response)?.subject;
+  const body = value(response);
+  const detail = body?.subject;
   const found =
     response.status === 200 &&
     detail?.id === id &&
     detail.type === 'schema:Book' &&
     sha256(response.body, 'hex') === row.detailSha256;
   bookSteps.detail.valid.add(found);
-  bookSteps.detail.latency.add(Date.now() - start);
+  const end = Date.now();
+  bookSteps.detail.latency.add(end - start);
+  if (steps) steps.push(traceStep('detail', response, start, end, found, body));
   return { response, found };
 }
 
@@ -580,6 +602,7 @@ export function mixed({ run, seed, receipts }) {
   started.add(1);
   const start = Date.now();
   let response, ok, createAck;
+  const steps = scheduleTrace && name === 'search' && bookCase ? [] : undefined;
   if (name === 'subject') {
     response = request('subject.read', `/v1/subjects/${subject.id}`, 'GET');
     ok =
@@ -600,7 +623,7 @@ export function mixed({ run, seed, receipts }) {
       Number.isFinite(Date.parse(count.witness.at));
   } else if (name === 'search') {
     const languages = rawCorpus ? (occurrence % 2 ? ['en'] : ['zh-Hant', 'en']) : undefined;
-    const result = bookCase ? readBookJourney(bookCase) : search(account, subject, timeout, languages);
+    const result = bookCase ? readBookJourney(bookCase, steps) : search(account, subject, timeout, languages);
     response = result.response;
     ok = result.found;
   } else if (name === 'create') {
@@ -629,6 +652,20 @@ export function mixed({ run, seed, receipts }) {
   const successfulInWindow = ok && end < execution.scenario.startTime + seconds * 1000 ? 1 : 0;
   completedInWindow.add(successfulInWindow);
   operations[name].completedInWindow.add(successfulInWindow);
+  if (scheduleTrace) {
+    const correct = ok === true;
+    console.info(
+      'Mixed Scheduled Outcome ' +
+        JSON.stringify({
+          ordinal: index,
+          name,
+          correct,
+          scoredAtMs: end,
+          windowStartMs: execution.scenario.startTime,
+          steps: steps ?? [traceStep(name, response, start, end, correct)],
+        }),
+    );
+  }
   if (createAck) {
     console.info(
       'Mixed Create ACK ' +
