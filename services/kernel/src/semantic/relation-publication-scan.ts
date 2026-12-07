@@ -3,7 +3,7 @@ import type { CommandTransaction } from '../command/command.ts';
 import { readProjectorEnvelopePage, type Envelope } from '../events/log.ts';
 import { relationRelayFootprint } from './link-projection-inputs.ts';
 import readWaits from './links-blocked-publication-homes.sql';
-import checkBasis from './links-check-sparse-basis.sql';
+import refreshBasis from './links-refresh-sparse-basis.sql';
 import completeScan from './links-complete-sparse-scan.sql';
 import lockDispatch from './links-lock-sparse-dispatch.sql';
 import saveScan from './links-save-sparse-scan.sql';
@@ -19,6 +19,7 @@ export function readRelationWaits(client: PoolClient, consumer: string, homes: n
 
 type IdentityBasis = Record<string, [epoch: number, generation: string]>;
 type ScanPlan = {
+  refresh?: (typeof refreshBasis)['~reylo']['input'];
   save?: (typeof saveScan)['~reylo']['input'];
   dispatch?: Envelope;
   ordinary?: boolean;
@@ -30,13 +31,13 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
   const head = envelopes[0]!;
   const page = await withReadTransaction<ScanPlan | undefined>(pool, async (client) => {
     const [wait] = await readRelationWaits(client, consumer, [head.partition]);
-    if (wait?.epoch !== head.epoch || wait.barrier || !wait.pending_through || !wait.generation) return;
+    if (wait?.epoch !== head.epoch || wait.barrier || !wait.generation || wait.basis_state === 'unavailable') return;
     if (!wait.checkpoint_position || BigInt(wait.checkpoint_position) !== head.position - 1n) return;
     const origin = { partition: head.partition, epoch: head.epoch, origin: String(head.position) };
+    if (wait.basis_state === 'changed') return { refresh: origin };
+    if (!wait.pending_through) return;
     const previous = wait.scanned_through ?? String(head.position);
     const stored = (wait.identity_basis ?? {}) as IdentityBasis;
-    const prior = await checkBasis.run(client, { identity_basis: stored });
-    if (prior?.state === 'unavailable') return;
     const barrier = {
       ...origin,
       generation: wait.generation,
@@ -44,10 +45,13 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
       through: previous,
       barrier: true,
       subjects: [] as string[],
+      witnesses: [] as string[],
+      redirects: {},
+      previous_basis: stored,
       identity_basis: {},
     };
     const footprint = relationRelayFootprint(head);
-    if (prior?.state !== 'current' || !footprint?.marked) return { save: barrier };
+    if (!footprint?.marked) return { save: barrier };
     const earlier = wait.scanned_through ? new Set<string>() : footprint.subjects;
     const after = BigInt(previous);
     const through = BigInt(wait.pending_through);
@@ -63,6 +67,8 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
     let dispatch: Envelope | undefined;
     let ordinary = false;
     let stopped = false;
+    let needsWitness = false;
+    const witnesses = new Set<string>();
     for (const candidate of candidates) {
       const scope = relationRelayFootprint(candidate);
       if (!scope) {
@@ -77,28 +83,31 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
         }
         if (publication.phase === 'complete') {
           scanned = candidate.position;
+          for (const subject of scope.subjects) witnesses.add(subject);
           continue;
         }
       } else if (scope.ordinary && delivered.get(String(candidate.position))?.pages.has('complete')) {
         scanned = candidate.position;
+        for (const subject of scope.subjects) witnesses.add(subject);
         continue;
       }
       if (scope.marked || scope.ordinary) {
         const subjects = [...scope.subjects];
-        if (
-          !subjects.some((subject) => earlier.has(subject)) &&
-          !(await overlapsEarlier.run(client, { ...origin, subjects }))?.overlaps
-        ) {
-          dispatch = candidate;
-          ordinary = scope.ordinary;
-          break;
+        if (!subjects.some((subject) => earlier.has(subject))) {
+          const overlap = await overlapsEarlier.run(client, { ...origin, subjects });
+          if (!overlap?.overlaps) {
+            dispatch = candidate;
+            ordinary = scope.ordinary;
+            needsWitness = !overlap?.witnessed;
+            for (const subject of subjects) witnesses.add(subject);
+            break;
+          }
         }
       }
       scanned = candidate.position;
       for (const subject of scope.subjects) earlier.add(subject);
     }
-    const eligible = dispatch ? relationRelayFootprint(dispatch)!.subjects : [];
-    const direct = await directSubjects.run(client, { subjects: [...new Set([...earlier, ...eligible])] });
+    const direct = await directSubjects.run(client, { subjects: [...new Set([...earlier, ...witnesses])] });
     if (direct?.state === 'unavailable') return;
     if (direct?.state !== 'direct') return { save: barrier };
     const basis = direct.basis as IdentityBasis;
@@ -106,20 +115,30 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
       ([home, [epoch, generation]]) => stored[home]?.[0] !== epoch || stored[home]?.[1] !== generation,
     );
     return {
-      ...(stopped || scanned !== after || !wait.scanned_through || changed
+      ...(stopped || scanned !== after || !wait.scanned_through || changed || needsWitness
         ? {
             save: {
               ...barrier,
               through: String(scanned),
               barrier: stopped,
               subjects: [...earlier],
+              witnesses: [...witnesses],
+              redirects: direct.redirects as Record<string, number>,
               identity_basis: basis,
             },
           }
         : {}),
-      ...(dispatch && { dispatch, ordinary, proof: { ...origin, through: String(scanned) } }),
+      ...(dispatch && {
+        dispatch,
+        ordinary,
+        proof: { ...origin, through: String(scanned), basis: { ...stored, ...basis } },
+      }),
     };
   });
+  if (page?.refresh) {
+    await refreshBasis.run(pool, page.refresh);
+    return;
+  }
   if (page?.save && (await saveScan.run(pool, page.save)).length !== 1) return;
   if (!page?.dispatch || !page.proof) return;
   const { dispatch: envelope, proof } = page;

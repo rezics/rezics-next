@@ -888,11 +888,28 @@ The outbox index adds one entry per present Link event. Ordered batches with Lin
 seek receipts in their exact origin interval. Measure these costs with authoring and
 receiving work in the same mixed workload.
 
-When an identity stamp changes, rebuild the affected dependency homes in bounded pages.
-Require a stable native stamp throughout those pages and retain the existing read hold until
-the rebuilt scope commits. A redirected key needs a proof at its new receiver and keeps the
-ordered fallback until that proof exists. Qualify this with an unrelated identity change
-on an earlier dependency's home and a redirect during a partial receiving delivery.
+The scan retains the observed redirect sequence for each unresolved or dispatched address.
+When an identity generation changes, the relay seeks the affected home in pages of 64 addresses.
+Each page locks the native generation. A generation change between pages starts that home again.
+The old stamp withholds reads and dispatch until the final page replaces it. Revalidation is
+schedulable even when no Link input follows the certified position. A changed redirect sequence
+returns the scan to ordered delivery, which preserves committed receipts and owns any missing
+page's forwarding to the new receiver. The ordered settlement releases these witnesses in the
+existing bounded cleanup before its checkpoint advances. History still waits for that checkpoint.
+
+A 130-address PostgreSQL control advanced two full pages and a final page at one generation.
+An intervening identity change restarted the first page, and the stale dispatch token failed
+before and after refresh. A redirect followed by a return to self also held the scan. The plans
+used the exact home index for page scans and point lookups for the scheduler's identity stamps.
+[Revalidation and native plan control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-identity-refresh-control.log)
+
+Mounted run `mxcsaurz-d1948bd1` passed 24 tests and 580 assertions. An unrelated native merge
+invalidated signed forward and inverse reads. After the worker restarted between revalidation pages,
+both reads recovered while the contiguous checkpoint remained parked. A separate redirect during
+partial restoration preserved the outward transaction and withheld sparse completion. Ordered replay
+committed the missing inbound copy at the new receiver and retained its native erasure proof. The
+compiler emitted the same 496 diagnostics as the preceding revision, and the focused check exited zero.
+[Mounted identity revalidation and redirect recovery](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-identity-refresh-exact.log)
 
 A later candidate that itself waits still holds the scan position. To pass it, persist its
 exact unresolved origin and both receiving scopes before scanning further. Reads of those

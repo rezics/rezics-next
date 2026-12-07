@@ -1324,7 +1324,14 @@ export function linkProjection(
     async blockedHomes(client, homes) {
       const waits = await readRelationWaits(client, LINKS_CONSUMER, homes);
       return new Set(
-        waits.filter((wait) => wait.barrier || !wait.pending_through).map(({ partition_no }) => partition_no),
+        waits
+          .filter(
+            (wait) =>
+              wait.barrier ||
+              wait.basis_state === 'unavailable' ||
+              (!wait.pending_through && wait.basis_state !== 'changed'),
+          )
+          .map(({ partition_no }) => partition_no),
       );
     },
     run: (partition, trace) =>

@@ -657,19 +657,13 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(restoredForward.relations).toEqual([]);
   expect(restoredInverse.links.filter((row: { subject: string }) => row.subject === subject)).toEqual([]);
 
-  async function sameHomeBook(label: string) {
+  async function subjectAtHome(label: string, type: string, home: number) {
     let key = randomUUID();
-    while (partitionOf(subjectTarget(f.routeKey, f.accounts.owner, key).route) !== partition) key = randomUUID();
-    const result = await f.call(
-      'POST',
-      '/v1/subjects',
-      'owner',
-      { type: 'schema:Book', labels: { en: label } },
-      `"${key}"`,
-    );
+    while (partitionOf(subjectTarget(f.routeKey, f.accounts.owner, key).route) !== home) key = randomUUID();
+    const result = await f.call('POST', '/v1/subjects', 'owner', { type, labels: { en: label } }, `"${key}"`);
     f.status(result, 201);
     const id: string = result.body.subject.id;
-    expect(partitionOf(routeOf(id)!)).toBe(partition);
+    expect(partitionOf(routeOf(id)!)).toBe(home);
     return id;
   }
   async function sparseSlot(holder: string, receiver: string, label: string) {
@@ -703,10 +697,22 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     await adopt(suppressed.id);
     return { first, second, update: () => adopt(GLOBAL_CONTEXT, second) };
   }
-  const independent = await sameHomeBook('Independent relation publication');
-  const independentTarget = await f.person('Independent receiver');
+  const independent = await subjectAtHome('Independent relation publication', 'schema:Book', partition);
+  let independentTarget = await f.person('Independent receiver');
+  while (partitionOf(routeOf(independentTarget)!) === partition) independentTarget = await f.person();
+  const receiverHome = partitionOf(routeOf(independentTarget)!);
+  const unrelated = await subjectAtHome('Unrelated receiver on the same home', 'schema:Person', receiverHome);
+  const ordinarySurvivor = await f.person('Ordinary receiving survivor');
+  const mergeReceiver = (redirected: string, survivor: string) =>
+    runCommand(f.pool, { partition: partitionOf(routeOf(redirected)!) }, (tx, { transactionId }) =>
+      mergeSubjectsInCommand(tx, transactionId, {
+        survivor,
+        redirected,
+        release: { digest: nextRelease, release: bundledRelease },
+      }),
+    );
   const independentSlot = await sparseSlot(independent, independentTarget, 'independent');
-  const dependent = await sameHomeBook('Transitively ordered relation publication');
+  const dependent = await subjectAtHome('Transitively ordered relation publication', 'schema:Book', partition);
   const earlierSlot = await sparseSlot(dependent, target, 'ordered-earlier');
   const dependentTarget = await f.person('Transitively ordered receiver');
   const dependentSlot = await sparseSlot(dependent, dependentTarget, 'ordered-later');
@@ -934,6 +940,44 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(inverse.body.links).toMatchObject([{ subject: independent, statement: independentSlot.second }]);
   const blocked = await readRelated(`/v1/subjects/${target}/links`, independentSession!);
   expect(blocked.body.freshness.caught_up).toBe(false);
+
+  const readIdentityRefresh = async () =>
+    (
+      await f.admin.query<{
+        through: string;
+        basis: [number, string];
+        refresh: { after: string } | null;
+        barrier: boolean;
+      }>(
+        `SELECT through_position::text AS through, identity_basis -> ($4::integer::text) AS basis,
+                identity_refresh AS refresh, barrier FROM semantic.relation_publication_scan
+         WHERE (partition_no, origin_epoch, origin_position) = ($1,$2,$3)`,
+        [...scanInput, receiverHome],
+      )
+    ).rows[0]!;
+  // Fill the rest of one page with direct addresses to exercise a restart between keyset pages.
+  await f.admin.query(
+    `INSERT INTO semantic.relation_publication_scan_subject (partition_no, origin_epoch, origin_position, subject_id, blocks)
+     SELECT $1,$2,$3,subject_id,false FROM unnest($4::uuid[]) AS wanted(subject_id)`,
+    [...scanInput, Array.from({ length: 65 }, () => newId(routeOf(independentTarget)!))],
+  );
+  const beforeRefresh = await readIdentityRefresh();
+  await mergeReceiver(unrelated, survivor);
+  expect((await readRelated(forwardRoute, independentSession!)).body.freshness.caught_up).toBe(false);
+  expect(await blockedHomes()).toEqual(new Set());
+  await retried.run(partition);
+  const midway = await readIdentityRefresh();
+  expect(midway.refresh?.after).toBeString();
+  expect(midway.basis).toEqual(beforeRefresh.basis);
+  expect((await readRelated(reverseRoute, echoedSession!)).body.freshness.caught_up).toBe(false);
+  await linkProjection(f.pool, nativeRepair, { repairSteps: 8 }).run(partition);
+  const afterRefresh = await readIdentityRefresh();
+  expect(afterRefresh).toMatchObject({ through: beforeRefresh.through, barrier: false, refresh: null });
+  expect(BigInt(afterRefresh.basis[1])).toBeGreaterThan(BigInt(beforeRefresh.basis[1]));
+  expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
+  expect((await readRelated(forwardRoute, independentSession!)).body.freshness.caught_up).toBe(true);
+  expect((await readRelated(reverseRoute, echoedSession!)).body.freshness.caught_up).toBe(true);
+
   const ordinary = await f.call('DELETE', `/v1/subjects/${independent}/candidates/${independentSlot.second}`, 'owner');
   f.status(ordinary, 200);
   const ordinarySession = ordinary.headers.get('rezics-session-token');
@@ -1013,6 +1057,23 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const [restoredOutward] = await readOrdinaryReceipts(restorePosition);
   expect(restoredOutward?.page_key).toBe(ordinaryOutward!.page_key);
   expect(await readOrdinaryReceipts(restorePosition)).toHaveLength(1);
+  await mergeReceiver(independentTarget, ordinarySurvivor);
+  for (let turn = 0; turn < 4 && !(await readIdentityRefresh()).barrier; turn++) await restartedOrdinary.run(partition);
+  expect((await readIdentityRefresh()).barrier).toBe(true);
+  expect(await readOrdinaryReceipts(restorePosition)).toEqual([restoredOutward!]);
+  expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
+  const survivorCopy = async () =>
+    (
+      await f.admin.query<{ recorded_transaction_id: string; committed: boolean }>(
+        `SELECT link.recorded_transaction_id::text, EXISTS (
+           SELECT FROM semantic.erasure_source_commit AS native
+           WHERE native.partition_no = link.route / 16 AND native.transaction_id = link.recorded_transaction_id
+         ) AS committed FROM semantic.inbound_link AS link
+         WHERE route=$1 AND subject_id=$2 AND source_subject_id=$3 AND statement_id=$4 AND context_id=$5 AND present`,
+        [routeOf(ordinarySurvivor), ordinarySurvivor, independent, independentSlot.second, GLOBAL_CONTEXT],
+      )
+    ).rows;
+  expect(await survivorCopy()).toEqual([]);
   f.setNow(new Date(f.clock().getTime() + 30 * 86_400_000));
   const retention = f.retention();
   for (let page = 0; (await sourceStates()).get(original) !== 'withdrawn' && page < 16; page++)
@@ -1125,12 +1186,16 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       routeOf(independent),
       independent,
       independentSlot.second,
-      routeOf(independentTarget),
-      independentTarget,
+      routeOf(ordinarySurvivor),
+      ordinarySurvivor,
       GLOBAL_CONTEXT,
     ],
   );
   expect(restoredCopies.rows).toHaveLength(2);
+  expect(restoredCopies.rows[0]?.transaction_id).not.toBe(restoredOutward!.receiver_transaction_id);
+  expect(await survivorCopy()).toEqual([
+    { recorded_transaction_id: restoredCopies.rows[0]!.transaction_id, committed: true },
+  ]);
   expect(restoredCopies.rows[1]).toEqual({ side: 'out', transaction_id: restoredOutward!.receiver_transaction_id });
   expect(await readRelationPublication(f.admin, dependentOrigin)).toMatchObject({ phase: 'complete' });
   expect(await checkpoint()).toBeGreaterThanOrEqual(independentOrigin.position);

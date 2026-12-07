@@ -2,7 +2,7 @@ WITH wanted AS (
   SELECT :partition::integer AS partition_no, :epoch::integer AS origin_epoch,
     :origin::text::bigint AS origin_position, :generation::integer AS generation,
     :previous::text::bigint AS previous_position, :through::text::bigint AS through_position,
-    :barrier::boolean AS barrier, :identity_basis::jsonb AS identity_basis
+    :barrier::boolean AS barrier, :identity_basis::jsonb AS identity_basis, :previous_basis::jsonb AS previous_basis
 ), owner AS MATERIALIZED (
   SELECT wanted.*
   FROM wanted
@@ -32,11 +32,20 @@ WITH wanted AS (
       identity_basis = scan.identity_basis || EXCLUDED.identity_basis
   WHERE scan.generation = EXCLUDED.generation AND NOT scan.barrier
     AND scan.through_position = (SELECT previous_position FROM wanted)
+    AND scan.identity_basis = (SELECT previous_basis FROM wanted) AND scan.identity_refresh IS NULL
   RETURNING partition_no, origin_epoch, origin_position, through_position
 ), dependencies AS (
-  INSERT INTO semantic.relation_publication_scan_subject (partition_no, origin_epoch, origin_position, subject_id)
-  SELECT committed.partition_no, committed.origin_epoch, committed.origin_position, wanted.subject_id
-  FROM committed CROSS JOIN unnest(:subjects::uuid[]) AS wanted(subject_id)
-  ON CONFLICT DO NOTHING
+  INSERT INTO semantic.relation_publication_scan_subject AS scope
+    (partition_no, origin_epoch, origin_position, subject_id, blocks, redirect_sequence)
+  SELECT committed.partition_no, committed.origin_epoch, committed.origin_position, subjects.subject_id, subjects.blocks,
+         (:redirects::jsonb ->> subjects.subject_id::text)::integer
+  FROM committed CROSS JOIN (
+    SELECT subject_id, bool_or(blocks) AS blocks FROM (
+      SELECT unnest(:subjects::uuid[]) AS subject_id, true AS blocks
+      UNION ALL SELECT unnest(:witnesses::uuid[]), false
+    ) AS addressed GROUP BY subject_id
+  ) AS subjects
+  ON CONFLICT (partition_no, origin_epoch, origin_position, subject_id) DO UPDATE
+  SET blocks = true WHERE EXCLUDED.blocks AND NOT scope.blocks
 )
 SELECT through_position::text FROM committed;

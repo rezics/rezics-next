@@ -6,7 +6,8 @@ WITH admitted AS MATERIALIZED (
   JOIN core.consumer_checkpoint AS checkpoint USING (partition_no)
   WHERE (scan.partition_no, scan.origin_epoch, scan.origin_position)
         = (:partition::integer, :epoch::integer, :origin::text::bigint)
-    AND scan.through_position = :through::text::bigint AND NOT scan.barrier
+    AND scan.through_position = :through::text::bigint AND NOT scan.barrier AND scan.identity_refresh IS NULL
+    AND scan.identity_basis = :basis::jsonb
     AND source.epoch = scan.origin_epoch AND source.write_state = 'active'
     AND checkpoint.consumer = 'semantic_links' AND checkpoint.epoch = scan.origin_epoch
     AND checkpoint.position = scan.origin_position - 1

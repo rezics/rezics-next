@@ -12680,6 +12680,7 @@ CREATE TABLE semantic.relation_publication_scan (
     through_position bigint NOT NULL,
     barrier boolean DEFAULT false NOT NULL,
     identity_basis jsonb DEFAULT '{}'::jsonb NOT NULL,
+    identity_refresh jsonb,
     CONSTRAINT relation_publication_scan_check CHECK ((through_position >= origin_position)),
     CONSTRAINT relation_publication_scan_generation_check CHECK ((generation > 0)),
     CONSTRAINT relation_publication_scan_identity_basis_check CHECK ((jsonb_typeof(identity_basis) = 'object'::text))
@@ -12694,7 +12695,10 @@ CREATE TABLE semantic.relation_publication_scan_subject (
     partition_no integer NOT NULL,
     origin_epoch integer NOT NULL,
     origin_position bigint NOT NULL,
-    subject_id uuid NOT NULL
+    subject_id uuid NOT NULL,
+    blocks boolean DEFAULT true NOT NULL,
+    redirect_sequence integer DEFAULT 0 NOT NULL,
+    subject_home integer GENERATED ALWAYS AS ((((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)) / 16)) STORED
 );
 
 
@@ -17335,6 +17339,13 @@ CREATE INDEX relation_publication_delivery_to_settle ON semantic.relation_public
 --
 
 CREATE INDEX relation_publication_pending ON semantic.relation_publication USING btree (partition_no, origin_epoch, origin_position) WHERE (phase <> 'complete'::text);
+
+
+--
+-- Name: relation_publication_scan_subject_home_idx; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX relation_publication_scan_subject_home_idx ON semantic.relation_publication_scan_subject USING btree (partition_no, origin_epoch, origin_position, subject_home, subject_id);
 
 
 --

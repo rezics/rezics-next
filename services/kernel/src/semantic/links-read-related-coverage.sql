@@ -38,7 +38,7 @@ SELECT CASE
         SELECT candidate.* FROM semantic.relation_publication_scan AS candidate
         WHERE (candidate.partition_no, candidate.origin_epoch, candidate.origin_position) =
               (behind.partition_no, behind.epoch, behind.checkpoint_position + 1)
-          AND NOT candidate.barrier
+          AND NOT candidate.barrier AND candidate.identity_refresh IS NULL
         LIMIT 1
       ) AS scan
       JOIN core.partition AS source USING (partition_no)
@@ -57,6 +57,7 @@ SELECT CASE
           SELECT 1 FROM semantic.relation_publication_scan_subject AS dependency
           WHERE (dependency.partition_no, dependency.origin_epoch, dependency.origin_position, dependency.subject_id) =
                 (scan.partition_no, scan.origin_epoch, scan.origin_position, input.subject_id)
+            AND dependency.blocks
           LIMIT 1
         ) IS NULL
         AND NOT EXISTS (

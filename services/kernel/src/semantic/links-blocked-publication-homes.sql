@@ -2,7 +2,7 @@
 -- A private, missing, or purging candidate needs a worker to resolve terminal authority.
 SELECT home.partition_no, home.epoch, checkpoint.position::text AS checkpoint_position,
   publication.generation, scan.through_position::text AS scanned_through,
-  scan.identity_basis, COALESCE(scan.barrier, false) AS barrier,
+  scan.identity_basis, COALESCE(scan.barrier, false) AS barrier, basis.state AS basis_state,
   (
     SELECT future.position::text FROM core.outbox AS future
     WHERE (future.partition_no, future.epoch) = (home.partition_no, home.epoch)
@@ -32,6 +32,21 @@ LEFT JOIN LATERAL (
         (home.partition_no, home.epoch, publication.origin_position, publication.generation)
   LIMIT 1
 ) AS scan ON true
+CROSS JOIN LATERAL (
+  SELECT CASE
+    WHEN bool_or(identity.epoch IS DISTINCT FROM (stamp.value ->> 0)::integer
+              OR identity.write_state IS DISTINCT FROM 'active'
+              OR (identity.generation IS DISTINCT FROM (stamp.value ->> 1)::numeric
+                  AND (identity.group_pending <> 0 OR identity.control_pending))) THEN 'unavailable'
+    WHEN bool_or(identity.generation IS DISTINCT FROM (stamp.value ->> 1)::numeric) THEN 'changed'
+    ELSE 'current'
+  END AS state
+  FROM jsonb_each(CASE WHEN NOT scan.barrier THEN scan.identity_basis END) AS stamp
+  LEFT JOIN LATERAL (
+    SELECT epoch, write_state, generation, group_pending, control_pending FROM semantic.identity_home
+    WHERE partition_no = stamp.key::integer LIMIT 1
+  ) AS identity ON true
+) AS basis
 WHERE EXISTS (
     SELECT
     FROM (
