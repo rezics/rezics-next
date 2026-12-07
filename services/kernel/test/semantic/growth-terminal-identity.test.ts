@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
-import { accessCheck } from '../../src/request/access.ts';
+import { subjectIdentityEditor } from './real-access.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import {
@@ -11,7 +11,6 @@ import {
   readyBasis,
   readOptions,
   resource,
-  deadline,
   release,
   type IdentityFixture,
 } from './identity-fixture.ts';
@@ -56,15 +55,11 @@ test('terminal identity and fixed-home digest stay bounded as irrelevant editori
           historySubject = await f.create(0x6b10);
           await f.real.grant(resource(historySubject), 'editor', 'subject:create');
         }
-        const authorize = await accessCheck(f.access, f.editor, 'subject:create', resource(historySubject), {
-          pool: db.pool,
-          deadline: deadline(),
-        });
         await updateSubjectIdentity(db.pool, {
           subject: historySubject,
           labels: { en: `Editorial history ${ordinal}` },
           release,
-          authorize,
+          ...(await subjectIdentityEditor(db.pool, f.real, 'editor', resource(historySubject))),
         });
       }
     },

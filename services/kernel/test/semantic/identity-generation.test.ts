@@ -6,7 +6,7 @@ import { mergeSubjectsInCommand } from '../../src/semantic/merges.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
-import { accessCheck } from '../../src/request/access.ts';
+import { subjectIdentityEditor } from './real-access.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import {
   identityFixture,
@@ -53,16 +53,12 @@ test('structural identity generation changes atomically on redirect unmerge and 
   const basis = await basisReader();
   const before = await observedHome(home, source);
   const stable = await readyBasis(basis, db.pool);
-  const check = await accessCheck(f.access, f.editor, 'subject:create', resource(root), {
-    pool: db.pool,
-    deadline: deadline(),
-  });
   await f.real.grant(resource(root), 'editor', 'subject:create');
   await updateSubjectIdentity(db.pool, {
     subject: root,
     labels: { en: 'Unrelated editorial change' },
     release,
-    authorize: check,
+    ...(await subjectIdentityEditor(db.pool, f.real, 'editor', resource(root))),
   });
   expect(await readyBasis(basis, db.pool)).toEqual(stable);
   const failure = new Error('Rollback native redirect and generation');

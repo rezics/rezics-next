@@ -12,7 +12,7 @@ import {
 import * as store from '../../src/library/canonical-source-store.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { createLibraryObservationApplication } from '../../src/semantic/library-observation.ts';
-import { accessCheck } from '../../src/request/access-check.ts';
+import { subjectIdentityEditor } from '../semantic/real-access.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
@@ -31,7 +31,6 @@ import {
   parked,
   nativeDynamicDriver,
   resource,
-  deadline,
   NIL,
   candidateSQL,
   groupSQL,
@@ -422,10 +421,7 @@ test('merge repoint and native verification unmerge invalidate builds while unre
     subject: z,
     labels: { en: 'Editorial only' },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: await accessCheck(f.access, f.editor, 'subject:create', resource(z), {
-      pool: db.pool,
-      deadline: deadline(),
-    }),
+    ...(await subjectIdentityEditor(db.pool, f.real, 'editor', resource(z))),
   });
   const unchanged = await store.observeCanonicalSource(db.pool, f.call(c.id));
   expect(unchanged.state).toBe('admitted');

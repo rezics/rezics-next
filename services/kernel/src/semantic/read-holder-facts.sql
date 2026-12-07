@@ -19,8 +19,12 @@ LEFT JOIN LATERAL (
   WHERE revision_row.route = input.route AND revision_row.subject_id = input.subject_id
   ORDER BY revision_row.revision DESC LIMIT 1
 ) AS latest ON true
-LEFT JOIN semantic.current_term_fact AS f
-  ON f.route = input.route AND f.subject_id = input.subject_id AND f.kind <> 'statement'
+-- Copy the current physical label version. The term head's support transaction can predate it.
+LEFT JOIN semantic.term_head AS h
+  ON h.route = input.route AND h.subject_id = input.subject_id AND h.kind = 'label' AND h.active
+LEFT JOIN semantic.fact AS f
+  ON f.route = h.route AND f.subject_id = h.subject_id AND f.slot_id = h.slot_id
+  AND f.log_seq >= h.first_seq AND f.kind = 'label' AND f.operation = 'assert'
 LEFT JOIN LATERAL (
   SELECT revision_row.revision, revision_row.release FROM semantic.revision AS revision_row
   CROSS JOIN input

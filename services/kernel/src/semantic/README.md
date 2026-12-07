@@ -1855,8 +1855,13 @@ and authorization within the original deadline. Trusted legacy callback writes r
 Writer audit: `subject.ts:writeSubject` and `candidates.ts:writeProposal` initialize native account-authored
 creation/proposal revisions when their manifest declares the anchor. Physical slot expansion retains the original
 revision; accept/reject/adopt revisions are editorial decisions. Source/import/agent bulk writers get no synthetic
-human grant. `subject.ts:updateSubjectIdentity` remains a separate identity-revision writer without an author grant;
-its identity facts are communal and require the identity owner contract before any grant coverage is expanded.
+human grant. `subject.ts:updateSubjectIdentity` writes communal label and Type revisions. It requires a verified Account
+actor, a stable idempotency key and native `subject:create` authorization on Global or the exact Subject.
+The current visibility, redirect and derived-agent guards run before receipt lookup. A committed update
+publishes its Subject Page changes and the revised Subject event. A label or Type change also emits both
+Link key invalidation directions. The same transaction seals the actual old and current physical label
+versions and binds the receipt and every emitted event to that Semantic Source set. The term head's
+support transaction still governs public label disclosure. The communal revision carries no author grant.
 `terms.ts:correctTerms` initializes the actual new `terms` revision after insertion in its native transaction.
 Its current terms, field/language explanation, receipt and canonical publication commit together. There is no backfill.
 

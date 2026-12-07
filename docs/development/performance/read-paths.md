@@ -52,8 +52,13 @@ The linked request went from two normal admissions to one and from one standalon
 to zero. The scalar request used one admission in both arms. The public author label and signed Detail session
 were returned, and the hidden author was absent from the response. Both arms passed the mounted HTTP file.
 Candidate `mxcu3yie-328fafc0` also passed the Source withdrawal file, for 16 tests and 248 assertions.
-The baseline `mxcu3x41-b57f3f5f` used `9fa99999c5bac`. The separate related-read freshness file passed
-three tests and failed in both arms when the internal identity writer omitted its command history declaration.
+The baseline `mxcu3x41-b57f3f5f` used `9fa99999c5bac`. The identity writer then gained a native receipt
+and exact Source history. Its corrected related-read suite passed all four tests; a second rename now
+records the previous and current physical label revisions with two Source append calls. The read still uses
+the term head's support transaction for disclosure.
+[Identity writer contract](../../../services/kernel/src/semantic/README.md) ·
+[Native identity custody check](../../../.temp/neon-performance-audit/side-effects-wave-5/identity-history/native-identity-custody.log) ·
+[Derived-agent guard](../../../.temp/neon-performance-audit/side-effects-wave-5/identity-history/native-derived-agent-guard-final.log) ·
 [Mounted HTTP control](../../../services/kernel/test/semantic/subjects-http.test.ts) ·
 [Source withdrawal control](../../../services/kernel/test/semantic/subject-detail-source-withdrawal.test.ts) ·
 [Candidate receipt](../../../.temp/neon-performance-audit/side-effects-wave-4/detail-references/mounted-candidate-final.log) ·

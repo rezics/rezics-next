@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { Pool } from 'pg';
@@ -6,8 +7,9 @@ import { deriveAccess } from '../../src/access/derived-access.ts';
 import { validResource } from '../../src/access/grant-command.ts';
 import type { AuthenticationConfig } from '../../src/access/authenticate.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import type { Access, Resource } from '../../src/request/access.ts';
+import { accessCommandAuthorization, type Access, type Resource } from '../../src/request/access.ts';
 import { routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 export type RealAccessCheck = {
   persona: string;
   action: string;
@@ -170,4 +172,26 @@ WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action=$4`,
     checks,
     readChecks,
   };
+}
+
+/** Use the same verified subject creation authority as the internal communal identity writer. */
+export async function subjectIdentityEditor<Persona extends string>(
+  pool: Pool,
+  real: RealAccessFixture<Persona>,
+  persona: Persona,
+  resource: Resource = { route: 0, id: GLOBAL_CONTEXT },
+) {
+  const access = real.access({ actions: new Map([['subject:create', { anonymous: false }]]) });
+  const context = { pool, deadline: Date.now() + 60_000 };
+  const actor = await access.authenticate(real.bearer(persona), context);
+  if (actor.kind !== 'account') throw new Error('The identity editor fixture requires an account');
+  const authorization = await accessCommandAuthorization(
+    access,
+    actor,
+    'subject:create',
+    resource,
+    context,
+    () => new Error('The identity editor fixture denied subject:create'),
+  );
+  return { actor, authorization, idempotencyKey: randomUUID(), deadline: context.deadline };
 }

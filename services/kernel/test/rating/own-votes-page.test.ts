@@ -11,8 +11,6 @@ import type { OwnCountedVoteReader, OwnCountedVoteRequest } from '../../src/rati
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { accessCheck } from '../../src/request/access.ts';
-import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { communityFixtureRuntime } from '../community/community-driver.ts';
@@ -261,21 +259,12 @@ test('a label change after summary selection requires the same-frontier retry an
   const observation = spyOn(summaries, 'readSubjectSummaryObservation').mockImplementationOnce(async (...args) => {
     const selected = await read(...args);
     const command = await fixture.identityCommand('subject:create');
-    const authorize = await accessCheck(
-      fixture.access,
-      command.actor,
-      'subject:create',
-      { route: 0, id: GLOBAL_CONTEXT },
-      {
-        pool: fixture.database.pool,
-        deadline: Date.now() + 30_000,
-      },
-    );
     await updateSubjectIdentity(fixture.database.pool, {
       subject: target,
       labels: { en: 'Changed current label' },
       release: { digest: bundledDigest, release: bundledRelease },
-      authorize,
+      ...command,
+      idempotencyKey: crypto.randomUUID(),
     });
     return selected;
   });

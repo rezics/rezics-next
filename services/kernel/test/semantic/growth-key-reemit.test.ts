@@ -1,7 +1,8 @@
+import { createRealAccess, subjectIdentityEditor, type RealAccessFixture } from './real-access.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSubject, updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from '../../src/semantic/events.ts';
@@ -30,14 +31,7 @@ const NIL = '00000000-0000-0000-0000-000000000000';
 const FILTERS = [NIL, '00000000-0000-0000-0000-000000000001'];
 const route = 18000;
 const mirrorRoute = route + 16;
-const actor = {
-  kind: 'account' as const,
-  accountId: newId(route),
-  clientId: 'growth',
-  scopes: ['subject:create'],
-  requestedBy: null,
-  authnEpoch: 1,
-};
+let editor: RealAccessFixture<'editor'>;
 let db: GrowthDatabase;
 
 function relations(holder: string, target: string, holderRoute: number, targetRoute: number) {
@@ -105,6 +99,8 @@ function relations(holder: string, target: string, holderRoute: number, targetRo
 beforeAll(async () => {
   db = await openGrowthDatabase(url);
   await bootstrapRelease(db.pool, bundledRelease);
+  editor = await createRealAccess(db.admin, { editor: newId(route) }, ['subject:create']);
+  await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
   await seed(
     db,
     {
@@ -205,13 +201,11 @@ async function checkDirection(direction: 'holder' | 'target') {
     [mirror, mirrorRoute],
   ] as const)
     await createSubject(db.pool, {
-      actor,
+      ...(await subjectIdentityEditor(db.pool, editor, 'editor')),
       target: { route: at, id },
-      idempotencyKey: id,
       digest: new Uint8Array(32),
       item: { type: 'schema:Book', labels: { en: 'Initial' } },
       release: { digest: bundledDigest, release: bundledRelease },
-      authorize: async () => true,
     });
 
   async function drain() {
@@ -330,7 +324,7 @@ async function checkDirection(direction: 'holder' | 'target') {
       subject,
       labels: { en: label },
       release: { digest: bundledDigest, release: bundledRelease },
-      authorize: async () => true,
+      ...(await subjectIdentityEditor(db.pool, editor, 'editor')),
     });
     revision = result.value.revision;
     key = `0${label.toLowerCase()}`;

@@ -4,31 +4,25 @@ import pg, { type PoolClient, type QueryConfig, type QueryResult } from 'pg';
 import { createPool } from '../../src/database/pool.ts';
 import { readPartition } from '../../src/partition/partition.ts';
 import { withRequestDeadline } from '../../src/request/deadline.ts';
-import type { AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent, unverifyAccountAgent, verifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createSubject, readItemTypes, updateSubjectIdentity } from '../../src/semantic/subject.ts';
+import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
 import { readItemIdentityVersion } from '../../src/semantic/item-identity.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
 const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
-const actor: AccountActor = {
-  kind: 'account',
-  accountId: '019a1b2c-3d4e-7f00-8a00-beef00000001',
-  clientId: 'web',
-  scopes: ['subject:create'],
-  requestedBy: null,
-  authnEpoch: 1,
-};
+const editor = await createRealAccess(admin, { editor: '019a1b2c-3d4e-7f00-8a00-beef00000001' }, ['subject:create']);
 const release = { digest: bundledDigest, release: bundledRelease };
 
 beforeAll(async () => {
   await bootstrapRelease(pool, bundledRelease);
+  await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
 });
 
 afterAll(async () => {
@@ -38,14 +32,11 @@ afterAll(async () => {
 async function person(label: string, route = 34112): Promise<string> {
   const id = newId(route);
   const created = await createSubject(pool, {
-    actor,
+    ...(await subjectIdentityEditor(pool, editor, 'editor')),
     target: { route, id },
-    idempotencyKey: randomUUID(),
     digest: new Uint8Array(32),
     item: { type: 'schema:Person', labels: { en: label } },
     release,
-    authorize: async () => true,
-    deadline: Date.now() + 60_000,
   });
   return created.subject.id;
 }
@@ -85,8 +76,7 @@ test('item identity version uses the caller RR snapshot without transferring typ
       subject: id,
       type: 'schema:Organization',
       release,
-      authorize: async () => true,
-      deadline: Date.now() + 60_000,
+      ...(await subjectIdentityEditor(pool, editor, 'editor')),
     });
 
     expect(await readItemTypes(old, [id])).toEqual(oldTypes);
@@ -158,8 +148,7 @@ test('identity changes and one-hop redirects are revalidated independently', asy
     subject,
     type: 'schema:Organization',
     release,
-    authorize: async () => true,
-    deadline: Date.now() + 60_000,
+    ...(await subjectIdentityEditor(pool, editor, 'editor')),
   });
   const identity = await readItemIdentityVersion(pool, subject);
   const editorialTail = randomUUID();

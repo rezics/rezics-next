@@ -6,11 +6,12 @@ import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { authoritativeTimeValue } from '../../src/command/command.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
-import { accessCheck, type Access } from '../../src/request/access.ts';
+import { accessCommandAuthorization, type Access } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 import { checkGrowth, openGrowthDatabase, seed, type Population, type Row } from '../support/growth.ts';
 
@@ -65,6 +66,7 @@ let access: Access;
 const app = createKernel({
   pool,
   routeKey,
+  receiptKeys: testReceiptKeys(),
   tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(82)]]) },
   clock,
   writeRate: real.writeRate,
@@ -290,19 +292,23 @@ test('local public component changes retain command time while private activity 
 
   // Identity writes use the real Access formula at the live attempt, as the native helper requires.
   const actor = await access!.authenticate(real.bearer('editor'), { pool, deadline: Date.now() + 30_000 });
-  const authorize = await accessCheck(
+  if (actor.kind !== 'account') throw new Error('Expected the native publication editor');
+  const authorization = await accessCommandAuthorization(
     access!,
     actor,
     'subject:create',
     { route: 0, id: GLOBAL_CONTEXT },
     { pool, deadline: Date.now() + 30_000 },
+    () => new Error('Native publication identity update denied'),
   );
   const labelRequestedAt = at(7);
   const identityOptions = {
     subject: subject.id,
     labels: { en: 'Changed label' },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize,
+    actor,
+    idempotencyKey: randomUUID(),
+    authorization,
     clock,
   };
   await updateSubjectIdentity(pool, identityOptions);
@@ -385,6 +391,7 @@ test('native publication transition and current proof cost excludes unrelated co
       pool: db.pool,
       routeKey,
       clock,
+      receiptKeys: testReceiptKeys(),
       tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(88)]]) },
       writeRate: fixture.writeRate,
       access(config) {

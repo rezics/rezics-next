@@ -15,7 +15,7 @@ import { linkProjection } from '../../src/semantic/links.ts';
 import { holderFacts } from '../../src/semantic/link-keys.ts';
 import { updateSubjectIdentity, writeFacts } from '../../src/semantic/subject.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { createRealAccess } from './real-access.ts';
+import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -417,7 +417,7 @@ test('The descriptive fact cap still refuses the 513th label', async () => {
       subject: work,
       labels: { en: 'A label beyond the descriptive cap' },
       release: { digest, release },
-      authorize: async () => true,
+      ...(await subjectIdentityEditor(pool, access, 'editor')),
     }),
   ).rejects.toMatchObject({ name: 'SubjectInputError' });
 });
@@ -542,7 +542,7 @@ test("A target's renamed label reorders the holder's forward page after projecti
     subject: people[0]!,
     labels: { en: 'Zulu actor' },
     release: { digest, release },
-    authorize: async () => true,
+    ...(await subjectIdentityEditor(pool, access, 'editor')),
   });
   await catchUp();
   const after = await pageAll('wdt:P725');

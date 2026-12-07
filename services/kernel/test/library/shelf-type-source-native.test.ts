@@ -3,11 +3,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { releaseDigest } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import type { CommandAuthorization } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createShelfTypeSource, observeShelfType } from '../../src/library/shelf-type-source.ts';
-import { accessCheck } from '../../src/request/access-check.ts';
-import { type AccountActor } from '../../src/request/access.ts';
+import { accessCommandAuthorization, type AccountActor } from '../../src/request/access.ts';
 import { deadlineFor, withRequestDeadline } from '../../src/request/deadline.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -52,18 +50,14 @@ afterAll(async () => {
 });
 
 async function authorization(action: string) {
-  const check = await accessCheck(access, actor, action, resource, { pool, deadline: deadlineFor(5_000) });
-  const denied = () => new Error(`Real Access denied ${action}`);
-  const command: CommandAuthorization = {
+  return accessCommandAuthorization(
+    access,
+    actor,
     action,
     resource,
-    denied,
-    async authorize(client, attempt) {
-      if (!(await check(client, attempt.time))) throw denied();
-      return 'execute';
-    },
-  };
-  return { command, check };
+    { pool, deadline: deadlineFor(5_000) },
+    () => new Error(`Real Access denied ${action}`),
+  );
 }
 
 async function create(route: number, type = 'schema:Person') {
@@ -76,7 +70,7 @@ async function create(route: number, type = 'schema:Person') {
     release,
     idempotencyKey: key,
     digest: digest(key),
-    authorization: (await authorization('subject:create')).command,
+    authorization: await authorization('subject:create'),
   });
   expect(result.subject.id).toBe(id);
   return id;
@@ -87,7 +81,9 @@ async function retype(subject: string, type: string) {
     subject,
     type,
     release,
-    authorize: (await authorization('subject:create')).check,
+    actor,
+    idempotencyKey: randomUUID(),
+    authorization: await authorization('subject:create'),
   });
 }
 
@@ -100,7 +96,7 @@ async function merge(redirected: string, survivor: string) {
     release,
     idempotencyKey: key,
     digest: digest(key),
-    authorization: (await authorization('subject:merge')).command,
+    authorization: await authorization('subject:merge'),
     deadline: deadlineFor(5_000),
   });
 }
@@ -168,7 +164,7 @@ test('native missing and invisible types retain a binding without inventing a ty
     body: { reason: 'spam' },
     idempotencyKey: key,
     digest: digest(key),
-    authorization: (await authorization('moderation:hide')).command,
+    authorization: await authorization('moderation:hide'),
     deadline: deadlineFor(5_000),
   });
   expect(await observe(hidden)).toEqual({

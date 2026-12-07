@@ -5,7 +5,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { runCommand, type CommandAuthorization } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
-import { accessCheck, type AccountActor, type Resource } from '../../src/request/access.ts';
+import { accessCommandAuthorization, type AccountActor, type Resource } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   AccountAgentLabelEditError,
@@ -20,11 +20,13 @@ import { EditorialConflictError, proposeStatement } from '../../src/semantic/can
 import { mergeSubjectsInCommand, SubjectRedirectError } from '../../src/semantic/merges.ts';
 import { createSubject, readSubject, updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
+configureTestReceiptKeys(pool);
 const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
 const route = 0x2345;
 const catalogueRoute = route + 32;
@@ -53,18 +55,14 @@ function digest(value: string): Uint8Array {
 }
 
 async function authorization(actor: AccountActor, action: string, resource: Resource): Promise<CommandAuthorization> {
-  const deadline = deadlineFor(5_000);
-  const check = await accessCheck(access, actor, action, resource, { pool: admin, deadline });
-  const denied = () => new Error(`Real Access denied ${action}`);
-  return {
+  return accessCommandAuthorization(
+    access,
+    actor,
     action,
     resource,
-    denied,
-    async authorize(tx, attempt) {
-      if (!(await check(tx, attempt.time))) throw denied();
-      return 'execute';
-    },
-  };
+    { pool, deadline: deadlineFor(5_000) },
+    () => new Error(`Real Access denied ${action}`),
+  );
 }
 
 async function createAs(actor: AccountActor, target: Resource, item: unknown) {
@@ -183,7 +181,7 @@ beforeAll(async () => {
   await bootstrapRelease(pool, bundledRelease);
   await realAccess.grant(globalResource, 'owner', 'subject:create');
   await realAccess.grant(globalResource, 'other', 'subject:create');
-  const context = { pool: admin, deadline: deadlineFor(30_000) };
+  const context = { pool, deadline: deadlineFor(30_000) };
   owner = await access.authenticate(realAccess.bearer('owner'), context);
   other = await access.authenticate(realAccess.bearer('other'), context);
 });
@@ -252,10 +250,13 @@ test("an account's agent label follows its display name and nobody else edits it
     subject: agentId,
     labels: { en: 'Edited outside Access' },
     release,
-    authorize: async () => true,
+    actor: owner,
+    idempotencyKey: randomUUID(),
+    authorization: await authorization(owner, 'subject:create', { route: 0, id: GLOBAL_CONTEXT }),
   }).catch((error: unknown) => error);
   expect(editError).toBeInstanceOf(AccountAgentLabelEditError);
   expect(editError).toMatchObject({ field: 'labels' });
+  await drain(partitionOf(routeOf(agentId)!));
   expect(
     (await readSubject(pool, agentId, async () => true, undefined, new Uint8Array(32).fill(1)))?.subject.labels,
   ).toEqual({ ja: 'Renamed display name' });

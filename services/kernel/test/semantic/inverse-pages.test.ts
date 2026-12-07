@@ -8,7 +8,8 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { createRealAccess } from './real-access.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
@@ -29,6 +30,7 @@ const kernel = createKernel({
     overrides: JSON.stringify({ 'new-account': { write: { maximum: 1000, seconds: 60 } } }),
   }),
   tokens: ring,
+  receiptKeys: testReceiptKeys(),
   routeKey: new Uint8Array(32).fill(81),
 });
 const projection = linkProjection(pool);
@@ -239,7 +241,7 @@ test("an inverse page follows a holder's label change once the projection catche
     subject: first,
     labels: { en: 'Zulu' },
     release: { digest: releaseDigest(release), release },
-    authorize: async () => true,
+    ...(await subjectIdentityEditor(pool, access, 'editor')),
   });
   await catchUp();
   const result = await page(target, 'ex:name');

@@ -1,5 +1,5 @@
 import { createAccess } from '../../../src/access/index.ts';
-import { accessCheck } from '../../../src/request/access-check.ts';
+import { accessCommandAuthorization } from '../../../src/request/access.ts';
 import { deadlineFor } from '../../../src/request/deadline.ts';
 import { SHELF_TYPE_SYNC_WORKFLOW, shelfTypeSyncWorkflowId } from '../../../src/library/shelf-contract.ts';
 import { routeOf } from '../../../src/route/route.ts';
@@ -27,14 +27,24 @@ export function createNativeShelvesTypeFixture(world: NativeConformanceWorld) {
       if (route === null) throw new TypeError('Subject id must carry a valid route');
       const context = { pool, deadline: deadlineFor(30_000) };
       const actor = await access.authenticate(world.native.token('steward'), context);
-      const authorize = await accessCheck(access, actor, 'subject:create', { route, id: subjectId }, context);
+      if (actor.kind !== 'account') throw new Error('Expected authenticated shelf steward');
+      const authorization = await accessCommandAuthorization(
+        access,
+        actor,
+        'subject:create',
+        { route, id: subjectId },
+        context,
+        () => new Error('Shelf subject type update denied'),
+      );
       const release = await activeRelease(pool);
       if (!release) return unavailable('semantic/definitions.ts:activeRelease');
       const command = await updateSubjectIdentity(pool, {
         subject: subjectId,
         type,
         release,
-        authorize,
+        actor,
+        idempotencyKey: crypto.randomUUID(),
+        authorization,
         deadline: context.deadline,
         clock: () => new Date(world.now()),
       });

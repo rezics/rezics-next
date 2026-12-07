@@ -17,10 +17,12 @@ import {
   currentCommand,
   currentCommandResources,
   preflightCommandReceipt,
+  principalCommandIdentity,
   type CommandAuthorization,
   type CommandTransaction,
   type LegacyCommandOptions,
 } from '../command/command.ts';
+import { requestDigest } from '../command/request.ts';
 import type { AccessCheck, AccountActor, Resource } from '../request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { type AgentSelfSource as CandidateAgentSelfSource } from './fences.ts';
@@ -34,7 +36,7 @@ import {
   stagedFollowsReservationEnabled,
 } from './selected-follows-adoption-reservation.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
-import { LINK_KEYS_CHANGED } from './events.ts';
+import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from './events.ts';
 import { holderFacts } from './link-keys.ts';
 import updateIdentity from './update-subject-identity.sql';
 import readIdentitySubject from './candidates-read-adoption-subject.sql';
@@ -46,7 +48,7 @@ import insertSubject from './create-subject.sql';
 import changePartitionSubjectCount from './change-partition-subject-count.sql';
 import readLabelChoicesStatement from './read-label-choices.sql';
 import readSubjectStatement from './read-subject.sql';
-import readIdentityVisibility from './read-visibility.sql';
+import readSubjectIdentity from './read-subject-identity.sql';
 import { readWriteItemDetails, type ItemTypeDetails } from './public-subject-facts.ts';
 export { readItemDetails, readItemTypes, readLabels, type ItemTypeDetails } from './public-subject-facts.ts';
 import { writeFacts } from './write-facts.ts';
@@ -499,7 +501,9 @@ export async function readLabelChoices(
   return labels;
 }
 
-/** Identity writers share this command so every outbound projection follows label and type changes. */
+const UPDATE_SUBJECT_IDENTITY = 'subject.update_identity';
+
+/** Update communal identity facts and retain their source history with the projection events. */
 export async function updateSubjectIdentity(
   pool: Pool,
   options: {
@@ -507,53 +511,73 @@ export async function updateSubjectIdentity(
     labels?: Record<string, string>;
     type?: string;
     release: { digest: string; release: Release };
-    authorize: AccessCheck;
+    actor: AccountActor;
+    idempotencyKey: string;
+    authorization: CommandAuthorization;
     deadline?: number;
     clock?: () => Date;
   },
 ) {
-  const route = routeOf(options.subject);
+  const { subject, type: requestedType, actor, idempotencyKey, authorization } = options;
+  const route = routeOf(subject);
   if (route === null) throw new SubjectInputError([{ pointer: '/subject', code: 'invalid_format' }]);
+  const authority = authorization.resource;
+  if (
+    authorization.action !== 'subject:create' ||
+    !(
+      (authority.route === route && authority.id === subject) ||
+      (authority.route === 0 && authority.id === GLOBAL_SUBJECT_CONTEXT)
+    )
+  )
+    throw new SubjectAccessDeniedError();
+  const release = { ...options.release };
+  const labels = options.labels && structuredClone(options.labels);
+  const partition = partitionOf(route);
+  const digest = requestDigest(UPDATE_SUBJECT_IDENTITY, actor, {
+    subject,
+    labels,
+    type: requestedType,
+    release: release.digest,
+  });
   return runIdentityTerminalCommand(
     pool,
     {
-      partition: partitionOf(route),
-      clock: options.clock,
+      ...principalCommandIdentity(actor),
+      receipt: { kind: UPDATE_SUBJECT_IDENTITY, key: idempotencyKey, digest },
+      partition,
+      ...(options.clock === undefined ? {} : { clock: options.clock }),
       ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
       authorization: {
-        action: 'subject:create',
-        resource: { route, id: options.subject },
-        denied: () => new SubjectAccessDeniedError(),
-        async authorize(tx, attempt) {
-          if (!(await options.authorize(tx, attempt.time))) throw new SubjectAccessDeniedError();
-          return 'execute';
+        ...authorization,
+        async authorize(tx, attempt, evidence) {
+          const mode = await authorization.authorize(tx, attempt, evidence);
+          // Replays still owe the same live resource and derived-agent checks.
+          const identity = await readSubjectIdentity.run(tx, { route, subject_id: subject, partition_no: partition });
+          if (identity?.visibility !== 'visible') throw new SubjectAccessDeniedError();
+          if (identity.redirect) throw new SubjectRedirectError(subject, identity.redirect);
+          if (labels !== undefined) {
+            const agent = (await accountAgentsForSubjects(tx, [subject])).get(subject);
+            if (agent && agent.agent_id === subject && !agent.verified) throw new AccountAgentLabelEditError();
+          }
+          return mode;
         },
       },
     },
     async (tx, { transactionId }) => {
       const sourceSet = await beginSemanticRecordSourceSet(tx);
-      const visibility = await readIdentityVisibility.run(tx, { route, subject_id: options.subject });
-      if (visibility?.visibility !== 'visible') throw new SubjectAccessDeniedError();
-      if (options.labels !== undefined) {
-        const agents = await accountAgentsForSubjects(tx, [options.subject]);
-        const agent = agents.get(options.subject);
-        if (agent && agent.agent_id === options.subject && !agent.verified) throw new AccountAgentLabelEditError();
-      }
-      const before = await holderFacts(tx, options.subject, options.release.release);
-      const type = options.type ?? before.type;
-      if (!options.release.release.types[type])
-        throw new SubjectInputError([{ pointer: '/type', code: 'unsupported' }]);
-      const facts = options.labels === undefined ? [] : itemFacts(options.subject, { labels: options.labels });
+      const before = await holderFacts(tx, subject, release.release);
+      const type = requestedType ?? before.type;
+      if (!release.release.types[type]) throw new SubjectInputError([{ pointer: '/type', code: 'unsupported' }]);
+      const facts = labels === undefined ? [] : itemFacts(subject, { labels });
       const latest = listed(
         (await readSubjectStatement.run(tx, {
           route,
-          subject_id: options.subject,
+          subject_id: subject,
           probe_global_properties: false,
           public_detail: false,
         })) as SubjectReadRow[] | SubjectReadRow | null,
       );
-      if (latest[0]?.redirect) throw new SubjectRedirectError(options.subject, latest[0].redirect);
-      const state = await readIdentitySubject.run(tx, { route, subject_id: options.subject });
+      const state = await readIdentitySubject.run(tx, { route, subject_id: subject });
       if (
         !state ||
         state.current_facts + facts.length > 512 ||
@@ -561,12 +585,11 @@ export async function updateSubjectIdentity(
       )
         throw new SubjectInputError([{ pointer: '/labels', code: 'out_of_range' }]);
       const revision = (latest[0]!.revision ?? 0) + 1;
-      await collectSemanticRecordFacts(tx, options.subject, before.facts);
       await updateIdentity.run(tx, {
         route,
-        subject_id: options.subject,
+        subject_id: subject,
         type,
-        release: options.release.digest,
+        release: release.digest,
         revision,
         transaction_id: transactionId,
         source: null,
@@ -574,53 +597,54 @@ export async function updateSubjectIdentity(
           facts.map((fact) => ({ slot_id: fact.slot_id, language: fact.language, body: fact.body })),
         ),
       });
-      await collectSemanticRecordFacts(tx, options.subject, facts, revision);
-      const keysChanged = options.labels !== undefined || type !== before.type;
+      const keysChanged = labels !== undefined || type !== before.type;
       const publicationEvents: { type: string; subject: string; data: unknown }[] = [];
       await recordSubjectPageDiff(
         tx,
-        options.subject,
+        subject,
         transactionId,
         await subjectPageFacts(
           tx,
-          options.subject,
+          subject,
           before.facts.filter((f) => f.kind === 'label'),
-          options.release.release,
+          release.release,
         ),
         await subjectPageFacts(
           tx,
-          options.subject,
-          (await holderFacts(tx, options.subject, options.release.release)).facts.filter((f) => f.kind === 'label'),
-          options.release.release,
+          subject,
+          (await holderFacts(tx, subject, release.release)).facts.filter((f) => f.kind === 'label'),
+          release.release,
         ),
         publicationEvents,
       );
-      if (type !== before.type) await invalidateSubjectPage(tx, options.subject, transactionId, publicationEvents);
+      if (type !== before.type) await invalidateSubjectPage(tx, subject, transactionId, publicationEvents);
       await sealSemanticRecordSourceSet(tx, sourceSet);
-      return {
-        value: { revision },
-        events: [
-          ...publicationEvents,
-          {
-            type: 'com.rezics.subject.revised.v1',
-            subject: options.subject,
-            data: { id: options.subject, revision, kind: 'identity' },
-          },
-          ...(keysChanged
-            ? (['holder', 'target'] as const).map((direction) => ({
-                type: LINK_KEYS_CHANGED,
-                subject: options.subject,
-                data: {
-                  subject: options.subject,
-                  direction,
-                  revision,
-                  security_revision: Number(visibility.securityRevision),
-                  cursor: [],
-                },
-              }))
-            : []),
-        ],
-      };
+      const events = [
+        ...publicationEvents,
+        {
+          type: SUBJECT_REVISED,
+          subject,
+          data: { id: subject, revision, kind: 'identity' },
+        },
+        ...(keysChanged
+          ? (['holder', 'target'] as const).map((direction) => ({
+              type: LINK_KEYS_CHANGED,
+              subject,
+              data: {
+                subject,
+                direction,
+                revision,
+                security_revision: Number(latest[0]!.security_revision),
+                cursor: [],
+              },
+            }))
+          : []),
+      ];
+      await declareCommandHistory(tx, UPDATE_SUBJECT_IDENTITY, {
+        response: { artifactType: 'command-receipt/v1', accounts: [] },
+        events: events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
+      });
+      return { value: { revision }, events };
     },
   );
 }
