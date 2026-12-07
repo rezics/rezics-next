@@ -130,7 +130,7 @@ function fixture(nativeReply?: (index: string) => unknown) {
       checkouts++;
       activeCheckouts++;
       return {
-        async query(input: string | { text: string; name?: string }) {
+        async query(input: string | { text: string; name?: string; values?: readonly unknown[] }) {
           const query = typeof input === 'string' ? { text: input } : input;
           if (/^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(query.text))
             return { command: query.text.split(' ')[0], rows: [] };
@@ -185,7 +185,8 @@ function fixture(nativeReply?: (index: string) => unknown) {
             return { rows: keywordIdentityRows(keywordCount) };
           }
           if (query.name === 'book_rank_first_final_v2') {
-            return { rows: [{ covered: true, read_only: true, examined: retainedHits.length }] };
+            const examined = JSON.parse(query.values?.[10] as string).length;
+            return { rows: [{ covered: true, read_only: true, examined }] };
           }
           if (query.name === 'book_rank_first_parent_v2') {
             calls.parent++;
