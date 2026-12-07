@@ -13,7 +13,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | Neon item | Status | Installed work or remaining decision |
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | Isolated four-listener runs exercise the ordinary server. The proposed default 4–6-process launcher still needs an aggregate admission and connection-budget qualification. The historical one- and four-process rates span distinct revisions and seeds. |
-| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. The all-route single-entry and one-checkout targets remain open. |
+| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. The all-route single-entry and one-checkout targets remain open. |
 | P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. Qualification still needs aggregate body, bearer and data caps across listeners under competing traffic. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
@@ -334,10 +334,9 @@ include time until the client handles the reply. PostgreSQL can become idle with
 intervals. Detail's `BEGIN`, `SET` and `COMMIT` accounted for 5,046 submissions and approximately
 23,152 ms of wall time, about 30% of the sample lease total. The largest named statement family
 was the anonymous permission formula, with 1,578 submissions and 8,652 ms. Keep live permission
-evaluation on the addressed snapshot. The next checkout candidate is one native exchange for
-opening the snapshot and setting its initial local deadline where the owner permits such an
-exchange. The admission and recovery probes must distinguish committed cleanup from lost or
-failed setup before a shared helper uses it.
+evaluation on the addressed snapshot. The control and deadline SQL spans show where fewer
+round trips can reduce lease occupancy. The profile sums overlapping operations. A paired run
+is needed to estimate the change in capacity.
 
 `7e61ca8aa3165` combines the bounded per-home related Subject and identity point probes into one
 statement per read phase. Each point carries its exact route, Subject and home bounds. The caller's
@@ -347,6 +346,83 @@ statements per property as it builds the display, preserving the existing relati
 `9fdf86a3fe779` dispatches the compiled statement directly, avoiding a separate runtime type
 probe. The exact dispatch test counts the native commands at the checked-out client.
 
+Native run `mxdb9eqb-b1f3f265` at `9fdf86a3fe779` passed six tests. The two-home fixture observed
+one command for each of the identity and label batches, rejected a mismatched home binding, and
+checked exact labels, visibility changes, redirect behavior, Edition's pinned identities and
+Consent's current Access decisions. The earlier mounted Detail run at `7e61ca8aa3165` passed the
+two original HTTP reader cases. The historical Edition HTTP fixture reached a retired Realm route
+while building its seed. The direct Edition check exercises the updated read owner without that
+fixture prerequisite.
+
 [A diagnostic receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/profile-native-a.log) ·
 [Lease score](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/profile-native-a-grade.json) ·
+[Related-point and Consent receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/compiled-related-native.log) ·
 [Fixture observer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/profile/services/kernel/test/search/book-lease-profile.ts)
+
+### Bounded Detail transaction setup and Search receiving
+
+`6832a63e2df46` puts the repeatable-read opening and local statement timeout in one Simple
+Query exchange for selected anonymous Global Detail reads. Both native command replies and open
+transaction status must arrive before the read callback. An individually metered owner retains
+both admission points. The existing lifetime owns each terminal commit, confirmed rollback or
+connection discard. The PostgreSQL control confirmed a repeatable-read, read-only transaction
+with the requested local timeout, restoration on rollback and recovery from a rejected setup.
+`5258204711143` passes an explicit false flag when the Detail option is absent, matching the tested
+branch decision and the type contract for exact optional properties.
+
+The merge follow-up `mxdbhjqw-da8d1b05` at `9fdf86a3fe779` reached Search receiving and failed
+on the repeated undeclared SQL fingerprint
+`1213e268b784b0be38b2bdfc19e1c8d5e8df238e4cfc864ae846d0601677d849`. Search left the
+native merge publication pending. `69dbbce2783c5` aligns the exact receiving declaration with
+the compiled one-row public Rating read already used by Search. Its work bound is unchanged.
+[First failed merge reproduction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/compiled-related-merge.log) ·
+[PostgreSQL setup control](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/batch-open-protocol.log)
+
+The combined check uses the same disposable PostgreSQL and OpenSearch fixtures, with durability
+enabled and both Search publishers active during the mounted merge.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b,c --estimate-ms 340000 --max-ms 1100000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
+  test/semantic/read-statement-lifetime.test.ts test/semantic/read-transaction-lifetime.test.ts \
+  test/semantic/request-deadline-reads.test.ts test/semantic/subjects-http.test.ts \
+  test/semantic/merges.test.ts -- --test-name-pattern \
+  'combined transaction setup|late checkout|uncertain phases|expiry retires|nested reads reuse|semantic read|expired subject read|public Detail shares|a read returns the subject|survivor gathers the links'
+```
+
+Run `mxdbs4uo-71c1130c` at `6832a63e2df46` passed ten selected cases. The native transaction
+test counted one opening exchange, checked isolation and the timeout on its PostgreSQL backend,
+verified rollback after a rejected setup and confirmed the original setting and backend were
+reusable. It also observed distinct setup statements for a metered pool. Both mounted Detail
+cases passed, including the combined setup on the actual HTTP path. The original merge test
+passed and confirmed the published redirect and consolidated links. Recoverable serialization
+and Search receiving retries occurred before successful publication. The run exited with one
+fixture failure because the mounted 503 test had no receipt key. `4e207e787e662` adds the standard
+test receipt key. Follow-up `mxdc0bek-68d9faf8` then reached the endpoint and logged deadline
+expiry before database dispatch. The one-millisecond fixture budget prevented its database
+delay from being exercised in either attempt. `977ad7cbe6206` warms the mounted request with
+a realistic budget, delays the checked-out read beyond it and checks recovery on the same path.
+Both follow-ups select the single affected case.
+
+Run `mxdc79af-c28e276f` at `977ad7cbe6206` passed that case on C on the first attempt. The
+ordinary HTTP path returned 404, then a retryable 503 with `deadline_exceeded` after checkout,
+then 404 after the induced delay was removed. The ten earlier passing cases retain their native
+receipts. The final fixture-only run reused them. For this batch, measuring the isolated follow-up
+on C took about 116 seconds. The preceding run on B took about 199 seconds, with its dependency
+phase spending roughly 102 seconds waiting for host pressure to recover. These are observed run
+times for different fixture revisions. Later capacity qualification should price the next
+combined application revision with the matched single-A offer schedule.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b,c --estimate-ms 160000 --max-ms 650000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/semantic/request-deadline-reads.test.ts -- --test-name-pattern 'expired subject read'
+
+bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 160000 --max-ms 650000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/semantic/request-deadline-reads.test.ts -- --test-name-pattern 'expired subject read'
+```
+
+[Combined native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/detail-and-merge-native.log) ·
+[Initial mounted deadline follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/mounted-deadline-native.log) ·
+[Mounted deadline during a read](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/mounted-deadline-during-read-native.log)
