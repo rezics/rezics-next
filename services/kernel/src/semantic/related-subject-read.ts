@@ -107,14 +107,22 @@ function isPool(value: Pool | PoolClient): value is Pool {
 }
 
 /** Labels of the requested ids, following one redirect, from this related-read episode. */
-export async function readRelated(db: Pool | PoolClient, ids: readonly string[]) {
+export async function readRelated(
+  db: Pool | PoolClient,
+  ids: readonly string[],
+  authorize?: (visible: ReadonlySet<string>) => Promise<ReadonlyMap<string, boolean>>,
+) {
   assertBatch(ids, 'A related read accepts at most 256 ids');
   const assemble = async (client: PoolClient) => {
     const episode: RelatedEpisode = { ids: [] };
     const states = await loadRelatedInEpisode(client, ids, episode);
+    const decisions = authorize
+      ? await authorize(new Set(ids.filter((id) => states.get(id)?.visibility === 'visible')))
+      : undefined;
+    const readable = decisions ? ids.filter((id) => decisions.get(id) === true) : ids;
     const targets = [
       ...new Set(
-        ids.flatMap((id) => {
+        readable.flatMap((id) => {
           const state = states.get(id);
           return state?.visibility === 'visible' && state.redirect ? [state.redirect] : [];
         }),
@@ -122,7 +130,7 @@ export async function readRelated(db: Pool | PoolClient, ids: readonly string[])
     ];
     const targetStates = targets.length > 0 ? await loadRelatedInEpisode(client, targets, episode) : states;
     const related: Record<string, { labels: Item['labels']; redirect?: string }> = {};
-    for (const id of ids) {
+    for (const id of readable) {
       const state = states.get(id);
       if (!state || state.visibility !== 'visible') continue;
       const target = state.redirect;

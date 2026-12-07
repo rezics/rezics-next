@@ -2213,7 +2213,7 @@ export type SubjectReadingApplication = Readonly<{
     options?: SummaryObservationOptions,
   ) => Promise<SubjectSummaryObservation>;
   readSubjectCorrectionActions(input: SubjectCorrectionActionsInput): Promise<SubjectCorrectionActions>;
-  readRelated(db: Pool | PoolClient, ids: readonly string[]): ReturnType<typeof readRelatedNative>;
+  readRelated: typeof readRelatedNative;
   loadRelated(client: object, ids: readonly string[]): ReturnType<typeof loadRelated>;
   readPage(input: SubjectReadingPageRequest): Promise<SubjectReadingPageResult>;
 }>;
@@ -2262,9 +2262,39 @@ async function readSubjectPage(
     if (routeOf(id) === null) return async () => false;
     return input.authorization.prepareSummary(id, batch);
   }, input.authorization.prepareSummaryBatch);
+  function readReferences(
+    ids: readonly string[],
+    decide: SubjectSummaryBatchAuthorizer,
+    useObservedVisibility = false,
+  ) {
+    return withReadTransaction(
+      pool,
+      async (client) => {
+        if (useObservedVisibility) {
+          // Authorize the original ids against this label read's snapshot before following redirects.
+          return application.readRelated(client, ids, (visible) =>
+            decide(client, ids, async (_client, candidates) =>
+              Object.fromEntries(candidates.map((id) => [id, visible.has(id)])),
+            ),
+          );
+        }
+        const allowed = await decide(client, ids);
+        return application.readRelated(
+          client,
+          ids.filter((id) => allowed.get(id) === true),
+        );
+      },
+      deadline,
+    );
+  }
+  function prepareReferences(subject: Item) {
+    const ids = relatedIds(subject);
+    if (ids.subjectIds.size > 256) throw new TypeError('A related read accepts at most 256 ids');
+    return { propertyIds: ids.propertyIds, readableIds: [...ids.subjectIds].filter((id) => routeOf(id) !== null) };
+  }
   const synopsisAnchors: SubjectComponent[] = [];
   const read = await input
-    .runNative((yieldAdmission) => {
+    .runNative(async (yieldAdmission) => {
       const options: SubjectReadOptions = {
         languages: input.languages,
         ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
@@ -2310,7 +2340,7 @@ async function readSubjectPage(
         prepareAuthorize: (id) => input.authorization.prepareDetail(id, yieldAdmission),
         readAs: input.readAs,
       };
-      return readSubjectNative(
+      const native = await readSubjectNative(
         ports,
         application.readSubjectSummaries,
         pool,
@@ -2320,6 +2350,14 @@ async function readSubjectPage(
         routeKey,
         options,
       );
+      if (!native) return null;
+      if (!reuseSnapshotVisibility || native.globalRevisionRelease?.digest !== native.result.subject.release)
+        return { ...native, relatedRead: undefined };
+      const related = prepareReferences(native.result.subject);
+      const references = related.readableIds.length
+        ? await readReferences(related.readableIds, await input.authorization.prepareSummaryBatch(), true)
+        : {};
+      return { ...native, relatedRead: { ...related, references } };
     })
     .catch((error: unknown) => {
       if (error instanceof SubjectRedirectError) return { redirect: error } as const;
@@ -2329,14 +2367,6 @@ async function readSubjectPage(
   if (!read) return { kind: 'not-found' };
   const { result } = read;
 
-  const { propertyIds, subjectIds } = relatedIds(result.subject);
-  const relatedList = [...subjectIds];
-  const readableIds = relatedList.length <= 256 ? relatedList.filter((id) => routeOf(id) !== null) : [];
-  const shareCurrentBase =
-    actor.kind === 'anonymous' &&
-    input.context === GLOBAL_SUBJECT_CONTEXT &&
-    result.subject.type === 'schema:Book' &&
-    readableIds.length > 0;
   // The Global snapshot already validated the exact effective release for this Subject.
   // Other Contexts still resolve the stored digest through their current native custody.
   const release =
@@ -2344,24 +2374,13 @@ async function readSubjectPage(
       ? read.globalRevisionRelease.release
       : await ports.readRelease(pool, result.subject.release);
   if (!release) throw new Error('Subject revision release is missing');
-  if (relatedList.length > 256) throw new TypeError('A related read accepts at most 256 ids');
-  let references: Awaited<ReturnType<typeof readRelatedNative>> = {};
-  if (readableIds.length) {
-    const decideRelated = await input.authorization.prepareSummaryBatch();
-    references = await input.runNative(() =>
-      withReadTransaction(
-        pool,
-        async (client) => {
-          const decisions = await decideRelated(client, readableIds);
-          return application.readRelated(
-            client,
-            readableIds.filter((id) => decisions.get(id) === true),
-          );
-        },
-        deadline,
-      ),
-    );
+  const { propertyIds, readableIds } = read.relatedRead ?? prepareReferences(result.subject);
+  let references: Awaited<ReturnType<typeof readRelatedNative>> = read.relatedRead?.references ?? {};
+  if (!read.relatedRead && readableIds.length) {
+    const decide = await input.authorization.prepareSummaryBatch();
+    references = await input.runNative(() => readReferences(readableIds, decide));
   }
+  const shareCurrentBase = reuseSnapshotVisibility && result.subject.type === 'schema:Book' && readableIds.length > 0;
   const referencedIds = Object.entries(references).map(([id, value]) => value.redirect ?? id);
   const active = input.includeViewerActions || referencedIds.length ? await ports.readActiveRelease(pool) : null;
   const related: SubjectReadingPageAnswer['related'] = {};
@@ -2407,10 +2426,9 @@ async function readSubjectPage(
             deadline,
             release: active.release,
             authorize: authorizeSummary,
-            ...(reuseSnapshotVisibility &&
-              shareCurrentBase && {
-                prepareSnapshotDecisions: input.authorization.prepareSummaryBatch,
-              }),
+            ...(shareCurrentBase && {
+              prepareSnapshotDecisions: input.authorization.prepareSummaryBatch,
+            }),
           },
           referencedIds,
           { languages: input.languages },

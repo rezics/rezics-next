@@ -34,13 +34,38 @@ use the separate yield boundary. On disposable PostgreSQL 19, the anonymous Book
 expected Subject with one normal admission and released all permits. The measurement covers the single request's
 composition. Mixed-load queue time and throughput need their own paired run.
 
-For an anonymous Global Detail, property labels can reuse the immutable base release when the
-authorized Subject snapshot observed that exact digest as the active base. The mounted scalar Book
-case preserved the Subject and its property labels with zero additional release existence probes.
-The control on `fb28226f64b2e` issued one probe. Historical and composed revisions retain their
-existing lookup. The mounted historical case reads the original Book after a new active release
-removes its property. The current activation read used by related summaries and viewer actions
-remains separate. [Native HTTP controls](../../../services/kernel/test/semantic/subjects-http.test.ts)
+Global Detail can use the exact effective revision release from its authorized Subject snapshot. The mounted
+scalar Book case preserved the Subject and its property labels with zero additional release existence probes.
+The control on `fb28226f64b2e` issued one probe. The mounted historical case reads the original Book after a
+new active release removes its property. Other Contexts retain the stored release custody lookup. The current
+activation read used by related summaries and viewer actions remains separate. [Native HTTP controls](../../../services/kernel/test/semantic/subjects-http.test.ts)
+
+For an unmetered anonymous Global Detail with an effective revision release validated in the Subject snapshot,
+the main Subject read and current reference labels now share one normal admission. They keep independent database snapshots. The
+label snapshot supplies the original reference visibility to the existing Access decision for every requested ID.
+Only allowed references proceed to redirect resolution, which still checks the target in that snapshot. The final
+imported-Source disclosure check still observes current custody before returning the answer. Other shapes retain
+their existing admission and evidence path; metered work requires its own accounting proof.
+
+The mounted PostgreSQL 19 pair used the same scalar Book and a Book with public and moderated author references.
+The linked request went from two normal admissions to one and from one standalone reference visibility statement
+to zero. The scalar request used one admission in both arms. The public author label and signed Detail session
+were returned, and the hidden author was absent from the response. Both arms passed the mounted HTTP file.
+Candidate `mxcu3yie-328fafc0` also passed the Source withdrawal file, for 16 tests and 248 assertions.
+The baseline `mxcu3x41-b57f3f5f` used `9fa99999c5bac`. The separate related-read freshness file passed
+three tests and failed in both arms when the internal identity writer omitted its command history declaration.
+[Mounted HTTP control](../../../services/kernel/test/semantic/subjects-http.test.ts) ·
+[Source withdrawal control](../../../services/kernel/test/semantic/subject-detail-source-withdrawal.test.ts) ·
+[Candidate receipt](../../../.temp/neon-performance-audit/side-effects-wave-4/detail-references/mounted-candidate-final.log) ·
+[Baseline receipt](../../../.temp/neon-performance-audit/side-effects-wave-4/detail-references/mounted-control-final.log)
+
+In the observed arm of A's earlier durable mixed run `mxbv9hr6-eb4c2467`, all 1,769 captured successful Details
+had two normal admissions. Detail accounted for 499.282 of 640.737 measured permit-seconds. The 1,721 successful
+Details with two positive in-window holds spent 419.457 seconds in the first and 74.279 seconds in the
+second. The reference work still uses permit time. This change removes a queue re-entry and a statement.
+Current mixed-load p95 and correct throughput require a matching load run.
+[Observed admission trace](../../../.temp/neon-performance-audit/a-mixed-durable-result/observed-http/listener-0/admission.json) ·
+[Managed A workload](capacity.md#post-merge-mixed-diagnostic)
 
 ## Calendar search opening metadata
 

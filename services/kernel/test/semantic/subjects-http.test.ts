@@ -20,8 +20,10 @@ import { activeRelease } from '../../src/semantic/definition-release-read.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 
 import { observeSql } from '../content/support/sql-observer.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import releaseExists from '../../src/semantic/definitions-exists.sql';
+import readRelatedVisibility from '../../src/semantic/read-subject-related-states.sql';
 import initializePublication from '../../src/semantic/subject-page-publication-initialize.sql';
 import lockPublication from '../../src/semantic/subject-page-publication-lock.sql';
 
@@ -38,10 +40,12 @@ afterAll(async () => {
 });
 
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(9)]]) };
+const receiptKeys = testReceiptKeys();
 const routeKey = new Uint8Array(32).fill(13);
 const accounts = {
   writer: '019a1b2c-3d4e-7f00-8a00-5ab1ec700001',
   reader: '019a1b2c-3d4e-7f00-8a00-4eade0000002',
+  readFixtureWriter: '019a1b2c-3d4e-7f00-8a00-5ab1ec700003',
   moderator: '019a1b2c-3d4e-7f00-8a00-0d0000000012',
 };
 const realAccess = await createRealAccess(admin, accounts, [
@@ -52,11 +56,19 @@ const realAccess = await createRealAccess(admin, accounts, [
   'definitions:activate',
   'gate:definition_publication',
 ]);
-const kernel = createKernel({ pool, access: realAccess.access, tokens, routeKey, writeRate: realAccess.writeRate });
+const kernel = createKernel({
+  pool,
+  access: realAccess.access,
+  tokens,
+  receiptKeys,
+  routeKey,
+  writeRate: realAccess.writeRate,
+});
 
 beforeAll(async () => {
   await bootstrapRelease(pool, bundledRelease);
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'writer', 'subject:create');
+  await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'readFixtureWriter', 'subject:create');
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'moderator', 'moderation:hide');
 });
 
@@ -101,6 +113,11 @@ async function catchUpLinks(id: string): Promise<void> {
 
 const create = (body: Record<string, unknown>, key = `"${randomUUID()}"`, token = 'writer') =>
   call('POST', '/v1/subjects', { token, key, body: { type: 'schema:Book', ...body } });
+async function createReadFixture(body: Record<string, unknown>, key?: string) {
+  const created = await create(body, key, 'readFixtureWriter');
+  expect(created.response.status, JSON.stringify(created.body)).toBe(201);
+  return created;
+}
 const author = (id: string) => ({ property: { id: 'schema:author' }, value: { type: 'value', content: id } });
 
 test('a Book create replays the same acknowledgement bytes for a quantity statement', async () => {
@@ -464,6 +481,7 @@ test('a Book creation refused its native permit performs no effective release re
     pool,
     access: realAccess.access,
     tokens,
+    receiptKeys,
     routeKey,
     writeRate: realAccess.writeRate,
     admission,
@@ -523,45 +541,69 @@ test('a create needs an account, a structured idempotency key, a valid item and 
   });
 });
 
-test('a public subject read completes its permission checks with one normal permit', async () => {
+test('public Detail shares one normal permit and one current permission observation for its related labels', async () => {
   const property = 'schema:wordCount';
-  const created = await create({
-    type: 'schema:Book',
+  const scalar = await createReadFixture({
     labels: { en: 'Single permit' },
     statements: {
       [property]: [{ property: { id: property }, value: { type: 'value', content: { amount: '+100002', unit: '1' } } }],
     },
   });
-  expect(created.response.status).toBe(201);
-  const id = created.body.subject.id as string;
-  await catchUpLinks(id);
+  const writer = await createReadFixture({ type: 'schema:Person', labels: { en: 'Public author' } });
+  const hidden = await createReadFixture({ type: 'schema:Person', labels: { en: 'Hidden author' } });
+  const writerId = writer.body.subject.id as string;
+  const hiddenId = hidden.body.subject.id as string;
+  const linked = await createReadFixture({
+    labels: { en: 'Single permit with a related subject' },
+    statements: { 'schema:author': [author(writerId), author(hiddenId)] },
+  });
+  const concealed = await call('POST', `/v1/subjects/${hiddenId}:hide`, {
+    token: 'moderator',
+    key: `"${randomUUID()}"`,
+    body: { reason: 'Keep the author hidden on the linked Detail.' },
+  });
+  expect(concealed.response.status).toBe(200);
+  for (const created of [scalar, linked]) await catchUpLinks(created.body.subject.id);
   const admission = new Admission({ permits: 1, reserved: 1, queue: 2 });
   const prepare = spyOn(admission, 'prepare');
   const run = spyOn(admission, 'run');
-  const app = createKernel({ pool, access: realAccess.access, tokens, routeKey, admission });
+  const app = createKernel({ pool, access: realAccess.access, tokens, receiptKeys, routeKey, admission });
   const trace = observeSql(pool);
   try {
-    const result = await app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
-    expect(result.status).toBe(200);
-    expect(await result.json()).toMatchObject({
-      subject: { id },
-      related: { [property]: { labels: bundledRelease.properties[property]!.labels } },
-    });
+    for (const [created, related] of [
+      [scalar, { [property]: { labels: bundledRelease.properties[property]!.labels } }],
+      [linked, { [writerId]: { labels: { en: 'Public author' }, type: 'schema:Person' } }],
+    ] as const) {
+      const id = created.body.subject.id as string;
+      const first = run.mock.calls.length;
+      const path = `/v1/subjects/${id}`;
+      const result = await app.handle(new Request(`http://kernel.test${path}`));
+      expect(result.status).toBe(200);
+      const response = await result.text();
+      const body = JSON.parse(response);
+      expect(body).toMatchObject({ subject: { id }, related });
+      expect(body.related).not.toHaveProperty(hiddenId);
+      expect(response).not.toContain(hiddenId);
+      expect(run.mock.calls.slice(first).filter(([lane]) => lane === 'normal')).toHaveLength(1);
+      expect(decodeSession(tokens, 'anonymous', result.headers.get(SESSION_HEADER)!)).toHaveLength(1);
+    }
+    expect(trace.records.filter(({ statement }) => statement === readRelatedVisibility.sql)).toHaveLength(0);
     expect(trace.records.filter(({ statement }) => statement === releaseExists.sql)).toHaveLength(0);
   } finally {
     await trace.close();
   }
   expect(prepare.mock.calls[0]?.[2]).toEqual(expect.any(Function));
-  expect(run.mock.calls.filter(([lane]) => lane === 'normal')).toHaveLength(1);
   expect(admission.running.normal).toBe(0);
   expect(admission.waiting).toBe(0);
 }, 60_000);
 
 test('a read returns the subject, its session token and the labels of its properties and readable subjects', async () => {
-  const soseki = (await create({ type: 'schema:Person', labels: { en: 'Natsume Sōseki' } })).body.subject.id as string;
-  const secret = (await create({ type: 'schema:Person', labels: { en: 'Unreadable' } })).body.subject.id as string;
+  const authorFixture = await createReadFixture({ type: 'schema:Person', labels: { en: 'Natsume Sōseki' } });
+  const soseki = authorFixture.body.subject.id as string;
+  const secret = (await createReadFixture({ type: 'schema:Person', labels: { en: 'Unreadable' } })).body.subject
+    .id as string;
   const source = { property: { id: 'schema:url' }, value: { type: 'value', content: 'https://example.org/kokoro' } };
-  const created = await create({
+  const created = await createReadFixture({
     type: 'schema:Book',
     labels: { en: 'Kokoro' },
     statements: { 'schema:author': [{ ...author(soseki), references: [{ parts: [source] }] }, author(secret)] },
@@ -627,7 +669,8 @@ test('a read returns the subject, its session token and the labels of its proper
     realAccess.readChecks.filter(({ action }) => action === 'subject:read').map(({ resource }) => resource.id),
   ).not.toContain(secret);
 
-  const platform = (await create({ type: 'skos:Concept', labels: { en: 'Test platform' } })).body.subject.id as string;
+  const platform = (await createReadFixture({ type: 'skos:Concept', labels: { en: 'Test platform' } })).body.subject
+    .id as string;
   const gamePlatform = {
     property: { id: 'schema:gamePlatform' },
     value: { type: 'value', content: platform },
@@ -640,7 +683,7 @@ test('a read returns the subject, its session token and the labels of its proper
       },
     ],
   };
-  const game = await create({
+  const game = await createReadFixture({
     type: 'schema:VideoGame',
     labels: { en: 'VN game work' },
     statements: { 'schema:gamePlatform': [gamePlatform] },
@@ -672,22 +715,22 @@ test('a read returns the subject, its session token and the labels of its proper
 });
 
 test('anonymous inverse relation pages keep current summaries and continuation across source homes', async () => {
-  const person = (await create({ type: 'schema:Person', labels: { en: 'Cross-home author' } })).body.subject
-    .id as string;
+  const authorFixture = await createReadFixture({ type: 'schema:Person', labels: { en: 'Cross-home author' } });
+  const person = authorFixture.body.subject.id as string;
   const homes = new Set<number>();
   const books: string[] = [];
   for (let index = 0; index < 3; index++) {
     let key = '';
     for (let attempt = 0; attempt < 10_000; attempt++) {
       const value = randomUUID();
-      const home = partitionOf(subjectTarget(routeKey, accounts.writer, value).route);
+      const home = partitionOf(subjectTarget(routeKey, accounts.readFixtureWriter, value).route);
       if (homes.has(home)) continue;
       homes.add(home);
       key = `"${value}"`;
       break;
     }
     if (!key) throw new Error('Unable to select distinct source homes for the inverse page fixture');
-    const created = await create(
+    const created = await createReadFixture(
       {
         labels: { en: `Cross-home book ${index}` },
         statements: { 'schema:author': [author(person)] },
@@ -717,7 +760,8 @@ test('anonymous inverse relation pages keep current summaries and continuation a
 });
 
 test('a malformed, missing or unreadable subject is the same 404', async () => {
-  const id = (await create({ type: 'schema:Person', labels: { en: 'Sanshirō' } })).body.subject.id as string;
+  const person = await createReadFixture({ type: 'schema:Person', labels: { en: 'Sanshirō' } });
+  const id = person.body.subject.id as string;
   const hidden = await call('POST', `/v1/subjects/${id}:hide`, {
     token: 'moderator',
     key: `"${randomUUID()}"`,
