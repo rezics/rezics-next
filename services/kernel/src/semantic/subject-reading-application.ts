@@ -166,7 +166,7 @@ export type SubjectReadOptions = {
   languages?: readonly string[];
   authorize?: SummaryDependencies['authorize'];
   prepareSummaryBatch?: () => Promise<SubjectSummaryBatchAuthorizer>;
-  reuseSnapshotVisibility?: boolean;
+  reuseSnapshotEvidence?: boolean;
   seen?: readonly SubjectComponent[];
   observeMissingCheckpoint?: boolean;
   deadline?: number;
@@ -1260,6 +1260,7 @@ export type SubjectReadRow = {
   release: string;
   fact_revision: number | null;
   fact_release: string | null;
+  fact_source: CandidateSource | null;
   slot_id: string | null;
   log_seq: number | null;
   operation: FactRow['operation'] | null;
@@ -1320,16 +1321,15 @@ async function supportedFacts(
   routeKey: Uint8Array | undefined,
   subject: string,
   facts: FactRow[],
-  nativeRevisions?: ReadonlySet<number>,
+  sources = new Map<number, CandidateSource | null>(),
 ): Promise<SupportedFact[]> {
   const revisions = [
     ...new Set(
       facts.flatMap(({ fact_revision }) =>
-        fact_revision != null && !nativeRevisions?.has(fact_revision) ? [fact_revision] : [],
+        fact_revision != null && !sources.has(fact_revision) ? [fact_revision] : [],
       ),
     ),
   ];
-  const sources = new Map<number, CandidateSource | null>();
   if (revisions.length) {
     const rows = listed(
       (await readHiddenStatement.run(client, { route: routeOf(subject)!, subject_id: subject, revisions })) as
@@ -1339,7 +1339,6 @@ async function supportedFacts(
     );
     for (const row of rows) sources.set(row.revision, row.source);
   }
-  for (const revision of nativeRevisions ?? []) sources.set(revision, null);
   const supported = facts.flatMap((fact) => {
     const revision = fact.fact_revision;
     return revision === null || revision === undefined || !sources.has(revision)
@@ -1676,12 +1675,13 @@ async function readSubjectNative(
         if (!component) return null;
         const rows = listed(
           (await readSubjectStatement.run(
-            preparedStatementClient(client, readSubjectStatement['~standard'].query.text, 'semantic_subject_detail_v5'),
+            preparedStatementClient(client, readSubjectStatement['~standard'].query.text, 'semantic_subject_detail_v6'),
             {
               route,
               subject_id: subjectId,
               probe_global_properties: context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements(),
               public_detail: summaries.anonymousDetail === true && !terminal,
+              include_term_sources: summaries.reuseSnapshotEvidence === true && !terminal,
             },
           )) as SubjectReadRow[] | SubjectReadRow | null,
         );
@@ -1848,6 +1848,12 @@ async function readSubjectNative(
           }
         }
         if (!allowed) return null;
+        const sources = new Map<number, CandidateSource | null>();
+        for (const row of rows) {
+          if (row.fact_revision === null) continue;
+          if (row.native_revision) sources.set(row.fact_revision, null);
+          else if (row.fact_source != null) sources.set(row.fact_revision, row.fact_source);
+        }
         return {
           freshnessRetry: false as const,
           active,
@@ -1861,9 +1867,7 @@ async function readSubjectNative(
             routeKey,
             subjectId,
             [...currentTerms(asFacts(rows)), ...statementFacts],
-            new Set(
-              rows.flatMap((row) => (row.native_revision && row.fact_revision !== null ? [row.fact_revision] : [])),
-            ),
+            sources,
           ),
           members:
             terminal || !rows[0]!.has_members
@@ -1900,7 +1904,7 @@ async function readSubjectNative(
   if (!snapshot) return null;
   const { rows, component, release, layerDigest, resolution, relationCounts, active } = snapshot;
   const reuseBookVisibility =
-    summaries.reuseSnapshotVisibility && rows[0]!.type === 'schema:Book' && !snapshot.members.length;
+    summaries.reuseSnapshotEvidence && rows[0]!.type === 'schema:Book' && !snapshot.members.length;
   const supported = await disclosedTargets(
     pool,
     release,
@@ -2256,8 +2260,7 @@ async function readSubjectPage(
 ): Promise<SubjectReadingPageResult> {
   const { runtime } = input;
   const { pool, routeKey, actor, access, deadline } = runtime;
-  const reuseSnapshotVisibility =
-    actor.kind === 'anonymous' && input.context === GLOBAL_SUBJECT_CONTEXT && !runtime.work;
+  const reuseSnapshotEvidence = actor.kind === 'anonymous' && input.context === GLOBAL_SUBJECT_CONTEXT && !runtime.work;
   const authorizeSummary = summaryAuthorization(async (id, batch) => {
     if (routeOf(id) === null) return async () => false;
     return input.authorization.prepareSummary(id, batch);
@@ -2298,8 +2301,8 @@ async function readSubjectPage(
       const options: SubjectReadOptions = {
         languages: input.languages,
         ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
-        reuseSnapshotVisibility,
-        ...(reuseSnapshotVisibility &&
+        reuseSnapshotEvidence,
+        ...(reuseSnapshotEvidence &&
           ports.readPublishedBookSummary && {
             readPublishedBookSummary: (original, digest) =>
               ports.readPublishedBookSummary!(runtime, original, input.languages, digest),
@@ -2351,7 +2354,7 @@ async function readSubjectPage(
         options,
       );
       if (!native) return null;
-      if (!reuseSnapshotVisibility || native.globalRevisionRelease?.digest !== native.result.subject.release)
+      if (!reuseSnapshotEvidence || native.globalRevisionRelease?.digest !== native.result.subject.release)
         return { ...native, relatedRead: undefined };
       const related = prepareReferences(native.result.subject);
       const references = related.readableIds.length
@@ -2380,7 +2383,7 @@ async function readSubjectPage(
     const decide = await input.authorization.prepareSummaryBatch();
     references = await input.runNative(() => readReferences(readableIds, decide));
   }
-  const shareCurrentBase = reuseSnapshotVisibility && result.subject.type === 'schema:Book' && readableIds.length > 0;
+  const shareCurrentBase = reuseSnapshotEvidence && result.subject.type === 'schema:Book' && readableIds.length > 0;
   const referencedIds = Object.entries(references).map(([id, value]) => value.redirect ?? id);
   const active = input.includeViewerActions || referencedIds.length ? await ports.readActiveRelease(pool) : null;
   const related: SubjectReadingPageAnswer['related'] = {};

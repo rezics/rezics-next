@@ -307,6 +307,23 @@ The reference and candidate issued 14,281 and 13,273 SQL commands. Mean request 
 latency was lower in 465 pairs. These numbers use sequential mounted HTTP and the local catalogue.
 The registered mixed workload uses its own frozen catalogue and independent body digests.
 
+An ordinary anonymous Global Detail now carries the original Source from the support revision
+already joined to each active term head in the main snapshot. The first sequence carries the
+payload for that head. Eight aliases in one language contributed one Source value, alongside
+one for the label head. Native revisions contribute known null evidence. An absent first
+sequence or a separate statement revision uses the existing exact revision lookup.
+
+The mounted pair went from one standalone support statement to zero for the imported
+term-only Book. A Book whose terms and selected statement used different Sources retained one
+batched statement and reduced its input from two revision keys to the statement key. The
+ordinary fence read and fresh closing disclosure check retained their own snapshots and owner
+proofs. The tests compare both Sources in the live result and then withdraw one while retaining
+the other's selected statement and attribution. The historical 72-title sample establishes
+the prevalence of imported terms. Aggregate p95 and correct throughput require a load pair.
+[Baseline receipt](../../../.temp/neon-performance-audit/side-effects-wave-6/detail-term-source/control-provenance.log) ·
+[Candidate receipt](../../../.temp/neon-performance-audit/side-effects-wave-6/detail-term-source/candidate-provenance.log) ·
+[Source support contract](../../../services/kernel/src/semantic/source-record-attribution-contract.md)
+
 On the frozen service source, the existing Context-default suite passed on both readers. Both
 also failed the same two of six decision cases and thirteen of seventeen attribution cases.
 Those failures remain open. The two Global adoption and rejection cases passed on both readers.

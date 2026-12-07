@@ -5,13 +5,16 @@ WITH input AS NOT MATERIALIZED (
   FROM (SELECT :route::integer AS route) AS requested
 ), policy AS NOT MATERIALIZED (
   SELECT :probe_global_properties::boolean AS probe_global_properties,
-         :public_detail::boolean AS public_detail
+         :public_detail::boolean AS public_detail,
+         :include_term_sources::boolean AS include_term_sources
 )
 SELECT s.subject_id::text AS id, s.type, account.account_id::text AS account,
        s.security_revision::text AS security_revision,
        redirect.target::text AS redirect, latest.revision, latest.release,
        s.has_global_properties, s.has_members, s.has_published_book_summary,
        r.revision AS fact_revision, r.release AS fact_release, r.native AS native_revision,
+       -- Alias values share a term head. Transmit its Source on the head's first fact only.
+       CASE WHEN policy.include_term_sources AND f.log_seq = f.first_seq THEN r.source END AS fact_source,
        f.slot_id::text AS slot_id, f.log_seq, f.operation, f.kind,
        f.language, f.property, f.statement_id::text AS statement_id, f.body
 FROM input CROSS JOIN policy
@@ -92,11 +95,11 @@ LEFT JOIN LATERAL (
 ) AS latest ON true
 LEFT JOIN LATERAL (
   SELECT fact.slot_id, fact.log_seq, fact.operation, fact.kind, fact.language, fact.property,
-         fact.statement_id, fact.body, fact.recorded_transaction_id
+         fact.statement_id, fact.body, fact.recorded_transaction_id, fact.first_seq
   FROM (
     SELECT current_term.slot_id, current_term.log_seq, current_term.operation, current_term.kind,
            current_term.language, current_term.property, current_term.statement_id, current_term.body,
-           current_term.recorded_transaction_id
+           current_term.recorded_transaction_id, head.first_seq
     FROM (
       SELECT slot_id, first_seq, support_transaction_id
       FROM semantic.term_head
@@ -119,7 +122,7 @@ LEFT JOIN LATERAL (
   ) AS fact
 ) AS f ON true
 LEFT JOIN LATERAL (
-  SELECT revision_row.revision, revision_row.release,
+  SELECT revision_row.revision, revision_row.release, revision_row.source,
          (revision_row.source IS NULL OR revision_row.source = 'null'::jsonb) AS native
   FROM semantic.revision AS revision_row
   WHERE revision_row.route = input.route AND revision_row.subject_id = input.subject_id

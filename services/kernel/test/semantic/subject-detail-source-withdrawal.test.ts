@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { expect, test } from 'bun:test';
 import { SESSION_HEADER } from '@rezics/operations';
+import { routeOf } from '../../src/route/route.ts';
+import readSubjectStatement from '../../src/semantic/read-subject.sql';
+import readSupportRevision from '../../src/semantic/subject-read-hidden.sql';
 import { observeSql, type SqlExecution } from '../content/support/sql-observer.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
-import { attributionFixture, registeredBangumi, source, status } from './support/source-record-attribution.ts';
+import { attributionFixture, cited, registeredBangumi, source, status } from './support/source-record-attribution.ts';
+
+const supportReads = (sql: readonly SqlExecution[]) =>
+  sql.filter(({ statement }) => statement === readSupportRevision['~standard'].query.text);
 
 test('mounted anonymous Detail rechecks the exact imported support before disclosure', async () => {
   const db = await openGrowthDatabase();
@@ -11,7 +17,8 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
     const fixture = await attributionFixture(db);
     const origin = source();
     const label = 'Native imported term';
-    const book = await fixture.create(origin, { labels: { en: label } });
+    const aliases = Array.from({ length: 8 }, (_, index) => `Licensed alias ${index + 1}`);
+    const book = await fixture.create(origin, { labels: { en: label }, aliases: { en: aliases } });
     const plainLabel = 'Native Book without imported support';
     const plain = status(
       await fixture.call('POST', '/v1/subjects', { type: 'schema:Book', labels: { en: plainLabel } }, 'editor'),
@@ -43,6 +50,16 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
     };
     const holder = await fixture.nativeSnapshot(book.id);
     const record = registeredBangumi(origin.external_id);
+    const termRows = await readSubjectStatement.run(fixture.pool, {
+      route: routeOf(book.id)!,
+      subject_id: book.id,
+      probe_global_properties: true,
+      public_detail: true,
+      include_term_sources: true,
+    });
+    assert(Array.isArray(termRows));
+    expect(termRows.filter((row) => row.kind === 'alias')).toHaveLength(aliases.length);
+    expect(termRows.flatMap(({ fact_source }) => (fact_source ? [fact_source] : []))).toEqual([origin, origin]);
     const observed = observeSql(fixture.pool);
     const traced = async (id: string, prior?: string) => {
       const start = observed.records.length;
@@ -71,6 +88,8 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       assert(missing.etag);
       sameEnvelope(missing, missing.etag);
       expect(missing.body.subject.labels).toEqual({ en: label });
+      expect(missing.body.subject.aliases).toEqual({ en: aliases });
+      expect(supportReads(missing.sql)).toHaveLength(0);
       expect(missing.body.summary.label).toEqual({ language: 'en', value: label });
       expect(missing.body.subject.sourceRecords).toEqual([]);
       expect(missing.body.subject.statements).toEqual({});
@@ -139,7 +158,65 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       expect(withdrawn.raw).not.toContain(label);
       expect(withdrawn.raw).not.toContain(record.url);
       expect(fenceReads(withdrawn.sql)).toHaveLength(1);
+      expect(supportReads(withdrawn.sql)).toHaveLength(0);
+      expect(withdrawn.body.subject.aliases).toEqual({});
       expect(await fixture.nativeSnapshot(book.id)).toEqual(holder);
+    } finally {
+      await observed.close();
+    }
+  } finally {
+    await db.close();
+  }
+}, 90_000);
+
+test('mounted Detail loads only the uncovered statement revision alongside its observed term support', async () => {
+  const db = await openGrowthDatabase();
+  try {
+    const fixture = await attributionFixture(db);
+    const terms = source();
+    const statement = source();
+    const book = await fixture.create(terms, { labels: { en: 'Original term with separate support' } });
+    const termRecord = await fixture.filled(terms);
+    const statementRecord = await fixture.filled(statement);
+    const content = { language: 'en', text: 'Selected name with separate support' };
+    const candidate = await fixture.propose(book.id, statement, cited('schema:name', content));
+    await fixture.select(book.id, candidate, 'schema:name');
+    await fixture.drain(book.id);
+    const before = await fixture.nativeSnapshot(book.id);
+    const supportedRevision = before.revisions.find(({ source }) => source?.external_id === statement.external_id);
+    assert(supportedRevision);
+
+    const observed = observeSql(fixture.pool);
+    try {
+      const initial = await fixture.read(book.id);
+      expect(initial.labels).toEqual({ en: 'Original term with separate support' });
+      expect(initial.statements['schema:name'][0].value.content).toEqual(content);
+      expect(initial.sourceRecords).toHaveLength(2);
+      expect(initial.sourceRecords).toEqual(expect.arrayContaining([termRecord, statementRecord]));
+      const lookups = supportReads(observed.records);
+      expect(lookups).toHaveLength(1);
+      const revisionParameter = readSupportRevision.params.indexOf('revisions');
+      const expected = readSupportRevision['~standard'].query.encode({
+        route: routeOf(book.id)!,
+        subject_id: book.id,
+        revisions: [supportedRevision.revision],
+      });
+      expect(lookups[0]!.parameters[revisionParameter]).toBe(expected[revisionParameter]);
+
+      status(
+        await fixture.call('POST', '/v1/sourceFences:takedown', {
+          source: terms.source,
+          externalId: terms.external_id,
+          fieldGroup: terms.field_group,
+          reason: 'Withdraw the term support only',
+        }),
+        200,
+      );
+      const withdrawn = await fixture.read(book.id);
+      expect(withdrawn.labels).toEqual({});
+      expect(withdrawn.statements['schema:name'][0].value.content).toEqual(content);
+      expect(withdrawn.sourceRecords).toEqual([statementRecord]);
+      expect(await fixture.nativeSnapshot(book.id)).toEqual(before);
     } finally {
       await observed.close();
     }

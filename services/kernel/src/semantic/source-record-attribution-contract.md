@@ -188,14 +188,14 @@ When the current facts fence hides A's contribution, remove both its attribution
 omit attribution while still leaking licensed text, and never retain stale sourced terms as a successful fence.
 A fence for another field group must not erase unaffected facts support.
 
-Current native gaps are explicit: `read-subject.sql` joins term facts to their recorded transaction's revision,
-but does not project `revision.source`; `asFacts` retains `fact_revision` without Source. `resolveItem` folds
-label/description/alias puts/retractions independently of selected `schema:name`. `withoutFencedFacts` currently
-collects only facts with a statement ID and therefore does not fence returned bootstrap terms. The producer
-must retain each final returned term's exact original `(subject, fact_revision)` locator, resolve that exact
-revision's Source, and apply current Content fences and original/terminal Access before hydration. It must
-not fabricate a candidate ID for a term or scan all revision history. Native red freezes the missing provenance
-and final term disclosure behavior; the current term leak is not blessed.
+The native Detail resolves each displayed term through the exact revision identified by its active term head.
+The ordinary anonymous Global read carries that revision's Source on the first fact of each head. Alias values
+in the same head share that evidence. A revision without a Source is still a valid native support point.
+If the first sequence is absent or a selected statement has a different supporting revision, the reader
+looks up the missing revision by its exact key in the same snapshot. Missing revisions provide no support.
+The reader checks current Content fences and original and terminal Access. Disclosure closes with a fresh
+read of the holder and Source state. Attribution follows each disclosed term or statement without
+inventing candidate IDs for terms or scanning unrelated revision history.
 
 There is no general public term replacement route in `semantic/http/subjects.ts` or the bulk command union.
 `updateSubjectIdentity` is an internal identity writer, outside this specification's API boundary. Actual term

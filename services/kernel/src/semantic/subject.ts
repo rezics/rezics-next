@@ -575,6 +575,7 @@ export async function updateSubjectIdentity(
           subject_id: subject,
           probe_global_properties: false,
           public_detail: false,
+          include_term_sources: false,
         })) as SubjectReadRow[] | SubjectReadRow | null,
       );
       const state = await readIdentitySubject.run(tx, { route, subject_id: subject });

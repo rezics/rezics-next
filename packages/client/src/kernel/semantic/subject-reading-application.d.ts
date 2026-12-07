@@ -8,6 +8,7 @@ import type { SubjectSummaryObservation } from './contract/summaries.ts';
 export type { SubjectSummaryObservation } from './contract/summaries.ts';
 import type { SubjectReadingAuthorizationPort, SubjectReadingNativePort, SubjectReadingFenceTuple, SubjectReadingFence } from './contract/index.ts';
 import type { ContextRecord } from './context.ts';
+import { type CandidateSource } from './fences.ts';
 import { type Access, type AccessCheck, type AccessClient, type Actor, type ReadDecisionEligibility, type ReadDecisions } from '../request/access.ts';
 import { type FactRow, type Item } from './item.ts';
 import { type BookSummaryPublicationInputs } from './book-summary-publication-inputs.ts';
@@ -72,7 +73,7 @@ export type SubjectReadOptions = {
     languages?: readonly string[];
     authorize?: SummaryDependencies['authorize'];
     prepareSummaryBatch?: () => Promise<SubjectSummaryBatchAuthorizer>;
-    reuseSnapshotVisibility?: boolean;
+    reuseSnapshotEvidence?: boolean;
     seen?: readonly SubjectComponent[];
     observeMissingCheckpoint?: boolean;
     deadline?: number;
@@ -275,6 +276,7 @@ export type SubjectReadRow = {
     release: string;
     fact_revision: number | null;
     fact_release: string | null;
+    fact_source: CandidateSource | null;
     slot_id: string | null;
     log_seq: number | null;
     operation: FactRow['operation'] | null;

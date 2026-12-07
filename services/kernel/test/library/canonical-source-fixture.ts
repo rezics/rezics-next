@@ -296,6 +296,7 @@ export async function canonicalFixture(db: GrowthDatabase) {
         subject_id: id,
         probe_global_properties: false,
         public_detail: false,
+        include_term_sources: false,
       });
       expect(rows[0]?.id).toBe(id);
     })();

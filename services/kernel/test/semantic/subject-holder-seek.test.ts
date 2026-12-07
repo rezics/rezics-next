@@ -34,6 +34,7 @@ test('a generic public Detail plan visits only the requested holder on a crowded
         subject_id: subjectId,
         probe_global_properties: true,
         public_detail: true,
+        include_term_sources: true,
       });
       const literals = [...params].map((value) => client.escapeLiteral(String(value))).join(', ');
       const plan = await client.query(
