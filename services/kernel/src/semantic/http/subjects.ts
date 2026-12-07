@@ -63,6 +63,7 @@ import {
   IDEMPOTENCY_HEADER,
   idempotencyKeyOf,
   requestDigest,
+  nativeWritePreflight,
   requestAdmissionGroup,
   requiresNativeAdmission,
   SESSION_HEADER,
@@ -865,6 +866,7 @@ function subjectRoutes(
         detail: {
           operationId: 'subject.create',
           [requestAdmissionGroup]: 'subject-create',
+          [nativeWritePreflight]: true,
           'x-exposure': 'public',
           'x-action': 'subject:create',
           'x-resource-types': ['semantic.subject', 'semantic.revision'],
@@ -874,11 +876,12 @@ function subjectRoutes(
           security: [{ bearerAuth: [] }],
         },
       },
-      async ({ body, headers, actor, authorizeCommand, admission, job, session, set }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        const account: AccountActor = actor;
+      async ({ body, headers, actor, request, runWritePreflight, admission, job, session, set }) => {
         try {
           const result = await admission.run('normal', job, async (permit) => {
+            await runWritePreflight(request);
+            if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+            const account: AccountActor = actor;
             const active = await effectiveRelease(pool, GLOBAL_CONTEXT, true, job.deadline);
             if (!active) throw new ProblemError('semantic_not_ready');
             const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);

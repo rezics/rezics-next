@@ -469,12 +469,17 @@ test('a fresh Book publishes its first label on its original locked point and re
   }
 }, 60_000);
 
-test('a Book creation refused its native permit performs no effective release read', async () => {
+test('a Book create and its replay spend once inside their single native permit', async () => {
   const admission = new Admission();
   const run = admission.run.bind(admission);
   let normalStages = 0;
+  let spends = 0;
+  let refuseNative = true;
   admission.run = async (lane, context, job) => {
-    if (lane === 'normal' && ++normalStages === 2) throw new ProblemError('overloaded');
+    if (lane === 'normal') {
+      normalStages++;
+      if (refuseNative) throw new ProblemError('overloaded');
+    }
     return run(lane, context, job);
   };
   const app = createKernel({
@@ -483,28 +488,47 @@ test('a Book creation refused its native permit performs no effective release re
     tokens,
     receiptKeys,
     routeKey,
-    writeRate: realAccess.writeRate,
+    writeRate: {
+      ...realAccess.writeRate,
+      spend(...args) {
+        spends++;
+        expect(admission.running.normal).toBe(1);
+        return realAccess.writeRate.spend(...args);
+      },
+    },
     admission,
   });
   const observer = observeSql(pool);
-  try {
-    const response = await app.handle(
+  const key = JSON.stringify(randomUUID());
+  const create = () =>
+    app.handle(
       new Request('http://kernel.test/v1/subjects', {
         method: 'POST',
         headers: {
           authorization: `Bearer ${realAccess.bearer('writer')}`,
           'content-type': 'application/json',
-          'idempotency-key': JSON.stringify(randomUUID()),
+          'idempotency-key': key,
         },
         body: JSON.stringify({ type: 'schema:Book', labels: { en: 'Held outside native admission' } }),
       }),
     );
+  try {
+    const response = await create();
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ code: 'overloaded' });
-    expect(normalStages).toBe(2);
+    expect(normalStages).toBe(1);
+    expect(spends).toBe(0);
     expect(
       observer.records.filter(({ statement }) => statement === globalReleaseHeads['~standard'].query.text),
     ).toEqual([]);
+    refuseNative = false;
+    const committed = await create();
+    const replayed = await create();
+    expect(committed.status).toBe(201);
+    expect(replayed.status).toBe(201);
+    expect(await replayed.text()).toBe(await committed.text());
+    expect(normalStages).toBe(3);
+    expect(spends).toBe(2);
   } finally {
     await observer.close();
   }

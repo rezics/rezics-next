@@ -10,6 +10,8 @@ export type { Admission, AdmissionYield, JobContext } from './admission.ts';
 export const requiresNativeAdmission = Symbol('requiresNativeAdmission');
 /** A mounted operation's native queue class. */
 export const requestAdmissionGroup = Symbol('requestAdmissionGroup');
+/** The handler consumes the mounted write preflight inside its native permit. */
+export const nativeWritePreflight = Symbol('nativeWritePreflight');
 
 const ACTION_PATTERN = /^[a-z][a-z_]*:[a-z][a-z_]*$/;
 const OPERATION_PATTERN = /^[a-z][a-z_]*\.[a-z][a-z_]*$/;
@@ -21,6 +23,7 @@ export type MountedRoute = {
   hooks?: { detail?: unknown };
   requiresNormal?: boolean;
   admissionGroup?: RequestAdmissionGroup;
+  inlineWritePreflight?: boolean;
 };
 
 type RouteApp = {
@@ -155,6 +158,7 @@ export class MountedRouteCatalogue {
       const mounted = Object.freeze({
         requiresNormal,
         ...(admissionGroup !== undefined && { admissionGroup }),
+        ...(nativeWritePreflight in detail && detail[nativeWritePreflight] === true && { inlineWritePreflight: true }),
         method: route.method.toUpperCase(),
         path: route.path,
         hooks: Object.freeze({ detail: Object.freeze(detail) }),

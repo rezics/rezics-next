@@ -105,6 +105,13 @@ export function createApp({
   ]);
   let mountedApp: { routes: readonly { method: string; path: string; hooks?: { detail?: unknown } }[] };
   let catalogue: MountedRouteCatalogue;
+  const pendingWritePreflights = new WeakMap<Request, () => Promise<void>>();
+  function runWritePreflight(request: Request) {
+    const preflight = pendingWritePreflights.get(request);
+    if (!preflight) throw new Error('Mounted write preflight is absent or already consumed');
+    pendingWritePreflights.delete(request);
+    return preflight();
+  }
   const matchedRoutes = new WeakMap<Request, MountedRoute | undefined>();
   const mountedFor = (request: Request, route?: string): MountedRoute | undefined => {
     if (!matchedRoutes.has(request)) {
@@ -310,6 +317,7 @@ export function createApp({
       };
       return {
         admission,
+        runWritePreflight,
         job,
         actor,
         session,
@@ -364,7 +372,8 @@ export function createApp({
       };
       // Public routes without a rate declaration only validate local metadata and credentials here.
       // Their handler owns admission for its native work.
-      if (gated || detail?.['x-rate-limit'] !== undefined) await admission.run('normal', job, preflight);
+      if (mounted?.inlineWritePreflight) pendingWritePreflights.set(request, preflight);
+      else if (gated || detail?.['x-rate-limit'] !== undefined) await admission.run('normal', job, preflight);
       else await preflight();
     })
     .get('/health', { detail: { hide: true, ...{ 'x-exposure': 'public' } } }, async ({ admission: lanes, job }) => {
