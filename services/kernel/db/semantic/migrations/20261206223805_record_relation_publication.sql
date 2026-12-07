@@ -11,9 +11,12 @@ CREATE TABLE semantic.relation_publication (
   after_context uuid,
   repair_page jsonb,
   repair_exhausted boolean NOT NULL DEFAULT false,
+  withdrawn_candidates uuid[] NOT NULL DEFAULT '{}',
+  withdrawal jsonb,
   CHECK (after_context IS NULL OR phase IN ('projected', 'settling', 'complete')),
   CHECK (repair_page IS NULL OR (phase = 'projected' AND NOT repair_exhausted)),
   CHECK (NOT repair_exhausted OR phase IN ('projected', 'settling', 'complete')),
+  CHECK (withdrawal IS NULL OR phase IN ('armed', 'projected')),
   PRIMARY KEY (partition_no, origin_epoch, origin_position)
 );
 
@@ -44,6 +47,24 @@ CREATE INDEX relation_publication_delivery_to_settle
   ON semantic.relation_publication_delivery (partition_no, origin_epoch, origin_position, generation, page)
   WHERE settlement_receipt IS NULL;
 
+CREATE TABLE semantic.relation_publication_withdrawal_receipt (
+  partition_no integer NOT NULL,
+  origin_epoch integer NOT NULL,
+  origin_position bigint NOT NULL,
+  generation integer NOT NULL CHECK (generation > 0),
+  candidate_id uuid NOT NULL,
+  through_context uuid NOT NULL,
+  delivery_no integer NOT NULL CHECK (delivery_no >= 0),
+  receiver_partition integer NOT NULL CHECK (receiver_partition BETWEEN 0 AND 4095),
+  receiver_epoch integer NOT NULL CHECK (receiver_epoch > 0),
+  receiver_position bigint NOT NULL CHECK (receiver_position > 0),
+  receiver_transaction_id uuid NOT NULL,
+  PRIMARY KEY (partition_no, origin_epoch, origin_position, generation, candidate_id, through_context, delivery_no),
+  FOREIGN KEY (partition_no, origin_epoch, origin_position)
+    REFERENCES semantic.relation_publication (partition_no, origin_epoch, origin_position) ON DELETE CASCADE
+);
+
 -- migrate:down
+DROP TABLE semantic.relation_publication_withdrawal_receipt;
 DROP TABLE semantic.relation_publication_delivery;
 DROP TABLE semantic.relation_publication;

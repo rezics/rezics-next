@@ -12537,9 +12537,12 @@ CREATE TABLE semantic.relation_publication (
     after_context uuid,
     repair_page jsonb,
     repair_exhausted boolean DEFAULT false NOT NULL,
+    withdrawn_candidates uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    withdrawal jsonb,
     CONSTRAINT relation_publication_check CHECK (((after_context IS NULL) OR (phase = ANY (ARRAY['projected'::text, 'settling'::text, 'complete'::text])))),
     CONSTRAINT relation_publication_check1 CHECK (((repair_page IS NULL) OR ((phase = 'projected'::text) AND (NOT repair_exhausted)))),
     CONSTRAINT relation_publication_check2 CHECK (((NOT repair_exhausted) OR (phase = ANY (ARRAY['projected'::text, 'settling'::text, 'complete'::text])))),
+    CONSTRAINT relation_publication_check3 CHECK (((withdrawal IS NULL) OR (phase = ANY (ARRAY['armed'::text, 'projected'::text])))),
     CONSTRAINT relation_publication_dirty_keys_check CHECK ((dirty_keys > 0)),
     CONSTRAINT relation_publication_generation_check CHECK ((generation > 0)),
     CONSTRAINT relation_publication_origin_epoch_check CHECK ((origin_epoch > 0)),
@@ -12567,6 +12570,30 @@ CREATE TABLE semantic.relation_publication_delivery (
     CONSTRAINT relation_publication_delivery_page_check CHECK ((page >= 0)),
     CONSTRAINT relation_publication_delivery_ranges_check CHECK (((jsonb_typeof(ranges) = 'array'::text) AND ((jsonb_array_length(ranges) >= 1) AND (jsonb_array_length(ranges) <= 100)))),
     CONSTRAINT relation_publication_delivery_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095)))
+);
+
+
+--
+-- Name: relation_publication_withdrawal_receipt; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.relation_publication_withdrawal_receipt (
+    partition_no integer NOT NULL,
+    origin_epoch integer NOT NULL,
+    origin_position bigint CONSTRAINT relation_publication_withdrawal_receip_origin_position_not_null NOT NULL,
+    generation integer NOT NULL,
+    candidate_id uuid NOT NULL,
+    through_context uuid CONSTRAINT relation_publication_withdrawal_receip_through_context_not_null NOT NULL,
+    delivery_no integer NOT NULL,
+    receiver_partition integer CONSTRAINT relation_publication_withdrawal_rec_receiver_partition_not_null NOT NULL,
+    receiver_epoch integer NOT NULL,
+    receiver_position bigint CONSTRAINT relation_publication_withdrawal_rece_receiver_position_not_null NOT NULL,
+    receiver_transaction_id uuid CONSTRAINT relation_publication_withdrawa_receiver_transaction_id_not_null NOT NULL,
+    CONSTRAINT relation_publication_withdrawal_receip_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095))),
+    CONSTRAINT relation_publication_withdrawal_receipt_delivery_no_check CHECK ((delivery_no >= 0)),
+    CONSTRAINT relation_publication_withdrawal_receipt_generation_check CHECK ((generation > 0)),
+    CONSTRAINT relation_publication_withdrawal_receipt_receiver_epoch_check CHECK ((receiver_epoch > 0)),
+    CONSTRAINT relation_publication_withdrawal_receipt_receiver_position_check CHECK ((receiver_position > 0))
 );
 
 
@@ -15261,6 +15288,14 @@ ALTER TABLE ONLY semantic.relation_publication_delivery
 
 ALTER TABLE ONLY semantic.relation_publication
     ADD CONSTRAINT relation_publication_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position);
+
+
+--
+-- Name: relation_publication_withdrawal_receipt relation_publication_withdrawal_receipt_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_withdrawal_receipt
+    ADD CONSTRAINT relation_publication_withdrawal_receipt_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position, generation, candidate_id, through_context, delivery_no);
 
 
 --
@@ -21579,6 +21614,14 @@ ALTER TABLE ONLY semantic.redirect
 
 ALTER TABLE ONLY semantic.relation_publication_delivery
     ADD CONSTRAINT relation_publication_delivery_partition_no_origin_epoch_or_fkey FOREIGN KEY (partition_no, origin_epoch, origin_position) REFERENCES semantic.relation_publication(partition_no, origin_epoch, origin_position) ON DELETE CASCADE;
+
+
+--
+-- Name: relation_publication_withdrawal_receipt relation_publication_withdraw_partition_no_origin_epoch_or_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_withdrawal_receipt
+    ADD CONSTRAINT relation_publication_withdraw_partition_no_origin_epoch_or_fkey FOREIGN KEY (partition_no, origin_epoch, origin_position) REFERENCES semantic.relation_publication(partition_no, origin_epoch, origin_position) ON DELETE CASCADE;
 
 
 --

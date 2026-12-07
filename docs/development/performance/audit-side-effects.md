@@ -643,9 +643,27 @@ coordinates. A bounded PostgreSQL probe verified idempotent cleanup for 109 old 
 tombstones, both directions' Global counts, unrelated membership and delayed Source writes.
 With 8,192 unrelated rows in each receiving relation, the generic plan sought the specific
 outward statement and inward primary-key prefixes.
-The source relay still needs to schedule and retain the receipts for every covered page
-before releasing a partially published generation.
 [Native withdrawal controls](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/native-sql.log)
+
+For a staged origin with exact unredirected receiving addresses, the relay now walks the Global
+key and the complete slot registry, including inactive Context registrations. Its withdrawal cursor
+advances only after recording a native receiving commit that found the addressed page empty. The
+receipts and cursor advance together on the Source home. The regular repair cursor and its frozen
+membership order stay in place, so the relay can resume the other candidates after the sweep.
+The mounted PostgreSQL test interrupted delivery between the receiving commit and Source
+acknowledgment. A restarted worker continued at the saved page, collected both homes' native
+receipts through 74 registered Contexts and completed the healthy selection in the same origin.
+The pending-origin lookup orders by the native integer position, including the boundary from
+99 to 100 when the returned position is encoded as text.
+[Mounted relay withdrawal](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/local-withdrawal-relay.log)
+
+Redirect history keeps withdrawal pending. An earlier terminal can keep physical rows and counts
+after a repoint or verification reversal. A Source-and-statement index on inward memberships,
+including tombstones, would enumerate the actual receiving addresses even when redirect history
+has been compacted. Qualify its write cost and use the native candidate lock in projection and
+identity copy writers before accepting an empty page as terminal. Give the publication a narrowly
+scoped routing record that can survive minimization of its event body, and release it after the
+final receipts. Foreground Context repair requires those controls before moving to the relay.
 
 Mounted run `mxciaezb-d8a99031` passed 13 focused tests and 435 assertions. It minimized a
 candidate after an outward copy, rejected the delayed inward send and removed the addressed

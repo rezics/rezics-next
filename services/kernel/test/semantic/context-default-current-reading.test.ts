@@ -30,7 +30,6 @@ import {
   relationPublicationIndex,
   relationPublicationSource,
   RelationPublicationSourceUnavailableError,
-  withdrawRelationPublicationMembers,
   type RelationPublicationAttempt,
   type RepairProjectedRelation,
 } from '../../src/semantic/relation-publication.ts';
@@ -219,7 +218,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     }>(
       `SELECT p.origin_epoch, p.origin_position::text, p.publication_id::text
         FROM semantic.relation_publication p WHERE partition_no = $1
-        ORDER BY origin_epoch DESC, origin_position DESC LIMIT 1`,
+        ORDER BY p.origin_epoch DESC, p.origin_position DESC LIMIT 1`,
       [partition],
     );
     return { partition, epoch: row!.origin_epoch, position: BigInt(row!.origin_position), id: row!.publication_id };
@@ -440,6 +439,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await relationPublicationIndex(f.pool, [minimized])).toBe(0);
 
   let releaseSparseRepair = false;
+  let holdWithdrawalRepair = false;
   let interruptInbound = true;
   let repairEntries = 0;
   const pause = new Error('Interrupted before the inward repair committed');
@@ -452,6 +452,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     apply(...args) {
       if (!releaseSparseRepair) return Promise.resolve(false);
       const page = args[3];
+      if (holdWithdrawalRepair && page.contexts.length) return Promise.resolve(false);
       if (interruptInbound && page.contexts.some(({ context }) => context === suppressed.id))
         return withQueryAccounting(
           {
@@ -470,11 +471,12 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     },
   };
   async function advanceUntil(relay: ReturnType<typeof linkProjection>, expected: string, point = nextOrigin) {
-    for (let iteration = 0; iteration < 32; iteration++) {
+    for (let iteration = 0; iteration < 64; iteration++) {
       if ((await readRelationPublication(f.admin, point))?.phase === expected) return;
       await relay.run(partition);
     }
-    throw new Error(`Relation projection did not reach ${expected}`);
+    const work = await readRelationPublication(f.admin, point);
+    throw new Error(`Relation projection did not reach ${expected}: ${JSON.stringify(work)} at ${await checkpoint()}`);
   }
   async function checkpoint() {
     const { rows } = await f.admin.query<{ position: string }>(
@@ -561,10 +563,21 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(restoredForward.relations).toEqual([]);
   expect(restoredInverse.links.filter((row: { subject: string }) => row.subject === subject)).toEqual([]);
 
+  await select(overridden.id, 'replace', replacement, 'preferred');
   await select(GLOBAL_CONTEXT, 'replace', original);
   const withdrawalOrigin = await latestOrigin();
+  expect(withdrawalOrigin.position).toBeGreaterThan(laterOrigin.position);
   await advanceUntil(retried, 'projected', withdrawalOrigin);
+  holdWithdrawalRepair = true;
+  for (let iteration = 0; iteration < 10; iteration++) {
+    const work = await readRelationPublication(f.admin, withdrawalOrigin);
+    const page = work?.repair_page as { contexts: unknown[] } | null;
+    if (page?.contexts.length) break;
+    await retried.run(partition);
+  }
   const withdrawalWork = (await readRelationPublication(f.admin, withdrawalOrigin))!;
+  expect((withdrawalWork.repair_page as { contexts: unknown[] }).contexts.length).toBeGreaterThan(0);
+  holdWithdrawalRepair = false;
   const withdrawalEnvelope = (await readCommittedProjectionEnvelope(f.admin, withdrawalOrigin, 64, 'projector'))!;
   const withdrawalSource = relationPublicationSource(withdrawalEnvelope, withdrawalWork)!;
   const attempt = { ...withdrawalOrigin, generation: withdrawalWork.generation, source: withdrawalSource };
@@ -627,58 +640,93 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   );
   expect(await suppressedMirrors(original)).toEqual(['out']);
 
-  const key = {
-    property,
-    statement: original,
-    filter: originalEdge.filter_value ?? '00000000-0000-0000-0000-000000000000',
-  };
-  const contexts = [GLOBAL_CONTEXT, suppressed.id];
-  const outwardReceipt = await withdrawRelationPublicationMembers(
-    f.pool,
-    attempt,
-    withdrawalSource,
-    contexts.map((context) => ({
-      ...key,
-      context,
-      route,
-      inbound: false,
-      subject,
-      opposite: target,
-      slot: withdrawalSource.slot,
-    })),
+  async function memberRows(candidate: string) {
+    const { rows } = await f.admin.query<{ side: string; context: string; present: boolean }>(
+      `SELECT 'out' AS side, context_id::text AS context, present FROM semantic.outbound_link
+       WHERE route=$1 AND subject_id=$2 AND statement_id=$3
+       UNION ALL SELECT 'in', context_id::text, present FROM semantic.inbound_link
+       WHERE route=$4 AND subject_id=$5 AND source_subject_id=$2 AND statement_id=$3 ORDER BY side, context`,
+      [route, subject, candidate, routeOf(target), target],
+    );
+    return rows;
+  }
+  expect(await memberRows(original)).toEqual(
+    expect.arrayContaining([
+      { side: 'in', context: GLOBAL_CONTEXT, present: true },
+      { side: 'out', context: suppressed.id, present: true },
+    ]),
   );
-  const inverse = await withdrawRelationPublicationMembers(
-    f.pool,
-    attempt,
-    withdrawalSource,
-    contexts.map((context) => ({
-      ...key,
-      context,
-      route: routeOf(target)!,
-      inbound: true,
-      subject: target,
-      opposite: subject,
-    })),
-  );
-  expect(outwardReceipt.value).toBeGreaterThanOrEqual(2);
-  expect(inverse.value).toBeGreaterThanOrEqual(1);
-  expect(outwardReceipt.transactionId).not.toBe(inverse.transactionId);
-  const readReceipt = async (receipt: typeof outwardReceipt, memberStore: string) =>
+  const readReceipts = async () =>
     (
-      await f.admin.query<{ removed: number }>(
-        `SELECT count(*)::integer AS removed FROM semantic.erasure_source_disposition disposition
-       JOIN semantic.erasure_source_commit committed USING (partition_no,transaction_id)
-       WHERE disposition.partition_no=$1 AND disposition.transaction_id=$2 AND disposition.store=$3
-         AND disposition.disposition='removed' AND disposition.xmin=committed.xmin
-         AND (committed.epoch,committed.position)=($4,$5::bigint)`,
-        [receipt.partition, receipt.transactionId, memberStore, receipt.epoch, receipt.position.toString()],
+      await f.admin.query<{ receiver_partition: number; through_context: string; native: boolean }>(
+        `SELECT receipt.receiver_partition, receipt.through_context::text, committed.transaction_id IS NOT NULL AS native
+         FROM semantic.relation_publication_withdrawal_receipt receipt
+         LEFT JOIN semantic.erasure_source_commit committed ON (committed.partition_no, committed.epoch,
+           committed.position, committed.transaction_id) = (receipt.receiver_partition, receipt.receiver_epoch,
+           receipt.receiver_position, receipt.receiver_transaction_id)
+         WHERE (receipt.partition_no,receipt.origin_epoch,receipt.origin_position,receipt.candidate_id)=($1,$2,$3,$4)
+         ORDER BY receipt.through_context, receipt.delivery_no`,
+        [partition, withdrawalOrigin.epoch, withdrawalOrigin.position.toString(), original],
       )
-    ).rows[0]!.removed;
-  expect(outwardReceipt.value).toBe(await readReceipt(outwardReceipt, 'outbound_link'));
-  expect(inverse.value).toBe(await readReceipt(inverse, 'inbound_link'));
+    ).rows;
+  await retried.run(partition);
+  await retried.run(partition);
+  const frozenWithdrawal = (await readRelationPublication(f.admin, withdrawalOrigin))!.withdrawal;
+  expect(frozenWithdrawal).toMatchObject({ candidate: original, page: { next: 0 } });
+  const lostAck = new Error('Interrupted after the receiving withdrawal commit');
+  await expect(
+    withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _operands, dispatch) {
+          if (sql.includes('INSERT INTO semantic.relation_publication_withdrawal_receipt')) throw lostAck;
+          return dispatch();
+        },
+      },
+      async () => {
+        await retried.run(partition);
+        await retried.run(partition);
+      },
+    ),
+  ).rejects.toBe(lostAck);
+  expect(await readReceipts()).toEqual([]);
+  expect(await readRelationPublication(f.admin, withdrawalOrigin)).toMatchObject({
+    phase: 'projected',
+    withdrawal: frozenWithdrawal,
+    repair_page: withdrawalWork.repair_page,
+  });
+  expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
+  const withdrawalRestart = linkProjection(f.pool, repair);
+  await withdrawalRestart.run(partition);
+  const firstReceipt = await readReceipts();
+  expect(firstReceipt).toHaveLength(1);
+  expect(firstReceipt[0]!.native).toBe(true);
+  await advanceUntil(withdrawalRestart, 'complete', withdrawalOrigin);
+  const receipts = await readReceipts();
+  expect(receipts).toHaveLength(4 * homes);
+  expect(receipts.every(({ native }) => native)).toBe(true);
+  expect(new Set(receipts.map(({ receiver_partition }) => receiver_partition)).size).toBe(homes);
+  expect(new Set(receipts.map(({ through_context }) => through_context)).size).toBe(4);
+  expect(await readRelationPublication(f.admin, withdrawalOrigin)).toMatchObject({
+    withdrawal: null,
+    withdrawn_candidates: [original],
+    repair_exhausted: true,
+  });
+  expect(await checkpoint()).toBe(withdrawalOrigin.position);
   expect(await globalMembership()).toEqual([]);
-  expect(await suppressedMirrors(original)).toEqual([]);
-  await expect(applyRelationProjection(f.pool, repairEnvelope(true), attempt)).rejects.toBeInstanceOf(
-    RelationPublicationSourceUnavailableError,
+  expect(await memberRows(original)).toEqual([]);
+  expect(await memberRows(replacement)).toEqual(
+    expect.arrayContaining([
+      { side: 'in', context: overridden.id, present: true },
+      { side: 'out', context: overridden.id, present: true },
+    ]),
   );
+
+  // Pending-origin recovery must seek numerically across decimal positions.
+  await f.admin.query(
+    `INSERT INTO semantic.relation_publication(partition_no,origin_epoch,origin_position,publication_id,dirty_keys)
+     VALUES ($1,$2,99,$3,1), ($1,$2,100,$4,1)`,
+    [partition, withdrawalOrigin.epoch + 1, randomUUID(), randomUUID()],
+  );
+  expect(await readNextRelationPublication(f.admin, partition)).toMatchObject({ origin_position: '99' });
 }, 60_000);

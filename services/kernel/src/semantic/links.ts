@@ -80,6 +80,7 @@ import {
   readRelationPublicationSources,
   relationPublicationIndex,
   relationPublicationTargets,
+  relationPublicationMemberKeys,
   stepRelationPublication,
   type RelationPublicationSource,
   type RelationRepairPage,
@@ -918,31 +919,8 @@ async function unappliedRelationChanges(
 ): Promise<RepairChange[]> {
   const probes: { key: ReceiverMemberKey; change: RepairChange }[] = [];
   for (const change of changes) {
-    const common = {
-      context: change.context_id ?? GLOBAL_CONTEXT,
-      property: change.property,
-      statement: change.statement,
-      filter: change.filter_value ?? NIL_UUID,
-    };
-    if (change.project_outbound)
-      probes.push({
-        key: {
-          ...common,
-          route: routeOf(source.subject)!,
-          subject: source.subject,
-          inbound: false,
-          slot: source.slot,
-          opposite: change.target ?? NIL_UUID,
-        },
-        change,
-      });
-    if (change.target) {
-      const terminal = terminals.get(change.target)!;
-      probes.push({
-        key: { ...common, route: routeOf(terminal)!, subject: terminal, inbound: true, opposite: source.subject },
-        change,
-      });
-    }
+    const terminal = change.target ? terminals.get(change.target)! : undefined;
+    for (const key of relationPublicationMemberKeys(source, change, terminal)) probes.push({ key, change });
   }
   const unapplied = new Set<RepairChange>();
   const securityRevision = BigInt(source.securityRevision);
@@ -972,14 +950,17 @@ async function applyGlobalRelationCut(
   envelope: Envelope,
   source: RelationPublicationSource,
   attempt: RelationPublication,
+  withdrawn: ReadonlySet<string>,
 ): Promise<boolean> {
-  await applyRelationProjection(pool, [repairEnvelope(envelope, source.changes)], {
+  const changes = source.changes.filter(({ statement }) => !withdrawn.has(statement));
+  if (!changes.length) return true;
+  await applyRelationProjection(pool, [repairEnvelope(envelope, changes)], {
     ...attempt,
     source: { subject: source.subject, slot: source.slot },
   });
   return withReadTransaction(pool, async (client) => {
-    const terminals = await relationPublicationTargets(client, source);
-    return (await unappliedRelationChanges(client, source, terminals, source.changes)).length === 0;
+    const terminals = await relationPublicationTargets(client, { ...source, changes });
+    return (await unappliedRelationChanges(client, source, terminals, changes)).length === 0;
   });
 }
 
@@ -1013,20 +994,31 @@ async function currentRelationRepairSources(
 
 /** Freeze choices from retained Context policy and reconcile both mirrors against the parked Global cut. */
 export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairProjectedRelation {
-  async function readUnapplied(source: RelationPublicationSource, page: RelationRepairPage) {
+  async function readUnapplied(
+    source: RelationPublicationSource,
+    page: RelationRepairPage,
+    withdrawn: ReadonlySet<string>,
+  ) {
     return withReadTransaction(pool, async (client) => {
-      const candidates = [...new Set(source.changes.map(({ statement }) => statement))];
+      const changes = source.changes.filter(({ statement }) => !withdrawn.has(statement));
+      const candidates = [...new Set(changes.map(({ statement }) => statement))];
       if (!(await currentRelationRepairSources(client, routeKey, source, candidates))) return;
-      const terminals = await relationPublicationTargets(client, source);
+      const terminals = await relationPublicationTargets(client, { ...source, changes });
       const overlay = page.contexts.flatMap(({ context, membership }) =>
-        source.changes.map((change, index) => ({
-          ...change,
-          context_id: context,
-          present: membership[index] !== 'A',
-          suppressed: membership[index] === 'S',
-        })),
+        source.changes.flatMap((change, index) =>
+          withdrawn.has(change.statement)
+            ? []
+            : [
+                {
+                  ...change,
+                  context_id: context,
+                  present: membership[index] !== 'A',
+                  suppressed: membership[index] === 'S',
+                },
+              ],
+        ),
       );
-      const unapplied = await unappliedRelationChanges(client, source, terminals, [...source.changes, ...overlay]);
+      const unapplied = await unappliedRelationChanges(client, source, terminals, [...changes, ...overlay]);
       if (unapplied.some(({ context_id }) => context_id === undefined || context_id === GLOBAL_CONTEXT)) return;
       return unapplied;
     });
@@ -1074,15 +1066,15 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
         }
         return page;
       }),
-    async apply(envelope, source, attempt, page) {
-      if (!page.contexts.length) return true;
-      const missing = await readUnapplied(source, page);
+    async apply(envelope, source, attempt, page, withdrawn) {
+      if (!page.contexts.length || source.changes.every(({ statement }) => withdrawn.has(statement))) return true;
+      const missing = await readUnapplied(source, page, withdrawn);
       if (!missing || !missing.length) return missing !== undefined;
       await applyRelationProjection(pool, [repairEnvelope(envelope, missing)], {
         ...attempt,
         source: { subject: source.subject, slot: source.slot },
       });
-      return (await readUnapplied(source, page))?.length === 0;
+      return (await readUnapplied(source, page, withdrawn))?.length === 0;
     },
   };
 }
@@ -1163,7 +1155,7 @@ export function linkProjection(pool: Pool, repair?: RepairProjectedRelation): Re
             !(await stepRelationPublication(
               pool,
               origin,
-              (source, attempt) => applyGlobalRelationCut(pool, origin, source, attempt),
+              (source, attempt, withdrawn) => applyGlobalRelationCut(pool, origin, source, attempt, withdrawn),
               repair,
             ))
           )

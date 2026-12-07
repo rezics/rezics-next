@@ -17,6 +17,7 @@ FROM successor
 WHERE (publication.partition_no, publication.origin_epoch, publication.origin_position, publication.generation)
     = (successor.partition_no, successor.origin_epoch, successor.origin_position, successor.generation)
   AND publication.publication_id = successor.publication_id AND publication.phase = successor.before
+  AND publication.withdrawal IS NULL
   AND (successor.action <> 'settling' OR publication.repair_exhausted)
   AND (successor.action <> 'armed' OR NOT EXISTS (
     SELECT FROM semantic.relation_publication_delivery AS delivery
