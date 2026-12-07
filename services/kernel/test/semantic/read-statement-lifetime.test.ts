@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
+import { markQueryAccountedPool } from '../../src/database/pool.ts';
 import { withReadStatement, withReadTransaction, withStaticReadStatement } from '../../src/semantic/read.ts';
 
 const url = process.env.DATABASE_URL;
@@ -21,6 +22,28 @@ test('the static exchange enforces a shorter native timeout and returns the orig
       code: '42P01',
     });
     expect(await state()).toEqual(initial);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('a pool that admits each statement keeps the static read under individual query accounting', async () => {
+  const pool = new pg.Pool({ connectionString: url, max: 1 });
+  markQueryAccountedPool(pool);
+  const sql = "SELECT current_setting('statement_timeout') AS timeout";
+  try {
+    await pool.query("SET statement_timeout='70ms'");
+    const result = await withStaticReadStatement(
+      pool,
+      sql,
+      () => {
+        throw new Error('A metered pool cannot admit a combined native reply');
+      },
+      async (client) => (await client.query(sql)).rows,
+      Date.now() + 1000,
+    );
+    expect(result).toEqual([{ timeout: '70ms' }]);
+    expect((await pool.query(sql)).rows).toEqual(result);
   } finally {
     await pool.end();
   }

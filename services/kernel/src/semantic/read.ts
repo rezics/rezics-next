@@ -137,7 +137,7 @@ export function withStaticReadStatement<T>(
   deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
 ): Promise<T> {
   // The meter may refuse the setup reply before admitting the next statement.
-  if (currentReadSnapshot(pool) || hasQueryAccounting()) return withReadStatement(pool, read, deadline);
+  if (currentReadSnapshot(pool) || hasQueryAccounting(pool)) return withReadStatement(pool, read, deadline);
   requireAccessDeadline(deadline);
   return withBoundedReadConnection(
     pool,

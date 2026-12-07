@@ -516,6 +516,22 @@ with an active Subject generation, original Source seal, exact repair root, and 
 Use this mounted HTTP opening as a control when isolating the restored fixture's activation failure.
 [Native cold Subject control](../../../.temp/neon-performance-audit/side-effects-wave-14/subject-completion-probe-c.log)
 
+A later trace found that the stalled Subject job had adopted its sealed Source and enrolled the original repair.
+The receiver ACK was still at zero. The same fixture reproduced a concrete failure in the Discovery repair writer.
+Its metered checkout received two native `SELECT` results from the standalone warm Definition shortcut. The
+checkout admits and charges each reply before submitting the next statement. Search now marks that pool adapter
+as query-accounted so the Definition reader uses its existing individually admitted statements for repair work.
+Standalone unmetered reads keep their single exchange and transaction-local timeout. This repairs the reproduced
+query failure. The four-listener Create window and separate publisher settlements still need a native run.
+[Original Source cut](../../../.temp/neon-performance-audit/side-effects-wave-14/activation-source-cut-c.log) ·
+[Native result shape](../../../.temp/neon-performance-audit/side-effects-wave-14/activation-writer-failure-c.log) ·
+[Statement lifetime control](../../../services/kernel/test/semantic/read-statement-lifetime.test.ts)
+
+The statement-lifetime and Definition suites passed all 16 native cases on C. Three generation-completion
+cases failed on both the exact parent and this candidate, with matching enrollment and Source-progress symptoms.
+[Candidate check](../../../.temp/neon-performance-audit/side-effects-wave-15/metered-pool-c.log) ·
+[Parent control](../../../.temp/neon-performance-audit/side-effects-wave-15/generation-stock-c.log)
+
 The separate historical migration `b3ce641136f1` called a SQL function with a function-scoped index planning setting. It kept the exact shard, creating transaction's `xmin` and positive revision predicates, then checked that the update returned a row. Its isolated evidence applies to the 64-row compensation relation. It does not price the other identity, receipt and outbox predicates in a complete Book commit. The 9.2 and 7.5 rates above belong to their recorded releases. No matched-A rate has been identified for this exact migration. The standalone fixture retains the original predicates for an isolated comparison. [Isolated compensation function](../../../scripts/performance/book-birth-compensation.sql)
 
 ### History membership under the joint Book input

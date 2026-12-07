@@ -722,7 +722,12 @@ export async function applyPublicFilterConsumerActions(
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { hasBookBindingSteps } from '../request/book-binding-steps.ts';
-import { discardConnection, withConnection, withBoundedCommandConnection } from '../database/pool.ts';
+import {
+  discardConnection,
+  markQueryAccountedPool,
+  withConnection,
+  withBoundedCommandConnection,
+} from '../database/pool.ts';
 import { withBoundedReadLifetime, type NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type {
@@ -1442,6 +1447,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         return typeof value === 'function' ? value.bind(db) : value;
       },
     });
+    markQueryAccountedPool(pool);
     return {
       cost,
       add,

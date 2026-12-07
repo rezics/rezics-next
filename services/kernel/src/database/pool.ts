@@ -102,12 +102,18 @@ export type QueryAccounting = Readonly<{
   connection<T>(dispatch: () => Promise<T>): Promise<T>;
 }>;
 const queryAccounting = new AsyncLocalStorage<QueryAccounting | undefined>();
+const queryAccountedPools = new WeakSet<Pool>();
 export function withQueryAccounting<T>(accounting: QueryAccounting, run: () => Promise<T>): Promise<T> {
   return queryAccounting.run(accounting, run);
 }
 
-export function hasQueryAccounting(): boolean {
-  return queryAccounting.getStore() !== undefined;
+/** An owner can already admit each statement on its own Pool adapter. */
+export function markQueryAccountedPool(pool: Pool): void {
+  queryAccountedPools.add(pool);
+}
+
+export function hasQueryAccounting(pool: Pool): boolean {
+  return queryAccounting.getStore() !== undefined || queryAccountedPools.has(pool);
 }
 
 /** An owner with its own query meter returns its measured cost to the caller. */
