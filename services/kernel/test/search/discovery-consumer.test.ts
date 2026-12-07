@@ -11,7 +11,7 @@ import { discoveryDocumentActions, discoveryDocumentId } from '../../src/search/
 import { admitDiscoveryRequest } from '../../src/search/discovery-request.ts';
 import {
   readDiscoveryCandidates,
-  readHomeOrderEngineHits,
+  readProjectedDiscoveryHits,
   type DiscoveryCandidate,
 } from '../../src/search/discovery-query.ts';
 import { DiscoveryFrontier } from '../../src/search/discovery-frontier.ts';
@@ -105,15 +105,29 @@ test('Home validates the reduced source proof and keeps the last raw order exact
     name_sort: sort[0],
   };
   const raw = { _index: index, _id: identity, _source: source, sort };
-  expect(readHomeOrderEngineHits(complete([raw]), registry, index, 1)).toEqual([
+  expect(readProjectedDiscoveryHits(complete([raw]), registry, index, 1, 'name')).toEqual([
     { key, index, sourcePosition: '17', revision: '11', matched: [], sort },
   ]);
-  expect(() => readHomeOrderEngineHits(complete([raw]), registry, index, 1, sort)).toThrow(SearchUnavailableError);
+  expect(() => readProjectedDiscoveryHits(complete([raw]), registry, index, 1, 'name', sort)).toThrow(
+    SearchUnavailableError,
+  );
   expect(() =>
-    readHomeOrderEngineHits(complete([{ ...raw, _source: { ...source, partition: 9 } }]), registry, index, 1),
+    readProjectedDiscoveryHits(
+      complete([{ ...raw, _source: { ...source, partition: 9 } }]),
+      registry,
+      index,
+      1,
+      'name',
+    ),
   ).toThrow(SearchUnavailableError);
   expect(() =>
-    readHomeOrderEngineHits(complete([{ ...raw, _source: { ...source, name_sort: 'B Book' } }]), registry, index, 1),
+    readProjectedDiscoveryHits(
+      complete([{ ...raw, _source: { ...source, name_sort: 'B Book' } }]),
+      registry,
+      index,
+      1,
+      'name',
+    ),
   ).toThrow(SearchUnavailableError);
 });
 

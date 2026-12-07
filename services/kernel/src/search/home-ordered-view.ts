@@ -7,7 +7,7 @@ import type { DiscoveryTarget } from './account-discovery.ts';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding, type SearchSortValue } from './cursor.ts';
 import type { DiscoveryEngineHit, DiscoveryRegistry } from './discovery.ts';
 import { HOME_ORDER_SOURCE_FIELDS } from './discovery-documents.ts';
-import { discoveryNameSort, readHomeOrderEngineHits } from './discovery-query.ts';
+import { discoveryNameSort, readProjectedDiscoveryHits } from './discovery-query.ts';
 import { homeOrderObservation, homeOrderTaskGroup, lockHomeOrderRead } from './home-order-lock.ts';
 import { discoveryIndexName } from './indices.ts';
 import { decode, encode } from './public-filter-codec.ts';
@@ -266,7 +266,7 @@ export function readHomeViewPage(input: {
       if (response.status !== 200 || response.body?.pit_id !== view.pit || Date.now() >= deadline)
         throw new ProblemError('search_restart_required');
       const index = discoveryIndexName(scope.target.prefix, scope.target.generation);
-      const hits = readHomeOrderEngineHits(response.body, registry, index, size, after);
+      const hits = readProjectedDiscoveryHits(response.body, registry, index, size, 'name', after);
       if (hits.some(({ key }) => key.owner !== 'semantic' || !kinds.has(key.kind)))
         throw new ProblemError('search_restart_required');
       return hits;

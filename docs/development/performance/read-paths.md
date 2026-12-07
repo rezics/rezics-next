@@ -946,6 +946,34 @@ response bytes from 36,390 to 35,768. These are engine measurements.
 [Discovery pair](../../../.temp/neon-performance-audit/side-effects-wave-9/terminal-anchor/pair.log) ·
 [Discovery regression](../../../services/kernel/test/search/terminal-discovery-engine.test.ts)
 
+Terminal Discovery fetches a projection of the tagged identity, route, position
+and revision for each examined row. It binds the physical index and ranked tuple
+and retains the original match evidence. Catalogue and account documents still
+use their complete validation at publication. A valid non-Subject row still
+selects retained custody, and a malformed projected row refuses the window.
+Home uses the same projected decoder with its native name sort key.
+
+On a private OpenSearch 3.10.1 index, four alternating pairs at each of two
+widths used writer-normalized multilingual data and included a BookSeries
+examined by the mandatory posting and rejected by the Book kind predicate.
+All pairs kept the complete examined population, scores, order, highlights,
+named evidence and iterator profile. The two-row reply fell from 11,500 to
+7,364 bytes. The 21-row reply fell from 68,398 to 24,970 bytes, with 154
+additional request bytes in both cases. In a separate local decode comparison,
+the expanded 21-row fixture's median process CPU fell from 276.87 to 69.44 µs
+per JSON parse and decode. The measurements cover the engine response and
+application decoder as separate boundaries.
+A separate wire pair through the Discovery fixture kept the exact Account
+fallback and overflow outcome. Its four ranked replies dropped from 35,768
+to 32,196 bytes in total. A native Collection, review and Space control
+preserved nullable owner versions and decimal revisions beyond the JavaScript
+safe integer range.
+[Native width pair](../../../.temp/neon-performance-audit/side-effects-wave-10/terminal-projection/native-width.log) ·
+[Discovery wire pair](../../../.temp/neon-performance-audit/side-effects-wave-10/terminal-projection/native.log) ·
+[Owner versions](../../../.temp/neon-performance-audit/side-effects-wave-10/terminal-projection/native-owner-versions.log) ·
+[Decode pairs](../../../.temp/neon-performance-audit/side-effects-wave-10/terminal-projection/decoder.log) ·
+[Projected decoder](../../../services/kernel/src/search/discovery-query.ts)
+
 ### Reading ordinary text candidates across Subject homes
 
 One ordinary eight-hit text page opened 100 repeatable-read transactions. Each

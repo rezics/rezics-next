@@ -1,5 +1,5 @@
 import type { DiscoveryEngineHit, DiscoveryEngineResult, DiscoveryRegistry, DiscoveryUnionKey } from './discovery.ts';
-import { parseDiscoveryHit, parseHomeOrderSubjectHit, type DiscoveryDocumentValue } from './discovery-documents.ts';
+import { parseDiscoveryHit, parseDiscoveryHitProjection, type DiscoveryDocumentValue } from './discovery-documents.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import type { SearchSortValue } from './cursor.ts';
@@ -227,12 +227,13 @@ export function readDiscoveryEngineResult(
   };
 }
 
-/** Decode the exact auxiliary projection selected by anonymous Home. */
-export function readHomeOrderEngineHits(
+/** Decode the owner, native order and revision evidence needed by the window. */
+export function readProjectedDiscoveryHits(
   body: unknown,
   registry: DiscoveryRegistry,
   index: string,
   size: number,
+  order: 'name' | 'relevance',
   after?: readonly SearchSortValue[],
 ): DiscoveryEngineHit[] {
   assertCompleteSearch(body);
@@ -241,22 +242,25 @@ export function readHomeOrderEngineHits(
   const seen = new Set<string>();
   let previous = after;
   return body.hits.hits.map((hit: unknown) => {
-    const { key, name, sourcePosition, revision } = parseHomeOrderSubjectHit(registry, hit);
+    const { key, name, sourcePosition, revision } = parseDiscoveryHitProjection(registry, hit, order);
     if (
       !record(hit) ||
       hit._index !== index ||
-      !tuple(hit.sort, 'name') ||
-      hit.sort[0] !== name ||
+      !tuple(hit.sort, order) ||
+      hit.sort[0] !== (order === 'name' ? name : hit._score) ||
       hit.sort[1] !== key.id ||
       hit.sort[2] !== key.kind ||
       hit.sort[3] !== hit._id ||
       seen.has(`${key.kind}:${key.id}`) ||
-      (previous && compareDiscoveryTuple(previous, hit.sort, 'name') >= 0)
+      (previous && compareDiscoveryTuple(previous, hit.sort, order) >= 0)
     )
+      malformed();
+    const matched = order === 'relevance' ? hit.matched_queries : undefined;
+    if (matched !== undefined && (!Array.isArray(matched) || !matched.every((name) => typeof name === 'string')))
       malformed();
     previous = hit.sort;
     seen.add(`${key.kind}:${key.id}`);
-    return { key, index, sourcePosition, revision, matched: [], sort: hit.sort };
+    return { key, index, sourcePosition, revision, matched: matched ?? [], sort: hit.sort };
   });
 }
 

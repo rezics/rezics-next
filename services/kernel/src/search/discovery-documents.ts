@@ -47,7 +47,11 @@ export function hasDiscoveryDocumentFormat(mappings: unknown): boolean {
   );
 }
 const COMMON_FIELDS = ['identity', 'document_format', 'owner', 'kind', 'id', 'route', 'partition', 'source_position'];
-export const HOME_ORDER_SOURCE_FIELDS = [...COMMON_FIELDS, 'type', 'security_revision', 'name_sort'];
+const SUBJECT_PROOF_FIELDS = [...COMMON_FIELDS, 'type', 'security_revision'];
+const ACCOUNT_PROOF_FIELDS = [...COMMON_FIELDS, 'revision'];
+const SECOND_SCOPE_PROOF_FIELDS = [...ACCOUNT_PROOF_FIELDS, 'source_version'];
+export const HOME_ORDER_SOURCE_FIELDS = [...SUBJECT_PROOF_FIELDS, 'name_sort'];
+export const TERMINAL_DISCOVERY_SOURCE_FIELDS = [...SUBJECT_PROOF_FIELDS, 'revision', 'source_version'];
 const ACCOUNT_FIELDS = [
   ...COMMON_FIELDS,
   'account_kind',
@@ -127,6 +131,10 @@ function nullableText(value: unknown): value is string | null {
 }
 function validSourceVersion(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 && value.isWellFormed();
+}
+function validSecondScopeSourceVersion(kind: SecondScopeDiscoveryKey['kind'], value: unknown): boolean {
+  if (value === null) return kind !== 'review';
+  return kind !== 'collection' && validSourceVersion(value) && (kind !== 'space' || routeOf(value) !== null);
 }
 function texts(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string' && item.isWellFormed());
@@ -443,7 +451,6 @@ function validateSecondScopeDiscoveryDocument(
     value.partition !== partitionOf(key.route) ||
     !decimalVersion(value.source_position) ||
     !decimalVersion(value.revision) ||
-    !(value.source_version === null || validSourceVersion(value.source_version)) ||
     !texts(value.names) ||
     !texts(value.descriptions) ||
     !nullableText(value.name_sort)
@@ -454,11 +461,7 @@ function validateSecondScopeDiscoveryDocument(
     (key.kind === 'space' && (value.names.length !== 1 || value.descriptions.length !== 1))
   )
     throw new TypeError('Invalid public Collection or Space metadata');
-  if (
-    (key.kind === 'review' && value.source_version === null) ||
-    (key.kind === 'collection' && value.source_version !== null) ||
-    (key.kind === 'space' && value.source_version !== null && routeOf(value.source_version) === null)
-  )
+  if (!validSecondScopeSourceVersion(key.kind, value.source_version))
     throw new TypeError('Invalid owner discovery source version');
   return value as unknown as SecondScopeIndexedDiscoveryDocument;
 }
@@ -613,37 +616,45 @@ export function parseDiscoveryHit(registry: DiscoveryRegistry, hit: unknown) {
   }
 }
 
-/** Home fetches only identity, position, revision and native ordering evidence. */
-export function parseHomeOrderSubjectHit(registry: DiscoveryRegistry, hit: unknown) {
+/** Verify the raw evidence needed by a bounded ordered window before it reads any owner. */
+export function parseDiscoveryHitProjection(registry: DiscoveryRegistry, hit: unknown, order: 'name' | 'relevance') {
   try {
     if (!record(hit) || typeof hit._id !== 'string') throw new TypeError('Missing discovery hit identity');
-    const key = parseDiscoveryDocumentId(registry, hit._id);
+    const key = parseDiscoveryDocumentKey(registry, hit._id);
     const source = hit._source;
     if (
-      key.owner !== 'semantic' ||
       !record(source) ||
-      !exactFields(source, HOME_ORDER_SOURCE_FIELDS) ||
       source.document_format !== DISCOVERY_DOCUMENT_FORMAT ||
       source.identity !== hit._id ||
       source.owner !== key.owner ||
       source.kind !== key.kind ||
-      source.type !== key.kind ||
       source.id !== key.id ||
       source.route !== key.route ||
       source.partition !== partitionOf(key.route) ||
-      !decimalVersion(source.source_position) ||
-      !safeInteger(source.security_revision) ||
-      !nullableText(source.name_sort)
+      !decimalVersion(source.source_position)
     )
-      throw new TypeError('Invalid Home ordering evidence');
-    return {
-      key,
-      name: source.name_sort,
-      sourcePosition: source.source_position,
-      revision: String(source.security_revision),
-    };
+      throw new TypeError('Invalid discovery identity evidence');
+    const sourcePosition = source.source_position;
+    if (key.owner === 'semantic') {
+      if (
+        !exactFields(source, order === 'name' ? HOME_ORDER_SOURCE_FIELDS : SUBJECT_PROOF_FIELDS) ||
+        source.type !== key.kind ||
+        !safeInteger(source.security_revision) ||
+        (order === 'name' && !nullableText(source.name_sort))
+      )
+        throw new TypeError('Invalid Subject ordering evidence');
+      return { key, sourcePosition, revision: String(source.security_revision), name: source.name_sort };
+    }
+    if (
+      order !== 'relevance' ||
+      !exactFields(source, key.owner === 'accounts' ? ACCOUNT_PROOF_FIELDS : SECOND_SCOPE_PROOF_FIELDS) ||
+      !decimalVersion(source.revision) ||
+      (key.owner !== 'accounts' && !validSecondScopeSourceVersion(key.kind, source.source_version))
+    )
+      throw new TypeError('Invalid foreign owner ordering evidence');
+    return { key, sourcePosition, revision: source.revision };
   } catch {
-    throw new SearchUnavailableError('OpenSearch Home ordering evidence is missing or malformed');
+    throw new SearchUnavailableError('OpenSearch discovery ordering evidence is missing or malformed');
   }
 }
 

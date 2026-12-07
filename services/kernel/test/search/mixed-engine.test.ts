@@ -5,9 +5,10 @@ import {
   discoveryDocumentActions,
   discoveryDocumentId,
   discoveryIndexDefinition,
+  TERMINAL_DISCOVERY_SOURCE_FIELDS,
 } from '../../src/search/discovery-documents.ts';
 import { requiresAdvancedDiscoverySearch } from '../../src/search/discovery-request.ts';
-import { readDiscoveryEngineResult } from '../../src/search/discovery-query.ts';
+import { readDiscoveryEngineResult, readProjectedDiscoveryHits } from '../../src/search/discovery-query.ts';
 import { decodeDiscoveryCursor, encodeDiscoveryCursor, type DiscoveryCursorState } from '../../src/search/cursor.ts';
 import type { DiscoveryKey } from '../../src/search/discovery.ts';
 
@@ -47,6 +48,36 @@ const complete = (values: unknown[]) => ({
   hits: { hits: values },
 });
 const plan = { sort: 'id' as const, size: 3, filter: { match_all: {} } };
+
+test('projected ranking keeps exact owner and revision even for a non-Subject row', () => {
+  const source = Object.fromEntries(
+    TERMINAL_DISCOVERY_SOURCE_FIELDS.flatMap((field) =>
+      Object.hasOwn(document, field) ? [[field, document[field as keyof typeof document]]] : [],
+    ),
+  );
+  const rank = [0, ...sort];
+  const raw = { ...hit, _score: 0, sort: rank, _source: source, matched_queries: ['terminal_anchor'] };
+  const decode = (rows: unknown[]) => readProjectedDiscoveryHits(complete(rows), registry, index, 3, 'relevance');
+  expect(decode([raw])).toEqual([
+    {
+      key,
+      index,
+      sourcePosition: snapshot.position.toString(),
+      revision: snapshot.accounts[0]!.revision.toString(),
+      matched: ['terminal_anchor'],
+      sort: rank,
+    },
+  ]);
+  for (const invalid of [
+    { ...raw, _score: 1 },
+    { ...raw, matched_queries: ['terminal_anchor', null] },
+    { ...raw, _source: { ...source, owner: 'semantic' } },
+    { ...raw, _source: { ...source, revision: '09007199254740995' } },
+    { ...raw, _source: { ...source, names: ['Unused data'] } },
+  ])
+    expect(() => decode([invalid])).toThrow();
+  expect(() => decode([raw, raw])).toThrow();
+});
 
 test('mixed decoder preserves exact native Account revision and tagged identity without a public total', () => {
   expect(document).toMatchObject({

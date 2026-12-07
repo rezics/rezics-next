@@ -6,7 +6,9 @@ import {
   discoveryIndexDefinition,
   parseDiscoveryDocumentKey,
   parseDiscoveryHitKey,
+  parseDiscoveryHitProjection,
   secondScopeDiscoveryDocumentActions,
+  TERMINAL_DISCOVERY_SOURCE_FIELDS,
   validateDiscoveryDocumentFormat,
   type SecondScopeDiscoveryKey,
   type SecondScopeDiscoveryObservation,
@@ -138,6 +140,21 @@ test('Collection, review and Space snapshots share canonical format 1 with exact
   });
   expect(parseDiscoveryDocumentKey(registry, review.id)).toEqual(reviewKey);
   expect(parseDiscoveryHitKey(registry, { _id: review.id, _source: review.document })).toEqual(reviewKey);
+  for (const action of [...collectionActions, ...contentActions]) {
+    if (action.op !== 'index') throw new Error('Expected a current owner document');
+    const _source = Object.fromEntries(
+      Object.entries(action.document).filter(([field]) => TERMINAL_DISCOVERY_SOURCE_FIELDS.includes(field)),
+    );
+    expect(parseDiscoveryHitProjection(registry, { _id: action.id, _source }, 'relevance')).toEqual({
+      key: parseDiscoveryDocumentKey(registry, action.id),
+      sourcePosition: position.toString(),
+      revision: revision.toString(),
+    });
+    const source_version = action.document.kind === 'review' ? null : 'invalid-owner-version';
+    expect(() =>
+      parseDiscoveryHitProjection(registry, { _id: action.id, _source: { ..._source, source_version } }, 'relevance'),
+    ).toThrow();
+  }
 
   const body = discoveryBulkBody(registry, 'search-discovery-g1', [review]);
   expect(body).toContain(`"version":${position.toString()}`);
