@@ -2,6 +2,8 @@ import type { Pool } from 'pg';
 import type { CommandTransaction } from '../../command/command.ts';
 import { withConnection } from '../../database/pool.ts';
 import { PARTITIONS, routeOf } from '../../route/route.ts';
+import { LINKS_CHANGED } from '../../semantic/events.ts';
+import { LINK_HISTORY_WORK_PENDING, stageSemanticLinkHistory } from './semantic-link-history-work.ts';
 import { sealHistoryAccount } from './gates.ts';
 import { minimizeHistoryReceipt } from './receipt.ts';
 import { minimizeHistoryOutbox } from './outbox.ts';
@@ -124,7 +126,7 @@ async function pending(tx: CommandTransaction, job: Job, gap: string): Promise<S
   return result('pending', gap);
 }
 
-/** One fixed physical home and at most eight keys / one minimizer. Epoch changes invalidate the
+/** One fixed physical home and one selected key. Epoch changes invalidate the
  * local certificate. No caller-supplied fixture IDs, account-table scan or other participant ACK. */
 export async function advanceSharedHistory(
   deps: { pool: Pool; client: WorkClient; registry: HistoryRegistry } & Partial<Pick<WorkContext, 'env' | 'clock'>>,
@@ -209,6 +211,18 @@ export async function advanceSharedHistory(
             WHERE account_route=$1 AND account_id=$2 AND barrier_id=$2 AND store_kind='kernel' AND partition_no=$3`,
               [job.account_route, job.account_id, partition],
             );
+          let repeatCurrent = !original;
+          if (original && job.scan_type === 'durable-work/v1' && job.scan_locator) {
+            const cursor = decodeLocator(job.scan_type, job.scan_locator);
+            if (cursor.artifactType !== 'durable-work/v1') throw new TypeError('Invalid durable history cursor');
+            repeatCurrent =
+              (
+                await tx.query('SELECT owner FROM core.history_work WHERE partition_no=$1 AND work_id=$2', [
+                  partition,
+                  cursor.workId,
+                ])
+              ).rows[0]?.owner === 'access.agent-identity';
+          }
           const page = await tx.query<{
             artifact_type: HistoryArtifactType;
             locator: Buffer;
@@ -216,11 +230,19 @@ export async function advanceSharedHistory(
             state: string;
           }>(
             `SELECT artifact_type,locator,minimizer_version,state FROM core.history_locator
-             WHERE partition_no=$1 AND account_route=$2 AND account_id=$3
-               AND ((artifact_type,locator)>($4::text COLLATE "C",$5::bytea)
-                 OR (artifact_type=$4::text COLLATE "C" AND locator=$5::bytea AND state='pending'))
-             ORDER BY artifact_type,locator LIMIT 8`,
-            [partition, job.account_route, job.account_id, job.scan_type ?? '', job.scan_locator ?? Buffer.alloc(0)],
+             WHERE (partition_no,account_route,account_id,artifact_type,locator)
+                 >=($1,$2,$3,$4::text COLLATE "C",$5::bytea)
+               AND (partition_no,account_route,account_id)<=($1,$2,$3)
+               AND ((artifact_type,locator)>($4::text COLLATE "C",$5::bytea) OR ($6::boolean AND state='pending'))
+             ORDER BY partition_no,account_route,account_id,artifact_type,locator LIMIT 1`,
+            [
+              partition,
+              job.account_route,
+              job.account_id,
+              job.scan_type ?? '',
+              job.scan_locator ?? Buffer.alloc(0),
+              repeatCurrent,
+            ],
           );
           const first = page.rows[0];
           if (first) {
@@ -247,6 +269,7 @@ export async function advanceSharedHistory(
                 ).rows[0]?.owner === 'access.agent-identity';
             }
             let recoveryCandidate = false;
+            let localLink = false;
             const selectedLocator = decodeLocator(first.artifact_type, first.locator);
             if (selectedLocator.artifactType === 'command-receipt/v1')
               recoveryCandidate = commandHistoryKind(selectedLocator.commandKindId) === 'access.agent-identity.recover';
@@ -258,10 +281,20 @@ export async function advanceSharedHistory(
                 )
               ).rows[0];
               recoveryCandidate = event?.type === 'com.rezics.access.account-updated.v1';
+              localLink =
+                event?.type === LINKS_CHANGED &&
+                selectedLocator.partitionNo === partition &&
+                partition === job.partition_no;
             }
-            if (original && !identity)
-              answer = result('more', 'identity-history-original-artifact-declaration-unavailable');
-            else if (recoveryCandidate) {
+            if (original && localLink) {
+              await stageSemanticLinkHistory(tx, job, first.locator, native.epoch);
+              await scannedArtifact(tx, job, first.artifact_type, first.locator, null);
+              answer = result('more');
+            } else if (original && !identity) {
+              const gap = 'identity-history-original-artifact-declaration-unavailable';
+              await scannedArtifact(tx, job, first.artifact_type, first.locator, gap);
+              answer = result('more', gap);
+            } else if (recoveryCandidate) {
               const deadline = originalDeadline ?? deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
               const inspection = await readAgentIdentityRecoveryArtifactInTransaction(
                 tx,
@@ -305,10 +338,14 @@ export async function advanceSharedHistory(
             }
           } else {
             await tx.query(
-              `UPDATE core.history_progress SET state=CASE WHEN coverage_gap IS NULL THEN 'complete' ELSE 'pending' END,
-              proof=CASE WHEN coverage_gap IS NOT NULL THEN NULL WHEN applicable THEN 'erased' ELSE 'none' END,
-              partition_epoch=$4 WHERE account_route=$1 AND account_id=$2 AND barrier_id=$2 AND store_kind='kernel' AND partition_no=$3`,
-              [job.account_route, job.account_id, partition, native.epoch],
+              `WITH outstanding AS (
+                SELECT $3::integer=$6::integer AND EXISTS(SELECT 1 FROM core.semantic_link_history_work WHERE job_id=$5) AS link
+              )
+              UPDATE core.history_progress SET state=CASE WHEN coverage_gap IS NULL AND NOT link THEN 'complete' ELSE 'pending' END,
+              proof=CASE WHEN coverage_gap IS NOT NULL OR link THEN NULL WHEN applicable THEN 'erased' ELSE 'none' END,
+              partition_epoch=$4 FROM outstanding
+              WHERE account_route=$1 AND account_id=$2 AND barrier_id=$2 AND store_kind='kernel' AND partition_no=$3`,
+              [job.account_route, job.account_id, partition, native.epoch, jobId, job.partition_no],
             );
             await tx.query(
               `UPDATE core.history_seal SET phase='complete' WHERE partition_no=$1 AND account_route=$2 AND account_id=$3
@@ -585,14 +622,17 @@ async function verifyHome(tx: CommandTransaction, job: Job, registry: HistoryReg
   if (job.verify_partition < PARTITIONS) {
     const home = (
       await tx.query(
-        `SELECT p.epoch,p.write_state,h.partition_epoch,h.state,h.coverage_gap FROM core.partition p
+        `SELECT p.epoch,p.write_state,h.partition_epoch,h.state,h.coverage_gap,
+         p.partition_no=$5 AND EXISTS(SELECT 1 FROM core.semantic_link_history_work WHERE job_id=$4) AS link_pending
+         FROM core.partition p
        LEFT JOIN core.history_progress h ON h.partition_no=p.partition_no AND h.account_route=$2
          AND h.account_id=$3 AND h.barrier_id=$3 AND h.store_kind='kernel'
        WHERE p.partition_no=$1 FOR SHARE OF p`,
-        [job.verify_partition, job.account_route, job.account_id],
+        [job.verify_partition, job.account_route, job.account_id, job.job_id, job.partition_no],
       )
     ).rows[0];
     if (home?.coverage_gap) return pending(tx, job, home.coverage_gap);
+    if (home?.link_pending) return pending(tx, job, LINK_HISTORY_WORK_PENDING);
     if (!home || home.write_state !== 'active' || home.state !== 'complete' || home.epoch !== home.partition_epoch) {
       await tx.query(
         "UPDATE core.preference_history_job SET phase='scan',scan_partition=$2,scan_type=NULL,scan_locator=NULL WHERE job_id=$1",

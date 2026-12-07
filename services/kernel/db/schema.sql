@@ -3257,6 +3257,18 @@ CREATE TABLE core.relay_checkpoint_reset (
 
 
 --
+-- Name: semantic_link_history_work; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.semantic_link_history_work (
+    job_id uuid NOT NULL,
+    locator bytea NOT NULL,
+    next_attempt timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT semantic_link_history_work_locator_check CHECK ((octet_length(locator) = 14))
+);
+
+
+--
 -- Name: subject_retention_domain; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -3838,6 +3850,14 @@ ALTER TABLE ONLY core.relay_checkpoint_reset
 
 
 --
+-- Name: semantic_link_history_work semantic_link_history_work_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.semantic_link_history_work
+    ADD CONSTRAINT semantic_link_history_work_pkey PRIMARY KEY (job_id, locator);
+
+
+--
 -- Name: subject_cleanup_v1 subject_cleanup_v1_pkey; Type: CONSTRAINT; Schema: core; Owner: -
 --
 
@@ -4160,6 +4180,13 @@ CREATE INDEX record_history_source_set_original ON core.record_history_source_se
 --
 
 CREATE INDEX relay_head_change ON core.partition USING btree (relay_head_xid, partition_no) WHERE (relay_head_xid IS NOT NULL);
+
+
+--
+-- Name: semantic_link_history_work_due; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX semantic_link_history_work_due ON core.semantic_link_history_work USING btree (next_attempt, job_id, locator);
 
 
 --
@@ -5502,6 +5529,14 @@ ALTER TABLE ONLY core.record_history_source_set_copy
 
 ALTER TABLE ONLY core.record_history_source_set
     ADD CONSTRAINT record_history_source_set_source_partition_fkey FOREIGN KEY (source_partition) REFERENCES core.partition(partition_no);
+
+
+--
+-- Name: semantic_link_history_work semantic_link_history_work_job_id_fkey; Type: FK CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.semantic_link_history_work
+    ADD CONSTRAINT semantic_link_history_work_job_id_fkey FOREIGN KEY (job_id) REFERENCES core.preference_history_job(job_id);
 
 
 --

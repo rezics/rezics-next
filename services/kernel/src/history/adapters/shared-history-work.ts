@@ -16,6 +16,7 @@ import { registerLibraryBulkReceiptConsumer } from './composition.ts';
 import { registerFavoriteHistoryConsumers, registerWatchHistoryConsumers } from './watch-consumers.ts';
 import { registerCommunityPollHistoryConsumers } from './community-poll-consumers.ts';
 import { registerSemanticLinkHistoryConsumer } from './semantic-link-consumer.ts';
+import { advanceDueSemanticLinkHistory } from './semantic-link-history-work.ts';
 import { searchObservationSource } from './handles.ts';
 import { type HistoryReceivingContext } from '../contract/index.ts';
 
@@ -142,17 +143,19 @@ export const sharedHistoryWorkModule: WorkModule = {
         }
 
         // Reopen one dependency-pending job per unit when the actual registry changes.
-        const { rows } = await context.pool.query<{ reopened: boolean; record_due: boolean }>(
+        const { rows } = await context.pool.query<{ reopened: boolean; record_due: boolean; link_due: boolean }>(
           `WITH reopened AS (UPDATE core.preference_history_job SET phase='scan',scan_partition=0,verify_partition=0,
                scan_type=NULL,scan_locator=NULL,gap=NULL,registry_digest=$1,registry_generation=$2,next_run=now()
                WHERE job_id=(SELECT job_id FROM core.preference_history_job
                  WHERE registry_generation<$2 ORDER BY registry_generation,job_id LIMIT 1
                  FOR UPDATE SKIP LOCKED) RETURNING 1)
                SELECT EXISTS (SELECT FROM reopened) AS reopened,
-                 EXISTS (SELECT FROM core.record_history_purge WHERE next_run <= now()) AS record_due`,
+                 EXISTS (SELECT FROM core.record_history_purge WHERE next_run <= now()) AS record_due,
+                 EXISTS (SELECT FROM core.semantic_link_history_work WHERE next_attempt <= now()) AS link_due`,
           [digest, generation],
         );
         if (rows[0]!.record_due) await advanceOutstandingRecordHistory(context.pool, context.clock);
+        const linkAdvanced = rows[0]!.link_due && (await advanceDueSemanticLinkHistory(context.pool, history));
         const selected = await advanceSelectedHistoryOriginal({
           pool: context.pool,
           client: context.client,
@@ -160,7 +163,7 @@ export const sharedHistoryWorkModule: WorkModule = {
           env: context.env,
           clock: context.clock,
         });
-        return contextAdvanced || rows[0]!.reopened || rows[0]!.record_due || selected !== null;
+        return contextAdvanced || rows[0]!.reopened || rows[0]!.record_due || linkAdvanced || selected !== null;
       }, 'shared_history_retry');
     });
   },

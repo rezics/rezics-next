@@ -111,7 +111,6 @@ export const HISTORY_ORIGINAL_SETTLEMENT = sumOriginalControl(
   ORIGINAL_NATIVE_CONTROL,
   originalControlWork(1, 1, 1, 2048, 1),
   originalControlWork(1, 1, 1, 0),
-  originalControlWork(1, 1, 1, 0),
 );
 
 export const HISTORY_SELECTED_LOCAL_CONTROL = Object.freeze({
@@ -125,9 +124,13 @@ export const HISTORY_SELECTED_LOCAL_CONTROL = Object.freeze({
   progressLock: originalControlWork(1, 1, 1, 128, 1),
   epochReset: originalControlWork(2, 2, 2, 0),
   gapReset: originalControlWork(1, 1, 1, 0),
-  page: originalControlWork(8, 1, 1, 4096, 1),
+  page: originalControlWork(2, 1, 1, 1024, 1),
   applicable: originalControlWork(2, 2, 2, 0),
   classify: originalControlWork(1, 1, 1, 128, 1),
+  repeatDurableCursor: originalControlWork(1, 1, 1, 128, 1),
+  localArtifactProgress: originalControlWork(2, 2, 2, 256),
+  linkHistoryHandoff: originalControlWork(3, 3, 1, 256, 2),
+  linkHistoryProgressCheck: originalControlWork(2, 2, 1, 128, 1),
   unavailableHome: originalControlWork(2, 2, 2, 0),
   emptyProgress: originalControlWork(1, 1, 1, 0),
   emptySeal: sumOriginalControl(originalControlWork(2, 2, 1, 0), originalControlWork(12, 12, 4, 0)),
@@ -150,7 +153,7 @@ export const HISTORY_ORIGINAL_TRANSFER_CONTROL = Object.freeze({
   discoveryControls: originalControlWork(0, 0, 5, 0),
   allocationInsert: originalControlWork(3, 3, 3, 4096),
   entryBarrier: originalControlWork(1, 1, 1, 128, 1),
-  progress: sumOriginalControl(originalControlWork(1, 1, 1, 2048, 1), originalControlWork(1, 1, 1, 64)),
+  progress: sumOriginalControl(originalControlWork(1, 1, 1, 2048, 1), originalControlWork(2, 2, 1, 64)),
   settlementAllocation: originalControlWork(1, 1, 1, 2048, 1),
   grant: sumOriginalControl(
     ORIGINAL_NATIVE_CONTROL,

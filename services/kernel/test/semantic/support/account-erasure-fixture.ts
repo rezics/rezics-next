@@ -79,8 +79,7 @@ export async function accountErasureFixture() {
     expect(token.status, await token.clone().text()).toBe(200);
     return ((await token.json()) as { access_token: string }).access_token;
   }
-  async function person() {
-    const key = `erasure_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+  async function person(key = `erasure_${randomUUID().replaceAll('-', '').slice(0, 16)}`) {
     const registered = await native.host.workflows.register({
       key,
       handle: key,
@@ -146,8 +145,8 @@ export async function accountErasureFixture() {
     const token = (await response.json()) as { access_token: string };
     return { ...delegate, bearer: token.access_token };
   }
-  async function author() {
-    const result = await person();
+  async function author(key?: string) {
+    const result = await person(key);
     await grant(GLOBAL_CONTEXT, result, ['subject:create', 'statement:propose', 'context:create', 'gate:any']);
     // The existing Accounts effect is real producer work, not a second account-data registry.
     await synchronizeAccountAgent(db.pool, result.accountId);

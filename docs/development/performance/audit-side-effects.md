@@ -716,8 +716,37 @@ including the locator continuation's older source position and the canonical sca
 History checks the two completed coordinate-only receipts and their exact slot, and refuses
 unexpected consumers. Same-home account receiving verifies the original barrier, retained
 association, physical minimization and current owner state using the same native evidence.
-The selected History original still needs a measured local allocation and routing for this
-artifact before its default service can claim that coverage.
+The default selected History worker stages each exact same-home relation slot with its
+committed scan cursor. Unsupported earlier artifacts retain their pending locators and
+the home coverage gap. The relation worker takes one due slot, revalidates the account
+barrier and native source, and commits payload minimization and its receiving proof
+together. Its independent 3,640-row, 3,640-point, 1,120-statement and 32 KiB ceiling
+includes the synchronous invalidation triggers. Ordinary scan reservations cover the
+indexed handoff only. A relation that cannot close keeps its exact due key, including
+across restart. Its pending key prevents a complete home proof.
+The scan cursor, work handoff and selected original's recorded advancement share the
+same commit, so losing the worker before it releases the lease cannot strand a funded
+continuation.
+The selected locator seek uses the complete account and artifact key range and returns
+one item. A PostgreSQL generic-plan control at a late cursor, with 4,096 locators for
+the account and 65,536 unrelated locators, filtered 4,093 earlier rows with the old
+predicate and one cursor row with the bounded range.
+[Selected locator plan](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/selected-history-keyset-plan.log)
+
+Mounted run `mxcns2qh-ce96309a` used a real Auth tombstone and the default History
+worker. It passed an unresolved receipt, kept the relation payload during a receiving
+gap, and closed the exact slot after restarting Work. The retained proof verified in
+an independent native command. The marked Context relay suite also passed. Two Context
+provenance fixture failures reproduced on the previous commit `d28f06fd289ab`.
+[Selected worker and relation relay](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/semantic-link-history-selected-final.log) ·
+[Context fixture baseline](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/selected-history-context-baseline.log)
+
+Run `mxco2lvw-2b008d2f` passed both selected-original lifecycle controls. A failed
+dispatch kept its spent admission and refused replay. When the job transaction committed
+before the simulated worker interruption, the next distinct position received its own
+original and advanced through the production scanner.
+[Selected original lifecycle](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/semantic-link-history-original-lifecycle.log)
+
 Mounted run `mxcn1edp-5a3927cf` interrupted dispatch after both workflows were enqueued and
 retried the original slot. Its two stored inputs totaled 371 bytes. Serializing the same
 event under the previous input contract would have taken 2,867 bytes. Same-home Account

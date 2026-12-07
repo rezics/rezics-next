@@ -495,15 +495,6 @@ async function settleSelectedHistoryOriginal(
       await originalQuery(
         frame,
         tx,
-        `UPDATE core.identity_history_original SET advanced=true
-       WHERE original_id=$1 AND dispatched AND NOT advanced AND spent=allowance`,
-        [frame.originalId],
-      );
-    live(deps, token, jobId);
-    if (advanced)
-      await originalQuery(
-        frame,
-        tx,
         `UPDATE core.preference_history_job SET next_run=now() WHERE job_id=$1
        AND phase IN ('scan','verify') AND next_run>now()`,
         [jobId],
@@ -585,7 +576,7 @@ function sameOriginalIdentity(left: Binding, right: Binding): boolean {
 
 /** Called inside the real job transaction, after native progress and before COMMIT.
  * The query surface is deliberately operational: it issues no CommandTransaction authority.
- * Settlement cannot infer progress merely from a later changed job observation. */
+ * The original and its exact continuation commit together before the worker releases its lease. */
 export async function recordSelectedHistoryOriginalProgress(
   deps: HistoryOriginalDependencies,
   token: IdentityOriginalTransfer,
@@ -613,8 +604,13 @@ export async function recordSelectedHistoryOriginalProgress(
   const changed = await originalQuery(
     frame,
     tx,
-    `UPDATE core.identity_history_allocation SET next_binding=$2
-     WHERE original_id=$1 AND local_entered AND next_binding IS NULL RETURNING original_id`,
+    `WITH recorded AS (
+       UPDATE core.identity_history_allocation SET next_binding=$2
+       WHERE original_id=$1 AND local_entered AND next_binding IS NULL RETURNING original_id
+     )
+     UPDATE core.identity_history_original o SET advanced=true FROM recorded
+     WHERE o.original_id=recorded.original_id AND o.dispatched AND o.spent=o.allowance AND NOT o.advanced
+     RETURNING o.original_id`,
     [frame.originalId, JSON.stringify(next)],
   );
   live(deps, token, jobId);

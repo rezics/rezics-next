@@ -18,7 +18,6 @@ import {
   identityOriginalRemainder,
   HISTORY_ORIGINAL_LOCAL_ALLOWANCE,
   ADDITIONAL_ORIGINAL_TRANSFER_CONTROL,
-  sumOriginalControl,
   originalWorkVector,
   type IdentityOriginalTransfer,
 } from '../../src/access/identity-original-admission.ts';
@@ -59,13 +58,13 @@ const deliver = (source: ContextRoleOccurrence) =>
   );
 
 test('Actual selected native History original survives failed dispatch without a new identity or deadline and rejects foreign live handles', async () => {
-  const account = newId(0x9d10);
+  const account = f.accounts.stranger;
   const home = partitionOf(routeOf(account)!);
   const job = randomUUID();
   const registry = new HistoryRegistry();
-  await f.admin.query("INSERT INTO core.partition(partition_no,node) VALUES($1,'local') ON CONFLICT DO NOTHING", [
-    home,
-  ]);
+  expect(
+    (await f.admin.query("SELECT 1 FROM core.partition WHERE partition_no=$1 AND write_state='active'", [home])).rows,
+  ).toHaveLength(1);
   await f.admin.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [
     routeOf(account),
     account,
@@ -115,16 +114,18 @@ test('Actual selected native History original survives failed dispatch without a
   const snapshot = async () =>
     (
       await f.admin.query(
-        `SELECT original_id,deadline::text,spent,dispatched,advanced
-    FROM core.identity_history_original WHERE job_id=$1 ORDER BY ordinal`,
+        `SELECT o.original_id,o.deadline::text,o.spent,o.dispatched,o.advanced,
+          a.local_work,a.transfer_work,a.parent_work
+         FROM core.identity_history_original o JOIN core.identity_history_allocation a USING(original_id)
+         WHERE o.job_id=$1 ORDER BY o.ordinal`,
         [job],
       )
     ).rows;
   const before = await snapshot();
   expect(before).toHaveLength(1);
-  expect(before[0]!.spent.map(Number)).toEqual(
-    originalWorkVector(sumOriginalControl(HISTORY_ORIGINAL_LOCAL_ALLOWANCE, ADDITIONAL_ORIGINAL_TRANSFER_CONTROL)),
-  );
+  expect(before[0]!.spent.map(Number)).toEqual(before[0]!.parent_work.map(Number));
+  expect(before[0]!.local_work.map(Number)).toEqual(originalWorkVector(HISTORY_ORIGINAL_LOCAL_ALLOWANCE));
+  expect(before[0]!.transfer_work.map(Number)).toEqual(originalWorkVector(ADDITIONAL_ORIGINAL_TRANSFER_CONTROL));
   expect(before[0]!.dispatched).toBe(true);
   expect(before[0]!.advanced).toBe(false);
   expect(() => identityOriginalRemainder(deps, ended!, job)).toThrow('handle-unavailable');
@@ -408,15 +409,15 @@ test('source identity is immutable, unavailable delivery cannot be forged, and n
     ).rejects.toThrow('Invalid role occurrence');
 }, 30000);
 
-test('Complete owned default product journey without invented authority', async () => {
-  const { advanceSelectedHistoryOriginal } = await import('../../src/history/adapters/work.ts');
-  const account = newId(0x9d30);
+test('committed selected History progress survives losing the worker before lease settlement', async () => {
+  const { advanceSharedHistory } = await import('../../src/history/adapters/shared-history.ts');
+  const account = f.accounts.platform;
   const home = partitionOf(routeOf(account)!);
   const job = randomUUID();
   const registry = new HistoryRegistry();
-  await f.admin.query("INSERT INTO core.partition(partition_no,node) VALUES($1,'local') ON CONFLICT DO NOTHING", [
-    home,
-  ]);
+  expect(
+    (await f.admin.query("SELECT 1 FROM core.partition WHERE partition_no=$1 AND write_state='active'", [home])).rows,
+  ).toHaveLength(1);
   await f.admin.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [
     routeOf(account),
     account,
@@ -437,7 +438,13 @@ test('Complete owned default product journey without invented authority', async 
   );
   const deps = { pool: f.pool, client, registry, env: {}, clock: f.clock };
   const started = Date.now();
-  expect(await advanceSelectedHistoryOriginal(deps)).toEqual({ state: 'more', gap: null });
+  const interruption = new Error('Interrupted after the job transaction committed');
+  await expect(
+    withSelectedHistoryOriginal(deps, async (selected) => {
+      expect(await advanceSharedHistory(deps, selected)).toEqual({ state: 'more', gap: null });
+      throw interruption;
+    }),
+  ).rejects.toBe(interruption);
   const first = (
     await f.admin.query(
       `SELECT original_id,dispatched,advanced,deadline::text
@@ -452,25 +459,15 @@ test('Complete owned default product journey without invented authority', async 
     await f.admin.query('SELECT phase,verify_partition FROM core.preference_history_job WHERE job_id=$1', [job])
   ).rows[0];
   expect(progressed).toEqual({ phase: 'verify', verify_partition: 0 });
-  // A later actual position is independently admissible. Missing child producers still
-  // cannot reinterpret the spent local allocation as a private Source/Library grant.
+  // The scheduling lease can expire after native progress committed. The next
+  // position needs its own original and can proceed through the same worker.
   await f.admin.query("UPDATE core.preference_history_job SET next_run='-infinity' WHERE job_id=$1", [job]);
   await withSelectedHistoryOriginal(deps, async (selected, transfer) => {
     expect(selected).toBe(job);
-    await consumeSelectedHistoryOriginal(deps, transfer, selected);
     const parent = identityOriginalRemainder(deps, transfer, selected);
     expect(parent.originalId).not.toBe(first.original_id);
     expect(parent.position.phase).toBe('verify');
-    expect(parent.source).toBeNull();
-    expect(parent.library).toBeNull();
-    const { withIdentityOriginalSourceTransfer } = await import('../../src/access/identity-original-admission.ts');
-    let child = false;
-    await expect(
-      withIdentityOriginalSourceTransfer(deps, transfer, selected, async () => {
-        child = true;
-      }),
-    ).rejects.toThrow('source-transfer-unavailable');
-    expect(child).toBe(false);
+    expect(await advanceSharedHistory(deps, selected)).toEqual({ state: 'more', gap: null });
   });
   await f.admin.query("UPDATE core.preference_history_job SET next_run='infinity' WHERE job_id=$1", [job]);
 });

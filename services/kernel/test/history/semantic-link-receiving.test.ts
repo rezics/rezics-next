@@ -1,25 +1,35 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { noEffect, runCommand } from '../../src/command/command.ts';
-import { withConnection } from '../../src/database/pool.ts';
-import { minimizeHistoryOutbox } from '../../src/history/adapters/outbox.ts';
-import { recordHistoryReceivingProof, verifyCurrentHistoryReceiving } from '../../src/history/adapters/receiving.ts';
-import {
-  observeSemanticLinkOutboxReadiness,
-  registerSemanticLinkHistoryConsumer,
-} from '../../src/history/adapters/semantic-link-consumer.ts';
-import { encodeLocator, HistoryRegistry } from '../../src/history/contract/index.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { verifyCurrentHistoryReceiving } from '../../src/history/adapters/receiving.ts';
+import { observeSemanticLinkOutboxReadiness } from '../../src/history/adapters/semantic-link-consumer.ts';
+import { encodeLocator } from '../../src/history/contract/index.ts';
+import { anchorRoute, partitionOf, routeOf } from '../../src/route/route.ts';
 import { LINKS_CHANGED } from '../../src/semantic/events.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { accountErasureFixture } from '../semantic/support/account-erasure-fixture.ts';
 import { startIdentityWorkProcess } from '../support/identity-work-process.ts';
 import { testRouteKey } from '../support/test-kernel.ts';
 
-test('account History closes an exact relation slot using the committed coordinate-only effects', async () => {
+async function until<T>(read: () => Promise<T>, ready: (value: T) => boolean, seconds = 30): Promise<T> {
+  const deadline = Date.now() + seconds * 1000;
+  let current = await read();
+  while (!ready(current) && Date.now() < deadline) {
+    await Bun.sleep(25);
+    current = await read();
+  }
+  return current;
+}
+
+test('default account History stages an exact relation behind a pending receipt and resumes after restart', async () => {
   const f = await accountErasureFixture();
   try {
-    const author = await f.author();
+    const registrationRouteKey = new Uint8Array(32).fill(91);
+    const registrationKey = Array.from({ length: 32768 }, (_, i) => `link_author_${i}`).find(
+      (key) => partitionOf(anchorRoute(registrationRouteKey, `access.registration:${key}`)) === 0,
+    );
+    expect(registrationKey).toBeDefined();
+    const author = await f.author(registrationKey);
     const person = await f.call(author, 'POST', '/v1/subjects', {
       type: 'schema:Person',
       labels: { en: 'Link target' },
@@ -27,6 +37,7 @@ test('account History closes an exact relation slot using the committed coordina
     expect(person.status).toBe(201);
     const route = routeOf(author.accountId)!;
     const partition = partitionOf(route);
+    expect(partition).toBe(0);
     const routeKey = testRouteKey();
     let key: string | undefined;
     for (let attempt = 0; attempt < 100_000; attempt++) {
@@ -73,25 +84,33 @@ test('account History closes an exact relation slot using the committed coordina
     );
     expect(accounts).toContainEqual(expect.objectContaining({ accountId: author.accountId, accountRoute: route }));
 
-    const worker = await startIdentityWorkProcess({
-      databaseUrl: f.db.url,
-      routeKey: Buffer.from(routeKey).toString('base64url'),
-      searchPrefix: `link-proof-${randomUUID().replaceAll('-', '')}`,
-      executorId: `link-receiving-${randomUUID()}`,
-      workModules: ['semantic'],
-      effectsRelay: true,
-    });
+    const searchPrefix = `link-proof-${randomUUID().replaceAll('-', '')}`;
+    const start = (modules: readonly string[]) =>
+      startIdentityWorkProcess({
+        databaseUrl: f.db.url,
+        routeKey: Buffer.from(routeKey).toString('base64url'),
+        searchPrefix,
+        executorId: `link-receiving-${randomUUID()}`,
+        workModules: modules,
+        effectsRelay: true,
+      });
+    const worker = await start(['semantic']);
     try {
-      const deadline = Date.now() + 30_000;
-      let readiness = await observeSemanticLinkOutboxReadiness(f.db.pool, locator);
-      while (!readiness.ready && Date.now() < deadline) {
-        await Bun.sleep(25);
-        readiness = await observeSemanticLinkOutboxReadiness(f.db.pool, locator);
-      }
+      const readiness = await until(
+        () => observeSemanticLinkOutboxReadiness(f.db.pool, locator),
+        (state) => state.ready,
+      );
       expect(readiness).toEqual({ ready: true });
     } finally {
       await worker.stop();
     }
+    const coordinateReceipt = (enabled: boolean) =>
+      f.db.admin.query(
+        `UPDATE core.history_event_consumer SET coordinate_only=$4
+       WHERE partition_no=$1 AND position=$2 AND event_seq=$3 AND consumer='semantic_erasure_locator'`,
+        [partition, event!.position, locator.eventSeq, enabled],
+      );
+    expect((await coordinateReceipt(false)).rowCount).toBe(1);
     await f.tombstone(author);
     const [erasure] = (
       await f.db.admin.query<{ version: number; at: string }>(
@@ -100,31 +119,49 @@ test('account History closes an exact relation slot using the committed coordina
       )
     ).rows;
     const barrier = { accountId: author.accountId, accountRoute: route, ...erasure! };
-    const registry = new HistoryRegistry();
-    registerSemanticLinkHistoryConsumer(registry);
-    await withConnection(f.db.pool, async (tx) => {
-      await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-      try {
-        const job = { partition_no: partition, account_route: route, account_id: author.accountId };
-        await tx.query('SAVEPOINT full_effect_input');
-        const priorReceipt = await tx.query(
-          `UPDATE core.history_event_consumer SET coordinate_only=false
-           WHERE partition_no=$1 AND position=$2 AND event_seq=$3 AND consumer='semantic_erasure_locator'`,
+    const retryPending = async () =>
+      (
+        await f.db.admin.query(
+          `SELECT work.next_attempt > now() AS waiting, job.scan_locator
+       FROM core.preference_history_job job JOIN core.semantic_link_history_work work USING(job_id)
+       WHERE job.account_route=$1 AND job.account_id=$2 AND work.locator=$3`,
+          [route, author.accountId, encoded],
+        )
+      ).rows[0];
+    const readSlot = async () =>
+      (
+        await f.db.admin.query(
+          'SELECT payload_state,subject,data FROM core.outbox WHERE partition_no=$1 AND position=$2 AND event_seq=$3',
           [partition, event!.position, locator.eventSeq],
-        );
-        expect(priorReceipt.rowCount).toBe(1);
-        expect(await minimizeHistoryOutbox(tx, job, encoded, registry, barrier)).toBe(
-          'semantic-link-effect-receipts-pending',
-        );
-        await tx.query('ROLLBACK TO SAVEPOINT full_effect_input');
-        expect(await minimizeHistoryOutbox(tx, job, encoded, registry, barrier)).toBeNull();
-        expect(await recordHistoryReceivingProof(tx, barrier, partition, locator)).toBeNull();
-        await tx.query('COMMIT');
-      } catch (error) {
-        await tx.query('ROLLBACK');
-        throw error;
-      }
-    });
+        )
+      ).rows[0];
+    const unresolvedReceipt = () =>
+      f.db.admin.query(
+        `SELECT 1 FROM core.history_locator WHERE partition_no=$1 AND account_route=$2 AND account_id=$3
+       AND artifact_type='command-receipt/v1' AND state='pending' LIMIT 1`,
+        [partition, route, author.accountId],
+      );
+    const firstHistoryWorker = await start(['shared_history']);
+    try {
+      expect(await until(retryPending, (row) => row?.waiting === true)).toMatchObject({ waiting: true });
+      expect(await readSlot()).toMatchObject({ payload_state: 'present', subject: book.body.subject.id });
+      expect((await unresolvedReceipt()).rows).toHaveLength(1);
+    } finally {
+      await firstHistoryWorker.stop();
+    }
+    expect((await coordinateReceipt(true)).rowCount).toBe(1);
+    const restarted = await start(['shared_history']);
+    try {
+      expect(await until(readSlot, (row) => row?.payload_state === 'minimized')).toEqual({
+        payload_state: 'minimized',
+        subject: null,
+        data: {},
+      });
+    } finally {
+      await restarted.stop();
+    }
+    expect(await retryPending()).toBeUndefined();
+    expect((await unresolvedReceipt()).rows).toHaveLength(1);
     const verified = await runCommand(f.db.pool, { partition }, async (tx) =>
       noEffect(await verifyCurrentHistoryReceiving(tx, barrier, { partition, locator, accounts })),
     );
@@ -132,4 +169,4 @@ test('account History closes an exact relation slot using the committed coordina
   } finally {
     await f.close();
   }
-}, 120_000);
+}, 180_000);

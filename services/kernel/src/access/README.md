@@ -5212,7 +5212,10 @@ Goal completion remain deferred; workspace typing establishes none of those outc
 source/target/role custody and native progress facts. Original job/home/phase/cursors, registry, identity and fixed
 deadline remain bound across replay; operational checkout, callback identity and job lease confer no authority.
 Current native validation surrounds released child work, with committed progress and original receipt identity
-required before settlement. Workflow completion does not establish physical custody.
+required before settlement. The locked job transaction records its exact successor and marks the original
+advanced in one commit. Settlement compares that recorded successor to the current job and releases the
+scheduling lease. A failed dispatch with no recorded successor still consumes its original allocation.
+Workflow completion does not establish physical custody.
 
 Access uses History's public application and contract entries for identity-unit admission, source inventory and
 receiving vocabulary. The native History adapter binds Access producer and receiver capabilities in

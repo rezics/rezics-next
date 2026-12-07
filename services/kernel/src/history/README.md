@@ -182,6 +182,14 @@ identity SDK branch requires genuine additional Source/History and Library parti
 private caller. Their absence refuses only the affected child dispatch. It cannot enter the configured independent
 `withAgentIdentityHistoryUnit` under a new reservation or fund a child from spent local controls.
 
+When the selected scan reaches a same-home `LINKS_CHANGED` slot, it writes the exact locator
+to `core.semantic_link_history_work` in the cursor transaction. An earlier unsupported
+artifact keeps its pending locator and records a home coverage gap while the scan advances.
+A due relation unit uses its own local allowance and one bounded transaction to verify the
+erasure barrier, retire the outbox payload and insert the exact receiving proof. A gap rolls
+back effects to the copy savepoint and reschedules the same indexed key. A remaining key
+blocks the home proof. Source and Library allocations are independent of this native work.
+
 In `durable.ts`, the eight-table physical inspection's complete 148/8/12/11888 bound (including its controls and
 rollback slot) is reserved before checkout whenever it runs inside a Source frame. The mapping-only reservation is
 also charged before `minimizeHistoryWork` checks out its first connection. `receiving.ts` command-resource calls
