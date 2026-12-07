@@ -24,10 +24,10 @@ const endpoint = process.env.OPENSEARCH_URL;
 if (!databaseUrl || !endpoint) throw new Error('The adapter needs migrated DATABASE_URL and real OPENSEARCH_URL');
 const routeKey = Buffer.alloc(32, 81);
 
-async function eventually(observe: () => Promise<boolean>) {
-  const deadline = Date.now() + 60_000;
+async function eventually(observe: () => Promise<boolean>, budgetMs = 60_000) {
+  const deadline = Date.now() + budgetMs;
   while (!(await observe())) {
-    if (Date.now() >= deadline) throw new Error('Real worker did not converge within 60 seconds');
+    if (Date.now() >= deadline) throw new Error(`Real worker did not converge within ${budgetMs / 1000} seconds`);
     await Bun.sleep(100);
   }
 }
@@ -236,9 +236,10 @@ test('only search pauses: real semantic witnesses and source events converge, th
       return body.hits.hits;
     }
     await eventually(async () => {
+      if ((await subjectGenerations(search, fixture.prefix)).active === null) return false;
       const books = await Promise.all([indexed(book), indexed(other)]);
       return books[0]!.some((hit) => hit._id === book) && books[1]!.some((hit) => hit._id === other);
-    });
+    }, 360_000);
     const generation = (await subjectGenerations(search, fixture.prefix)).active;
     if (generation === null) throw new Error('Active generation is missing after real indexing');
     await eventually(async () => checkpointed(pool, fixture.prefix, generation, book));

@@ -1097,7 +1097,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
 
     const interruptedSchedule = await capturedSchedule(managed);
     const interruptedClaim = lastClaim(interruptedSchedule.events, consumer, book.home);
-    if (!interruptedClaim) throw new Error('Original worker did not record the held Subject claim');
+    if (!interruptedClaim) throw new Error('Original worker did not record the Subject transport claim');
     expect(BigInt(interruptedClaim.through)).toBeGreaterThanOrEqual(BigInt(published.position));
     expect(
       interruptedSchedule.events.some(
@@ -1109,7 +1109,8 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
           event.homes.some(({ partition, through }) => partition === book.home && through === interruptedClaim.through),
       ),
     ).toBe(true);
-    expect(releasedClaim(interruptedSchedule.events, interruptedClaim)).toBeUndefined();
+    const interruptedRelease = releasedClaim(interruptedSchedule.events, interruptedClaim);
+    expect(interruptedRelease).toMatchObject({ outcome: 'parked' });
     if (beforeEngine) {
       expect(
         interruptedSchedule.events.some(
@@ -1446,6 +1447,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
         kind: scenario,
         book: book.id,
         engineHadOriginalAtCut: hitsAtCut.length === 1,
+        originalRelayRelease: interruptedRelease,
         predecessor: before,
         originalTransaction: original!.writer_transaction_id,
         originalIntent: original!.relay_intent,
