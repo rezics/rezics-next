@@ -23,7 +23,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. A general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
 | P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. `e6de5539c6b96` opens fresh preparation gates on a replacement service in the same worker. Durable-ready Subject transport still needs its remaining recovery and load qualification. |
-| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes. Exact Source and History obligations still require their independently accountable roles. |
+| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. Exact Source and History obligations remain independently accountable. |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. The larger C seed still takes minutes to open both aliases. |
 | P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions, temporal GiST replacement and the 1B/3B/10B multi-shard design still require owner-specific layout and native scale qualification. |
 | P1-4 Web and Reader waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `b008c2b2eb99a` removes the Global Subject subview round trip. A combined Subject BFF and full Search/Reader route, hydration and asset measurements remain open. |
@@ -49,7 +49,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. The full external Search cut still needs source, disclosure and physical generation witnesses. A single cross-owner PostgreSQL snapshot cannot establish the current OpenSearch cut on its own. |
 | Phase 2 transaction-only erasure pointer and local rate bucket | Declined | Immutable Source and each recoverable artifact/role must remain discoverable. Speculative replica credits can strand unused quota, and charging within a rolled-back command changes the accepted-attempt budget. Exact duplicate capture removal and birth name changes are installed. |
 | Phase 2 asynchronous Context, effect receipts and Auth consent | Implemented | `1eacbebb65240` moves Context repair to its native worker, `be443686df82d` batches Source roles, and `c983f9575c006` groups contiguous receipt-only admissions. The current Auth consent worker advances a bounded account/client page. Higher fanout and release qualification remain distinct gates. |
-| Phase 2 fused Create and cross-home transport | Incomplete | `1c238374854e3` batches Page initialization, the label change, the component, the dependency check and publication within the original writer. Preserve the original receipt, quota charging, source roles, and applications of current publication terms. Receipts, Source and History still need exact loss/retry tests before fusing their writes. Shared bulk can keep separate, ordered per-home checkpoint acknowledgements. A claim that a Book has never been cited needs authoritative current credit evidence before skipping the reverse lookup. |
+| Phase 2 fused Create and cross-home transport | Incomplete | `792d39f9bee81` runs the ordinary single-label Source membership, Fact, subject count, initial Page and Source seal in one native exchange when the Page closes immediately. Current authority, the real receipt and outbox fence, deferred validation and durable commit retain their boundaries. Shared bulk can keep separate, ordered per-home checkpoint acknowledgements. A claim that a Book has never been cited needs authoritative current credit evidence before skipping the reverse lookup. |
 | Q5 mandatory one physical index and checkpoint | Declined | Subject and Discovery independently prove complete visibility, versioned effects and withdrawal. Native ready dispatch and shared transport can retain separate outcomes. The two-corpus design remains current. |
 | Additional checkpoint shortcut suggested by WAL attribution | Declined | The durable zero checkpoint pins original payloads against cleanup. The native retention test demonstrates that inserting the pin prevents the same cleanup previously allowed. A candidate can batch admission of already-ready homes, commit all pins, then re-read the input before applying it. |
 | Q4 ETag/body cache, Phase 3.2 partition/temporal redesign and Phase 3.3 larger OpenSearch layouts | Incomplete | A body cache must prove current disclosure before returning bytes or 304. Shard layout, physical routing, ranking equivalence and hot-row widths still need matched scale evidence. |
@@ -922,3 +922,59 @@ lease timing, publication coverage under a matched workload and full workspace c
 
 [Corrected native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-paired-lease/native-birth-corrected.log) ·
 [Corrected fixture and schema hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-paired-lease/birth-retest-input.sha256)
+
+### Ordered initial label body and later Detail snapshot
+
+`792d39f9bee81` groups five client submissions on the ordinary authored single-label path. The
+native writer appends the exact revision-one Source member, inserts the initial term, advances the
+home count, runs the existing initial Page publication and seals the Source set when publication
+finishes inside the exchange. The Page owner still completes retained generations and live dependency
+removals before sealing. The live command callback verifies the same-XID Source set. Command History,
+current authorization, the actual receipt and outbox position, deferred erasure validation and durable
+commit follow their existing boundaries.
+
+A run `mxdh8stu-67009a91` generated the schema and SQL analysis. Host memory and I/O pressure interrupted
+it before any test. The next run, `mxdhkfyy-e0e7c732`, reused all 2,522 SQL analyses and passed eight
+selected cases across seven files with concurrency one. Its compiler and quality gates passed for
+the selected source and tests. The project-wide compiler output included diagnostics outside the
+selection. Native birth acceptance checks exact sealed term members, original and replayed receipts,
+the home contention and independent retry, retained Page generation, dependency tombstone and outbox,
+erasure inventory and later Terms. It observes one native label-body call and no separate append or
+seal submission for the single-label Page that finishes inside that call.
+
+The same A run compared a separate Detail candidate against the mounted reader at `3e1cc83e893e7`.
+The candidate joined foreign-target disclosure, the published Book Summary close and related
+labels and Summaries in one later snapshot. It shared the request's preparation and kept the live
+Access decisions. The reference Book used a native tag and word count. All 24 scored pairs matched
+the response bytes, cache headers and session token. A target hidden after the holder commit was
+withheld by the later snapshot, and the imported-source withdrawal regression passed.
+
+| Cost | Previous reader | Later shared snapshot |
+| --- | ---: | ---: |
+| Connection checkouts per Detail | 8 | 5 |
+| SQL submissions per Detail | 34 | 29–30 |
+| Median total hold | 20.739 ms | 20.956 ms |
+
+The median paired hold reduction was 0.052 ms. The candidate reduced hold in 12 of 24 pairs and
+increased mean paired hold by 0.684 ms. The response median paired saving was 0.412 ms. The
+candidate is declined because it increased mean occupied connection time in this matched fixture.
+Removing transaction-control exchanges alone does not clear the occupancy gate. A new candidate
+should remove database work or keep item assembly outside that lease before retesting this cut.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 360000 --max-ms 1150000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check \
+  src/semantic/adapters/subject-reading.ts src/semantic/book-card-publication-store.ts \
+  src/semantic/book-card-publication.ts src/semantic/record-source-set.ts \
+  src/semantic/subject-page-publication-store.ts src/semantic/subject-reading-application.ts \
+  src/semantic/subject.ts test/semantic/book-detail-lease-pair.test.ts \
+  test/semantic/book-canonical-birth.test.ts test/semantic/book-create-home.test.ts \
+  test/semantic/book-create-retry.test.ts test/semantic/subject-detail-source-withdrawal.test.ts \
+  test/semantic/book-card-publication-store.test.ts test/semantic/subjects-http.test.ts \
+  -- --test-name-pattern 'matched anonymous Book Detail|authored Book birth confirms|ordinary Book birth waits|one Book retry|mounted anonymous Detail rechecks|native Book card delivery|public Detail shares|a read returns the subject'
+```
+
+[Interrupted A run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/native-closing-and-create-a.log) ·
+[Successful A batch and raw paired observations](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/native-closing-and-create-a-retry.log) ·
+[Matched lease summary](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/detail-closing-pair-summary.json) ·
+[Candidate source inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/probe-input.sha256)
