@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
@@ -8,6 +9,7 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { SubjectNotFoundError, SubjectProjectionPreparingError } from '../../src/semantic/contract/subject-errors.ts';
 import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS } from '../../src/semantic/events.ts';
 import {
+  applyRelationProjection,
   contextRelationRepair,
   LINKS_CONSUMER,
   linkProjection,
@@ -24,8 +26,11 @@ import {
   prepareRelationPublication,
   readNextRelationPublication,
   readRelationPublication,
+  readRelationPublicationSources,
   relationPublicationIndex,
   relationPublicationSource,
+  RelationPublicationSourceUnavailableError,
+  withdrawRelationPublicationMembers,
   type RelationPublicationAttempt,
   type RepairProjectedRelation,
 } from '../../src/semantic/relation-publication.ts';
@@ -555,4 +560,125 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const restoredInverse = await request('GET', `/v1/subjects/${target}/links?${query}`);
   expect(restoredForward.relations).toEqual([]);
   expect(restoredInverse.links.filter((row: { subject: string }) => row.subject === subject)).toEqual([]);
+
+  await select(GLOBAL_CONTEXT, 'replace', original);
+  const withdrawalOrigin = await latestOrigin();
+  await advanceUntil(retried, 'projected', withdrawalOrigin);
+  const withdrawalWork = (await readRelationPublication(f.admin, withdrawalOrigin))!;
+  const withdrawalEnvelope = (await readCommittedProjectionEnvelope(f.admin, withdrawalOrigin, 64, 'projector'))!;
+  const withdrawalSource = relationPublicationSource(withdrawalEnvelope, withdrawalWork)!;
+  const attempt = { ...withdrawalOrigin, generation: withdrawalWork.generation, source: withdrawalSource };
+  const originalEdge = withdrawalSource.changes.find(({ statement }) => statement === original)!;
+  const link = withdrawalEnvelope.events.find(({ type }) => type === LINKS_CHANGED)!;
+  const repairEnvelope = (inwardOnly: boolean) => [
+    {
+      ...withdrawalEnvelope,
+      events: [
+        {
+          ...link,
+          data: {
+            subject,
+            revision: withdrawalSource.revision,
+            security_revision: withdrawalSource.securityRevision,
+            changes: [
+              {
+                ...originalEdge,
+                context_id: suppressed.id,
+                suppressed: true,
+                project_outbound: !inwardOnly,
+              },
+            ],
+          },
+        },
+      ],
+    },
+  ];
+  await expect(
+    withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _operands, dispatch) {
+          if (sql.includes('INSERT INTO semantic.inbound_link (')) throw pause;
+          return dispatch();
+        },
+      },
+      () => applyRelationProjection(f.pool, repairEnvelope(false), attempt),
+    ),
+  ).rejects.toBe(pause);
+  expect(await suppressedMirrors(original)).toEqual(['out']);
+
+  await request('DELETE', `${candidatePath}/${original}`);
+  const sourceStates = async () =>
+    new Map(
+      (await readRelationPublicationSources(f.pool, withdrawalSource, [original, replacement])).map(
+        ({ candidate_id, state }) => [candidate_id, state],
+      ),
+    );
+  expect((await sourceStates()).get(original)).toBe('withheld');
+  f.setNow(new Date(f.clock().getTime() + 30 * 86_400_000));
+  const retention = f.retention();
+  for (let page = 0; (await sourceStates()).get(original) !== 'withdrawn' && page < 16; page++)
+    await retention.step({ partition, limit: 2, key: randomUUID() });
+  const withdrawn = await sourceStates();
+  expect(withdrawn.get(original)).toBe('withdrawn');
+  expect(withdrawn.get(replacement)).toBe('available');
+  await expect(applyRelationProjection(f.pool, repairEnvelope(true), attempt)).rejects.toBeInstanceOf(
+    RelationPublicationSourceUnavailableError,
+  );
+  expect(await suppressedMirrors(original)).toEqual(['out']);
+
+  const key = {
+    property,
+    statement: original,
+    filter: originalEdge.filter_value ?? '00000000-0000-0000-0000-000000000000',
+  };
+  const contexts = [GLOBAL_CONTEXT, suppressed.id];
+  const outwardReceipt = await withdrawRelationPublicationMembers(
+    f.pool,
+    attempt,
+    withdrawalSource,
+    contexts.map((context) => ({
+      ...key,
+      context,
+      route,
+      inbound: false,
+      subject,
+      opposite: target,
+      slot: withdrawalSource.slot,
+    })),
+  );
+  const inverse = await withdrawRelationPublicationMembers(
+    f.pool,
+    attempt,
+    withdrawalSource,
+    contexts.map((context) => ({
+      ...key,
+      context,
+      route: routeOf(target)!,
+      inbound: true,
+      subject: target,
+      opposite: subject,
+    })),
+  );
+  expect(outwardReceipt.value).toBeGreaterThanOrEqual(2);
+  expect(inverse.value).toBeGreaterThanOrEqual(1);
+  expect(outwardReceipt.transactionId).not.toBe(inverse.transactionId);
+  const readReceipt = async (receipt: typeof outwardReceipt, memberStore: string) =>
+    (
+      await f.admin.query<{ removed: number }>(
+        `SELECT count(*)::integer AS removed FROM semantic.erasure_source_disposition disposition
+       JOIN semantic.erasure_source_commit committed USING (partition_no,transaction_id)
+       WHERE disposition.partition_no=$1 AND disposition.transaction_id=$2 AND disposition.store=$3
+         AND disposition.disposition='removed' AND disposition.xmin=committed.xmin
+         AND (committed.epoch,committed.position)=($4,$5::bigint)`,
+        [receipt.partition, receipt.transactionId, memberStore, receipt.epoch, receipt.position.toString()],
+      )
+    ).rows[0]!.removed;
+  expect(outwardReceipt.value).toBe(await readReceipt(outwardReceipt, 'outbound_link'));
+  expect(inverse.value).toBe(await readReceipt(inverse, 'inbound_link'));
+  expect(await globalMembership()).toEqual([]);
+  expect(await suppressedMirrors(original)).toEqual([]);
+  await expect(applyRelationProjection(f.pool, repairEnvelope(true), attempt)).rejects.toBeInstanceOf(
+    RelationPublicationSourceUnavailableError,
+  );
 }, 60_000);

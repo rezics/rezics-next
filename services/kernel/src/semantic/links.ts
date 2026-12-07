@@ -75,7 +75,9 @@ import {
 } from './relation-receiver-coverage.ts';
 import {
   isRelationPublicationEvent,
+  lockRelationPublicationSources,
   mayHaveMinimizedRelationPublication,
+  readRelationPublicationSources,
   relationPublicationIndex,
   relationPublicationTargets,
   stepRelationPublication,
@@ -84,7 +86,6 @@ import {
   type RepairProjectedRelation,
 } from './relation-publication.ts';
 import readRepairContexts from './read-relation-repair-contexts.sql';
-import readRepairCandidates from './read-relation-repair-candidates.sql';
 import { pendingMergeSources, waitForSubjectLinks } from './link-freshness.ts';
 export { waitForSubjectLinks } from './link-freshness.ts';
 import readVisibility from './read-visibility.sql';
@@ -299,7 +300,11 @@ function newestOutboundChanges(envelopes: readonly Envelope[]): Map<number, Stor
   return grouped;
 }
 
-async function applyChanges(pool: Pool, changes: StoredChange[], publication?: RelationPublication): Promise<void> {
+type RelationProjectionClaim = RelationPublication & {
+  source?: Pick<RelationPublicationSource, 'subject' | 'slot'>;
+};
+
+async function applyChanges(pool: Pool, changes: StoredChange[], publication?: RelationProjectionClaim): Promise<void> {
   // Relay batches, key re-emissions, visibility changes, and redirects can all span receiving homes.
   const grouped = new Map<number, StoredChange[]>();
   for (const change of changes) {
@@ -316,7 +321,7 @@ async function applyChangesAtHome(
   pool: Pool,
   partition: number,
   changes: StoredChange[],
-  publication?: RelationPublication,
+  publication?: RelationProjectionClaim,
 ): Promise<void> {
   const newest = new Map<string, StoredChange>();
   for (const change of changes) {
@@ -371,6 +376,12 @@ async function applyChangesAtHome(
           publication,
           local.map(({ route, subjectId: subject, property }) => ({ route, subject, property, inbound: true })),
         );
+      if (publication?.source)
+        await lockRelationPublicationSources(
+          tx,
+          publication.source,
+          local.map(({ statementId }) => statementId),
+        );
       // One upsert per target route: the statement binds a single route parameter.
       for (const route of [...new Set(local.map((change) => change.route))].sort((a, b) => a - b))
         await upsertInboundLinks.run(tx, {
@@ -416,7 +427,7 @@ async function applyChangesAtHome(
 async function applyOutboundChanges(
   pool: Pool,
   changes: StoredOutboundChange[],
-  publication?: RelationPublication,
+  publication?: RelationProjectionClaim,
 ): Promise<void> {
   const routes = new Map<number, StoredOutboundChange[]>();
   for (const change of changes) {
@@ -464,6 +475,12 @@ async function applyOutboundChanges(
             tx,
             publication,
             page.map(({ subjectId: subject, property }) => ({ route, subject, property, inbound: false })),
+          );
+        if (publication?.source)
+          await lockRelationPublicationSources(
+            tx,
+            publication.source,
+            page.map(({ statementId }) => statementId),
           );
         await upsertOutboundLinks.run(tx, {
           route,
@@ -877,7 +894,7 @@ async function applyVisibilityPage(pool: Pool, data: LinksVisibilityChanged): Pr
 export async function applyRelationProjection(
   pool: Pool,
   envelopes: readonly Envelope[],
-  publication?: RelationPublication,
+  publication?: RelationProjectionClaim,
 ): Promise<void> {
   const outbound = newestOutboundChanges(envelopes);
   for (const partition of [...outbound.keys()].sort((a, b) => a - b))
@@ -956,7 +973,10 @@ async function applyGlobalRelationCut(
   source: RelationPublicationSource,
   attempt: RelationPublication,
 ): Promise<boolean> {
-  await applyRelationProjection(pool, [repairEnvelope(envelope, source.changes)], attempt);
+  await applyRelationProjection(pool, [repairEnvelope(envelope, source.changes)], {
+    ...attempt,
+    source: { subject: source.subject, slot: source.slot },
+  });
   return withReadTransaction(pool, async (client) => {
     const terminals = await relationPublicationTargets(client, source);
     return (await unappliedRelationChanges(client, source, terminals, source.changes)).length === 0;
@@ -974,13 +994,8 @@ async function currentRelationRepairSources(
   if (partition.writeState !== 'active') return false;
   for (let offset = 0; offset < candidates.length; offset += 100) {
     const page = candidates.slice(offset, offset + 100);
-    const live = await readRepairCandidates.run(client, {
-      route,
-      subject_id: source.subject,
-      slot_id: source.slot,
-      candidates: page,
-    });
-    if (live.length !== page.length) return false;
+    const states = await readRelationPublicationSources(client, source, page);
+    if (states.length !== page.length || states.some(({ state }) => state !== 'available')) return false;
     const keys = page.map((candidate_id) => ({
       route,
       subject_id: source.subject,
@@ -1063,7 +1078,10 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
       if (!page.contexts.length) return true;
       const missing = await readUnapplied(source, page);
       if (!missing || !missing.length) return missing !== undefined;
-      await applyRelationProjection(pool, [repairEnvelope(envelope, missing)], attempt);
+      await applyRelationProjection(pool, [repairEnvelope(envelope, missing)], {
+        ...attempt,
+        source: { subject: source.subject, slot: source.slot },
+      });
       return (await readUnapplied(source, page))?.length === 0;
     },
   };

@@ -627,6 +627,33 @@ Exact membership reads distinguish already-applied copies from missing copies du
 The dirty keys and receiver plan need custody while a retry can use them. Preserve terminal
 receipt coordinates and release routed keys once no outstanding delivery needs them.
 
+The staged publisher now locks the exact expanded Source candidate in each receiving write
+transaction. The receiver takes its authorization from that current row. An overlapping
+minimizer takes a conflicting lock, serializing physical withdrawal with copies. The local
+withdrawal reader requires either a committed retention fragment position for a scrubbed
+candidate or a current native account-erasure disposition for its exact payload version.
+A temporary deletion keeps the work pending. A missing Source needs native disposition
+evidence. Irreversible local Source withdrawal has its own native evidence, and whole-record
+History completion follows its existing custody protocol.
+
+The receiving command checks that withdrawal and the same pending publication generation.
+It can then physically remove addressed memberships and tombstones, with grouped Global
+count changes in the same transaction. Each receiving command returns its native commit
+coordinates. A bounded PostgreSQL probe verified idempotent cleanup for 109 old outward
+tombstones, both directions' Global counts, unrelated membership and delayed Source writes.
+With 8,192 unrelated rows in each receiving relation, the generic plan sought the specific
+outward statement and inward primary-key prefixes.
+The source relay still needs to schedule and retain the receipts for every covered page
+before releasing a partially published generation.
+[Native withdrawal controls](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/native-sql.log)
+
+Mounted run `mxciaezb-d8a99031` passed 13 focused tests and 435 assertions. It minimized a
+candidate after an outward copy, rejected the delayed inward send and removed the addressed
+Global and Context memberships on both homes. Per-row removal dispositions shared their
+receiving command's native transaction and position. The foreground path still walks two
+registry pages at 74 registered Contexts.
+[Mounted withdrawal evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/native-withdrawal-final.log)
+
 Mounted run `mxcgd34j-46dbcbf9` passed all five focused checks for the applied checkpoint prefix,
 original Global envelope, interrupted receiving delivery, observed mirror membership and Book birth.
 The staged command still issued 102 SQL exchanges and walked two registry pages at 74 registered

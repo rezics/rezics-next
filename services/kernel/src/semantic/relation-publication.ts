@@ -6,29 +6,40 @@ import type { Envelope } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS, SEMANTIC_EVENTS } from './events.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
+import { recordSemanticSourceCommit } from './erasure-producer.ts';
 import { withReadTransaction } from './read.ts';
 import { redirectOf } from './subject-redirect.ts';
 import {
   armRelationReceiver,
   RelationReceiverStaleError,
+  requireCurrentRelationReceiver,
   settleRelationReceiver,
+  type ReceiverMemberKey,
   type ReceiverRange,
 } from './relation-receiver-coverage.ts';
 import ackDelivery from './ack-relation-publication-delivery.sql';
 import advancePublication from './advance-relation-publication.sql';
 import checkpointPublication from './checkpoint-relation-publication.sql';
+import lockSources from './lock-relation-publication-sources.sql';
 import planRepair from './plan-relation-publication-repair.sql';
 import planPublication from './plan-relation-publication.sql';
 import readDelivery from './read-relation-publication-delivery.sql';
 import readNextPublication from './read-next-relation-publication.sql';
 import recordPublication from './record-relation-publication.sql';
 import readPublication from './read-relation-publication.sql';
+import readRepairCandidates from './read-relation-repair-candidates.sql';
+import removeWithdrawnMembers from './remove-withdrawn-relation-members.sql';
 
 export type RelationRepairMarker = Readonly<{ publication_id: string; slot_id: string }>;
 type PublicationOrigin = Pick<Envelope, 'partition' | 'epoch' | 'position'>;
 export type RelationPublicationAttempt = Readonly<PublicationOrigin & { id: string; generation: number }>;
 type PublicationTransition = 'armed' | 'projected' | 'settling' | 'retiring' | 'abandoned' | 'complete';
 type RelationSourceEvent = Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
+const relationWithdrawalBasis = {
+  actorAccountId: '00000000-0000-8000-8000-000000000001',
+  clientId: 'internal-semantic-relation-withdrawal',
+  requestedBy: null,
+};
 export type RelationPublicationSource = NonNullable<ReturnType<typeof relationPublicationSource>>;
 export type RelationRepairPage = {
   through: string;
@@ -44,6 +55,85 @@ export type RepairProjectedRelation = {
     page: RelationRepairPage,
   ): Promise<boolean>;
 };
+
+export class RelationPublicationSourceUnavailableError extends Error {
+  constructor() {
+    super('A relation publication source is no longer available for receiving writes');
+  }
+}
+
+/** The receiving transaction keeps the original payload live until it commits the copy. */
+export async function lockRelationPublicationSources(
+  tx: CommandTransaction,
+  source: Pick<RelationPublicationSource, 'subject' | 'slot'>,
+  candidates: readonly string[],
+): Promise<void> {
+  const ids = [...new Set(candidates)];
+  if (!ids.length) return;
+  if (ids.length > 100) throw new RangeError('Relation publication source locking accepts a bounded page');
+  const rows = await lockSources.run(tx, {
+    route: routeOf(source.subject)!,
+    subject_id: source.subject,
+    slot_id: source.slot,
+    candidates: ids,
+  });
+  if (rows.length !== ids.length) throw new RelationPublicationSourceUnavailableError();
+}
+
+/** Missing proof keeps an origin pending. Only the native minimizer can prove withdrawal. */
+export function readRelationPublicationSources(
+  client: Pick<PoolClient, 'query'>,
+  source: Pick<RelationPublicationSource, 'subject' | 'slot'>,
+  candidates: readonly string[],
+) {
+  if (candidates.length > 100) throw new RangeError('Relation publication source reads accept a bounded page');
+  return readRepairCandidates.run(client, {
+    route: routeOf(source.subject)!,
+    subject_id: source.subject,
+    slot_id: source.slot,
+    candidates: [...candidates],
+  });
+}
+
+/** Remove one addressed page of physical copies after the owning Source has irreversibly withdrawn. */
+export async function withdrawRelationPublicationMembers(
+  pool: Pool,
+  attempt: RelationPublicationAttempt,
+  source: Pick<RelationPublicationSource, 'subject' | 'slot'>,
+  keys: readonly ReceiverMemberKey[],
+) {
+  if (!keys.length || keys.length > 100) throw new RangeError('Relation withdrawal requires a bounded receiving page');
+  const partition = partitionOf(keys[0]!.route);
+  for (const key of keys) {
+    if (
+      routeOf(key.subject) !== key.route ||
+      partitionOf(key.route) !== partition ||
+      (key.inbound ? key.opposite !== source.subject : key.subject !== source.subject || key.slot !== source.slot)
+    )
+      throw new TypeError('Relation withdrawal requires exact receiving keys for its Source');
+  }
+  const candidates = [...new Set(keys.map(({ statement }) => statement))];
+  return runCommand(pool, { partition, basis: relationWithdrawalBasis }, async (tx, { transactionId }) => {
+    await requireCurrentRelationReceiver(tx, attempt, keys);
+    const states = await readRelationPublicationSources(tx, source, candidates);
+    if (states.length !== candidates.length || states.some(({ state }) => state !== 'withdrawn')) return noEffect(null);
+    await recordSemanticSourceCommit(tx, transactionId);
+    const removed = await removeWithdrawnMembers.run(tx, {
+      keys: keys.map((key) => ({
+        route: key.route,
+        subject_id: key.subject,
+        context_id: key.context,
+        property: key.property,
+        inbound: key.inbound,
+        opposite_id: key.opposite,
+        statement_id: key.statement,
+        filter_value: key.filter,
+        slot_id: key.inbound ? null : key.slot,
+      })),
+    });
+    return { value: removed.removed, events: [publicationProgress(attempt)] };
+  });
+}
 
 export function isRelationPublicationEvent(event: Envelope['events'][number]): boolean {
   return event.type === LINKS_CHANGED && (event.data as RelationSourceEvent).context_repair !== undefined;
@@ -290,6 +380,7 @@ export async function stepRelationPublication(
       }
     }
   } catch (error) {
+    if (error instanceof RelationPublicationSourceUnavailableError) return false;
     if (!(error instanceof RelationReceiverStaleError)) throw error;
     const latest = await readRelationPublication(pool, envelope);
     // A concurrent projector may already have moved the source. A lost hold on
