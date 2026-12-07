@@ -419,16 +419,20 @@ export function createSearchWorkModule(
           },
         },
       ]);
-      const preparationGate = createSearchServiceGate<PublicPreparation>(
-        () => new SearchUnavailableError('Search preparation service is not running'),
-      );
-      const scopeGate = createSearchServiceGate<ReturnType<typeof createScopePreparation>>(
-        () => new SearchUnavailableError('Search scope preparation service is not running'),
-      );
+      const createPreparationGates = () => ({
+        preparation: createSearchServiceGate<PublicPreparation>(
+          () => new SearchUnavailableError('Search preparation service is not running'),
+        ),
+        scope: createSearchServiceGate<ReturnType<typeof createScopePreparation>>(
+          () => new SearchUnavailableError('Search scope preparation service is not running'),
+        ),
+        stopped: false,
+      });
+      let activeGates = createPreparationGates();
       const scopeStore = createScopePreparationStore(context.pool, searchConfig.prefix, context.client);
       const scopeStep = DBOS.registerStep(
         async (scopeId: string, revision: string) => {
-          return (await scopeGate.ready()).run(scopeId, revision);
+          return (await activeGates.scope.ready()).run(scopeId, revision);
         },
         { name: 'search.scopePreparationStep', ...COMMAND_STEP_RETRIES },
       );
@@ -439,8 +443,15 @@ export function createSearchWorkModule(
         },
         { name: SCOPE_PREPARATION_WORKFLOW },
       );
-      registerPublicPreparationWork(preparationGate.ready, context.client);
+      registerPublicPreparationWork(() => activeGates.preparation.ready(), context.client);
       const startPreparation = async () => {
+        if (activeGates.stopped) activeGates = createPreparationGates();
+        const gates = activeGates;
+        function closeGates() {
+          gates.stopped = true;
+          gates.preparation.stop();
+          gates.scope.stop();
+        }
         const defaults = composeRuntimeDefaults({
           env: { ...context.env },
           clock: context.clock,
@@ -467,7 +478,7 @@ export function createSearchWorkModule(
             clock: context.clock,
             subjects: source,
           });
-          scopeGate.offer(
+          gates.scope.offer(
             createScopePreparation({
               search,
               pool: context.pool,
@@ -494,13 +505,11 @@ export function createSearchWorkModule(
             ...(creditSearch === undefined ? {} : { creditSearch }),
           });
         } catch (error) {
-          preparationGate.stop();
-          scopeGate.stop();
+          closeGates();
           throw error;
         }
         if (!runtime || !discoveryProducers) {
-          preparationGate.stop();
-          scopeGate.stop();
+          closeGates();
           throw new Error('Search worker Access composition is incomplete');
         }
         const publicRuntime = runtime;
@@ -524,10 +533,6 @@ export function createSearchWorkModule(
           if (scopeTimer) clearInterval(scopeTimer);
           await Promise.all([scopeTick, bookRankPublisher?.pause()]);
         };
-        const closeGates = () => {
-          preparationGate.stop();
-          scopeGate.stop();
-        };
         const preparation = createPublicPreparation({
           pool: context.pool,
           work: context.client,
@@ -538,7 +543,7 @@ export function createSearchWorkModule(
           prefix: searchConfig.prefix,
         });
         try {
-          preparationGate.offer(preparation);
+          gates.preparation.offer(preparation);
           bookRankPublisher?.resume();
         } catch (error) {
           await halt();
