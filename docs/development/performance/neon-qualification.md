@@ -1995,3 +1995,51 @@ query reached the exact survivors on its first request in that recovery window.
 [Withdrawal regression command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/run-final-a.sh) ·
 [Withdrawal regression receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/final-native-a.log) ·
 [Withdrawal regression input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/final-input.sha256)
+
+### Single-A mixed result with queued Book rank openings
+
+Run `mxdu4sgn-205e5975` measured `32701fdcf9e97` with one ordinary listener on A. It reused the 24-Book fixture
+design, 20-second fixed arrivals, 32 normal permits, 40 data sessions and 32 waiting positions of
+`mxdoatih-433ccdff`. Both runs generated their own actor and subject IDs and froze the exact bodies for that run.
+They offer a workload comparison across revisions. PostgreSQL reported `fsync`, `synchronous_commit` and
+`full_page_writes` on, and both native publication workers stayed active during the mixed window.
+
+| Scheduled original | Offered | Timely correct | Correct/s | Failed | Late correct | Unissued | Scheduled-arrival p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Detail | 15,000 | 1,364 | 68.20 | 13,596 | 40 | 0 | No finite score |
+| Complete Search | 3,000 | 0 | 0 | 2,990 | 10 | 0 | No finite score |
+| Durable Create | 2,000 | 17 | 0.85 | 1,981 | 2 | 0 | No finite score |
+
+All scheduled originals settled and k6 dropped none. All 18,567 failed originals returned HTTP 503. Each
+route finished fewer than 95% of planned arrivals correctly by cutoff. The earlier run measured 70.10, 0 and
+0.85 correct/s in the same route order. The new run leaves the 750/150/100 acceptance open.
+
+Exact first pages increased from 6 to 52. Of the 52 second-page requests, 39 were refused at normal entry,
+three returned `index_not_ready`, and 10 were exact. Those 10 also finished their linked Details. They all
+finished 0.67–1.43 seconds after cutoff. First-page normal entry refusals rose from 2,712 to 2,751. The
+new first-page refusals also include 133 readiness errors and 49 deadline errors. Mean listener sessions
+idle in a transaction were 20.44, compared with 21.62 in the earlier run.
+
+At client drain, 52 retained ranks opened since the start of offer covered 127 enrolled members, including
+the openers. The group sizes and counts were 1 × 20, 2 × 9, 3 × 10, 4 × 10, 5 × 1, 6 × 1 and 8 × 1.
+All 52 had released their owned physical PITs. Enrollment counts record binding at dispatch. Each reader
+still needs its own completion. The measured loss from first page to continuation points to the entry and
+held-permit boundaries before widening groups further.
+
+| Publication owner | Pending before offer | Pending at client drain | Oldest at client drain | Pending after observation | Oldest after observation |
+| --- | ---: | ---: | --- | ---: | --- |
+| Discovery | 0 | 0 | Empty | 0 | Empty |
+| Subject | 0 | 0 | Empty | 0 | Empty |
+
+Both owners covered all 19 acknowledged Create originals and both physical indexes contained those Books.
+Post-window replay returned the exact original HTTP 201 bytes. Publication depth here reflects the admitted
+writes of this run.
+
+```sh
+bash run-mix-a.sh 32701fdcf9e97
+```
+
+[A mixed run command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/run-mix-a.sh) ·
+[A mixed run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/mix-native-a.log) ·
+[A mixed run grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/grade.json) ·
+[A mixed input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/mix-input.sha256)
