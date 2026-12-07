@@ -3,7 +3,6 @@ import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel, type Kernel } from '../../src/http/kernel.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -64,7 +63,6 @@ async function fixture() {
     tokens: native.tokenKeys,
     receiptKeys: testReceiptKeys(),
     access: native.access,
-    writeRate: createWriteRateLimiter({ secret: 'native-edition-fixture-write-rate-secret' }),
     content: {
       readConsent: ({ actorAccountId, clientId }) => consent.readCurrentConsent({ actorAccountId, clientId }),
     },

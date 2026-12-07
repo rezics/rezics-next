@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { prepareEditionSubjectIdentities } from '../../src/content/edition-subject.ts';
 import { decodeLocator, encodeLocator } from '../../src/history/contract/index.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
@@ -196,6 +197,13 @@ test('related identities follow fresh redirect and visibility state without retu
       partition_nos: [partitionOf(routeOf(survivor)!)],
     }),
   ).toEqual([]);
+  const readEdition = await prepareEditionSubjectIdentities({ pool: db.pool, access: f.access }, [original, survivor], {
+    actor: f.reader,
+    deadline: deadline(),
+  });
+  const editions = await readEdition();
+  expect(editions.get(original)).toMatchObject({ kind: 'available', label: { value: 'Original label' } });
+  expect(editions.get(survivor)).toMatchObject({ kind: 'available', label: { value: 'Survivor label' } });
 
   await f.merge(original, survivor);
   expect((await readIdentity(original))?.redirect).toBe(survivor);
@@ -206,6 +214,9 @@ test('related identities follow fresh redirect and visibility state without retu
   await f.hide(survivor);
   expect((await readIdentity(survivor))?.visibility).toBe('hidden');
   expect(await readRelated(db.pool, [original])).toEqual({});
+  const withheld = await readEdition();
+  expect(withheld.get(original)).toEqual({ id: original, kind: 'withheld', label: null });
+  expect(withheld.get(survivor)).toEqual({ id: survivor, kind: 'withheld', label: null });
 });
 
 test('a failed related-read episode does not poison the next read', async () => {

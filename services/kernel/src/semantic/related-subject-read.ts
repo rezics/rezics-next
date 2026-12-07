@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Item } from './contract/item-values.ts';
 import { RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
@@ -54,7 +55,9 @@ type RelatedEpisode = { ids: string[]; pending?: Promise<Map<string, RelatedStat
 async function queryRelated(client: Queryable, ids: readonly string[]): Promise<Map<string, RelatedState>> {
   const bindings = relatedBindings(ids);
   if (!bindings.subject_ids.length) return new Map();
-  const rows = listed((await readRelatedStatement.run(client, bindings)) as RelatedState[] | RelatedState | null);
+  const rows = listed(
+    await nativeSourceQuery(client, readRelatedStatement, bindings, { name: 'semantic_related_subject_points_v1' }),
+  ) as RelatedState[];
   return new Map(rows.map((row) => [row.id, { ...row, labels: row.labels ?? {} }]));
 }
 
@@ -92,7 +95,9 @@ export async function loadRelatedIdentities(
   assertBatch(ids, 'A related read accepts at most 256 ids');
   const bindings = relatedBindings(ids);
   if (!bindings.subject_ids.length) return new Map();
-  const rows = listed(await readRelatedIdentities.run(client, bindings));
+  const rows = listed(
+    await nativeSourceQuery(client, readRelatedIdentities, bindings, { name: 'semantic_related_identity_points_v1' }),
+  );
   return new Map(rows.map((row) => [row.id, row]));
 }
 
