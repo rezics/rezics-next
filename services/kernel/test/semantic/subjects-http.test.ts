@@ -25,6 +25,8 @@ import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql'
 import releaseExists from '../../src/semantic/definitions-exists.sql';
 import readRelatedPoints from '../../src/semantic/read-related.sql';
 import readRelatedVisibility from '../../src/semantic/read-subject-related-states.sql';
+import readLinkCheckpoint from '../../src/semantic/read-link-checkpoint.sql';
+import readSubjectIdentity from '../../src/semantic/read-subject-identity.sql';
 import readSummaries from '../../src/semantic/summaries-read.sql';
 import readLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
 import initializePublication from '../../src/semantic/subject-page-publication-initialize.sql';
@@ -614,8 +616,14 @@ test('public Detail shares one normal permit and one current permission observat
       expect(response).not.toContain(hiddenId);
       expect(run.mock.calls.slice(first).filter(([lane]) => lane === 'normal')).toHaveLength(1);
       expect(decodeSession(tokens, 'anonymous', result.headers.get(SESSION_HEADER)!)).toHaveLength(1);
+      const statements = trace.records.slice(firstStatement);
+      expect(
+        statements.filter(({ statement }) => statement === readSubjectIdentity['~standard'].query.text),
+      ).toHaveLength(1);
+      expect(
+        statements.filter(({ statement }) => statement === readLinkCheckpoint['~standard'].query.text),
+      ).toHaveLength(0);
       if (created === linked) {
-        const statements = trace.records.slice(firstStatement);
         const authorBinding = ({ parameters }: (typeof statements)[number]) =>
           JSON.stringify(parameters, (_key, value) => (typeof value === 'bigint' ? value.toString() : value)).includes(
             writerId,
@@ -640,6 +648,19 @@ test('public Detail shares one normal permit and one current permission observat
               (execution) => execution.connectionId === connectionId && /^(COMMIT|ROLLBACK)/.test(execution.statement),
             ),
         ).toBe(false);
+        const beforeContinuation = trace.records.length;
+        const continuation = await app.handle(
+          new Request(`http://kernel.test${path}`, {
+            headers: { [SESSION_HEADER]: result.headers.get(SESSION_HEADER)! },
+          }),
+        );
+        expect(continuation.status).toBe(200);
+        expect(await continuation.text()).toBe(response);
+        expect(
+          trace.records
+            .slice(beforeContinuation)
+            .some(({ statement }) => statement === readLinkCheckpoint['~standard'].query.text),
+        ).toBe(true);
       }
     }
     expect(

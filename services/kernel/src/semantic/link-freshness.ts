@@ -19,7 +19,7 @@ import { importCatalogueLinkTraceEnabled, writeImportCatalogueLinkTrace } from '
 
 export const FRESHNESS_WAIT_MS = 2_000;
 export const FRESHNESS_POLL_MS = 100;
-const LINKS_CONSUMER = 'semantic_links';
+export const LINKS_CONSUMER = 'semantic_links';
 export type RelatedLinkCoverage = boolean | 'scope';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

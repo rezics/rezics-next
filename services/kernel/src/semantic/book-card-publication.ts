@@ -256,7 +256,7 @@ export async function preparePublishedBookSummary(
     )
       return;
     const close = await prepareSummaryClose(deps, [card], { retainedSummary: decide });
-    return (await close(client)) ? structuredClone(card.summary) : undefined;
+    return (await close(client)) ? card.summary : undefined;
   };
 }
 

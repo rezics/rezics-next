@@ -82,7 +82,7 @@ import {
   type GlobalRelationPreview,
 } from './current-relations.ts';
 import { readSourceRecords } from './source-records.ts';
-import { linksCaughtUp, subjectLinksCovered, subjectLinkWaitDeadline } from './link-freshness.ts';
+import { LINKS_CONSUMER, linksCaughtUp, subjectLinksCovered, subjectLinkWaitDeadline } from './link-freshness.ts';
 import { readBookDetailBirthKeyword } from './book-detail-birth.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
 import readSubjectStatement from './read-subject.sql';
@@ -1386,14 +1386,17 @@ async function disclosedTargets(
         : [],
     );
   };
-  const pending = [...new Set(supported.flatMap((row) => targets(row.fact)))];
+  const candidates = supported.map((row) => ({ row, targets: targets(row.fact) }));
+  const pending = [...new Set(candidates.flatMap(({ targets }) => targets))];
   // The Subject transport already accepts at most 256 related identities. Enforce
   // that boundary before preparing Access evidence at any of their homes.
   if (pending.length > BATCH_LIMIT) throw new TypeError('A related read accepts at most 256 ids');
   if (!pending.length) return supported;
+  const disclosed = (allowed: ReadonlyMap<string, boolean>) =>
+    candidates.filter(({ targets }) => targets.every((id) => allowed.get(id) === true)).map(({ row }) => row);
   if (prepareSummaryBatch) {
     const decide = await prepareSummaryBatch();
-    return withReadTransaction(
+    const allowed = await withReadTransaction(
       pool,
       async (client) => {
         const states = await loadRelatedIdentities(client, pending);
@@ -1430,11 +1433,12 @@ async function disclosedTargets(
           }
           allowed.set(id, readable);
         }
-        return supported.filter((row) => targets(row.fact).every((id) => allowed.get(id) === true));
+        return allowed;
       },
       deadline,
       { batchTransactionSetup: reuseSnapshotVisibility },
     );
+    return disclosed(allowed);
   }
   // No owner is checked out while Access prepares evidence, including on a max-one pool.
   const client = { query: pool.query.bind(pool) };
@@ -1454,7 +1458,7 @@ async function disclosedTargets(
     return !!visible;
   };
   for (const id of pending) await check(id);
-  return supported.filter((row) => targets(row.fact).every((id) => allowed.get(id)));
+  return disclosed(allowed);
 }
 
 type RelationPreview = {
@@ -1566,10 +1570,26 @@ async function readSubjectNative(
             : Promise.resolve(authorize);
       if (!summaries.readAs) await refreshStatementReaderAuthorization();
       const initialAuthorize = await prepare();
+      // The holder query can prove only its own Link anchor and the absence of a pending merge.
+      const linkConsumer =
+        summaries.reuseSnapshotEvidence &&
+        context === GLOBAL_SUBJECT_CONTEXT &&
+        !terminal &&
+        !summaries.seen?.length &&
+        !summaries.observeMissingCheckpoint
+          ? LINKS_CONSUMER
+          : undefined;
       const preflight = await withReadTransaction(
         pool,
         async (client) => {
-          const identity = await readAuthorizedSubjectIdentity(pool, client, route, subjectId, initialAuthorize);
+          const identity = await readAuthorizedSubjectIdentity(
+            pool,
+            client,
+            route,
+            subjectId,
+            initialAuthorize,
+            linkConsumer,
+          );
           if (!identity) return null;
           if (identity.redirect && identity.redirect !== terminal)
             throw new SubjectRedirectError(subjectId, identity.redirect);
@@ -1583,21 +1603,24 @@ async function readSubjectNative(
           let reason: SubjectLinkWaitReason = 'checkpoint-deadline';
           let covered: boolean;
           try {
-            covered = await withReadTransaction(
-              pool,
-              (bounded) =>
-                subjectLinksCovered(
-                  bounded,
-                  summaries.seen ?? [],
-                  subjectId,
-                  summaries.observeMissingCheckpoint,
-                  component,
-                  (observed) => {
-                    reason = observed;
-                  },
-                ),
-              waitUntil,
-            );
+            if (identity.anchorLinksCovered) requireAccessDeadline(waitUntil);
+            covered =
+              identity.anchorLinksCovered === true ||
+              (await withReadTransaction(
+                pool,
+                (bounded) =>
+                  subjectLinksCovered(
+                    bounded,
+                    summaries.seen ?? [],
+                    subjectId,
+                    summaries.observeMissingCheckpoint,
+                    component,
+                    (observed) => {
+                      reason = observed;
+                    },
+                  ),
+                waitUntil,
+              ));
           } catch (error) {
             if (!(error instanceof AccessUnavailableError && error.reason === 'deadline')) throw error;
             requireAccessDeadline(deadline);
@@ -2072,6 +2095,7 @@ async function readSubjectNative(
               route,
               subject_id: id,
               partition_no: partitionOf(route),
+              link_consumer: '',
             });
             if (
               !identity ||

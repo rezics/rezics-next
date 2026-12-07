@@ -601,7 +601,12 @@ export async function updateSubjectIdentity(
         async authorize(tx, attempt, evidence) {
           const mode = await authorization.authorize(tx, attempt, evidence);
           // Replays still owe the same live resource and derived-agent checks.
-          const identity = await readSubjectIdentity.run(tx, { route, subject_id: subject, partition_no: partition });
+          const identity = await readSubjectIdentity.run(tx, {
+            route,
+            subject_id: subject,
+            partition_no: partition,
+            link_consumer: '',
+          });
           if (identity?.visibility !== 'visible') throw new SubjectAccessDeniedError();
           if (identity.redirect) throw new SubjectRedirectError(subject, identity.redirect);
           if (labels !== undefined) {

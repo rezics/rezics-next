@@ -66,7 +66,7 @@ export async function readPublishedBookSummary(
   if (route === null || !supportsLanguages(languages)) return;
   const confirm = await preparePublishedBookSummary(deps, original, languages, digest);
   if (!confirm) return;
-  return withReadTransaction(
+  const summary = await withReadTransaction(
     deps.pool,
     async (client) => {
       const {
@@ -81,6 +81,8 @@ export async function readPublishedBookSummary(
     deps.deadline,
     { batchTransactionSetup: true },
   );
+  // The closure has validated the captured packet, and its backend has returned to the pool.
+  return summary === undefined ? undefined : structuredClone(summary);
 }
 
 /** Load one exact language profile from each private Book packet. */
