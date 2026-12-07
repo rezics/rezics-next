@@ -6,7 +6,7 @@ import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { subjectReadEligibility } from './eligibility.ts';
 import { withReadTransaction } from './read.ts';
-import related from './read-related.sql';
+import { loadRelated } from './related-subject-read.ts';
 
 export type ConsentIdentity = {
   subject: { id: string; labels: Record<string, string> } | null;
@@ -47,8 +47,7 @@ export async function readConsentTarget(
       if (!partition) return null;
       if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', home, partition.movedTo);
       if (partition.writeState !== 'active' || !(await check(client))) return null;
-      const rows = await related.run(client, { partition_no: home, routes: [route], subject_ids: [subject] });
-      const row = (Array.isArray(rows) ? rows : rows ? [rows] : [])[0];
+      const row = (await loadRelated(client, [subject])).get(subject);
       requireAccessDeadline(reader.deadline);
       return row?.visibility === 'visible' ? row : null;
     });

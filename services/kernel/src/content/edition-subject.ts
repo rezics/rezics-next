@@ -2,7 +2,7 @@ import { accessCheck } from './access-port.ts';
 import { partitionReadClients } from '../database/read-snapshot.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { chooseLabel } from '../semantic/language.ts';
-import readLabels from '../semantic/read-related.sql';
+import { loadRelated } from '../semantic/related-subject-read.ts';
 import type { EditionSubjectIdentity } from './edition-model.ts';
 import type { ReadContext } from './model.ts';
 import { ContentNotFoundError } from './reads.ts';
@@ -79,15 +79,10 @@ export async function prepareEditionSubjectIdentities(
       async (client) => {
         const partitions = [...new Set(keys.map((id) => partitionOf(routeOf(id)!)))];
         await partitionReadClients(client, partitions);
+        const found = await loadRelated(client, keys);
         const result = new Map<string, EditionSubjectIdentity>();
         for (const partition of partitions) {
           const group = keys.filter((id) => partitionOf(routeOf(id)!) === partition);
-          const labels = await readLabels.run(client, {
-            partition_no: partition,
-            routes: group.map((id) => routeOf(id)!),
-            subject_ids: group,
-          });
-          const found = new Map(labels.map((row) => [row.id, row]));
           for (const id of group) {
             if (
               !(await checks.get(id)!(client)) ||

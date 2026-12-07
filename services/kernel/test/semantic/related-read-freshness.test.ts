@@ -167,19 +167,21 @@ test('related identities follow fresh redirect and visibility state without retu
   const survivor = await f.create(0x6e20, 'Survivor label');
   const readIdentity = async (id: string) => (await loadRelatedIdentities(db.pool, [id])).get(id);
   const trace = observeSql(db.pool);
+  const client = await db.pool.connect();
   try {
     const ids = [original, survivor, original, 'not-a-subject'];
-    expect([...(await loadRelatedIdentities(db.pool, ids))]).toEqual([
+    expect([...(await loadRelatedIdentities(client, ids))]).toEqual([
       [original, { id: original, visibility: 'visible', redirect: null }],
       [survivor, { id: survivor, visibility: 'visible', redirect: null }],
     ]);
-    expect(await readRelated(db.pool, ids)).toEqual({
+    expect(await readRelated(client, ids)).toEqual({
       [original]: { labels: { en: 'Original label' } },
       [survivor]: { labels: { en: 'Survivor label' } },
     });
-    expect(trace.records.filter(({ statement }) => statement === identityPoints.sql)).toHaveLength(1);
-    expect(trace.records.filter(({ statement }) => statement === labelPoints.sql)).toHaveLength(1);
+    expect(trace.records.filter(({ statement }) => statement.trim() === identityPoints.sql.trim())).toHaveLength(1);
+    expect(trace.records.filter(({ statement }) => statement.trim() === labelPoints.sql.trim())).toHaveLength(1);
   } finally {
+    client.release();
     await trace.close();
   }
   const route = routeOf(original)!;
