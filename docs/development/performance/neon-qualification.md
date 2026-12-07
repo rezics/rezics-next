@@ -13,13 +13,13 @@ specific evidence still needed. The 100× projection remains an open target.
 | Neon item | Status | Installed work or remaining decision |
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Matched A measured 110.95 correct/s with one listener and 77.95 with four at the same configured totals. The four-listener mode remains available for controlled topologies. `4fd49115be701` charges owner body readers to the shared ingress counter. |
-| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. The all-route single-entry and one-checkout targets remain open. |
+| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. The all-route single-entry and one-checkout targets remain open. |
 | P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
 | P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Stateful retirement and ordered continuation still require native evidence. |
-| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. General single-snapshot and O(1) closing-proof claims remain unqualified. |
+| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. A general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
 | P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. `e6de5539c6b96` opens fresh preparation gates on a replacement service in the same worker. Durable-ready Subject transport still needs its remaining recovery and load qualification. |
@@ -1354,3 +1354,116 @@ bun scripts/remote-check.ts --allowed-hosts b --estimate-ms 100000 --max-ms 5000
 [Admission byte estimate](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/compact-admission-bytes.json) ·
 [Scoped compiler and mounted Search on B](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-compact-admission-b.log) ·
 [Admission problem document on B](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-compact-admission-b-retry.log)
+
+### Detail holder checkout and Link coverage
+
+The older loaded Detail profile at `d599a231fa7d6` attributed 2,970.21 ms of
+submission-to-reply time to 318 `semantic_subject_link_checkpoint_v3` submissions.
+That interval includes application scheduling. The identity query already has
+the holder's exact home, epoch and position, so an eligible anonymous Global Detail
+can read a positive checkpoint and absence of a pending merge in the same query.
+The handler consumes that proof after current Access succeeds on the same snapshot.
+Behind checkpoints, causal session components and diagnostic observations use the
+existing Link proof, suffix and wait path.
+
+The Detail reader also computes each statement's foreign references once and filters
+the authorized results after releasing the related-read checkout. The private Book
+Summary still closes its live inputs on its own snapshot. The Detail store clones the
+checked response after returning that backend. These changes landed in `560457a13efeb`.
+
+A run `mxdmg4xr-fe317514` at base `0abded002ad78` with the hashed candidate overlay
+passed scoped compiler and quality checks and four selected native test files.
+The coverage includes mounted anonymous Detail, session continuation, signed
+resolution and causal Link catch-up, published Book Summary, and imported-source
+withdrawal. In the first warm-up pair, the candidate matched the control's response
+bytes and headers, used the same number of checkouts and avoided its separate
+checkpoint submission. The harness incorrectly required an exact difference in
+all SQL submissions during warm-up. The follow-up measures the warmed pairs
+while retaining the per-request checkpoint assertion.
+
+The follow-up `mxdmn177-e6e7b5a1` passed all 24 warmed, alternating mounted
+pairs and the in-flight related-target withdrawal. Each pair returned identical
+response bytes, session token, ETag, cache control and content type. Both arms
+made eight checkouts. The control sent 34 SQL submissions and the candidate
+sent 33 in every scored pair. The control sent one standalone Link checkpoint
+read per original and the candidate sent zero. Mean total connection hold
+was 26.854 ms and 25.265 ms, respectively. The candidate reduced hold in
+15 pairs. Median paired hold savings were 0.877 ms and median paired response
+savings were 0.739 ms. This quiet comparison measures the positive witness
+path. Behind and session cases retain their tested fallback. A new loaded A
+result is still needed to establish the effect on scheduled goodput.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 260000 --max-ms 950000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check \
+  --tests-only test/semantic/book-detail-lease-pair.test.ts -- \
+  --test-name-pattern 'matched Book Detail reuses a covered Link checkpoint'
+```
+
+[Historical A lease attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/profile-native-a-grade.json) ·
+[Combined A regression and first pair](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/native-detail-checkpoint-a.log) ·
+[Combined A input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/input.sha256) ·
+[Warmed A lease comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/native-detail-checkpoint-pair-a.log) ·
+[Warmed pair grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/pair-grade.json) ·
+[Warmed comparison input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/pair-input.sha256)
+
+### Current Search and Rating compiler closure
+
+Fresh, non-multiplexed SSH connections authenticated to A and B and ran
+sentinel commands. The normal runner admitted the focused batch on A.
+
+The first native emitter, `mxdmskfw-08cb27a2`, reached the compiler and exposed
+an omitted Rating binding for the Link checkpoint and three Search errors.
+Revision `768c443bda44a` restores the Rating binding, unwraps the current Listing
+term snapshot before checking primary membership, and declares the projected hit
+and terminal posting return types. The primary membership regression covers both
+opening readers. Each still reads live owner state at close and rejects a
+withdrawal between opening and close.
+
+A run `mxdmzqic-6044c764` tested those source changes and emitted the full Kernel
+client closure. The Ranking test, 17 disclosure cases, both terminal engine
+files, the second-scope document cases and five other Listing cases passed.
+The Listing settlement fixture still expected the pre-batch SQL string. Revision
+`892328df33733` checks the prepared statement's group, route, original, position
+and write-attempt evidence. The single failed case passed in isolation on A in
+`mxdn40i9-09b018dc`. The batch's declaration phase and construct passed, and the
+ordinary recursive artifact return rejected the output at its 65th file.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 180000 --max-ms 540000 \
+  --returns packages/client/src/kernel . -- bash -c '
+    bun run --cwd services/kernel check --tests-only \
+      test/rating/realm-rank.test.ts test/search/query-privacy-current-disclosure.test.ts \
+      test/search/discovery-listing-preparation.test.ts test/search/second-scope-document-format.test.ts \
+      test/search/terminal-discovery-engine.test.ts test/search/terminal-subject-engine.test.ts
+    checks=$?
+    bun run --cwd services/kernel typecheck --emit-client --generate-only
+    declarations=$?
+    printf "Focused checks exit %s, declarations exit %s\\n" "$checks" "$declarations"
+    if [ "$checks" -ne 0 ]; then exit "$checks"; fi
+    exit "$declarations"
+  '
+
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 50000 --max-ms 150000 . -- \
+  bun run --cwd services/kernel check --tests-only test/search/discovery-listing-preparation.test.ts -- \
+  --test-name-pattern 'ordinary Discovery requires covering Book settlement evidence'
+```
+
+[Initial A compiler diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/client-declarations-a.log) ·
+[Focused A batch](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/search-rank-client-a.log) ·
+[Focused input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/search-rank-input.sha256) ·
+[Focused Listing rerun](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/listing-settlement-fixture-a.log) ·
+[Listing fixture hash](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/listing-settlement-fixture-input.sha256)
+
+The declaration-only rerun `mxdn8jvh-9462c65d` used the named output tree from
+`892328df33733`. Declaration emission, construct, transfer and checked publication
+passed. The returned tree contains 1,168 declarations and three runtime modules.
+Its 91 changed declarations include the shared write preflight and the native
+Search and Detail proofs. The tree landed byte-for-byte in `eedc04e5bb5bd`.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 90000 --max-ms 270000 \
+  --output-tree kernel-client-v1 . --   bun run --cwd services/kernel typecheck --emit-client --generate-only
+```
+
+[Kernel client output-tree run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-held-checkpoint/client-tree-custody-a.log)
