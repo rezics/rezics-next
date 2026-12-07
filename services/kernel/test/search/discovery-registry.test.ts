@@ -31,6 +31,7 @@ import {
 import {
   createDiscoveryRegistry,
   discoveryFilterApplicability,
+  discoveryKindDirectory,
   discoveryDomain,
   evaluateDiscoveryCondition,
   validateKindCountEvidence,
@@ -207,6 +208,11 @@ test('Book filter dependencies are stable across query operands and differ from 
 });
 
 test('refinement applicability comes from registered domains for the selected population', () => {
+  const directory = discoveryKindDirectory(registry);
+  expect(discoveryKindDirectory(registry)).toBe(directory);
+  expect(directory.every(Object.isFrozen)).toBe(true);
+  expect(directory.some(({ kind }) => kind === 'collection')).toBe(false);
+  expect(discoveryKindDirectory(registryWithCollection).some(({ kind }) => kind === 'collection')).toBe(true);
   expect(discoveryFilterApplicability(registry, ['schema:Person'])).toEqual({ type: 'all', statement: 'all' });
   expect(discoveryFilterApplicability(registryWithCollection, ['collection'])).toEqual({
     type: 'none',

@@ -40,6 +40,8 @@ const UNAVAILABLE_OWNER_ADAPTERS: DiscoveryOwnerAdapterSlots = Object.freeze({
 
 // Native registrations share a domain array for every kind in each owner class.
 const nativeDomainGroups = new WeakMap<DiscoveryRegistry, readonly (readonly DiscoveryDomain[])[]>();
+type KindDirectoryEntry = Readonly<{ kind: string; metadata: Readonly<Omit<DiscoveryKindMetadata, 'count'>> }>;
+const nativeKindDirectories = new WeakMap<DiscoveryRegistry, readonly KindDirectoryEntry[]>();
 
 function metadata(id: string, labels: Record<string, string>, icon: string) {
   if (
@@ -205,7 +207,9 @@ export function createDiscoveryRegistry(options: DiscoveryRegistryOptions): Disc
 /** The executable kind directory includes only owner adapters with a delivered current reader. */
 export function discoveryKindDirectory(
   registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>,
-): readonly Readonly<{ kind: string; metadata: Readonly<Omit<DiscoveryKindMetadata, 'count'>> }>[] {
+): readonly KindDirectoryEntry[] {
+  const existing = nativeKindDirectories.get(registry);
+  if (existing) return existing;
   const values = registry.entries.map((entry) => ({ kind: entry.kind, metadata: entry.metadata }));
   const adapters = registry.ownerAdapters;
   if (adapters) {
@@ -219,7 +223,15 @@ export function discoveryKindDirectory(
     if (!value.kind || seen.has(value.kind)) throw new TypeError('Discovery kind directory contains a duplicate');
     seen.add(value.kind);
   }
-  return Object.freeze(values.sort((left, right) => (left.kind < right.kind ? -1 : left.kind > right.kind ? 1 : 0)));
+  const directory = Object.freeze(
+    values.sort((left, right) => (left.kind < right.kind ? -1 : left.kind > right.kind ? 1 : 0)),
+  );
+  // A native registry owns frozen metadata and adapter readiness for this exact assembly.
+  if (nativeDomainGroups.has(registry)) {
+    for (const entry of directory) Object.freeze(entry);
+    nativeKindDirectories.set(registry, directory);
+  }
+  return directory;
 }
 
 function registeredDomains(registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>, kind: string) {
