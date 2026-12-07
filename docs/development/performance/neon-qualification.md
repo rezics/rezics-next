@@ -14,7 +14,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | Isolated four-listener runs exercise the ordinary server. The proposed default 4–6-process launcher still needs an aggregate admission and connection-budget qualification. The historical one- and four-process rates span distinct revisions and seeds. |
 | P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. The all-route single-entry and one-checkout targets remain open. |
-| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
+| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
@@ -1044,3 +1044,76 @@ python3 ../grade-matched-mix.py .temp/final-book-mixed
 [Scheduled arrivals and queue grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/create-matched-mix-grade.json) ·
 [Search overload stages](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/create-mixed-search-overloads.json) ·
 [Mixed runner inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/create-mix-retry-input.sha256)
+
+### Book Search admission and per-journey receipts
+
+`ae3f4735c9805` adds opt-in `MIXED_SCHEDULE_TRACE=1` to the mixed issuer. Each dispatched
+ordinal can carry the status, correctness and timings for each attempted Book Search step,
+with the request ID and problem code on API errors. Scoring counts only ordinals in the
+planned schedule. In a 20-ordinal synthetic fixture, the issuer captured two exact
+first-page, continuation and Detail journeys and joined one first-page HTTP 409 to its
+`search_restart_required` request ID. The trace also recorded one boundary ordinal outside the
+plan. Timed Book Search calls are anonymous. Generic bearer-admission totals in older mixed
+runs cannot identify which timed journeys failed.
+
+A native run `mxdj8mro-e52e4568` used base `2bd7eb08000b9` and the hashed probe overlay.
+The admission and owner-readiness tests and the full Book filter fixture passed at runtime,
+including the existing generation rebuild and withdrawal assertions. The run returned a
+filtered TypeScript failure for a lost narrowing in the private PIT timing probe. All 48
+timed journeys contained the exact two pages and linked Detail. All first pages executed one
+native PIT search. None of the continuations executed a PIT search. The two 24-journey arms
+never entered the stock rank retry, so this run cannot measure the return reservation change.
+For continuations that waited on a shared owner read and re-entered admission, the median
+return was 196.47 ms in 15 observations and 42.79 ms in 20 observations.
+
+```sh
+bun run --cwd services/kernel check \
+  src/http/admission.ts src/http/app.ts src/http/search-admission-probe.ts \
+  src/search/default-discovery.ts src/search/public-filter-consumer.ts test/admission-yield.test.ts \
+  test/search/book-owner-readiness.test.ts test/search/book-word-filter-http.test.ts -- \
+  --test-name-pattern 'reserved return|reserved wait|unfunded speculative|aborted yielded|reacquisition queues|owner observation for its peers|owner shutdown|ordinary Book filter HTTP'
+```
+
+[Issuer smoke grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/issuer-book-trace-smoke-grade.json) ·
+[First A native run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/native-search-permit-a.log) ·
+[First A trace grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/native-search-permit-a-grade.json) ·
+[First A input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/probe-input.sha256)
+
+The follow-up `mxdjl0oh-c10d840d` ran on A from the same base with the second hashed overlay.
+Scoped TypeScript, lint, formatting and the mounted native test passed. The fixture used
+four sequential bursts of 24 journeys (control, candidate, candidate, control). Both arms
+returned 48 of 48 exact journeys with HTTP 200 at every step. The candidate ran the live
+owner read on its held permit for all 48 continuations. That read took a median 6.97 ms.
+The control recorded 41 continuation returns to admission with a median 251.94 ms in
+the return step. Continuation p95 was 1,362.33 ms in the control and 798.25 ms in the candidate.
+Whole-journey p95 was 2,188.64 ms and 1,775.02 ms, respectively. First-page p95 also varied by
+burst. All 96 first pages executed a native PIT search. Retained continuations executed zero.
+
+`b3a0212ca4cee` keeps the direct owner read only for an anonymous Book continuation when
+ordinary native work is already queued. It trades additional owner reads for fewer queue
+returns under that pressure. Each continuation still reads current capabilities and checks
+the same closing disclosure. The stock rank path reserves a bounded return during its
+optional wait and immediately rechecks the same durable claim if it cannot reserve one.
+The admission tests cover both reservation outcomes. The native bursts did not exercise
+the stock rank retry and quantify only the continuation change.
+
+The burst comparison exercises Search and linked Detail on native storage and does not offer
+the mixed contract's scheduled 750 Detail, 150 Search and 100 durable Create operations per
+second. A single-A mixed run against a combined candidate remains required with durability
+and both publication workers enabled, including scheduled-arrival latency, failures, unsent
+work and both queue ages. The next receiving boundary to qualify is first-page native
+admission, which refused 2,459 first pages in the preceding matched mixed result.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 360000 --max-ms 1050000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check \
+  src/http/admission.ts src/http/app.ts src/http/search-admission-probe.ts \
+  src/search/default-discovery.ts src/search/book-owner-readiness.ts src/search/http/routes.ts \
+  src/search/public-filter-consumer.ts test/search/book-word-filter-http.test.ts \
+  -- --test-name-pattern 'ordinary Book continuation keeps exact rows under native admission pressure'
+python3 grade-search-admission.py native-search-continuation-a.log
+```
+
+[Continuation A run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/native-search-continuation-a.log) ·
+[Continuation A trace grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/native-search-continuation-a-grade.json) ·
+[Continuation A input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-permit-return/continuation-input.sha256)
