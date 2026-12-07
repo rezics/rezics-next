@@ -38,6 +38,7 @@ export type RankedBookWindow = Readonly<{
 }>;
 type DiscoveryConfiguration = {
     disclosure?: SearchDisclosureApplication;
+    stockBookRank?: true;
     consumer: PublicDiscoveryConsumerOperations;
     source: PublicFilterSource;
     keys: KeyRing;
