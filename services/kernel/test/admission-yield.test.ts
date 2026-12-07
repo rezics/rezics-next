@@ -142,7 +142,12 @@ test('a reserved return trades an occupied queue position and keeps older normal
       async () => {
         await external.opened;
       },
-      { reserveReturn: true },
+      {
+        reserveReturn: true,
+        async ifUnfunded() {
+          throw new Error('An earlier waiter can fund this return');
+        },
+      },
     );
     order.push('original resumed');
   });
@@ -180,6 +185,25 @@ test('the reserved wait keeps a live permit when admission cannot fund a return 
     ),
   );
   expect(admission.running.normal).toBe(0);
+});
+
+test('an unfunded speculative wait takes its alternative on the live permit', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 0 });
+  const context = later();
+  const result = await admission.run('normal', context, (yieldPermit) =>
+    yieldPermit(
+      async () => {
+        throw new Error('The speculative wait would hold the only permit');
+      },
+      {
+        reserveReturn: true,
+        ifUnfunded: () => admission.prepare(context, async () => admission.running.normal, yieldPermit),
+      },
+    ),
+  );
+  expect(result).toBe(1);
+  expect(admission.running.normal).toBe(0);
+  expect(admission.waiting).toBe(0);
 });
 
 test('a reserved return is bounded separately from the total available queue', async () => {

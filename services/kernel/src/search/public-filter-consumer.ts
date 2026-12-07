@@ -4061,7 +4061,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (!waitForRank || context.deadline <= Date.now() + rankRecheckDelayMs)
               return m.unavailable('observation_lost');
             // The first transaction committed a new claim without authorizing engine dispatch.
-            // Let the original writer settle while this request holds neither a checkout nor a permit.
+            // A funded park gives the writer time to settle. Either way, resume only through
+            // the native check of this same committed claim.
             await waitForRank(rankRecheckDelayMs);
             m.check();
             const retried = m.take(await admission.retry());

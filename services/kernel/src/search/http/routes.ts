@@ -609,6 +609,7 @@ export function searchRoutes<App>(
                             job,
                             wait: permit,
                             admit: (work) => admission.run('normal', job, work),
+                            hasQueuedNativeWork: () => admission.waitingNormal > 0,
                           },
                           bookDisclosure: {
                             async check(client: Parameters<AccessCheck>[0]) {

@@ -519,6 +519,9 @@ export function createDefaultDiscoverySearch(
         ownerAdmission &&
         book &&
         bookSelection &&
+        // A continuation that already holds admission can read the fresh owner
+        // locally instead of waiting behind the native queue a second time.
+        (firstBook || !ownerAdmission.hasQueuedNativeWork?.()) &&
         book.metadataKinds.includes('review') &&
         producers.metadataProducers.review?.pageCapabilityWitness === 'none';
       const ownerAdapters = sharedOpening
@@ -645,7 +648,13 @@ export function createDefaultDiscoverySearch(
           const result = await (selected && native.captureBookFirstWindow
             ? native.captureBookFirstWindow(
                 plan,
-                firstBook && ownerAdmission ? (delayMs) => ownerAdmission.wait(() => Bun.sleep(delayMs)) : undefined,
+                firstBook && ownerAdmission
+                  ? (delayMs) =>
+                      ownerAdmission.wait(() => Bun.sleep(delayMs), {
+                        reserveReturn: true,
+                        ifUnfunded: () => Promise.resolve(),
+                      })
+                  : undefined,
               )
             : native.capture(plan, snapshot));
           config.observeServing?.({

@@ -27,11 +27,11 @@ function waitQueue(): WaitQueue {
   return { head: undefined, tail: undefined, size: 0 };
 }
 
-type AdmissionYieldOptions = { reserveReturn: true };
+type AdmissionYieldOptions<T> = { reserveReturn: true; ifUnfunded?: () => Promise<T> };
 /** Temporarily releases a permit during an explicit wait, then fairly reacquires it.
- * With a reserved return, keep the live permit if the existing queue has no return position.
+ * A wait that cannot reserve a return keeps its permit and takes its supplied alternative.
  */
-export type AdmissionYield = <T>(wait: () => Promise<T>, options?: AdmissionYieldOptions) => Promise<T>;
+export type AdmissionYield = <T>(wait: () => Promise<T>, options?: AdmissionYieldOptions<T>) => Promise<T>;
 
 function overloaded(): ProblemError {
   return new ProblemError('overloaded', { headers: { 'retry-after': '1' } });
@@ -64,6 +64,10 @@ export class Admission {
 
   get waiting(): number {
     return this.queued;
+  }
+
+  get waitingNormal(): number {
+    return this.queues.normal.size;
   }
 
   /** Untouched credentials need no account checkout when their next native stage cannot even queue. */
@@ -124,13 +128,16 @@ export class Admission {
     let active = true;
     let finished = false;
     const held: HeldNormalJob | undefined = lane === 'normal' ? { context } : undefined;
-    const yieldPermit: AdmissionYield = async <Value>(wait: () => Promise<Value>, options?: AdmissionYieldOptions) => {
+    const yieldPermit: AdmissionYield = async <Value>(
+      wait: () => Promise<Value>,
+      options?: AdmissionYieldOptions<Value>,
+    ) => {
       if (finished || !active) throw new Error('Admission permit is no longer active');
       if (held?.pending) throw new Error('Cannot yield during Access preparation');
       const reserveReturn = options?.reserveReturn === true;
       if (reserveReturn) {
         requireLiveJob(context);
-        if (lane !== 'normal' || !this.canReserveNormalReturn()) return wait();
+        if (lane !== 'normal' || !this.canReserveNormalReturn()) return (options.ifUnfunded ?? wait)();
         this.reservedNormalReturns++;
       }
       active = false;

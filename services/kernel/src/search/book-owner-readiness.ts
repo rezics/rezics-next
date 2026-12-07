@@ -8,6 +8,7 @@ export type BookOwnerAdmission = Readonly<{
   job: JobContext;
   wait: AdmissionYield;
   admit: AdmissionYield;
+  hasQueuedNativeWork?: () => boolean;
 }>;
 
 function expired(job: JobContext): unknown {
