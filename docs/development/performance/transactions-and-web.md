@@ -530,8 +530,12 @@ serving indexes in each arm.
 
 The statement-lifetime and Definition suites passed all 16 native cases on C. Three generation-completion
 cases failed on both the exact parent and this candidate, with matching enrollment and Source-progress symptoms.
+Giving each case its own native catalogue passed the inline replay and original Source ACK cases. It also
+advanced the superseded-writer case into receipt renewal, where the first maintenance turn reported
+progress while the original receipt remained installed.
 [Candidate check](../../../.temp/neon-performance-audit/side-effects-wave-15/metered-pool-c.log) ·
-[Parent control](../../../.temp/neon-performance-audit/side-effects-wave-15/generation-stock-c.log)
+[Parent control](../../../.temp/neon-performance-audit/side-effects-wave-15/generation-stock-c.log) ·
+[Independent catalogues](../../../.temp/neon-performance-audit/side-effects-wave-15/generation-isolated-c.log)
 
 The corrected four-listener C run used the same 100 authors, seed, operation keys, and PostgreSQL durability
 settings in both arms. Each arm began after the existing Subject and Discovery Books were searchable and

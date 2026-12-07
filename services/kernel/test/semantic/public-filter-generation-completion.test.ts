@@ -21,7 +21,7 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 
 // Actual generation, original Source, ordinary writer and engine: no home/ACK/phase setters.
 test('generation restart keeps the original Source proof through lost observation, dispatch and drained replies', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   const { publicFilterSource } = await nativeProducer();
   const source = publicFilterSource(f.config);
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
@@ -370,7 +370,7 @@ test('generation restart keeps the original Source proof through lost observatio
 }, 1200000);
 
 test('an unfenced engine page completes after exact inline replay of an advanced Subject home', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
   const prefix = `source-inline-replay-${crypto.randomUUID().slice(0, 8)}-`;
   const target = subjectIndexName(prefix, 1);
@@ -481,7 +481,7 @@ test('an unfenced engine page completes after exact inline replay of an advanced
 }, 120_000);
 
 test('native publication starts repair from the original adopted Source execution and acknowledges a bounded prefix', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
   const prefix = `source-repair-start-${crypto.randomUUID().slice(0, 8)}-`;
   const target = subjectIndexName(prefix, 1);
@@ -775,7 +775,7 @@ test('native publication starts repair from the original adopted Source executio
 }, 240_000);
 
 test('publication repairs a newer settled Subject writer under its original Source acknowledgement', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
   const prefix = `source-renew-writer-${crypto.randomUUID().slice(0, 8)}-`;
   const target = subjectIndexName(prefix, 1);
