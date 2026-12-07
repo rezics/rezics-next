@@ -166,7 +166,8 @@ export class Admission {
       requireLiveJob(context);
       return result;
     } finally {
-      if (held.pending) await held.pending.catch(() => {});
+      const pending = this.normalJobs.get(permit)?.pending;
+      if (pending) await pending.catch(() => {});
       held.context = group;
       delete held.member;
     }

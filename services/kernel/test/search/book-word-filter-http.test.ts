@@ -296,7 +296,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
-    const busy = native.barrier({ phase: 'request', method: 'POST', path: '/_search' });
+    const busy = native.barrier({
+      phase: 'request',
+      method: 'POST',
+      path: `/${predecessor.index}/_search/point_in_time?keep_alive=300000ms&allow_partial_pit_creation=false`,
+    });
     const blocker = send(10);
     let openings: Promise<Awaited<ReturnType<typeof send>>[]>;
     try {
