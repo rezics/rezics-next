@@ -673,6 +673,34 @@ test('public Detail shares one normal permit and one current permission observat
             .slice(beforeContinuation)
             .some(({ statement }) => statement === readLinkCheckpoint['~standard'].query.text),
         ).toBe(true);
+        const beforeWithdrawal = trace.records.length;
+        const afterHolder = trace.hold({ statement: 'COMMIT' }, 'after');
+        const inFlight = app.handle(new Request(`http://kernel.test${path}`));
+        try {
+          await Promise.race([
+            afterHolder.entered,
+            inFlight.then(() => {
+              throw new Error('Detail returned before the holder transaction closed');
+            }),
+          ]);
+          expect(
+            trace.records
+              .slice(beforeWithdrawal)
+              .some(({ statement }) => statement === readSubjectIdentity['~standard'].query.text),
+          ).toBe(true);
+          const result = await admin.query(
+            "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
+            [routeOf(writerId), writerId],
+          );
+          expect(result.rowCount).toBe(1);
+          afterHolder.release();
+          const withdrawn = await inFlight;
+          expect(withdrawn.status).toBe(200);
+          expect(await withdrawn.text()).not.toContain(writerId);
+        } finally {
+          afterHolder.release();
+          await inFlight.catch(() => {});
+        }
       }
     }
     expect(
