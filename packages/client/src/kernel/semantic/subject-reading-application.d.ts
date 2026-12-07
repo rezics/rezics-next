@@ -64,6 +64,7 @@ type SubjectFence = SubjectReadingFenceTuple & {
 type YieldSubjectAdmission = <T>(wait: () => Promise<T>) => Promise<T>;
 export type SubjectReadOptions = {
     anonymousDetail?: boolean;
+    batchPrimary?: boolean;
     readPublishedBookSummary?: (original: string, digest: string) => Promise<SubjectSummary | undefined>;
     reviewIdentity?: ReviewedPersonSource;
     selectedSynopsis?: {

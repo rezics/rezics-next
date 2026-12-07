@@ -1,3 +1,4 @@
+import readSubjectIdentity from './read-subject-identity.sql.d.ts';
 import { type ResourceEligibility } from '../access/eligibility.ts';
 import type { ResourceEligibilityVerifyContext } from '../access/public-eligibility.ts';
 import type { Pool, PoolClient } from 'pg';
@@ -26,6 +27,8 @@ export declare function relatedReadEligibility(resource: {
     route: number;
     id: string;
 }, ids: readonly string[]): ResourceEligibility;
+export type SubjectDetailIdentity = NonNullable<Awaited<ReturnType<typeof readSubjectIdentity.run>>>;
+export declare function authorizeObservedSubjectIdentity(pool: Pool, client: PoolClient, subject: string, identity: SubjectDetailIdentity, authorize: (client: PoolClient) => Promise<boolean>): Promise<boolean>;
 /** The detail reader owns this repeatable-read snapshot. Its identity row supplies the
  * same visibility and security revision as the public-floor point on this client. */
 export declare function readAuthorizedSubjectIdentity(pool: Pool, client: PoolClient, route: number, subject: string, authorize: (client: PoolClient) => Promise<boolean>, linkConsumer?: string, observeGlobalHeads?: boolean): Promise<{
