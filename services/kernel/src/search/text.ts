@@ -33,10 +33,21 @@ export function bindTextOperand(input: import('@rezics/search-text').SearchText)
 
 type TextQuery =
   | { match: Record<string, { query: string; operator: 'and'; _name?: string; zero_terms_query?: 'all'; boost?: 0 }> }
-  | { match_phrase: Record<string, { query: string; _name: string }> }
+  | { match_phrase: Record<string, { query: string; _name?: string }> }
   | { bool: { must?: TextQuery[]; must_not?: TextQuery[]; should?: TextQuery[]; minimum_should_match?: 1 } };
 
 export type TextLeaf = { name: string; kind: 'term' | 'phrase'; value: string; negated: boolean };
+
+export function textOperandQuery(
+  { kind, value }: Extract<TextNode, { kind: 'term' | 'phrase' }>,
+  field: string,
+  name?: string,
+): TextQuery {
+  const named = name === undefined ? {} : { _name: name };
+  return kind === 'phrase'
+    ? { match_phrase: { [field]: { query: value, ...named } } }
+    : { match: { [field]: { query: value, operator: 'and', ...named } } };
+}
 
 const separator = /^[\p{P}\p{S}\p{M}\p{Cf}]+$/u;
 
@@ -63,9 +74,8 @@ export function compileText(
         const name = `${prefix}${leaves.length}`;
         const { kind, value } = current;
         leaves.push({ name, kind, value, negated });
-        if (kind === 'phrase') return { match_phrase: { [field]: { query: value, _name: name } } };
-        const term: TextQuery = { match: { [field]: { query: value, operator: 'and', _name: name } } };
-        if (!optionalEmpty) return term;
+        const term = textOperandQuery(current, field, name);
+        if (kind === 'phrase' || !optionalEmpty) return term;
         // Only the original term scores and can report a matched leaf. The installed analyzer
         // decides whether this symbol has tokens (e.g. emoji) or is a neutral separator.
         return {

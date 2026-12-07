@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { discoveryDocumentActions } from '../../src/search/discovery-documents.ts';
@@ -22,6 +22,7 @@ import { releasedMultilingualSubject } from './support/released-names.ts';
 
 test('mixed postings bind every examined row to START and yield to retained custody when an excluded owner is examined', async () => {
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
+  const requests = spyOn(search, 'request');
   const prefix = 'terminal-mixed-' + crypto.randomUUID().slice(0, 8) + '-';
   const target = discoveryIndexName(prefix, 1);
   const unneeded = async (): Promise<never> => {
@@ -203,6 +204,23 @@ test('mixed postings bind every examined row to START and yield to retained cust
     const mixed = await prepareTerminalDiscoveryWindow(search, scope, plan, registry, deadline);
     expect(mixed).toBeDefined();
     expect(await mixed!.execute({})).toBeUndefined();
+
+    const rankedReplies = await Promise.all(
+      requests.mock.calls.flatMap(([, path, body], index) =>
+        path === `/${target}/_search` && (body as { profile?: boolean } | undefined)?.profile
+          ? [requests.mock.results[index]!.value]
+          : [],
+      ),
+    );
+    expect(rankedReplies).toHaveLength(4);
+    for (const { body } of rankedReplies) {
+      const { hits } = body as { hits: { hits: { matched_queries: string[] }[] } };
+      expect(hits.hits.length).toBeGreaterThan(0);
+      for (const hit of hits.hits) {
+        expect(hit.matched_queries).toContain('terminal_anchor');
+        expect(hit.matched_queries.filter((name) => name.startsWith('terminal_k'))).toEqual([]);
+      }
+    }
 
     await search.request('PUT', '/' + target + '/_mapping', {
       properties: {

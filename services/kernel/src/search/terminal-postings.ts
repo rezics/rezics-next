@@ -6,7 +6,7 @@ import {
   physicalPitWitness,
   type PhysicalPitStats,
 } from './physical-pit.ts';
-import { compileText, conjunctiveSeparators, type TextNode } from './text.ts';
+import { conjunctiveSeparators, textOperandQuery, type TextNode } from './text.ts';
 type Operand = Extract<TextNode, { kind: 'term' | 'phrase' }>;
 function mandatoryOperands(node: TextNode): Operand[] {
   if (node.kind === 'term' || node.kind === 'phrase') return [node];
@@ -226,16 +226,12 @@ export async function prepareTerminalPostings(
   const bound = sparseTerm(response.body, target, operands.length, operands.length > 1 ? 2 * slots : slots);
   if (!bound) return;
   const operand = operands[bound.input]!;
+  // Only the outer anchor is evidence. Named operands would repeat their
+  // membership checks in the engine's fetch phase for every examined hit.
   const anchor =
     bound.count <= slots
-      ? compileText(operand, { field: 'search_text', prefix: 'terminal_k' }).query
-      : {
-          bool: {
-            filter: operands.map(
-              (required, i) => compileText(required, { field: 'search_text', prefix: 'terminal_k' + i }).query,
-            ),
-          },
-        };
+      ? textOperandQuery(operand, 'search_text')
+      : { bool: { filter: operands.map((required) => textOperandQuery(required, 'search_text')) } };
   return {
     opening,
     work,

@@ -920,6 +920,32 @@ for the sealed parent coverage lookup, even though its adopted bootstrap recorde
 4,096 enrolled homes and 4,096 account homes. An available physical index alone
 does not qualify the public search result.
 
+The terminal Subject and Discovery readers name the complete mandatory posting
+filter and the exact ranked match. Internal operands of the posting filter need
+no fetch-time witnesses of their own. OpenSearch prepares a weight for each
+named query and tests its membership for the fetched hits. Leaving those operands
+unnamed removes one to eight weight preparations per terminal request, depending
+on the chosen filter, plus the corresponding fetch checks and reply labels. The
+native iterator admission, raw-row coverage and projected ranked evidence still
+use their original proofs.
+[Terminal posting query](../../../services/kernel/src/search/terminal-postings.ts) ·
+[OpenSearch 3.10.1 fetch phase](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/search/fetch/subphase/MatchedQueriesPhase.java#L77-L81)
+
+On a private OpenSearch 3.10.1 index, four alternating pairs each for a single
+term anchor, a two-operand conjunction and a phrase anchor returned identical
+raw rows, scores, ordering and remaining evidence. Each ranked window included
+one matching Book and one examined BookSeries excluded by the kind filter.
+The measured native iterator counts per window fell from 26 to 24, 36 to 32,
+and 30 to 28, respectively. Native response bytes fell from 2,035 to 1,935,
+2,371 to 2,167, and 1,988 to 1,886. A second paired comparison on the
+Discovery engine fixture kept the ranked and examined rows, their scores and
+order, and retained fallback for overflow and the excluded Account owner.
+Across its four windows, iterator counts fell from 252 to 239 and native
+response bytes from 36,390 to 35,768. These are engine measurements.
+[Paired probe](../../../.temp/neon-performance-audit/side-effects-wave-9/terminal-anchor/isolated-postings.log) ·
+[Discovery pair](../../../.temp/neon-performance-audit/side-effects-wave-9/terminal-anchor/pair.log) ·
+[Discovery regression](../../../services/kernel/test/search/terminal-discovery-engine.test.ts)
+
 ### Reading ordinary text candidates across Subject homes
 
 One ordinary eight-hit text page opened 100 repeatable-read transactions. Each
