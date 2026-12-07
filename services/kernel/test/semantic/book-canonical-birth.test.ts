@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 import { createRealAccess } from './real-access.ts';
 import { openIsolatedGrowthDatabase } from '../support/isolated-growth-database.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -13,6 +15,7 @@ test('authored Book birth confirms one native name and captures its full erasure
   try {
     await bootstrapRelease(pool, bundledRelease);
     const writer = newId(0x6b63);
+    const routeKey = new Uint8Array(32).fill(73);
     const access = await createRealAccess(admin, { writer }, ['subject:create', 'subject:read', 'statement:propose'], {
       credentialClock: () => new Date(Date.now() - 1_000),
     });
@@ -20,7 +23,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       pool,
       access: access.access,
       receiptKeys: testReceiptKeys(),
-      routeKey: new Uint8Array(32).fill(73),
+      routeKey,
       writeRate: access.writeRate,
     });
     const global = { route: routeOf(GLOBAL_CONTEXT)!, id: GLOBAL_CONTEXT };
@@ -32,6 +35,23 @@ test('authored Book birth confirms one native name and captures its full erasure
       BEGIN INSERT INTO public.book_birth_updates VALUES(NEW.subject_id); RETURN NULL; END $$;
       CREATE TRIGGER observe_book_birth_update AFTER UPDATE ON semantic.subject
       FOR EACH ROW EXECUTE FUNCTION public.observe_book_birth_update();
+      CREATE FUNCTION public.seed_book_birth_page() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.canonical_name='一冊' THEN
+          INSERT INTO semantic.subject_page_publication(route, subject_id, generation, readiness)
+          VALUES (NEW.route,NEW.subject_id,2,'ready');
+        ELSIF NEW.canonical_name='Retained dependency' THEN
+          INSERT INTO semantic.subject_page_component
+            (route, subject_id, component_kind, component_key, generation, shown, evidence, last_change_position, source_version)
+          VALUES (NEW.route,NEW.subject_id,'label','en',1,false,'missing',0,1);
+          INSERT INTO semantic.subject_page_dependency
+            (route, subject_id, owner_kind, owner_route, owner_key, component_key, source_version, present, event_id)
+          VALUES (NEW.route,NEW.subject_id,'subject',NEW.route,NEW.subject_id::text,'label:en',1,true,'prior-dependency');
+        END IF;
+        RETURN NULL;
+      END $$;
+      CREATE TRIGGER seed_book_birth_page AFTER INSERT ON semantic.subject
+      FOR EACH ROW EXECUTE FUNCTION public.seed_book_birth_page();
     `);
     const request = (method: string, path: string, body: unknown, key = crypto.randomUUID(), revision?: string) =>
       app.handle(
@@ -51,16 +71,62 @@ test('authored Book birth confirms one native name and captures its full erasure
       return response.json();
     };
 
-    for (const [labels, count] of [
-      [{ ja: '一冊' }, 15],
-      [{ ja: '二冊', en: 'The first native name' }, 19],
-    ] as const) {
+    const cases = [
+      { labels: { en: 'Initial label' }, erasureCount: 15 },
+      { labels: { ja: '一冊' }, erasureCount: 15, seed: 'generation' },
+      { labels: { en: 'Retained dependency' }, erasureCount: 15, seed: 'dependency' },
+      { labels: { ja: '二冊', en: 'The first native name' }, erasureCount: 19 },
+    ] as const;
+    for (const scenario of cases) {
+      const { labels, erasureCount } = scenario;
       const idempotency = crypto.randomUUID();
       const input = { type: 'schema:Book', labels };
-      const created = await request('POST', '/v1/subjects', input, idempotency);
+      const seed = 'seed' in scenario ? scenario.seed : undefined;
+      const trace = observeSql(pool);
+      const created = await request('POST', '/v1/subjects', input, idempotency).finally(() => trace.close());
       const body = await accepted(created, 201);
       const id = body.subject.id as string;
       const route = routeOf(id)!;
+      const labelCount = Object.keys(labels).length;
+      expect(
+        trace.records.filter(({ statement }) =>
+          statement.includes('SELECT semantic.record_initial_subject_page_label'),
+        ),
+      ).toHaveLength(labelCount === 1 ? 1 : 0);
+      const publication = await admin.query(
+        `SELECT p.generation::int, p.readiness, p.completed_position::int, p.change_position::int,
+                p.evidence, p.witnesses, count(*)::int AS labels,
+                bool_and(c.generation=p.generation AND c.shown AND c.digest=h.after_state->>'digest'
+                  AND c.effective_at=h.effective_at AND h.effective_at=p.public_effective_at) AS exact_labels
+         FROM semantic.subject_page_publication p
+         JOIN semantic.subject_page_component c USING(route, subject_id)
+         JOIN semantic.subject_page_change h USING(route, subject_id, component_kind, component_key)
+         WHERE (p.route,p.subject_id)=($1,$2) AND c.component_kind='label'
+         GROUP BY p.route,p.subject_id`,
+        [route, id],
+      );
+      expect(publication.rows).toEqual([
+        {
+          generation: seed === 'generation' ? 2 : 1,
+          readiness: 'ready',
+          completed_position: labelCount,
+          change_position: labelCount,
+          evidence: 'known',
+          witnesses: [],
+          labels: labelCount,
+          exact_labels: true,
+        },
+      ]);
+      if (seed === 'dependency') {
+        const { rows } = await admin.query(
+          `SELECT d.present, o.data->'deltas'->0->'present' AS emitted, d.source_version::int
+           FROM semantic.subject_page_dependency d
+           JOIN core.outbox o ON o.partition_no=d.route/16 AND o.subject=d.subject_id::text AND o.type=$3
+           WHERE (d.route,d.subject_id)=($1,$2)`,
+          [route, id, SUBJECT_PAGE_DEPENDENCIES_CHANGED],
+        );
+        expect(rows).toEqual([{ present: false, emitted: false, source_version: 2 }]);
+      }
       const state = () =>
         admin
           .query(
@@ -78,10 +144,10 @@ test('authored Book birth confirms one native name and captures its full erasure
       const before = await state();
       expect(before).toEqual({
         name: 'en' in labels ? labels.en : labels.ja,
-        kind_version: String(2 + Object.keys(labels).length),
+        kind_version: String(2 + labelCount),
         updates: 0,
-        locators: count,
-        sources: count,
+        locators: erasureCount,
+        sources: erasureCount,
       });
       expect(await accepted(await request('POST', '/v1/subjects', input, idempotency), 201)).toEqual(body);
       expect(await state()).toEqual(before);
@@ -100,8 +166,8 @@ test('authored Book birth confirms one native name and captures its full erasure
     }
     expect((await request('POST', '/v1/subjects', { type: 'schema:Book', labels: {} })).status).toBe(400);
     const { rows } = await admin.query("SELECT count(*)::int AS count FROM semantic.subject WHERE type='schema:Book'");
-    expect(rows[0].count).toBe(2);
+    expect(rows[0].count).toBe(cases.length);
   } finally {
     await fixture.close();
   }
-}, 120_000);
+}, 180_000);

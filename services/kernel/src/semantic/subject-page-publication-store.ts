@@ -40,6 +40,7 @@ import {
 } from './events.ts';
 import readPointStatement from './subject-page-publication-read.sql';
 import initializePoint from './subject-page-publication-initialize.sql';
+import initializeLabel from './subject-page-publication-initial-label.sql';
 import lockPointStatement from './subject-page-publication-lock.sql';
 import publishPointStatement from './subject-page-publication-publish.sql';
 import insertChangeStatement from './subject-page-publication-change.sql';
@@ -266,6 +267,21 @@ export async function recordSubjectPageTransition(
 ): Promise<void> {
   home(tx, input.subject.route);
   bounded(input.components.length, 512);
+  const label = input.components[0];
+  if (
+    input.initialize &&
+    !input.invalidateGate &&
+    input.components.length === 1 &&
+    label?.component.kind === 'label' &&
+    !label.before.shown &&
+    label.before.digest === null &&
+    label.after.shown &&
+    label.after.digest !== null &&
+    label.dependencies.length === 0
+  ) {
+    await recordInitialLabel(tx, input, label, label.after.digest);
+    return;
+  }
   const point = input.initialize ? await initializeSubjectPagePublication(tx, input.subject) : undefined;
   const changes: ComponentTransition[] = [];
   for (const component of input.components) {
@@ -297,6 +313,46 @@ export async function recordSubjectPageTransition(
       changeId: input.changeId,
       time,
     });
+}
+
+type InitialLabelOutcome =
+  | { stage: 'done' }
+  | { stage: 'initialized'; point: Point }
+  | { stage: 'owners'; version: string };
+
+async function recordInitialLabel(
+  tx: CommandTransaction,
+  input: { subject: SubjectKey; changeId: string; outbox: CommandEvent[] },
+  label: ComponentTransition,
+  digest: string,
+) {
+  const time = { effectiveAt: authoritativeTimeValue(commandTime(tx)!), evidence: 'known' as const };
+  const row = await initializeLabel.run(tx, {
+    route: input.subject.route,
+    subject_id: input.subject.id,
+    change_id: `${input.changeId}:${encoded(label.component)}`,
+    language: label.component.key,
+    digest,
+    effective_at: time.effectiveAt,
+  });
+  const outcome = row?.outcome as InitialLabelOutcome | undefined;
+  if (outcome?.stage === 'done') return;
+  if (outcome?.stage === 'initialized') {
+    await recordTransitions(tx, { ...input, components: [{ ...label, ...time }] }, outcome.point);
+    return;
+  }
+  if (outcome?.stage !== 'owners') throw new Error('Missing initial Subject Page label outcome');
+  await dependencies(tx, input.subject, label.component, [], outcome.version, input.changeId, time, input.outbox);
+  await publishPoint.run(tx, {
+    route: input.subject.route,
+    subject_id: input.subject.id,
+    generation: '1',
+    readiness: 'ready',
+    completed_position: '1',
+    position: '1',
+    effective_at: time.effectiveAt,
+    witnesses: [],
+  });
 }
 
 async function dependencies(
