@@ -1,13 +1,25 @@
-WITH admitted AS MATERIALIZED (
+WITH wanted AS (SELECT :candidate::text::bigint AS candidate_position), admitted AS MATERIALIZED (
   SELECT scan.identity_basis
   FROM semantic.relation_publication_scan AS scan
   JOIN semantic.relation_publication AS parked USING (partition_no, origin_epoch, origin_position, generation)
   JOIN core.partition AS source USING (partition_no)
   JOIN core.consumer_checkpoint AS checkpoint USING (partition_no)
+  CROSS JOIN wanted
   WHERE (scan.partition_no, scan.origin_epoch, scan.origin_position)
         = (:partition::integer, :epoch::integer, :origin::text::bigint)
     AND scan.through_position = :through::text::bigint AND NOT scan.barrier AND scan.identity_refresh IS NULL
     AND scan.identity_basis = :basis::jsonb
+    AND (wanted.candidate_position = scan.through_position + 1 OR EXISTS (
+      SELECT FROM semantic.relation_publication_scan_deferred AS held
+      WHERE (held.partition_no, held.origin_epoch, held.origin_position, held.deferred_position) =
+            (scan.partition_no, scan.origin_epoch, scan.origin_position, wanted.candidate_position)
+        AND held.wake_revision > held.checked_revision AND NOT held.requires_ordered
+    ))
+    AND NOT EXISTS (
+      SELECT FROM semantic.relation_publication_scan_deferred AS held
+      WHERE (held.partition_no, held.origin_epoch, held.origin_position) =
+            (scan.partition_no, scan.origin_epoch, scan.origin_position) AND held.requires_ordered
+    )
     AND source.epoch = scan.origin_epoch AND source.write_state = 'active'
     AND checkpoint.consumer = 'semantic_links' AND checkpoint.epoch = scan.origin_epoch
     AND checkpoint.position = scan.origin_position - 1

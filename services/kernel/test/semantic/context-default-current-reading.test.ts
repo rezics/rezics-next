@@ -716,6 +716,9 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const earlierSlot = await sparseSlot(dependent, target, 'ordered-earlier');
   const dependentTarget = await f.person('Transitively ordered receiver');
   const dependentSlot = await sparseSlot(dependent, dependentTarget, 'ordered-later');
+  const deferredHolder = await subjectAtHome('Later held relation publication', 'schema:Book', partition);
+  const deferredTarget = await f.person('Later held receiver');
+  const deferredSlot = await sparseSlot(deferredHolder, deferredTarget, 'later-held');
   await f.caughtUp(subject);
 
   await select(overridden.id, 'replace', replacement, 'preferred');
@@ -835,12 +838,12 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     }));
   await dependentSlot.update();
   const dependentOrigin = await latestOrigin();
-  const independentSession = await independentSlot.update();
-  expect(independentSession).toBeString();
-  const independentOrigin = await latestOrigin();
+  const deferredSession = await deferredSlot.update();
+  expect(deferredSession).toBeString();
+  const deferredOrigin = await latestOrigin();
   expect(dependentOrigin.position - withdrawalOrigin.position).toBeGreaterThan(64n);
-  expect(independentOrigin.position).toBeGreaterThan(dependentOrigin.position);
-  const sparse = linkProjection(f.pool, nativeRepair, { repairSteps: 8 });
+  expect(deferredOrigin.position).toBeGreaterThan(dependentOrigin.position);
+  const sparse = linkProjection(f.pool, nativeRepair);
   expect(await blockedHomes(sparse)).toEqual(new Set());
   expect(await sparse.run(partition)).toEqual({ status: 'busy' });
   const scanInput = [partition, withdrawalOrigin.epoch, String(withdrawalOrigin.position)];
@@ -857,8 +860,87 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(cursor?.retained).toBe(true);
   expect(BigInt(cursor!.through)).toBeGreaterThan(withdrawalOrigin.position);
   expect(BigInt(cursor!.through)).toBeLessThan(dependentOrigin.position);
+  await advanceUntil(sparse, 'projected', deferredOrigin);
+  const pauseDeferred = new Error('Interrupted the later repair before committing its inward page');
+  const interruptDeferred = linkProjection(
+    f.pool,
+    {
+      ...nativeRepair,
+      apply(...args) {
+        if (
+          args[0].position !== deferredOrigin.position ||
+          !args[3].contexts.some(({ context }) => context === suppressed.id)
+        )
+          return nativeRepair.apply(...args);
+        return withQueryAccounting(
+          {
+            connection: (dispatch) => dispatch(),
+            query(sql, _operands, dispatch) {
+              if (sql.includes('INSERT INTO semantic.inbound_link (')) throw pauseDeferred;
+              return dispatch();
+            },
+          },
+          () => nativeRepair.apply(...args),
+        );
+      },
+    },
+    { repairSteps: 8 },
+  );
+  await expect(
+    (async () => {
+      for (let turn = 0; turn < 16; turn++) await interruptDeferred.run(partition);
+    })(),
+  ).rejects.toBe(pauseDeferred);
+  const deferredPage = (await readRelationPublication(f.admin, deferredOrigin))!.repair_page;
+  const deferredCopies = async () =>
+    (
+      await f.admin.query<{ side: string; transaction_id: string }>(
+        `SELECT 'out' AS side, recorded_transaction_id::text AS transaction_id FROM semantic.outbound_link
+       WHERE route=$1 AND subject_id=$2 AND statement_id=$3 AND context_id=$4 AND present
+     UNION ALL SELECT 'in', recorded_transaction_id::text FROM semantic.inbound_link
+       WHERE route=$5 AND subject_id=$6 AND source_subject_id=$2 AND statement_id=$3 AND context_id=$4 AND present
+     ORDER BY side`,
+        [
+          routeOf(deferredHolder),
+          deferredHolder,
+          deferredSlot.second,
+          suppressed.id,
+          routeOf(deferredTarget),
+          deferredTarget,
+        ],
+      )
+    ).rows;
+  const deferredOutward = await deferredCopies();
+  expect(deferredOutward.map(({ side }) => side)).toEqual(['out']);
+  await request('DELETE', `/v1/subjects/${deferredHolder}/candidates/${deferredSlot.second}`);
+  const independentSession = await independentSlot.update();
+  expect(independentSession).toBeString();
+  const independentOrigin = await latestOrigin();
+  expect(independentOrigin.position).toBeGreaterThan(deferredOrigin.position);
+  const deferredRows = async () =>
+    (
+      await f.admin.query<{ position: string; revision: string }>(
+        `SELECT deferred_position::text AS position, wake_revision::text AS revision
+     FROM semantic.relation_publication_scan_deferred WHERE (partition_no, origin_epoch, origin_position) = ($1,$2,$3)`,
+        scanInput,
+      )
+    ).rows;
   const sparseRestart = linkProjection(f.pool, nativeRepair, { repairSteps: 8 });
   await advanceUntil(sparseRestart, 'complete', independentOrigin);
+  expect(await deferredRows()).toEqual([{ position: String(deferredOrigin.position), revision: '0' }]);
+  const deferredScopes = await f.admin.query<{ subject_id: string }>(
+    `SELECT subject_id::text FROM semantic.relation_publication_scan_subject
+     WHERE (partition_no, origin_epoch, origin_position, deferred_position) = ($1,$2,$3,$4)`,
+    [...scanInput, String(deferredOrigin.position)],
+  );
+  expect(new Set(deferredScopes.rows.map(({ subject_id }) => subject_id))).toEqual(
+    new Set([deferredHolder, deferredTarget]),
+  );
+  expect(await readRelationPublication(f.admin, deferredOrigin)).toMatchObject({
+    phase: 'projected',
+    repair_page: deferredPage,
+  });
+  expect(await deferredCopies()).toEqual(deferredOutward);
   expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
   const [independentSlotEvent] = (
     await f.admin.query<{ event_seq: number }>(
@@ -940,6 +1022,46 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(inverse.body.links).toMatchObject([{ subject: independent, statement: independentSlot.second }]);
   const blocked = await readRelated(`/v1/subjects/${target}/links`, independentSession!);
   expect(blocked.body.freshness.caught_up).toBe(false);
+  const deferredForward = `/v1/subjects/${deferredHolder}/relations`;
+  const deferredReverse = `/v1/subjects/${deferredTarget}/links`;
+  expect((await readRelated(deferredForward, deferredSession!)).body.freshness.caught_up).toBe(false);
+  expect((await readRelated(deferredReverse, deferredSession!)).body.freshness.caught_up).toBe(false);
+  const restoredDeferred = await f.call(
+    'POST',
+    `/v1/subjects/${deferredHolder}/candidates/${deferredSlot.second}:restoreDeleted`,
+    'owner',
+    {},
+  );
+  f.status(restoredDeferred, 200);
+  const restoredDeferredSession = restoredDeferred.headers.get('rezics-session-token');
+  expect(restoredDeferredSession).toBeString();
+  expect(await deferredRows()).toEqual([{ position: String(deferredOrigin.position), revision: '1' }]);
+  const deferredRestart = linkProjection(f.pool, nativeRepair, { repairSteps: 8 });
+  expect(await blockedHomes(deferredRestart)).toEqual(new Set());
+  await advanceUntil(deferredRestart, 'complete', deferredOrigin);
+  expect(await deferredRows()).toEqual([]);
+  const resumedCopies = await deferredCopies();
+  expect(resumedCopies.map(({ side }) => side)).toEqual(['in', 'out']);
+  expect(resumedCopies[1]).toEqual(deferredOutward[0]);
+  expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
+  expect((await readRelated(deferredForward, deferredSession!)).body.freshness.caught_up).toBe(true);
+  expect((await readRelated(deferredReverse, deferredSession!)).body.freshness.caught_up).toBe(true);
+  await deferredRestart.run(partition);
+  expect((await readRelated(deferredForward, restoredDeferredSession!)).body.freshness.caught_up).toBe(false);
+  const [deferredEvent] = (
+    await f.admin.query<{ event_seq: number }>(
+      'SELECT event_seq FROM core.outbox WHERE partition_no=$1 AND position=$2 AND type=$3',
+      [partition, String(deferredOrigin.position), LINKS_CHANGED],
+    )
+  ).rows;
+  expect(
+    await observeSemanticLinkOutboxReadiness(f.pool, {
+      artifactType: 'outbox-event/v1',
+      partitionNo: partition,
+      position: deferredOrigin.position,
+      eventSeq: deferredEvent!.event_seq,
+    }),
+  ).toEqual({ ready: false, gap: 'semantic-link-projection-pending' });
 
   const readIdentityRefresh = async () =>
     (
@@ -957,8 +1079,8 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     ).rows[0]!;
   // Fill the rest of one page with direct addresses to exercise a restart between keyset pages.
   await f.admin.query(
-    `INSERT INTO semantic.relation_publication_scan_subject (partition_no, origin_epoch, origin_position, subject_id, blocks)
-     SELECT $1,$2,$3,subject_id,false FROM unnest($4::uuid[]) AS wanted(subject_id)`,
+    `INSERT INTO semantic.relation_publication_scan_subject (partition_no, origin_epoch, origin_position, subject_id)
+     SELECT $1,$2,$3,subject_id FROM unnest($4::uuid[]) AS wanted(subject_id)`,
     [...scanInput, Array.from({ length: 65 }, () => newId(routeOf(independentTarget)!))],
   );
   const beforeRefresh = await readIdentityRefresh();

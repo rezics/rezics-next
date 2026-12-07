@@ -6565,6 +6565,37 @@ $$;
 
 
 --
+-- Name: relation_publication_source_wait(jsonb, uuid[]); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.relation_publication_source_wait(input jsonb, withdrawn uuid[]) RETURNS TABLE(usable boolean, held_candidate uuid)
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT COALESCE(bool_and(candidate.candidate_id IS NOT DISTINCT FROM source.candidate_id
+                   AND candidate.slot_id = (input ->> 'slot')::uuid AND candidate.relation
+                   AND NOT candidate.erasure_private
+                   AND COALESCE(lifecycle.state, 'active') IN ('active', 'deleted')), true),
+         (array_agg(source.candidate_id) FILTER (WHERE lifecycle.state = 'deleted'))[1]
+  FROM (SELECT (input ->> 'subject')::uuid AS subject_id) AS holder
+  CROSS JOIN LATERAL (
+    SELECT DISTINCT (change ->> 'statement')::uuid AS candidate_id
+    FROM jsonb_array_elements(input -> 'changes') AS change
+    WHERE (change ->> 'statement')::uuid <> ALL(withdrawn)
+  ) AS source
+  LEFT JOIN LATERAL (
+    SELECT route, candidate_id, slot_id, relation, erasure_private FROM semantic.candidate
+    WHERE route = get_byte(uuid_send(holder.subject_id), 10) * 256 + get_byte(uuid_send(holder.subject_id), 11)
+      AND subject_id = holder.subject_id AND candidate_id >= source.candidate_id
+    ORDER BY candidate_id LIMIT 1
+  ) AS candidate ON true
+  LEFT JOIN LATERAL (
+    SELECT state FROM semantic.record_lifecycle
+    WHERE (route, subject_id, candidate_id) = (candidate.route, holder.subject_id, candidate.candidate_id) LIMIT 1
+  ) AS lifecycle ON true;
+$$;
+
+
+--
 -- Name: relation_source_copy_allowed(uuid, uuid); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -8120,6 +8151,46 @@ BEGIN
     THEN RAISE EXCEPTION 'Subject interval changed'; END IF;
   RETURN NEW;
 END $$;
+
+
+--
+-- Name: wake_relation_publication_scan(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.wake_relation_publication_scan() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  requires_order boolean;
+  affected record;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    affected := OLD;
+    requires_order := true;
+  ELSE
+    affected := NEW;
+    IF TG_TABLE_NAME = 'candidate' THEN
+      IF NOT NEW.erasure_private OR OLD.erasure_private THEN RETURN NULL; END IF;
+      requires_order := true;
+    ELSE
+      IF TG_OP = 'UPDATE' AND OLD.state = NEW.state THEN RETURN NULL; END IF;
+      requires_order := NEW.state IN ('purging', 'purged');
+    END IF;
+  END IF;
+  UPDATE semantic.relation_publication_scan_deferred AS deferred
+  SET wake_revision = deferred.wake_revision + 1, requires_ordered = deferred.requires_ordered OR requires_order
+  FROM semantic.relation_publication AS publication
+  WHERE (deferred.partition_no, deferred.holder_id) = (affected.route / 16, affected.subject_id)
+    AND (publication.partition_no, publication.origin_epoch, publication.origin_position) =
+        (deferred.partition_no, deferred.origin_epoch, deferred.deferred_position)
+    AND EXISTS (
+      SELECT FROM jsonb_array_elements(publication.origin_input -> 'changes') AS item
+      WHERE item ->> 'statement' = affected.candidate_id::text
+        AND affected.candidate_id <> ALL(publication.withdrawn_candidates)
+    );
+  RETURN NULL;
+END;
+$$;
 
 
 --
@@ -12688,6 +12759,24 @@ CREATE TABLE semantic.relation_publication_scan (
 
 
 --
+-- Name: relation_publication_scan_deferred; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.relation_publication_scan_deferred (
+    partition_no integer NOT NULL,
+    origin_epoch integer NOT NULL,
+    origin_position bigint NOT NULL,
+    deferred_position bigint NOT NULL,
+    holder_id uuid NOT NULL,
+    wake_revision bigint DEFAULT 0 NOT NULL,
+    checked_revision bigint DEFAULT 0 NOT NULL,
+    requires_ordered boolean DEFAULT false NOT NULL,
+    CONSTRAINT relation_publication_scan_deferred_check CHECK ((deferred_position > origin_position)),
+    CONSTRAINT relation_publication_scan_deferred_check1 CHECK ((checked_revision <= wake_revision))
+);
+
+
+--
 -- Name: relation_publication_scan_subject; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -12696,9 +12785,12 @@ CREATE TABLE semantic.relation_publication_scan_subject (
     origin_epoch integer NOT NULL,
     origin_position bigint NOT NULL,
     subject_id uuid NOT NULL,
-    blocks boolean DEFAULT true NOT NULL,
     redirect_sequence integer DEFAULT 0 NOT NULL,
-    subject_home integer GENERATED ALWAYS AS ((((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)) / 16)) STORED
+    subject_home integer GENERATED ALWAYS AS ((((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)) / 16)) STORED,
+    blocked_from bigint,
+    deferred_position bigint,
+    CONSTRAINT relation_publication_scan_subject_check CHECK ((blocked_from >= origin_position)),
+    CONSTRAINT relation_publication_scan_subject_check1 CHECK ((deferred_position > origin_position))
 );
 
 
@@ -15444,6 +15536,22 @@ ALTER TABLE ONLY semantic.relation_publication
 
 
 --
+-- Name: relation_publication_scan_deferred relation_publication_scan_def_partition_no_holder_id_origin_key; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_scan_deferred
+    ADD CONSTRAINT relation_publication_scan_def_partition_no_holder_id_origin_key UNIQUE (partition_no, holder_id, origin_epoch, origin_position);
+
+
+--
+-- Name: relation_publication_scan_deferred relation_publication_scan_deferred_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_scan_deferred
+    ADD CONSTRAINT relation_publication_scan_deferred_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position, deferred_position);
+
+
+--
 -- Name: relation_publication_scan relation_publication_scan_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -17353,6 +17461,20 @@ CREATE INDEX relation_publication_scan_subject_home_idx ON semantic.relation_pub
 --
 
 CREATE INDEX relation_receiver_pending ON semantic.relation_receiver_coverage USING btree (route, subject_id, inbound, property) WHERE pending;
+
+
+--
+-- Name: relation_scan_deferred_ordered_idx; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX relation_scan_deferred_ordered_idx ON semantic.relation_publication_scan_deferred USING btree (partition_no, origin_epoch, origin_position) WHERE requires_ordered;
+
+
+--
+-- Name: relation_scan_deferred_ready_idx; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX relation_scan_deferred_ready_idx ON semantic.relation_publication_scan_deferred USING btree (partition_no, origin_epoch, origin_position, deferred_position) WHERE ((wake_revision > checked_revision) AND (NOT requires_ordered));
 
 
 --
@@ -20630,6 +20752,27 @@ CREATE TRIGGER title_input_revision_term_head_truncate AFTER TRUNCATE ON semanti
 
 
 --
+-- Name: candidate wake_relation_publication_candidate_delete; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER wake_relation_publication_candidate_delete AFTER DELETE ON semantic.candidate FOR EACH ROW WHEN (old.relation) EXECUTE FUNCTION semantic.wake_relation_publication_scan();
+
+
+--
+-- Name: candidate wake_relation_publication_candidate_privacy; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER wake_relation_publication_candidate_privacy AFTER UPDATE OF erasure_private ON semantic.candidate FOR EACH ROW WHEN ((new.relation AND new.erasure_private AND (NOT old.erasure_private))) EXECUTE FUNCTION semantic.wake_relation_publication_scan();
+
+
+--
+-- Name: record_lifecycle wake_relation_publication_lifecycle; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER wake_relation_publication_lifecycle AFTER INSERT OR DELETE OR UPDATE OF state ON semantic.record_lifecycle FOR EACH ROW EXECUTE FUNCTION semantic.wake_relation_publication_scan();
+
+
+--
 -- Name: acceptance_current acceptance_current_route_subject_id_candidate_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -21819,6 +21962,14 @@ ALTER TABLE ONLY semantic.redirect
 
 ALTER TABLE ONLY semantic.relation_publication_delivery
     ADD CONSTRAINT relation_publication_delivery_partition_no_origin_epoch_or_fkey FOREIGN KEY (partition_no, origin_epoch, origin_position) REFERENCES semantic.relation_publication(partition_no, origin_epoch, origin_position) ON DELETE CASCADE;
+
+
+--
+-- Name: relation_publication_scan_deferred relation_publication_scan_def_partition_no_origin_epoch_or_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_scan_deferred
+    ADD CONSTRAINT relation_publication_scan_def_partition_no_origin_epoch_or_fkey FOREIGN KEY (partition_no, origin_epoch, origin_position, holder_id) REFERENCES semantic.relation_publication_scan_subject(partition_no, origin_epoch, origin_position, subject_id) ON DELETE CASCADE;
 
 
 --

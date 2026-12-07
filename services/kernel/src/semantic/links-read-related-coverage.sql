@@ -57,9 +57,19 @@ SELECT CASE
           SELECT 1 FROM semantic.relation_publication_scan_subject AS dependency
           WHERE (dependency.partition_no, dependency.origin_epoch, dependency.origin_position, dependency.subject_id) =
                 (scan.partition_no, scan.origin_epoch, scan.origin_position, input.subject_id)
-            AND dependency.blocks
+            AND (dependency.blocked_from <= behind.position OR EXISTS (
+              SELECT FROM semantic.relation_publication_scan_deferred AS held
+              WHERE (held.partition_no, held.origin_epoch, held.origin_position, held.deferred_position) =
+                    (dependency.partition_no, dependency.origin_epoch, dependency.origin_position, dependency.deferred_position)
+                AND held.deferred_position <= behind.position
+            ))
           LIMIT 1
         ) IS NULL
+        AND NOT EXISTS (
+          SELECT FROM semantic.relation_publication_scan_deferred AS held
+          WHERE (held.partition_no, held.origin_epoch, held.origin_position) =
+                (scan.partition_no, scan.origin_epoch, scan.origin_position) AND held.requires_ordered
+        )
         AND NOT EXISTS (
           SELECT FROM jsonb_each(scan.identity_basis) AS stamp
           LEFT JOIN LATERAL (

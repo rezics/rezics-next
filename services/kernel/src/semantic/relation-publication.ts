@@ -43,7 +43,7 @@ export type RelationPublicationAttempt = Readonly<
   }
 >;
 type PublicationTransition = 'armed' | 'projected' | 'settling' | 'retiring' | 'abandoned' | 'complete';
-type RelationPublicationStep = 'advanced' | 'waiting' | 'complete';
+type RelationPublicationStep = 'advanced' | 'waiting' | 'withheld' | 'complete';
 export type SparseRelationDispatch = {
   authorize: NonNullable<RelationPublicationAttempt['authorizeSparseDispatch']>;
   complete: (tx: CommandTransaction) => Promise<void>;
@@ -380,13 +380,20 @@ export function relationPublicationMemberKeys(
   return keys;
 }
 
-async function findWithdrawnCandidate(pool: Pool, source: RelationPublicationSource, withdrawn: ReadonlySet<string>) {
+async function readPublicationCandidateState(
+  pool: Pool,
+  source: RelationPublicationSource,
+  withdrawn: ReadonlySet<string>,
+) {
   const candidates = [...new Set(source.changes.map(({ statement }) => statement))].filter((id) => !withdrawn.has(id));
+  let withheld = false;
   for (let offset = 0; offset < candidates.length; offset += 100) {
     const states = await readRelationPublicationSources(pool, source, candidates.slice(offset, offset + 100));
     const terminal = states.find(({ state }) => state === 'withdrawn');
-    if (terminal) return terminal.candidate_id;
+    if (terminal) return { candidate: terminal.candidate_id, withheld };
+    withheld ||= states.some(({ state }) => state === 'withheld');
   }
+  return { withheld };
 }
 
 /** Freeze a page of exact native addresses, then acknowledge each home before moving its cursor. */
@@ -566,9 +573,15 @@ export async function stepRelationPublication(
     const withdrawn = new Set(work.withdrawn_candidates);
     if (work.phase === 'armed' || work.phase === 'projected') {
       const pending = work.withdrawal as RelationWithdrawal | null;
-      const candidate = pending ? null : await findWithdrawnCandidate(pool, source, withdrawn);
+      const observed = pending ? undefined : await readPublicationCandidateState(pool, source, withdrawn);
+      const candidate = observed?.candidate;
       const withdrawal = pending ?? (candidate ? { candidate, inbound: false, after: null, page: null } : null);
-      if (withdrawal) return progress(await stepRelationWithdrawal(pool, source, attempt, work, withdrawal));
+      // Historical receivers are outside the direct sparse footprint.
+      if (withdrawal)
+        return sparseDispatch
+          ? 'waiting'
+          : progress(await stepRelationWithdrawal(pool, source, attempt, work, withdrawal));
+      if (sparseDispatch && observed?.withheld && (work.phase === 'armed' || work.repair_page)) return 'withheld';
     }
     switch (work.phase) {
       case 'queued':

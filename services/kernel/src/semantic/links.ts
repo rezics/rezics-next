@@ -148,9 +148,11 @@ type LinkChangeRow = {
   filter_value?: string;
 };
 type LinksChanged = { subject: string; revision: number; security_revision: number; changes: LinkChangeRow[] };
+type RepairReceiver = 'inbound' | 'outbound' | 'both';
 type RelationProjectionInput = {
   position: bigint;
   events: readonly Pick<Envelope['events'][number], 'type' | 'data'>[];
+  repairReceivers?: readonly RepairReceiver[];
 };
 type LinkKeysChanged = {
   subject: string;
@@ -233,8 +235,8 @@ function newestChanges(envelopes: readonly RelationProjectionInput[]): StoredCha
       if (event.type !== LINKS_CHANGED) continue;
       const data = event.data as LinksChanged;
       const security = Number(data.security_revision);
-      for (const change of data.changes) {
-        if (change.target === null) continue;
+      for (const [index, change] of data.changes.entries()) {
+        if (change.target === null || envelope.repairReceivers?.[index] === 'outbound') continue;
         const route = routeOf(change.target);
         if (route === null) continue;
         const key = `${change.context_id ?? GLOBAL_CONTEXT}\0${route}\0${change.target}\0${change.property}\0${data.subject}\0${change.statement}\0${change.filter_value ?? NIL_UUID}`;
@@ -272,8 +274,8 @@ function newestOutboundChanges(envelopes: readonly RelationProjectionInput[]): M
       const holder = routeOf(data.subject);
       if (holder === null) continue;
       const security = Number(data.security_revision);
-      for (const change of data.changes) {
-        if (!change.project_outbound || !change.slot_id) continue;
+      for (const [index, change] of data.changes.entries()) {
+        if (!change.project_outbound || !change.slot_id || envelope.repairReceivers?.[index] === 'inbound') continue;
         const key = `${change.context_id ?? GLOBAL_CONTEXT}\0${data.subject}\0${change.property}\0${change.statement}\0${change.target ?? ''}\0${change.external ?? ''}\0${change.filter_value ?? NIL_UUID}`;
         const current = newest.get(key);
         if (
@@ -991,9 +993,11 @@ function repairInput(
   envelope: Envelope,
   source: RelationPublicationSource,
   changes: RelationRepairChange[],
+  repairReceivers?: readonly RepairReceiver[],
 ): RelationProjectionInput {
   return {
     position: envelope.position,
+    ...(repairReceivers && { repairReceivers }),
     events: [
       {
         type: LINKS_CHANGED,
@@ -1014,13 +1018,13 @@ async function unappliedRelationChanges(
   source: RelationPublicationSource,
   terminals: ReadonlyMap<string, string>,
   changes: readonly RelationRepairChange[],
-): Promise<RelationRepairChange[]> {
+) {
   const probes: { key: ReceiverMemberKey; change: RelationRepairChange }[] = [];
   for (const change of changes) {
     const terminal = change.target ? terminals.get(change.target)! : undefined;
     for (const key of relationPublicationMemberKeys(source, change, terminal)) probes.push({ key, change });
   }
-  const unapplied = new Set<RelationRepairChange>();
+  const unapplied = new Map<RelationRepairChange, RepairReceiver>();
   const securityRevision = BigInt(source.securityRevision);
   for (let offset = 0; offset < probes.length; offset += 100) {
     const page = probes.slice(offset, offset + 100);
@@ -1036,10 +1040,14 @@ async function unappliedRelationChanges(
           (key.context !== GLOBAL_CONTEXT ||
             (member.revision === source.revision && member.securityRevision === securityRevision))
         : member === undefined;
-      if (!matches) unapplied.add(change);
+      if (!matches) {
+        const receiver = key.inbound ? 'inbound' : 'outbound';
+        const other = unapplied.get(change);
+        unapplied.set(change, other && other !== receiver ? 'both' : receiver);
+      }
     }
   }
-  return [...unapplied];
+  return [...unapplied].map(([change, receiver]) => ({ change, receiver }));
 }
 
 /** Apply one isolated Global cut and observe its actual membership on both receiving homes. */
@@ -1155,7 +1163,8 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
         ),
       );
       const unapplied = await unappliedRelationChanges(client, source, terminals, [...changes, ...overlay]);
-      if (unapplied.some(({ context_id }) => context_id === undefined || context_id === GLOBAL_CONTEXT)) return;
+      if (unapplied.some(({ change }) => change.context_id === undefined || change.context_id === GLOBAL_CONTEXT))
+        return;
       return unapplied;
     });
   }
@@ -1208,13 +1217,27 @@ export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairP
       if (!page.contexts.length || source.changes.every(({ statement }) => withdrawn.has(statement))) return true;
       const missing = await readUnapplied(source, page, withdrawn);
       if (!missing || !missing.length) return missing !== undefined;
-      const delivery = await readPayloads(source, missing);
+      const delivery = await readPayloads(
+        source,
+        missing.map(({ change }) => change),
+      );
       if (!delivery) return false;
-      await applyRelationProjection(pool, [repairInput(envelope, source, delivery)], {
-        ...attempt,
-        source: { subject: source.subject, slot: source.slot },
-        ...(source.needsPayloads ? { authorizeSources } : {}),
-      });
+      await applyRelationProjection(
+        pool,
+        [
+          repairInput(
+            envelope,
+            source,
+            delivery,
+            missing.map(({ receiver }) => receiver),
+          ),
+        ],
+        {
+          ...attempt,
+          source: { subject: source.subject, slot: source.slot },
+          ...(source.needsPayloads ? { authorizeSources } : {}),
+        },
+      );
       return (await readUnapplied(source, page, withdrawn))?.length === 0;
     },
   };
@@ -1329,7 +1352,7 @@ export function linkProjection(
             (wait) =>
               wait.barrier ||
               wait.basis_state === 'unavailable' ||
-              (!wait.pending_through && wait.basis_state !== 'changed'),
+              (!wait.pending_through && !wait.deferred_position && wait.basis_state !== 'changed'),
           )
           .map(({ partition_no }) => partition_no),
       );
@@ -1367,14 +1390,23 @@ export function linkProjection(
             }
             if (performance.now() >= deadline) break;
             if (result === 'waiting') {
-              const sparse = await scanRelationPublications(pool, LINKS_CONSUMER, envelopes);
-              if (sparse && performance.now() < deadline) {
-                if (sparse.ordinary) await applySparseOrdinaryLinkBatch(pool, sparse.envelope, sparse);
-                else
-                  for (let remaining = step; remaining < repairSteps; remaining++) {
-                    const progress = await advance(sparse.envelope, sparse);
-                    if (progress !== 'advanced' || performance.now() >= deadline) break;
+              let sparse = await scanRelationPublications(pool, LINKS_CONSUMER, envelopes);
+              while (sparse && performance.now() < deadline) {
+                if (sparse.ordinary) {
+                  await applySparseOrdinaryLinkBatch(pool, sparse.envelope, sparse);
+                  break;
+                }
+                let stalled = false;
+                for (let remaining = step; remaining < repairSteps; remaining++) {
+                  const progress = await advance(sparse.envelope, sparse);
+                  if (progress === 'waiting' || progress === 'withheld') {
+                    if (progress === 'withheld') await sparse.defer();
+                    stalled = true;
                   }
+                  if (progress !== 'advanced' || performance.now() >= deadline) break;
+                }
+                if (!stalled || !sparse.deferred || performance.now() >= deadline) break;
+                sparse = await scanRelationPublications(pool, LINKS_CONSUMER, envelopes, { resumeDeferred: false });
               }
               break;
             }

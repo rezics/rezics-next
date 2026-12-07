@@ -36,16 +36,17 @@ WITH wanted AS (
   RETURNING partition_no, origin_epoch, origin_position, through_position
 ), dependencies AS (
   INSERT INTO semantic.relation_publication_scan_subject AS scope
-    (partition_no, origin_epoch, origin_position, subject_id, blocks, redirect_sequence)
-  SELECT committed.partition_no, committed.origin_epoch, committed.origin_position, subjects.subject_id, subjects.blocks,
+    (partition_no, origin_epoch, origin_position, subject_id, blocked_from, redirect_sequence)
+  SELECT committed.partition_no, committed.origin_epoch, committed.origin_position, subjects.subject_id, subjects.blocked_from,
          (:redirects::jsonb ->> subjects.subject_id::text)::integer
   FROM committed CROSS JOIN (
-    SELECT subject_id, bool_or(blocks) AS blocks FROM (
-      SELECT unnest(:subjects::uuid[]) AS subject_id, true AS blocks
-      UNION ALL SELECT unnest(:witnesses::uuid[]), false
+    SELECT subject_id, min(blocked_from) AS blocked_from FROM (
+      SELECT * FROM jsonb_to_recordset(:subjects::jsonb) AS dependency(subject_id uuid, blocked_from bigint)
+      UNION ALL SELECT unnest(:witnesses::uuid[]), NULL::bigint
     ) AS addressed GROUP BY subject_id
   ) AS subjects
   ON CONFLICT (partition_no, origin_epoch, origin_position, subject_id) DO UPDATE
-  SET blocks = true WHERE EXCLUDED.blocks AND NOT scope.blocks
+  SET blocked_from = EXCLUDED.blocked_from
+  WHERE EXCLUDED.blocked_from IS NOT NULL AND (scope.blocked_from IS NULL OR scope.blocked_from > EXCLUDED.blocked_from)
 )
 SELECT through_position::text FROM committed;

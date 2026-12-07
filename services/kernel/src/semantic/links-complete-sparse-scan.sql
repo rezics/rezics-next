@@ -1,9 +1,20 @@
 -- The caller completes the exact classified envelope in this transaction.
-WITH wanted AS (SELECT :through::text::bigint AS through_position)
+WITH wanted AS (
+  SELECT :partition::integer AS partition_no, :epoch::integer AS origin_epoch,
+    :origin::text::bigint AS origin_position, :candidate::text::bigint AS candidate_position, :through::text::bigint AS through_position
+), released AS (
+  DELETE FROM semantic.relation_publication_scan_deferred AS deferred USING wanted, semantic.relation_publication AS publication
+  WHERE (deferred.partition_no, deferred.origin_epoch, deferred.origin_position, deferred.deferred_position) =
+        (wanted.partition_no, wanted.origin_epoch, wanted.origin_position, wanted.candidate_position)
+    AND (publication.partition_no, publication.origin_epoch, publication.origin_position) =
+        (deferred.partition_no, deferred.origin_epoch, deferred.deferred_position)
+    AND publication.phase = 'complete'
+)
 UPDATE semantic.relation_publication_scan AS scan SET through_position = wanted.through_position + 1
 FROM wanted, semantic.relation_publication AS parked, core.partition AS home, core.consumer_checkpoint AS checkpoint
 WHERE (scan.partition_no, scan.origin_epoch, scan.origin_position, scan.through_position) =
-      (:partition::integer, :epoch::integer, :origin::text::bigint, wanted.through_position)
+      (wanted.partition_no, wanted.origin_epoch, wanted.origin_position, wanted.through_position)
+  AND wanted.candidate_position = wanted.through_position + 1
   AND NOT scan.barrier AND scan.identity_refresh IS NULL AND scan.identity_basis = :basis::jsonb
   AND NOT EXISTS (
     SELECT FROM jsonb_each(scan.identity_basis) AS stamp

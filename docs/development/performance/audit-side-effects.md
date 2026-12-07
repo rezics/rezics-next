@@ -911,10 +911,35 @@ committed the missing inbound copy at the new receiver and retained its native e
 compiler emitted the same 496 diagnostics as the preceding revision, and the focused check exited zero.
 [Mounted identity revalidation and redirect recovery](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-identity-refresh-exact.log)
 
-A later candidate that itself waits still holds the scan position. To pass it, persist its
-exact unresolved origin and both receiving scopes before scanning further. Reads of those
-scopes stay held, and History still needs the contiguous checkpoint. Qualify with two held
-origins and a third independent delivery, then restart and resolve the two holds in reverse order.
+A second publication with acknowledged receiving arms can remain temporarily deleted while the scan passes its origin.
+The same source transaction records the deferred origin and both receiving scopes before it advances
+the scan. The original publication retains its repair page, receiver generations, and delivery proofs.
+An exact candidate lifecycle change wakes that origin through a partial index even when there is no
+new Link input. A native terminal disposition keeps the historical receiver sweep on the ordered path.
+
+Earlier unresolved effects record their first position per subject. Completing the deferred origin
+releases its hold while retaining redirect witnesses and any later ordered blockers. This allows a
+signed read at the repaired origin to qualify while its later lifecycle events still await projection.
+Context repair sends only the receiving side whose exact membership needs work. Each new copy still
+records its native provenance and projection event in the receiving transaction. A committed copy
+keeps its original transaction when its peer resumes after interruption.
+The first publication's settlement removes deferred holds through its existing bounded subject cleanup.
+History still requires the contiguous checkpoint.
+
+A PostgreSQL control observed a checkpoint held at 99 while the deferred origin at 201 woke after
+a native restoration with no new outbox input. A newer wake rejected an older acknowledgement.
+Terminal lifecycle stopped sparse grants. The deferred origin later completed behind a scan frontier
+at 260, preserving the ordered blocker at 205. The scheduler used the partial ready and ordered indexes,
+and deferral locked the deletion by its route, subject, and candidate key.
+[Deferred origin and native wake control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/second-held-sparse-control.log)
+
+Mounted run `mxct42yz-d1d3222a` passed 24 tests and 622 assertions. With two frozen origins,
+a third independent publication completed and qualified both signed read directions. A restarted relay
+then restored the second origin's missing inbound copy and preserved the original outward transaction.
+Its signed read qualified at the repaired origin while the later restoration's Link work and History
+still waited for the ordered checkpoint. The focused check exited zero with the same 496 compiler
+diagnostics as the preceding revision.
+[Mounted two holds and reverse recovery](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/second-held-sparse-exact.log)
 
 Coalescing the older publication into the deletion or restoration requires a supersession proof for
 every old receiving key, including historical destinations and scopes in the frozen repair page.

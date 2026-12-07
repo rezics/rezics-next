@@ -2,7 +2,11 @@
 -- A private, missing, or purging candidate needs a worker to resolve terminal authority.
 SELECT home.partition_no, home.epoch, checkpoint.position::text AS checkpoint_position,
   publication.generation, scan.through_position::text AS scanned_through,
-  scan.identity_basis, COALESCE(scan.barrier, false) AS barrier, basis.state AS basis_state,
+  scan.identity_basis, COALESCE(scan.barrier, false) OR EXISTS (
+    SELECT FROM semantic.relation_publication_scan_deferred AS held
+    WHERE (held.partition_no, held.origin_epoch, held.origin_position) =
+          (home.partition_no, home.epoch, publication.origin_position) AND held.requires_ordered
+  ) AS barrier, basis.state AS basis_state, deferred.position AS deferred_position, deferred.revision AS deferred_revision,
   (
     SELECT future.position::text FROM core.outbox AS future
     WHERE (future.partition_no, future.epoch) = (home.partition_no, home.epoch)
@@ -32,6 +36,14 @@ LEFT JOIN LATERAL (
         (home.partition_no, home.epoch, publication.origin_position, publication.generation)
   LIMIT 1
 ) AS scan ON true
+LEFT JOIN LATERAL (
+  SELECT held.deferred_position::text AS position, held.wake_revision::text AS revision
+  FROM semantic.relation_publication_scan_deferred AS held
+  WHERE (held.partition_no, held.origin_epoch, held.origin_position) =
+        (home.partition_no, home.epoch, publication.origin_position)
+    AND held.wake_revision > held.checked_revision AND NOT held.requires_ordered
+  ORDER BY held.deferred_position LIMIT 1
+) AS deferred ON true
 CROSS JOIN LATERAL (
   SELECT CASE
     WHEN bool_or(identity.epoch IS DISTINCT FROM (stamp.value ->> 0)::integer
@@ -47,31 +59,5 @@ CROSS JOIN LATERAL (
     WHERE partition_no = stamp.key::integer LIMIT 1
   ) AS identity ON true
 ) AS basis
-WHERE EXISTS (
-    SELECT
-    FROM (
-      SELECT (publication.origin_input ->> 'subject')::uuid AS subject_id,
-             (publication.origin_input ->> 'slot')::uuid AS slot_id
-    ) AS origin
-    CROSS JOIN LATERAL (
-      SELECT DISTINCT (change ->> 'statement')::uuid AS candidate_id
-      FROM jsonb_array_elements(publication.origin_input -> 'changes') AS change
-      WHERE (change ->> 'statement')::uuid <> ALL(publication.withdrawn_candidates)
-    ) AS source
-    LEFT JOIN LATERAL (
-      SELECT route, candidate_id, slot_id, relation, erasure_private FROM semantic.candidate
-      WHERE route = get_byte(uuid_send(origin.subject_id),10) * 256 + get_byte(uuid_send(origin.subject_id),11)
-        AND subject_id = origin.subject_id AND candidate_id >= source.candidate_id
-      ORDER BY candidate_id LIMIT 1
-    ) AS candidate ON true
-    LEFT JOIN LATERAL (
-      SELECT state FROM semantic.record_lifecycle
-      WHERE (route, subject_id, candidate_id) = (candidate.route, origin.subject_id, candidate.candidate_id)
-      LIMIT 1
-    ) AS lifecycle ON true
-    HAVING bool_or(lifecycle.state = 'deleted')
-      AND bool_and(candidate.candidate_id IS NOT DISTINCT FROM source.candidate_id
-        AND candidate.slot_id = origin.slot_id
-        AND candidate.relation AND NOT candidate.erasure_private
-        AND COALESCE(lifecycle.state, 'active') IN ('active', 'deleted'))
-  );
+CROSS JOIN LATERAL semantic.relation_publication_source_wait(publication.origin_input, publication.withdrawn_candidates) AS source
+WHERE source.usable AND source.held_candidate IS NOT NULL;
