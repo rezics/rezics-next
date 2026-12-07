@@ -5,6 +5,7 @@ import { partitionReadClient } from '../database/read-snapshot.ts';
 import type { Envelope } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS, SEMANTIC_EVENTS } from './events.ts';
+import { mayHaveMinimizedRelationPublication } from './link-projection-inputs.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { recordSemanticSourceCommit } from './erasure-producer.ts';
 import { withReadTransaction } from './read.ts';
@@ -36,7 +37,7 @@ type PublicationOrigin = Pick<Envelope, 'partition' | 'epoch' | 'position'>;
 export type RelationPublicationAttempt = Readonly<PublicationOrigin & { id: string; generation: number }>;
 type PublicationTransition = 'armed' | 'projected' | 'settling' | 'retiring' | 'abandoned' | 'complete';
 type RelationPublicationStep = 'advanced' | 'waiting' | 'complete';
-type RelationSourceEvent = Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
+export type RelationSourceEvent = Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
 export type RelationRepairChange = RelationSourceEvent['changes'][number] & { source_key_revision?: number };
 type RelationOrigin = {
   subject: string;
@@ -167,10 +168,6 @@ async function withdrawRelationPublicationMembers(
 
 export function isRelationPublicationEvent(event: Envelope['events'][number]): boolean {
   return event.type === LINKS_CHANGED && (event.data as RelationSourceEvent).context_repair !== undefined;
-}
-
-export function mayHaveMinimizedRelationPublication(envelope: Envelope): boolean {
-  return envelope.events.some(({ type }) => type === 'com.rezics.history.minimized.v1');
 }
 
 function originInput(origin: PublicationOrigin) {
@@ -460,7 +457,7 @@ async function stepRelationWithdrawal(
 }
 
 /** Resolve origin ranges on a read snapshot, then reserve them before any receiving command. */
-export async function prepareRelationPublication(pool: Pool, envelope: Envelope) {
+export async function prepareRelationPublication(pool: Pool, envelope: Envelope, directTargets = false) {
   const prepared = await withReadTransaction(pool, async (client) => {
     await partitionReadClient(client, envelope.partition);
     const work = await readRelationPublication(client, envelope);
@@ -476,6 +473,7 @@ export async function prepareRelationPublication(pool: Pool, envelope: Envelope)
     const source = relationPublicationSource(envelope, work);
     if (!source) throw new Error('The retained relation publication input is unavailable');
     const terminals = await relationPublicationTargets(client, source);
+    if (directTargets && [...terminals].some(([original, terminal]) => original !== terminal)) return null;
     const ranges: ReceiverRange[] = [];
     for (const edge of source.changes) {
       if (edge.project_outbound)
@@ -512,6 +510,7 @@ export async function stepRelationPublication(
     withdrawn: ReadonlySet<string>,
   ) => Promise<boolean>,
   repair: RepairProjectedRelation,
+  directTargets = false,
 ): Promise<RelationPublicationStep> {
   const work = await readRelationPublication(pool, envelope);
   if (!work) return 'waiting';
@@ -552,7 +551,7 @@ export async function stepRelationPublication(
     }
     switch (work.phase) {
       case 'queued':
-        return progress((await prepareRelationPublication(pool, envelope)) !== null);
+        return progress((await prepareRelationPublication(pool, envelope, directTargets)) !== null);
       case 'arming': {
         const delivery = await deliverRelationPublicationPage(pool, attempt, 'arm');
         if (delivery === 'idle') return progress(await transition('armed'));

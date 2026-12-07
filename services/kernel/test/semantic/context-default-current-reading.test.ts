@@ -40,6 +40,7 @@ import {
   type RepairProjectedRelation,
 } from '../../src/semantic/relation-publication.ts';
 import { settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
 import { prepareRecordPurgeAuthority } from '../../src/semantic/record-purge-authority.ts';
 import { readSemanticRecordSourceSet } from '../../src/semantic/record-source-set.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
@@ -656,6 +657,59 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(restoredForward.relations).toEqual([]);
   expect(restoredInverse.links.filter((row: { subject: string }) => row.subject === subject)).toEqual([]);
 
+  async function sameHomeBook(label: string) {
+    let key = randomUUID();
+    while (partitionOf(subjectTarget(f.routeKey, f.accounts.owner, key).route) !== partition) key = randomUUID();
+    const result = await f.call(
+      'POST',
+      '/v1/subjects',
+      'owner',
+      { type: 'schema:Book', labels: { en: label } },
+      `"${key}"`,
+    );
+    f.status(result, 201);
+    const id: string = result.body.subject.id;
+    expect(partitionOf(routeOf(id)!)).toBe(partition);
+    return id;
+  }
+  async function sparseSlot(holder: string, receiver: string, label: string) {
+    const path = `/v1/subjects/${holder}/candidates`;
+    const proposeSlot = async (suffix: string): Promise<string> => {
+      const created = await request('POST', path, {
+        statement: {
+          ...f.snak(property, receiver),
+          references: [{ parts: [f.snak('schema:url', `https://example.test/${label}/${suffix}`)] }],
+        },
+      });
+      await request('POST', `${path}/${created.candidate}:accept`, { context: GLOBAL_CONTEXT, expected_head: null });
+      return created.candidate;
+    };
+    const first = await proposeSlot('initial');
+    const second = await proposeSlot('replacement');
+    const adopt = async (context: string, candidate?: string) => {
+      const state = await request('GET', `${path}?${new URLSearchParams({ property, target: receiver, context })}`);
+      await request('POST', `/v1/subjects/${holder}:adopt`, {
+        context,
+        property,
+        target: receiver,
+        mode: candidate ? 'replace' : 'suppress',
+        expected_head: state.adoption?.head ?? null,
+        selection: candidate ? [{ candidate, rank: 'normal' }] : [],
+      });
+    };
+    await adopt(GLOBAL_CONTEXT, first);
+    await adopt(suppressed.id);
+    return { first, second, update: () => adopt(GLOBAL_CONTEXT, second) };
+  }
+  const independent = await sameHomeBook('Independent relation publication');
+  const independentTarget = await f.person('Independent receiver');
+  const independentSlot = await sparseSlot(independent, independentTarget, 'independent');
+  const dependent = await sameHomeBook('Transitively ordered relation publication');
+  const earlierSlot = await sparseSlot(dependent, target, 'ordered-earlier');
+  const dependentTarget = await f.person('Transitively ordered receiver');
+  const dependentSlot = await sparseSlot(dependent, dependentTarget, 'ordered-later');
+  await f.caughtUp(subject);
+
   await select(overridden.id, 'replace', replacement, 'preferred');
   await select(GLOBAL_CONTEXT, 'replace', original);
   const withdrawalOrigin = await latestOrigin();
@@ -713,7 +767,8 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   ).rejects.toBe(pause);
   expect(await suppressedMirrors(original)).toEqual(['out']);
 
-  const former = await f.person('Former receiving identity');
+  let former = await f.person('Former receiving identity');
+  while (partitionOf(routeOf(former)!) === partition) former = await f.person('Former receiving identity');
   const historicalCopy = {
     ...withdrawalEnvelope,
     events: [
@@ -762,6 +817,56 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     );
   expect((await sourceStates()).get(original)).toBe('withheld');
   expect(await blockedHomes()).toEqual(new Set([partition]));
+  // This ordinary removal overlaps the hole's receiver. Its holder is also the source of the next marked origin.
+  await request('DELETE', `/v1/subjects/${dependent}/candidates/${earlierSlot.first}`);
+  await dependentSlot.update();
+  const dependentOrigin = await latestOrigin();
+  await independentSlot.update();
+  const independentOrigin = await latestOrigin();
+  expect(dependentOrigin.position).toBeGreaterThan(withdrawalOrigin.position);
+  expect(independentOrigin.position).toBeGreaterThan(dependentOrigin.position);
+  const sparse = linkProjection(f.pool, nativeRepair, { repairSteps: 8 });
+  expect(await blockedHomes(sparse)).toEqual(new Set());
+  await advanceUntil(sparse, 'complete', independentOrigin);
+  expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
+  const [independentSlotEvent] = (
+    await f.admin.query<{ event_seq: number }>(
+      'SELECT event_seq FROM core.outbox WHERE partition_no=$1 AND position=$2 AND type=$3',
+      [partition, independentOrigin.position.toString(), LINKS_CHANGED],
+    )
+  ).rows;
+  expect(
+    await observeSemanticLinkOutboxReadiness(f.pool, {
+      artifactType: 'outbox-event/v1',
+      partitionNo: partition,
+      position: independentOrigin.position,
+      eventSeq: independentSlotEvent!.event_seq,
+    }),
+  ).toEqual({ ready: false, gap: 'semantic-link-projection-pending' });
+  expect(await readRelationPublication(f.admin, dependentOrigin)).toMatchObject({ phase: 'queued' });
+  expect(await readRelationPublication(f.admin, withdrawalOrigin)).toMatchObject({
+    phase: 'projected',
+    generation: withdrawalWork.generation,
+    repair_page: withdrawalWork.repair_page,
+  });
+  expect(await blockedHomes(linkProjection(f.pool, nativeRepair))).toEqual(new Set());
+  // A fresh worker can rule out the remaining overlapping envelope without replaying the completed publication.
+  const sparseRestart = linkProjection(f.pool, nativeRepair);
+  expect(await sparseRestart.run(partition)).toEqual({ status: 'busy' });
+  expect(await blockedHomes(sparseRestart)).toEqual(new Set([partition]));
+  const independentMirrors = await f.admin.query<{ side: string; context: string }>(
+    `SELECT 'out' AS side, context_id::text AS context FROM semantic.outbound_link
+       WHERE route=$1 AND subject_id=$2 AND statement_id=$3 AND present
+     UNION ALL SELECT 'in', context_id::text FROM semantic.inbound_link
+       WHERE route=$4 AND subject_id=$5 AND statement_id=$3 AND source_subject_id=$2 AND present`,
+    [routeOf(independent), independent, independentSlot.second, routeOf(independentTarget), independentTarget],
+  );
+  expect(independentMirrors.rows).toHaveLength(4);
+  expect(independentMirrors.rows).toEqual(
+    expect.arrayContaining(
+      ['in', 'out'].flatMap((side) => [GLOBAL_CONTEXT, suppressed.id].map((context) => ({ side, context }))),
+    ),
+  );
   f.setNow(new Date(f.clock().getTime() + 30 * 86_400_000));
   const retention = f.retention();
   for (let page = 0; (await sourceStates()).get(original) !== 'withdrawn' && page < 16; page++)
@@ -852,6 +957,9 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await globalMembership()).toEqual([]);
   expect(await memberRows(original)).toEqual([]);
   expect(await historicalMembers()).toEqual({ present: 0, inactive: 0 });
+  await f.caughtUp(subject);
+  expect(await readRelationPublication(f.admin, dependentOrigin)).toMatchObject({ phase: 'complete' });
+  expect(await checkpoint()).toBeGreaterThanOrEqual(independentOrigin.position);
   await applyRelationProjection(f.pool, repairEnvelope(false));
   await applyRelationProjection(f.pool, [historicalCopy]);
   const replayed = await f.admin.query<{ copies: number }>(

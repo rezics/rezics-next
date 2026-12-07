@@ -1,7 +1,11 @@
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import globalInboundLinksByProperty from './global-inbound-links-by-property.sql';
 import globalOutboundLinksByProperty from './global-outbound-links-by-property.sql';
-import { linksUnaffected } from './link-projection-inputs.ts';
+import {
+  linksUnaffected,
+  mayHaveMinimizedRelationPublication,
+  relationRelayFootprint,
+} from './link-projection-inputs.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
@@ -40,7 +44,7 @@ import type { Pool, PoolClient } from 'pg';
 import { runCommand, type CommandTransaction } from '../command/command.ts';
 import { partitionReadClients, withConnection } from '../database/pool.ts';
 import { partitionReadClientObservation } from '../database/read-snapshot.ts';
-import { projectBatch, type Envelope } from '../events/log.ts';
+import { BATCH_ENVELOPES, projectBatch, type Envelope } from '../events/log.ts';
 import type { Relay } from '../events/relays.ts';
 import { readAuthorizedSubjectIdentity } from './eligibility.ts';
 import { deadlineFor } from '../request/deadline.ts';
@@ -76,7 +80,7 @@ import {
 import {
   isRelationPublicationEvent,
   lockRelationPublicationSources,
-  mayHaveMinimizedRelationPublication,
+  readRelationPublication,
   readRelationPublicationSources,
   relationPublicationIndex,
   relationPublicationTargets,
@@ -103,6 +107,7 @@ import readOutboundForTargetReemit from './read-outbound-for-target-reemit.sql';
 import listOutboundVisibility from './list-outbound-visibility.sql';
 import scanLinkReadDemand from './links-scan-read-demand.sql';
 import blockedLinkPublicationHomes from './links-blocked-publication-homes.sql';
+import sparseDirectSubjects from './links-sparse-direct-subjects.sql';
 
 export const LINKS_CONSUMER = 'semantic_links';
 const FRESHNESS_TARGET_SECONDS = 10;
@@ -1212,18 +1217,61 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
   }
 }
 
+/** Admit a later marked publication using every earlier unresolved envelope in this validated window. */
+async function nextSparseRelationPublication(client: PoolClient, envelopes: readonly Envelope[]) {
+  const head = relationRelayFootprint(envelopes[0]!);
+  if (!head?.marked) return;
+  const earlier = head.subjects;
+  for (const envelope of envelopes.slice(1)) {
+    const footprint = relationRelayFootprint(envelope);
+    if (!footprint) return;
+    if (footprint.marked) {
+      const publication = await readRelationPublication(client, envelope);
+      if (!publication) return;
+      // The validated envelope contains only marked Link effects.
+      if (publication.phase === 'complete') continue;
+      if (![...footprint.subjects].some((subject) => earlier.has(subject))) {
+        const subjects = [...earlier, ...footprint.subjects];
+        const admission = await sparseDirectSubjects.run(client, { subjects });
+        if (admission?.state === 'direct') return envelope;
+        // The effective footprint of a redirect is unknown. An inactive home can become readable without a local event.
+        return admission?.state === 'redirected' ? undefined : 'unavailable';
+      }
+    }
+    for (const subject of footprint.subjects) earlier.add(subject);
+  }
+}
+
+async function relationWaitHomes(client: PoolClient, homes: number[]) {
+  return blockedLinkPublicationHomes.run(client, {
+    consumer: LINKS_CONSUMER,
+    homes,
+    window_size: BATCH_ENVELOPES,
+  });
+}
+
 /** The sparse repair owns completion once a deferred projection has applied the Global cut. */
 export function linkProjection(
   pool: Pool,
   repair?: RepairProjectedRelation,
   { repairSteps = 1 }: { repairSteps?: number } = {},
 ): Relay {
+  const exhausted = new Map<number, { epoch: number; checkpoint: bigint; through: bigint }>();
+  function hasSparseWork(wait: Awaited<ReturnType<typeof relationWaitHomes>>[number]) {
+    if (!wait.pending_through) return false;
+    const prior = exhausted.get(wait.partition_no);
+    return (
+      prior?.epoch !== wait.epoch ||
+      prior.checkpoint !== BigInt(wait.checkpoint_position!) ||
+      prior.through < BigInt(wait.pending_through)
+    );
+  }
   return {
     consumer: LINKS_CONSUMER,
     scanPriority: (client) => scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER }),
     async blockedHomes(client, homes) {
-      const blocked = await blockedLinkPublicationHomes.run(client, { consumer: LINKS_CONSUMER, homes });
-      return new Set(blocked.map(({ partition_no }) => partition_no));
+      const waits = await relationWaitHomes(client, homes);
+      return new Set(waits.filter((wait) => !hasSparseWork(wait)).map(({ partition_no }) => partition_no));
     },
     run: (partition, trace) =>
       projectBatch(pool, {
@@ -1240,20 +1288,46 @@ export function linkProjection(
           if (!repair) throw new Error('Context relation projection requires a repair worker');
           const origin = envelopes[0]!;
           const deadline = performance.now() + 50;
-          for (let step = 0; step < repairSteps; step++) {
-            const result = await stepRelationPublication(
+          const advance = (envelope: Envelope, directTargets = false) =>
+            stepRelationPublication(
               pool,
-              origin,
-              (source, attempt, withdrawn) => applyGlobalRelationCut(pool, origin, source, attempt, withdrawn, repair),
+              envelope,
+              (source, attempt, withdrawn) =>
+                applyGlobalRelationCut(pool, envelope, source, attempt, withdrawn, repair),
               repair,
+              directTargets,
             );
+          for (let step = 0; step < repairSteps; step++) {
+            const result = await advance(origin);
             if (result === 'complete') {
+              exhausted.delete(partition);
               await applyLinkBatch(pool, [
                 { ...origin, events: origin.events.filter((event) => !isRelationPublicationEvent(event)) },
               ]);
               return { appliedEnvelopes: 1 };
             }
-            if (result === 'waiting' || performance.now() >= deadline) break;
+            if (performance.now() >= deadline) break;
+            if (result === 'waiting') {
+              const sparse = await withReadTransaction(pool, async (client) => {
+                const [wait] = await relationWaitHomes(client, [partition]);
+                if (wait?.epoch !== origin.epoch || BigInt(wait.checkpoint_position!) !== origin.position - 1n) return;
+                if (!hasSparseWork(wait)) return;
+                const eligible = await nextSparseRelationPublication(client, envelopes);
+                if (!eligible)
+                  exhausted.set(partition, {
+                    epoch: origin.epoch,
+                    checkpoint: origin.position - 1n,
+                    through: envelopes.at(-1)!.position,
+                  });
+                return eligible;
+              });
+              if (sparse && sparse !== 'unavailable' && performance.now() < deadline)
+                for (let remaining = step; remaining < repairSteps; remaining++) {
+                  const progress = await advance(sparse, true);
+                  if (progress !== 'advanced' || performance.now() >= deadline) break;
+                }
+              break;
+            }
           }
           return { appliedEnvelopes: 0 };
         },

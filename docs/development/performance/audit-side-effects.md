@@ -785,18 +785,37 @@ suites passed. Backlog discovery still measures the held position and uses a sep
 query when the Link backlog is nonempty.
 [Mounted lifecycle and scheduler checks](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/lifecycle-dispatch-exact.log)
 
-Same-home work behind the wait still needs an independent dispatch path. Advance a bounded
-scan past a paused origin only when a later envelope has proven disjoint source and receiving
-ranges from every earlier unresolved envelope. Include the ordinary link changes from deletion
-and restoration in those checks. Keep unknown, minimized and redirecting envelopes as ordering
-barriers until their dependencies can be proven. Record whole-envelope completion after the
-publication and any sibling effects, and fold contiguous receipts into the existing checkpoint.
-History, Global link listing and copy work use that checkpoint as completion evidence. A source
-cut can have an outbound commit and still lack an inbound replacement when a deletion blocks
-the second write. Independent reader freshness requires coverage for the exact requested scope.
-The mounted acceptance must append a disjoint publication after deletion, keep a later overlapping
-publication queued even when it overlaps only a second unresolved envelope, and settle the original
-generation and both mirrors after restart for each lifecycle outcome.
+The Link worker can dispatch a later marked publication within its 64-envelope intake while the
+exact next origin has a frozen page and a proven temporary deletion. A validated envelope supplies
+the holder and receiving subjects. Every earlier unresolved delta adds its subjects to the
+dependency set, including ordinary link changes from deletion and restoration. Unknown link
+effects, minimized envelopes and redirects prevent dispatch beyond the proof. An inactive home
+can be rechecked without waiting for a new local outbox event. The scheduler's lookup seeks pending
+marked origins inside the bounded intake before spending a grant.
+[Sparse intake index plan](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-same-home-index-plan.log)
+
+The sparse path uses the existing completion row only when every Link effect in the validated
+envelope belongs to the marked publication. Native arming verifies the direct receiving address,
+and the receiver requires the current generation to write. The contiguous relay still processes
+the ordered prefix, including ordinary sibling effects. History, Global link listing and copy work
+use its checkpoint as completion evidence. A source cut can have an outbound commit and still lack
+an inbound replacement when a deletion blocks the second write.
+
+Mounted run `mxcoyva0-036adf40` authored a later publication after a real candidate deletion.
+It committed both Global and Context mirrors while the original generation and frozen page still
+held the checkpoint. An intervening ordinary deletion connected a second marked publication to
+the held receiver, so the second publication stayed queued. History refused coverage across the
+gap. After worker recreation and native terminal minimization, the original receipts closed, the
+overlap drained, and the checkpoint covered the independent publication. Both scheduler suites
+also passed.
+[Mounted same-home publication and History checks](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-same-home-exact.log)
+
+Dispatch beyond the initial window needs a persisted scan frontier and indexed earlier
+dependencies. Early ordinary delivery needs whole-envelope custody shared with the ordered
+worker, plus native fencing or receipts on the actual receiving writes. Independent reader
+freshness needs coverage for the exact requested scope. The mounted controls for this wider
+contract must settle the original generation and both mirrors after restart for each lifecycle
+outcome.
 
 Coalescing the older publication into the deletion or restoration requires a supersession proof for
 every old receiving key, including historical destinations and scopes in the frozen repair page.
