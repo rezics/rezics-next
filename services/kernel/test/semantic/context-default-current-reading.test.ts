@@ -818,6 +818,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       ),
     );
   expect((await sourceStates()).get(original)).toBe('withheld');
+  await retried.run(partition);
   expect(await blockedHomes()).toEqual(new Set([partition]));
   // This ordinary removal overlaps the hole's receiver. Its holder is also the source of the next marked origin.
   await request('DELETE', `/v1/subjects/${dependent}/candidates/${earlierSlot.first}`);
@@ -940,7 +941,78 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const pastCertificate = await readRelated(forwardRoute, ordinarySession!);
   expect(pastCertificate.body.freshness.caught_up).toBe(false);
   expect(pastCertificate.body.relations).toEqual([]);
+  const currentPosition = async () =>
+    (
+      await f.admin.query<{ position: string }>('SELECT position::text FROM core.partition WHERE partition_no=$1', [
+        partition,
+      ])
+    ).rows[0]!.position;
+  const ordinaryPosition = await currentPosition();
+  const readOrdinaryReceipts = async (position = ordinaryPosition) =>
+    (
+      await f.admin.query<{ page_key: string; receiver_transaction_id: string }>(
+        `SELECT page_key, receiver_transaction_id::text FROM semantic.ordinary_link_delivery
+       WHERE (partition_no, origin_epoch, origin_position) = ($1,$2,$3) ORDER BY page_key`,
+        [partition, withdrawalOrigin.epoch, position],
+      )
+    ).rows;
+  const ordinaryRelay = linkProjection(f.pool, nativeRepair, { repairSteps: 8 });
+  expect(await blockedHomes(ordinaryRelay)).toEqual(new Set());
+  const interruptOrdinaryDelivery = async (relay: ReturnType<typeof linkProjection>) => {
+    const stoppedBeforeInbound = new Error('Interrupted ordinary delivery before the inward upsert');
+    await expect(
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(sql, _operands, dispatch) {
+            if (sql.includes('INSERT INTO semantic.inbound_link (')) throw stoppedBeforeInbound;
+            return dispatch();
+          },
+        },
+        async () => {
+          for (let turn = 0; turn < 16; turn++) await relay.run(partition);
+        },
+      ),
+    ).rejects.toBe(stoppedBeforeInbound);
+  };
+  await interruptOrdinaryDelivery(ordinaryRelay);
+  const [ordinaryOutward] = await readOrdinaryReceipts();
+  expect(ordinaryOutward?.page_key).toBe(`out:${routeOf(independent)}:0`);
+  expect(await readOrdinaryReceipts()).toHaveLength(1);
+  let repeatedOutbound = 0;
+  const restartedOrdinary = linkProjection(f.pool, nativeRepair, { repairSteps: 8 });
+  await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _operands, dispatch) {
+        if (sql.includes('INSERT INTO semantic.outbound_link (')) repeatedOutbound++;
+        return dispatch();
+      },
+    },
+    async () => {
+      for (let turn = 0; turn < 16; turn++) {
+        await restartedOrdinary.run(partition);
+        if ((await readOrdinaryReceipts()).some(({ page_key }) => page_key === 'complete')) return;
+      }
+      throw new Error('Ordinary receipt did not complete after restarting the relay');
+    },
+  );
+  expect(repeatedOutbound).toBe(0);
+  const ordinaryReceipts = await readOrdinaryReceipts();
+  expect(ordinaryReceipts.map(({ page_key }) => page_key)).toEqual([
+    'complete',
+    `in:${partitionOf(routeOf(independentTarget)!)}:0`,
+    ordinaryOutward!.page_key,
+  ]);
+  expect(ordinaryReceipts.at(-1)).toEqual(ordinaryOutward);
+  expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
+  expect((await readRelated(forwardRoute, ordinarySession!)).body.freshness.caught_up).toBe(true);
   await request('POST', `/v1/subjects/${independent}/candidates/${independentSlot.second}:restoreDeleted`, {});
+  const restorePosition = await currentPosition();
+  await interruptOrdinaryDelivery(restartedOrdinary);
+  const [restoredOutward] = await readOrdinaryReceipts(restorePosition);
+  expect(restoredOutward?.page_key).toBe(ordinaryOutward!.page_key);
+  expect(await readOrdinaryReceipts(restorePosition)).toHaveLength(1);
   f.setNow(new Date(f.clock().getTime() + 30 * 86_400_000));
   const retention = f.retention();
   for (let page = 0; (await sourceStates()).get(original) !== 'withdrawn' && page < 16; page++)
@@ -1041,6 +1113,25 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     ).rowCount,
   ).toBe(0);
   await f.caughtUp(subject);
+  expect(await readOrdinaryReceipts()).toEqual([]);
+  expect(await readOrdinaryReceipts(restorePosition)).toEqual([]);
+  const restoredCopies = await f.admin.query<{ side: string; transaction_id: string }>(
+    `SELECT 'out' AS side, recorded_transaction_id::text AS transaction_id FROM semantic.outbound_link
+       WHERE route=$1 AND subject_id=$2 AND statement_id=$3 AND context_id=$6 AND present
+     UNION ALL SELECT 'in', recorded_transaction_id::text FROM semantic.inbound_link
+       WHERE route=$4 AND subject_id=$5 AND source_subject_id=$2 AND statement_id=$3 AND context_id=$6 AND present
+     ORDER BY side`,
+    [
+      routeOf(independent),
+      independent,
+      independentSlot.second,
+      routeOf(independentTarget),
+      independentTarget,
+      GLOBAL_CONTEXT,
+    ],
+  );
+  expect(restoredCopies.rows).toHaveLength(2);
+  expect(restoredCopies.rows[1]).toEqual({ side: 'out', transaction_id: restoredOutward!.receiver_transaction_id });
   expect(await readRelationPublication(f.admin, dependentOrigin)).toMatchObject({ phase: 'complete' });
   expect(await checkpoint()).toBeGreaterThanOrEqual(independentOrigin.position);
   await applyRelationProjection(f.pool, repairEnvelope(false));

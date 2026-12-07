@@ -4190,6 +4190,13 @@ CREATE INDEX semantic_link_history_work_due ON core.semantic_link_history_work U
 
 
 --
+-- Name: semantic_link_input_pending_idx; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX semantic_link_input_pending_idx ON core.outbox USING btree (partition_no, epoch, "position") WHERE ((type = 'com.rezics.semantic.links.changed.v1'::text) AND (payload_state = 'present'::text));
+
+
+--
 -- Name: subject_access_original_keys; Type: INDEX; Schema: core; Owner: -
 --
 
@@ -4973,6 +4980,13 @@ CREATE TRIGGER relay_checkpoint_rewind AFTER UPDATE OF partition_no, consumer, "
 CREATE TRIGGER relay_head_change BEFORE INSERT OR UPDATE OF partition_no, "position" ON core.partition FOR EACH ROW EXECUTE FUNCTION core.mark_relay_head_change();
 
 ALTER TABLE core.partition ENABLE ALWAYS TRIGGER relay_head_change;
+
+
+--
+-- Name: consumer_checkpoint release_ordinary_link_delivery; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER release_ordinary_link_delivery AFTER UPDATE OF epoch, "position" ON core.consumer_checkpoint FOR EACH ROW WHEN (((new.consumer = 'semantic_links'::text) AND (ROW(new.epoch, new."position") > ROW(COALESCE(old.epoch, 0), old."position")))) EXECUTE FUNCTION semantic.release_ordinary_link_delivery();
 
 
 --

@@ -859,10 +859,45 @@ property-page fixture's missing response fields.
 [Parent fixture comparison](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-related-read-parent.log) ·
 [Parent Link suite](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-related-links-parent.log)
 
-Early ordinary delivery needs whole-envelope custody shared with the ordered worker, plus native
-fencing or receipts on the actual receiving writes. Safe sparse admission across changes in an
-earlier identity stamp needs a way to rebuild the affected dependencies. A later marked origin
-that is itself waiting holds the scan position until that origin can finish through native custody.
+The sparse worker can also deliver a pure ordinary relation envelope to direct receivers.
+Each outbound or inbound page stores its exact envelope identity and the receiver's native
+commit coordinates in the same transaction as the existing upsert, erasure provenance, and
+projection event. A repeated page is refused before it records another native source commit.
+Completion verifies every page against its receiver's commit and advances the sparse scan.
+The ordinary worker splits its coalescing span at a receipted envelope and resumes the missing
+pages with its ordered delivery rules. The contiguous checkpoint releases those receipts in its
+own transaction, and History continues to use that checkpoint. Mixed Link effects, visibility
+and identity changes, and unsupported source shapes keep the ordered path.
+
+A PostgreSQL control verified that a repeated page could not acquire a second receipt and a
+missing receiving commit prevented terminal certification. Receipts remained until the
+checkpoint reached their envelope. The scheduler's generic plan used the bounded partial
+outbox index to find ordinary Link input behind a parked origin.
+[Ordinary receipt and scheduler control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/ordinary-link-receipt-control.log)
+
+Mounted run `mxcrlh3z-806d39ba` passed 24 focused tests and 556 assertions. It interrupted
+an ordinary deletion after the outward commit, restarted the relay, and finished the inward
+page without another outward upsert. The signed Subject read certified coverage while the
+contiguous checkpoint was still parked. A second interruption during restoration exercised
+ordered fallback, verified both restored copies and kept the original outward transaction.
+The advancing checkpoint released both envelopes' receipts. The compiler reported the same
+496 diagnostics as the preceding revision.
+[Mounted ordinary delivery and ordered fallback](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/ordinary-sparse-delivery-exact.log)
+
+The outbox index adds one entry per present Link event. Ordered batches with Link input
+seek receipts in their exact origin interval. Measure these costs with authoring and
+receiving work in the same mixed workload.
+
+When an identity stamp changes, rebuild the affected dependency homes in bounded pages.
+Require a stable native stamp throughout those pages and retain the existing read hold until
+the rebuilt scope commits. A redirected key needs a proof at its new receiver and keeps the
+ordered fallback until that proof exists. Qualify this with an unrelated identity change
+on an earlier dependency's home and a redirect during a partial receiving delivery.
+
+A later candidate that itself waits still holds the scan position. To pass it, persist its
+exact unresolved origin and both receiving scopes before scanning further. Reads of those
+scopes stay held, and History still needs the contiguous checkpoint. Qualify with two held
+origins and a third independent delivery, then restart and resolve the two holds in reverse order.
 
 Coalescing the older publication into the deletion or restoration requires a supersession proof for
 every old receiving key, including historical destinations and scopes in the frozen repair page.

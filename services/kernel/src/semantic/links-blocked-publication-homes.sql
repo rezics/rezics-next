@@ -4,11 +4,11 @@ SELECT home.partition_no, home.epoch, checkpoint.position::text AS checkpoint_po
   publication.generation, scan.through_position::text AS scanned_through,
   scan.identity_basis, COALESCE(scan.barrier, false) AS barrier,
   (
-    SELECT future.origin_position::text FROM semantic.relation_publication AS future
-    WHERE (future.partition_no, future.origin_epoch) = (home.partition_no, home.epoch)
-      AND future.origin_position > COALESCE(scan.through_position, publication.origin_position)
-      AND future.phase <> 'complete'
-    ORDER BY future.origin_position DESC LIMIT 1
+    SELECT future.position::text FROM core.outbox AS future
+    WHERE (future.partition_no, future.epoch) = (home.partition_no, home.epoch)
+      AND future.position > COALESCE(scan.through_position, publication.origin_position)
+      AND future.type = 'com.rezics.semantic.links.changed.v1' AND future.payload_state = 'present'
+    ORDER BY future.position DESC LIMIT 1
   ) AS pending_through
 FROM unnest(:homes::integer[]) AS wanted(partition_no)
 JOIN LATERAL (
@@ -26,9 +26,12 @@ JOIN LATERAL (
     AND jsonb_array_length(repair_page -> 'contexts') > 0
   LIMIT 1
 ) AS publication ON true
-LEFT JOIN semantic.relation_publication_scan AS scan
-  ON (scan.partition_no, scan.origin_epoch, scan.origin_position, scan.generation) =
-     (home.partition_no, home.epoch, publication.origin_position, publication.generation)
+LEFT JOIN LATERAL (
+  SELECT through_position, identity_basis, barrier FROM semantic.relation_publication_scan
+  WHERE (partition_no, origin_epoch, origin_position, generation) =
+        (home.partition_no, home.epoch, publication.origin_position, publication.generation)
+  LIMIT 1
+) AS scan ON true
 WHERE EXISTS (
     SELECT
     FROM (

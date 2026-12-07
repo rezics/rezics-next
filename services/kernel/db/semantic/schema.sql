@@ -6600,6 +6600,23 @@ $$;
 
 
 --
+-- Name: release_ordinary_link_delivery(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.release_ordinary_link_delivery() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  DELETE FROM semantic.ordinary_link_delivery AS received
+  WHERE received.partition_no = NEW.partition_no
+    AND (received.origin_epoch, received.origin_position) > (COALESCE(OLD.epoch, 0), OLD.position)
+    AND (received.origin_epoch, received.origin_position) <= (NEW.epoch, NEW.position);
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: require_record_source_member(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -11724,6 +11741,30 @@ CREATE TABLE semantic.moderation (
 
 
 --
+-- Name: ordinary_link_delivery; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.ordinary_link_delivery (
+    partition_no integer NOT NULL,
+    origin_epoch integer NOT NULL,
+    origin_position bigint NOT NULL,
+    envelope_id uuid NOT NULL,
+    page_key text NOT NULL,
+    receiver_partition integer NOT NULL,
+    receiver_epoch integer NOT NULL,
+    receiver_position bigint NOT NULL,
+    receiver_transaction_id uuid NOT NULL,
+    CONSTRAINT ordinary_link_delivery_origin_epoch_check CHECK ((origin_epoch > 0)),
+    CONSTRAINT ordinary_link_delivery_origin_position_check CHECK ((origin_position > 0)),
+    CONSTRAINT ordinary_link_delivery_page_key_check CHECK (((page_key = 'complete'::text) OR (page_key ~ '^(in|out):[0-9]+:[0-9]+$'::text))),
+    CONSTRAINT ordinary_link_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT ordinary_link_delivery_receiver_epoch_check CHECK ((receiver_epoch > 0)),
+    CONSTRAINT ordinary_link_delivery_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095))),
+    CONSTRAINT ordinary_link_delivery_receiver_position_check CHECK ((receiver_position > 0))
+);
+
+
+--
 -- Name: outbound_link; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -14956,6 +14997,14 @@ ALTER TABLE ONLY semantic.merge_member
 
 ALTER TABLE ONLY semantic.moderation
     ADD CONSTRAINT moderation_pkey PRIMARY KEY (route, subject_id, security_revision);
+
+
+--
+-- Name: ordinary_link_delivery ordinary_link_delivery_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.ordinary_link_delivery
+    ADD CONSTRAINT ordinary_link_delivery_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position, page_key);
 
 
 --

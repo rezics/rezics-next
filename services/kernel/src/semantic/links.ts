@@ -1,7 +1,11 @@
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import globalInboundLinksByProperty from './global-inbound-links-by-property.sql';
 import globalOutboundLinksByProperty from './global-outbound-links-by-property.sql';
-import { linksUnaffected, mayHaveMinimizedRelationPublication } from './link-projection-inputs.ts';
+import {
+  linksUnaffected,
+  mayHaveMinimizedRelationPublication,
+  relationRelayFootprint,
+} from './link-projection-inputs.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
@@ -109,6 +113,14 @@ import readOutboundForTargetReemit from './read-outbound-for-target-reemit.sql';
 import listOutboundVisibility from './list-outbound-visibility.sql';
 import scanLinkReadDemand from './links-scan-read-demand.sql';
 import { readRelationWaits, scanRelationPublications } from './relation-publication-scan.ts';
+import {
+  completeOrdinaryLinkDelivery,
+  ordinaryLinkPageClaim,
+  ordinaryLinkPages,
+  readOrdinaryLinkDeliveries,
+  wantsOrdinaryLinkPage,
+  type OrdinaryLinkPages,
+} from './ordinary-link-delivery.ts';
 
 export const LINKS_CONSUMER = 'semantic_links';
 const FRESHNESS_TARGET_SECONDS = 10;
@@ -338,7 +350,12 @@ async function requireProjectionSources(
     throw new RelationPublicationSourceUnavailableError();
 }
 
-async function applyChanges(pool: Pool, changes: StoredChange[], publication?: RelationProjectionClaim): Promise<void> {
+async function applyChanges(
+  pool: Pool,
+  changes: StoredChange[],
+  publication?: RelationProjectionClaim,
+  ordinary?: OrdinaryLinkPages,
+): Promise<void> {
   // Relay batches, key re-emissions, visibility changes, and redirects can all span receiving homes.
   const grouped = new Map<number, StoredChange[]>();
   for (const change of changes) {
@@ -348,7 +365,7 @@ async function applyChanges(pool: Pool, changes: StoredChange[], publication?: R
     grouped.set(partition, list);
   }
   for (const partition of [...grouped.keys()].sort((a, b) => a - b))
-    await applyChangesAtHome(pool, partition, grouped.get(partition)!, publication);
+    await applyChangesAtHome(pool, partition, grouped.get(partition)!, publication, ordinary);
 }
 
 async function applyChangesAtHome(
@@ -356,6 +373,7 @@ async function applyChangesAtHome(
   partition: number,
   changes: StoredChange[],
   publication?: RelationProjectionClaim,
+  ordinary?: OrdinaryLinkPages,
 ): Promise<void> {
   const newest = new Map<string, StoredChange>();
   for (const change of changes) {
@@ -374,6 +392,8 @@ async function applyChangesAtHome(
   // A command checks each target under the same partition fence as its upserts.
   for (let offset = 0; offset < changes.length; offset += 100) {
     const page = changes.slice(offset, offset + 100);
+    const pageKey = `in:${partition}:${offset}`;
+    if (ordinary && !wantsOrdinaryLinkPage(ordinary, pageKey)) continue;
     const quotations = new Map<string, string>();
     const quotationIds = [
       ...new Set(
@@ -395,7 +415,19 @@ async function applyChangesAtHome(
       subjectId: sourceSubjectId,
       candidateId: statementId,
     }));
-    const options = { partition, clientId: LINK_PROJECTION_CLIENT, roleSources };
+    const options = {
+      partition,
+      clientId: LINK_PROJECTION_CLIENT,
+      roleSources,
+      ...(ordinary && {
+        claim: ordinaryLinkPageClaim(
+          ordinary,
+          pageKey,
+          page.map(({ subjectId }) => subjectId),
+          [] as StoredChange[],
+        ),
+      }),
+    };
     const command = await runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
       const forwarded: StoredChange[] = [];
       const local: StoredChange[] = [];
@@ -404,6 +436,7 @@ async function applyChangesAtHome(
         if (redirect) forwarded.push({ ...change, subjectId: redirect, route: routeOf(redirect)! });
         else local.push(change);
       }
+      if (ordinary?.sparse && forwarded.length) throw new RelationPublicationSourceUnavailableError();
       if (publication)
         await requireCurrentRelationReceiver(
           tx,
@@ -455,6 +488,7 @@ async function applyChangesAtHome(
       };
     });
     await applyChanges(pool, command.value, publication);
+    ordinary?.pages.add(pageKey);
   }
 }
 
@@ -462,6 +496,7 @@ async function applyOutboundChanges(
   pool: Pool,
   changes: StoredOutboundChange[],
   publication?: RelationProjectionClaim,
+  ordinary?: OrdinaryLinkPages,
 ): Promise<void> {
   const routes = new Map<number, StoredOutboundChange[]>();
   for (const change of changes) {
@@ -472,6 +507,8 @@ async function applyOutboundChanges(
   for (const [route, routeChanges] of routes) {
     for (let offset = 0; offset < routeChanges.length; offset += 100) {
       const page = routeChanges.slice(offset, offset + 100);
+      const pageKey = `out:${route}:${offset}`;
+      if (ordinary && !wantsOrdinaryLinkPage(ordinary, pageKey)) continue;
       const typeTargets = page.flatMap((change) =>
         change.target && change.targetType === undefined ? [change.target] : [],
       );
@@ -502,7 +539,19 @@ async function applyOutboundChanges(
       );
       const roleSources = page.map(({ subjectId, statementId }) => ({ subjectId, candidateId: statementId }));
       const partition = partitionOf(route);
-      const options = { partition, clientId: LINK_PROJECTION_CLIENT, roleSources };
+      const options = {
+        partition,
+        clientId: LINK_PROJECTION_CLIENT,
+        roleSources,
+        ...(ordinary && {
+          claim: ordinaryLinkPageClaim(
+            ordinary,
+            pageKey,
+            page.map(({ subjectId }) => subjectId),
+            null,
+          ),
+        }),
+      };
       await runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
         if (publication)
           await requireCurrentRelationReceiver(
@@ -567,6 +616,7 @@ async function applyOutboundChanges(
           events: [{ type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } }],
         };
       });
+      ordinary?.pages.add(pageKey);
     }
   }
 }
@@ -929,11 +979,12 @@ export async function applyRelationProjection(
   pool: Pool,
   envelopes: readonly RelationProjectionInput[],
   publication?: RelationProjectionClaim,
+  ordinary?: OrdinaryLinkPages,
 ): Promise<void> {
   const outbound = newestOutboundChanges(envelopes);
   for (const partition of [...outbound.keys()].sort((a, b) => a - b))
-    await applyOutboundChanges(pool, outbound.get(partition)!, publication);
-  await applyChanges(pool, newestChanges(envelopes), publication);
+    await applyOutboundChanges(pool, outbound.get(partition)!, publication, ordinary);
+  await applyChanges(pool, newestChanges(envelopes), publication, ordinary);
 }
 
 function repairInput(
@@ -1221,6 +1272,46 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
   }
 }
 
+/** Preserve ordinary prefix coalescing between independently delivered envelopes. */
+async function applyOrderedLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promise<number> {
+  if (
+    !envelopes.some(
+      (envelope) =>
+        mayHaveMinimizedRelationPublication(envelope) || envelope.events.some((event) => event.type === LINKS_CHANGED),
+    )
+  ) {
+    await applyLinkBatch(pool, envelopes);
+    return envelopes.length;
+  }
+  const delivered = await readOrdinaryLinkDeliveries(pool, envelopes[0]!, envelopes.at(-1)!);
+  let start = 0;
+  for (let index = 0; index < envelopes.length; index++) {
+    const envelope = envelopes[index]!;
+    const receipt = delivered.get(String(envelope.position));
+    if (!receipt) continue;
+    if (start < index) await applyLinkBatch(pool, envelopes.slice(start, index));
+    const already = ordinaryLinkPages(envelope, receipt);
+    if (!already.pages.has('complete')) {
+      if (!relationRelayFootprint(envelope)?.ordinary) return index;
+      await applyRelationProjection(pool, [envelope], undefined, already);
+    }
+    start = index + 1;
+  }
+  if (start < envelopes.length) await applyLinkBatch(pool, envelopes.slice(start));
+  return envelopes.length;
+}
+
+async function applySparseOrdinaryLinkBatch(pool: Pool, envelope: Envelope, dispatch: SparseRelationDispatch) {
+  const delivered = await readOrdinaryLinkDeliveries(pool, envelope, envelope);
+  const pages = ordinaryLinkPages(envelope, delivered.get(String(envelope.position)), dispatch);
+  try {
+    await applyRelationProjection(pool, [envelope], undefined, pages);
+    await completeOrdinaryLinkDelivery(pool, pages);
+  } catch (error) {
+    if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
+  }
+}
+
 /** The sparse repair owns completion once a deferred projection has applied the Global cut. */
 export function linkProjection(
   pool: Pool,
@@ -1243,11 +1334,10 @@ export function linkProjection(
         noEffects: (envelopes) => linksUnaffected(envelopes) && !envelopes.some(mayHaveMinimizedRelationPublication),
         apply: async (envelopes) => {
           const next = await relationPublicationIndex(pool, envelopes);
-          if (next === -1) return applyLinkBatch(pool, envelopes);
-          if (next > 0) {
-            await applyLinkBatch(pool, envelopes.slice(0, next));
-            return { appliedEnvelopes: next };
-          }
+          if (next !== 0)
+            return {
+              appliedEnvelopes: await applyOrderedLinkBatch(pool, next === -1 ? envelopes : envelopes.slice(0, next)),
+            };
           if (!repair) throw new Error('Context relation projection requires a repair worker');
           const origin = envelopes[0]!;
           const deadline = performance.now() + 50;
@@ -1271,11 +1361,14 @@ export function linkProjection(
             if (performance.now() >= deadline) break;
             if (result === 'waiting') {
               const sparse = await scanRelationPublications(pool, LINKS_CONSUMER, envelopes);
-              if (sparse && performance.now() < deadline)
-                for (let remaining = step; remaining < repairSteps; remaining++) {
-                  const progress = await advance(sparse.envelope, sparse);
-                  if (progress !== 'advanced' || performance.now() >= deadline) break;
-                }
+              if (sparse && performance.now() < deadline) {
+                if (sparse.ordinary) await applySparseOrdinaryLinkBatch(pool, sparse.envelope, sparse);
+                else
+                  for (let remaining = step; remaining < repairSteps; remaining++) {
+                    const progress = await advance(sparse.envelope, sparse);
+                    if (progress !== 'advanced' || performance.now() >= deadline) break;
+                  }
+              }
               break;
             }
           }

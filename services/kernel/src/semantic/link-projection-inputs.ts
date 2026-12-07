@@ -26,6 +26,7 @@ export function relationRelayFootprint(envelope: Envelope) {
   const subjects = new Set<string>();
   let marked = false;
   let ordinary = false;
+  let relation = true;
   for (const event of envelope.events) {
     if (!linkProjectionInputs.has(event.type)) continue;
     if (event.type !== LINKS_CHANGED) return;
@@ -36,10 +37,11 @@ export function relationRelayFootprint(envelope: Envelope) {
     if (data.context_repair) marked = true;
     else ordinary = true;
     for (const change of data.changes) {
+      if (change.relation !== true) relation = false;
       if (change.target === null) continue;
       if (routeOf(change.target) === null) return;
       subjects.add(change.target);
     }
   }
-  return { subjects, marked: marked && !ordinary };
+  return { subjects, marked: marked && !ordinary, ordinary: ordinary && !marked && relation };
 }

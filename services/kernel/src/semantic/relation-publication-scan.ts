@@ -11,6 +11,7 @@ import directSubjects from './links-sparse-direct-subjects.sql';
 import overlapsEarlier from './links-sparse-overlap.sql';
 import { withReadTransaction } from './read.ts';
 import { readRelationPublication } from './relation-publication.ts';
+import { readOrdinaryLinkDeliveries } from './ordinary-link-delivery.ts';
 
 export function readRelationWaits(client: PoolClient, consumer: string, homes: number[]) {
   return readWaits.run(client, { consumer, homes });
@@ -20,6 +21,7 @@ type IdentityBasis = Record<string, [epoch: number, generation: string]>;
 type ScanPlan = {
   save?: (typeof saveScan)['~reylo']['input'];
   dispatch?: Envelope;
+  ordinary?: boolean;
   proof?: (typeof lockDispatch)['~reylo']['input'];
 };
 
@@ -55,9 +57,11 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
       ? intake
       : await readProjectorEnvelopePage(client, { partition: head.partition, epoch: head.epoch, after, through });
     if (!candidates.length) return { save: barrier };
+    const delivered = await readOrdinaryLinkDeliveries(client, candidates[0]!, candidates.at(-1)!);
 
     let scanned = after;
     let dispatch: Envelope | undefined;
+    let ordinary = false;
     let stopped = false;
     for (const candidate of candidates) {
       const scope = relationRelayFootprint(candidate);
@@ -75,12 +79,18 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
           scanned = candidate.position;
           continue;
         }
+      } else if (scope.ordinary && delivered.get(String(candidate.position))?.pages.has('complete')) {
+        scanned = candidate.position;
+        continue;
+      }
+      if (scope.marked || scope.ordinary) {
         const subjects = [...scope.subjects];
         if (
           !subjects.some((subject) => earlier.has(subject)) &&
           !(await overlapsEarlier.run(client, { ...origin, subjects }))?.overlaps
         ) {
           dispatch = candidate;
+          ordinary = scope.ordinary;
           break;
         }
       }
@@ -107,7 +117,7 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
             },
           }
         : {}),
-      ...(dispatch && { dispatch, proof: { ...origin, through: String(scanned) } }),
+      ...(dispatch && { dispatch, ordinary, proof: { ...origin, through: String(scanned) } }),
     };
   });
   if (page?.save && (await saveScan.run(pool, page.save)).length !== 1) return;
@@ -115,6 +125,7 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
   const { dispatch: envelope, proof } = page;
   return {
     envelope,
+    ordinary: page.ordinary === true,
     authorize: async (tx: CommandTransaction) => (await lockDispatch.run(tx, proof))?.current === true,
     async complete(tx: CommandTransaction) {
       await completeScan.run(tx, proof);

@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import {
   currentCommand,
+  noEffect,
   registerCommandCallback,
   runCommand,
   runCommandWithPreparation,
@@ -148,10 +149,11 @@ export async function runSemanticCopyCommand<T>(
   options: Pick<LegacyCommandOptions, 'partition' | 'clock'> & {
     clientId: string;
     roleSources?: readonly { subjectId: string; candidateId: string }[];
+    claim?: { acquire: (tx: CommandTransaction, transactionId: string) => Promise<boolean>; replay: T };
   },
   body: (tx: CommandTransaction, transactionId: string, roles: SemanticCopyRole[][]) => Promise<CommandResult<T>>,
 ) {
-  const { clientId, roleSources, ...command } = options;
+  const { clientId, roleSources, claim, ...command } = options;
   const basis = { actorAccountId: '00000000-0000-8000-8000-000000000001', clientId, requestedBy: null };
   const commandOptions = { ...command, basis };
   const receive = async (
@@ -159,6 +161,7 @@ export async function runSemanticCopyCommand<T>(
     { transactionId }: { transactionId: string },
     roles: SemanticCopyRole[][],
   ) => {
+    if (claim && !(await claim.acquire(tx, transactionId))) return noEffect(claim.replay);
     await recordSemanticSourceCommit(tx, transactionId);
     return body(tx, transactionId, roles);
   };
