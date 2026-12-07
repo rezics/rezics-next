@@ -2286,6 +2286,15 @@ under physical custody before deletion. A continuation can resume on its own cop
 Once Book moves, a continuation from the predecessor requires restart. [Discovery contract](discovery-request.ts) ·
 [Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261201235220_discovery_book_view_admission.sql)
 
+Identical anonymous first pages queued before normal native entry can share an ordinary complete Book rank.
+The admitted group runs each original's opening checks on its own request context. The opener commits its
+roster in the native work record before dispatch. An enrolled reader proves its original roster entry and
+exact retained execution before reading from the first ordinal. Each reader performs its own current Source,
+Access and disclosure FINAL and encodes its own cursor position. The original execution owns expiry, and the
+close worker can release its physical PIT before those cursors finish. A request arriving after the group has
+entered native work joins a fresh opening. [HTTP admission](http/stock-book-rank-openings.ts) ·
+[Native rank custody](stock-book-rank-window.ts)
+
 The pinned Search image packages the [Book rank receiver](../../db/search/opensearch/book-rank-receiver).
 It registers its native interfaces only when the engine process receives distinct 32-byte hex keys in
 `REZICS_BOOK_RANK_REQUEST_KEY` and `REZICS_BOOK_RANK_RECEIPT_KEY`. A new engine process creates a new

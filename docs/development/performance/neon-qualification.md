@@ -1874,10 +1874,9 @@ authorization, continuation and linked Detail. The wider window and group still 
 member admission costs.
 
 Stock rank FINAL obtains its cut through the original PIT observation and bound Source bootstrap. The stock
-retention implementation below uses that role and its native execution. The remaining group design needs bounded
-borrowers with individual opening and START custody. Freeze members before the physical PIT opens. A late arrival
-under a different scoring reader must open a fresh observation. The stock first-page group and the refused native
-entries remain open.
+retention implementation below uses that role and its native execution. The [queued first-page mechanism](#queued-first-pages-of-an-ordinary-book-rank)
+freezes bounded borrowers before the physical PIT opens and gives each a separate opening and rank-entry proof.
+Live group sizes and productive entry throughput still need a matched mixed measurement.
 
 [Stock arrival calculation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/reuse-arrivals.py) ·
 [Demand and admission sensitivity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/stock-arrival-bounds.json) ·
@@ -1928,8 +1927,8 @@ and an engine task check after release. The run reused the analysis of all 2,522
 mounted HTTP receipt for stock-rank detachment through its separate worker path.
 
 The single-A 750/150/100 mixed acceptance remains open. The focused runs measured exact rank and close behavior
-in isolated fixtures. The remaining stock first-page grouping and native entry throughput determine when a new
-matched mixed run can qualify those changes.
+in isolated fixtures. A new matched mixed run is needed to measure how much first-page grouping changes native
+entry throughput under concurrent Detail, Create and publication.
 
 [Initial A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/run-a.sh) ·
 [Initial A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/native-a.log) ·
@@ -1944,3 +1943,55 @@ matched mixed run can qualify those changes.
 [Close inventory command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/run-close-inventory-a.sh) ·
 [Close inventory receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/close-inventory-a.log) ·
 [Close inventory input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/close-inventory-input.sha256)
+
+### Queued first pages of an ordinary Book rank
+
+Revision `b3a78b240c189` groups exact anonymous first pages while their original native entry is queued. One
+normal permit admits the group, with at most eight originals. The permit runs one original at a time. Each
+original supplies its own `JobContext`, opening exposure, Access check, deadline and cancellation. Followers
+reserve positions against the existing normal queue bound. The group freezes at native entry without a gather
+timer. A later request opens a new group.
+
+The named opener commits the admitted member IDs and deadlines in the original `consumer_work` before dispatch.
+Only a complete retained rank with a successor qualifies for sharing on this path. Each admitted member starts
+at the first raw ordinal after proving the exact roster entry, capture, Source parent and native rank attachment.
+It then projects and closes the page under its own current Source, Access, erasure and writer checks, and encodes
+its own position. The opener's immutable execution owns expiry and PIT release. A member without a qualified
+rank can retry its original path on a normal permit. Closed native rank boundaries and empty or partial windows
+continue through their own existing work.
+
+The isolated scheduler probe used the actual admission and coordinator to hold the only normal permit. Two
+opening checks ran under their respective original job contexts, one member used the borrowed rank, and a late
+arrival used a fresh request. A cancelled queued member returned its reservation without entering a role. This
+probe uses stub rank reads. The native A comparison exercises the mounted real Search and PostgreSQL path.
+
+The first A run `mxdteqnb-8f2d5695` passed the rank reader and admission-yield files. The mounted fixture stopped
+before its pair because its transport gate omitted query parameters. Client declaration emission also reported a
+TypeScript narrowing error in group permit cleanup. Revision `280fd9dcf1042` fixes both and reruns only the
+mounted fixture and declaration emission.
+
+On `280fd9dcf1042`, A run `mxdtnnsg-feff9b24` served the queued pair in 514.24 ms and 636.26 ms. The durable
+record had one enrolled follower and one paid execution. After the physical locator was released, the two
+independent continuations returned the exact second page in 104.13 ms and 94.87 ms. The fixture proceeded through
+the Discovery rebuild, durable Create and exact replay. A later authored editor query returned a restart while
+the Source home position moved after withdrawal. The fixture had already checked the exact withdrawal result and
+the local erasure evidence. Revision `507b905fea78a` applies the same bounded publication recovery check to the
+authored query. It requires the exact survivors and reports any restart before the resulting first page. Client
+declarations and construct passed in `mxdtnnsg-feff9b24` and the emitted files are in `32701fdcf9e97`.
+
+Single A run `mxdtxj3p-d818e63b` passed the full mounted journey on `507b905fea78a` in 192.30 seconds. It repeated
+the exact grouped first pages and independent replay after physical PIT deletion, verified current visibility
+and the two publication paths, and completed native Create replay and withdrawal recovery. The authored editor
+query reached the exact survivors on its first request in that recovery window.
+
+[Scheduler probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/queue-probe.ts) ·
+[Scheduler result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/queue-probe.log) ·
+[Mounted A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/run-a.sh) ·
+[Mounted A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/native-a.log) ·
+[Mounted input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/input.sha256) ·
+[Focused rerun command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/run-fix-a.sh) ·
+[Focused rerun receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/fix-native-a.log) ·
+[Focused rerun input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/fix-input.sha256) ·
+[Withdrawal regression command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/run-final-a.sh) ·
+[Withdrawal regression receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/final-native-a.log) ·
+[Withdrawal regression input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/final-input.sha256)
