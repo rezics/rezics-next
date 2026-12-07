@@ -2057,10 +2057,12 @@ export function createSearchWriterGuard(options: {
         submitSubjectRelay(transport, options.index, writeAlias, actions, {
           previousOutcomeUncertain: retryAction !== null,
         });
-      // The initial Book dispatch is durable before the bulk waits for refresh.
-      const outcomes = initialIntents
-        ? await awaitRelayTransport(options.pool, send, settleBook ? 'visibility' : undefined)
-        : await send();
+      // The original dispatch and an exact claimed retry both retain native writer custody across transport.
+      // Reacquire the scheduler grant before retaining or settling the response.
+      const outcomes =
+        initialIntents || retryAction !== null
+          ? await awaitRelayTransport(options.pool, send, settleBook ? 'visibility' : undefined)
+          : await send();
       const retained = outcomes.items.flatMap((item, offset) =>
         item === null ? [] : [{ id: actions[offset]!.id, item, intent: initialIntents?.[offset] ?? null }],
       );
