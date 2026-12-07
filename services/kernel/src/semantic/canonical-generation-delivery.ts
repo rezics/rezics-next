@@ -11,7 +11,6 @@ import {
   CANONICAL_GENERATION_CONTINUATION,
   CANONICAL_GENERATION_DELIVERED,
   CANONICAL_GENERATION_REBUILD_CONTINUED,
-  LINKS_CHANGED,
   SEMANTIC_ERASURE_PROGRESS,
   SEMANTIC_EVENTS,
 } from './events.ts';
@@ -277,5 +276,11 @@ export function createCanonicalGenerationWakeEffect(pool: Pool): Effect {
       }
     },
   };
-  return { ...effect, coordinateInput: { types: [LINKS_CHANGED], run: effect.run } };
+  return {
+    ...effect,
+    coordinateInput: {
+      types: types.filter((type) => type !== CANONICAL_GENERATION_CONTINUATION),
+      run: effect.run,
+    },
+  };
 }

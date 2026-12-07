@@ -799,6 +799,15 @@ durable originals, physical documents, and pending ages in both indexes.
 [Retained native run](../../../.temp/neon-performance-audit/side-effects-wave-16/ordinary-wal-retained-c.log) ·
 [Transaction and relation attribution](../../../.temp/neon-performance-audit/side-effects-wave-16/ordinary-wal-retained-attribution.json)
 
+Canonical scan and identity bootstrap wakes enqueue only the original event coordinates. Both read work
+from their native pending state, and the canonical continuation carries its full page request. The same
+effect IDs, queue ordering and consumer receipts remain required. The C check replayed a Book wake after
+a failed inventory read, verified the smaller durable DBOS input through the effects relay, and checked the
+completed original receipt. All 14 canonical-generation and generic effects cases passed. Measure future
+wake coalescing by actual durable workflow admissions per original and oldest pending native work.
+[Canonical generation delivery](../../../services/kernel/src/semantic/canonical-generation-delivery.ts) ·
+[Native effects check](../../../.temp/neon-performance-audit/side-effects-wave-16/coordinate-wakes-corrected-checks-c.log)
+
 ### Shared transport and distinct search corpora
 
 On private OpenSearch 3.10.1, two indexes used the shipped Subject analyzer and mapping plus a keyword lane

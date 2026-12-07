@@ -3,7 +3,15 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { runCommand } from '../../src/command/command.ts';
 import { withQueryAccounting } from '../../src/database/pool.ts';
-import type { Effect, NativeEffect } from '../../src/events/effects.ts';
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import {
+  launchWork,
+  registerEffects,
+  relayEffects,
+  shutdownWork,
+  type Effect,
+  type NativeEffect,
+} from '../../src/events/effects.ts';
 import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
 import { rebuildRealmRankCanonicalOrder } from '../../src/rating/realm-rank-convergence.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -118,6 +126,12 @@ test('a Book wake arriving after an inventory snapshot gets a new scan and can r
   try {
     const pool = f.db.openPool({ max: 6 });
     const effect = createCanonicalGenerationWakeEffect(pool);
+    const wake = effect.coordinateInput!;
+    expect(wake.types).not.toContain(CANONICAL_GENERATION_CONTINUATION);
+    const runWake = ({ source, sequence, type }: CloudEvent) => {
+      expect(wake.types).toContain(type);
+      return wake.run({ source, sequence, type });
+    };
     const bookKey = (partition: number) => {
       let key = randomUUID();
       while (partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, key).route) !== partition)
@@ -163,7 +177,7 @@ test('a Book wake arriving after an inventory snapshot gets a new scan and can r
         },
         run,
       );
-    const original = watch(() => effect.run(first));
+    const original = watch(() => runWake(first));
     await Promise.race([
       firstRead.promise,
       original.then(() => {
@@ -171,8 +185,8 @@ test('a Book wake arriving after an inventory snapshot gets a new scan and can r
       }),
     ]);
     const later = await createWake(1, laterKey);
-    const queued = watch(() => effect.run(later));
-    const replay = watch(() => effect.run(later));
+    const queued = watch(() => runWake(later));
+    const replay = watch(() => runWake(later));
     const results = Promise.allSettled([original, queued, replay]);
     releaseRead.resolve();
     expect(await results).toEqual([
@@ -184,7 +198,7 @@ test('a Book wake arriving after an inventory snapshot gets a new scan and can r
     const home = () =>
       readCanonicalGenerationDeliveryPage(pool, { after: 0, limit: 1, unannouncedOnly: true }, readContext());
     expect((await home()).homes[0]?.partition).toBe(1);
-    await watch(() => effect.run(later));
+    await watch(() => runWake(later));
     expect(scans).toBe(3);
     expect((await home()).homes[0]?.partition).not.toBe(1);
     const announced = await f.db.admin.query(
@@ -193,11 +207,38 @@ test('a Book wake arriving after an inventory snapshot gets a new scan and can r
       [CANONICAL_GENERATION_COMMITTED],
     );
     expect(announced.rows[0]?.n).toBe(1);
+
+    const registered = registerEffects([effect], pool);
+    await launchWork({ databaseUrl: f.db.url, systemDatabasePool: pool });
+    try {
+      expect((await relayEffects(pool, registered, 1)).status).toBe('read');
+      const { rows } = await pool.query<{ workflow_id: string; inputs: string }>(
+        `SELECT r.workflow_id,w.inputs FROM core.outbox o
+         JOIN core.history_event_consumer r USING (partition_no,position,event_seq)
+         JOIN dbos.workflow_input w ON w.workflow_uuid=r.workflow_id
+         WHERE o.partition_no=1 AND o.id=$1 AND r.consumer=$2`,
+        [later.id, effect.name],
+      );
+      expect(rows).toHaveLength(1);
+      const { workflow_id, inputs } = rows[0]!;
+      await DBOS.retrieveWorkflow(workflow_id).getResult();
+      const payload = JSON.parse(inputs);
+      expect(payload.json).toEqual([effect.name, { source: later.source, sequence: later.sequence, type: later.type }]);
+      const previous = JSON.stringify({ ...payload, json: [effect.name, later] });
+      expect(Buffer.byteLength(inputs)).toBeLessThan(Buffer.byteLength(previous));
+      const receipt = await pool.query(
+        'SELECT state,coordinate_only FROM core.history_event_consumer WHERE workflow_id=$1',
+        [workflow_id],
+      );
+      expect(receipt.rows).toEqual([{ state: 'completed', coordinate_only: true }]);
+    } finally {
+      await shutdownWork();
+    }
   } finally {
     releaseRead.resolve();
     await f.close();
   }
-});
+}, 30_000);
 
 test('default Content dispatch requires a complete native rebuild before acknowledging a canonical generation', async () => {
   const f = await fixture();

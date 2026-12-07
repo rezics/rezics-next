@@ -130,6 +130,15 @@ export function createSemanticWorkModule(
       if (domain) bindDefaultSemanticDomain(domain);
       registerIdentityEpochCoordinator(context, participants, domain?.ports.searchCurrentness.prepareCanonicalWriter);
       await registerContextDirectoryWork(context);
+      const bootstrapWakeTypes = [
+        IDENTITY_EPOCH_BOOTSTRAP,
+        IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
+        SUBJECT_MERGED,
+        SUBJECT_REVISED,
+        LINKS_MOVING,
+        'com.rezics.subject.created.v1',
+      ];
+      const wakeBootstrap = () => runIdentityEpochBootstrapBatch(context.pool);
       context.addEffects([
         createBookCardPublicationEffect(binding, bookCardEvidence),
         createCanonicalGenerationWakeEffect(context.pool),
@@ -177,17 +186,9 @@ export function createSemanticWorkModule(
         },
         {
           name: 'identity_epoch_bootstrap',
-          types: [
-            IDENTITY_EPOCH_BOOTSTRAP,
-            IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
-            SUBJECT_MERGED,
-            SUBJECT_REVISED,
-            LINKS_MOVING,
-            'com.rezics.subject.created.v1',
-          ],
-          run: async () => {
-            await runIdentityEpochBootstrapBatch(context.pool);
-          },
+          types: bootstrapWakeTypes,
+          run: wakeBootstrap,
+          coordinateInput: { types: bootstrapWakeTypes, run: wakeBootstrap },
         },
       ]);
       context.addService(async () => {
