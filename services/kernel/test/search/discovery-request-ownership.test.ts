@@ -15,7 +15,11 @@ import { createDiscoveryProducerEntry } from '../../src/composition/discovery.ts
 import { discoveryKindDirectory } from '../../src/search/discovery-registry.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { compileDiscoveryCapture, currentDiscoveryFilter } from '../../src/search/discovery-filter.ts';
-import { admitDiscoveryRequest, type MixedDiscoveryRequest } from '../../src/search/discovery-request.ts';
+import {
+  admitDiscoveryRequest,
+  ownDiscoveryRequest,
+  type MixedDiscoveryRequest,
+} from '../../src/search/discovery-request.ts';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
 import { decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from '../../src/search/cursor.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
@@ -265,6 +269,14 @@ function mutate(request: ReturnType<typeof liveRequest>) {
   request.kindPage.limit = 8;
   request.kindPage.cursor = 'forged-kind';
 }
+
+test('a request copy owns structured credit qualifiers', () => {
+  const qualifiers = [{ property: 'schema:author', value: 'original' }];
+  const request = ownDiscoveryRequest({ representation: 'discovery-v1', creditQualifiers: qualifiers });
+  qualifiers[0]!.value = 'changed';
+  qualifiers.push({ property: 'schema:editor', value: 'new' });
+  expect(request.creditQualifiers).toEqual([{ property: 'schema:author', value: 'original' }]);
+});
 
 function fixture() {
   const held: Array<ReturnType<typeof deferred>> = [];

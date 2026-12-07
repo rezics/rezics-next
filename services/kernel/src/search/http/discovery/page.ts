@@ -33,6 +33,7 @@ function count() {
   );
 }
 const applicability = t.Union([t.Literal('all'), t.Literal('partial'), t.Literal('none'), t.Literal('unknown')]);
+const PAGE_HITS_LIMIT = 100;
 /** The owner-tagged key and non-null native summary close together; no Account Subject shell. */
 export function DiscoveryPageSchema() {
   return memoizedValue(DiscoveryPageSchema, () =>
@@ -42,7 +43,7 @@ export function DiscoveryPageSchema() {
         hits: t.Array(
           t.Union([SubjectHitSchema(), AccountHitSchema(), CollectionHitSchema(), ReviewHitSchema(), SpaceHitSchema()]),
           {
-            maxItems: 100,
+            maxItems: PAGE_HITS_LIMIT,
           },
         ),
         kinds: t.Object(
@@ -106,8 +107,12 @@ export function DiscoveryKindDirectorySchema() {
 export type DiscoveryKindDirectoryHttpPage = Static<ReturnType<typeof DiscoveryKindDirectorySchema>>;
 export type DiscoveryHttpPage = Static<ReturnType<typeof DiscoveryPageSchema>>;
 
-function pageCheck() {
-  return memoizedValue(pageCheck, () => Compile(DiscoveryPageSchema()));
+function pageEnvelopeCheck() {
+  return memoizedValue(pageEnvelopeCheck, () => {
+    const fields = DiscoveryPageSchema().properties;
+    // Each hit is checked once against its indicated owner's closed schema below.
+    return Compile(t.Object({ ...fields, hits: t.Array(t.Unknown(), { maxItems: PAGE_HITS_LIMIT }) }, closed));
+  });
 }
 
 /** Each family closes its schema and native identity before page/cursor admission. */
@@ -131,14 +136,8 @@ export function admitDiscoveryHit(value: unknown): asserts value is DiscoveryUni
 
 /** Run before cursor signing as well as at the wire boundary. Empty pages still carry metadata. */
 export function admitDiscoveryPage(value: unknown): asserts value is DiscoveryPage {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || !Array.isArray((value as { hits?: unknown }).hits))
-    unavailable();
-  const normalized = {
-    ...(value as Record<string, unknown>),
-    hits: (value as { hits: unknown[] }).hits.map(evidenceOrDefault),
-  };
-  if (!pageCheck().Check(normalized)) unavailable();
-  const page = normalized as DiscoveryHttpPage;
+  if (!pageEnvelopeCheck().Check(value)) unavailable();
+  const page = value as DiscoveryHttpPage;
   const identities = new Set<string>();
   let contextBytes = 0;
   let reviewBytes = 0;

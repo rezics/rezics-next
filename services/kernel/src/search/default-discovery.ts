@@ -439,9 +439,7 @@ export function createDefaultDiscoverySearch(
     observeBookListOpening?: (value: BookPresentationOpening | undefined) => void,
   ): Promise<DiscoveryReadWithBookPresentation> => {
     if (closed) return Promise.reject(new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } }));
-    request = ownDiscoveryRequest(request);
     const languages = request.languages ?? ['en'];
-    request = { ...request, languages };
     context = { ...context, languages };
     const deadline = context.deadline;
     const actor = snapshotReadActor(context.actor);
@@ -1090,9 +1088,8 @@ export function createDefaultDiscoverySearch(
   };
   const search: DiscoverySearch = (...args) => {
     const [principal, inputRequest, inputContext] = args;
-    const ownedRequest = ownDiscoveryRequest(inputRequest);
-    const languages = ownedRequest.languages ?? ['en'];
-    const request = { ...ownedRequest, languages };
+    const request = ownDiscoveryRequest(inputRequest);
+    const languages = request.languages ?? ['en'];
     const context = { ...inputContext, languages };
     const operation = (async () => {
       let bookListOpening: BookPresentationOpening | undefined;

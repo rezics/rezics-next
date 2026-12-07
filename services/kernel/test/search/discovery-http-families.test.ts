@@ -173,6 +173,7 @@ test('all response families detach nested identity and profile values from later
 });
 
 test('each family rejects unknown fields and malformed owner, kind, route or summary identity', () => {
+  const page = mixedPage();
   for (const hit of mixedPage().hits) {
     for (const invalid of [
       { ...hit, extra: true },
@@ -184,10 +185,15 @@ test('each family rejects unknown fields and malformed owner, kind, route or sum
         ...hit,
         summary: { ...hit.summary, value: { ...hit.summary.value, id: '018f0000-0000-7000-8000-00a000000002' } },
       },
-    ])
+    ]) {
       expect(() => admitDiscoveryHit(invalid)).toThrow('incomplete or malformed');
+      expect(() => admitDiscoveryPage({ ...page, hits: [invalid], viewerFacts: undefined })).toThrow(
+        'incomplete or malformed',
+      );
+    }
   }
-  const page = mixedPage();
   expect(() => admitDiscoveryPage({ ...page, hits: [...page.hits, page.hits[0]] })).toThrow();
   expect(() => admitDiscoveryPage({ ...page, viewerFacts: { ...page.viewerFacts, rows: [] } })).toThrow();
+  expect(() => admitDiscoveryPage({ ...page, extra: true })).toThrow();
+  expect(() => admitDiscoveryPage({ ...page, hits: Array.from({ length: 101 }, () => page.hits[0]) })).toThrow();
 });

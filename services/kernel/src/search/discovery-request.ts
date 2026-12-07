@@ -191,11 +191,7 @@ export function ownDiscoveryRequest(request: MixedDiscoveryRequest): MixedDiscov
   for (const key of OWNED_FIELDS) {
     if (!Object.hasOwn(request, key)) continue;
     const value = request[key];
-    owned[key] = Array.isArray(value)
-      ? [...value]
-      : value !== null && typeof value === 'object'
-        ? structuredClone(value)
-        : value;
+    owned[key] = value !== null && typeof value === 'object' ? structuredClone(value) : value;
   }
   if (owned.languages === undefined) owned.languages = ['en'];
   return owned as MixedDiscoveryRequest;
