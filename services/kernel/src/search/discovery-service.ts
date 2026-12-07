@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
-import { createHash } from 'node:crypto';
 import { searchCardProperties, type FilterRelease } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
 import { snapshotReadActor } from '../request/access.ts';
@@ -31,7 +30,7 @@ import {
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { admitDiscoveryPage } from './discovery-http.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
-import { discoveryFilterApplicability, discoveryKindDirectory } from './discovery-registry.ts';
+import { discoveryFilterApplicability, discoveryKindDirectory, discoveryRegistryDigest } from './discovery-registry.ts';
 import {
   admitDiscoveryRequest,
   discoveryCandidateScanBound,
@@ -454,19 +453,7 @@ function executeDiscoverySearch(
     if (taggedWork?.execution === 'preparing') throw ready();
     const taggedScanBound = taggedWorkHitScanBound(taggedWork, admitted.limit);
     const digestRegistry = (omitted: readonly DiscoveryOmittedKind[]) =>
-      createHash('sha256')
-        .update(
-          canonicalize({
-            directory: kindDirectory.map(({ kind, metadata }) => ({
-              kind,
-              domains: registry.domains?.(kind) ??
-                registry.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
-              metadata,
-            })),
-            omitted,
-          })!,
-        )
-        .digest('hex');
+      discoveryRegistryDigest(registry, kindDirectory, omitted);
     const binding = {
       operation: 'subjects.search.discovery-v1',
       principal,

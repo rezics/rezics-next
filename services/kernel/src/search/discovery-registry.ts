@@ -1,4 +1,6 @@
 import { RELEASE_LIMITS } from '@rezics/definitions';
+import canonicalize from 'canonicalize';
+import { createHash } from 'node:crypto';
 import { routeOf } from '../route/route.ts';
 import type {
   DiscoveryCondition,
@@ -11,6 +13,7 @@ import type {
   DiscoveryOwnerKey,
   DiscoveryOwnerRegistry,
   DiscoveryOwnerRegistration,
+  DiscoveryOmittedKind,
   DiscoveryRegistration,
   DiscoveryRegistry,
   DiscoveryKindMetadata,
@@ -42,6 +45,7 @@ const UNAVAILABLE_OWNER_ADAPTERS: DiscoveryOwnerAdapterSlots = Object.freeze({
 const nativeDomainGroups = new WeakMap<DiscoveryRegistry, readonly (readonly DiscoveryDomain[])[]>();
 type KindDirectoryEntry = Readonly<{ kind: string; metadata: Readonly<Omit<DiscoveryKindMetadata, 'count'>> }>;
 const nativeKindDirectories = new WeakMap<DiscoveryRegistry, readonly KindDirectoryEntry[]>();
+const nativeDirectoryDigests = new WeakMap<DiscoveryRegistry, { omissions: string; digest: string }>();
 
 function metadata(id: string, labels: Record<string, string>, icon: string) {
   if (
@@ -232,6 +236,34 @@ export function discoveryKindDirectory(
     nativeKindDirectories.set(registry, directory);
   }
   return directory;
+}
+
+/** A cursor binds the exact registered directory and the freshly observed omissions. */
+export function discoveryRegistryDigest(
+  registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>,
+  directory: readonly KindDirectoryEntry[],
+  omitted: readonly DiscoveryOmittedKind[],
+): string {
+  const omissions = nativeKindDirectories.get(registry) === directory ? canonicalize(omitted) : undefined;
+  if (omissions !== undefined) {
+    const cached = nativeDirectoryDigests.get(registry);
+    if (cached?.omissions === omissions) return cached.digest;
+  }
+  const digest = createHash('sha256')
+    .update(
+      canonicalize({
+        directory: directory.map(({ kind, metadata }) => ({
+          kind,
+          domains: registry.domains?.(kind) ??
+            registry.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
+          metadata,
+        })),
+        omitted,
+      })!,
+    )
+    .digest('hex');
+  if (omissions !== undefined) nativeDirectoryDigests.set(registry, { omissions, digest });
+  return digest;
 }
 
 function registeredDomains(registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>, kind: string) {
