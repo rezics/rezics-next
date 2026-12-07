@@ -18,7 +18,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
-| P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Stateful retirement and ordered continuation still require native evidence. |
+| P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Revision `e4fecf0cd9044` adopts one immutable signed window for overlapping exact Book queries. [Native evidence](#overlapping-complete-book-rank-windows) covers independent cursor positions and exhaustion. Ordinary stock grouping and the remaining stateful retirement paths still need qualification. |
 | P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. A general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
@@ -1806,3 +1806,83 @@ bash run-supervisor-a.sh b516a7a8448a4
 [Verified Supervisor lifecycle](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/supervisor-a.log) ·
 [Supervisor command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/run-supervisor-a.sh) ·
 [Supervisor input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/supervisor-input.sha256)
+
+### Overlapping complete Book rank windows
+
+Revision `e4fecf0cd9044` closes enrollment when the first eligible request dispatches to the signed scorer. Up to
+eight visits that have started opening the exact same query can share its authenticated result. Each visit resolves
+the current grant and Source parent before using that result. Visits with a different query, grant, parent or target,
+and visits that arrive after enrollment closes, dispatch separately. The transport result can reach a peer that
+already holds a native permit while the dispatcher is waiting for its own return.
+
+Each visit still checks native identities and terms and runs its own live Source and Access checks at FINAL. The
+first eligible finisher whose page has a successor writes the immutable rank window. Peers with successors await
+that write and sign independent cursor positions. A failed or uncertain adoption withholds those cursors. Expiry
+and erasure retain custody of the window, so exhausting one cursor leaves the other cursor's ranked remainder
+available. Each waiting peer enforces its own deadline and cancellation. The dispatcher retains the signed
+operation, and each finisher receives the existing restart error if its own current proof fails.
+
+A run `mxdr5h7t-66f89069` at `e4fecf0cd9044` used the native signed receiver with the shared host lifetime proof.
+Both parallel first pages returned the exact first hit and independent cursor tokens at about 199 ms each. One
+native rank window was present for the pair. Consuming the second cursor and then the first returned the exact
+remainder at 117 and 120 ms without another adoption. A later identical first page returned in 121 ms and created
+a new window. These timings describe the isolated requests. Capacity qualification still needs the 750/150/100
+workload.
+
+The same allocation passed the existing eleven rank-reader cases, client declaration emission and construct. The new
+reader regression first used a fake FINAL row count fixed at two when the case supplied three raw hits. Revision
+`396d52004e21c` counts the rows passed to FINAL. Its focused A check `mxdrc737-b48b6917` passed and observed one
+receiver call for the two opening peers, a separate call for the late visit and a different query, two independent
+FINAL callbacks, and one adoption for separate consumed ordinals. The follower completed while the leader's return
+was still held. The mounted case and compiler results use the same application source. The emitted client closure
+contained 1,168 declarations and three runtime modules and produced no tracked client changes.
+
+```sh
+bash run-a.sh e4fecf0cd9044
+bash run-assertion-a.sh 396d52004e21c
+```
+
+[Mounted A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/native-a.log) ·
+[Mounted command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/run-a.sh) ·
+[Paired fixture](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/paired-fixture.py) ·
+[Mounted input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/input.sha256) ·
+[Focused assertion receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/assertion-a.log) ·
+[Focused assertion command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/run-assertion-a.sh) ·
+[Focused input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/assertion-input.sha256)
+
+### Entry capacity for stock rank sharing
+
+The stock A ledger at `d5904abdbcc5f` contains 3,000 client timestamps for the same first-page search. Grouping those
+timestamps in arrival order gives a sensitivity to time already spent waiting for native entry. Each modeled group
+starts with its earliest original, adds matching arrivals inside the indicated interval, and stops at eight members.
+The model assumes every member can use one complete rank after its own native admission and that every continuation
+and linked Detail succeeds on time. It has no measured server-side queue-entry, READY, PIT-dispatch or settlement
+timestamps for the modeled groups. The intervals do not add a gather timer to the serving path.
+
+| Time available before native entry | Mean originals per group | Group dispatches/s to cover all original first pages | Optimistic Search/s at 288 group admissions |
+| --- | ---: | ---: | ---: |
+| 0 ms | 1.002 | 149.65 | 14.75 |
+| 10 ms | 2.088 | 71.85 | 35.90 |
+| 25 ms | 4.399 | 34.10 | 71.70 |
+| 50 ms | 7.979 | 18.80 | 115.20 |
+
+The last column allocates the 288 observed admissions to the largest modeled groups. Even with perfect eight-way
+groups, 2,850 timely journeys require at least 357 productive groups per 20 seconds. All 3,000 require at least
+375. This must improve both useful entry throughput and the cost of each admitted journey. A 16-member model at
+100 ms covers the observed 3,000 starts with 190 groups, before accounting for each member's own Source, deadline,
+authorization, continuation and linked Detail. The wider window and group still need measured server-side wait and
+member admission costs.
+
+Stock reuse needs its own native proof role. The current `prepared` Book rank proof resolves a signed grant, while
+stock rank FINAL obtains its cut through the original PIT observation and bound Source bootstrap. Multiple prepared
+observations cannot share a build owner because expiry of one can transition the shared build to erasing. A stock
+candidate needs one cohort-owned immutable raw rank and expiry root, plus individually bounded and closed borrowers.
+Freeze members before the physical PIT opens. Hold each member to its own opening and START custody. Materialize
+only a complete initial unseeked window, keeping every raw candidate, exact order and match evidence. A late arrival
+under a different scoring reader must open a fresh observation. Stock custody and refused stock entries remain open.
+
+[Stock arrival calculation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/reuse-arrivals.py) ·
+[Demand and admission sensitivity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/stock-arrival-bounds.json) ·
+[Stock rank dispatch](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[Rank cut proofs](../../../services/kernel/src/search/discovery-book-rank-delta.ts) ·
+[Prepared expiry custody](../../../services/kernel/src/search/public-filter-custody.ts)
