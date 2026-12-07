@@ -20,7 +20,7 @@ baseline throughput and the audit's 100× projection describe different evidence
 | P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. General single-snapshot and O(1) closing-proof claims remain unqualified. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. A general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. The cross-request registry, proposed CPU target and general byte-forwarding require complete Search timing and current disclosure proof. |
-| P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. Durable-ready Subject transport still needs the combined recovery and load qualification. |
+| P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. `e6de5539c6b96` opens fresh preparation gates on a replacement service in the same worker. Durable-ready Subject transport still needs its remaining recovery and load qualification. |
 | P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. Exact Source and History obligations still require their independently accountable roles. |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. The larger C seed still takes minutes to open both aliases. |
 | P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions, temporal GiST replacement and the 1B/3B/10B multi-shard design still require owner-specific layout and native scale qualification. |
@@ -69,10 +69,13 @@ Discovery publication and restores one source catalogue for both arms.
 [Pinned source and commands](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification) ·
 [Runner overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/durable-check-overlay.patch)
 
-The registered A and B preflights and the 12:25 UTC rechecks returned SSH exit 255 when the proxy closed the connections. The C diagnostic
-keeps the 75/15/10 proportions and has its own host and offer rate. It cannot qualify the single-A floor.
-[A recheck](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/host-a-recheck.json) ·
-[B recheck](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/host-b-recheck.json)
+The registered A and B preflights and the 12:25 UTC rechecks returned SSH exit 255 when the proxy
+closed the connections. Fresh, non-multiplexed SSH connections to both registered targets succeeded
+at 12:39 UTC, including target identification and authentication. The single-A workload then started
+with A as the only eligible host. The earlier C diagnostic retains the same 75/15/10 proportions in
+its own host and offer-rate boundary.
+[A restored connectivity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/host-a-fresh-result.json) ·
+[B restored connectivity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/host-b-fresh-result.json)
 
 ### Commands and revision custody
 
@@ -83,6 +86,7 @@ regression uses `f48d60e34dd29` to include the native kind directory reuse. Its 
 are `16166bafde11b` for the named Book request witness and `a65bb924659da` for the separate cold
 opening budget, with the existing interruption and publication checks and generation phase on timeout.
 The mixed comparison stays pinned to `ff1be212dac5c`.
+The later single-A comparison uses `f48d60e34dd29` in both arms.
 
 ```sh
 bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 470000 --max-ms 1500000 . -- \
@@ -100,11 +104,21 @@ bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 1150000 --max-ms 220
   --returns .temp/final-book-mixed . -- env BOOK_CREATE_PAIR=1 BOOK_FINAL_MIX_RATE=250 \
   bun run --cwd services/kernel check --tests-only test/search/final-book-mixed.test.ts
 
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 1150000 --max-ms 2500000 \
+  --returns .temp/final-book-mixed . -- env BOOK_CREATE_PAIR=1 BOOK_FINAL_MIX_RATE=1000 \
+  bun run --cwd services/kernel check --tests-only test/search/final-book-mixed.test.ts
+
 bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 800000 --max-ms 1800000 . -- \
   env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
   test/search/book-word-filter-http.test.ts test/search/subject-current-visibility-recovery.test.ts \
   test/search/discovery-registry.test.ts -- --test-name-pattern \
   'ordinary Book filter HTTP|lost bulk ACK|Book filter dependencies|refinement applicability|released catalogue kinds|Account handled|Account-domain negation|canonical Discovery|mounted Book first page'
+
+bun scripts/remote-check.ts --allowed-hosts c,b --estimate-ms 550000 --max-ms 1550000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
+  test/search/subject-current-visibility-recovery.test.ts test/search/preparation-gate.test.ts \
+  test/search/worker-outcome-adapter.test.ts -- --test-name-pattern \
+  'lost bulk ACK|recovered preparation waits|only search pauses'
 ```
 
 Reuse the 14 canonical-generation and Effects assertions at the unchanged tested source and the 12
@@ -130,24 +144,42 @@ completed files, followed by a remote lifetime timeout with the eighth file pend
 [Combined check output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/final-combined-c.log) ·
 [Signed fixture retest](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/signed-book-filter-retest-c.log)
 
-The consolidated retest selects the full Book journey for continuation, current withdrawal, durable
-Create and replay, and Discovery replacement. It adds Subject lost bulk acknowledgement and the
-existing registry cases under one native provision with two test slots. The separate Movie/TV withdrawal
-rerun was removed from the queue because Book withdrawal is already in the exact requested journey.
-The C mixed capture runs ahead of this retest so the probes cannot contend with the scored windows.
+The consolidated retest `mxd966wn-8b2ede29` at `f48d60e34dd29` passed seven registry cases and
+the full Book journey after the rank-cut assertion was corrected. That journey verified ordinary and
+editor exact continuation, current withdrawal, durable Create and receipt replay, and Discovery
+replacement while Subject had its own published alias. The selected Subject lost bulk ACK test passed
+its cold readiness prerequisite and failed before the interruption when the replacement Search service
+tried to reuse a stopped scope preparation gate. The other five Subject cases were filtered out.
+
+The stopped gate correctly refused work and must continue to do so. The service-restart correction
+`e6de5539c6b96` gives the new service its own gates and lets registered workflow steps resolve the
+active service when invoked. A pending workflow from the old service retains its original error.
+The focused restart run at this revision reuses the passing Book and registry receipts. It selects
+the lost ACK case, stopped-gate behavior and the real paused-worker recovery control. The separate
+Movie/TV withdrawal rerun was removed because Book withdrawal was in the requested journey.
 [C mixed command and sequencing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-mixed-c.zsh) ·
-[Targeted recovery retest command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-recovery-c.zsh) ·
+[Consolidated receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/targeted-recovery-c.log) ·
+[Focused restart check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/restart-recovery.log) ·
 [Earlier Subject run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/side-effects-wave-15/generation-isolated-c.log) ·
 [Earlier focused newer-writer pass](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/side-effects-wave-15/generation-renewal-exact-c.log)
 
 The earlier signed rerun spent 450 seconds waiting for host pressure to clear during dependency
 preparation and 191 seconds in the test file, reaching the same stale SQL assertion. Reading the
-stored capture owner before the next retry led to `16166bafde11b`. The new allocation batches the
-remaining distinct assertions and the new source change under one provisioning pass. The scheduling
-comparison remains open until the consolidated run returns. A local directory-only probe over 41
+stored capture owner before the next retry led to `16166bafde11b`. The consolidated run used one
+40-second dependency preparation and a 387-second test command for three files. It delivered the
+Book verdict and exposed a different Subject error after readiness. Host pressure itself had cleared
+before preparation, and that part of the elapsed reduction is independent of batching.
+A local directory-only probe over 41
 kinds and 10,000 calls returned one cached directory for the native registry and 10,000 assemblies
 for the same uncached inputs. It compared identical directory contents. This does not measure Search
 throughput.
+
+### Matched mixed attempt on single A
+
+The fresh A run started at `f48d60e34dd29` with a 20-second 750/s Detail, 150/s Search and 100/s Create
+offer schedule. Its restored seed, active publishers, durability and scoring use the same harness as C.
+[Single-A native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/final-matched-mixed-a.log) ·
+[Single-A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-mixed-a.zsh)
 
 ### Matched mixed result on C
 
@@ -189,6 +221,13 @@ of about 57%. Correct total RPS was 106.90 and 100.05. The pair shows the payloa
 coverage of these acknowledged origins. A throughput benefit is unverified. The smaller candidate
 backlog followed fewer acknowledged writes, so it does not establish higher publication capacity.
 The host cannot certify the single-A 750/150/100 floor or the audit's 100× projection.
+
+Returned failure counters identified `index_not_ready` on 284 and 232 Search actions despite
+verified seed visibility before load. The HTTP backends averaged 3.59 and 9.13 sampled
+`WALWrite` waiters across 75 and 82 in-window samples. The worker backends averaged 3.93 and
+4.33. These counts locate pressure during the run and leave the causal attribution open. Existing
+stage counters narrow the next Search investigation to admission and first-page custody before a
+second full mixed run is useful.
 
 The local shell wrapper used the reserved zsh variable `status` after copying back its successful
 native artifacts. The grade was regenerated directly from those original artifacts. No workload
