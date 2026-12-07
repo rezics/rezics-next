@@ -1082,9 +1082,12 @@ page latency after completion before switching off synchronous sparse deltas.
   [Follow closure](../../../services/kernel/src/library/follow-discovery.ts#L54) ·
   [Terminal iterator gate](../../../services/kernel/src/search/terminal-discovery-window.ts#L124)
 - A batched rate reservation still owes the cross-replica request budget even when the admitted write rolls back.
-  Try credits atomically reserved from the native counter with no overspend across workers. Test rollback,
-  concurrent replicas, and restart with unused credits. Charge any stricter effective rate from stranded credits
-  before adopting it.
+  Keep charging actual requests. With a four-unit window, a replica reserving four credits to admit one request
+  can force a second replica to return 429 while the window still has three unused units. A stopped replica can
+  strand those units for the entire window. Group requests already waiting only if the grouped command applies
+  each request's exact key, expiry, and all-or-none unit debit in the native decision order. Count the bounded
+  wait and use the current single-statement path as the control. Test rollback and concurrent replicas at the
+  last available unit, including a multi-unit request and replay of a durable chunk.
   [Native rate admission](../../../services/kernel/src/access/write-rate.ts#L36)
 - First test equal deferred birth inputs alongside one narrow Search closing witness and measure the remaining
   role-frontier contention on exact source. Run an independent Home or publication probe where a ready native
