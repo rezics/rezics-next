@@ -1,6 +1,11 @@
 # Grouping different public Subject reads on one replica
 
-Price a set-oriented read of several independently requested public Subjects at the native Detail boundary. One owner transaction could serve several simultaneous originals at the same eligible read phase. Keep the primary read and the later summary in separate cohorts. The first implementation discriminator uses pairs of different works. Same-key coalescing in a few-millisecond gather window finds no recurring title on the ideal offered schedule.
+Price a set-oriented read of several independently requested public Subjects at the native Detail boundary. One owner transaction could serve several simultaneous originals at the same eligible read phase. Keep the primary read and the later summary in separate cohorts. The first implementation discriminator uses pairs of different works. Same-key coalescing in a few-millisecond gather window finds no recurring title on the diversified
+historical schedule. A separate one-Book mixed fixture did repeatedly offer the same original. Native
+anonymous Global Detail now groups matching callers already waiting for admission and closes that
+group before its first native observation. It introduces no gather delay. The measured repeated-key
+burst and the independent eight-Book control bound the result for those two rosters.
+[Native comparison](neon-qualification.md#queued-anonymous-detail-reads)
 
 ## Complete public Detail under sustained arrivals
 
