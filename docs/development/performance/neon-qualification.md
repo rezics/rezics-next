@@ -78,9 +78,10 @@ keeps the 75/15/10 proportions and has its own host and offer rate. It cannot qu
 
 Run the combined check in the private detached checkout at `ff1be212dac5c7c6fa34821f5731c94fdfc79a54`.
 The runner overlay SHA-256 is `5b2f098706298386cfd0a89f3ef78cdd03fcca80a740da5e6627933dbdbab399`.
-The later fixture-only rank-key forwarding change is `11eafaa457595`. It does not change Kernel application code.
-The recovery retest also includes `a65bb924659da`, which budgets cold opening separately from the
-existing interruption and publication checks and records the actual generation phase on timeout.
+The first Book fixture-only rerun used `11eafaa457595` for rank-key forwarding. The targeted
+regression uses `16166bafde11b` for the named Book request witness and includes `a65bb924659da` for
+the separate cold opening budget, with the existing interruption and publication checks and generation
+phase on timeout. All three commits affect tests only.
 
 ```sh
 bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 470000 --max-ms 1500000 . -- \
@@ -98,10 +99,11 @@ bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 1150000 --max-ms 220
   --returns .temp/final-book-mixed . -- env BOOK_CREATE_PAIR=1 BOOK_FINAL_MIX_RATE=250 \
   bun run --cwd services/kernel check --tests-only test/search/final-book-mixed.test.ts
 
-bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 490000 --max-ms 1300000 . -- \
+bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 900000 --max-ms 1900000 . -- \
   env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
-  test/search/subject-current-visibility-recovery.test.ts test/search/type-collection-rank-http.test.ts \
-  -- --test-name-pattern 'lost bulk ACK|guards a withdrawn hit'
+  test/search/book-word-filter-http.test.ts test/search/subject-current-visibility-recovery.test.ts \
+  test/search/type-collection-rank-http.test.ts \
+  -- --test-name-pattern 'ordinary Book filter HTTP|lost bulk ACK|guards a withdrawn hit'
 ```
 
 Reuse the 14 canonical-generation and Effects assertions at the unchanged tested source and the 12
@@ -120,19 +122,20 @@ completed files, followed by a remote lifetime timeout with the eighth file pend
 | Book rank-window reader | 11 passed |
 | Discovery ordinary dispatch and projection custody | 8 passed across two files |
 | Durable canonical Book birth and exact home admission | 2 passed across two files |
-| Exact Book filter and rebuild | 1 failed. It returned the correct first page and Detail, then could not find a retained rank cut before resuming the split page. The test fixture omitted the configured rank keys from both the worker and HTTP environments. The fixture retest at `11eafaa457595` supplies the same isolated signer to both. |
+| Exact Book filter and rebuild | 1 failed. It returned the correct first page and Detail, then could not find a retained rank cut before resuming the split page. Retest `mxd7xowr-d0f01b4d` at `11eafaa457595` forwarded the signer and reproduced the same failure. Source inspection found that a named request stores the exact filter on the request bootstrap while referencing the published registration's shared read definition. The second fixture adjustment checks the named request capture and still requires the open native rank cut. |
 | Installed Subject visibility and recovery | 6 failed at the initial 60-second readiness gate. None reached the injected interruption, recovery or visibility assertions. |
-| Native public-filter generation completion | Remote lifetime timeout after 1,410 seconds, without a file verdict. A read-only query observed an adopted, sealed original Source and the Subject scan advancing in pass 3. The four scenarios have prior targeted native receipts under the standard check fixture. |
+| Native public-filter generation completion | Remote lifetime timeout after 1,410 seconds, without a file verdict. A read-only query observed an adopted, sealed original Source and the Subject scan advancing in pass 3. An earlier run recorded three passes and one newer-writer failure in the standard check fixture. The revised newer-writer case subsequently passed on its own. |
 
 [Combined check output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/final-combined-c.log) ·
 [Signed fixture retest](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/signed-book-filter-retest-c.log)
 
-The targeted retest covers lost bulk acknowledgement and a withdrawn hit under the longer cold opening budget.
-The separate Subject generation completion and Discovery recovery receipts cover their respective
-native boundaries.
-The C mixed capture is scheduled after the native checks release the host.
+The queued targeted retest covers Book continuation and rebuild, lost bulk acknowledgement, and a
+withdrawn hit under the longer cold opening budget. The C mixed capture started after the first two
+native checks released the host and runs ahead of this targeted retest.
 [C mixed command and sequencing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-mixed-c.zsh) ·
-[Targeted recovery retest command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-recovery-c.zsh)
+[Targeted recovery retest command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-recovery-c.zsh) ·
+[Earlier Subject run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/side-effects-wave-15/generation-isolated-c.log) ·
+[Earlier focused newer-writer pass](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/side-effects-wave-15/generation-renewal-exact-c.log)
 
 The earlier matched C Create-only diagnostic used four listeners, 100 scheduled Create offers per second,
 the same restored seed and actors, and a 20-second window. It recorded 53.45 timely durable Creates/s
