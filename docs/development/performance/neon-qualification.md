@@ -12,7 +12,7 @@ specific evidence still needed. The 100× projection remains an open target.
 
 | Neon item | Status | Installed work or remaining decision |
 | --- | --- | --- |
-| P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Native A verifies four direct listeners and pooled connection totals. The mounted parser budget uses one shared counter. Matched A throughput under the new launcher is still required before choosing a default. The historical one- and four-process rates span distinct revisions and seeds. |
+| P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Matched A measured 110.95 correct/s with one listener and 77.95 with four at the same configured totals. The four-listener mode remains available for controlled topologies. `4fd49115be701` charges owner body readers to the shared ingress counter. |
 | P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. The all-route single-entry and one-checkout targets remain open. |
 | P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
@@ -1178,3 +1178,179 @@ queue depth and age.
 [A four-listener lifecycle and readiness](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/http-worker-topology/native-listeners-readiness-a.log) ·
 [A readiness input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/http-worker-topology/readiness-input.sha256) ·
 [Bun worker runtime](https://bun.com/docs/runtime/workers)
+
+### Matched CLI listener comparison
+
+The comparison uses `c2ae14ae709e3` with a private workload overlay that sets PostgreSQL
+durability and mounts the audited schedule. The HTTP path enters through the ordinary CLI
+over direct sockets. One and four listeners share the same totals of 32 normal permits,
+40 data connections, four dedicated health connections, four bearer permits, 32 waiting
+positions and two reserved normal return positions. Verification reads the actual listening
+sockets and PostgreSQL connection total before and after the offered window.
+
+Both arms restore the same PostgreSQL seed and actor schedule. The isolated OpenSearch
+targets and workers certify the same Book journey before issuing traffic. The window
+offers 750 Detail reads, 150 complete Book Search journeys and 100 durable Creates per
+second for 20 seconds. Scoring counts scheduled originals, includes failed and unsent
+work and joins Search refusal request IDs to their server receipts where available.
+
+A run `mxdkkvdq-257022d1` stopped in CLI readiness before any offered traffic. The
+fixture polled a reused `Bun.file` object that retained an early empty file size. A
+subprocess probe at the pinned runtime reproduced the stale read and showed that a fresh
+object sees the emitted address. The retry refreshes the file object and retains the CLI
+stdout in returned artifacts for diagnosis.
+
+A run `mxdks9tn-930ff767` recorded the single-listener route scores. It opened all
+44 configured HTTP PostgreSQL sessions, reached both publication owners and froze
+the exact Book journey. After load it held 35 sessions. An overly strict harness
+assertion expected every connection to remain open at client drain and stopped the
+run before saving the collected publication counters and starting the second arm.
+The amended fixture enforces the upper limit, saves the arm receipt before teardown
+assertions, and checks a byte-identical replay of one timed durable Create after
+capturing queue state.
+
+| Scheduled original | Correct/s | Failed | Correct after cutoff | Unissued |
+| --- | ---: | ---: | ---: | ---: |
+| Detail | 95.30 | 13,042 | 52 | 0 |
+| Search journey | 0 | 2,996 | 4 | 0 |
+| Durable Create | 1.15 | 1,972 | 5 | 0 |
+
+The single-listener arm dispatched all 20,000 scheduled originals. No route reached
+95% timely correctness, so neither scheduled p95 nor p99 is available. Native receipt
+grading counted 28 durable births. Search returned 18 exact first pages, four exact
+continuations and four exact linked Details. Request IDs joined 2,622 first-page
+overload responses to the initial native enqueue, nine to shared owner readiness
+admission and 311 to admission without a specific owning stage. The sampled HTTP
+sessions averaged 20.68 idle in a transaction and 3.46 active. Publication queue
+counters and the four-listener arm remain missing for this run.
+
+A run `mxdl6k1a-643e03f0` included the initial owner parser overlay. Both publication
+owners covered the seed. The child reference command failed to close the exact
+fixture before the offered window, and the wrapper discarded its diagnostic text.
+The next run uses the installed CLI revision and calls the same reference function
+directly. It records the response status and exact mismatch for each failed
+reference, and preserves an arm's receipt when the other arm's precondition fails.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 1150000 --max-ms 2700000 \
+  --returns .temp/final-book-mixed . -- env BOOK_CREATE_PAIR=1 BOOK_FINAL_MIX_RATE=1000 \
+  KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only test/search/final-book-mixed.test.ts
+python3 ../grade-listener-mix.py .temp/final-book-mixed
+```
+
+[Initial A run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-real-listener-mix-a.log) ·
+[Single-listener score and error grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/baseline-only-grade.json) ·
+[Single-listener A run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-real-listener-mix-a-retry.log) ·
+[Listener comparison input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/mixed-direct-reference-input.sha256)
+
+#### Completed comparison on A
+
+Run `mxdlkeqp-54ae8c62` passed the exact reference, scheduled load, durable receipt
+replay and publication checks in both arms. It used `c2ae14ae709e3` and the
+direct-reference overlay recorded above. The later owner-parser and logging changes
+have independent regression receipts. Both arms used the same pool, permit and queue
+totals, ordered fixture digest and durability settings. The one-listener arm ran
+first. The four-listener topology was observed at boot, before traffic and at drain.
+
+| Original | Correct/s, one | Correct/s, four | Failed, one / four | Late correct, one / four | Unissued, one / four |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Detail | 109.65 | 76.15 | 12,757 / 12,570 | 50 / 27 | 0 / 880 |
+| Search journey | 0 | 0.80 | 2,996 / 2,806 | 4 / 2 | 0 / 176 |
+| Durable Create | 1.30 | 1.00 | 1,969 / 1,862 | 5 / 0 | 0 / 118 |
+
+Total timely correct throughput was 110.95/s with one listener and 77.95/s with four,
+29.7% lower in the four-listener arm. The one-listener issuer sent all 20,000 scheduled
+originals plus one boundary ordinal. The four-listener issuer sent 18,826 planned
+originals and reported 1,200 k6 drops over its 20,026 recorded slots. The 1,174 unsent
+originals in the table use the fixed 20,000-original plan. Both arms settled all
+issued work. No route reached 95% timely correctness in either arm, leaving
+scheduled-arrival p95 and p99 unavailable.
+
+Both physical indexes contained all 31 acknowledged durable births from the one-listener
+arm and all 20 from the four-listener arm. Discovery and Subject each had zero pending
+births and no oldest pending age for that cohort at client drain and final observation.
+Whole-owner backlog and age still need a snapshot at those boundaries.
+Each post-window replay matched the bytes of its original HTTP 201 and added no
+timed original. One durable ordinal matched in the two arms.
+
+The sampled foreground PostgreSQL state averaged 20.42 idle-in-transaction
+sessions with one listener and 16.83 with four. Active sessions averaged 3.25 and
+7.75. Both arms opened 44 HTTP sessions, with 35 and 30 at drain. Timed Search steps
+produced 12 versus 177 exact first pages, four versus 50 exact continuations, and
+four versus 18 exact linked Details. The four-listener arm finished 16 full journeys
+before cutoff. Request receipts join 2,590 first-page overload responses with one
+listener and 2,530 with four to the initial native enqueue.
+
+The result supports keeping the CLI's conservative default for this offered mix
+and aggregate budget. The comparison still falls short of every capacity floor.
+The observed drop count includes issuer limits on the same host. Isolate that cost
+from listener queue partitioning when pricing a topology or issuer change. Cold
+publication took about 237 and 247 seconds from each publisher boot to exact seed
+coverage.
+
+[Completed A check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-real-listener-mix-a-direct.log) ·
+[Matched route, publication and replay grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/matched-cli-grade.json)
+
+### Owner-parsed body ingress
+
+`4fd49115be701` binds an ingress reservation to the native Request. Content JSON
+readers and the Stripe raw reader use the same host-wide ledger as the standard
+parser at their first read boundary. Each retains its own byte limit and the
+existing parse, signature, authorization and effect order. The HTTP problem
+renderer preserves an ingress refusal if the router wraps it as a syntax error.
+Response completion releases the reservation.
+
+B run `mxdkoy9d-1a1b3197` passed 17 body transport cases, two Stripe cases and one
+native moderation revocation case. Four other fixture files failed before the
+selected parser assertion: Media seed metadata violated its check constraint,
+report setup received 401 creating its seed scheme, Source Fence bootstrap
+required a missing receipt key, and the thread fixture requested an unavailable
+Board Scheme route. Their specific business-flow coverage remains open.
+
+The focused B run `mxdldk3j-ad098490` passed the exact Stripe signature and
+durable enqueue case and the standard parser's reservation lifecycle. It
+reproduced a test fixture preflight error after an owner JSON parser had already
+returned the correct 503 and 413 responses. The corrected fixture in
+`mxdlizb9-6b9b7541` passed scoped compiler, lint and format and verified 503
+with zero body reads, the original 413 limit and stream cancellation, zero held
+bytes after each failure, and exact JSON acceptance after the budget was freed.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b --estimate-ms 160000 --max-ms 650000 . -- \
+  env KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check \
+  src/http/app.ts src/http/body.ts test/http/body-limit.test.ts -- --test-name-pattern 'an owner JSON reader'
+```
+
+[Grouped B runtime and fixture diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-custom-ingress-b.log) ·
+[Stripe and standard parser lifecycle on B](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-ingress-refusal-b.log) ·
+[Owner parser and scoped compiler on B](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-ingress-refusal-b-retry.log) ·
+[Final B input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/custom-ingress-json-final-input.sha256)
+
+### Structured admission refusal logging
+
+`d937603726306` reports bounded admission decisions with the request ID, lane,
+stage and reason. It preserves the route when one is mounted, the existing
+503 response and retry header. Search logs identify owner-readiness entry separately
+from ordinary entry and permit return. Unexpected failures retain diagnostic stacks.
+
+The earlier single-listener arm `mxdks9tn-930ff767` emitted 16,155 stack-bearing
+records identified at the two queue-full branches. Those records occupied 15,080,234
+bytes. Reserializing the same records in the new form projects about 3,956,132 bytes.
+The projection measures diagnostic output size. It has no CPU or goodput estimate.
+
+The first B batch `mxdlu64u-37bbff65` passed scoped TypeScript, formatting and lint,
+the admission-yield tests and HTTP problem tests. Its real mounted Book Search
+reported the normalized route, request ID and structured refusal. The synthetic
+problem test expected a mounted route on an unregistered fixture. The follow-up
+`mxdm04o2-da6d3a0f` passed with the response ID, 503, retry header, HTTP method,
+refusal details and absence of the formatted stack.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b --estimate-ms 100000 --max-ms 500000 . -- \
+  env KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/admission.test.ts -- --test-name-pattern 'an overloaded request is served as a problem document'
+```
+
+[Admission byte estimate](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/compact-admission-bytes.json) ·
+[Scoped compiler and mounted Search on B](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-compact-admission-b.log) ·
+[Admission problem document on B](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/native-compact-admission-b-retry.log)
