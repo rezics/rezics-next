@@ -3508,16 +3508,9 @@ export function createPublicFilterCustody(
             cost: meter,
           };
         let publishedHome = false;
-        if (
+        const checkHomeOrder =
           homeOrderObservation(input.snapshot.observation) &&
-          /discovery-g[1-9][0-9]*$/.test(input.consumer.physicalTarget)
-        ) {
-          const {
-            rows: [readers],
-          } = await sql(pool, meter, drainHomeOrderReads, [input.snapshot.observation]);
-          if (!readers?.drained) throw new Failure('deadline');
-          publishedHome = readers.published === true;
-        }
+          /discovery-g[1-9][0-9]*$/.test(input.consumer.physicalTarget);
         const lastReferenceOrPits = `WITH last_ref AS MATERIALIZED (
           SELECT expires_at FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2)
           ORDER BY expires_at DESC LIMIT 1)
@@ -3525,6 +3518,18 @@ export function createPublicFilterCustody(
           UNION ALL (SELECT NULL::bigint,id,locator FROM search.public_filter_pit
             WHERE (partition_no,observation)=($1,$2) AND state='owned' AND NOT EXISTS (SELECT FROM last_ref)
             ORDER BY id LIMIT 32)`;
+        const inventory = committedFence
+          ? `SELECT o.state,inventory.*
+             FROM search.public_filter_observation o
+             LEFT JOIN (${lastReferenceOrPits}) inventory ON o.state='closing'
+             WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3 AND o.state IN ('closing','closed')`
+          : lastReferenceOrPits;
+        // The close fence already excludes new readers. Check the Home reader lock in the first inventory exchange.
+        const firstInventory = checkHomeOrder
+          ? `WITH readers AS MATERIALIZED (${drainHomeOrderReads('$2')})
+             SELECT readers.*, inventory.* FROM readers LEFT JOIN (${inventory}) inventory ON readers.drained`
+          : inventory;
+        const inventoryValues = committedFence ? [...values, encode(input)] : values;
         let expiredReference = false;
         let owned: { id: string; locator: string }[] | undefined;
         const signal = drainSignal(input.snapshot.observation);
@@ -3534,19 +3539,13 @@ export function createPublicFilterCustody(
           // Release signals can advance a wait; every advance re-reads durable state before deletion.
           for (let attempt = 0; attempt < 3; attempt++) {
             check(context);
-            const refs = await sql(
-              pool,
-              meter,
-              committedFence
-                ? `SELECT o.state,inventory.*
-                   FROM search.public_filter_observation o
-                   LEFT JOIN (${lastReferenceOrPits}) inventory ON o.state='closing'
-                   WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3 AND o.state IN ('closing','closed')`
-                : lastReferenceOrPits,
-              committedFence ? [...values, encode(input)] : values,
-            );
+            const refs = await sql(pool, meter, attempt === 0 ? firstInventory : inventory, inventoryValues);
+            if (attempt === 0 && checkHomeOrder) {
+              if (refs.rows[0]?.drained !== true) throw new Failure('deadline');
+              publishedHome = refs.rows[0].published === true;
+            }
             if (committedFence) {
-              if (!refs.rowCount) throw new Failure('observation_lost');
+              if (refs.rows[0]?.state == null) throw new Failure('observation_lost');
               if (refs.rows[0].state === 'closed') {
                 // The receipt may outlive a native close completed by another owner.
                 // Check exact Source retirement again, with no physical work to repeat.
@@ -4212,7 +4211,7 @@ export async function stepRetainedObservationErasure(
     if (homeOrderObservation(copy.observation) && q && /discovery-g[1-9][0-9]*$/.test(q.consumer.physicalTarget)) {
       const {
         rows: [readers],
-      } = await sql(pool, meter, drainHomeOrderReads, [copy.observation]);
+      } = await sql(pool, meter, drainHomeOrderReads('$1'), [copy.observation]);
       if (!readers?.drained) return { state: 'pending', reason: 'in-use', cost: meter };
       publishedHome = readers.published === true;
     }

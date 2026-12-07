@@ -2,11 +2,15 @@
  * shared lock before reading the live observation in a new READ COMMITTED statement. */
 export const lockHomeOrderRead = 'SELECT pg_try_advisory_xact_lock_shared(hashtextextended($1,742)) AS locked';
 
-export const drainHomeOrderReads = `WITH view AS (
-  SELECT EXISTS (SELECT FROM search.public_filter_pit_claim
-    WHERE (partition_no,bootstrap)=(0,substring($1::text from 3)::uuid) AND home_published_at IS NOT NULL) AS published
-) SELECT published, CASE WHEN published THEN pg_try_advisory_xact_lock(hashtextextended($1,742)) ELSE true END AS drained
-  FROM view`;
+export function drainHomeOrderReads(observation: '$1' | '$2') {
+  return `WITH view AS (
+    SELECT EXISTS (SELECT FROM search.public_filter_pit_claim
+      WHERE (partition_no,bootstrap)=(0,substring(${observation}::text from 3)::uuid)
+        AND home_published_at IS NOT NULL) AS published
+  ) SELECT published,
+    CASE WHEN published THEN pg_try_advisory_xact_lock(hashtextextended(${observation},742)) ELSE true END AS drained
+    FROM view`;
+}
 
 export function homeOrderObservation(value: string): boolean {
   return /^0:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);

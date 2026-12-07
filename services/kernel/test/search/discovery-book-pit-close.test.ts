@@ -2,6 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { createPool } from '../../src/database/pool.ts';
 import { withBookBindingSteps } from '../../src/request/book-binding-steps.ts';
 import { closeExhaustedBookFirstWindow, singlePageControls } from '../../src/search/book-page-controls.ts';
+import { lockHomeOrderRead } from '../../src/search/home-order-lock.ts';
 import {
   closeFencedBookLease,
   createPublicFilterCustody,
@@ -316,6 +317,48 @@ test('an exhausted independent Book PIT closes all rotations and the exact Sourc
   expect(closed.status).toBe('closed');
   expect('sourceRetired' in closed).toBe(false);
   expect(await stillClaimed.state()).toEqual({ search: 'closed', source: 'adopted', owned: 0 });
+}, 30_000);
+
+test('the fenced PIT inventory waits for a published Home reader and checks outstanding engine tasks', async () => {
+  const f = await seed(true);
+  const observation = f.first.snapshot.observation;
+  await pool.query(
+    `UPDATE search.public_filter_pit_claim SET home_published_at=$2,home_release_head=1
+     WHERE (partition_no,bootstrap)=(0,substring($1 from 3)::uuid)`,
+    [observation, Date.now()],
+  );
+
+  const requests: string[] = [];
+  const engine: OpenSearch = {
+    async request<T>(method: string, path: string) {
+      requests.push(`${method} ${path}`);
+      const body = method === 'DELETE' ? { pits: [{ pit_id: 'pit0', successful: true }] } : { tasks: [] };
+      return { status: 200, body: body as T };
+    },
+    async bulk() {
+      throw new Error('Unexpected engine write');
+    },
+  };
+  const holder = await pool.connect();
+  try {
+    await holder.query('BEGIN READ ONLY');
+    expect((await holder.query(lockHomeOrderRead, [observation])).rows[0]?.locked).toBe(true);
+    expect(await custody.closeObservation(f.first, engine, f.context)).toMatchObject({
+      status: 'unavailable',
+      reason: 'deadline',
+    });
+    expect(requests).toEqual([]);
+    expect(await f.state()).toEqual({ search: 'closing', source: 'adopted', owned: 1 });
+  } finally {
+    await holder.query('ROLLBACK').finally(() => holder.release());
+  }
+
+  expect(await custody.closeObservation(f.first, engine, f.context)).toMatchObject({
+    status: 'closed',
+    cost: { statements: 3, engineRequests: 2 },
+  });
+  expect(requests).toEqual(['DELETE /_search/point_in_time', 'GET /_tasks']);
+  expect(await f.state()).toEqual({ search: 'closed', source: 'adopted', owned: 0 });
 }, 30_000);
 
 test('a restarted Book closer settles the durable FINAL lease and its original Source', async () => {
