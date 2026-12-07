@@ -24,6 +24,7 @@ import checkpointWithdrawal from './checkpoint-relation-withdrawal.sql';
 import lockSources from './lock-relation-publication-sources.sql';
 import planRepair from './plan-relation-publication-repair.sql';
 import planPublication from './plan-relation-publication.sql';
+import pruneSparseScan from './links-prune-sparse-scan.sql';
 import readDelivery from './read-relation-publication-delivery.sql';
 import readNextPublication from './read-next-relation-publication.sql';
 import recordPublication from './record-relation-publication.sql';
@@ -34,7 +35,13 @@ import removeWithdrawnMembers from './remove-withdrawn-relation-members.sql';
 
 export type RelationRepairMarker = Readonly<{ publication_id: string; slot_id: string }>;
 type PublicationOrigin = Pick<Envelope, 'partition' | 'epoch' | 'position'>;
-export type RelationPublicationAttempt = Readonly<PublicationOrigin & { id: string; generation: number }>;
+export type RelationPublicationAttempt = Readonly<
+  PublicationOrigin & {
+    id: string;
+    generation: number;
+    authorizeSparseDispatch?: (tx: CommandTransaction) => Promise<boolean>;
+  }
+>;
 type PublicationTransition = 'armed' | 'projected' | 'settling' | 'retiring' | 'abandoned' | 'complete';
 type RelationPublicationStep = 'advanced' | 'waiting' | 'complete';
 export type RelationSourceEvent = Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
@@ -510,7 +517,7 @@ export async function stepRelationPublication(
     withdrawn: ReadonlySet<string>,
   ) => Promise<boolean>,
   repair: RepairProjectedRelation,
-  directTargets = false,
+  authorizeSparseDispatch?: RelationPublicationAttempt['authorizeSparseDispatch'],
 ): Promise<RelationPublicationStep> {
   const work = await readRelationPublication(pool, envelope);
   if (!work) return 'waiting';
@@ -521,6 +528,7 @@ export async function stepRelationPublication(
     position: envelope.position,
     id: work.publication_id,
     generation: work.generation,
+    ...(authorizeSparseDispatch && { authorizeSparseDispatch }),
   };
   const commit = async (write: (tx: CommandTransaction) => Promise<boolean>) =>
     (
@@ -535,7 +543,11 @@ export async function stepRelationPublication(
   if (work.phase === 'retiring' || work.phase === 'settling') {
     const delivery = await deliverRelationPublicationPage(pool, attempt, 'settle');
     if (delivery !== 'idle') return progress(delivery === 'delivered');
-    if (work.phase === 'settling') return (await transition('complete')) ? 'complete' : 'waiting';
+    if (work.phase === 'settling') {
+      if (work.scan_pending)
+        return progress(await commit(async (tx) => (await pruneSparseScan.run(tx, attemptInput(attempt))).length > 0));
+      return (await transition('complete')) ? 'complete' : 'waiting';
+    }
     await transition('abandoned');
     return 'waiting';
   }
@@ -551,7 +563,9 @@ export async function stepRelationPublication(
     }
     switch (work.phase) {
       case 'queued':
-        return progress((await prepareRelationPublication(pool, envelope, directTargets)) !== null);
+        return progress(
+          (await prepareRelationPublication(pool, envelope, authorizeSparseDispatch !== undefined)) !== null,
+        );
       case 'arming': {
         const delivery = await deliverRelationPublicationPage(pool, attempt, 'arm');
         if (delivery === 'idle') return progress(await transition('armed'));

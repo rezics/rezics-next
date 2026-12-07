@@ -1,0 +1,113 @@
+import type { Pool, PoolClient } from 'pg';
+import type { CommandTransaction } from '../command/command.ts';
+import { readProjectorEnvelopePage, type Envelope } from '../events/log.ts';
+import { relationRelayFootprint } from './link-projection-inputs.ts';
+import readWaits from './links-blocked-publication-homes.sql';
+import checkBasis from './links-check-sparse-basis.sql';
+import lockDispatch from './links-lock-sparse-dispatch.sql';
+import saveScan from './links-save-sparse-scan.sql';
+import directSubjects from './links-sparse-direct-subjects.sql';
+import overlapsEarlier from './links-sparse-overlap.sql';
+import { withReadTransaction } from './read.ts';
+import { readRelationPublication } from './relation-publication.ts';
+
+export function readRelationWaits(client: PoolClient, consumer: string, homes: number[]) {
+  return readWaits.run(client, { consumer, homes });
+}
+
+type IdentityBasis = Record<string, readonly [epoch: number, generation: string]>;
+
+/** The original checkpoint stays parked. Each page records only skipped dependencies and its own scan position. */
+export async function scanRelationPublications(pool: Pool, consumer: string, envelopes: readonly Envelope[]) {
+  const head = envelopes[0]!;
+  const page = await withReadTransaction(pool, async (client) => {
+    const [wait] = await readRelationWaits(client, consumer, [head.partition]);
+    if (wait?.epoch !== head.epoch || wait.barrier || !wait.pending_through || !wait.generation) return;
+    if (!wait.checkpoint_position || BigInt(wait.checkpoint_position) !== head.position - 1n) return;
+    const origin = { partition: head.partition, epoch: head.epoch, origin: String(head.position) };
+    const previous = wait.scanned_through ?? String(head.position);
+    const stored = (wait.identity_basis ?? {}) as IdentityBasis;
+    const prior = await checkBasis.run(client, { identity_basis: stored });
+    if (prior?.state === 'unavailable') return;
+    const barrier = {
+      ...origin,
+      generation: wait.generation,
+      previous,
+      through: previous,
+      barrier: true,
+      subjects: [] as string[],
+      identity_basis: {},
+    };
+    const footprint = relationRelayFootprint(head);
+    if (prior?.state !== 'current' || !footprint?.marked) return { save: barrier };
+    const earlier = wait.scanned_through ? new Set<string>() : footprint.subjects;
+    const after = BigInt(previous);
+    const through = BigInt(wait.pending_through);
+    const intake =
+      after === head.position ? envelopes.filter(({ position }) => position > after && position <= through) : [];
+    const candidates = intake.length
+      ? intake
+      : await readProjectorEnvelopePage(client, { partition: head.partition, epoch: head.epoch, after, through });
+    if (!candidates.length) return { save: barrier };
+
+    let scanned = after;
+    let dispatch: Envelope | undefined;
+    let stopped = false;
+    for (const candidate of candidates) {
+      const scope = relationRelayFootprint(candidate);
+      if (!scope) {
+        stopped = true;
+        break;
+      }
+      if (scope.marked) {
+        const publication = await readRelationPublication(client, candidate);
+        if (!publication) {
+          stopped = true;
+          break;
+        }
+        if (publication.phase === 'complete') {
+          scanned = candidate.position;
+          continue;
+        }
+        const subjects = [...scope.subjects];
+        if (
+          !subjects.some((subject) => earlier.has(subject)) &&
+          !(await overlapsEarlier.run(client, { ...origin, subjects }))?.overlaps
+        ) {
+          dispatch = candidate;
+          break;
+        }
+      }
+      scanned = candidate.position;
+      for (const subject of scope.subjects) earlier.add(subject);
+    }
+    const eligible = dispatch ? relationRelayFootprint(dispatch)!.subjects : [];
+    const direct = await directSubjects.run(client, { subjects: [...new Set([...earlier, ...eligible])] });
+    if (direct?.state === 'unavailable') return;
+    if (direct?.state !== 'direct') return { save: barrier };
+    const basis = direct.basis as IdentityBasis;
+    const changed = Object.entries(basis).some(
+      ([home, [epoch, generation]]) => stored[home]?.[0] !== epoch || stored[home]?.[1] !== generation,
+    );
+    return {
+      ...(stopped || scanned !== after || !wait.scanned_through || changed
+        ? {
+            save: {
+              ...barrier,
+              through: String(scanned),
+              barrier: stopped,
+              subjects: [...earlier],
+              identity_basis: basis,
+            },
+          }
+        : {}),
+      ...(dispatch && { dispatch, proof: { ...origin, through: String(scanned) } }),
+    };
+  });
+  if (page?.save && (await saveScan.run(pool, page.save)).length !== 1) return;
+  if (page?.dispatch)
+    return {
+      envelope: page.dispatch,
+      authorize: async (tx: CommandTransaction) => (await lockDispatch.run(tx, page.proof!))?.current === true,
+    };
+}

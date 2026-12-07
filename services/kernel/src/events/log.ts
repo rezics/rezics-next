@@ -1,5 +1,6 @@
 import readProjectionSuffix from './read-projection-suffix.sql';
 import type { Pool, PoolClient } from 'pg';
+import { MAX_COMMAND_EVENTS } from '../command/command.ts';
 import { lookupEventType } from './catalogue.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import advanceCheckpoint from './advance-checkpoint.sql';
@@ -223,6 +224,27 @@ export async function readCommittedProjectionEnvelope(
   if (rows.length > maximum || rows.some((row) => row.data === null)) return;
   const { envelopes, reason } = parseRows(rows, partition, { epoch, position: after });
   if (!reason && envelopes.length === 1 && envelopes[0]!.position === position) return envelopes[0];
+}
+
+/** Read a bounded, contiguous page without certifying consumer coverage. */
+export async function readProjectorEnvelopePage(client: Pick<PoolClient, 'query'>, suffix: ProjectionSuffix) {
+  if (suffix.after <= 0n || suffix.through <= suffix.after) return [];
+  const rows = await projectionSuffixRows(client, [suffix], BATCH_ENVELOPES, true);
+  const first = rows[0];
+  if (first?.event_count && first.event_count > BATCH_ENVELOPES && first.event_count <= MAX_COMMAND_EVENTS) {
+    // A single authoring command can exceed the shared page budget. Keep the envelope atomic.
+    const through = suffix.after + 1n;
+    rows.splice(
+      0,
+      rows.length,
+      ...(await projectionSuffixRows(client, [{ ...suffix, through }], first.event_count, true)),
+    );
+  } else if (rows.length > BATCH_ENVELOPES) {
+    rows.length = BATCH_ENVELOPES;
+  }
+  const { envelopes } = parseRows(rows, suffix.partition, { epoch: suffix.epoch, position: suffix.after });
+  const gap = envelopes.findIndex(({ position }, index) => position !== suffix.after + BigInt(index + 1));
+  return gap === -1 ? envelopes : envelopes.slice(0, gap);
 }
 
 /** Certify complete per-home suffixes on one snapshot within a single shared event budget. */

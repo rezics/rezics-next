@@ -9,7 +9,7 @@ WITH wanted AS (
     WHEN 'abandoned' THEN 'retiring' WHEN 'complete' THEN 'settling'
   END AS before
   FROM wanted
-)
+), advanced AS (
 UPDATE semantic.relation_publication AS publication
 SET phase = CASE WHEN successor.action = 'abandoned' THEN 'queued' ELSE successor.action END,
     origin_input = CASE WHEN successor.action = 'complete' THEN NULL ELSE publication.origin_input END,
@@ -20,6 +20,11 @@ WHERE (publication.partition_no, publication.origin_epoch, publication.origin_po
   AND publication.publication_id = successor.publication_id AND publication.phase = successor.before
   AND publication.withdrawal IS NULL
   AND (successor.action <> 'settling' OR publication.repair_exhausted)
+  AND (successor.action <> 'complete' OR NOT EXISTS (
+    SELECT FROM semantic.relation_publication_scan_subject AS scope
+    WHERE (scope.partition_no, scope.origin_epoch, scope.origin_position) =
+          (publication.partition_no, publication.origin_epoch, publication.origin_position)
+  ))
   AND (successor.action <> 'armed' OR NOT EXISTS (
     SELECT FROM semantic.relation_publication_delivery AS delivery
     WHERE (delivery.partition_no, delivery.origin_epoch, delivery.origin_position, delivery.generation)
@@ -32,4 +37,11 @@ WHERE (publication.partition_no, publication.origin_epoch, publication.origin_po
         = (publication.partition_no, publication.origin_epoch, publication.origin_position, publication.generation)
       AND delivery.settlement_receipt IS NULL
   ))
-RETURNING publication.phase;
+RETURNING publication.partition_no, publication.origin_epoch, publication.origin_position, publication.phase
+), released_scan AS (
+  DELETE FROM semantic.relation_publication_scan AS scan USING advanced
+  WHERE (scan.partition_no, scan.origin_epoch, scan.origin_position) =
+        (advanced.partition_no, advanced.origin_epoch, advanced.origin_position)
+    AND advanced.phase = 'complete'
+)
+SELECT phase FROM advanced;

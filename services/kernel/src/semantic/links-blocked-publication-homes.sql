@@ -1,13 +1,13 @@
 -- A frozen repair page and the native deletion already retain the wait across worker restarts.
 -- A private, missing, or purging candidate needs a worker to resolve terminal authority.
 SELECT home.partition_no, home.epoch, checkpoint.position::text AS checkpoint_position,
+  publication.generation, scan.through_position::text AS scanned_through,
+  scan.identity_basis, COALESCE(scan.barrier, false) AS barrier,
   (
     SELECT future.origin_position::text FROM semantic.relation_publication AS future
     WHERE (future.partition_no, future.origin_epoch) = (home.partition_no, home.epoch)
-      AND future.origin_position > publication.origin_position
-      AND future.origin_position <= checkpoint.position + :window_size::integer
+      AND future.origin_position > COALESCE(scan.through_position, publication.origin_position)
       AND future.phase <> 'complete'
-      AND future.origin_input ->> 'subject' <> publication.origin_input ->> 'subject'
     ORDER BY future.origin_position DESC LIMIT 1
   ) AS pending_through
 FROM unnest(:homes::integer[]) AS wanted(partition_no)
@@ -20,12 +20,15 @@ JOIN LATERAL (
   WHERE partition_no = home.partition_no AND consumer = :consumer AND epoch = home.epoch LIMIT 1
 ) AS checkpoint ON true
 JOIN LATERAL (
-  SELECT origin_position, origin_input, withdrawn_candidates FROM semantic.relation_publication
+  SELECT origin_position, origin_input, withdrawn_candidates, generation FROM semantic.relation_publication
   WHERE (partition_no, origin_epoch, origin_position) = (home.partition_no, home.epoch, checkpoint.position + 1)
     AND phase = 'projected' AND withdrawal IS NULL
     AND jsonb_array_length(repair_page -> 'contexts') > 0
   LIMIT 1
 ) AS publication ON true
+LEFT JOIN semantic.relation_publication_scan AS scan
+  ON (scan.partition_no, scan.origin_epoch, scan.origin_position, scan.generation) =
+     (home.partition_no, home.epoch, publication.origin_position, publication.generation)
 WHERE EXISTS (
     SELECT
     FROM (

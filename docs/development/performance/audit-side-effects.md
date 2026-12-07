@@ -785,14 +785,24 @@ suites passed. Backlog discovery still measures the held position and uses a sep
 query when the Link backlog is nonempty.
 [Mounted lifecycle and scheduler checks](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/lifecycle-dispatch-exact.log)
 
-The Link worker can dispatch a later marked publication within its 64-envelope intake while the
-exact next origin has a frozen page and a proven temporary deletion. A validated envelope supplies
-the holder and receiving subjects. Every earlier unresolved delta adds its subjects to the
-dependency set, including ordinary link changes from deletion and restoration. Unknown link
-effects, minimized envelopes and redirects prevent dispatch beyond the proof. An inactive home
-can be rechecked without waiting for a new local outbox event. The scheduler's lookup seeks pending
-marked origins inside the bounded intake before spending a grant.
-[Sparse intake index plan](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-same-home-index-plan.log)
+The Link worker scans bounded pages while the exact next origin has a frozen page and a proven
+temporary deletion. It persists the scan position and unresolved holder and receiving subjects
+on that origin's generation. A later marked publication seeks its subjects against the retained
+dependency keys. This includes earlier ordinary link changes from deletion and restoration.
+The scanner stops on an unknown or minimized envelope or a redirected subject. An inactive home
+can be rechecked without a new local outbox event.
+
+Each page retains native identity epochs and generations for the affected homes. A receiving
+transaction locks those stamps together with the original scan and generation before copying
+membership. A redirect generation change invalidates the sparse proof. Closing the original
+generation releases the retained subjects in pages of 128 before the ordered checkpoint advances.
+The dependency lookup used one primary-key seek for both a hit and a miss over 65,536 stored
+subjects in PostgreSQL. A rolled-back native control rejected a stale cursor write and invalidated
+an admitted copy after an identity generation change. A separate 65,536-subject control held
+the publication in settlement and removed 128 subjects in one cleanup statement.
+[Dependency keyset plan](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/paginated-sparse-dependency-plan.log) ·
+[Cursor and receiving fence control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/paginated-sparse-native-cas.log) ·
+[Bounded scan cleanup](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/paginated-sparse-prune.log)
 
 The sparse path uses the existing completion row only when every Link effect in the validated
 envelope belongs to the marked publication. Native arming verifies the direct receiving address,
@@ -810,12 +820,18 @@ overlap drained, and the checkpoint covered the independent publication. Both sc
 also passed.
 [Mounted same-home publication and History checks](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-same-home-exact.log)
 
-Dispatch beyond the initial window needs a persisted scan frontier and indexed earlier
-dependencies. Early ordinary delivery needs whole-envelope custody shared with the ordered
-worker, plus native fencing or receipts on the actual receiving writes. Independent reader
-freshness needs coverage for the exact requested scope. The mounted controls for this wider
-contract must settle the original generation and both mirrors after restart for each lifecycle
-outcome.
+Mounted run `mxcppzrl-b5bbaef9` placed the later origins beyond 70 intervening positions.
+The first scan committed the ordinary deletion's dependency, then a fresh worker finished the
+independent Global and Context copies through a later intake. The overlapping publication stayed
+queued and History refused coverage until the original closed. The terminal step removed the
+saved dependencies, and both scheduler suites passed.
+[Mounted paginated relay](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/paginated-sparse-relay-exact.log)
+
+Early ordinary delivery needs whole-envelope custody shared with the ordered worker, plus native
+fencing or receipts on the actual receiving writes. Independent reader freshness needs coverage
+for the exact requested scope. Safe sparse admission across changes in an earlier identity stamp
+needs a way to rebuild the affected dependencies. A later marked origin that is itself waiting
+holds the scan position until that origin can finish through native custody.
 
 Coalescing the older publication into the deletion or restoration requires a supersession proof for
 every old receiving key, including historical destinations and scopes in the frozen repair page.

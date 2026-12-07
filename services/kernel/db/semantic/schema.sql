@@ -12628,6 +12628,36 @@ CREATE TABLE semantic.relation_publication_delivery (
 
 
 --
+-- Name: relation_publication_scan; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.relation_publication_scan (
+    partition_no integer NOT NULL,
+    origin_epoch integer NOT NULL,
+    origin_position bigint NOT NULL,
+    generation integer NOT NULL,
+    through_position bigint NOT NULL,
+    barrier boolean DEFAULT false NOT NULL,
+    identity_basis jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT relation_publication_scan_check CHECK ((through_position >= origin_position)),
+    CONSTRAINT relation_publication_scan_generation_check CHECK ((generation > 0)),
+    CONSTRAINT relation_publication_scan_identity_basis_check CHECK ((jsonb_typeof(identity_basis) = 'object'::text))
+);
+
+
+--
+-- Name: relation_publication_scan_subject; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.relation_publication_scan_subject (
+    partition_no integer NOT NULL,
+    origin_epoch integer NOT NULL,
+    origin_position bigint NOT NULL,
+    subject_id uuid NOT NULL
+);
+
+
+--
 -- Name: relation_publication_withdrawal_receipt; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -15358,6 +15388,22 @@ ALTER TABLE ONLY semantic.relation_publication_delivery
 
 ALTER TABLE ONLY semantic.relation_publication
     ADD CONSTRAINT relation_publication_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position);
+
+
+--
+-- Name: relation_publication_scan relation_publication_scan_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_scan
+    ADD CONSTRAINT relation_publication_scan_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position);
+
+
+--
+-- Name: relation_publication_scan_subject relation_publication_scan_subject_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_scan_subject
+    ADD CONSTRAINT relation_publication_scan_subject_pkey PRIMARY KEY (partition_no, origin_epoch, origin_position, subject_id);
 
 
 --
@@ -21713,6 +21759,22 @@ ALTER TABLE ONLY semantic.redirect
 
 ALTER TABLE ONLY semantic.relation_publication_delivery
     ADD CONSTRAINT relation_publication_delivery_partition_no_origin_epoch_or_fkey FOREIGN KEY (partition_no, origin_epoch, origin_position) REFERENCES semantic.relation_publication(partition_no, origin_epoch, origin_position) ON DELETE CASCADE;
+
+
+--
+-- Name: relation_publication_scan relation_publication_scan_partition_no_origin_epoch_origin_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_scan
+    ADD CONSTRAINT relation_publication_scan_partition_no_origin_epoch_origin_fkey FOREIGN KEY (partition_no, origin_epoch, origin_position) REFERENCES semantic.relation_publication(partition_no, origin_epoch, origin_position) ON DELETE CASCADE;
+
+
+--
+-- Name: relation_publication_scan_subject relation_publication_scan_sub_partition_no_origin_epoch_or_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_publication_scan_subject
+    ADD CONSTRAINT relation_publication_scan_sub_partition_no_origin_epoch_or_fkey FOREIGN KEY (partition_no, origin_epoch, origin_position) REFERENCES semantic.relation_publication_scan(partition_no, origin_epoch, origin_position) ON DELETE CASCADE;
 
 
 --

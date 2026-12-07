@@ -819,15 +819,36 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await blockedHomes()).toEqual(new Set([partition]));
   // This ordinary removal overlaps the hole's receiver. Its holder is also the source of the next marked origin.
   await request('DELETE', `/v1/subjects/${dependent}/candidates/${earlierSlot.first}`);
+  for (let position = 0; position < 70; position++)
+    await runCommand(f.pool, { partition }, async () => ({
+      value: null,
+      events: [{ type: RELATION_PUBLICATION_PROGRESS, data: { partition, publication_id: withdrawalOrigin.id } }],
+    }));
   await dependentSlot.update();
   const dependentOrigin = await latestOrigin();
   await independentSlot.update();
   const independentOrigin = await latestOrigin();
-  expect(dependentOrigin.position).toBeGreaterThan(withdrawalOrigin.position);
+  expect(dependentOrigin.position - withdrawalOrigin.position).toBeGreaterThan(64n);
   expect(independentOrigin.position).toBeGreaterThan(dependentOrigin.position);
   const sparse = linkProjection(f.pool, nativeRepair, { repairSteps: 8 });
   expect(await blockedHomes(sparse)).toEqual(new Set());
-  await advanceUntil(sparse, 'complete', independentOrigin);
+  expect(await sparse.run(partition)).toEqual({ status: 'busy' });
+  const scanInput = [partition, withdrawalOrigin.epoch, String(withdrawalOrigin.position)];
+  const [cursor] = (
+    await f.admin.query<{ through: string; retained: boolean }>(
+      `SELECT scan.through_position::text AS through, EXISTS (
+         SELECT FROM semantic.relation_publication_scan_subject AS prior
+         WHERE (prior.partition_no, prior.origin_epoch, prior.origin_position, prior.subject_id) = ($1,$2,$3,$4)
+       ) AS retained FROM semantic.relation_publication_scan AS scan
+       WHERE (scan.partition_no, scan.origin_epoch, scan.origin_position) = ($1,$2,$3)`,
+      [...scanInput, dependent],
+    )
+  ).rows;
+  expect(cursor?.retained).toBe(true);
+  expect(BigInt(cursor!.through)).toBeGreaterThan(withdrawalOrigin.position);
+  expect(BigInt(cursor!.through)).toBeLessThan(dependentOrigin.position);
+  const sparseRestart = linkProjection(f.pool, nativeRepair, { repairSteps: 8 });
+  await advanceUntil(sparseRestart, 'complete', independentOrigin);
   expect(await checkpoint()).toBe(withdrawalOrigin.position - 1n);
   const [independentSlotEvent] = (
     await f.admin.query<{ event_seq: number }>(
@@ -849,11 +870,8 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     generation: withdrawalWork.generation,
     repair_page: withdrawalWork.repair_page,
   });
-  expect(await blockedHomes(linkProjection(f.pool, nativeRepair))).toEqual(new Set());
-  // A fresh worker can rule out the remaining overlapping envelope without replaying the completed publication.
-  const sparseRestart = linkProjection(f.pool, nativeRepair);
-  expect(await sparseRestart.run(partition)).toEqual({ status: 'busy' });
-  expect(await blockedHomes(sparseRestart)).toEqual(new Set([partition]));
+  // A fresh worker can park on the retained dependency without replaying the completed publication.
+  expect(await blockedHomes(linkProjection(f.pool, nativeRepair))).toEqual(new Set([partition]));
   const independentMirrors = await f.admin.query<{ side: string; context: string }>(
     `SELECT 'out' AS side, context_id::text AS context FROM semantic.outbound_link
        WHERE route=$1 AND subject_id=$2 AND statement_id=$3 AND present
@@ -957,6 +975,15 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await globalMembership()).toEqual([]);
   expect(await memberRows(original)).toEqual([]);
   expect(await historicalMembers()).toEqual({ present: 0, inactive: 0 });
+  expect(
+    (
+      await f.admin.query(
+        `SELECT FROM semantic.relation_publication_scan_subject
+         WHERE (partition_no, origin_epoch, origin_position) = ($1,$2,$3)`,
+        scanInput,
+      )
+    ).rowCount,
+  ).toBe(0);
   await f.caughtUp(subject);
   expect(await readRelationPublication(f.admin, dependentOrigin)).toMatchObject({ phase: 'complete' });
   expect(await checkpoint()).toBeGreaterThanOrEqual(independentOrigin.position);
