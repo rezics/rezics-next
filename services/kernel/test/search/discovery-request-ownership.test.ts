@@ -1163,7 +1163,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     );
 
     for (const input of [request, { ...request, cursor: publishedCursor }]) {
-      const admission = new Admission({ permits: 2, reserved: 0, queue: 8 });
+      const admission = new Admission({ permits: 2, reserved: 0, queue: 8, returning: 3 });
       const parked = deferred();
       const lateParked = deferred();
       const probes = Array.from({ length: 3 }, () => ({ entered: deferred(), complete: deferred() }));
@@ -1186,12 +1186,11 @@ test('default Book Discovery finishes current authority before closing an exhaus
             ...readContext,
             bookOwnerAdmission: {
               job,
-              admit: (work) => admission.run('normal', job, work),
-              wait: (work) => {
+              wait: (work, options) => {
                 followers++;
                 if (followers === 2) parked.resolve();
                 if (followers === 3) lateParked.resolve();
-                return permit(work);
+                return permit(work, options);
               },
             },
           }),

@@ -7,7 +7,6 @@ import type { DiscoveryMetadataKind } from './discovery-api.ts';
 export type BookOwnerAdmission = Readonly<{
   job: JobContext;
   wait: AdmissionYield;
-  admit: AdmissionYield;
   hasQueuedNativeWork?: () => boolean;
 }>;
 
@@ -45,63 +44,99 @@ function waitForObservation<T>(answer: Promise<T>, job: JobContext): Promise<T> 
 
 /** Group only waiters present before a fresh owner read. An idle request reads immediately. */
 export function createBookOwnerReadiness<T>(read: (kinds: readonly DiscoveryMetadataKind[]) => Promise<T>) {
-  type Member = { admission: BookOwnerAdmission; answer: PromiseWithResolvers<T>; finished: boolean };
+  type Value = { kind: 'value'; value: T };
+  type Handoff = Value | { kind: 'read' };
+  type Completion = Value | { kind: 'failed'; error: unknown } | { kind: 'skipped' };
+  type Member = {
+    job: JobContext;
+    handoff: PromiseWithResolvers<Handoff>;
+    completion: PromiseWithResolvers<Completion>;
+    finished: boolean;
+  };
   type Turn = { queued: Set<Member>; done: PromiseWithResolvers<void> };
   const turns = new Map<string, Turn>();
   let waiting = 0;
   const readOwners = (kinds: readonly DiscoveryMetadataKind[], { deadline }: JobContext) =>
     withRequestDeadline(deadline, () => read(kinds));
 
-  async function advance(scope: string, kinds: readonly DiscoveryMetadataKind[], turn: Turn) {
+  async function advance(scope: string, turn: Turn) {
     while (turn.queued.size) {
-      const members = [...turn.queued].sort((a, b) => b.admission.job.deadline - a.admission.job.deadline);
+      const members = [...turn.queued].sort((a, b) => b.job.deadline - a.job.deadline);
       turn.queued.clear();
       for (const leader of members) {
-        if (leader.finished || expired(leader.admission.job) !== undefined) continue;
-        let started = false;
-        try {
-          const value = await leader.admission.admit(async () => {
-            started = true;
-            return readOwners(kinds, leader.admission.job);
-          });
-          for (const member of members) member.answer.resolve(value);
-          break;
-        } catch (error) {
-          if (!started) {
-            // A caller that lost admission cannot decide readiness for its peers.
-            leader.answer.reject(error);
-            continue;
-          }
-          for (const member of members) member.answer.reject(error);
-          break;
+        if (leader.finished || expired(leader.job) !== undefined) continue;
+        // The leader runs the new observation on its own funded return. It
+        // never queues another permit while the other members await the read.
+        leader.handoff.resolve({ kind: 'read' });
+        const outcome = await leader.completion.promise;
+        if (outcome.kind === 'skipped') continue;
+        for (const member of members) {
+          if (outcome.kind === 'value') member.handoff.resolve(outcome);
+          else member.handoff.reject(outcome.error);
         }
+        break;
       }
     }
     turns.delete(scope);
     turn.done.resolve();
   }
 
-  function observe(scope: string, kinds: readonly DiscoveryMetadataKind[], admission: BookOwnerAdmission): Promise<T> {
+  async function observe(scope: string, kinds: readonly DiscoveryMetadataKind[], admission: BookOwnerAdmission) {
+    const { job } = admission;
+    // Read current owner state under the permit in hand when other native work
+    // is queued. That request already waited once to get here.
+    if (admission.hasQueuedNativeWork?.() || waiting >= ADMISSION_LIMITS.queue) return readOwners(kinds, job);
     const turn = turns.get(scope);
     if (!turn) {
       const current: Turn = { queued: new Set(), done: Promise.withResolvers<void>() };
       turns.set(scope, current);
-      const result = readOwners(kinds, admission.job);
-      const settle = () => advance(scope, kinds, current);
+      const result = readOwners(kinds, job);
+      const settle = () => advance(scope, current);
       void result.then(settle, settle);
       return result;
     }
-    if (waiting >= ADMISSION_LIMITS.queue) return readOwners(kinds, admission.job);
-    const member: Member = { admission, answer: Promise.withResolvers<T>(), finished: false };
-    waiting++;
-    turn.queued.add(member);
-    return admission
-      .wait(() => waitForObservation(member.answer.promise, admission.job))
-      .finally(() => {
+
+    let member: Member | undefined;
+    try {
+      const handoff = await admission.wait<Handoff>(
+        () => {
+          member = {
+            job,
+            handoff: Promise.withResolvers<Handoff>(),
+            completion: Promise.withResolvers<Completion>(),
+            finished: false,
+          };
+          waiting++;
+          turn.queued.add(member);
+          return waitForObservation(member.handoff.promise, job);
+        },
+        {
+          reserveReturn: true,
+          ifUnfunded: async () => ({ kind: 'value', value: await readOwners(kinds, job) }),
+        },
+      );
+      if (handoff.kind === 'value') return handoff.value;
+      const failure = expired(job);
+      if (failure !== undefined) throw failure;
+      let value: T;
+      try {
+        value = await readOwners(kinds, job);
+      } catch (error) {
+        member!.completion.resolve({ kind: 'failed', error });
+        throw error;
+      }
+      member!.completion.resolve({ kind: 'value', value });
+      const afterRead = expired(job);
+      if (afterRead !== undefined) throw afterRead;
+      return value;
+    } finally {
+      if (member) {
         member.finished = true;
+        member.completion.resolve({ kind: 'skipped' });
         turn.queued.delete(member);
         waiting--;
-      });
+      }
+    }
   }
 
   return {
