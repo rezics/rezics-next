@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { subjectAlias } from '../../src/search/indices.ts';
+import { subjectAlias, subjectGenerations } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { hasAuthorAdoptionEvent } from './support/author-adoption-event.ts';
 import { createOutcomeRpc } from './support/outcome-rpc.ts';
@@ -240,7 +240,10 @@ test('Search pause leaves real semantic relation work alive; resume replaces onl
       );
       return body.hits.hits;
     };
-    await eventually(async () => (await indexed()).some((hit) => hit._id === book));
+    await eventually(async () => {
+      if ((await subjectGenerations(search, ready.indexPrefix)).active === null) return false;
+      return (await indexed()).some((hit) => hit._id === book);
+    });
     await f.rpc.request('indexing', { state: 'paused' });
     await expect(f.rpc.request('rebuild')).rejects.toThrow('paused');
     const candidate = (
