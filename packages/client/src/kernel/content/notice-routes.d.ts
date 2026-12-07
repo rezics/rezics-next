@@ -8320,6 +8320,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -8802,6 +8803,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
     }, {}, "/v1/accounts/:accountId/notifications/:noticeId/$markSeen">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -8833,6 +8835,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

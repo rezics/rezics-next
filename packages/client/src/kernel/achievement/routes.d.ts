@@ -1528,6 +1528,7 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -2044,6 +2045,7 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
     }, {}, "/v1/platform/achievements/correct">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -2076,6 +2078,7 @@ export declare function achievementRoutes(app: ReturnType<typeof createApp>, dep
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

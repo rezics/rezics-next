@@ -5,6 +5,8 @@ export declare const DISCOVERY_FORMAT_MAPPING_FIELDS: string;
 /** Admit the required physical formats before any owner is projected or queried. */
 export declare function hasDiscoveryDocumentFormat(mappings: unknown): boolean;
 export declare const HOME_ORDER_SOURCE_FIELDS: string[];
+export declare const DISCOVERY_ROW_SOURCE_FIELDS: string[];
+export declare const DISCOVERY_NAME_ROW_SOURCE_FIELDS: string[];
 /** Distinct owner kinds share the canonical document format and identity. */
 export type SecondScopeDiscoveryKey = DiscoveryOwnerKey;
 export type DiscoveryDocumentKey = DiscoveryKey | SecondScopeDiscoveryKey;
@@ -65,17 +67,13 @@ export declare function parseDiscoveryHit(registry: DiscoveryRegistry, hit: unkn
     key: DiscoveryDocumentKey;
     document: DiscoveryDocumentValue;
 };
-/** Home fetches only identity, position, revision and native ordering evidence. */
-export declare function parseHomeOrderSubjectHit(registry: DiscoveryRegistry, hit: unknown): {
-    key: {
-        owner: 'semantic';
-        kind: string;
-        route: number;
-        id: string;
-    };
-    name: string | null;
+/** Verify the raw evidence needed by a bounded ordered window before it reads any owner. */
+export declare function parseDiscoveryHitProjection(registry: DiscoveryRegistry, hit: unknown, order: 'id' | 'name' | 'relevance'): {
+    key: DiscoveryDocumentKey;
     sourcePosition: string;
     revision: string;
+    name?: unknown;
+    sourceVersion?: string | null;
 };
 export declare function parseDiscoveryHitKey(registry: DiscoveryRegistry, hit: unknown): DiscoveryDocumentKey;
 /** Additive parser for native mixed hits. This never changes the UUID-only Subject receipt/parser contract. */

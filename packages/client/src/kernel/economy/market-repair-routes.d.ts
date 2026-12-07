@@ -49,6 +49,7 @@ export declare function economyMarketRepairRoutes(app: ReturnType<typeof createA
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -487,6 +488,7 @@ export declare function economyMarketRepairRoutes(app: ReturnType<typeof createA
     }, {}, "/v1/economy/market/trades/:tradeId/$repair">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -517,6 +519,7 @@ export declare function economyMarketRepairRoutes(app: ReturnType<typeof createA
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

@@ -1175,6 +1175,7 @@ export declare function placeRoutes(app: ReturnType<typeof createApp>, ports?: P
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -1743,6 +1744,7 @@ export declare function placeRoutes(app: ReturnType<typeof createApp>, ports?: P
     }, {}, "/v1/geo/places/$retire">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -1785,6 +1787,7 @@ export declare function placeRoutes(app: ReturnType<typeof createApp>, ports?: P
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

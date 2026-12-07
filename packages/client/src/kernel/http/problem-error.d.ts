@@ -393,3 +393,13 @@ export declare class ProblemError extends Error {
         extensions?: Readonly<Record<string, unknown>>;
     });
 }
+export type AdmissionRefusalDetails = Readonly<{
+    lane: 'normal' | 'reserved' | 'bearer';
+    stage: 'entry' | 'return' | 'capacity_check' | 'owner_readiness';
+    reason: 'lane_queue_full' | 'shared_queue_full' | 'deadline' | 'displaced';
+}>;
+/** A named admission decision carries enough context to log without formatting a stack. */
+export declare class AdmissionRefusal extends ProblemError {
+    readonly admission: AdmissionRefusalDetails;
+    constructor(admission: AdmissionRefusalDetails);
+}

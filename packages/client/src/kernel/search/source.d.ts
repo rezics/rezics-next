@@ -159,7 +159,7 @@ export type SubjectAnchorSnapshot = Readonly<{
     partition: number;
     position: bigint;
     epoch?: number;
-    /** Every position since this point was a standalone canonical generation notification. */
+    /** A complete native event suffix proves the requested Book anchors stayed current since this position. */
     bookUnchangedSince?: bigint;
     subjects: readonly SubjectAnchor[];
 }>;

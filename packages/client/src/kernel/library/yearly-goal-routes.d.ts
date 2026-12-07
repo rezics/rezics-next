@@ -7478,6 +7478,7 @@ export declare function yearlyCompletionGoalRoutes(app: ReturnType<typeof defini
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -7934,6 +7935,7 @@ export declare function yearlyCompletionGoalRoutes(app: ReturnType<typeof defini
     }, {}, "/v1/libraryYearlyCompletionGoal">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -7967,6 +7969,7 @@ export declare function yearlyCompletionGoalRoutes(app: ReturnType<typeof defini
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

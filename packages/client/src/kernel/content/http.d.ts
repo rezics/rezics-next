@@ -29529,6 +29529,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
     }, import("elysia").DefaultEphemeral, {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -30367,6 +30368,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
         }, {}, "/v1/posts/:id/$revokeRevisionDisclosure">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
             derive: {
                 readonly admission: import("../http/admission.ts").Admission;
+                readonly runWritePreflight: (request: Request) => Promise<void>;
                 readonly job: {
                     deadline: number;
                     signal: AbortSignal;
@@ -30406,6 +30408,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
         };
         cookie: Record<string, import("elysia").Cookie<unknown>>;
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -39161,6 +39164,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
     }, import("elysia").DefaultEphemeral, {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -39737,6 +39741,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
         }, {}, "/v1/media/:id/$authorizeDownload">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
             derive: {
                 readonly admission: import("../http/admission.ts").Admission;
+                readonly runWritePreflight: (request: Request) => Promise<void>;
                 readonly job: {
                     deadline: number;
                     signal: AbortSignal;
@@ -39772,6 +39777,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
         headers: Record<string, string | undefined>;
         cookie: Record<string, import("elysia").Cookie<unknown>>;
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;

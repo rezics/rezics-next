@@ -6,11 +6,16 @@ import { Admission, type AdmissionYield } from './admission.ts';
 import { type WriteRateLimiter } from '../access/write-rate.ts';
 import { type WriteRateStageOptions } from '../access/write-rate-stage.ts';
 export declare function REQUEST_DEADLINE_MS(): number;
-export declare function createApp({ pool, healthPool, requestDeadlineMs, admission, access, tokens, writeRate, rateAttribution, ratePeer, clock, }: {
+export declare function createApp({ pool, healthPool, requestDeadlineMs, admission, ingressBody, access, tokens, writeRate, rateAttribution, ratePeer, clock, }: {
     pool: Pool;
     healthPool?: Pool;
     requestDeadlineMs?: number;
     admission?: Admission;
+    ingressBody?: {
+        permits: number;
+        queue: number;
+        shared?: SharedArrayBuffer;
+    };
     access?: Access | AccessFactory;
     tokens?: KeyRing;
     writeRate?: WriteRateLimiter;
@@ -38,6 +43,7 @@ export declare function createApp({ pool, healthPool, requestDeadlineMs, admissi
 }, {}, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -78,6 +84,7 @@ export declare function createApp({ pool, healthPool, requestDeadlineMs, admissi
     }, {}, "/health">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -104,6 +111,7 @@ export declare function createApp({ pool, healthPool, requestDeadlineMs, admissi
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

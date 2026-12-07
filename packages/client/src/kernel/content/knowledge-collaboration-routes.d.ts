@@ -30933,6 +30933,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -31651,6 +31652,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     }, {}, "/v1/accounts/:accountId/knowledge/notebooks/:notebookId/collaborators/realms/:realmId">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -31683,6 +31685,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

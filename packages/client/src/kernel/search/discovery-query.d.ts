@@ -23,6 +23,7 @@ export declare const discoveryNameSort: ({
         missing: string;
     };
 })[];
+export declare const discoveryNameSortFields: string[];
 export type DiscoveryCandidate = {
     key: DiscoveryUnionKey;
     document: DiscoveryDocumentValue;
@@ -56,5 +57,7 @@ export declare function queryDiscoveryCandidates(search: OpenSearch, registry: D
 }>;
 /** Canonical discovery DTO decoder. */
 export declare function readDiscoveryEngineResult(body: unknown, registry: DiscoveryRegistry, physicalTarget: string, plan: DiscoveryQueryPlan): DiscoveryEngineResult;
-/** Decode the exact auxiliary projection selected by anonymous Home. */
-export declare function readHomeOrderEngineHits(body: unknown, registry: DiscoveryRegistry, index: string, size: number, after?: readonly SearchSortValue[]): DiscoveryEngineHit[];
+/** Decode the owner, native order and revision evidence needed by the window. */
+export declare function readProjectedDiscoveryHits(body: unknown, registry: DiscoveryRegistry, index: string, plan: Pick<DiscoveryQueryPlan, 'size' | 'sort' | 'after' | 'matchEvidence' | 'creditEvidence'> & {
+    includeMatched?: false;
+}): DiscoveryEngineHit[];

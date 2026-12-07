@@ -296,6 +296,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: Admission;
+        readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -798,6 +799,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
     }, {}, "/v1/economy/test-funding/intents/:intentId">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
+            readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -826,6 +828,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: Admission;
+    readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

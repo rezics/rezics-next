@@ -7584,6 +7584,7 @@ export declare function goodreadsImportRoutes(app: ReturnType<typeof definitionR
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -8090,6 +8091,7 @@ export declare function goodreadsImportRoutes(app: ReturnType<typeof definitionR
     }, {}, "/v1/libraryImports/goodreads/$apply">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -8120,6 +8122,7 @@ export declare function goodreadsImportRoutes(app: ReturnType<typeof definitionR
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

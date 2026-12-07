@@ -378,6 +378,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: Admission;
+        readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -848,6 +849,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
     }, {}, "/v1/checkIn/global/xp">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
+            readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -876,6 +878,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: Admission;
+    readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;
@@ -1391,6 +1394,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: Admission;
+        readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -1867,6 +1871,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
     }, {}, "/v1/checkIn/spaces/:spaceId/xp">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
+            readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -1897,6 +1902,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: Admission;
+    readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;
@@ -2186,6 +2192,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: Admission;
+        readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -2606,6 +2613,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
     }, {}, "/v1/checkIn/spaces/:spaceId/xp/history">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
+            readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -2634,6 +2642,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: Admission;
+    readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

@@ -7395,6 +7395,7 @@ export declare function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourc
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -8091,6 +8092,7 @@ export declare function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourc
     }, {}, "/v1/sourceFences/$takedown">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -8124,6 +8126,7 @@ export declare function sourceFenceGovernanceRoutes(app: ReturnType<typeof sourc
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

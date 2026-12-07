@@ -4,6 +4,7 @@ export declare const ADMISSION_LIMITS: {
     readonly bearer: 4;
     readonly queue: 32;
 };
+export declare const ADMISSION_RETURN_LIMIT = 2;
 export type AdmissionLane = 'normal' | 'reserved';
 export type JobContext = {
     deadline: number;
@@ -16,14 +17,16 @@ type Limits = {
     bearer?: number;
     queue: number;
     normalQueue?: number;
+    returning?: number;
 };
-type AdmissionYieldOptions = {
+type AdmissionYieldOptions<T> = {
     reserveReturn: true;
+    ifUnfunded?: () => Promise<T>;
 };
 /** Temporarily releases a permit during an explicit wait, then fairly reacquires it.
- * With a reserved return, keep the live permit if the existing queue has no return position.
+ * A wait that cannot reserve a return keeps its permit and takes its supplied alternative.
  */
-export type AdmissionYield = <T>(wait: () => Promise<T>, options?: AdmissionYieldOptions) => Promise<T>;
+export type AdmissionYield = <T>(wait: () => Promise<T>, options?: AdmissionYieldOptions<T>) => Promise<T>;
 export declare function requireLiveJob(context: JobContext): void;
 export declare class Admission {
     private readonly limits;
@@ -35,6 +38,7 @@ export declare class Admission {
     constructor(limits?: Limits);
     get running(): Readonly<Record<AdmissionWork, number>>;
     get waiting(): number;
+    get waitingNormal(): number;
     /** Untouched credentials need no account checkout when their next native stage cannot even queue. */
     verify<T>(context: JobContext, requiresNormal: boolean, verify: () => Promise<T>): Promise<T>;
     private requireNormalCapacity;
@@ -42,7 +46,7 @@ export declare class Admission {
     private canReserveNormalReturn;
     /** A sequential Access preparation may use the enclosing native job's live permit. */
     prepare<T>(context: JobContext, job: () => Promise<T>, permit?: AdmissionYield): Promise<T>;
-    run<T>(lane: AdmissionWork, context: JobContext, job: (yieldPermit: AdmissionYield) => T | Promise<T>): Promise<T>;
+    run<T>(lane: AdmissionWork, context: JobContext, job: (yieldPermit: AdmissionYield) => T | Promise<T>, stage?: 'entry' | 'owner_readiness'): Promise<T>;
     private acquire;
     private available;
     private release;

@@ -969,6 +969,7 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: Admission;
+        readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -1471,6 +1472,7 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
     }, {}, "/v1/economy/market/trades/:tradeId">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
+            readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -1499,6 +1501,7 @@ export declare function economyMarketRoutes(app: ReturnType<typeof createApp>, d
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: Admission;
+    readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

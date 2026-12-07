@@ -944,6 +944,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -1482,6 +1483,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
     }, {}, "/v1/launcher/packages/:packageId/releases/:releaseId/$withdraw">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -1513,6 +1515,7 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

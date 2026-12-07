@@ -14,7 +14,7 @@ export declare class RetiredReadClientError extends Error {
     constructor();
 }
 export type BoundedReadLifetimeOptions = Readonly<{
-    transaction?: 'repeatable-read-read-only';
+    transaction?: 'repeatable-read-read-only' | 'repeatable-read-with-local-timeout';
     mode?: 'command';
     /** The checkout owns session state which must be restored before reuse. */
     discardOnExpiry?: boolean;

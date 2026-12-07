@@ -8526,6 +8526,7 @@ export declare function bangumiImportRoutes(app: ReturnType<typeof definitionRou
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -8962,6 +8963,7 @@ export declare function bangumiImportRoutes(app: ReturnType<typeof definitionRou
     }, {}, "/v1/libraryImports/bangumi/:uploadId">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -8992,6 +8994,7 @@ export declare function bangumiImportRoutes(app: ReturnType<typeof definitionRou
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

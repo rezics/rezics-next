@@ -80,7 +80,10 @@ type Point = {
     change_position: string;
     witnesses: unknown;
 };
-export declare function publicState(value: unknown): PublicState;
+export declare function publicState(value: unknown): {
+    shown: boolean;
+    digest: string;
+};
 /** Native creation proves an empty baseline without inventing a public time. */
 export declare function initializeSubjectPagePublication(tx: CommandTransaction, subject: SubjectKey): Promise<Point>;
 /** Persist only actual affected identities; this never discovers a subject's degree. */
@@ -92,6 +95,20 @@ export declare function recordSubjectPageTransition(tx: CommandTransaction, inpu
     invalidateGate?: boolean;
     initialize?: true;
 }): Promise<void>;
+export type InitialLabelOutcome = {
+    stage: 'done';
+} | {
+    stage: 'initialized';
+    point: Point;
+} | {
+    stage: 'owners';
+    version: string;
+};
+export declare function finishInitialSubjectPageLabel(tx: CommandTransaction, input: {
+    subject: SubjectKey;
+    changeId: string;
+    outbox: CommandEvent[];
+}, label: ComponentTransition, time: EvidenceTime, outcome: InitialLabelOutcome | undefined): Promise<void>;
 export declare function enqueueSubjectPageRepair(tx: CommandTransaction, input: {
     subject: SubjectKey;
     cause: 'explicit' | 'missing-proof' | 'owner' | 'continuation';

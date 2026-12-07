@@ -7641,6 +7641,7 @@ export declare function pinRoutes(app: ReturnType<typeof definitionRoutes>, deps
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -8081,6 +8082,7 @@ export declare function pinRoutes(app: ReturnType<typeof definitionRoutes>, deps
     }, {}, "/v1/libraryPins/:collectionId">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -8113,6 +8115,7 @@ export declare function pinRoutes(app: ReturnType<typeof definitionRoutes>, deps
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

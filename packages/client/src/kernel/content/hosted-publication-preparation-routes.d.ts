@@ -20053,6 +20053,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -21223,6 +21224,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
     }, {}, "/v1/hostedCatalogues/:id/publicationPreparations/:stageId/$seal">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -21254,6 +21256,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;
@@ -42224,6 +42227,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -43040,6 +43044,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
     }, {}, "/v1/hostedCatalogues/:id/publicationPreparations/:stageId/$activate">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -43073,6 +43078,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
     };
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

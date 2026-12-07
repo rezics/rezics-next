@@ -9005,6 +9005,7 @@ export declare function personalLabelRoutes(app: ReturnType<typeof definitionRou
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -9515,6 +9516,7 @@ export declare function personalLabelRoutes(app: ReturnType<typeof definitionRou
     }, {}, "/v1/libraryLabels/:id/consolidations/:confirmationId">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -9544,6 +9546,7 @@ export declare function personalLabelRoutes(app: ReturnType<typeof definitionRou
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;

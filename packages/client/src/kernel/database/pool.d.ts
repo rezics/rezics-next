@@ -22,7 +22,9 @@ export type QueryAccounting = Readonly<{
     connection<T>(dispatch: () => Promise<T>): Promise<T>;
 }>;
 export declare function withQueryAccounting<T>(accounting: QueryAccounting, run: () => Promise<T>): Promise<T>;
-export declare function hasQueryAccounting(): boolean;
+/** An owner can already admit each statement on its own Pool adapter. */
+export declare function markQueryAccountedPool(pool: Pool): void;
+export declare function hasQueryAccounting(pool: Pool): boolean;
 /** An owner with its own query meter returns its measured cost to the caller. */
 export declare function withoutQueryAccounting<T>(run: () => Promise<T>): Promise<T>;
 /** Writers serialized by a native session lock can queue locally before reserving a pool slot. */
@@ -39,7 +41,9 @@ export declare function withBoundedIndependentReads<T>(pool: Pool, deadline: num
 /** Bound a native transaction without changing the identity of its original Pool. */
 export declare function withBoundedCommandConnection<T>(pool: Pool, deadline: number, work: (client: PoolClient) => Promise<T>, options?: BoundedReadOptions): Promise<T>;
 /** Opt in to a finite read-only repeatable-read transaction on one checkout. */
-export declare function withBoundedReadOnlyTransaction<T>(pool: Pool, deadline: number, read: (client: PoolClient) => Promise<T>, options?: BoundedReadOptions): Promise<T>;
+export declare function withBoundedReadOnlyTransaction<T>(pool: Pool, deadline: number, read: (client: PoolClient) => Promise<T>, options?: BoundedReadOptions & {
+    batchTransactionSetup?: boolean;
+}): Promise<T>;
 export declare function discardConnection(client: PoolClient, error: Error): void;
 /** Error-release closes an uncertain pg session while its original callback still drains. */
 export declare function retireConnection(client: PoolClient, error: Error): void;

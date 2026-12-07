@@ -5,6 +5,8 @@ export { SESSION_HEADER, IDEMPOTENCY_HEADER } from './headers.ts';
 export type { Admission, AdmissionYield, JobContext } from './admission.ts';
 /** Marks public uncharged handlers that enter the normal lane after authentication. */
 export declare const requiresNativeAdmission: unique symbol;
+/** The handler consumes the mounted write preflight inside its native permit. */
+export declare const nativeWritePreflight: unique symbol;
 export type MountedRoute = {
     method: string;
     path: string;
@@ -12,6 +14,7 @@ export type MountedRoute = {
         detail?: unknown;
     };
     requiresNormal?: boolean;
+    inlineWritePreflight?: boolean;
 };
 type RouteApp = {
     routes: readonly MountedRoute[];

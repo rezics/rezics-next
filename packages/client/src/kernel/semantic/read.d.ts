@@ -12,4 +12,6 @@ export declare function withStaticReadStatement<T>(pool: Pool, sql: string, deco
 /** Release the opening checkout before checking current evidence within the remaining lifetime. */
 export declare function withIndependentReadSnapshots<A, T>(initial: () => Promise<A>, recheck: (first: A) => Promise<T>): Promise<T>;
 /** One physical-pool snapshot across independently bound logical partition reads. */
-export declare function withReadTransaction<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, requestDeadline?: number): Promise<T>;
+export declare function withReadTransaction<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, requestDeadline?: number, options?: {
+    batchTransactionSetup?: boolean;
+}): Promise<T>;

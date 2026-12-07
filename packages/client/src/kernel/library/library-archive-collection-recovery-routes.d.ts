@@ -8582,6 +8582,7 @@ export declare function libraryArchiveCollectionRecoveryRoutes(app: ReturnType<t
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: import("../http/admission.ts").Admission;
+        readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
             signal: AbortSignal;
@@ -9266,6 +9267,7 @@ export declare function libraryArchiveCollectionRecoveryRoutes(app: ReturnType<t
     }, {}, "/v1/libraryArchiveCollectionRecoveries/:id">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: import("../http/admission.ts").Admission;
+            readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
                 signal: AbortSignal;
@@ -9294,6 +9296,7 @@ export declare function libraryArchiveCollectionRecoveryRoutes(app: ReturnType<t
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
     readonly admission: import("../http/admission.ts").Admission;
+    readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
         signal: AbortSignal;
