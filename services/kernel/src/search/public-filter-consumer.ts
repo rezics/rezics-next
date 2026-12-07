@@ -9,6 +9,8 @@ import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './pu
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
+import { BOOK_RANK_WINDOW_LIMIT } from './book-rank-window.ts';
+import { retainStockBookRankWindow } from './stock-book-rank-window.ts';
 import {
   DISCOVERY_BOOK_RANK_CLAIM_KEYS,
   DISCOVERY_BOOK_RANK_CUT_KEYS,
@@ -1586,6 +1588,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     };
     completedBookWindow?: Readonly<{ execution: string; window: string; work: string }>;
     deferredBookWindow?: DeferredBookWindow;
+    stockRank?: import('./discovery-service.ts').BookRankWindowCursor;
     captureWitness?: PublicFilterCaptureWitness;
     bookPopulation?: string;
     bookCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'>;
@@ -6266,6 +6269,32 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         query(q, refill, true) as Promise<DiscoveryConsumerQuery>,
       queryBookFirstWindow: (q: PublicFilterQueriedObservation) =>
         query(q, undefined, true, true) as Promise<DiscoveryConsumerQuery>,
+      retainStockRank(execution: string, consumed: number) {
+        const plan = page.bookRankPlan;
+        const deferred = page.deferredBookWindow;
+        const window = deferred?.completion;
+        if (
+          !page.queried ||
+          page.queried.snapshot.kind !== 'pit' ||
+          !page.bookRankRequestCapture ||
+          !plan ||
+          !singlePublishedBookKeyword(plan.filterDocument) ||
+          !config.registry ||
+          !hasLiteralBookRankKind(config.registry, meaning) ||
+          !deferred ||
+          !('claim' in deferred) ||
+          !window?.exhausted ||
+          execution !== window.execution ||
+          window.raw > BOOK_RANK_WINDOW_LIMIT ||
+          !Number.isSafeInteger(consumed) ||
+          consumed < 1 ||
+          consumed >= window.raw ||
+          page.finalPrefix?.consumed !== consumed ||
+          page.finalPrefix.execution !== execution
+        )
+          return;
+        return (page.stockRank = { queried: page.queried, execution, consumed });
+      },
       consume: (execution: string, consumed: number, finalWindow = false) =>
         run(async () => {
           const deferred = page.deferredBookWindow?.completion;
@@ -6494,6 +6523,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
+            if (page.stockRank) {
+              if (!bookScope || !cursorUse || !page.roleClient || !page.bookRankRequestCapture)
+                throw new ConsumerFailure('observation_lost');
+              reservePageWork(page, { points: 8, keys: 17, writes: 1 });
+              if (
+                !(await retainStockBookRankWindow(
+                  page.m.observeClient(page.roleClient),
+                  bookScope.prefix,
+                  page.stockRank,
+                  page.bookRankRequestCapture,
+                  context.deadline,
+                ))
+              )
+                throw new ConsumerFailure('observation_lost');
+            }
             if (cursorUse && page.roleClient) {
               const released = await custody.releaseBookReference(cursorUse, page.roleClient, context);
               if (released.status !== 'released') throw new ConsumerFailure('observation_lost');
@@ -6650,7 +6694,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (closeLease) page.bookCloseLease = closeLease;
             if (closeLeaseCost) page.m.add(closeLeaseCost);
           }
-          if (config.discoveryBookView && page.queried.snapshot.kind === 'pit') own(page.queried, context, page.m);
+          if (page.stockRank) owned.delete(page.queried.snapshot.observation);
+          else if (config.discoveryBookView && page.queried.snapshot.kind === 'pit') own(page.queried, context, page.m);
           page.finished = true;
         }),
       closeExhausted() {

@@ -514,7 +514,8 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
           while (!paused && !stopped && Date.now() < closeDeadline) {
             const receipt = await claimDuePublicClose(options.pool, options.prefix, closeDeadline);
             if (!receipt) break;
-            const window = receipt.locator.bookWindow;
+            const stock = receipt.locator.stockWindow;
+            const window = stock ?? receipt.locator.bookWindow;
             if (window) {
               let removed = false;
               while (!paused && !stopped && Date.now() < closeDeadline) {
@@ -527,14 +528,17 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                     incarnation: window.incarnation,
                     expiry: { queriedDigest: receipt.locator.key, expiresAt: window.expiresAt },
                   },
-                  undefined,
+                  stock ? options.search : undefined,
                   { deadline: closeDeadline },
                 );
                 if (result.state === 'more') continue;
                 removed = result.state === 'removed';
                 break;
               }
-              if (removed && (await retireScrubbedBookRankWindow(options.pool, window, closeDeadline)))
+              if (
+                removed &&
+                (!('build' in window) || (await retireScrubbedBookRankWindow(options.pool, window, closeDeadline)))
+              )
                 await receipt.complete();
               continue;
             }

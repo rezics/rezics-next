@@ -4346,18 +4346,43 @@ export async function stepRetainedObservationErasure(
            AND locator->>'key'=$4 AND locator->>'book'='true'
        )`
            : ''
-       } RETURNING partition_no,observation), published_home AS (
+       } RETURNING partition_no,observation,registration,consumer_bootstrap), published_home AS (
          DELETE FROM search.public_filter_pit_claim c USING removed o
          WHERE (c.partition_no,c.bootstrap)=(o.partition_no,CASE
            WHEN o.observation ~ '^0:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
            THEN substring(o.observation from 3)::uuid END)
            AND c.home_published_at IS NOT NULL RETURNING c.partition_no,c.bootstrap
+       ), owned_source AS (
+         SELECT partition_no,bootstrap FROM published_home${
+           bookPrefix === undefined
+             ? ''
+             : `
+         UNION ALL
+         SELECT b.partition_no,b.bootstrap FROM removed o
+         JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=
+           (o.partition_no,CASE WHEN o.observation ~ '^0:[0-9a-f-]{36}$' THEN substring(o.observation from 3)::uuid END)
+         JOIN core.partition p ON p.partition_no=b.partition_no AND p.epoch=b.owner_epoch
+         WHERE o.consumer_bootstrap=o.observation AND b.queried=o.observation AND b.snapshot_kind='pit'
+           AND b.publication_job IS NULL AND b.coverage_publication IS NOT NULL AND b.book_request_capture IS NOT NULL
+           AND b.consumer=$5 AND b.read_definition::text=$6 AND p.write_state='active' AND p.moved_to IS NULL
+           AND EXISTS (SELECT FROM search.public_preparation c WHERE c.partition_no=0 AND c.prefix=$3
+             AND c.kind='close' AND c.locator->>'key'=$4 AND c.locator->'stockWindow'->>'registration'=o.registration)
+         `
+         }
        ), retired AS (
-         UPDATE semantic.public_filter_bootstrap b SET state='aborted' FROM published_home c
+         UPDATE semantic.public_filter_bootstrap b SET state='aborted' FROM owned_source c
          WHERE (b.partition_no,b.bootstrap)=(c.partition_no,c.bootstrap)
            AND b.queried=$2 AND b.state IN ('adopted','aborting') RETURNING b.bootstrap
        ) SELECT observation FROM removed`,
-      bookPrefix !== undefined ? [...keys, `close:${bookPrefix}`, digest(q)] : keys,
+      bookPrefix !== undefined
+        ? [
+            ...keys,
+            `close:${bookPrefix}`,
+            digest(q),
+            JSON.stringify(tree(q!.consumer, 'value')),
+            q!.consumer.readDefinition,
+          ]
+        : keys,
     );
     if (bookPrefix !== undefined && !removed.rowCount) return { state: 'pending', reason: 'in-use', cost: meter };
     return { state: 'removed', cost: meter };

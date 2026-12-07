@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { walkDiscoveryFilter, type NumericFilterRange } from '@rezics/filter';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
@@ -41,6 +42,7 @@ import { decode, encode, tree } from './public-filter-codec.ts';
 import { matchesSourceAnchorPosition, validateRequestSourceAnchors } from './request-source-snapshot.ts';
 import type { BookSourcePosition } from './source.ts';
 import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
+import { readStockBookRankWindow, stockBookRankWindowCurrent } from './stock-book-rank-window.ts';
 
 export const readBookRankParentSql = `WITH shape AS MATERIALIZED (
   SELECT domain,rank_predicate FROM semantic.discovery_book_view_shape($7,true)
@@ -138,9 +140,9 @@ async function waitForSharedRank<T>(result: Promise<T>, deadline: number, signal
 export function createBookRankWindowReader(
   pool: Pool,
   routeKey: Uint8Array,
-  receiver: Pick<BookRankReceiver, 'rank'>,
+  receiver: Pick<BookRankReceiver, 'rank'> | undefined,
   search: OpenSearch,
-  lifetime: string,
+  lifetime: string | undefined,
 ): NonNullable<DefaultDiscoverySearchConfig['readBookRankWindow']> {
   const routeDigest = createHash('sha256').update(routeKey).digest('hex');
   const derive = createSearchSourceBindingAdapter().deriveDependencyKeys;
@@ -203,8 +205,10 @@ export function createBookRankWindowReader(
     // A signed opening or continuation always verifies its own current authority.
     if (
       !resume &&
-      rankGrantHint !== undefined &&
-      (rankGrantHint === null || rankGrantHint.expires <= deadline || refused(keyForReader(rankGrantHint)))
+      (!receiver ||
+        !lifetime ||
+        (rankGrantHint !== undefined &&
+          (rankGrantHint === null || rankGrantHint.expires <= deadline || refused(keyForReader(rankGrantHint)))))
     )
       return;
     if (
@@ -257,9 +261,16 @@ export function createBookRankWindowReader(
         ? enroll(JSON.stringify([keyForReader(rankGrantHint), meaning.digest, meaning.head, requestCapture]))
         : undefined;
     const opened = await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
-      const saved = resume && (await readCurrentBookRankWindow(client, resume, deadline));
-      const fresh = !resume && (await readActiveBookRankGrant(client, target, lifetime));
-      if (resume ? !saved : !fresh || fresh.expires <= deadline) return;
+      const stock =
+        resume?.queried.snapshot.kind === 'pit'
+          ? await readStockBookRankWindow(client, target.prefix, resume, requestCapture, deadline)
+          : undefined;
+      const saved =
+        resume?.queried.snapshot.kind === 'prepared'
+          ? await readCurrentBookRankWindow(client, resume, deadline)
+          : undefined;
+      const fresh = !resume && lifetime ? await readActiveBookRankGrant(client, target, lifetime) : undefined;
+      if (resume ? !saved && !stock : !fresh || fresh.expires <= deadline) return;
       const readerKey = fresh ? keyForReader(fresh) : undefined;
       // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
       if (readerKey && refused(readerKey)) return;
@@ -330,22 +341,22 @@ export function createBookRankWindowReader(
       }
       const predicate = JSON.parse(binding.predicate) as { keywords: string[] };
       if (predicate.keywords.length !== 1 || predicate.keywords[0] !== keyword) return;
-      if (resume && saved) {
+      if (resume && (saved || stock)) {
         if (
-          binding.registration !== saved.registration ||
+          binding.registration !== (saved?.registration ?? stock?.row.registration) ||
           binding.consumer !== encode(resume.queried.consumer) ||
-          bookRankParentDigest(binding.identity) !== saved.parentDigest
+          (saved && bookRankParentDigest(binding.identity) !== saved.parentDigest)
         )
           return;
-        return { binding, coverageArgs, basis, saved, hits: await readBookRankWindowHits(client, resume, saved) };
+        const hits = saved ? await readBookRankWindowHits(client, resume, saved) : stock!.hits;
+        return { binding, coverageArgs, basis, saved, stock, hits };
       }
       if (!fresh || !rank || binding.registration !== fresh.registration || binding.definition !== fresh.definition)
         return;
       return { binding, coverageArgs, basis, fresh, rank };
     }).finally(() => cohort?.leave());
     if (!opened) return;
-    const { binding, coverageArgs, basis, fresh, rank, saved } = opened;
-    const grant = fresh ?? saved!;
+    const { binding, coverageArgs, basis, fresh, rank, saved, stock } = opened;
     const consumer = decode<PublicFilterConsumer>(binding.consumer);
     if (
       consumer.physicalTarget !== index ||
@@ -356,8 +367,11 @@ export function createBookRankWindowReader(
       return;
 
     // An unchanged exact copy already owns the saved rank. Inspect change history only after that cut moves.
+    const stableCut =
+      saved?.stableCut ??
+      (stock && isDeepStrictEqual(stock.row.currentCut, stock.row.originalCut) ? stock.row.originalCut : undefined);
     const currentCut =
-      resume && !saved?.stableCut
+      resume && !stableCut
         ? await readDiscoveryBookRankDelta({
             queried: resume.queried,
             target,
@@ -366,8 +380,8 @@ export function createBookRankWindowReader(
             requestCapture,
             meaning: projection,
             remainingInputs: 160,
-            retainedWindow: true,
-            ...(saved?.globalCutUnavailable && { scoped: true }),
+            retainedWindow: !stock,
+            ...((saved?.globalCutUnavailable || stock?.row.originalCut.scope === true) && { scoped: true }),
             reserve() {},
             read: (statement, values) =>
               withBoundedReadConnection(pool, deadline, (client) => client.query({ ...statement, values })),
@@ -385,12 +399,14 @@ export function createBookRankWindowReader(
     if (currentCut?.status === 'unproven')
       throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
     const confirmedCut =
-      saved?.stableCut ?? (currentCut && 'cuts' in currentCut ? currentCut.cuts?.current : undefined);
+      stableCut ??
+      (currentCut && 'cuts' in currentCut ? currentCut.cuts?.current : undefined) ??
+      (currentCut?.status === 'stable' ? stock?.row.originalCut : undefined);
 
     // The native guard must bound the complete raw ranked window before scoring.
     let receipt: SignedRankResult | undefined;
     let hits: readonly DiscoveryEngineHit[];
-    if (fresh && rank) {
+    if (fresh && rank && receiver) {
       const dispatchRank = async (
         published?: PromiseWithResolvers<SignedRankResult | undefined>,
       ): Promise<SignedRankResult | undefined> => {
@@ -531,17 +547,28 @@ export function createBookRankWindowReader(
       },
       async finish(check) {
         await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
-          const rankCurrent = resume
-            ? saved &&
-              confirmedCut &&
-              (await bookRankWindowCutCurrent(client, {
-                cursor: resume,
-                window: saved,
-                capture: requestCapture,
-                current: confirmedCut,
-                deadline,
-              }))
-            : await bookRankGrantCurrentForDisclosure(client, grant, grant.erasureRevision);
+          const rankCurrent =
+            resume && stock && confirmedCut
+              ? await stockBookRankWindowCurrent(
+                  client,
+                  target.prefix,
+                  resume,
+                  requestCapture,
+                  stock.row,
+                  confirmedCut,
+                  deadline,
+                )
+              : resume
+                ? saved &&
+                  confirmedCut &&
+                  (await bookRankWindowCutCurrent(client, {
+                    cursor: resume,
+                    window: saved,
+                    capture: requestCapture,
+                    current: confirmedCut,
+                    deadline,
+                  }))
+                : fresh && (await bookRankGrantCurrentForDisclosure(client, fresh, fresh.erasureRevision));
           if (!rankCurrent || (await keywordBasis(client)) !== basis) throw new ProblemError('search_restart_required');
           const {
             rows: [proof],

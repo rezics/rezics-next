@@ -299,9 +299,26 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(ordinarySplit.hits).toEqual(first.hits.slice(0, 1));
     expect(ordinarySplit.next).toEqual(expect.any(String));
     await assertLiveRankCut(request.filter);
+    const retainedRank = async () =>
+      (
+        await fixture.inspect<{ observation: string; execution: string; children: number }>(
+          `SELECT p.locator->>'observation' AS observation,p.locator->'stockWindow'->>'execution' AS execution,
+         (SELECT count(*)::int FROM search.public_filter_execution e
+          WHERE e.partition_no=0 AND e.observation=p.locator->>'observation') AS children
+       FROM search.public_preparation p WHERE (p.partition_no,p.prefix,p.kind)=(0,$1,'close')
+         AND p.locator ? 'stockWindow' AND p.due_at>floor(extract(epoch FROM clock_timestamp())*1000)::bigint`,
+          [`close:${prefix}`],
+        )
+      ).rows;
+    const paid = await retainedRank();
+    expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1 }]);
     const ordinaryLast = page(await send(1, ordinarySplit.next!), predecessor.generation);
     expect(ordinaryLast.hits).toEqual(first.hits.slice(1));
     expect(ordinaryLast.next).toBeNull();
+    const fromAnotherReader = page(await send(1, ordinarySplit.next!), predecessor.generation);
+    expect(fromAnotherReader.hits).toEqual(ordinaryLast.hits);
+    expect(fromAnotherReader.next).toBeNull();
+    expect(await retainedRank()).toEqual(paid);
     const editorPage = page(await send(10, undefined, 'editor'), predecessor.generation);
     exactHits(editorPage.hits, ordered);
     expect(editorPage.next).toBeNull();

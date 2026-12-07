@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { StockBookRankExpiry } from './stock-book-rank-window.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
@@ -46,7 +47,14 @@ export type BookRankWindowExpiry = Readonly<{
   generation: string;
   expiresAt: number;
 }>;
-type CloseLocator = { kind: 'close'; key: string; observation: string; book?: true; bookWindow?: BookRankWindowExpiry };
+type CloseLocator = {
+  kind: 'close';
+  key: string;
+  observation: string;
+  book?: true;
+  bookWindow?: BookRankWindowExpiry;
+  stockWindow?: StockBookRankExpiry;
+};
 export type PreparationRecord = {
   id: string;
   revision: string;

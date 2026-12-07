@@ -344,15 +344,15 @@ function completeBookWindowLocator(
   repair: unknown,
 ): boolean {
   const { snapshot } = queried;
+  const id = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+  if (retained.consumed < 1 || retained.consumed >= 32 || !id.test(retained.execution) || repair !== undefined)
+    return false;
+  if (snapshot.kind === 'pit') return snapshot.observation.startsWith('0:') && id.test(snapshot.observation.slice(2));
   return (
-    retained.consumed >= 1 &&
-    retained.consumed < 32 &&
     snapshot.kind === 'prepared' &&
     snapshot.generation === 1n &&
     snapshot.observation === `0:${snapshot.build}` &&
-    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(snapshot.build) &&
-    retained.execution === snapshot.build &&
-    repair === undefined
+    retained.execution === snapshot.build
   );
 }
 

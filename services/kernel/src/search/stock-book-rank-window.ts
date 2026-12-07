@@ -1,0 +1,174 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
+import type { BookRankWindowCursor } from './discovery-service.ts';
+import type { DiscoveryEngineHit } from './discovery.ts';
+import { decode, encode } from './public-filter-codec.ts';
+import { BOOK_RANK_WINDOW_LIMIT, isBookHit } from './book-rank-window.ts';
+
+export type StockBookRankExpiry = Readonly<{
+  registration: string;
+  incarnation: string;
+  execution: string;
+  expiresAt: number;
+}>;
+
+const observationHash = (encoded: string) => createHash('sha256').update(encoded).digest('hex');
+
+// The finished first-page child already contains the original ranked response.
+// Retain a locator for that child, with its original observation as the expiry owner.
+const firstStockRank = `FROM search.public_filter_observation o
+  JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
+  JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(o.partition_no,o.observation,$3)
+  JOIN search.public_filter_coverage_page p ON (p.partition_no,p.id)=(e.partition_no,e.page_id)
+  JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(o.partition_no,substring(o.observation from 3)::uuid)
+  JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
+  WHERE (o.partition_no,o.observation,o.queried)=(0,$1,$2)
+    AND (r.physical_target,t.incarnation,r.consumer)=($4,$5,$6) AND r.state='active'
+    AND o.state='open' AND o.expires_at>$7 AND o.prepared_build IS NULL AND o.book_rank_copy_cut IS NOT NULL
+    AND o.consumer_bootstrap=o.observation AND o.consumer_work IS NOT NULL
+    AND b.state='adopted' AND b.snapshot_kind='pit' AND b.queried=o.observation
+    AND b.coverage_publication IS NOT NULL AND b.publication_job IS NULL
+    AND b.book_request_capture=$8 AND b.read_definition::text=$9
+    AND (p.observation,p.registration,p.tail)=(o.observation,o.registration,e.id)
+    AND p.state IN ('sealed','finished') AND p.boundary IS NULL AND p.rounds=1 AND p.pending IS NULL
+    AND e.page_ordinal=1 AND e.page_parent IS NULL AND e.page_consumed=0
+    AND e.page_status='complete' AND e.page_engine_started AND e.page_raw BETWEEN 2 AND ${BOOK_RANK_WINDOW_LIMIT}
+    AND p.tail_consumed BETWEEN 1 AND e.page_raw-1 AND e.consumer_window IS NOT NULL`;
+
+function coordinates(cursor: BookRankWindowCursor, capture: string, deadline: number) {
+  const { queried, execution } = cursor;
+  const { consumer, snapshot } = queried;
+  return [
+    snapshot.observation,
+    encode(queried),
+    execution,
+    consumer.physicalTarget,
+    consumer.incarnation,
+    encode(consumer),
+    Math.ceil(deadline),
+    capture,
+    consumer.readDefinition,
+  ] as const;
+}
+
+export async function retainStockBookRankWindow(
+  client: Pick<PoolClient, 'query'>,
+  prefix: string,
+  cursor: BookRankWindowCursor,
+  capture: string,
+  deadline: number,
+): Promise<boolean> {
+  const values = coordinates(cursor, capture, deadline);
+  const result = await client.query(
+    `INSERT INTO search.public_preparation AS stored
+       (partition_no,prefix,id,kind,locator,due_at,expires_at)
+     SELECT 0,$10,$11,'close',jsonb_build_object('kind','close','key',$12::text,'observation',o.observation,
+       'stockWindow',jsonb_build_object('registration',o.registration,'incarnation',t.incarnation,
+         'execution',e.id,'expiresAt',o.expires_at)),o.expires_at,$13
+     ${firstStockRank}
+     ON CONFLICT (partition_no,prefix,kind,(locator ->> 'key')) DO UPDATE SET id=stored.id
+       WHERE stored.locator=EXCLUDED.locator RETURNING id`,
+    [...values, `close:${prefix}`, randomUUID(), observationHash(values[1]), Number.MAX_SAFE_INTEGER],
+  );
+  return result.rowCount === 1;
+}
+
+type StockRankRow = {
+  payload: string;
+  count: number;
+  registration: string;
+  erasureRevision: string;
+  writerRevision: string;
+  originalCut: Readonly<Record<string, unknown>>;
+  currentCut: Readonly<Record<string, unknown>> | null;
+};
+
+const readRank = `WITH retained AS (
+  SELECT e.consumer_window AS payload,e.page_raw AS count,o.registration,
+    o.book_rank_copy_cut AS original,o.expires_at ${firstStockRank}
+)
+  SELECT retained.payload,retained.count,retained.registration,retained.original AS "originalCut",
+    a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",
+    CASE WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb
+      THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8)
+      ELSE search.discovery_book_rank_copy_cut($4,$5) END AS "currentCut"
+  FROM retained JOIN search.book_rank_admission a ON a.singleton
+  LEFT JOIN search.generation_publication_lock w ON w.physical_target=$4
+  WHERE EXISTS (SELECT FROM search.public_preparation c
+    WHERE (c.partition_no,c.prefix,c.kind,c.locator->>'key')=(0,$10,'close',$11)
+      AND c.locator->'stockWindow'=jsonb_build_object('registration',retained.registration,
+        'incarnation',$5::text,'execution',$3::text,'expiresAt',retained.expires_at))`;
+
+export async function readStockBookRankWindow(
+  client: Pick<PoolClient, 'query'>,
+  prefix: string,
+  cursor: BookRankWindowCursor,
+  capture: string,
+  deadline: number,
+) {
+  if (cursor.queried.snapshot.kind !== 'pit') return;
+  const values = coordinates(cursor, capture, deadline);
+  const {
+    rows: [row],
+  } = await client.query<StockRankRow>({
+    name: 'stock_book_rank_window_v1',
+    text: readRank,
+    values: [...values, `close:${prefix}`, observationHash(values[1]), false],
+  });
+  if (!row || cursor.consumed < 1 || cursor.consumed >= row.count) return;
+  const window = decode<{
+    parent: string | null;
+    before: unknown;
+    consumed: number;
+    raw: unknown[];
+    exhausted: boolean;
+  }>(row.payload);
+  if (
+    window.parent !== null ||
+    window.before !== undefined ||
+    window.consumed !== 0 ||
+    window.exhausted !== true ||
+    !Array.isArray(window.raw) ||
+    window.raw.length !== row.count
+  )
+    return;
+  const hits = window.raw.filter((value): value is DiscoveryEngineHit =>
+    isBookHit(value, cursor.queried.consumer.physicalTarget),
+  );
+  if (hits.length !== window.raw.length || new Set(hits.map(({ key }) => key.id)).size !== hits.length) return;
+  return { row, hits };
+}
+
+export async function stockBookRankWindowCurrent(
+  client: Pick<PoolClient, 'query'>,
+  prefix: string,
+  cursor: BookRankWindowCursor,
+  capture: string,
+  previous: StockRankRow,
+  cut: Readonly<Record<string, unknown>>,
+  deadline: number,
+) {
+  const values = coordinates(cursor, capture, deadline);
+  const result = await client.query({
+    name: 'stock_book_rank_window_final_v1',
+    text: `SELECT 1 FROM (${readRank}) stock
+       WHERE stock.payload=$13 AND stock."erasureRevision"=$14 AND stock."writerRevision"=$15
+         AND stock."originalCut"=$16::jsonb
+         AND CASE WHEN stock."currentCut" IS NULL THEN false
+           WHEN stock."currentCut"=$17::jsonb THEN true
+           ELSE search.discovery_book_pit_open_excludes($4,$6,$17::jsonb,stock."currentCut",$8)
+         END`,
+    values: [
+      ...values,
+      `close:${prefix}`,
+      observationHash(values[1]),
+      cut.scope === true,
+      previous.payload,
+      previous.erasureRevision,
+      previous.writerRevision,
+      JSON.stringify(previous.originalCut),
+      JSON.stringify(cut),
+    ],
+  });
+  return result.rowCount === 1;
+}

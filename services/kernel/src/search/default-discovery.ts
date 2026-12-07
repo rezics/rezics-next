@@ -146,6 +146,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
   spaceEntryFollow?: SpaceEntryFollowProducer;
   bookCardPublications?: BookCardPublicationReader;
   homeOrderedView?: true;
+  signedBookRank?: true;
   readBookRankWindow?(
     input: Readonly<{
       plan: DiscoveryConsumerCaptureInput;
@@ -459,7 +460,7 @@ export function createDefaultDiscoverySearch(
             config.pool,
             config.prefix,
             deadline,
-            config.readBookRankWindow !== undefined &&
+            config.signedBookRank === true &&
               actor.kind === 'anonymous' &&
               context.bookDisclosure !== undefined &&
               !request.cursor &&
@@ -681,6 +682,7 @@ export function createDefaultDiscoverySearch(
               observe('query', 'reason' in result ? result.reason : result.status);
               return result;
             },
+            retainStockRank: (execution: string, consumed: number) => opened?.retainStockRank?.(execution, consumed),
           }),
           consume: async (execution, consumed, finalWindow) => (await open()).consume(execution, consumed, finalWindow),
           async finish(_checkBookDisclosure, bookDisposition) {
@@ -932,6 +934,7 @@ export function createDefaultDiscoverySearch(
           bookSelection &&
           mountedBookDisclosure &&
           config.readBookRankWindow && {
+            stockBookRank: true as const,
             async readBookRankWindow(
               plan: DiscoveryConsumerCaptureInput,
               resume?: BookRankWindowCursor,

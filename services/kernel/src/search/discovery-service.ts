@@ -163,6 +163,7 @@ export type RankedBookWindow = Readonly<{
 
 type DiscoveryConfiguration = {
   disclosure?: SearchDisclosureApplication;
+  stockBookRank?: true;
   consumer: PublicDiscoveryConsumerOperations;
   source: PublicFilterSource;
   keys: KeyRing;
@@ -1267,7 +1268,13 @@ function executeDiscoverySearch(
           };
           // Owner replies and metadata must pass the actual transport contract before any token is signed.
           admitDiscoveryPage(projected);
-          const bookCursor = terminalBook && !exhausted ? terminalBook.retain(consumed) : undefined;
+          const bookCursor = exhausted
+            ? undefined
+            : terminalBook
+              ? terminalBook.retain(consumed)
+              : config.stockBookRank && bookView && !request.cursor && execution
+                ? coverage.retainStockRank?.(execution.execution, consumed)
+                : undefined;
           projected.next = exhausted
             ? null
             : home

@@ -199,7 +199,7 @@ export async function readCurrentBookRankWindow(
   return window;
 }
 
-function isBookHit(value: unknown, target: string): value is DiscoveryEngineHit {
+export function isBookHit(value: unknown, target: string): value is DiscoveryEngineHit {
   if (!value || typeof value !== 'object') return false;
   const hit = value as Partial<DiscoveryEngineHit>;
   return (

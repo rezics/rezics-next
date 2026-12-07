@@ -70,6 +70,11 @@ export type PublicFilterCoveragePage = Readonly<{
   ): Promise<DiscoveryConsumerQuery>;
   /** Private mounted Book selection. Finish or refill must settle this first window before publication. */
   queryBookFirstWindow?(queried: PublicFilterQueriedObservation): Promise<DiscoveryConsumerQuery>;
+  /** Keep the complete first execution under its native expiry owner for independent continuation. */
+  retainStockRank?(
+    execution: string,
+    consumed: number,
+  ): import('./discovery-service.ts').BookRankWindowCursor | undefined;
   /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
   consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
   /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */

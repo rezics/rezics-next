@@ -281,13 +281,12 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
   const openSearch = searchConfig === undefined ? undefined : createOpenSearch(searchConfig.url);
   const bookRankWindowReader =
     openSearch &&
-    config.bookRank &&
     createBookRankWindowReader(
       pool,
       config.routeKey,
-      createBookRankReceiver(openSearch, config.bookRank.keys),
+      config.bookRank && createBookRankReceiver(openSearch, config.bookRank.keys),
       openSearch,
-      config.bookRank.lifetime,
+      config.bookRank?.lifetime,
     );
   let app: ReturnType<typeof createKernel> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
@@ -491,6 +490,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
               bookCardPublications: config.bookCardPublications ?? readPublishedBookCards,
               ...(searchConfig.homeOrderedView && { homeOrderedView: true }),
               ...(bookRankWindowReader && { readBookRankWindow: bookRankWindowReader }),
+              ...(config.bookRank && { signedBookRank: true }),
               ...(config.observeDiscoveryServing ? { observeServing: config.observeDiscoveryServing } : {}),
               pool,
               routeKey: config.routeKey,
