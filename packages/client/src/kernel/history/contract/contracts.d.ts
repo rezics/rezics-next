@@ -470,6 +470,10 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         roles: readonly [];
     }>;
     'com.rezics.semantic.links.visibility-changed.v1': EventClassification;
+    'com.rezics.semantic.relation-publication.progress.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.semantic.subject_page.dependencies_changed.v1': Readonly<{
         kind: 'non-personal';
         roles: readonly [];

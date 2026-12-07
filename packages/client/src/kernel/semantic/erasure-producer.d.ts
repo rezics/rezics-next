@@ -38,6 +38,10 @@ export declare function runSemanticCopyCommand<T>(pool: Pool, options: Pick<Lega
         subjectId: string;
         candidateId: string;
     }[];
+    claim?: {
+        acquire: (tx: CommandTransaction, transactionId: string) => Promise<boolean>;
+        replay: T;
+    };
 }, body: (tx: CommandTransaction, transactionId: string, roles: SemanticCopyRole[][]) => Promise<CommandResult<T>>): Promise<import("../command/command.ts").CommandOutcome<T>>;
 /** Recheck real payload and minimizer custody in the actual same-home command. Missing
  * payload is accepted only with its real native removal receipt, never by absence alone.

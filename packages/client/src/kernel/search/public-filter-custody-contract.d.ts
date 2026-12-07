@@ -175,7 +175,7 @@ export interface PublicFilterCustody {
             incarnation: string;
             kinds: readonly string[];
         }>;
-    }>, search: OpenSearch, context: PublicFilterConsumerContext,
+    }>, search: OpenSearch, context: PublicFilterConsumerContext, 
     /** The Book request's bounded transport owns its canonical index read. */
     bookSearch?: OpenSearch): Promise<Readonly<{
         status: 'registered';
@@ -197,9 +197,9 @@ export interface PublicFilterCustody {
         retainBookRankCopyCut?: true | 'required';
         /** The original opener also owns the first ranked page. */
         retainRankedPageUse?: true;
-    }>, search: OpenSearch, context: PublicFilterConsumerContext,
+    }>, search: OpenSearch, context: PublicFilterConsumerContext, 
     /** An original grant returns the budget check to perform immediately before its sole physical dispatch. */
-    admitPhysicalOpen?: () => Promise<(() => void) | undefined>,
+    admitPhysicalOpen?: () => Promise<(() => void) | undefined>, 
     /** Move this exact opener's recovery work with its retained physical receipt. */
     claimWork?: Readonly<{
         previous: string;
@@ -285,7 +285,7 @@ export interface PublicFilterCustody {
         afterOutputOrdinal: number;
         size: number;
     }>, context: PublicFilterConsumerContext): Promise<CustodyPreparationWindow | CustodyPreparationUnavailable | CustodyFailure>;
-    acquire(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, readConsumerWork?: boolean, previousExecution?: string,
+    acquire(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, readConsumerWork?: boolean, previousExecution?: string, 
     /** A named Book resume can enroll its exact reference inside the native START role. */
     continuation?: Readonly<{
         client: PoolClient;

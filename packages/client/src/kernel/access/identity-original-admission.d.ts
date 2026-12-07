@@ -72,7 +72,7 @@ export type IdentityHistoryOriginalBodyDeclaration = Readonly<{
 }>;
 /** Called inside the real job transaction, after native progress and before COMMIT.
  * The query surface is deliberately operational: it issues no CommandTransaction authority.
- * Settlement cannot infer progress merely from a later changed job observation. */
+ * The original and its exact continuation commit together before the worker releases its lease. */
 export declare function recordSelectedHistoryOriginalProgress(deps: HistoryOriginalDependencies, token: IdentityOriginalTransfer, jobId: string, tx: Pick<PoolClient, 'query'>): Promise<void>;
 declare const privateGrant: unique symbol;
 export type IdentityOriginalSourceGrant = Readonly<{

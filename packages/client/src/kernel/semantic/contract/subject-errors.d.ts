@@ -5,7 +5,7 @@ export type MissingCheckpointOwner = 'absent' | 'inactive' | 'epoch' | 'empty' |
 type MissingCheckpointSource = `${'global' | 'nonroot'}/required-positive/owner-${MissingCheckpointOwner}`;
 type MissingCheckpointScan = `first-${'present' | 'absent'}/scan-${'unseen' | 'recorded' | 'before-first' | 'since-first'}`;
 type EffectsCheckpoint = 'covers' | 'behind' | 'absent';
-export type SubjectLinkWaitReason = 'deadline' | 'checkpoint-deadline' | 'merge-deadline' | 'merge' | `${'local' | 'foreign'}-checkpoint-${'missing' | 'uninitialized' | 'zero-position' | 'epoch' | 'position'}` | `foreign-checkpoint-missing/${MissingCheckpointSource}/${MissingCheckpointScan}/effects-${EffectsCheckpoint}`;
+export type SubjectLinkWaitReason = 'deadline' | 'checkpoint-deadline' | 'merge-deadline' | 'context-relation-publication' | 'merge' | `${'local' | 'foreign'}-checkpoint-${'missing' | 'uninitialized' | 'zero-position' | 'epoch' | 'position'}` | `foreign-checkpoint-missing/${MissingCheckpointSource}/${MissingCheckpointScan}/effects-${EffectsCheckpoint}`;
 export declare class SubjectProjectionPreparingError extends Error {
     readonly identity: 'subject' | 'merged-member';
     readonly stage: 'initial' | 'revision-recheck';

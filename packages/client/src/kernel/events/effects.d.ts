@@ -5,12 +5,17 @@ import { type CloudEvent, type Envelope, type ProjectionProgress } from './log.t
 export { DBOS_SCHEMA } from '../work/client.ts';
 export declare const EFFECTS_QUEUE = "effects";
 export declare const EFFECTS_CONSUMER = "effects";
+export type EffectCoordinates = Pick<CloudEvent, 'source' | 'sequence' | 'type'>;
 export type Effect = {
     name: string;
     types: string[];
     delivery?: undefined;
     queue?: typeof MEDIA_QUEUE | 'governance';
     run(event: CloudEvent): Promise<void>;
+    coordinateInput?: {
+        types: readonly string[];
+        run(event: EffectCoordinates): Promise<void>;
+    };
     admit?: (client: PoolClient, event: CloudEvent) => Promise<void>;
 };
 export type NativeEffect = {

@@ -2035,9 +2035,17 @@ export declare function EVENT_TYPES(): Readonly<{
             order_key: Type.TOptional<Type.TString>;
             filter_value: Type.TOptional<Type.TString>;
         }>>;
+        context_repair: Type.TOptional<Type.TObject<{
+            publication_id: Type.TString;
+            slot_id: Type.TString;
+        }>>;
     }>;
     readonly 'com.rezics.semantic.links.projected.v1': Type.TObject<{
         subjects: Type.TArray<Type.TString>;
+    }>;
+    readonly "com.rezics.semantic.relation-publication.progress.v1": Type.TObject<{
+        partition: Type.TInteger;
+        publication_id: Type.TString;
     }>;
     readonly "com.rezics.search.identity_writer.changed.v1": Type.TObject<{}>;
     readonly 'com.rezics.history.erasure-acknowledged.v1': Type.TObject<{

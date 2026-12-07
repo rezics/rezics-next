@@ -311,7 +311,7 @@ export type SubjectReadingApplication = Readonly<{
     readBookSummaryPublications(deps: SummaryReaderDependencies, original: string, profiles: readonly (readonly string[])[]): ReturnType<typeof readBookSummaryPublications>;
     readSubjectSummaryObservation: (deps: SummaryReaderDependencies, ids: readonly string[], options?: SummaryObservationOptions) => Promise<SubjectSummaryObservation>;
     readSubjectCorrectionActions(input: SubjectCorrectionActionsInput): Promise<SubjectCorrectionActions>;
-    readRelated(db: Pool | PoolClient, ids: readonly string[]): ReturnType<typeof readRelatedNative>;
+    readRelated: typeof readRelatedNative;
     loadRelated(client: object, ids: readonly string[]): ReturnType<typeof loadRelated>;
     readPage(input: SubjectReadingPageRequest): Promise<SubjectReadingPageResult>;
 }>;

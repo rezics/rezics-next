@@ -8,6 +8,8 @@ export type Relay = {
     consumer: string;
     run(partition: number, trace?: (progress: ProjectionTrace) => void): Promise<BatchResult>;
     scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
+    /** Defer dispatch while the consumer can prove a durable dependency at the checkpoint. */
+    blockedHomes?(client: PoolClient, homes: number[]): Promise<ReadonlySet<number>>;
 };
 type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted' | 'parked';
 type RelayResume = {

@@ -35,6 +35,10 @@ export declare const HISTORY_SELECTED_LOCAL_CONTROL: Readonly<{
     page: AccessWorkDimensions;
     applicable: AccessWorkDimensions;
     classify: AccessWorkDimensions;
+    repeatDurableCursor: AccessWorkDimensions;
+    localArtifactProgress: AccessWorkDimensions;
+    linkHistoryHandoff: AccessWorkDimensions;
+    linkHistoryProgressCheck: AccessWorkDimensions;
     unavailableHome: AccessWorkDimensions;
     emptyProgress: AccessWorkDimensions;
     emptySeal: AccessWorkDimensions;

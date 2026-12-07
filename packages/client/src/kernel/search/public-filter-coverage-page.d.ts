@@ -13,7 +13,7 @@ export type PublicFilterCaptureWitness = Readonly<{
     stage: 'open-registration-observation';
     reason: 'observation_has_consumer_work' | 'observation_without_consumer_work';
 }>;
-export type BookPageDisclosureCheck = (client: AccessClient, confirmOriginalAnchors?: (terms: ReadonlyMap<number, SubjectSnapshot>, originals: readonly string[]) => void,
+export type BookPageDisclosureCheck = (client: AccessClient, confirmOriginalAnchors?: (terms: ReadonlyMap<number, SubjectSnapshot>, originals: readonly string[]) => void, 
 /** Present only when the native owner has checked this activation on the same transaction. */
 activation?: ReleaseActivation) => Promise<void>;
 /** Prepare read-only inputs independently of the physical check. The result runs on native FINAL. */

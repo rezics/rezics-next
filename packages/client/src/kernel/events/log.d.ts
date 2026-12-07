@@ -85,12 +85,16 @@ export type ProjectionSuffix = {
     after: bigint;
     through: bigint;
 };
-/** Read one complete envelope from its active owner without establishing consumer coverage. */
+/** Read one complete envelope from its active owner without establishing consumer coverage.
+ * Projectors can load compressed payloads in this exact envelope.
+ */
 export declare function readCommittedProjectionEnvelope(client: Pick<PoolClient, 'query'>, { partition, epoch, position }: {
     partition: number;
     epoch: number;
     position: bigint;
-}, maximum: number): Promise<Envelope | undefined>;
+}, maximum: number, payload?: 'inline' | 'projector'): Promise<Envelope | undefined>;
+/** Read a bounded, contiguous page without certifying consumer coverage. */
+export declare function readProjectorEnvelopePage(client: Pick<PoolClient, 'query'>, suffix: ProjectionSuffix): Promise<Envelope[]>;
 /** Certify complete per-home suffixes on one snapshot within a single shared event budget. */
 export declare function readUnaffectingProjectionSuffixes(client: Pick<PoolClient, 'query'>, suffixes: readonly ProjectionSuffix[], noEffects: (envelopes: readonly Envelope[]) => boolean): Promise<boolean>;
 type CheckpointLogRow = LogRow & {
@@ -125,7 +129,10 @@ export declare function readBatch(pool: Pool, options: {
 export declare function projectBatch(pool: Pool, options: {
     consumer: string;
     partition: number;
-    apply: (envelopes: readonly Envelope[]) => Promise<void>;
+    /** Return a prefix length when a durable operation must resume before the rest can be applied. */
+    apply: (envelopes: readonly Envelope[]) => Promise<void | {
+        appliedEnvelopes: number;
+    }>;
     envelopes?: number;
     observe?: (progress: ProjectionProgress) => void;
     trace?: (progress: ProjectionTrace) => void;

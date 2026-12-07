@@ -70,8 +70,6 @@ export declare function readContext(pool: Pool, id: string, authorize: (client: 
  * Authorization and absent-Context policy remain with the caller. Reuse this snapshot across a mutation's views.
  */
 export declare function readContextDefaults(client: ContextQueryClient, id: string): Promise<ContextRecord['defaults']>;
-/** Capture the registered Context defaults on the writer's snapshot before changing the Global slot. */
-export declare function readRelationProjectionDefaults(client: ContextQueryClient, route: number, subject: string, slot: string): Promise<Map<string, ContextRecord['defaults']>>;
 /** Read the Context defaults without collapsing an unavailable Context into an empty policy. */
 export declare function readContextDefaultsSnapshot(client: ContextQueryClient, id: string): Promise<ContextRecord['defaults'] | null>;
 export declare function contextSnapshot(pool: Pool, id: string, accessPort?: ContextAccessPort): Promise<ContextRecord | null>;

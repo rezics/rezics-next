@@ -16,6 +16,7 @@ export declare const LINKS_CHANGED: 'com.rezics.semantic.links.changed.v1';
 export declare const LINK_KEYS_CHANGED: 'com.rezics.semantic.links.keys-changed.v1';
 export declare const LINKS_VISIBILITY_CHANGED: 'com.rezics.semantic.links.visibility-changed.v1';
 export declare const LINKS_PROJECTED: 'com.rezics.semantic.links.projected.v1';
+export declare const RELATION_PUBLICATION_PROGRESS: 'com.rezics.semantic.relation-publication.progress.v1';
 export declare const IDENTITY_SCOPE_RETIREMENT: 'com.rezics.semantic.identity-scope.retirement.v1';
 export declare const IDENTITY_SCOPE_NATIVE_ASSOCIATED: 'com.rezics.semantic.identity-scope.native-associated.v1';
 export declare const IDENTITY_SCOPE_DIRECTORY_ENROLLED: 'com.rezics.semantic.identity-scope.directory-enrolled.v1';
@@ -333,8 +334,16 @@ export declare const SEMANTIC_EVENTS: {
             order_key: Type.TOptional<Type.TString>;
             filter_value: Type.TOptional<Type.TString>;
         }>>;
+        context_repair: Type.TOptional<Type.TObject<{
+            publication_id: Type.TString;
+            slot_id: Type.TString;
+        }>>;
     }>;
     readonly 'com.rezics.semantic.links.projected.v1': Type.TObject<{
         subjects: Type.TArray<Type.TString>;
+    }>;
+    readonly "com.rezics.semantic.relation-publication.progress.v1": Type.TObject<{
+        partition: Type.TInteger;
+        publication_id: Type.TString;
     }>;
 };

@@ -13,7 +13,7 @@ export declare function loadRelated(client: object, ids: readonly string[]): Pro
 /** Read current foreign identity without collecting labels for the caller's disclosure decision. */
 export declare function loadRelatedIdentities(client: Queryable, ids: readonly string[]): Promise<ReadonlyMap<string, Pick<RelatedState, 'id' | 'visibility' | 'redirect'>>>;
 /** Labels of the requested ids, following one redirect, from this related-read episode. */
-export declare function readRelated(db: Pool | PoolClient, ids: readonly string[]): Promise<Record<string, {
+export declare function readRelated(db: Pool | PoolClient, ids: readonly string[], authorize?: (visible: ReadonlySet<string>) => Promise<ReadonlyMap<string, boolean>>): Promise<Record<string, {
     labels: Item['labels'];
     redirect?: string;
 }>>;

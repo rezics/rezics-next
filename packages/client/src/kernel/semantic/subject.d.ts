@@ -63,7 +63,7 @@ export declare function readLabelChoices(pool: Pool, ids: readonly string[]): Pr
     labels: Item['labels'];
     original: string | null;
 }>>;
-/** Identity writers share this command so every outbound projection follows label and type changes. */
+/** Update communal identity facts and retain their source history with the projection events. */
 export declare function updateSubjectIdentity(pool: Pool, options: {
     subject: string;
     labels?: Record<string, string>;
@@ -72,7 +72,9 @@ export declare function updateSubjectIdentity(pool: Pool, options: {
         digest: string;
         release: Release;
     };
-    authorize: AccessCheck;
+    actor: AccountActor;
+    idempotencyKey: string;
+    authorization: CommandAuthorization;
     deadline?: number;
     clock?: () => Date;
 }): Promise<import("../command/command.ts").CommandOutcome<{
