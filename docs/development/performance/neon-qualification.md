@@ -989,3 +989,58 @@ bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 360000 --max-ms 1150
 [Successful A batch and raw paired observations](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/native-closing-and-create-a-retry.log) ·
 [Matched lease summary](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/detail-closing-pair-summary.json) ·
 [Candidate source inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/probe-input.sha256)
+
+### Create label writer under the full single-host workload
+
+A run `mxdi6fxl-90d236a6` compared the ordinary authored Create entry from `3e1cc83e893e7`
+with the installed entry from `792d39f9bee81`. The private runner changed the listener's Create
+binding between arms. The two arms used the same installed Detail path, current schema,
+Source support code, four-listener topology, and stock PIT. They restored one seed, used the
+same accounts and scheduled ordinals, and independently matched the exact Book journey
+reference. Each arm had all six seed Book packets before offering traffic, with both physical
+publishers active and PostgreSQL fsync, synchronous commit and full-page writes enabled.
+
+| Original | Baseline correct/s | Batched writer correct/s | Baseline failed | Batched writer failed | Late correct, baseline / batched |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Detail, offered 750/s | 114.80 | 148.10 | 12,580 | 11,918 | 124 / 120 |
+| Complete Search journey, offered 150/s | 0 | 0 | 2,994 | 2,994 | 6 / 6 |
+| Durable Create, offered 100/s | 0.60 | 1.10 | 1,985 | 1,974 | 3 / 4 |
+
+Both 20-second arms issued and settled all 20,000 scheduled originals. The raw issuer sent two
+extra ordinals in the baseline and one with the batched writer. No operation reached 95% correct
+by cutoff, so all scheduled-arrival p95 values are unavailable. The issuer counted 17,560 HTTP
+503s in the baseline and 16,886 HTTP 503s and one HTTP 409 with the batched writer. The trace
+does not attribute the 409 to an operation or failure code.
+
+Discovery and Subject each covered all 15 durable originals in the baseline and all 26 with the
+batched writer at client drain. Both queues had zero depth and no oldest pending age at drain
+and after observation. Both physical indexes held every corresponding durable Book. One durable
+Create ordinal matched across arms. This sequential pair measures the offered workload and
+does not isolate a per-Create latency difference or order effects.
+
+The four HTTP pools averaged 31.73 and 31.86 leased connections. PostgreSQL showed 17.38 and 17.43
+HTTP sessions idle in a transaction on average. The listener logs counted 2,531 and 2,459 first-page
+Search refusals at initial native enqueue during the window. Another 216 and 383 Search refusals
+showed admission acquisition without a specific owning stage in the retained stack. Valid first
+pages increased from 44 to 66, while valid continuations and linked Details stayed at 10 and 6.
+The next Search discriminator needs an operation-bound receipt for initial admission, release,
+return admission, and each complete linked journey. Repeat full load when there is a material
+change at one of those boundaries.
+
+The earlier mixed attempt `mxdhuxk2-58df2af9` reached seed coverage before the listener failed
+to import an archived diagnostic helper. No traffic window started. The corrected runner includes
+the helper, passes the Bun import graph check, and starts the listeners before waiting for both
+publishers.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 1150000 --max-ms 2700000 \
+  --returns .temp/final-book-mixed . -- \
+  env BOOK_CREATE_PAIR=1 BOOK_FINAL_MIX_RATE=1000 KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check --tests-only test/search/final-book-mixed.test.ts
+python3 ../grade-matched-mix.py .temp/final-book-mixed
+```
+
+[A mixed run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/create-matched-mix-a-retry.log) ·
+[Scheduled arrivals and queue grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/create-matched-mix-grade.json) ·
+[Search overload stages](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/create-mixed-search-overloads.json) ·
+[Mixed runner inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/create-mix-retry-input.sha256)
