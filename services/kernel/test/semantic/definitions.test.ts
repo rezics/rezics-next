@@ -29,6 +29,7 @@ import {
 } from '../../src/semantic/definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../../src/semantic/contract/subject-values.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
+import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -424,6 +425,11 @@ test('Global Subject revision reads bind both heads while keeping their historic
       expect(statements).toHaveLength(1);
       expect(statements[0]).toContain('semantic.definition_activation');
       expect(statements[0]).toContain('semantic.context_extension_head');
+      const heads = await globalReleaseHeads.run(snapshot, { route: 0, context_id: GLOBAL_CONTEXT });
+      expect(heads).not.toBeNull();
+      statements.length = 0;
+      expect(await readSubjectRevisionReleases(snapshot, current.digest, GLOBAL_CONTEXT, true, heads)).toEqual(held);
+      expect(statements).toHaveLength(0);
     }),
   );
 
@@ -431,9 +437,11 @@ test('Global Subject revision reads bind both heads while keeping their historic
   try {
     await snapshot.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const held = await readSubjectRevisionReleases(snapshot, current.digest, GLOBAL_CONTEXT, true);
+    const heads = await globalReleaseHeads.run(snapshot, { route: 0, context_id: GLOBAL_CONTEXT });
     const secondExtension = await installExtension(2, 'Second relationship');
     expect((await activate(nextDigest, current.head)).response.status).toBe(200);
     expect(await readSubjectRevisionReleases(snapshot, current.digest, GLOBAL_CONTEXT, true)).toEqual(held);
+    expect(await readSubjectRevisionReleases(snapshot, current.digest, GLOBAL_CONTEXT, true, heads)).toEqual(held);
     const second = await readSubjectRevisionReleases(pool, current.digest, GLOBAL_CONTEXT, true);
     expect(second.active).toEqual({ digest: nextDigest, head: current.head + 1, release: nextRelease });
     expect(second.layer.release).toEqual(applyExtension(current.release, secondExtension));

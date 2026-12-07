@@ -8,6 +8,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { memoizedValue } from '../memoized.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
+import type { SubjectGlobalReleaseHeads } from './contract/subject-reading.ts';
 import { DefinitionInputError, DefinitionNotFoundError } from './contract/definition-values.ts';
 import { freeze } from './core/freeze.ts';
 import releaseExists from './definitions-exists.sql';
@@ -413,11 +414,14 @@ export async function layeredRelease(
 }
 
 /** Observe both mutable Global heads together. Previously verified bodies remain immutable. */
-async function readGlobalParts(db: Db, loadMissing: boolean) {
-  const heads = await globalHeads.run(
-    preparedStatementClient(db, globalHeads['~standard'].query.text, 'semantic_global_release_heads_v1'),
-    { route: 0, context_id: GLOBAL_CONTEXT },
-  );
+async function readGlobalParts(db: Db, loadMissing: boolean, observed?: SubjectGlobalReleaseHeads | null) {
+  const heads =
+    observed === undefined
+      ? await globalHeads.run(
+          preparedStatementClient(db, globalHeads['~standard'].query.text, 'semantic_global_release_heads_v1'),
+          { route: 0, context_id: GLOBAL_CONTEXT },
+        )
+      : observed;
   if (!heads) return null;
   const body = releases.get(heads.digest) ?? (loadMissing ? await readRelease(db, heads.digest) : undefined);
   if (!body) {
@@ -437,9 +441,16 @@ async function readGlobalParts(db: Db, loadMissing: boolean) {
 }
 
 /** Resolve Subject facts against their stored revision and summaries against the current base. */
-export function readSubjectRevisionReleases(db: Db, digest: string, context: string, includeActive: boolean) {
+export function readSubjectRevisionReleases(
+  db: Db,
+  digest: string,
+  context: string,
+  includeActive: boolean,
+  observedGlobalHeads?: SubjectGlobalReleaseHeads | null,
+) {
   return definitionRead(db, async (client) => {
-    const global = includeActive && context === GLOBAL_CONTEXT ? await readGlobalParts(client, true) : null;
+    const global =
+      includeActive && context === GLOBAL_CONTEXT ? await readGlobalParts(client, true, observedGlobalHeads) : null;
     const active = global?.active ?? (includeActive && context !== GLOBAL_CONTEXT ? await activeRelease(client) : null);
     const base = active?.digest === digest ? baseLayer(digest, active.release) : await readReleaseLayer(client, digest);
     if (!base) throw new Error('Subject revision release is missing');

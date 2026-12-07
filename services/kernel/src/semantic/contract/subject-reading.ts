@@ -8,6 +8,13 @@ export type SubjectReadingFenceTuple = Readonly<{
 export type SubjectReadingFence = SubjectReadingFenceTuple &
   Readonly<{ takenDown: boolean; securityRevision: string | null }>;
 
+export type SubjectGlobalReleaseHeads = Readonly<{
+  digest: string;
+  head: number;
+  extensionDigest: string | null;
+  extensionHead: number | null;
+}>;
+
 export type SubjectReadingNativePort<
   Runtime,
   Connection,
@@ -27,6 +34,7 @@ export type SubjectReadingNativePort<
     digest: string,
     context: string,
     includeActive: boolean,
+    observedGlobalHeads?: SubjectGlobalReleaseHeads | null,
   ): Promise<{
     active: { digest: string; release: Release } | null;
     layer: { digest: string; release: Release };

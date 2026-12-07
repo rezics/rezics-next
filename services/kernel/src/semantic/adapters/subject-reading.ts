@@ -39,12 +39,13 @@ export function createNativeSubjectReadingPort(): SubjectReadingPorts {
     readRelease(connection, digest) {
       return readRelease(connection as Parameters<typeof readRelease>[0], digest);
     },
-    readSubjectRevisionReleases(connection, digest, context, includeActive) {
+    readSubjectRevisionReleases(connection, digest, context, includeActive, observedGlobalHeads) {
       return readSubjectRevisionReleases(
         connection as Parameters<typeof readSubjectRevisionReleases>[0],
         digest,
         context,
         includeActive,
+        observedGlobalHeads,
       );
     },
     layerRelease(connection, release, context) {

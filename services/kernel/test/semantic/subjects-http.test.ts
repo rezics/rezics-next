@@ -623,6 +623,9 @@ test('public Detail shares one normal permit and one current permission observat
       expect(
         statements.filter(({ statement }) => statement === readLinkCheckpoint['~standard'].query.text),
       ).toHaveLength(0);
+      expect(
+        statements.filter(({ statement }) => statement === globalReleaseHeads['~standard'].query.text),
+      ).toHaveLength(0);
       if (created === linked) {
         const authorBinding = ({ parameters }: (typeof statements)[number]) =>
           JSON.stringify(parameters, (_key, value) => (typeof value === 'bigint' ? value.toString() : value)).includes(

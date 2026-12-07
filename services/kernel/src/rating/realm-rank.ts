@@ -463,6 +463,7 @@ export function createRealmRankSource(deps: Dependencies): RealmRankSource {
               subject_id: row.subjectId,
               partition_no: input.partition,
               link_consumer: '',
+              observe_global_heads: false,
             });
             return identity && identity.redirect === null && (await check(client));
           },

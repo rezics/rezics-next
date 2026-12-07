@@ -13,6 +13,7 @@ export type { SubjectSummaryObservation } from './contract/summaries.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import type {
   SubjectReadingAuthorizationPort,
+  SubjectGlobalReleaseHeads,
   SubjectReadingNativePort,
   SubjectReadingFenceTuple,
   SubjectReadingFence,
@@ -1583,6 +1584,7 @@ async function readSubjectNative(
       const preflight = await withReadTransaction(
         pool,
         async (client) => {
+          const observeGlobalHeads = summaries.anonymousDetail === true && linkConsumer !== undefined;
           const identity = await readAuthorizedSubjectIdentity(
             pool,
             client,
@@ -1590,6 +1592,7 @@ async function readSubjectNative(
             subjectId,
             initialAuthorize,
             linkConsumer,
+            observeGlobalHeads,
           );
           if (!identity) return null;
           if (identity.redirect && identity.redirect !== terminal)
@@ -1642,6 +1645,16 @@ async function readSubjectNative(
               : undefined;
           // Identity, permission, link evidence and body all belong to this one native snapshot.
           if (covered || birthKeyword) {
+            const globalHeads = !observeGlobalHeads
+              ? undefined
+              : identity.globalReleaseDigest == null || identity.globalReleaseHead == null
+                ? null
+                : {
+                    digest: identity.globalReleaseDigest,
+                    head: identity.globalReleaseHead,
+                    extensionDigest: identity.globalExtensionDigest,
+                    extensionHead: identity.globalExtensionHead,
+                  };
             const snapshot = await readCurrentOn(
               client,
               initialAuthorize,
@@ -1649,6 +1662,7 @@ async function readSubjectNative(
               securityRevision,
               component,
               birthKeyword,
+              globalHeads,
             );
             if (!snapshot?.freshnessRetry) return { covered: true as const, snapshot };
           }
@@ -1693,6 +1707,7 @@ async function readSubjectNative(
         expectedSecurityRevision: bigint,
         authorizedComponent?: SubjectComponent,
         birthKeyword?: GlobalRelationPreview,
+        globalHeads?: SubjectGlobalReleaseHeads | null,
       ) {
         const partition = authorizedComponent ? undefined : await readPartition(client, partitionOf(route));
         const component =
@@ -1732,7 +1747,13 @@ async function readSubjectNative(
             (rows[0]!.type !== 'schema:Book' || rows[0]!.has_members || rows[0]!.has_global_properties === false))
         )
           return retryFreshness();
-        const { active, layer } = await ports.readSubjectRevisionReleases(client, rows[0]!.release, context, !terminal);
+        const { active, layer } = await ports.readSubjectRevisionReleases(
+          client,
+          rows[0]!.release,
+          context,
+          !terminal,
+          globalHeads,
+        );
         const release = layer.release;
         let statementFacts: FactRow[] = [];
         const resolution: Record<string, 'unresolved' | 'suppressed'> = {};
@@ -2097,6 +2118,7 @@ async function readSubjectNative(
               subject_id: id,
               partition_no: partitionOf(route),
               link_consumer: '',
+              observe_global_heads: false,
             });
             if (
               !identity ||

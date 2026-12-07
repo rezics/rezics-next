@@ -606,6 +606,7 @@ export async function updateSubjectIdentity(
             subject_id: subject,
             partition_no: partition,
             link_consumer: '',
+            observe_global_heads: false,
           });
           if (identity?.visibility !== 'visible') throw new SubjectAccessDeniedError();
           if (identity.redirect) throw new SubjectRedirectError(subject, identity.redirect);

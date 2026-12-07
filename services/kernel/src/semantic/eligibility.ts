@@ -284,10 +284,17 @@ export async function readAuthorizedSubjectIdentity(
   subject: string,
   authorize: (client: PoolClient) => Promise<boolean>,
   linkConsumer = '',
+  observeGlobalHeads = false,
 ) {
   const identity = await readSubjectIdentity.run(
-    preparedStatementClient(client, readSubjectIdentity['~standard'].query.text, 'semantic_subject_identity_v2'),
-    { route, subject_id: subject, partition_no: partitionOf(route), link_consumer: linkConsumer },
+    preparedStatementClient(client, readSubjectIdentity['~standard'].query.text, 'semantic_subject_identity_v3'),
+    {
+      route,
+      subject_id: subject,
+      partition_no: partitionOf(route),
+      link_consumer: linkConsumer,
+      observe_global_heads: observeGlobalHeads,
+    },
   );
   if (identity?.visibility !== 'visible') return null;
   const allowed = await identityReads.run({ pool, client, subject, revision: identity.securityRevision }, () =>
