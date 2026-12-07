@@ -59,6 +59,7 @@ export class Admission {
   private readonly active = { normal: 0, reserved: 0, bearer: 0 };
   private readonly queues = { normal: waitQueue(), reserved: waitQueue(), bearer: waitQueue() };
   private queued = 0;
+  private normalFollowersWaiting = 0;
   private readonly normalJobs = new WeakMap<AdmissionYield, HeldNormalJob>();
   private reservedNormalReturns = 0;
 
@@ -79,7 +80,7 @@ export class Admission {
   }
 
   get waitingNormal(): number {
-    return this.queues.normal.size;
+    return this.queues.normal.size + this.normalFollowersWaiting;
   }
 
   /** Untouched credentials need no account checkout when their next native stage cannot even queue. */
@@ -103,12 +104,34 @@ export class Admission {
     return this.queued + this.reservedNormalReturns >= this.limits.queue;
   }
 
+  private normalQueueFull() {
+    return (
+      this.limits.normalQueue !== undefined &&
+      this.waitingNormal + this.reservedNormalReturns >= this.limits.normalQueue
+    );
+  }
+
+  /** Charge an original waiting on a queued shared read. It does not request a permit. */
+  reserveNormalFollower(context: JobContext): (() => void) | undefined {
+    requireLiveJob(context);
+    if (this.queueFull() || this.normalQueueFull()) return;
+    this.normalFollowersWaiting++;
+    this.queued++;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      this.normalFollowersWaiting--;
+      this.queued--;
+    };
+  }
+
   private canReserveNormalReturn() {
     if (this.reservedNormalReturns >= this.limits.returning) return false;
-    const queuedNormal = this.queues.normal.size;
+    const queuedNormal = this.waitingNormal;
     // Releasing this permit drains one normal waiter synchronously. Its queue
     // position can fund the return even when the queue is currently full.
-    const handoff = queuedNormal > 0 ? 1 : 0;
+    const handoff = this.queues.normal.size > 0 ? 1 : 0;
     return (
       this.queued + this.reservedNormalReturns - handoff < this.limits.queue &&
       (this.limits.normalQueue === undefined ||
@@ -222,12 +245,7 @@ export class Admission {
       this.active[lane]++;
       return this.release(lane);
     }
-    const normalQueue = this.limits.normalQueue;
-    if (
-      lane === 'normal' &&
-      normalQueue !== undefined &&
-      this.queues.normal.size + this.reservedNormalReturns >= normalQueue
-    ) {
+    if (lane === 'normal' && this.normalQueueFull()) {
       throw new AdmissionRefusal({ lane, stage, reason: 'lane_queue_full' });
     }
     if (this.queueFull()) {

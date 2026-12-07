@@ -678,6 +678,76 @@ test('public Detail shares one normal permit and one current permission observat
   expect(admission.waiting).toBe(0);
 }, 60_000);
 
+test('queued anonymous Detail shares one read while later arrivals observe a committed hide', async () => {
+  const book = await createReadFixture({ labels: { en: 'Read before withdrawal' } });
+  const id = book.body.subject.id as string;
+  await catchUpLinks(id);
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 2, normalQueue: 2 });
+  const app = createKernel({ pool, access: realAccess.access, tokens, receiptKeys, routeKey, admission });
+  const trace = observeSql(pool);
+  const identity = readSubjectIdentity['~standard'].query.text;
+  const afterIdentity = trace.hold({ statement: identity }, 'after');
+  const blocker = Promise.withResolvers<void>();
+  const held = admission.run('normal', { deadline: Date.now() + 12_000 }, () => blocker.promise);
+  const requests: Promise<Response>[] = [];
+  function request(signal?: AbortSignal) {
+    const response = app.handle(new Request(`http://kernel.test/v1/subjects/${id}`, { signal }));
+    requests.push(response);
+    return response;
+  }
+  async function waitForQueue(expected: number) {
+    const deadline = performance.now() + 2000;
+    while (admission.waitingNormal !== expected && performance.now() < deadline) await Bun.sleep(1);
+    expect(admission.waitingNormal).toBe(expected);
+  }
+  try {
+    const first = request();
+    await waitForQueue(1);
+    const abandon = new AbortController();
+    const cancelled = request(abandon.signal);
+    await waitForQueue(2);
+    abandon.abort();
+    await waitForQueue(1);
+    expect(
+      await cancelled.then(
+        (response) => response.text(),
+        () => '',
+      ),
+    ).not.toContain(id);
+    expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(0);
+    const waiting = request();
+    await waitForQueue(2);
+    expect((await request()).status).toBe(503);
+
+    blocker.resolve();
+    await afterIdentity.entered;
+    expect(admission.waitingNormal).toBe(0);
+    expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(1);
+    const hidden = await admin.query(
+      "UPDATE semantic.subject SET visibility='hidden', security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
+      [routeOf(id), id],
+    );
+    expect(hidden.rowCount).toBe(1);
+    const later = request();
+    await waitForQueue(1);
+    afterIdentity.release();
+
+    const [original, joined, withdrawn] = await Promise.all([first, waiting, later]);
+    expect([original.status, joined.status, withdrawn.status]).toEqual([200, 200, 404]);
+    expect(await joined.text()).toBe(await original.text());
+    for (const header of ['etag', 'cache-control', 'content-type', SESSION_HEADER])
+      expect(joined.headers.get(header)).toBe(original.headers.get(header));
+    expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(2);
+    expect(admission.waiting).toBe(0);
+    expect(admission.running.normal).toBe(0);
+  } finally {
+    blocker.resolve();
+    afterIdentity.release();
+    await Promise.allSettled([held, ...requests]);
+    await trace.close();
+  }
+});
+
 test('a read returns the subject, its session token and the labels of its properties and readable subjects', async () => {
   const authorFixture = await createReadFixture({ type: 'schema:Person', labels: { en: 'Natsume Sōseki' } });
   const soseki = authorFixture.body.subject.id as string;

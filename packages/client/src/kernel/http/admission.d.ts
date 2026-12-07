@@ -33,6 +33,7 @@ export declare class Admission {
     private readonly active;
     private readonly queues;
     private queued;
+    private normalFollowersWaiting;
     private readonly normalJobs;
     private reservedNormalReturns;
     constructor(limits?: Limits);
@@ -43,6 +44,9 @@ export declare class Admission {
     verify<T>(context: JobContext, requiresNormal: boolean, verify: () => Promise<T>): Promise<T>;
     private requireNormalCapacity;
     private queueFull;
+    private normalQueueFull;
+    /** Charge an original waiting on a queued shared read. It does not request a permit. */
+    reserveNormalFollower(context: JobContext): (() => void) | undefined;
     private canReserveNormalReturn;
     /** A sequential Access preparation may use the enclosing native job's live permit. */
     prepare<T>(context: JobContext, job: () => Promise<T>, permit?: AdmissionYield): Promise<T>;

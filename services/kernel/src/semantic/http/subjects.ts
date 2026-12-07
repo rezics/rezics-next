@@ -13,12 +13,14 @@ import {
   changeStatementDisclosure,
   readStatementConsentActions,
   readStatementAs,
+  readsPrivateStatements,
   StatementDisclosureConflictError,
   StatementDisclosureDeniedError,
   StatementDisclosureNotFoundError,
 } from '../statement-disclosure.ts';
 import type { SubjectReadingApplication, SubjectSummaryBatchAuthorizer } from '../subject-reading-application.ts';
 import { nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
+import { PendingSubjectDetails } from './pending-subject-details.ts';
 import { summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
 import { CoverSummarySchema, RelatedSubjectSummarySchema, SubjectSummarySchema } from './summaries.ts';
@@ -750,6 +752,7 @@ function subjectRoutes(
   { pool, routeKey, tokens, access, clock, viewerActionBindings, reading }: SubjectRouteDependencies,
 ) {
   const subjectReading = reading ?? nativeSubjectReadingApplication();
+  const pendingDetails = reading === undefined ? new PendingSubjectDetails() : undefined;
 
   function contributionAuthorization(
     actor: AccountActor,
@@ -1360,68 +1363,89 @@ function subjectRoutes(
           }
         }
         const requestAccess = access();
-        let preparedSummaryBatch: Promise<SubjectSummaryBatchAuthorizer> | undefined;
-        const result = await subjectReading.readPage({
-          runtime: {
-            pool,
-            access: requestAccess,
-            actor,
-            routeKey,
-            deadline: job.deadline,
-            clock,
-          },
-          subject: params.id,
-          context: query.context ?? GLOBAL_CONTEXT,
-          languages,
-          authorization: {
-            prepareDetail: (id, permit) =>
-              prepareSubjectDetailCheck(
-                { route: routeOf(id)!, id },
-                actor.kind === 'account' && (query.context ?? GLOBAL_CONTEXT) === GLOBAL_CONTEXT,
-                (resource) => authorize(resource, permit),
-              ),
-            prepareSummary: (id, related, permit) => {
-              const route = routeOf(id)!;
-              const resource = { route, id };
-              return authorize({ ...resource, eligibility: relatedReadEligibility(resource, related) }, permit);
+        const observeMissingCheckpoint =
+          request.headers.get('x-rezics-walk-subject-read') === 'source-scheme' && isImportCatalogueWalk();
+        const readDetail = (onNativeStart?: () => void) => {
+          let preparedSummaryBatch: Promise<SubjectSummaryBatchAuthorizer> | undefined;
+          return subjectReading.readPage({
+            runtime: {
+              pool,
+              access: requestAccess,
+              actor,
+              routeKey,
+              deadline: job.deadline,
+              clock,
             },
-            prepareSummaryBatch: () => {
-              preparedSummaryBatch ??= (async () => {
-                const decisions = await prepareReadDecisions(requestAccess, {
-                  actor,
-                  actions: new Set(['subject:read']),
-                  context: { pool, deadline: job.deadline },
-                });
-                return async (client, ids, eligibility = relatedReadDecisionEligibility()) => {
-                  const allowed = new Map<string, boolean>();
-                  const routable = [...new Set(ids)].filter((id) => routeOf(id) !== null);
-                  for (let offset = 0; offset < routable.length; offset += 200) {
-                    const batch = routable.slice(offset, offset + 200);
-                    const read = await decisions.decide(client, {
-                      action: 'subject:read',
-                      resourceType: 'semantic.subject',
-                      ids: batch,
-                      eligibility,
-                    });
-                    for (const id of batch) allowed.set(id, read[id]?.allowed === true);
-                  }
-                  return allowed;
-                };
-              })();
-              return preparedSummaryBatch;
+            subject: params.id,
+            context: query.context ?? GLOBAL_CONTEXT,
+            languages,
+            authorization: {
+              prepareDetail: (id, permit) =>
+                prepareSubjectDetailCheck(
+                  { route: routeOf(id)!, id },
+                  actor.kind === 'account' && (query.context ?? GLOBAL_CONTEXT) === GLOBAL_CONTEXT,
+                  (resource) => authorize(resource, permit),
+                ),
+              prepareSummary: (id, related, permit) => {
+                const route = routeOf(id)!;
+                const resource = { route, id };
+                return authorize({ ...resource, eligibility: relatedReadEligibility(resource, related) }, permit);
+              },
+              prepareSummaryBatch: () => {
+                preparedSummaryBatch ??= (async () => {
+                  const decisions = await prepareReadDecisions(requestAccess, {
+                    actor,
+                    actions: new Set(['subject:read']),
+                    context: { pool, deadline: job.deadline },
+                  });
+                  return async (client, ids, eligibility = relatedReadDecisionEligibility()) => {
+                    const allowed = new Map<string, boolean>();
+                    const routable = [...new Set(ids)].filter((id) => routeOf(id) !== null);
+                    for (let offset = 0; offset < routable.length; offset += 200) {
+                      const batch = routable.slice(offset, offset + 200);
+                      const read = await decisions.decide(client, {
+                        action: 'subject:read',
+                        resourceType: 'semantic.subject',
+                        ids: batch,
+                        eligibility,
+                      });
+                      for (const id of batch) allowed.set(id, read[id]?.allowed === true);
+                    }
+                    return allowed;
+                  };
+                })();
+                return preparedSummaryBatch;
+              },
             },
-          },
-          runNative: (read) => admission.run('normal', job, read),
-          readAs: (read) => readStatementAs(pool, access(), actor, job.deadline, read),
-          seen: [...session.components],
-          observeMissingCheckpoint:
-            request.headers.get('x-rezics-walk-subject-read') === 'source-scheme' && isImportCatalogueWalk(),
-          ...(selectedSynopsis ? { selectedSynopsis } : {}),
-          ...(reviewIdentity ? { reviewIdentity } : {}),
-          ...(query.includeViewerActions ? { includeViewerActions: true } : {}),
-          ...(query.includeDocuments ? { includeDocuments: true } : {}),
-          ...(bindings ? { viewerActionBindings: bindings } : {}),
-        });
+            runNative: (read) =>
+              admission.run('normal', job, (permit) => {
+                onNativeStart?.();
+                return read(permit);
+              }),
+            readAs: (read) => readStatementAs(pool, access(), actor, job.deadline, read),
+            seen: [...session.components],
+            observeMissingCheckpoint,
+            ...(selectedSynopsis ? { selectedSynopsis } : {}),
+            ...(reviewIdentity ? { reviewIdentity } : {}),
+            ...(query.includeViewerActions ? { includeViewerActions: true } : {}),
+            ...(query.includeDocuments ? { includeDocuments: true } : {}),
+            ...(bindings ? { viewerActionBindings: bindings } : {}),
+          });
+        };
+        const share =
+          pendingDetails &&
+          actor.kind === 'anonymous' &&
+          (query.context === undefined || query.context === GLOBAL_CONTEXT) &&
+          !request.headers.has(SESSION_HEADER) &&
+          !query.includeViewerActions &&
+          !query.includeDocuments &&
+          !selectedSynopsis &&
+          !reviewIdentity &&
+          !observeMissingCheckpoint &&
+          !readsPrivateStatements();
+        const result = share
+          ? await pendingDetails.read(requestAccess, JSON.stringify([params.id, languages]), admission, job, readDetail)
+          : await readDetail();
         if (result.kind === 'not-found') throw new ProblemError('not_found');
         if (result.kind === 'redirect') {
           set.status = 308;
