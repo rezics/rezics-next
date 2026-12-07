@@ -1611,3 +1611,64 @@ bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 55000 --max-ms 16500
 [First input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail/input.sha256) ·
 [Mounted withdrawal and cancellation rerun](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail/correctness-a.log) ·
 [Corrected fixture hash](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail/corrected-fixture.sha256)
+
+### Stock single-A mix with 24 standalone Detail originals
+
+A run `mxdoatih-433ccdff` pinned `d5904abdbcc5f` and the hashed isolated
+fixture. One ordinary CLI listener used 32 normal permits, 40 data sessions,
+four dedicated health sessions, four bearer permits, 32 waiting positions and
+two reserved normal returns. PostgreSQL reported `fsync`,
+`synchronous_commit` and `full_page_writes` on. Both ordinary publication
+workers remained active. All 24 standalone Book cards were published before
+the offer. Search followed one independently frozen two-page journey and its
+linked Detail. The 20-second plan offered 750 Detail, 150 complete Search and
+100 Create per second.
+
+| Scheduled original | Timely correct | Correct/s | Failed | Correct after cutoff | Unissued |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Detail | 1,402 | 70.10 | 13,544 | 54 | 0 |
+| Complete Search | 0 | 0 | 2,994 | 6 | 0 |
+| Durable Create | 17 | 0.85 | 1,981 | 2 | 0 |
+
+All 20,000 scheduled originals were issued and settled, with zero k6 drops.
+All 18,519 failed originals returned HTTP 503. Fewer than 95% of each route's
+planned arrivals completed correctly before cutoff. Scheduled-arrival p95
+and p99 therefore have no finite score on any route. The earlier single-Book
+listener comparison used a different roster and source revision. The paired
+burst continues to be the isolated evidence for shared-read savings.
+
+Both indexes contained all 19 acknowledged durable Create originals. One
+post-window replay returned the original HTTP 201 bytes. A separate in-harness
+publication probe replay also agreed. A single database statement observed the
+complete frontiers for both owners before offer, at client drain and after the
+observation. The depth counts pending native positions across all homes, and
+the age uses the oldest next envelope among the lagging homes.
+
+| Publication owner | Pending positions before offer | Pending at client drain | Oldest at client drain | Pending after observation | Oldest after observation |
+| --- | ---: | ---: | --- | ---: | --- |
+| Discovery | 0 | 0 | Empty | 0 | Empty |
+| Subject | 0 | 0 | Empty | 0 | Empty |
+
+No oldest-envelope observations were missing. The empty drain applies to the
+19 acknowledged writes and does not establish sustained publication at 100/s.
+
+Search sent 3,000 first pages. Six closed exact first pages, exact continuations
+and exact linked Details, all finishing after cutoff. Request IDs joined 2,712
+refusals to the normal entry queue and 252 to the normal return queue. Another
+30 first pages reported `index_not_ready`. The sampled HTTP connections
+averaged 21.62 idle in a transaction and 2.53 active over 100 samples. The next
+cost separation concerns the occupied foreground leases and first-page entry
+refusals. The combined arrival score remains below every required floor.
+
+Both indexes covered the cold seed 377.10 seconds after the publisher booted.
+The exact Search reference and 24 independent Detail bodies were captured
+85.48 seconds later. Those stages preceded the offered window.
+
+```sh
+bash run-a.sh d5904abdbcc5f
+```
+
+[Single-A load, native audit and return log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail-mix/native-a.log) ·
+[Route, schedule and publication grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail-mix/grade.json) ·
+[Run command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail-mix/run-a.sh) ·
+[Pinned fixture hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail-mix/input.sha256)
