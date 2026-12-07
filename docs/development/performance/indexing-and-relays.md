@@ -749,6 +749,23 @@ each versioned engine receipt, and independent restart recovery.
 [Matched observations](../../../.temp/neon-performance-audit/side-effects-wave-15/book-create-matched-comparison.json) ·
 [Offer and settlement comparison](transactions-and-web.md#create-long-shared-exclusive-sections)
 
+An ordinary-arm attribution repeat on C captured 98.635 worker backend-seconds of `WALWrite`. The
+identified Subject enrollment, dispatch, and receipt/settlement commits accounted for 2.200 seconds.
+Checkpoint statements accounted for 6.200 seconds. Unclassified statements and commits accounted for
+86.036 seconds. The window produced 1,529 timely durable replies, with 1,277 Subject and 1,160 Discovery
+positions still pending after the observation. This repeat used a fresh author roster and prices sampled
+waits in that cohort. A wider Subject commit batch needs evidence that the identified phases generate
+a substantial share of the WAL. Localize the unidentified writes before testing a physical change.
+
+The complete wait stream returned. Native WAL crossed 285,201,784 bytes and exceeded the initial capture
+limit. Read the durable interval in chunks aligned to native record starts, suppress block contents, and
+correlate sampled backend transaction IDs with relation groups. A small native fixture matched block
+record bytes across 43 chunks and one unbroken read for both its partitioned writer and Discovery copy.
+[Phase and wait counts](../../../.temp/neon-performance-audit/side-effects-wave-16/ordinary-wal-waits.json) ·
+[Native attribution run](../../../.temp/neon-performance-audit/side-effects-wave-16/ordinary-wal-profile-c.log) ·
+[Chunk control](../../../.temp/neon-performance-audit/side-effects-wave-16/wal-chunk-primitive-check.log) ·
+[PostgreSQL WAL inspection](https://www.postgresql.org/docs/19/pgwalinspect.html)
+
 ### Shared transport and distinct search corpora
 
 On private OpenSearch 3.10.1, two indexes used the shipped Subject analyzer and mapping plus a keyword lane
