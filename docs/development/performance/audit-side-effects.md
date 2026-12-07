@@ -12,6 +12,21 @@ proof. The remaining Search and Home work concerns the independent owner proof a
 [Mixed Discovery](read-paths.md#published-population-reads-and-retained-continuations) ·
 [Publication](indexing-and-relays.md#close-ordinary-book-copies-under-the-current-index-allocation)
 
+## Decide which effects to keep, move, or replace
+
+| Boundary | Required result | Implementation decision |
+| --- | --- | --- |
+| Create, receipt, and erasure | A successful command has a recoverable receipt, immutable Source and exact affected artifacts, with authorization and erasure ordered against commit. | Keep the originating facts and durable intent atomic. Write the final first image and batch exact duplicate registrations. Share storage only if distinct obligations are still enumerable and replayable. Test rollback, a lost reply, and erasure racing an in-flight writer. [Birth](#keep-book-birth-atomic-and-make-its-effects-explicit) |
+| Access and rate admission | The exact resource, override, time and account decide authorization. Accepted attempts consume the declared cross-replica budget even if a later write rolls back. | Derive standing access from certified initialization and keyed overrides. Batch spends while retaining each request's scope, window and decision order. Price unused credit loss before reserving native credits. Test revocation across prepare and execute, concurrent replicas, retry and restart. [Standing role](#derive-the-standing-ballot-role-from-the-exact-resource) · [Rate](#smaller-shortcuts-and-execution-order) |
+| Search and Detail | Current disclosure covers relevant Source and Access changes. Ranked Search also preserves result completeness and order, including previously absent or newly eligible candidates. | Share exact owner evidence at a common cut. Reuse immutable bodies separately from fresh disclosure. Replace repeated proof reads with a complete owner witness when both the positive and negative dependencies are covered. Test withdrawal, insertion, and physical generation replacement while serving. [Read cuts](#move-read-work-to-the-smallest-provable-boundary) |
+| Home continuation and retirement | Signed continuation keeps its population and consumed position. Erasure fences new starts and proves existing native tasks and the physical reader are drained. | Publish an immutable order once and leave current disclosure per request. Share overlapping raw engine work only where the lock, post-lock live read, task identity and each request's budget still hold. Test expiry, later continuation, lost transport, and an already committed fence. [Home retirement probe](#home-retirement-admission) |
+| Index publication and asynchronous repair | An acknowledged origin remains recoverable. Each receiving owner proves exact coverage and visibility, including removals. | Move receiver delivery and repair off the foreground after committing exact intent. Keep immediate owner disclosure at its current boundary. Share input and execution where supported. Retain per-receiver outcomes and replay unresolved items after ambiguous replies. Measure worker occupancy, oldest pending age and recovery with the foreground gain. [Publication](#share-publication-work-while-keeping-logical-settlement-exact) · [Cold coverage](#replace-empty-generation-work-with-certified-coverage) |
+
+Prefer changing the physical mechanism when the product result and failure behavior still hold. A different
+product result, such as a live feed that sometimes restarts, needs its own declared continuation contract and
+acceptance. Prioritize ranked Search and durable Create on the pinned mixed workload. Qualify the Home
+checkout candidate independently. [Capacity order and evidence](README.md#single-a-qualification-priority)
+
 ## Keep Book birth atomic and make its effects explicit
 
 **Start with a transaction-local registration pass.** In a newly created, account-authored Book, group only
@@ -209,6 +224,31 @@ future body reuse against that corrected path.
 [Corrected mounted route](../../../.temp/detail-source-withdrawal-final.log) ·
 [Owner-dependent proof and model](subject-detail-invalidation.md#bounded-source-protocol) ·
 [Existing public HTML boundary](../../seo.md#public-html-cache)
+
+### Home retirement admission
+
+The reader acquires the shared retirement lock, then reads the live publication in a new READ COMMITTED
+snapshot. The closer commits the fence before testing the exclusive lock. A private PostgreSQL 18.6 probe
+paused a reader after its statement began, committed the fence, let the closer acquire and release the
+exclusive lock, and resumed the reader. One statement with a single snapshot acquired the shared lock and
+still saw the open publication. Separate statements and a volatile function with separate internal statements
+both saw the fence. The function also held the lock against the closer until rollback after a genuinely live
+admission. Keep the post-lock snapshot. A server-side function can save a dispatch with that snapshot intact,
+subject to testing the actual publication query and measuring the saved time.
+[Lock contract](../../../services/kernel/src/search/home-order-lock.ts) ·
+[Probe output](../../../.temp/neon-performance-audit/side-effects-wave-8/home-retirement/race.log)
+
+For overlapping identical initial windows, compare bounded in-flight sharing with ordinary execution. Match the
+pool and physical index, release, publication, PIT, deadline eligibility, query, raw cursor, size and funded
+allowance. Dispatch one tagged query under the existing hold. Charge each caller the exact native work and
+run its independent current disclosure, FINAL and cursor checks. A caller after settlement dispatches again.
+Hold the raw response in the existing mounted duplicate-continuation test and exercise withdrawal and erasure.
+Measure actual overlap before implementing general sharing. At 150 pages/s with ten data sessions and the
+historical 72.98 ms of checkout occupancy per correct page, the mean needs to fall below 66.67 ms per offered
+page. With other demand fixed, sharing alone must save over 6.31 ms of the 17.32 ms raw-window hold per page.
+Compare at equal correct goodput across publication renewal, worker traffic and both first and continuation
+pages. Also test a workload without repeated cursors. [Mounted fixture](../../../services/kernel/test/content/feed.test.ts) ·
+[Occupancy measurements](read-paths.md#shared-ordered-view-for-anonymous-home)
 
 ## Share publication work while keeping logical settlement exact
 
