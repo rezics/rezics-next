@@ -511,6 +511,11 @@ frontier from its preceding progressing population. It gives no Create throughpu
 [Worker error](../../../.temp/neon-performance-audit/side-effects-wave-14/opening-physical-scope-worker.log) ·
 [Subject phase observations](../../../.temp/neon-performance-audit/side-effects-wave-14/query-shape-c.log)
 
+A smaller native control used the existing cold Subject Search journey. It returned the authored Book over HTTP,
+with an active Subject generation, original Source seal, exact repair root, and ACK through home 4,096 on pass two.
+Use this mounted HTTP opening as a control when isolating the restored fixture's activation failure.
+[Native cold Subject control](../../../.temp/neon-performance-audit/side-effects-wave-14/subject-completion-probe-c.log)
+
 The separate historical migration `b3ce641136f1` called a SQL function with a function-scoped index planning setting. It kept the exact shard, creating transaction's `xmin` and positive revision predicates, then checked that the update returned a row. Its isolated evidence applies to the 64-row compensation relation. It does not price the other identity, receipt and outbox predicates in a complete Book commit. The 9.2 and 7.5 rates above belong to their recorded releases. No matched-A rate has been identified for this exact migration. The standalone fixture retains the original predicates for an isolated comparison. [Isolated compensation function](../../../scripts/performance/book-birth-compensation.sql)
 
 ### History membership under the joint Book input
