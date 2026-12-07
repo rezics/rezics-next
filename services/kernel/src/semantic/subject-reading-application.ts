@@ -1433,6 +1433,7 @@ async function disclosedTargets(
         return supported.filter((row) => targets(row.fact).every((id) => allowed.get(id) === true));
       },
       deadline,
+      { batchTransactionSetup: reuseSnapshotVisibility },
     );
   }
   // No owner is checked out while Access prepares evidence, including on a max-one pool.
@@ -1630,6 +1631,7 @@ async function readSubjectNative(
           return { covered: false as const, component, revision: identity.revision, securityRevision, waitUntil };
         },
         deadline,
+        { batchTransactionSetup: summaries.reuseSnapshotEvidence },
       );
       if (!preflight) return null;
       if (preflight.covered) return preflight.snapshot;
@@ -1885,6 +1887,7 @@ async function readSubjectNative(
           pool,
           (client) => readCurrentOn(client, check, expectedRevision, expectedSecurityRevision),
           deadline,
+          { batchTransactionSetup: summaries.reuseSnapshotEvidence },
         );
       let snapshot = await readCurrent();
       while (snapshot?.freshnessRetry) {
@@ -2290,6 +2293,7 @@ async function readSubjectPage(
         );
       },
       deadline,
+      { batchTransactionSetup: reuseSnapshotEvidence },
     );
   }
   function prepareReferences(subject: Item) {

@@ -257,7 +257,7 @@ export function withBoundedReadOnlyTransaction<T>(
   pool: Pool,
   deadline: number,
   read: (client: PoolClient) => Promise<T>,
-  options: BoundedReadOptions = {},
+  options: BoundedReadOptions & { batchTransactionSetup?: boolean } = {},
 ): Promise<T> {
   return withBoundedReadLifetime(
     (work) =>
@@ -265,7 +265,10 @@ export function withBoundedReadOnlyTransaction<T>(
     (client, error) => retireConnection(client, error),
     deadline,
     read,
-    { ...options, transaction: 'repeatable-read-read-only' },
+    {
+      ...options,
+      transaction: options.batchTransactionSetup ? 'repeatable-read-with-local-timeout' : 'repeatable-read-read-only',
+    },
   );
 }
 

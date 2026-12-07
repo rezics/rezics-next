@@ -27,7 +27,7 @@ export class RetiredReadClientError extends Error {
 }
 
 export type BoundedReadLifetimeOptions = Readonly<{
-  transaction?: 'repeatable-read-read-only';
+  transaction?: 'repeatable-read-read-only' | 'repeatable-read-with-local-timeout';
   mode?: 'command';
   /** The checkout owns session state which must be restored before reuse. */
   discardOnExpiry?: boolean;
@@ -398,7 +398,26 @@ export function withBoundedReadLifetime<T>(
 
     const run = async (): Promise<T> => {
       try {
-        if (options.transaction === 'repeatable-read-read-only') {
+        if (options.transaction === 'repeatable-read-with-local-timeout') {
+          if (backend.getTransactionStatus() !== 'I') {
+            const error = new Error('A bounded database read requires an idle connection');
+            discard(error);
+            throw error;
+          }
+          const timeout = Math.min(2_147_483_647, before(deadline, deadlineError));
+          const setup = await client.query(`${begin}; SET LOCAL statement_timeout = '${timeout}ms'`);
+          if (
+            !Array.isArray(setup) ||
+            setup.length !== 2 ||
+            setup[0].command !== 'BEGIN' ||
+            setup[1].command !== 'SET' ||
+            backend.getTransactionStatus() !== 'T'
+          ) {
+            const error = new Error('A bounded database read received an invalid transaction setup reply');
+            discard(error);
+            throw error;
+          }
+        } else if (options.transaction === 'repeatable-read-read-only') {
           await client.query(begin);
         }
 
@@ -411,7 +430,7 @@ export function withBoundedReadLifetime<T>(
         }
 
         if (transaction === 'open') {
-          if (options.transaction !== 'repeatable-read-read-only')
+          if (!options.transaction)
             throw new Error('A bounded database read returned with a manual transaction still open');
           await client.query('COMMIT');
         }

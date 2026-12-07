@@ -1,10 +1,79 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
+import type { QueryConfig } from 'pg';
 import { markQueryAccountedPool } from '../../src/database/pool.ts';
 import { withReadStatement, withReadTransaction, withStaticReadStatement } from '../../src/semantic/read.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
+
+test('a combined transaction setup preserves native custody and individually metered setup', async () => {
+  const pool = new pg.Pool({ connectionString: url, max: 1 });
+  const statements: string[] = [];
+  let invalidSetup = false;
+  pool.on('connect', (client) => {
+    const query = client.query;
+    client.query = ((input: string | QueryConfig, ...args: unknown[]) => {
+      const sql = typeof input === 'string' ? input : input.text;
+      statements.push(sql);
+      if (invalidSetup && typeof input !== 'string' && sql.includes('; SET LOCAL statement_timeout')) {
+        input = { ...input, text: sql.replace(/'\d+ms'/, "'invalid-value'") };
+      }
+      return Reflect.apply(query, client, [input, ...args]);
+    }) as typeof client.query;
+  });
+  const session = async () =>
+    (await pool.query("SELECT pg_backend_pid() AS pid, current_setting('statement_timeout') AS timeout")).rows[0];
+  const setup = 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY';
+  const options = { batchTransactionSetup: true };
+  try {
+    await pool.query("SET statement_timeout = '17s'");
+    const initial = await session();
+    statements.length = 0;
+    await withReadTransaction(
+      pool,
+      async (client) => {
+        const {
+          rows: [state],
+        } = await client.query(
+          `SELECT pg_backend_pid() AS pid, current_setting('transaction_isolation') AS isolation,
+            current_setting('transaction_read_only') AS access, setting::int AS timeout
+            FROM pg_settings WHERE name = 'statement_timeout'`,
+        );
+        expect(state).toMatchObject({ pid: initial.pid, isolation: 'repeatable read', access: 'on' });
+        expect(state.timeout).toBeGreaterThan(0);
+        expect(state.timeout).toBeLessThanOrEqual(800);
+      },
+      Date.now() + 800,
+      options,
+    );
+    expect(statements).toHaveLength(3);
+    expect(statements[0]).toStartWith(`${setup}; SET LOCAL statement_timeout`);
+    expect(statements[2]).toBe('COMMIT');
+    expect(await session()).toEqual(initial);
+
+    statements.length = 0;
+    invalidSetup = true;
+    const unreachable = () => Promise.reject(new Error('Failed setup admitted callback work'));
+    await expect(withReadTransaction(pool, unreachable, Date.now() + 800, options)).rejects.toMatchObject({
+      code: '22023',
+    });
+    expect(statements).toHaveLength(2);
+    expect(statements[1]).toBe('ROLLBACK');
+    expect(await session()).toEqual(initial);
+
+    statements.length = 0;
+    markQueryAccountedPool(pool);
+    await withReadTransaction(pool, async () => {}, Date.now() + 800, options);
+    expect(statements).toHaveLength(3);
+    expect(statements[0]).toBe(setup);
+    expect(statements[1]).toStartWith('SET LOCAL statement_timeout');
+    expect(statements[2]).toBe('COMMIT');
+    expect(await session()).toEqual(initial);
+  } finally {
+    await pool.end();
+  }
+});
 
 test('the static exchange enforces a shorter native timeout and returns the original idle session', async () => {
   const pool = new pg.Pool({ connectionString: url, max: 1 });

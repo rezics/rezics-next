@@ -587,6 +587,11 @@ test('public Detail shares one normal permit and one current permission observat
       expect(run.mock.calls.slice(first).filter(([lane]) => lane === 'normal')).toHaveLength(1);
       expect(decodeSession(tokens, 'anonymous', result.headers.get(SESSION_HEADER)!)).toHaveLength(1);
     }
+    expect(
+      trace.records.filter(({ statement }) =>
+        statement.startsWith('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout'),
+      ).length,
+    ).toBeGreaterThanOrEqual(2);
     expect(trace.records.filter(({ statement }) => statement === readRelatedVisibility.sql)).toHaveLength(0);
     expect(trace.records.filter(({ statement }) => statement === releaseExists.sql)).toHaveLength(0);
   } finally {
