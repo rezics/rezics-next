@@ -800,9 +800,11 @@ sequentially, signed first.
 The signed arm had one active grant at the starting line. During the offered window, all
 103 first pages that reached the signed opener observed a missing grant hint. There were zero
 signed engine dispatches or signed page finishes. In the post-traffic custody sample, one more
-grant had retired and the publisher had restored one active grant. The counters identify
-absence of an active grant at those request observations. This arm measures the deployed
-configuration under concurrent load, including its stock fallback on the normal route.
+grant had retired and the publisher had restored one active grant. The counters establish that no
+grant qualified at those read attempts. The live opener also requires the exact publication revision,
+copy cut, allocation, scorer lifetime and erasure proof, so a miss alone cannot identify the failed
+condition or count the active grant rows. This arm measures the deployed configuration under
+concurrent load, including its stock fallback on the normal route.
 
 Run `mxdf9tfl-12372275` completed both arms. The receipt matches the seed, actor IDs, reference
 digest, database settings and schedule. Both arms issued and settled all 20,000 scheduled
@@ -960,6 +962,15 @@ increased mean paired hold by 0.684 ms. The response median paired saving was 0.
 candidate is declined because it increased mean occupied connection time in this matched fixture.
 Removing transaction-control exchanges alone does not clear the occupancy gate. A new candidate
 should remove database work or keep item assembly outside that lease before retesting this cut.
+
+A read-only reduction of the older saturated `d599a231fa7d6` capture found 315 successful Detail
+requests with observed holder, packet and closing-input statements inside the scoring window.
+Median recorded lease hold was 213.759 ms. Transaction control accounted for a median 65.239 ms
+of client query intervals, the anonymous permission calls for 22.433 ms, and the two packet and
+closing-input reads for 11.720 ms. Those intervals include waiting and application scheduling.
+The packet query also runs on a publication miss, so the receipt supplies phase prices at that
+revision without counting fast-path hits or predicting current savings.
+[Historical Detail phase reduction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-and-create/historical-detail-closing-price.json)
 
 ```sh
 bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 360000 --max-ms 1150000 . -- \
