@@ -738,6 +738,17 @@ the checkpoint behind the original work so the normal retry can finish it.
 [Visibility control](../../../services/kernel/test/search/discovery-projection-custody.test.ts) ·
 [Relay admission control](../../../services/kernel/test/relays-order.test.ts)
 
+The restored four-listener comparison found 26.156 sampled HTTP backend-seconds in `WALWrite` with
+the worker stopped, against 61.554 HTTP and 103.140 worker backend-seconds with ordinary publication.
+These are overlapping samples across connections. They establish a shared write-pressure signal and
+leave intent, settlement, checkpoint and other worker transactions unattributed. Identify the write
+phases on the pending Book cohort before changing concurrency or regrouping transactions. Compare
+fewer native commits across already-ready inputs against distributing the same commits over time. Require
+a lower foreground cost alongside faster coverage of both original checkpoints. Keep durable intent,
+each versioned engine receipt, and independent restart recovery.
+[Matched observations](../../../.temp/neon-performance-audit/side-effects-wave-15/book-create-matched-comparison.json) ·
+[Offer and settlement comparison](transactions-and-web.md#create-long-shared-exclusive-sections)
+
 ### Shared transport and distinct search corpora
 
 On private OpenSearch 3.10.1, two indexes used the shipped Subject analyzer and mapping plus a keyword lane

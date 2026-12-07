@@ -522,7 +522,8 @@ Its metered checkout received two native `SELECT` results from the standalone wa
 checkout admits and charges each reply before submitting the next statement. Search now marks that pool adapter
 as query-accounted so the Definition reader uses its existing individually admitted statements for repair work.
 Standalone unmetered reads keep their single exchange and transaction-local timeout. This repairs the reproduced
-query failure. The four-listener Create window and separate publisher settlements still need a native run.
+query failure. A repeat of the restored fixture reached the original Source ACK at home 4,096 and opened both
+serving indexes in each arm.
 [Original Source cut](../../../.temp/neon-performance-audit/side-effects-wave-14/activation-source-cut-c.log) ·
 [Native result shape](../../../.temp/neon-performance-audit/side-effects-wave-14/activation-writer-failure-c.log) ·
 [Statement lifetime control](../../../services/kernel/test/semantic/read-statement-lifetime.test.ts)
@@ -531,6 +532,28 @@ The statement-lifetime and Definition suites passed all 16 native cases on C. Th
 cases failed on both the exact parent and this candidate, with matching enrollment and Source-progress symptoms.
 [Candidate check](../../../.temp/neon-performance-audit/side-effects-wave-15/metered-pool-c.log) ·
 [Parent control](../../../.temp/neon-performance-audit/side-effects-wave-15/generation-stock-c.log)
+
+The corrected four-listener C run used the same 100 authors, seed, operation keys, and PostgreSQL durability
+settings in both arms. Each arm began after the existing Subject and Discovery Books were searchable and
+both checkpoints covered the seed. Each scheduled 2,000 Create offers in 20 seconds.
+
+| Observation | Worker stopped after seed | Ordinary publication active |
+| --- | ---: | ---: |
+| Dispatched offers | 1,832 | 1,734 |
+| Unique committed replies through client drain | 1,491 | 1,161 |
+| Timely unique committed replies per second | 70.45 | 53.45 |
+| Successful Create p95 | 1,665.5 ms | 1,820 ms |
+| HTTP 503 replies | 341 | 573 |
+| Sampled HTTP pool lease seconds during the offer window | 371.859 | 540.558 |
+
+The native audit joined 980 shared durable originals by ordinal, actor, and home. The worker-stopped arm
+published none of its 1,491 Books. At client drain the ordinary arm covered 56 Subject and 83 Discovery
+positions. After a further 30-second observation it covered 254 and 353, leaving 907 and 808 pending. An
+independent, later physical read found 254 Subject and 354 Discovery documents. The arm measures both
+the foreground cost of keeping publication active and the work still owed after drain. Qualification
+still requires 100 durable Creates/s within the ordinary mixed workload on single-A.
+[Native run](../../../.temp/neon-performance-audit/side-effects-wave-15/candidate-book-pair-c.log) ·
+[Receipt, checkpoint and activity comparison](../../../.temp/neon-performance-audit/side-effects-wave-15/book-create-matched-comparison.json)
 
 The separate historical migration `b3ce641136f1` called a SQL function with a function-scoped index planning setting. It kept the exact shard, creating transaction's `xmin` and positive revision predicates, then checked that the update returned a row. Its isolated evidence applies to the 64-row compensation relation. It does not price the other identity, receipt and outbox predicates in a complete Book commit. The 9.2 and 7.5 rates above belong to their recorded releases. No matched-A rate has been identified for this exact migration. The standalone fixture retains the original predicates for an isolated comparison. [Isolated compensation function](../../../scripts/performance/book-birth-compensation.sql)
 
