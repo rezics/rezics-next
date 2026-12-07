@@ -79,6 +79,7 @@ export async function readPublishedBookSummary(
       return row?.variant ? confirm(client, { original, ...row.variant }) : undefined;
     },
     deps.deadline,
+    { batchTransactionSetup: true },
   );
 }
 

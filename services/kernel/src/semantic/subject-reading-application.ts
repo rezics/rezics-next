@@ -2273,24 +2273,44 @@ async function readSubjectPage(
   function readReferences(
     ids: readonly string[],
     decide: SubjectSummaryBatchAuthorizer,
-    useObservedVisibility = false,
-  ) {
+    mode: 'authorize' | 'observed' | 'book' = 'authorize',
+  ): Promise<{
+    references: Awaited<ReturnType<typeof readRelatedNative>>;
+    summaries?: Map<string, DisplaySummary | null>;
+  }> {
     return withReadTransaction(
       pool,
       async (client) => {
-        if (useObservedVisibility) {
-          // Authorize the original ids against this label read's snapshot before following redirects.
-          return application.readRelated(client, ids, (visible) =>
-            decide(client, ids, async (_client, candidates) =>
-              Object.fromEntries(candidates.map((id) => [id, visible.has(id)])),
-            ),
-          );
-        }
-        const allowed = await decide(client, ids);
-        return application.readRelated(
-          client,
-          ids.filter((id) => allowed.get(id) === true),
-        );
+        const allowed = mode === 'authorize' ? await decide(client, ids) : null;
+        // Authorize the original ids against this label read's snapshot before following redirects.
+        const references = allowed
+          ? await application.readRelated(
+              client,
+              ids.filter((id) => allowed.get(id) === true),
+            )
+          : await application.readRelated(client, ids, (visible) =>
+              decide(client, ids, async (_client, candidates) =>
+                Object.fromEntries(candidates.map((id) => [id, visible.has(id)])),
+              ),
+            );
+        if (mode !== 'book') return { references };
+        const relatedIds = [...new Set(Object.entries(references).map(([id, value]) => value.redirect ?? id))];
+        const active = relatedIds.length ? await ports.readActiveRelease(client) : null;
+        if (active && relatedIds.length === 1) await client.query('SET LOCAL plan_cache_mode = force_generic_plan');
+        // Each selected target still gets its own live permission decision on
+        // the same snapshot that supplies its labels, edition and cover.
+        const summaries = active
+          ? await projectSummaries(
+              ports,
+              { client, pool, routeKey, deadline, release: active.release, decideBook: decide },
+              relatedIds,
+              input.languages,
+              undefined,
+              false,
+              false,
+            )
+          : new Map<string, SubjectSummary | null>();
+        return { references, summaries };
       },
       deadline,
       { batchTransactionSetup: reuseSnapshotEvidence },
@@ -2363,10 +2383,20 @@ async function readSubjectPage(
       if (!reuseSnapshotEvidence || native.globalRevisionRelease?.digest !== native.result.subject.release)
         return { ...native, relatedRead: undefined };
       const related = prepareReferences(native.result.subject);
-      const references = related.readableIds.length
-        ? await readReferences(related.readableIds, await input.authorization.prepareSummaryBatch(), true)
-        : {};
-      return { ...native, relatedRead: { ...related, references } };
+      const includeSummaries =
+        native.result.subject.type === 'schema:Book' &&
+        !input.includeViewerActions &&
+        !input.includeDocuments &&
+        !input.reviewIdentity &&
+        !input.selectedSynopsis;
+      const referenceRead: Awaited<ReturnType<typeof readReferences>> = related.readableIds.length
+        ? await readReferences(
+            related.readableIds,
+            await input.authorization.prepareSummaryBatch(),
+            includeSummaries ? 'book' : 'observed',
+          )
+        : { references: {} };
+      return { ...native, relatedRead: { ...related, ...referenceRead } };
     })
     .catch((error: unknown) => {
       if (error instanceof SubjectRedirectError) return { redirect: error } as const;
@@ -2387,11 +2417,15 @@ async function readSubjectPage(
   let references: Awaited<ReturnType<typeof readRelatedNative>> = read.relatedRead?.references ?? {};
   if (!read.relatedRead && readableIds.length) {
     const decide = await input.authorization.prepareSummaryBatch();
-    references = await input.runNative(() => readReferences(readableIds, decide));
+    ({ references } = await input.runNative(() => readReferences(readableIds, decide)));
   }
+  const referenceSummaries = read.relatedRead?.summaries;
   const shareCurrentBase = reuseSnapshotEvidence && result.subject.type === 'schema:Book' && readableIds.length > 0;
   const referencedIds = Object.entries(references).map(([id, value]) => value.redirect ?? id);
-  const active = input.includeViewerActions || referencedIds.length ? await ports.readActiveRelease(pool) : null;
+  const active =
+    input.includeViewerActions || (!referenceSummaries && referencedIds.length)
+      ? await ports.readActiveRelease(pool)
+      : null;
   const related: SubjectReadingPageAnswer['related'] = {};
   for (const property of propertyIds) {
     const definition = release.properties[property];
@@ -2426,7 +2460,8 @@ async function readSubjectPage(
   }
 
   const summaries =
-    active && referencedIds.length
+    referenceSummaries ??
+    (active && referencedIds.length
       ? await application.readSubjectSummaries(
           {
             client: { query: pool.query.bind(pool) },
@@ -2442,7 +2477,7 @@ async function readSubjectPage(
           referencedIds,
           { languages: input.languages },
         )
-      : new Map<string, SubjectSummary | null>();
+      : new Map<string, SubjectSummary | null>());
   for (const [id, reference] of Object.entries(references)) {
     const summary = summaries.get(reference.redirect ?? id);
     if (summary) related[id] = { ...reference, type: summary.type, types: summary.types, cover: summary.cover };

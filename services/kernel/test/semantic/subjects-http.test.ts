@@ -23,7 +23,10 @@ import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import releaseExists from '../../src/semantic/definitions-exists.sql';
+import readRelatedPoints from '../../src/semantic/read-related.sql';
 import readRelatedVisibility from '../../src/semantic/read-subject-related-states.sql';
+import readSummaries from '../../src/semantic/summaries-read.sql';
+import readLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
 import initializePublication from '../../src/semantic/subject-page-publication-initialize.sql';
 import lockPublication from '../../src/semantic/subject-page-publication-lock.sql';
 
@@ -600,6 +603,7 @@ test('public Detail shares one normal permit and one current permission observat
     ] as const) {
       const id = created.body.subject.id as string;
       const first = run.mock.calls.length;
+      const firstStatement = trace.records.length;
       const path = `/v1/subjects/${id}`;
       const result = await app.handle(new Request(`http://kernel.test${path}`));
       expect(result.status).toBe(200);
@@ -610,6 +614,33 @@ test('public Detail shares one normal permit and one current permission observat
       expect(response).not.toContain(hiddenId);
       expect(run.mock.calls.slice(first).filter(([lane]) => lane === 'normal')).toHaveLength(1);
       expect(decodeSession(tokens, 'anonymous', result.headers.get(SESSION_HEADER)!)).toHaveLength(1);
+      if (created === linked) {
+        const statements = trace.records.slice(firstStatement);
+        const authorBinding = ({ parameters }: (typeof statements)[number]) =>
+          JSON.stringify(parameters, (_key, value) => (typeof value === 'bigint' ? value.toString() : value)).includes(
+            writerId,
+          );
+        const labels = statements.findLastIndex(
+          (execution) => execution.statement === readRelatedPoints.sql && authorBinding(execution),
+        );
+        const summary = statements.findIndex(
+          (execution) =>
+            [readSummaries['~standard'].query.text, readLanguageSummaries['~standard'].query.text].includes(
+              execution.statement,
+            ) && authorBinding(execution),
+        );
+        expect(labels).toBeGreaterThanOrEqual(0);
+        expect(summary).toBeGreaterThan(labels);
+        const connectionId = statements[labels]!.connectionId;
+        expect(statements[summary]!.connectionId).toBe(connectionId);
+        expect(
+          statements
+            .slice(labels + 1, summary)
+            .some(
+              (execution) => execution.connectionId === connectionId && /^(COMMIT|ROLLBACK)/.test(execution.statement),
+            ),
+        ).toBe(false);
+      }
     }
     expect(
       trace.records.filter(({ statement }) =>
