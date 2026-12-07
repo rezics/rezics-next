@@ -265,7 +265,17 @@ test('ordinary Discovery requires covering Book settlement evidence', async () =
   const applied: string[] = [];
   let successor: { deleted: boolean; settled: boolean } | undefined;
   const client = {
-    async query(sql: string, values: unknown[]) {
+    async query(sql: string | { name: string; values: [string, number, string] }) {
+      if (typeof sql !== 'string') {
+        expect(sql.name).toBe('search_settle_discovery_book_copy_groups_v2');
+        const [prefix, generation, requested] = sql.values;
+        expect([prefix, generation]).toEqual([target.prefix, target.generation]);
+        expect(JSON.parse(requested)).toEqual([
+          { group_no: 0, route: book.route, source_id: id, position: String(position), attempt },
+        ]);
+        applied.push('settlement');
+        return { rows: [] };
+      }
       if (sql.startsWith('WITH home AS')) return { rows: [] };
       if (sql.startsWith('SELECT pg_advisory_unlock')) return { rows: [{ unlocked: true }] };
       if (sql.startsWith('SELECT index_uuid'))
@@ -275,19 +285,6 @@ test('ordinary Discovery requires covering Book settlement evidence', async () =
         if (successor)
           return { rows: [{ retained: false, position: String(position + 1n), revision: '0', ...successor }] };
         return { rows: [{ retained: true, bookWriteAttempt: attempt }] };
-      }
-      if (sql.startsWith('UPDATE search.discovery_copy SET settled=true')) {
-        expect(values).toEqual([
-          book.route,
-          id,
-          target.prefix,
-          target.generation,
-          book.kind,
-          String(position),
-          attempt,
-        ]);
-        applied.push('settlement');
-        return { rowCount: 0 };
       }
       throw new Error('Unexpected Discovery SQL');
     },
