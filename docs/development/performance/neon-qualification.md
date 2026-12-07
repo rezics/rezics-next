@@ -304,8 +304,9 @@ positions, with oldest ages of about 44.1 and 42.6 seconds. That control used a 
 
 The Book journey includes exact pages, live withdrawal, durable Create and replay, and Discovery
 replacement. The installed Subject lost-ACK case includes a parked grant, worker termination,
-independent-home progress and recovery. The remaining installed Subject scenarios, the durable
-generation-completion suite and the stale Worker adapter relation-witness assertion are still open.
+independent-home progress and recovery. The subsequent A run covers the other
+[Subject recovery and worker restart cases](#subject-recovery-and-worker-restart-on-a).
+The durable generation-completion suite remains open.
 Selected checks used `--tests-only`. Full compiler, lint and release qualification remain separate.
 
 The next capacity decision should use the existing A failure classification to find which request
@@ -1755,3 +1756,53 @@ bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 360000 --max-ms 1050
 [Parser sample command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-owner-return/rejected-book-body.ts) ·
 [A regression and verified output tree](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-owner-return/native-a.log) ·
 [Native input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-owner-return/input.sha256)
+
+### Subject recovery and worker restart on A
+
+Fresh SSH to the registered A target executed a sentinel command. The ordinary runner passed its A placement
+probe and admitted native run `mxdpozi7-75df356c`. One dependency preparation and migrated template supported seven
+selected cases at `a0e0f7cd24d82` with the isolated durability overlay. The five passes covered the Worker adapter's
+pause, current Semantic adoption, resume and rebuild, plus Subject recovery from an unclaimed rejection and a parked
+unsent action, an eight-Book drain and paced Book writes. The existing lost-ACK receipt covers that case separately.
+
+The Worker and Supervisor cases point at the committed `LINKS_CHANGED` event for the exact adopted revision, candidate
+and author. The Worker also reads the live Semantic Source while Search is paused. Both cases verify that the engine
+exposes the relation after resumption. A's Supervisor case initially failed before reaching adoption because it
+queried the Subject alias before publication. Revision `6d4a52804398e` waits for the published alias, then checks the
+Book through it.
+
+The claimed Subject retry reached the intercepted replay with the original writer and exact retained action. The
+transport grant was still held. Revision `6f6a83ec958ea` parks that grant during the already authorized transport.
+The original writer, pending home, replay body and checkpoint remain bound to the same attempt. Receipt retention
+and settlement require a reacquired grant and current native checks. A run `mxdq1sy7-0a3a4b8e` at that revision
+passed the claimed-retry case. It observed the parked grant at the blocked request, completed an independent home
+while the replacement's proof remained held, and settled the exact original through the installed Subject publisher.
+The Supervisor case reached catch-up, then failed the start count. The first correction used the number of
+services started at worker initialization and still failed in `mxdq7uym-639f829b`. The worker starts three
+Search-owned services initially. Its pause and resume controls replace just the runner. Revision
+`ccadd003b4a67` observes the paused worker and requires one additional Search service start, unchanged module
+registrations, and unchanged start counts for all other modules. Run `mxdqdzsp-2954276b` then reached the previous
+60-second cold publication cutoff before adoption. Revision `b516a7a8448a4` gives initial publication the same
+360-second fixture budget as the installed Subject recovery tests. The resumed publication check retains its
+existing 60-second test budget. A run `mxdqkjiu-129047f1` at that revision passed the full Supervisor case,
+including resumption, service counts and a native Subject rebuild. The selected case took 198.79 seconds
+including test file startup and cleanup. These runs qualify the exercised recovery paths. The scheduled mixed
+throughput and the durable generation-completion suite still have separate acceptance.
+
+```sh
+bash run-a.sh a0e0f7cd24d82
+bash run-retry-a.sh 6f6a83ec958ea
+bash run-supervisor-a.sh b516a7a8448a4
+```
+
+[Combined A regression](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/native-a.log) ·
+[Combined command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/run-a.sh) ·
+[Combined input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/input.sha256) ·
+[Claimed retry and Supervisor retest](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/retry-a.log) ·
+[Retest command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/run-retry-a.sh) ·
+[Retest input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/retry-input.sha256) ·
+[Failed startup-count correction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/supervisor-counter-a.log) ·
+[Cold publication cutoff](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/supervisor-cold-a.log) ·
+[Verified Supervisor lifecycle](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/supervisor-a.log) ·
+[Supervisor command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/run-supervisor-a.sh) ·
+[Supervisor input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/paused-author-adoption/supervisor-input.sha256)
