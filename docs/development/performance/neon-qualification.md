@@ -1,8 +1,10 @@
 # Neon audit implementation and qualification
 
-The tested application revision is `ff1be212dac5c` on `codex/rezics-performance`. The original audit reviewed
-`dev@40d15c0ea0adf`. The decisions below cite installed source or the boundary that still needs proof. The
-baseline throughput and the audit's 100× projection describe different evidence.
+The original audit reviewed `dev@40d15c0ea0adf`. On `codex/rezics-performance`, the C mixed workload
+used `ff1be212dac5c`, the consolidated regression and single-A pair use `f48d60e34dd29`, and the
+focused service-restart checks use `e6de5539c6b96` and the fixture follow-up `8ccc716a2a4ff`.
+The decisions cite installed source and the
+specific evidence still needed. The 100× projection remains an open target.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance)
 
@@ -119,6 +121,11 @@ bun scripts/remote-check.ts --allowed-hosts c,b --estimate-ms 550000 --max-ms 15
   test/search/subject-current-visibility-recovery.test.ts test/search/preparation-gate.test.ts \
   test/search/worker-outcome-adapter.test.ts -- --test-name-pattern \
   'lost bulk ACK|recovered preparation waits|only search pauses'
+
+bun scripts/remote-check.ts --allowed-hosts b --estimate-ms 490000 --max-ms 1300000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
+  test/search/subject-current-visibility-recovery.test.ts test/search/worker-outcome-adapter.test.ts \
+  -- --test-name-pattern 'lost bulk ACK|only search pauses'
 ```
 
 Reuse the 14 canonical-generation and Effects assertions at the unchanged tested source and the 12
@@ -154,12 +161,21 @@ tried to reuse a stopped scope preparation gate. The other five Subject cases we
 The stopped gate correctly refused work and must continue to do so. The service-restart correction
 `e6de5539c6b96` gives the new service its own gates and lets registered workflow steps resolve the
 active service when invoked. A pending workflow from the old service retains its original error.
-The focused restart run at this revision reuses the passing Book and registry receipts. It selects
-the lost ACK case, stopped-gate behavior and the real paused-worker recovery control. The separate
-Movie/TV withdrawal rerun was removed because Book withdrawal was in the requested journey.
+The focused restart run `mxd9hiv8-62bf5778` on B passed the stopped-gate case. The lost-ACK test then
+opened and resumed the real service, reached the interrupted native bulk, and observed release of the
+transport grant as `parked`. Its prior assertion expected the grant to remain held. The second B
+test stopped on a 404 before the initial Subject alias existed. The fixture follow-up `8ccc716a2a4ff`
+requires the real parked grant, retains the same durable writer and checkpoint assertions, and waits
+for the alias before making the first indexed read. Its B rerun selects just those two unresolved
+cases. B run `mxd9ylhv-be3237f1` passed the lost-ACK case through real worker interruption, independent
+home progress, and current publication recovery. It reused all 2,520 cached SQL analyses. The optional
+worker-adapter control reached relation adoption and then queried the retired
+`semantic.relation_facet_value` table. The separate Movie/TV withdrawal rerun was removed because
+Book withdrawal was in the requested journey.
 [C mixed command and sequencing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-mixed-c.zsh) ·
 [Consolidated receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/targeted-recovery-c.log) ·
 [Focused restart check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/restart-recovery.log) ·
+[Parked recovery recheck](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/parked-recovery-b.log) ·
 [Earlier Subject run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/side-effects-wave-15/generation-isolated-c.log) ·
 [Earlier focused newer-writer pass](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/side-effects-wave-15/generation-renewal-exact-c.log)
 
@@ -169,16 +185,53 @@ stored capture owner before the next retry led to `16166bafde11b`. The consolida
 40-second dependency preparation and a 387-second test command for three files. It delivered the
 Book verdict and exposed a different Subject error after readiness. Host pressure itself had cleared
 before preparation, and that part of the elapsed reduction is independent of batching.
-A local directory-only probe over 41
-kinds and 10,000 calls returned one cached directory for the native registry and 10,000 assemblies
-for the same uncached inputs. It compared identical directory contents. This does not measure Search
-throughput.
+A local directory-assembly probe over 41 kinds and 10,000 calls returned one cached directory for the
+native registry and 10,000 assemblies for the same uncached inputs. It compared identical directory
+contents. The measured work is directory assembly.
 
-### Matched mixed attempt on single A
+### Matched mixed result on single A
 
-The fresh A run started at `f48d60e34dd29` with a 20-second 750/s Detail, 150/s Search and 100/s Create
-offer schedule. Its restored seed, active publishers, durability and scoring use the same harness as C.
-[Single-A native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/final-matched-mixed-a.log) ·
+Native run `mxd9dyst-13844f41` completed both arms at `f48d60e34dd29`. Each arm offered 20,000
+actions over 20 seconds, with 750/s Detail, 150/s Search and 100/s Create. The four genuine HTTP
+listeners shared 32 configured HTTP permits and 40 data connections. Each arm restored the same
+100-actor seed, matched the frozen exact search and Detail reference, and kept both native publishers
+active. PostgreSQL 19 used the durability settings recorded below for C. The freshly reachable host
+rebuilt its SQL analysis cache in 430 seconds before the fixture started.
+
+| Arm | Operation | Correct in window | Correct RPS | Failed after dispatch | Unissued | Planned-arrival p95 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Full wake | Detail | 1,886 | 94.30 | 12,986 | 0 | No finite score |
+| Full wake | Search | 0 | 0.00 | 2,980 | 0 | No finite score |
+| Full wake | Create | 4 | 0.20 | 1,994 | 0 | No finite score |
+| Coordinate wake | Detail | 2,531 | 126.55 | 12,342 | 0 | No finite score |
+| Coordinate wake | Search | 0 | 0.00 | 2,989 | 0 | No finite score |
+| Coordinate wake | Create | 13 | 0.65 | 1,985 | 0 | No finite score |
+
+All issued actions settled, with zero k6 drops. Full wake returned 17,960 HTTP 503s and 150
+late correct responses. Coordinate wake returned 17,316 HTTP 503s and 140 late correct responses.
+The `overloaded` counters accounted for 17,659 and 17,067 of the failures. HTTP held an average
+of 36.6 and 37.0 leased PostgreSQL sessions during the windows. Both arms averaged about 19
+sampled HTTP backends idle in a transaction. Search returned 20 and 11 complete correct journeys
+after cutoff. Each operation fell short of the 95% successful-arrival coverage required to score
+a finite p95.
+
+| Arm | Queue | Pending at client drain | Oldest at drain | Pending after observation | Oldest after observation |
+| --- | --- | ---: | ---: | ---: | --- |
+| Full wake | Subject | 0 | Empty | 0 | Empty |
+| Full wake | Discovery | 0 | Empty | 0 | Empty |
+| Coordinate wake | Subject | 0 | Empty | 0 | Empty |
+| Coordinate wake | Discovery | 0 | Empty | 0 | Empty |
+
+Both checkpoints and physical indexes covered all 6 and 15 durable Creates respectively, including
+late completions. The input corpus and arrival ordinals matched, while the intersection of successful
+Create ordinals was empty. The stored inputs averaged 418.5 and 178.1 bytes per workflow, about 57%
+smaller. The pair reached 94.50 and 127.20 total correct RPS. With the direction reversed on C
+and saturation in both workloads, the paired diagnostics establish the payload saving and leave
+throughput attribution open. A fell short of all three API floors. The indexed-database-read and
+durable-database-commit controls and the 1B/3B/10B gates remain outside these runs.
+
+[Single-A native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/final-matched-mixed-a.log) ·
+[Single-A score and queue evidence](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/final-matched-mixed-a.json) ·
 [Single-A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-mixed-a.zsh)
 
 ### Matched mixed result on C
@@ -246,3 +299,16 @@ With both publishers active, a later retained-WAL control counted 1,489 timely d
 positions, with oldest ages of about 44.1 and 42.6 seconds. That control used a fresh roster.
 [Matched Create-only diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/side-effects-wave-15/book-create-matched-comparison.json) ·
 [Ordinary retained-WAL control](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/side-effects-wave-16/ordinary-wal-retained-c.log)
+
+### Remaining acceptance
+
+The Book journey includes exact pages, live withdrawal, durable Create and replay, and Discovery
+replacement. The installed Subject lost-ACK case includes a parked grant, worker termination,
+independent-home progress and recovery. The remaining installed Subject scenarios, the durable
+generation-completion suite and the stale Worker adapter relation-witness assertion are still open.
+Selected checks used `--tests-only`. Full compiler, lint and release qualification remain separate.
+
+The next capacity decision should use the existing A failure classification to find which request
+phases occupy the HTTP leases. Sample their wait and hold intervals before spending another full
+paired run. A later change needs to reduce occupied intervals while preserving exact admission,
+current disclosure, durable acknowledgement and both publication queues.
