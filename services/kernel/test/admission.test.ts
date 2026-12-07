@@ -4,8 +4,10 @@ import { createPool } from '../src/database/pool.ts';
 import { Admission, ADMISSION_LIMITS } from '../src/http/admission.ts';
 import { createApp, REQUEST_DEADLINE_MS } from '../src/http/app.ts';
 import { ProblemError } from '../src/http/problem.ts';
-import { requestAdmissionGroup } from '../src/http/request.ts';
+import openingAdmission from '../src/access/gates/opening-admission.sql';
+import { searchRoutes } from '../src/search/http/routes.ts';
 import { linksCaughtUp } from '../src/semantic/link-freshness.ts';
+import { observeSql } from './content/support/sql-observer.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -212,29 +214,49 @@ test('an overloaded request is served as a problem document', async () => {
   await holder;
 });
 
-test('a mounted request uses its declared admission class for the ordinary native job', async () => {
+test('mounted Book Search claims its queue class before reading the current platform opening', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 2 });
   const busy = gate();
   const running = admission.run('normal', later(), () => busy.opened);
   const first = admission.run('normal', later(), () => 'oldest');
   const replaced = admission.run('normal', later(), () => 'tail').catch((error: unknown) => error);
-  const app = createApp({ pool, admission }).get(
-    '/probe/search',
-    ({ admission: lanes, job }) => lanes.run('normal', job, async () => ({ ok: true })),
-    { detail: { [requestAdmissionGroup]: 'subject-search' } },
-  );
-  const reply = app.handle(new Request('http://kernel.test/probe/search'));
+  const app = searchRoutes(createApp({ pool, admission }), { pool, routeKey: new Uint8Array(32).fill(13) });
+  const trace = observeSql(pool);
+  const openings = () => trace.records.filter(({ statement }) => statement === openingAdmission.sql);
+  const search = () =>
+    app.handle(
+      new Request('http://kernel.test/v1/subjects:search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          representation: 'discovery-v1',
+          text: 'Book',
+          filter: {
+            and: [
+              { type: { in: ['schema:Book'] } },
+              { statement: { property: 'schema:keywords', in: ['00000000-0000-7000-8000-000000000001'] } },
+              { statement: { property: 'schema:wordCount', range: { gte: 100_000, unit: '1' } } },
+            ],
+          },
+        }),
+      }),
+    );
+  const reply = search();
   try {
-    expect(await replaced).toMatchObject({ code: 'overloaded' });
+    expect(await Promise.race([replaced, reply])).toMatchObject({ code: 'overloaded' });
     expect(admission.waiting).toBe(2);
+    expect(openings()).toHaveLength(0);
+    busy.open();
+    expect(await first).toBe('oldest');
+    const response = await reply;
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'platform_closed' });
+    expect(openings()).toHaveLength(1);
   } finally {
     busy.open();
+    await running;
+    await trace.close();
   }
-  expect(await first).toBe('oldest');
-  const response = await reply;
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ ok: true });
-  await running;
 });
 
 test('bearer, native and health permits are independent and native waiters can displace queued bearers', async () => {

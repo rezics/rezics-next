@@ -336,113 +336,106 @@ export function searchRoutes<App>(
         },
       },
       async ({ body: { emptyRecovery: recoveryPreference, ...body }, authorize, admission, job, actor, set }) => {
-        const admitSearch = () =>
+        const admitSearchGroup = (group: 'search' | 'search_advanced') =>
           admitGroup({
             pool,
             access: gateAccess ?? (() => routeAccess()!),
             actor,
-            group: 'search',
+            group,
             clientAction: 'subject:read',
             deadline: job.deadline,
             clock,
           });
         const geoClusters = body.geoClusters;
-        if (body.geo !== undefined || geoClusters !== undefined) {
-          set.headers['cache-control'] = 'private, no-store';
-          await admitGroup({
-            pool,
-            access: gateAccess ?? (() => routeAccess()!),
-            actor,
-            group: GEO_READ_GATE,
-            clientAction: 'geo:read',
-            deadline: job.deadline,
-            clock,
-          });
-          if (geoClusters !== undefined) {
-            if (body.geo === undefined)
-              throw new ProblemError('invalid_request', { errors: [{ pointer: '/geo', code: 'required' }] });
-            const unsupported = Object.keys(body).find((key) => !geoClusterSearchFields.has(key));
-            if (unsupported !== undefined)
+        const { emptyRecoveryActions: _emptyRecoveryActions, geoClusters: _geoClusters, ...nativeBody } = body;
+        async function admitOpening() {
+          if (body.geo !== undefined || geoClusters !== undefined) {
+            set.headers['cache-control'] = 'private, no-store';
+            await admitGroup({
+              pool,
+              access: gateAccess ?? (() => routeAccess()!),
+              actor,
+              group: GEO_READ_GATE,
+              clientAction: 'geo:read',
+              deadline: job.deadline,
+              clock,
+            });
+            if (geoClusters !== undefined) {
+              if (body.geo === undefined)
+                throw new ProblemError('invalid_request', { errors: [{ pointer: '/geo', code: 'required' }] });
+              const unsupported = Object.keys(body).find((key) => !geoClusterSearchFields.has(key));
+              if (unsupported !== undefined)
+                throw new ProblemError('unsupported_query', {
+                  errors: [{ pointer: `/${unsupported}`, code: 'unsupported' }],
+                });
+              validateGeoScopedClusterRequest(geoClusters);
+            } else if (
+              body.representation !== undefined ||
+              body.prepareShare ||
+              body.kindPage ||
+              body.collectionDirectory
+            )
               throw new ProblemError('unsupported_query', {
-                errors: [{ pointer: `/${unsupported}`, code: 'unsupported' }],
+                errors: [{ pointer: '/geo', code: 'unsupported' }],
               });
-            validateGeoScopedClusterRequest(geoClusters);
-          } else if (
-            body.representation !== undefined ||
-            body.prepareShare ||
-            body.kindPage ||
-            body.collectionDirectory
+          }
+          const publicBook = hasPublicBookSearchShape(body) && !requiresAdvancedSearch(body);
+          noteKernelSearchMode(
+            publicBook
+              ? 'book'
+              : body.representation === 'discovery-v1'
+                ? 'discovery'
+                : body.representation === 'release-groups-v1'
+                  ? 'release-groups'
+                  : 'subjects',
+          );
+          // Keep the individual Search gate ahead of validation for every other request.
+          const bookOpening =
+            !publicBook &&
+            actor.kind === 'anonymous' &&
+            body.representation === 'discovery-v1' &&
+            body.geo === undefined &&
+            geoClusters === undefined &&
+            body.population === undefined &&
+            !body.kindPage?.metadataOnly &&
+            isBookViewRequest({ ...body, representation: 'discovery-v1' });
+          if (bookOpening) await admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
+          else if (!publicBook) await admitSearchGroup('search');
+          if (
+            body.kindPage?.metadataOnly &&
+            (body.representation !== 'discovery-v1' ||
+              Object.keys(body).some((key) => !['representation', 'kindPage', 'languages'].includes(key)))
+          )
+            throw new ProblemError('invalid_request', {
+              errors: [{ pointer: '/kindPage/metadataOnly', code: 'invalid_format' }],
+            });
+          // Guard: without discovery-v1 the legacy grammar would ignore credited fields and answer catalogue text.
+          if (
+            body.representation !== 'discovery-v1' &&
+            (body.textField !== undefined || body.creditQualifiers !== undefined)
           )
             throw new ProblemError('unsupported_query', {
-              errors: [{ pointer: '/geo', code: 'unsupported' }],
+              errors: [
+                { pointer: body.textField === undefined ? '/creditQualifiers' : '/textField', code: 'unsupported' },
+              ],
             });
+          if (
+            body.population !== undefined ||
+            body.representation === 'discovery-v1' ||
+            (actor.kind === 'account' && hasPublicBookSearchShape(nativeBody))
+          )
+            set.headers['cache-control'] = 'private, no-store';
+          if (body.representation === 'discovery-v1' && body.population !== undefined)
+            throw new ProblemError('unsupported_query', { errors: [{ pointer: '/population', code: 'unsupported' }] });
+          const needsAdvanced =
+            bookOpening ||
+            (!publicBook &&
+              (body.representation === 'discovery-v1'
+                ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
+                : requiresAdvancedSearch(body)));
+          if (needsAdvanced && !bookOpening) await admitSearchGroup('search_advanced');
+          return { needsAdvanced, publicBook };
         }
-        const publicBook = hasPublicBookSearchShape(body) && !requiresAdvancedSearch(body);
-        noteKernelSearchMode(
-          publicBook
-            ? 'book'
-            : body.representation === 'discovery-v1'
-              ? 'discovery'
-              : body.representation === 'release-groups-v1'
-                ? 'release-groups'
-                : 'subjects',
-        );
-        // Keep the individual Search gate ahead of validation for every other request.
-        const bookOpening =
-          !publicBook &&
-          actor.kind === 'anonymous' &&
-          body.representation === 'discovery-v1' &&
-          body.geo === undefined &&
-          geoClusters === undefined &&
-          body.population === undefined &&
-          !body.kindPage?.metadataOnly &&
-          isBookViewRequest({ ...body, representation: 'discovery-v1' });
-        if (bookOpening) await admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
-        else if (!publicBook) await admitSearch();
-        if (
-          body.kindPage?.metadataOnly &&
-          (body.representation !== 'discovery-v1' ||
-            Object.keys(body).some((key) => !['representation', 'kindPage', 'languages'].includes(key)))
-        )
-          throw new ProblemError('invalid_request', {
-            errors: [{ pointer: '/kindPage/metadataOnly', code: 'invalid_format' }],
-          });
-        const { emptyRecoveryActions: _emptyRecoveryActions, geoClusters: _geoClusters, ...nativeBody } = body;
-        // Guard: without discovery-v1 the legacy grammar would ignore credited fields and answer catalogue text.
-        if (
-          body.representation !== 'discovery-v1' &&
-          (body.textField !== undefined || body.creditQualifiers !== undefined)
-        )
-          throw new ProblemError('unsupported_query', {
-            errors: [
-              { pointer: body.textField === undefined ? '/creditQualifiers' : '/textField', code: 'unsupported' },
-            ],
-          });
-        if (
-          body.population !== undefined ||
-          body.representation === 'discovery-v1' ||
-          (actor.kind === 'account' && hasPublicBookSearchShape(nativeBody))
-        )
-          set.headers['cache-control'] = 'private, no-store';
-        if (body.representation === 'discovery-v1' && body.population !== undefined)
-          throw new ProblemError('unsupported_query', { errors: [{ pointer: '/population', code: 'unsupported' }] });
-        const needsAdvanced =
-          bookOpening ||
-          (!publicBook &&
-            (body.representation === 'discovery-v1'
-              ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
-              : requiresAdvancedSearch(body)));
-        const admitAdvanced = () =>
-          admitGroup({
-            pool,
-            access: gateAccess ?? (() => routeAccess()!),
-            actor,
-            group: 'search_advanced',
-            clientAction: 'subject:read',
-            deadline: job.deadline,
-            clock,
-          });
-        if (needsAdvanced && !bookOpening) await admitAdvanced();
         function prepare(permit: AdmissionYield): Promise<AccessCheck> {
           return authorize(
             {
@@ -454,6 +447,7 @@ export function searchRoutes<App>(
         }
         if (geoClusters !== undefined) {
           return admission.run('normal', job, async (permit) => {
+            const { needsAdvanced } = await admitOpening();
             const admitCatalogue = async () => {
               const check = await prepare(permit);
               if (
@@ -491,8 +485,8 @@ export function searchRoutes<App>(
                   },
                 },
                 async complete() {
-                  await admitSearch();
-                  if (needsAdvanced) await admitAdvanced();
+                  await admitSearchGroup('search');
+                  if (needsAdvanced) await admitSearchGroup('search_advanced');
                   await admitCatalogue();
                 },
               }),
@@ -572,6 +566,7 @@ export function searchRoutes<App>(
         async function mixed(): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
           set.headers['cache-control'] = 'private, no-store';
           return admission.run('normal', job, async (permit) => {
+            const { needsAdvanced } = await admitOpening();
             const check = await prepare(permit);
             if (
               !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
@@ -657,6 +652,7 @@ export function searchRoutes<App>(
         }
         async function catalogue(): Promise<SearchHttpResponse> {
           return runBookCatalogueRead(admission, job, async (permit) => {
+            const { publicBook } = await admitOpening();
             const check = await prepare(permit);
             if (
               !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
@@ -717,6 +713,7 @@ export function searchRoutes<App>(
         }
         async function grouped() {
           return admission.run('normal', job, async (permit) => {
+            await admitOpening();
             const check = await prepare(permit);
             set.headers['cache-control'] = 'private, no-store';
             if (
