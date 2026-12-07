@@ -13,7 +13,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | Neon item | Status | Installed work or remaining decision |
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | Isolated four-listener runs exercise the ordinary server. The proposed default 4–6-process launcher still needs an aggregate admission and connection-budget qualification. The historical one- and four-process rates span distinct revisions and seeds. |
-| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. The all-route single-entry and one-checkout targets remain open. |
+| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. The all-route single-entry and one-checkout targets remain open. |
 | P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. Qualification still needs aggregate body, bearer and data caps across listeners under competing traffic. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
@@ -312,3 +312,41 @@ The next capacity decision should use the existing A failure classification to f
 phases occupy the HTTP leases. Sample their wait and hold intervals before spending another full
 paired run. A later change needs to reduce occupied intervals while preserving exact admission,
 current disclosure, durable acknowledgement and both publication queues.
+
+### Detail lease attribution and bounded related points
+
+Native A run `mxdatj8u-82bb8812` used application revision `d599a231fa7d6` with an
+observation-only fixture overlay. It issued all 12,000 scheduled actions over 12 seconds, with the
+same four listeners, durability and active publication lanes as the qualification. The seed is
+specific to this run. The outcome capture found 1,291 timely correct Detail responses, zero timely
+correct Search journeys, and five timely durable Creates. Both indexes covered the seven durable
+Creates through client drain. This one-arm diagnostic prices occupied HTTP leases.
+
+| Route | Fully observed sample leases | Checkout wait p95 | Hold p95 | Total hold | SQL submission-to-reply wall time | App-observed between-SQL idle in transaction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Detail | 3,175 | 4.34 ms | 90.57 ms | 76,238 ms | 73,869 ms | 2,093 ms |
+| Search | 1,130 | 10.86 ms | 114.53 ms | 25,208 ms | 24,330 ms | 579 ms |
+| Create | 74 | 5.45 ms | 137.06 ms | 2,179 ms | 2,061 ms | 76 ms |
+
+The observer sampled one in four requests per route per listener. PostgreSQL recorded an average
+of 19.63 HTTP backends idle in a transaction over 60 samples. Application-side SQL intervals
+include time until the client handles the reply. PostgreSQL can become idle within one of those
+intervals. Detail's `BEGIN`, `SET` and `COMMIT` accounted for 5,046 submissions and approximately
+23,152 ms of wall time, about 30% of the sample lease total. The largest named statement family
+was the anonymous permission formula, with 1,578 submissions and 8,652 ms. Keep live permission
+evaluation on the addressed snapshot. The next checkout candidate is one native exchange for
+opening the snapshot and setting its initial local deadline where the owner permits such an
+exchange. The admission and recovery probes must distinguish committed cleanup from lost or
+failed setup before a shared helper uses it.
+
+`7e61ca8aa3165` combines the bounded per-home related Subject and identity point probes into one
+statement per read phase. Each point carries its exact route, Subject and home bounds. The caller's
+snapshot, authorization and redirect checks still apply. The merged Detail assembly counts
+statements per property as it builds the display, preserving the existing relation and scalar caps.
+`d599a231fa7d6` updates the direct Edition and Consent callers to use the same points.
+`9fdf86a3fe779` dispatches the compiled statement directly, avoiding a separate runtime type
+probe. The exact dispatch test counts the native commands at the checked-out client.
+
+[A diagnostic receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/profile-native-a.log) ·
+[Lease score](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/profile-native-a-grade.json) ·
+[Fixture observer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-lease/profile/services/kernel/test/search/book-lease-profile.ts)
