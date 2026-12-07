@@ -1002,6 +1002,14 @@ the engine replies for this fixture.
 [Retained PIT comparisons](../../../.temp/neon-performance-audit/side-effects-wave-11/retained-projection/pair.log) ·
 [Native PIT reader](../../../services/kernel/src/search/public-filter-consumer.ts)
 
+The mounted mixed fixture includes the Account and its separately indexed graph
+agent. Both match the synchronized Account name and remain current after the
+two ordinary catalogue Subjects are withdrawn. The full-document control also
+returned the agent. The fixture derives its expected Subject identity from the
+Account ahead of time and checks the exact identities through continuation.
+[Account-agent contract](../../../services/kernel/src/semantic/README.md#account-agents) ·
+[Full-document control](../../../.temp/neon-performance-audit/side-effects-wave-11/retained-projection/control-trace-c.log)
+
 ### Reading ordinary text candidates across Subject homes
 
 One ordinary eight-hit text page opened 100 repeatable-read transactions. Each

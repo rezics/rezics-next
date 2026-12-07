@@ -11,20 +11,22 @@ import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { startOutcomeWorkerProcess } from './support/outcome-rpc.ts';
 import { createOpenSearch, type OpenSearch, type SearchRequestOptions } from '../../src/search/opensearch.ts';
+import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
 import { discoveryAlias, discoveryIndexName } from '../../src/search/indices.ts';
 import { startSearchIndexing } from '../../src/search/runner.ts';
 import type { SubjectSource } from '../../src/search/source.ts';
 import { discoveryConsumer, discoveryGenerations } from '../../src/search/generations.ts';
 import { readDiscoveryCandidateCoverage } from '../../src/search/discovery-candidate-coverage.ts';
 import { readFreshness } from '../../src/search/freshness.ts';
+import { accountAgentId } from '../../src/semantic/agents.ts';
 import type { DiscoveryPage, DiscoveryUnionHit } from '../../src/search/discovery.ts';
 
-async function eventually<T>(read: () => Promise<T | undefined>): Promise<T> {
+async function eventually<T>(read: () => Promise<T | undefined>, stage = 'native preparation'): Promise<T> {
   const deadline = Date.now() + 60_000;
   for (;;) {
     const value = await read();
     if (value !== undefined) return value;
-    if (Date.now() >= deadline) throw new Error('Default discovery did not complete native preparation');
+    if (Date.now() >= deadline) throw new Error(`Default discovery did not complete ${stage}`);
     await Bun.sleep(100);
   }
 }
@@ -146,17 +148,27 @@ test('ordinary configured server returns current mixed discovery through its def
   const { pool, runtime } = driver.fixtures;
   const prefix = `default-${randomUUID().replaceAll('-', '').slice(0, 20)}-`;
   const marker = `mixed${randomUUID().replaceAll('-', '')}`;
+  const accountMarker = `account${randomUUID().replaceAll('-', '')}`;
   const search = createOpenSearch(endpoint);
   let server: Awaited<ReturnType<typeof startServer>> | undefined;
   let worker: ReturnType<typeof startOutcomeWorkerProcess> | undefined;
   try {
     await driver.fixtures.openFeatures(['search', 'search_advanced']);
     const account = await driver.fixtures.person('discoverable');
+    const renamed = await driver.fixtures.send(
+      account,
+      'PATCH',
+      `/v1/accounts/${account.accountId}`,
+      { displayName: accountMarker },
+      { 'Idempotency-Key': JSON.stringify(randomUUID()) },
+    );
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
     const identity = await driver.fixtures.send(null, 'GET', `/v1/accounts?ids=${account.accountId}`);
     expect(identity.status).toBe(200);
     const profile = (identity.body.accounts as { id: string; handle: string; displayName: string | null }[])[0]!;
     expect(profile.id).toBe(account.accountId);
     expect(typeof profile.handle).toBe('string');
+    expect(profile.displayName).toBe(accountMarker);
     const subjects: string[] = [];
     for (let n = 0; n < 2; n++) {
       const created = await driver.request(
@@ -202,7 +214,7 @@ test('ordinary configured server returns current mixed discovery through its def
     const origin = server.url;
     const request = {
       representation: 'discovery-v1',
-      text: parseText(`${marker} | ${profile.handle}`),
+      text: parseText(`${marker} | ${accountMarker}`),
       filter: { kind: { in: ['schema:Person', 'account'] } },
       languages: ['fr', 'en'],
       sort: 'id',
@@ -217,20 +229,37 @@ test('ordinary configured server returns current mixed discovery through its def
       return { response, body: await response.json() };
     }
     async function page(body: Record<string, unknown>): Promise<DiscoveryPage> {
-      return eventually(async () => {
-        const result = await send(body);
-        if (result.response.status === 200) return result.body as DiscoveryPage;
-        expect(result.response.status, JSON.stringify(result.body)).toBe(503);
-        expect(result.body.code).toBe('index_not_ready');
-        expect(result.response.headers.get('retry-after')).toBeTruthy();
-        return undefined; // Readiness is a prerequisite, never a passing alternative.
+      return eventually(
+        async () => {
+          const result = await send(body);
+          if (result.response.status === 200) return result.body as DiscoveryPage;
+          if (!body.cursor && result.response.status === 409) {
+            expect(result.body.code).toBe('search_restart_required');
+            return undefined;
+          }
+          expect(result.response.status, JSON.stringify(result.body)).toBe(503);
+          expect(result.body.code).toBe('index_not_ready');
+          expect(result.response.headers.get('retry-after')).toBeTruthy();
+          return undefined; // Readiness is a prerequisite, never a passing alternative.
+        },
+        body.cursor ? 'retained continuation' : 'current Discovery page',
+      );
+    }
+    const graphAgent = accountAgentId(account);
+    const accountHits = [account.accountId, graphAgent].sort();
+    const expected = [...subjects, ...accountHits].sort();
+    let observed: string[] = [];
+    try {
+      await eventually(async () => {
+        const current = await page({ ...request, limit: 100 });
+        observed = current.hits.map(({ key }) => key.id);
+        return JSON.stringify(observed) === JSON.stringify(expected) ? true : undefined;
+      }, 'the complete mixed fixture');
+    } catch (cause) {
+      throw new Error(`Expected mixed fixtures ${JSON.stringify(expected)} and received ${JSON.stringify(observed)}`, {
+        cause,
       });
     }
-    const expected = [...subjects, account.accountId].sort();
-    await eventually(async () => {
-      const current = await page({ ...request, limit: 100 });
-      return JSON.stringify(current.hits.map(({ key }) => key.id)) === JSON.stringify(expected) ? true : undefined;
-    });
     expect(servingObservations).toBeGreaterThan(0);
     servingObservations = 0;
     const picker = {
@@ -265,20 +294,21 @@ test('ordinary configured server returns current mixed discovery through its def
     expect(typeof first.next).toBe('string');
     const all: DiscoveryUnionHit[] = [...first.hits];
     let next = first.next;
-    for (let n = 0; next !== null && n < 3; n++) {
+    for (let n = 0; next !== null && n < expected.length; n++) {
       const continued = await page({ ...request, cursor: next });
       all.push(...continued.hits);
       next = continued.next;
     }
     expect(next).toBeNull();
     expect(all.map(({ key }) => key.id)).toEqual(expected);
-    expect(new Set(all.map(({ key }) => `${key.owner}:${key.kind}:${key.id}`)).size).toBe(3);
+    expect(new Set(all.map(({ key }) => `${key.owner}:${key.kind}:${key.id}`)).size).toBe(expected.length);
     for (const hit of all) {
       expect(hit.summary.value.id).toBe(hit.key.id);
       if (hit.summary.kind === 'subject') {
         expect(hit.key.owner).toBe('semantic');
         expect(hit.key.kind).toBe('schema:Person');
-        expect(hit.summary.value.label?.language).toBe('fr');
+        if (hit.key.id === graphAgent) expect(hit.summary.value.label?.value).toBe(accountMarker);
+        else expect(hit.summary.value.label?.language).toBe('fr');
       } else if (hit.summary.kind === 'account') {
         const account = hit as Extract<DiscoveryUnionHit, { summary: { kind: 'account' } }>;
         expect(hit.key.owner).toBe('accounts');
@@ -305,7 +335,7 @@ test('ordinary configured server returns current mixed discovery through its def
       expect(changed.status, JSON.stringify(changed.body)).toBe(200);
     }
     const current = await page({ ...request, limit: 100 });
-    expect(current.hits.map(({ key }) => key.id)).toEqual([account.accountId]);
+    expect(current.hits.map(({ key }) => key.id)).toEqual(accountHits);
     expect(current.next).toBeNull();
     const firstBookTitle = `${marker} Current book`;
     const firstBook = await driver.request(
@@ -326,16 +356,23 @@ test('ordinary configured server returns current mixed discovery through its def
       limit: 10,
     };
     const findBook = async (id: string, text = firstBookTitle) =>
-      eventually(async () => {
-        const result = await send({ ...bookRequest, text });
-        if (result.response.status === 200) {
-          const found = result.body as DiscoveryPage;
-          return found.hits.some(({ key }) => key.id === id) ? found : undefined;
-        }
-        expect(result.response.status, JSON.stringify(result.body)).toBe(503);
-        expect(result.body.code).toBe('index_not_ready');
-        return undefined;
-      });
+      eventually(
+        async () => {
+          const result = await send({ ...bookRequest, text });
+          if (result.response.status === 200) {
+            const found = result.body as DiscoveryPage;
+            return found.hits.some(({ key }) => key.id === id) ? found : undefined;
+          }
+          if (result.response.status === 409) {
+            expect(result.body.code).toBe('search_restart_required');
+            return undefined;
+          }
+          expect(result.response.status, JSON.stringify(result.body)).toBe(503);
+          expect(result.body.code).toBe('index_not_ready');
+          return undefined;
+        },
+        text === firstBookTitle ? 'first Book visibility' : 'replacement Book visibility',
+      );
     await findBook(firstBookId);
     const captured = active;
     const capturedIndex = discoveryIndexName(prefix, captured.generation);
@@ -345,6 +382,7 @@ test('ordinary configured server returns current mixed discovery through its def
     );
     await search.request('DELETE', `/${capturedIndex}`);
     const recreated = await search.request<{ acknowledged: boolean }>('PUT', `/${capturedIndex}`, {
+      settings: discoveryIndexDefinition().settings,
       mappings: oldMapping.body[capturedIndex]!.mappings,
       aliases: {
         [`${capturedIndex}-write`]: { is_write_index: true },
@@ -360,6 +398,8 @@ test('ordinary configured server returns current mixed discovery through its def
     const duringReplacement = await send(bookRequest);
     if (duringReplacement.response.status === 200) {
       expect((duringReplacement.body as DiscoveryPage).hits.map(({ key }) => key.id)).toContain(firstBookId);
+    } else if (duringReplacement.response.status === 409) {
+      expect(duringReplacement.body.code).toBe('search_restart_required');
     } else {
       expect(duringReplacement.response.status, JSON.stringify(duringReplacement.body)).toBe(503);
       expect(duringReplacement.body.code).toBe('index_not_ready');
@@ -387,10 +427,12 @@ test('ordinary configured server returns current mixed discovery through its def
     expect(capturedCheckpoint.rows).toHaveLength(1);
     expect(BigInt(capturedCheckpoint.rows[0]!.position)).toBeLessThan(BigInt(head.rows[0]!.position));
 
-    const resumed = await eventually(async () =>
-      (await discoveryGenerations(pool, prefix)).find(
-        ({ generation, state }) => generation > captured.generation && state === 'active',
-      ),
+    const resumed = await eventually(
+      async () =>
+        (await discoveryGenerations(pool, prefix)).find(
+          ({ generation, state }) => generation > captured.generation && state === 'active',
+        ),
+      'replacement generation activation',
     );
     const quiescedCheckpoint = await pool.query<{ position: string }>(
       'SELECT position::text FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2',
@@ -414,7 +456,7 @@ test('ordinary configured server returns current mixed discovery through its def
     const restoredBook = await findBook(replacementBookId, replacementBookTitle);
     expect(restoredBook.hits.map(({ key }) => key.id)).toEqual([replacementBookId]);
     const restoredCurrent = await page({ ...request, limit: 100 });
-    expect(restoredCurrent.hits.map(({ key }) => key.id)).toEqual([account.accountId]);
+    expect(restoredCurrent.hits.map(({ key }) => key.id)).toEqual(accountHits);
     const stalePhysical = await search.request<{ count: number }>('POST', `/${capturedIndex}/_count`, {
       query: { match_all: {} },
     });
