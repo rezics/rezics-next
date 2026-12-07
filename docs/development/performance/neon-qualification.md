@@ -18,7 +18,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
-| P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Revision `e4fecf0cd9044` adopts one immutable signed window for overlapping exact Book queries. [Native evidence](#overlapping-complete-book-rank-windows) covers independent cursor positions and exhaustion. Ordinary stock grouping and the remaining stateful retirement paths still need qualification. |
+| P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Revision `e4fecf0cd9044` adopts one immutable signed window for overlapping exact Book queries. Revisions `8b2361f566bd4` and `83307c5bc1a4d` reuse the paid native rank and release its physical PIT before independent continuations. Ordinary stock first-page grouping and the remaining stateful retirement paths still need qualification. [Signed windows](#overlapping-complete-book-rank-windows) · [Ordinary stock ranks](#ordinary-book-rank-retention) |
 | P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. A general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
@@ -1873,16 +1873,74 @@ groups, 2,850 timely journeys require at least 357 productive groups per 20 seco
 authorization, continuation and linked Detail. The wider window and group still need measured server-side wait and
 member admission costs.
 
-Stock reuse needs its own native proof role. The current `prepared` Book rank proof resolves a signed grant, while
-stock rank FINAL obtains its cut through the original PIT observation and bound Source bootstrap. Multiple prepared
-observations cannot share a build owner because expiry of one can transition the shared build to erasing. A stock
-candidate needs one cohort-owned immutable raw rank and expiry root, plus individually bounded and closed borrowers.
-Freeze members before the physical PIT opens. Hold each member to its own opening and START custody. Materialize
-only a complete initial unseeked window, keeping every raw candidate, exact order and match evidence. A late arrival
-under a different scoring reader must open a fresh observation. Stock custody and refused stock entries remain open.
+Stock rank FINAL obtains its cut through the original PIT observation and bound Source bootstrap. The stock
+retention implementation below uses that role and its native execution. The remaining group design needs bounded
+borrowers with individual opening and START custody. Freeze members before the physical PIT opens. A late arrival
+under a different scoring reader must open a fresh observation. The stock first-page group and the refused native
+entries remain open.
 
 [Stock arrival calculation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/reuse-arrivals.py) ·
 [Demand and admission sensitivity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-book-rank-cohort/stock-arrival-bounds.json) ·
 [Stock rank dispatch](../../../services/kernel/src/search/public-filter-consumer.ts) ·
 [Rank cut proofs](../../../services/kernel/src/search/discovery-book-rank-delta.ts) ·
 [Prepared expiry custody](../../../services/kernel/src/search/public-filter-custody.ts)
+
+### Ordinary Book rank retention
+
+Revision `8b2361f566bd4` lets an eligible ordinary Book search retain its already-paid complete first execution.
+The native first-page FINAL binds the exact observation, execution, Source bootstrap and expiry. Each continuation
+reads the original raw rank at its own position and proves current Source, Access and rank changes before delivery.
+An incomplete or wider rank still uses native PIT continuation. Retained rank expiry erases the original native
+execution and retires its Source bootstrap.
+
+Single A run `mxdrvt6e-3c30d0b7` passed the mounted ordinary HTTP journey, the rank-reader, cursor, rank-delta and
+authorization-deadline files, and client declaration generation. The mounted journey served two independent
+continuations of the same cursor in 125.96 ms and 109.08 ms, kept one paid native execution, and exercised the
+Discovery rebuild, withdrawal and durable Create replay. These are request timings from one fixture.
+
+Revision `83307c5bc1a4d` commits the stock rank and blocks new ordinary PIT references in the same transaction.
+The close worker waits for existing references, releases the owned OpenSearch PIT locators and leaves the exact
+expiry receipt scheduled for the native rank. At 18.75 groups/s, holding one PIT per group for 300 seconds would
+need about 5,625 contexts. The default OpenSearch per-node cap is 300, which would allow roughly 16 seconds per
+group if all contexts were available to this path. The actual release rate under mixed load still needs measurement.
+[OpenSearch PIT settings](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/#pit-settings)
+
+Fresh non-multiplexed SSH to A succeeded before the detached-rank checks. The first attempt `mxds8ntj-e132fbb0`
+requested both an output tree and the schema path as a return. The transport omitted that path from the input,
+so the schema preflight stopped before running any test file. The actual Search dump retained by that preflight
+matched the checked-in dump byte-for-byte. Client declaration generation, construct and schema generation then
+completed successfully in that allocation. The 1,168 declarations and three runtime modules matched the output
+recorded at `4991bd555c432`. The focused regression invocation `mxdsdqdu-8a009ce8` includes the schema as an input.
+
+The mounted HTTP file passed on `83307c5bc1a4d`. It waited for the exact observation's owned PIT count to reach
+zero before reading the saved rank twice, in 124.25 ms and 102.12 ms. It kept one paid execution and also covered
+the rebuilt Discovery view, current withdrawal and durable Create replay. The other file passed three cases and
+failed two fixed cost assertions. Two established ordinary close paths used one extra PostgreSQL statement and
+the rotated close recorded one extra bound key. Source retirement and acknowledged PIT deletion succeeded in
+both failing assertions.
+
+The extra statement came from `2b1dfc0af0663`. It checks for a published Home claim and waits for its shared
+advisory read lock after committing the close fence. Revision `8515fc09e9cc7` checks the lock in the first PIT
+inventory statement and keeps the OpenSearch task inventory check for published Home observations. The focused
+run `mxdsv3hm-8cf58e67` passed all six cases in 10.75 seconds. The existing statement budgets passed as written.
+The new Home case verified that a held read lock prevents any engine request, then required both PIT deletion
+and an engine task check after release. The run reused the analysis of all 2,522 SQL files. It reused the earlier
+mounted HTTP receipt for stock-rank detachment through its separate worker path.
+
+The single-A 750/150/100 mixed acceptance remains open. The focused runs measured exact rank and close behavior
+in isolated fixtures. The remaining stock first-page grouping and native entry throughput determine when a new
+matched mixed run can qualify those changes.
+
+[Initial A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/run-a.sh) ·
+[Initial A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/native-a.log) ·
+[Initial input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/input.sha256) ·
+[Detached rank preflight command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/run-detach-a.sh) ·
+[Detached rank preflight and generation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/detach-native-a.log) ·
+[Migrated Search schema](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/detach-pgdump.sql) ·
+[Detached rank test command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/run-detach-tests-a.sh) ·
+[Detached rank test receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/detach-tests-a.log) ·
+[Detached rank input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/detach-input.sha256) ·
+[Detached rank schema hash](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/detach-schema.sha256) ·
+[Close inventory command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/run-close-inventory-a.sh) ·
+[Close inventory receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/close-inventory-a.log) ·
+[Close inventory input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-rank-window/close-inventory-input.sha256)
