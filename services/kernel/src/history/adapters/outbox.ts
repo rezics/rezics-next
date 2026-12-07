@@ -1,6 +1,8 @@
 import { lockRecordHistoryCopy, type RecordHistoryLocalJob } from './record-source-lock.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { agentIdentityCopyRetentionGap } from './agent-identity-source.ts';
+import { LINKS_CHANGED } from '../../semantic/events.ts';
+import { observeSemanticLinkOutboxReadiness } from './semantic-link-consumer.ts';
 import {
   type HistoryBarrier,
   type HistoryReceivingContext,
@@ -49,8 +51,13 @@ export async function minimizeHistoryOutbox(
   classifyEvent(row.type);
   if (row.payload_state === 'present') {
     if (record) {
-      // These events have no projection subscribers. Effects still close independently.
-      if (row.type !== 'com.rezics.library.entry.purged.v1' && row.type !== 'com.rezics.content.favorite.changed.v1')
+      if (row.type === LINKS_CHANGED) {
+        const readiness = await observeSemanticLinkOutboxReadiness(tx, key);
+        if (!readiness.ready) return readiness.gap;
+      } else if (
+        row.type !== 'com.rezics.library.entry.purged.v1' &&
+        row.type !== 'com.rezics.content.favorite.changed.v1'
+      )
         return 'outbox-record-consumer-proof-unavailable';
     } else {
       const owner = registry?.owner('outbox-event/v1', row.type);

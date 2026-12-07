@@ -37,7 +37,7 @@ type Terms = Readonly<{
   field: 'labels' | 'descriptions' | 'aliases';
   language: string;
 }>;
-type Dependencies = Readonly<{ pool: Pool; clock?: () => Date }>;
+type Dependencies = Readonly<{ pool: Pool }>;
 type TermReference = Readonly<{
   kind: 'terms';
   subjectId: string;
@@ -212,20 +212,17 @@ async function readAt<T>(
   deadline: number,
   work: (tx: CommandTransaction) => Promise<T>,
 ): Promise<T> {
-  const now = () => deps.clock?.().getTime() ?? Date.now();
   const expired = new AccessUnavailableError('deadline');
-  const clockNow = now();
-  if (!Number.isFinite(deadline) || clockNow >= deadline) throw expired;
-  // Keep an injected clock's remaining budget fixed while the physical lifetime uses wall time.
-  const boundedDeadline = deps.clock ? Date.now() + (deadline - clockNow) : deadline;
+  // The command deadline and backend lease use wall time. The domain clock dates the purge.
   const assertDeadline = () => {
-    if (now() >= deadline) throw expired;
+    if (!Number.isFinite(deadline) || Date.now() >= deadline) throw expired;
   };
+  assertDeadline();
   const value = await withBoundedReadOnlyTransaction(
     deps.pool,
-    boundedDeadline,
+    deadline,
     async (client) => {
-      const remaining = Math.floor(deadline - now());
+      const remaining = Math.floor(deadline - Date.now());
       if (remaining <= 0) throw expired;
       await client.query(`SET LOCAL statement_timeout = '${remaining}ms'`);
       assertDeadline();
@@ -239,7 +236,7 @@ async function readAt<T>(
       assertDeadline();
       return result;
     },
-    // An injected-clock expiry must retire the open snapshot instead of waiting for rollback.
+    // Deadline expiry retires the open snapshot without waiting for rollback.
     { deadlineError: () => expired, isUncertainWorkError: (error) => error === expired },
   );
   assertDeadline();

@@ -4,8 +4,15 @@ import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
 import { noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
+import { effectsRelay, launchWork, registerEffects, shutdownWork } from '../../src/events/effects.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
+import { minimizeHistoryOutbox } from '../../src/history/adapters/outbox.ts';
+import { minimizeRecordHistoryPurge, prepareRecordHistoryPurge } from '../../src/history/adapters/record-purge.ts';
+import { observeSemanticLinkOutboxReadiness } from '../../src/history/adapters/semantic-link-consumer.ts';
+import { encodeLocator } from '../../src/history/contract/index.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { createSemanticLocatorEffect, SEMANTIC_LOCATOR_SCHEDULED } from '../../src/semantic/account-erasure.ts';
+import { createCanonicalGenerationWakeEffect } from '../../src/semantic/canonical-generation-delivery.ts';
 import { SubjectNotFoundError, SubjectProjectionPreparingError } from '../../src/semantic/contract/subject-errors.ts';
 import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS } from '../../src/semantic/events.ts';
 import {
@@ -32,6 +39,8 @@ import {
   type RepairProjectedRelation,
 } from '../../src/semantic/relation-publication.ts';
 import { settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
+import { prepareRecordPurgeAuthority } from '../../src/semantic/record-purge-authority.ts';
+import { readSemanticRecordSourceSet } from '../../src/semantic/record-source-set.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
 
 const f = await createDeletionFixture();
@@ -423,6 +432,22 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const nextOrigin = await latestOrigin();
   const laterSelection = await select(GLOBAL_CONTEXT, 'replace', replacement);
   const laterOrigin = await latestOrigin();
+  const [laterSlot] = (
+    await f.admin.query<{ event_seq: number }>(
+      'SELECT event_seq FROM core.outbox WHERE partition_no=$1 AND position=$2 AND type=$3',
+      [partition, laterOrigin.position.toString(), LINKS_CHANGED],
+    )
+  ).rows;
+  const laterLocator = {
+    artifactType: 'outbox-event/v1' as const,
+    partitionNo: partition,
+    position: laterOrigin.position,
+    eventSeq: laterSlot!.event_seq,
+  };
+  expect(await observeSemanticLinkOutboxReadiness(f.pool, laterLocator)).toEqual({
+    ready: false,
+    gap: 'semantic-link-projection-pending',
+  });
   expect(laterOrigin.position > nextOrigin.position).toBe(true);
   expect(await readNextRelationPublication(f.admin, partition)).toMatchObject({ publication_id: nextOrigin.id });
   async function minimizeRelationPayloads(point: typeof nextOrigin) {
@@ -572,6 +597,10 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   await advanceUntil(restartedRelay, 'complete', laterOrigin);
   expect(await globalMembership()).toEqual([replacement]);
   expect(await checkpoint()).toBe(laterOrigin.position);
+  expect(await observeSemanticLinkOutboxReadiness(f.pool, laterLocator)).toEqual({
+    ready: false,
+    gap: 'outbox-effects-not-dispatched',
+  });
   await request('POST', `/v1/contexts/${suppressed.id}:restore`, {});
   expect(await suppressedMirrors(replacement)).toEqual(['in', 'out']);
   await f.caughtUp(subject);
@@ -837,6 +866,95 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   } finally {
     await compactSnapshot.query('ROLLBACK');
     compactSnapshot.release();
+  }
+
+  const [deletion] = (
+    await f.admin.query<{ revision: number; deletion_generation: string }>(
+      'SELECT revision,deletion_generation FROM semantic.record_lifecycle WHERE route=$1 AND subject_id=$2 AND candidate_id=$3',
+      [route, subject, original],
+    )
+  ).rows;
+  const deps = { pool: f.pool, clock: f.clock };
+  const historyContext = { deadline: Date.now() + 30_000 };
+  const authority = await prepareRecordPurgeAuthority(
+    deps,
+    {
+      subjectId: subject,
+      candidateId: original,
+      revision: deletion!.revision,
+      documentId: null,
+      deletionGeneration: deletion!.deletion_generation,
+    },
+    historyContext,
+  );
+  expect(authority).not.toBeNull();
+  const history = await prepareRecordHistoryPurge(deps, authority!, historyContext);
+  expect(history).not.toBeNull();
+  const [nativeSet] = (
+    await f.admin.query<{ revision: number }>(
+      'SELECT revision FROM semantic.record_source_set WHERE partition_no=$1 AND transaction_id=$2',
+      [partition, laterOrigin.id],
+    )
+  ).rows;
+  const sourceSet = await readSemanticRecordSourceSet(
+    deps,
+    {
+      partition,
+      transactionId: laterOrigin.id,
+      revision: nativeSet!.revision,
+    },
+    historyContext,
+  );
+  expect(sourceSet).not.toBeNull();
+  const encoded = Buffer.from(encodeLocator(laterLocator));
+  const minimizeLaterLink = () =>
+    runCommand(f.pool, { partition, clock: f.clock }, async (tx) =>
+      noEffect(
+        await minimizeHistoryOutbox(
+          tx,
+          { partition_no: partition, authority: authority!, sourceSet: sourceSet! },
+          encoded,
+        ),
+      ),
+    );
+  let gap: string | null = 'record-source-stale';
+  for (let page = 0; page < 16 && gap === 'record-source-stale'; page++) {
+    await minimizeRecordHistoryPurge(deps, history!, historyContext);
+    gap = (await minimizeLaterLink()).value;
+  }
+  expect(gap).toBe('outbox-effects-not-dispatched');
+  const locatorEffect = createSemanticLocatorEffect(f.pool);
+  const canonicalEffect = createCanonicalGenerationWakeEffect(f.pool);
+  const relay = effectsRelay(
+    f.pool,
+    registerEffects(
+      [
+        { ...locatorEffect, types: [LINKS_CHANGED, SEMANTIC_LOCATOR_SCHEDULED] },
+        { ...canonicalEffect, types: [LINKS_CHANGED] },
+      ],
+      f.pool,
+    ),
+  );
+  await launchWork({ databaseUrl: process.env.DATABASE_URL! });
+  try {
+    const deadline = Date.now() + 15_000;
+    while (gap !== null && Date.now() < deadline) {
+      await relay.run(partition);
+      gap = (await minimizeLaterLink()).value;
+      if (gap !== null) await Bun.sleep(25);
+    }
+    expect(gap).toBeNull();
+    expect(
+      (
+        await f.admin.query(
+          'SELECT payload_state,subject,data FROM core.outbox WHERE partition_no=$1 AND position=$2 AND event_seq=$3',
+          [partition, laterOrigin.position.toString(), laterLocator.eventSeq],
+        )
+      ).rows,
+    ).toEqual([{ payload_state: 'minimized', subject: null, data: {} }]);
+    expect((await minimizeLaterLink()).value).toBeNull();
+  } finally {
+    await shutdownWork();
   }
 
   // Pending-origin recovery must seek numerically across decimal positions.

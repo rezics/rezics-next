@@ -20,6 +20,7 @@ let f: CustodyFixture;
 let native: Awaited<ReturnType<typeof createDeletionFixture>>;
 let person: Person;
 const context = () => ({ deadline: Date.now() + 30_000 });
+const projectionFreeEffects = registerEffects([]);
 beforeAll(async () => {
   f = await custodyFixture();
   native = await createDeletionFixture(f.db);
@@ -160,12 +161,11 @@ test('actual native ordinary record authority minimizes exact enrolled local rec
   );
   // Dispatch the actual native log with the existing effects dispatcher. This closed event
   // has no registered consumers; no fabricated checkpoint or terminal workflow status is used.
-  const effects = registerEffects([], f.db.pool);
   for (let unit = 0; unit < 64; unit++) {
     const dispatched = await projectBatch(f.db.pool, {
       partition: input.partition,
       consumer: 'effects',
-      apply: effects.enqueue,
+      apply: projectionFreeEffects.enqueue,
     });
     if (dispatched.status === 'read' && dispatched.position >= made.position) break;
     if (unit === 63) throw new Error('Native fixture effects did not reach the exact copy');
@@ -207,11 +207,11 @@ test('restore, hold and stale source versions refuse preparation or effect', asy
     key = randomUUID();
   await copy(input, key);
   const old = await deleted(input);
-  native.status(await native.call('POST', `${native.path(input.record)}:restore`, 'owner', {}), 200);
+  native.status(await native.call('POST', `${native.path(input.record)}:restoreDeleted`, 'owner', {}), 200);
   expect(await prepareRecordPurgeAuthority({ pool: f.db.pool, clock: native.clock }, old, context())).toBeNull();
   const current = await deleted(input);
+  expect(current).toEqual(old);
   expire();
-  expect(await prepareRecordPurgeAuthority({ pool: f.db.pool, clock: native.clock }, old, context())).toBeNull();
   const p = await preparation(current);
   for (const held of [true, false]) {
     native.status(
@@ -230,7 +230,7 @@ test('restore, hold and stale source versions refuse preparation or effect', asy
   }
 });
 
-test('unknown historical copies and actual foreign copies remain pending while known local copies progress', async () => {
+test('an enrolled foreign copy closes through native custody while unknown historical copies remain pending', async () => {
   const input = await original(),
     old = randomUUID(),
     local = randomUUID(),
@@ -246,12 +246,22 @@ test('unknown historical copies and actual foreign copies remain pending while k
     state: 'progress',
     minimized: 1,
   });
-  expect(await minimizeRecordHistoryPurge(p.deps, p.prepared, p.ctx)).toMatchObject({ state: 'pending', minimized: 0 });
+  expect(await minimizeRecordHistoryPurge(p.deps, p.prepared, p.ctx)).toMatchObject({
+    state: 'progress',
+    minimized: 1,
+  });
   expect((await f.stored(person, old, input.partition)).response.payload).toBe(input.record.payload);
-  expect((await f.stored(person, foreign, foreignPartition)).response.payload).toBe(input.record.payload);
-  expect(await rows(input)).toContainEqual(
-    expect.objectContaining({ state: 'pending', gap: 'record-source-bound-foreign-custody-unavailable' }),
+  expect((await f.stored(person, foreign, foreignPartition)).response).toBeNull();
+  expect(await rows(input)).toEqual([
+    { artifact_type: 'command-receipt/v1', state: 'minimized', gap: null },
+    { artifact_type: 'command-receipt/v1', state: 'minimized', gap: null },
+  ]);
+  const released = await f.db.admin.query(
+    'SELECT released FROM semantic.record_purge_hold WHERE partition_no=$1 AND source_key=$2 AND receiving_partition=$3',
+    [input.partition, input.key, foreignPartition],
   );
+  expect(released.rows).toEqual([{ released: true }]);
+  expect(await minimizeRecordHistoryPurge(p.deps, p.prepared, p.ctx)).toMatchObject({ state: 'pending', minimized: 0 });
 });
 
 test('payload mutation rolls back atomically if native local progress cannot commit', async () => {

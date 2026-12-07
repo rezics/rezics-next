@@ -687,8 +687,33 @@ keys. Settlement clears the authoring addresses when the last receiving receipt 
 The mounted fixture performs the physical outbox rewrite in queued and projected phases, then
 uses the normal relay decoder to recover. It proves that the receiver keeps the original
 membership revision while advancing current display keys independently. Production History
-minimization of relation events still requires native owner registration and consumer readiness.
+now checks the exact outbox slot on its active home. Account and Record minimization share the
+same owner proof. It requires the same-epoch link checkpoint and, for a marked origin, settled
+publication and released repair input. The effects checkpoint and both per-slot effect receipts
+must cover the original event. The locator receipt is per workflow page, so History also waits
+for the native locator delivery cursor to finish. A later cut can use an earlier handoff if it
+certifies the exact remaining source cursor, the committed continuation and its independent
+recovery after original retirement. Canonical generation wakeups read durable home
+counters and have their own continuation. The original Subject retention guard still protects
+held Source windows and their payload digests.
 [Mounted minimized-origin recovery](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/local-minimized-origin.log)
+
+Record History now measures the source-set snapshot deadline against the same wall clock as
+command admission. The domain clock still dates deletion and determines purge eligibility.
+Foreign Record History commits its native write basis with the receiving copy and completion
+event. Source can release that specific hold after reading the committed receiver coordinates.
+Mounted run `mxcmc7yr-7cbcc7b8` kept the marked event while projection and effects were pending,
+then used the mounted effects dispatcher and real Record authority to minimize its exact slot.
+The Context test passed 330 assertions. Four adjacent Record tests passed, including foreign
+receiving completion and rollback. The platform hold scenario reached the required candidate
+`:hold` route, which returned 404.
+[Mounted History evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/native-link-history-custody.log)
+
+The two relation effects use the event coordinates and type. Their generic dispatcher currently
+stores the whole event in DBOS. The next receiving change should give these effect inputs a
+coordinate-only contract and record that disposition at admission. Account History can then use
+the exact per-slot dispositions for receiving closure. A completed workflow or a minimized
+outbox slot alone cannot prove that its persisted SDK argument has been cleared.
 
 Global adoption now uses one indexed registration existence check in its origin insert and
 emits the changed Global keys. The Semantic work module starts the repair relay with its native
@@ -704,8 +729,12 @@ The previous measured command issued 102 statements and two registry pages on th
 A PostgreSQL generic plan over 65,536 registrations sought one index entry for a slot with
 4,096 Contexts and sought no rows for an unregistered slot.
 Keep the separate budgets for foreground command time, receiving work and the duration affected
-reads wait on publication. A temporarily withheld Source can still park the ordered relay and
-needs a verified lifecycle handoff before claiming bounded freshness in that case.
+reads wait on publication. A temporarily withheld Source can still park the ordered relay. A
+lifecycle handoff can move that obligation to a durable item keyed by the exact candidate,
+publication and generation. Keep the disclosure fence on the affected receiver scope through
+restoration or terminal withdrawal. Before allowing a later relay position to advance, verify
+that overlapping updates preserve membership order and that either lifecycle outcome resumes
+the existing fenced work after a restart.
 [Registry existence check](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/context-cutover-registry.log)
 
 In the mounted default-worker test, a slot with 257 registrations used the same indexed request

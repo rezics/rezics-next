@@ -164,7 +164,16 @@ async function minimizeReceiving(
   // custody/current receiver epoch, not use the released source transaction or authority.
   const receiving = await runCommand<RecordHistoryPurgeResult>(
     deps.pool,
-    { partition: copy.partition_no, deadline: context.deadline, clock: deps.clock },
+    {
+      partition: copy.partition_no,
+      deadline: context.deadline,
+      clock: deps.clock,
+      basis: {
+        actorAccountId: '00000000-0000-8000-8000-000000000001',
+        clientId: 'internal-record-history-purge',
+        requestedBy: null,
+      },
+    },
     async (tx) => {
       const source = await custody.lockRecordPurgeReceivingHold(tx, hold);
       if (!source || !sameRecordPurgeSource(source, saved.source))
