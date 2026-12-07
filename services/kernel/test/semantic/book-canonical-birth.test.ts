@@ -88,11 +88,28 @@ test('authored Book birth confirms one native name and captures its full erasure
       const id = body.subject.id as string;
       const route = routeOf(id)!;
       const labelCount = Object.keys(labels).length;
+      const submissions = trace.records.map(({ statement }) => statement);
       expect(
-        trace.records.filter(({ statement }) =>
-          statement.includes('SELECT semantic.record_initial_subject_page_label'),
-        ),
+        submissions.filter((statement) => statement.includes('SELECT semantic.write_initial_subject_label_body')),
       ).toHaveLength(labelCount === 1 ? 1 : 0);
+      expect(
+        submissions.filter((statement) => statement.includes('SELECT semantic.append_record_source_set')),
+      ).toHaveLength(labelCount === 1 ? 0 : 1);
+      expect(
+        submissions.filter((statement) => statement.includes('SELECT semantic.seal_record_source_set')),
+      ).toHaveLength(labelCount === 1 && !seed ? 0 : 1);
+      const sourceSet = await admin.query(
+        `SELECT s.sealed, s.members, array_agg(m.language ORDER BY m.language COLLATE "C") AS languages
+         FROM semantic.subject subject
+         JOIN semantic.record_source_set s ON (s.partition_no,s.transaction_id)
+           =(subject.route/16,subject.recorded_transaction_id)
+         JOIN semantic.record_source_set_member m USING(partition_no, transaction_id)
+         WHERE (subject.route,subject.subject_id)=($1,$2) AND m.subject_id=subject.subject_id
+           AND m.kind='terms' AND m.field='labels' AND m.source_revision=1
+         GROUP BY s.sealed,s.members`,
+        [route, id],
+      );
+      expect(sourceSet.rows).toEqual([{ sealed: true, members: labelCount, languages: Object.keys(labels).sort() }]);
       const publication = await admin.query(
         `SELECT p.generation::int, p.readiness, p.completed_position::int, p.change_position::int,
                 p.evidence, p.witnesses, count(*)::int AS labels,

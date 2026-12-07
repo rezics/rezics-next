@@ -243,7 +243,7 @@ function snapshot(row: Point): PublicationSnapshot {
     witnesses: witnesses(row.witnesses),
   };
 }
-export function publicState(value: unknown): PublicState {
+export function publicState(value: unknown) {
   return { shown: true, digest: createHash('sha256').update(canonicalize(value)!).digest('hex') };
 }
 
@@ -315,7 +315,7 @@ export async function recordSubjectPageTransition(
     });
 }
 
-type InitialLabelOutcome =
+export type InitialLabelOutcome =
   | { stage: 'done' }
   | { stage: 'initialized'; point: Point }
   | { stage: 'owners'; version: string };
@@ -335,7 +335,16 @@ async function recordInitialLabel(
     digest,
     effective_at: time.effectiveAt,
   });
-  const outcome = row?.outcome as InitialLabelOutcome | undefined;
+  await finishInitialSubjectPageLabel(tx, input, label, time, row?.outcome as InitialLabelOutcome | undefined);
+}
+
+export async function finishInitialSubjectPageLabel(
+  tx: CommandTransaction,
+  input: { subject: SubjectKey; changeId: string; outbox: CommandEvent[] },
+  label: ComponentTransition,
+  time: EvidenceTime,
+  outcome: InitialLabelOutcome | undefined,
+) {
   if (outcome?.stage === 'done') return;
   if (outcome?.stage === 'initialized') {
     await recordTransitions(tx, { ...input, components: [{ ...label, ...time }] }, outcome.point);

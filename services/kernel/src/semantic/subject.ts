@@ -4,8 +4,13 @@ import {
   beginSemanticRecordSourceSet,
   collectSemanticRecordFacts,
   sealSemanticRecordSourceSet,
+  writeInitialSubjectLabelBody,
 } from './record-source-set.ts';
-import { retainSubjectPageSource } from './subject-page-publication-store.ts';
+import {
+  finishInitialSubjectPageLabel,
+  publicState,
+  retainSubjectPageSource,
+} from './subject-page-publication-store.ts';
 import { subjectPageFacts, recordSubjectPageDiff, invalidateSubjectPage } from './subject-page-publication-native.ts';
 import { disclosureAccount, keepStatementPrivate } from './statement-disclosure.ts';
 import type { Source } from '@rezics/definitions/bulk';
@@ -285,6 +290,60 @@ async function writeSubjectNative(
   const events: { type: string; subject: string; data: unknown }[] = [
     { type: 'com.rezics.subject.created.v1', subject: subjectId, data: { id: subjectId } },
   ];
+  function result() {
+    // Creation has the submitted facts. Public relation totals require a separate current disclosure proof.
+    const metadata = { revision: 1, release: options.release.digest, context: CONTEXT, relationCounts: {} };
+    return {
+      value:
+        domain && plan
+          ? domain.subjects.project(plan, facts, metadata)
+          : resolveItem(subjectId, facts, type, dataTypes, metadata),
+      events,
+    };
+  }
+
+  const label = facts[0];
+  if (
+    ordinaryCreate &&
+    initializesAuthorship &&
+    !options.routeKey &&
+    !finishFollowsReservation &&
+    facts.length === 1 &&
+    label?.kind === 'label' &&
+    label.operation === 'assert' &&
+    label.property === null &&
+    label.statement_id === null &&
+    label.language &&
+    typeof label.body === 'string'
+  ) {
+    const after = publicState(label.body);
+    const { outcome, time } = await writeInitialSubjectLabelBody(tx, sourceSet, {
+      subject: subjectId,
+      route,
+      language: label.language,
+      slot: label.slot_id,
+      sequence: label.log_seq,
+      body: label.body,
+      digest: after.digest,
+    });
+    if (outcome?.stage !== 'done') {
+      await finishInitialSubjectPageLabel(
+        tx,
+        { subject: { route, id: subjectId }, changeId: transactionId, outbox: events },
+        {
+          component: { kind: 'label', key: label.language },
+          before: { shown: false, digest: null },
+          after,
+          dependencies: [],
+        },
+        time,
+        outcome,
+      );
+      await sealSemanticRecordSourceSet(tx, sourceSet);
+    }
+    return result();
+  }
+
   for (const fact of facts) {
     if (!authored || fact.kind !== 'statement') continue;
     const installed = await installAuthoredStatement(
@@ -386,17 +445,7 @@ async function writeSubjectNative(
     { initialize: true },
   );
   await sealSemanticRecordSourceSet(tx, sourceSet);
-  // A create command has the submitted facts but not the bounded, current
-  // source/target disclosure proof required for public relation totals.
-  const relationCounts: Record<string, number> = {};
-  const metadata = { revision: 1, release: options.release.digest, context: CONTEXT, relationCounts };
-  return {
-    value:
-      domain && plan
-        ? domain.subjects.project(plan, facts, metadata)
-        : resolveItem(subjectId, facts, type, dataTypes, metadata),
-    events,
-  };
+  return result();
 }
 
 type SubjectReadRow = {

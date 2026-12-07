@@ -1,7 +1,13 @@
 import { jsonParameter } from '../database/json.ts';
 import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
-import { currentCommand, registerCommandCallback, type CommandTransaction } from '../command/command.ts';
+import {
+  authoritativeTimeValue,
+  commandTime,
+  currentCommand,
+  registerCommandCallback,
+  type CommandTransaction,
+} from '../command/command.ts';
 import { readContentDocumentHistorySource } from '../content/adapters/subject-document.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
@@ -15,6 +21,8 @@ import page from './record-source-set-page.sql';
 import guard from './record-source-set-guard.sql';
 import candidate from './record-source-set-candidate.sql';
 import term from './record-source-set-term.sql';
+import initializeLabelBody from './initial-subject-label-body.sql';
+import type { InitialLabelOutcome } from './subject-page-publication-store.ts';
 import { declareCommandRecordSourceSet } from '../history/application/index.ts';
 import { type RecordHistorySourceReference, recordHistorySourceKey } from '../history/contract/index.ts';
 
@@ -101,6 +109,18 @@ function termKey(reference: TermReference): string {
   return JSON.stringify(['terms', reference.subjectId, reference.revision, reference.field, reference.language]);
 }
 
+function termMember(reference: TermReference) {
+  return {
+    unit: JSON.stringify(['terms', reference.subjectId, reference.field, reference.language]),
+    key: termKey(reference),
+    kind: reference.kind,
+    subject: reference.subjectId,
+    revision: reference.revision,
+    field: reference.field,
+    language: reference.language,
+  };
+}
+
 /** One issuer per original command attempt, before Content/work/history serialization. */
 export async function beginSemanticRecordSourceSet(tx: CommandTransaction): Promise<SemanticRecordSourceSet> {
   const command = currentCommand(tx);
@@ -164,22 +184,15 @@ export async function appendSemanticRecordSourceSet(
       throw new TypeError('Semantic term source is outside the native command home');
     for (const revision of new Set([source.originalRevision, source.currentRevision])) {
       if (revision === null) continue;
-      const reference: TermReference = {
-        kind: 'terms',
-        subjectId: source.subjectId,
-        revision,
-        field: source.field,
-        language: source.language,
-      };
-      members.push({
-        unit: JSON.stringify(['terms', source.subjectId, source.field, source.language]),
-        key: termKey(reference),
-        kind: 'terms',
-        subject: source.subjectId,
-        revision,
-        field: source.field,
-        language: source.language,
-      });
+      members.push(
+        termMember({
+          kind: 'terms',
+          subjectId: source.subjectId,
+          revision,
+          field: source.field,
+          language: source.language,
+        }),
+      );
     }
   }
   // An old/current term pair is two indexed versions of one native unit, never two declarations.
@@ -188,6 +201,48 @@ export async function appendSemanticRecordSourceSet(
       ...locatorInput(state.locator),
       members: jsonParameter(members.slice(offset, offset + 512)),
     });
+}
+
+/** Owner-local write for an ordinary authored Subject whose sole fact is its initial label. */
+export async function writeInitialSubjectLabelBody(
+  tx: CommandTransaction,
+  set: SemanticRecordSourceSet,
+  input: {
+    subject: string;
+    route: number;
+    language: string;
+    slot: string;
+    sequence: number;
+    body: string;
+    digest: string;
+  },
+) {
+  const state = building(tx, set);
+  if (state.sealed) throw new TypeError('Semantic source set is sealed');
+  if (input.route !== routeOf(input.subject) || partitionOf(input.route) !== state.locator.partition)
+    throw new TypeError('Semantic term source is outside the native command home');
+  const time = { effectiveAt: authoritativeTimeValue(commandTime(tx)!), evidence: 'known' as const };
+  const row = await initializeLabelBody.run(tx, {
+    route: input.route,
+    subject_id: input.subject,
+    transaction_id: state.locator.transactionId,
+    source_revision: state.locator.revision,
+    slot_id: input.slot,
+    log_seq: input.sequence,
+    language: input.language,
+    body: jsonParameter(input.body),
+    digest: input.digest,
+    effective_at: time.effectiveAt,
+    members: jsonParameter([
+      termMember({ kind: 'terms', subjectId: input.subject, revision: 1, field: 'labels', language: input.language }),
+    ]),
+  });
+  const outcome = row?.outcome as InitialLabelOutcome | undefined;
+  if (outcome?.stage === 'done') {
+    state.sealed = true;
+    state.documents.clear();
+  }
+  return { outcome, time };
 }
 
 export async function sealSemanticRecordSourceSet(tx: CommandTransaction, set: SemanticRecordSourceSet): Promise<void> {
