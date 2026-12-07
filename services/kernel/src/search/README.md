@@ -2295,6 +2295,14 @@ close worker can release its physical PIT before those cursors finish. A request
 entered native work joins a fresh opening. [HTTP admission](http/stock-book-rank-openings.ts) ·
 [Native rank custody](stock-book-rank-window.ts)
 
+A listener gives a recently confirmed complete Book rank one preferred continuation for the same request
+and cursor. The credit expires after one normal request deadline or on use. Preferred continuations share
+the normal permit and queue limits. They can occupy up to one quarter of the waiting positions and can
+displace the newest ordinary entry when the queue is full. When both queues have waiting requests, three
+ordinary starts separate preferred starts. A missing credit follows ordinary admission. Both paths run
+current native Source, Access and disclosure checks. [Admission scheduler](../http/admission.ts) ·
+[Continuation binding](http/stock-book-rank-openings.ts)
+
 The pinned Search image packages the [Book rank receiver](../../db/search/opensearch/book-rank-receiver).
 It registers its native interfaces only when the engine process receives distinct 32-byte hex keys in
 `REZICS_BOOK_RANK_REQUEST_KEY` and `REZICS_BOOK_RANK_RECEIPT_KEY`. A new engine process creates a new
