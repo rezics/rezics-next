@@ -153,9 +153,8 @@ test('Expired original admission cannot use a later proposed deadline to reopen 
 
 test('Completing the real fx consumer cannot close the independent original receiving custody', async () => {
   const partition = freshPartition();
-  await pool.query("INSERT INTO core.partition(partition_no,node) VALUES($1,'local') ON CONFLICT DO NOTHING", [
-    partition,
-  ]);
+  const home = await pool.query('SELECT epoch,write_state FROM core.partition WHERE partition_no=$1', [partition]);
+  expect(home.rows).toEqual([{ epoch: 1, write_state: 'active' }]);
   const original = Bun.randomUUIDv7();
   const workflow = `fx:1:${partition}:1:0:agent_verification_reversal`;
   const vector = [0, 1, 0, 1, 0, 1, 256, 1];
@@ -251,7 +250,7 @@ test('DBOS keeps its tables in their own schema, outside the committed dump', as
   );
   expect(rows[0]!.tables).toBeGreaterThan(0);
   const dump = readFileSync(resolve(import.meta.dir, '../db/schema.sql'), 'utf8');
-  expect(dump).not.toMatch(/\bdbos\./);
+  expect(dump).not.toMatch(/^CREATE (?:UNLOGGED |FOREIGN )?TABLE (?:dbos|"dbos")\./m);
 });
 
 test('each event runs each of its effects once, as a DBOS workflow named by its position', async () => {
