@@ -53,7 +53,7 @@ type SubjectCharacterDocumentsRead = {
     }[];
 };
 export type SubjectReadingPorts = SubjectReadingNativePort<SubjectReadingRuntime, Pool | Pick<PoolClient, 'query'>, Release, ContextRecord, SubjectDocumentRead, SubjectCharacterDocumentsRead, ContentCoverRef, SubjectFenceTuple, SubjectFence> & Readonly<{
-    readPublishedBookSummary?(runtime: SubjectReadingRuntime, original: string, languages: readonly string[], digest: string): Promise<SubjectSummary | undefined>;
+    readPublishedBookSummary?(runtime: SubjectReadingRuntime, original: string, languages: readonly string[], digest: string, prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>): Promise<SubjectSummary | undefined>;
 }>;
 type SubjectFenceTuple = SubjectReadingFenceTuple & {
     field_group: ContentImportedFieldGroup;
