@@ -787,3 +787,68 @@ bun scripts/remote-check.ts --allowed-hosts b,c --estimate-ms 300000 --max-ms 11
 ```
 
 [Mounted Detail checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-read-cut/native-detail.log)
+
+### Paired signed and stock serving on A
+
+The pair uses `d826c5fe803dc` and a single original seed dump. The signed and stock arms each
+restore it into a fresh database, use the same actor IDs and request schedule, and check the
+same Book journey reference before offering traffic. PostgreSQL durability and both publication
+owners stay enabled. The signed receiver uses the verified host lifetime lock. The stock arm
+starts its HTTP listeners and worker without ranking keys. The two 20-second arms run
+sequentially, signed first.
+
+The signed arm had one active grant at the starting line. During the offered window, all
+103 first pages that reached the signed opener observed a missing grant hint. There were zero
+signed engine dispatches or signed page finishes. In the post-traffic custody sample, one more
+grant had retired and the publisher had restored one active grant. The counters identify
+absence of an active grant at those request observations. This arm measures the deployed
+configuration under concurrent load, including its stock fallback on the normal route.
+
+Run `mxdf9tfl-12372275` completed both arms. The receipt matches the seed, actor IDs, reference
+digest, database settings and schedule. Both arms issued and settled all 20,000 scheduled
+originals. The issuer dispatched one extra ordinal in each arm beyond that scheduled range.
+
+| Arm | Original | Correct by cutoff | Correct RPS | Failed scheduled originals | Correct after cutoff | Unissued |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Signed configured | Detail | 3,120 | 156.00 | 11,755 | 125 | 0 |
+| Signed configured | Search journey | 0 | 0.00 | 2,997 | 3 | 0 |
+| Signed configured | Create | 23 | 1.15 | 1,974 | 3 | 0 |
+| Stock PIT | Detail | 3,014 | 150.70 | 11,865 | 121 | 0 |
+| Stock PIT | Search journey | 0 | 0.00 | 2,992 | 8 | 0 |
+| Stock PIT | Create | 20 | 1.00 | 1,979 | 1 | 0 |
+
+Every operation in both arms missed the 95% scheduled-arrival coverage needed for p95. In
+the signed configuration, 2,889 Search attempts were refused at native enqueue. Stock PIT
+logged 2,880 such refusals. None of the durable Create ordinals overlapped across arms.
+The counts compare offered operation throughput. A paired per-Create latency comparison
+requires successful matching ordinals.
+
+| Arm | Publisher | Durable originals covered | Pending at client drain | Oldest pending at client drain | Pending after observation | Oldest pending after observation |
+| --- | --- | ---: | ---: | --- | ---: | --- |
+| Signed configured | Discovery | 26 of 26 | 0 | None | 0 | None |
+| Signed configured | Subject | 26 of 26 | 0 | None | 0 | None |
+| Stock PIT | Discovery | 21 of 21 | 0 | None | 0 | None |
+| Stock PIT | Subject | 21 of 21 | 0 | None | 0 | None |
+
+Both physical indexes in each arm contained every accepted durable Book. The four HTTP
+listeners averaged 36.41 of 40 leased pool connections in the signed configuration and
+36.53 in stock PIT. The simultaneous PostgreSQL samples averaged 20.37 and 20.07 HTTP
+sessions idle in a transaction. The stock fallback and the exhausted native queue remain
+the relevant capacity constraints for this workload. Recreating the same pair would spend
+another cold setup on the same decision. A further mixed comparison needs a change to
+checkout lifetimes, admission cost or witnessed rank-grant availability. The newer Detail
+snapshot change has its own mounted correctness receipt and still needs integrated timing.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 1150000 --max-ms 2700000 \
+  --returns .temp/final-book-mixed . -- env BOOK_CREATE_PAIR=1 BOOK_RANK_NATIVE_CHECK=1 \
+  BOOK_FINAL_MIX_RATE=1000 bun run --cwd services/kernel check \
+  --tests-only test/search/final-book-mixed.test.ts
+
+python3 ../grade-pair.py .temp/final-book-mixed
+```
+
+[A paired run log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-a-pair/native-mixed-a.log) ·
+[Paired scheduled-arrival and publication grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-a-pair/grade.json) ·
+[Paired overload origins](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-a-pair/overloads.json) ·
+[Paired fixture hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-a-pair/probe-input.sha256)
