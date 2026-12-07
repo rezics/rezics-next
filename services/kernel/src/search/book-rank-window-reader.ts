@@ -98,8 +98,42 @@ type BookRankHitBody = Readonly<{
   hits: { total?: { relation: string; value: number } };
   terminated_early?: boolean;
 }>;
+type SignedRankResult = {
+  attempt: string;
+  requestDigest: string;
+  body: BookRankHitBody;
+  retained?: { cursor: BookRankWindowCursor; written?: Promise<void> };
+};
+type PendingRankGroup = {
+  members: number;
+  opening: number;
+  dispatch?: { binding: string; result: Promise<SignedRankResult | undefined> };
+};
 const BOOK_RANK_REFUSAL_ENTRIES = 128;
 const BOOK_RANK_REFUSAL_MS = 5_000;
+const BOOK_RANK_PENDING_GROUPS = 32;
+const BOOK_RANK_GROUP_MEMBERS = 8;
+
+async function waitForSharedRank<T>(result: Promise<T>, deadline: number, signal?: AbortSignal): Promise<T> {
+  signal?.throwIfAborted();
+  const remaining = Math.ceil(deadline - Date.now());
+  if (remaining <= 0) throw new ProblemError('deadline_exceeded');
+  const timeout = AbortSignal.timeout(remaining);
+  const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const failed = () => (signal?.aborted ? signal.reason : new ProblemError('deadline_exceeded'));
+  let abort!: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    abort = () => reject(failed());
+    stop.addEventListener('abort', abort, { once: true });
+  });
+  try {
+    const value = await Promise.race([cancelled, result]);
+    if (stop.aborted || deadline <= Date.now()) throw failed();
+    return value;
+  } finally {
+    stop.removeEventListener('abort', abort);
+  }
+}
 
 export function createBookRankWindowReader(
   pool: Pool,
@@ -111,6 +145,29 @@ export function createBookRankWindowReader(
   const routeDigest = createHash('sha256').update(routeKey).digest('hex');
   const derive = createSearchSourceBindingAdapter().deriveDependencyKeys;
   const refusals = new Map<string, number>();
+  const pendingRanks = new Map<string, PendingRankGroup>();
+  function enroll(key: string) {
+    let group = pendingRanks.get(key);
+    if (!group) {
+      if (pendingRanks.size >= BOOK_RANK_PENDING_GROUPS) return;
+      group = { members: 0, opening: 0 };
+      pendingRanks.set(key, group);
+    }
+    if (group.members === BOOK_RANK_GROUP_MEMBERS) return;
+    const member = group;
+    member.members++;
+    member.opening++;
+    const seal = () => {
+      if (pendingRanks.get(key) === member) pendingRanks.delete(key);
+    };
+    return {
+      group: member,
+      seal,
+      leave() {
+        if (--member.opening === 0) seal();
+      },
+    };
+  }
   function refused(key: string) {
     const until = refusals.get(key);
     if (until === undefined) return false;
@@ -193,6 +250,12 @@ export function createBookRankWindowReader(
     )
       return;
 
+    // Only visits already opening this query can share its signed scorer. The
+    // hint enrolls candidates; the exact live grant and Source parent qualify use.
+    const cohort =
+      !resume && rankGrantHint
+        ? enroll(JSON.stringify([keyForReader(rankGrantHint), meaning.digest, meaning.head, requestCapture]))
+        : undefined;
     const opened = await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
       const saved = resume && (await readCurrentBookRankWindow(client, resume, deadline));
       const fresh = !resume && (await readActiveBookRankGrant(client, target, lifetime));
@@ -279,7 +342,7 @@ export function createBookRankWindowReader(
       if (!fresh || !rank || binding.registration !== fresh.registration || binding.definition !== fresh.definition)
         return;
       return { binding, coverageArgs, basis, fresh, rank };
-    });
+    }).finally(() => cohort?.leave());
     if (!opened) return;
     const { binding, coverageArgs, basis, fresh, rank, saved } = opened;
     const grant = fresh ?? saved!;
@@ -325,41 +388,79 @@ export function createBookRankWindowReader(
       saved?.stableCut ?? (currentCut && 'cuts' in currentCut ? currentCut.cuts?.current : undefined);
 
     // The native guard must bound the complete raw ranked window before scoring.
-    let verification: { attempt: string; requestDigest: string } | undefined;
+    let receipt: SignedRankResult | undefined;
     let hits: readonly DiscoveryEngineHit[];
     if (fresh && rank) {
-      const attempt = randomUUID();
-      let body: BookRankHitBody;
-      try {
-        const dispatch = () =>
-          receiver.rank(
-            {
-              boot: fresh.boot,
-              id: fresh.id,
-              epoch: fresh.epoch,
-              index,
-              attempt,
-              expires: Math.min(deadline, fresh.expires, Date.now() + 5_000),
-              payload: rank.payload,
-            },
-            { deadline, ...(signal && { signal }) },
-          );
-        // Opening has released its checkout. Fall back on a signed refusal only
-        // after the normal lane has been reacquired.
-        const response = await (waitForRank ? waitForRank(dispatch, { reserveReturn: true }) : dispatch());
-        body = response.body as BookRankHitBody;
-        verification = { attempt, requestDigest: response.requestDigest };
-      } catch (error) {
-        if (error instanceof BookRankWindowError || error instanceof BookRankGrantChangedError) {
-          // A request-bound pre-score refusal can only select the independent stock path.
-          const sameGrantRefused =
-            error instanceof BookRankReaderChangedError || error instanceof BookRankGrantChangedError;
-          rememberRefusal(sameGrantRefused ? rank.readerKey : rank.key, fresh.expires);
-          return;
+      const dispatchRank = async (
+        published?: PromiseWithResolvers<SignedRankResult | undefined>,
+      ): Promise<SignedRankResult | undefined> => {
+        const attempt = randomUUID();
+        const receive = async (): Promise<SignedRankResult | undefined> => {
+          try {
+            const response = await receiver.rank(
+              {
+                boot: fresh.boot,
+                id: fresh.id,
+                epoch: fresh.epoch,
+                index,
+                attempt,
+                expires: Math.min(deadline, fresh.expires, Date.now() + 5_000),
+                payload: rank.payload,
+              },
+              { deadline, ...(signal && { signal }) },
+            );
+            return { attempt, requestDigest: response.requestDigest, body: response.body as BookRankHitBody };
+          } catch (error) {
+            if (error instanceof BookRankWindowError || error instanceof BookRankGrantChangedError) {
+              const sameGrantRefused =
+                error instanceof BookRankReaderChangedError || error instanceof BookRankGrantChangedError;
+              rememberRefusal(sameGrantRefused ? rank.readerKey : rank.key, fresh.expires);
+              return;
+            }
+            if (error instanceof BookRankCapacityError) return;
+            throw error;
+          }
+        };
+        const dispatch = () => {
+          const result = receive();
+          // Every waiter owns its return. The leader's reacquisition cannot block
+          // a follower waiting under its own permit for the same engine response.
+          published?.resolve(result);
+          return result;
+        };
+        try {
+          return await (waitForRank ? waitForRank(dispatch, { reserveReturn: true }) : dispatch());
+        } catch (error) {
+          published?.reject(error);
+          throw error;
         }
-        if (error instanceof BookRankCapacityError) return;
-        throw error;
+      };
+      const owner = JSON.stringify([rank.key, binding.identity, binding.parent]);
+      const shared = cohort?.group.dispatch;
+      if (shared?.binding === owner) {
+        const follow = () => waitForSharedRank(shared.result, deadline, signal);
+        try {
+          receipt = await (waitForRank ? waitForRank(follow, { reserveReturn: true }) : follow());
+        } catch {
+          if (deadline <= Date.now()) throw new ProblemError('deadline_exceeded');
+          signal?.throwIfAborted();
+          // A different visit's failed transport cannot settle this live original.
+          receipt = await dispatchRank();
+        }
+      } else {
+        cohort?.seal();
+        const published =
+          cohort && !shared && cohort.group.members > 1
+            ? Promise.withResolvers<SignedRankResult | undefined>()
+            : undefined;
+        if (cohort && published) {
+          cohort.group.dispatch = { binding: owner, result: published.promise };
+          void published.promise.catch(() => {});
+        }
+        receipt = await dispatchRank(published);
       }
+      if (!receipt) return;
+      const { body } = receipt;
       assertCompleteSearch(body);
       hits = readProjectedDiscoveryHits(body, registry, index, {
         size,
@@ -412,7 +513,7 @@ export function createBookRankWindowReader(
       bookTerms = observed.bookTerms;
     }
 
-    let adoption: BookRankWindowCursor | undefined;
+    let retainsRank = false;
     return {
       hits,
       bookTerms,
@@ -423,7 +524,10 @@ export function createBookRankWindowReader(
         if (!Number.isInteger(consumed) || consumed <= (resume?.consumed ?? 0) || consumed >= hits.length)
           throw new ProblemError('search_restart_required');
         if (resume) return { ...resume, consumed };
-        return (adoption ??= newBookRankWindowCursor(consumer, consumed));
+        if (!receipt) throw new ProblemError('search_restart_required');
+        const window = (receipt.retained ??= { cursor: newBookRankWindowCursor(consumer, 0) });
+        retainsRank = true;
+        return { ...window.cursor, consumed };
       },
       async finish(check) {
         await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
@@ -512,18 +616,23 @@ export function createBookRankWindowReader(
           }
           if (staleCard) throw staleCard;
         });
-        if (adoption) {
-          if (!fresh || !verification) throw new ProblemError('search_restart_required');
-          await adoptBookRankWindow(pool, {
-            cursor: adoption,
-            grant: fresh,
-            prefix: target.prefix,
-            ...verification,
-            parentDigest: bookRankParentDigest(binding.identity),
-            hits,
-            deadline,
-          });
-        }
+        if (!retainsRank) return;
+        const window = receipt?.retained;
+        if (!window || !fresh || !receipt) throw new ProblemError('search_restart_required');
+        if (window.written) return waitForSharedRank(window.written, deadline, signal);
+        // The first eligible finisher owns adoption through settlement. A lost
+        // acknowledgement cannot authorize another write of the same attempt.
+        window.written = adoptBookRankWindow(pool, {
+          cursor: window.cursor,
+          grant: fresh,
+          prefix: target.prefix,
+          attempt: receipt.attempt,
+          requestDigest: receipt.requestDigest,
+          parentDigest: bookRankParentDigest(binding.identity),
+          hits,
+          deadline,
+        });
+        await window.written;
       },
     };
   };

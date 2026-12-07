@@ -102,7 +102,7 @@ function fixture(nativeReply?: (index: string) => unknown) {
     readDefinition: crypto.randomUUID(),
     catalogue: null,
   };
-  const registration = crypto.randomUUID();
+  const registration = createHash('sha256').update('fixture registration').digest('hex');
   let grantId = crypto.randomUUID();
   let reader = crypto.randomUUID();
   const boot = crypto.randomUUID();
@@ -110,6 +110,7 @@ function fixture(nativeReply?: (index: string) => unknown) {
   let checkouts = 0;
   let activeCheckouts = 0;
   let active = true;
+  let adoptions = 0;
   let onDispatch: (() => Promise<void>) | undefined;
   let keywordCount = 1;
   let savedWindow = false;
@@ -129,8 +130,21 @@ function fixture(nativeReply?: (index: string) => unknown) {
       checkouts++;
       activeCheckouts++;
       return {
-        async query(query: { text: string; name?: string }) {
-          if (/^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(query.text)) return { rows: [] };
+        async query(input: string | { text: string; name?: string }) {
+          const query = typeof input === 'string' ? { text: input } : input;
+          if (/^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(query.text))
+            return { command: query.text.split(' ')[0], rows: [] };
+          if (query.text.includes('search.write_book_rank_window(')) {
+            adoptions++;
+            return { rows: [{ written: true }] };
+          }
+          if (
+            query.text.includes('INSERT INTO search.public_preparation AS stored') ||
+            query.text.includes('SELECT 1 FROM search.book_rank_admission') ||
+            query.text.includes('g.activation_receipt IS NOT NULL AND g.erasure_revision=')
+          )
+            return { rowCount: 1, rows: [{}] };
+          if (query.text.startsWith('SELECT pg_advisory_xact_lock_shared(')) return { rows: [{}] };
           if (query.text.includes('FROM search.book_rank_window w')) {
             if (!query.text.includes('JOIN search.book_rank_grant g')) return { rowCount: 1, rows: [{}] };
             calls.retained++;
@@ -190,7 +204,18 @@ function fixture(nativeReply?: (index: string) => unknown) {
           if (query.text.includes("g.state='active'")) {
             calls.grant++;
             return {
-              rows: active ? [{ ...hint(), cut: reader, registration, definition: consumer.readDefinition }] : [],
+              rows: active
+                ? [
+                    {
+                      ...hint(),
+                      cut: reader,
+                      index,
+                      erasureRevision: '0',
+                      registration,
+                      definition: consumer.readDefinition,
+                    },
+                  ]
+                : [],
             };
           }
           return unused();
@@ -256,6 +281,7 @@ function fixture(nativeReply?: (index: string) => unknown) {
     });
   return {
     calls,
+    adoptions: () => adoptions,
     checkouts: () => checkouts,
     activeCheckouts: () => activeCheckouts,
     onDispatch(work: () => Promise<void>) {
@@ -330,6 +356,92 @@ test('a projected signed Book hit opens with its original identity and native ve
     },
   ]);
   expect(f.activeCheckouts()).toBe(0);
+});
+
+test('opening peers share one immutable rank receipt with separate FINAL checks and cursor positions', async () => {
+  const kind = 'schema:Book';
+  const books = [newId(0), newId(0), newId(0)].sort();
+  const f = fixture((index) => ({
+    _shards: { total: 1, successful: 1, skipped: 0, failed: 0 },
+    timed_out: false,
+    hits: {
+      total: { relation: 'eq', value: books.length },
+      hits: books.map((id) => {
+        const identity = `discovery-v1:${encodeURIComponent(kind)}:${id}`;
+        return {
+          _index: index,
+          _id: identity,
+          _score: 1,
+          sort: [1, id, kind, identity],
+          _source: {
+            id,
+            owner: 'semantic',
+            kind,
+            type: kind,
+            route: 0,
+            identity,
+            document_format: DISCOVERY_DOCUMENT_FORMAT,
+            partition: 0,
+            security_revision: 1,
+            source_position: '1',
+          },
+        };
+      }),
+    },
+  }));
+  const dispatched = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const leaderReturn = Promise.withResolvers<void>();
+  f.onDispatch(async () => {
+    if (f.calls.rank !== 1) return;
+    dispatched.resolve();
+    await release.promise;
+  });
+  const rankGrantHint = f.hint();
+  const first = f.visit({
+    rankGrantHint,
+    waitForRank: async (work) => {
+      const result = await work();
+      await leaderReturn.promise;
+      return result;
+    },
+  });
+  const second = f.visit({ rankGrantHint });
+  await dispatched.promise;
+  try {
+    const late = await f.visit({ rankGrantHint });
+    const different = await f.visit({
+      rankGrantHint,
+      plan: { ...f.plan, text: { kind: 'term', value: 'other book' } },
+    });
+    expect(late?.hits).toHaveLength(3);
+    expect(different?.hits).toHaveLength(3);
+  } finally {
+    release.resolve();
+  }
+  const b = await second.finally(leaderReturn.resolve);
+  const a = await first;
+  if (!a || !b) throw new Error('Missing signed Book rank window');
+  expect(a.hits).toEqual(b.hits);
+  expect(f.calls).toEqual({ grant: 4, parent: 4, rank: 3, retained: 0 });
+  const cursorA = a.retain(1);
+  const cursorB = b.retain(2);
+  expect(cursorA.queried).toEqual(cursorB.queried);
+  expect(cursorA.execution).toBe(cursorB.execution);
+  expect([cursorA.consumed, cursorB.consumed]).toEqual([1, 2]);
+  const checked: string[] = [];
+  await Promise.all([
+    a.finish(async (_client, confirm) => {
+      confirm(a.bookTerms, books);
+      checked.push('a');
+    }),
+    b.finish(async (_client, confirm) => {
+      confirm(b.bookTerms, books);
+      checked.push('b');
+    }),
+  ]);
+  expect(checked.sort()).toEqual(['a', 'b']);
+  expect(f.adoptions()).toBe(1);
 });
 
 test('a repeated first-page window refusal skips parent and rank until the request or exact grant changes', async () => {
