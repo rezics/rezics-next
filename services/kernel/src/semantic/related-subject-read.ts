@@ -17,20 +17,28 @@ function assertBatch(ids: readonly string[], message: string): void {
   if (ids.length > BATCH_LIMIT) throw new TypeError(message);
 }
 
-function groupsOf(ids: readonly string[]): Map<number, string[]> {
-  const groups = new Map<number, string[]>();
-  const seen = new Set<string>();
-  for (const id of ids) {
-    if (seen.has(id)) continue;
-    seen.add(id);
+function relatedBindings(ids: readonly string[]) {
+  const groups = new Map<number, { id: string; route: number }[]>();
+  for (const id of new Set(ids)) {
     const route = routeOf(id);
     if (route === null) continue;
     const partition = partitionOf(route);
     const group = groups.get(partition) ?? [];
-    group.push(id);
+    group.push({ id, route });
     groups.set(partition, group);
   }
-  return groups;
+  const routes: number[] = [];
+  const partition_nos: number[] = [];
+  const subject_ids: string[] = [];
+  // Retain the previous home-first order while addressing all bounded points together.
+  for (const [partition, group] of groups) {
+    for (const { id, route } of group) {
+      routes.push(route);
+      partition_nos.push(partition);
+      subject_ids.push(id);
+    }
+  }
+  return { routes, partition_nos, subject_ids };
 }
 
 export type RelatedState = {
@@ -43,25 +51,14 @@ export type RelatedState = {
 
 type RelatedEpisode = { ids: string[]; pending?: Promise<Map<string, RelatedState>> };
 
-function relatedBindings(partition: number, ids: string[]) {
-  return { partition_no: partition, routes: ids.map((id) => routeOf(id)!), subject_ids: ids };
-}
-
 async function queryRelated(client: Queryable, ids: readonly string[]): Promise<Map<string, RelatedState>> {
-  const states = new Map<string, RelatedState>();
-  for (const [partition, subjectIds] of groupsOf(ids)) {
-    const rows = listed(
-      (await readRelatedStatement.run(client, relatedBindings(partition, subjectIds))) as
-        | RelatedState[]
-        | RelatedState
-        | null,
-    );
-    for (const row of rows) states.set(row.id, { ...row, labels: row.labels ?? {} });
-  }
-  return states;
+  const bindings = relatedBindings(ids);
+  if (!bindings.subject_ids.length) return new Map();
+  const rows = listed((await readRelatedStatement.run(client, bindings)) as RelatedState[] | RelatedState | null);
+  return new Map(rows.map((row) => [row.id, { ...row, labels: row.labels ?? {} }]));
 }
 
-/** One statement per partition for visibility, eligibility, labels and redirects. */
+/** One bounded statement for the requested visibility, eligibility, labels and redirects. */
 function loadRelatedInEpisode(
   client: object,
   ids: readonly string[],
@@ -93,13 +90,10 @@ export async function loadRelatedIdentities(
   ids: readonly string[],
 ): Promise<ReadonlyMap<string, Pick<RelatedState, 'id' | 'visibility' | 'redirect'>>> {
   assertBatch(ids, 'A related read accepts at most 256 ids');
-  const identities = new Map<string, Pick<RelatedState, 'id' | 'visibility' | 'redirect'>>();
-  for (const [partition, subjectIds] of groupsOf(ids)) {
-    for (const row of listed(await readRelatedIdentities.run(client, relatedBindings(partition, subjectIds)))) {
-      identities.set(row.id, row);
-    }
-  }
-  return identities;
+  const bindings = relatedBindings(ids);
+  if (!bindings.subject_ids.length) return new Map();
+  const rows = listed(await readRelatedIdentities.run(client, bindings));
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 function isPool(value: Pool | PoolClient): value is Pool {

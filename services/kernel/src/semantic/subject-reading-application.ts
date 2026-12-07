@@ -1917,7 +1917,8 @@ async function readSubjectNative(
   // Membership is current identity state, never revision/candidate history. Each admitted original
   // contributes only live displayed terms and selected slots, with fresh original Access and fences.
   const termKeys = new Map<string, unknown>();
-  const factKeys = new Map<string, number>();
+  const factKeys = new Set<string>();
+  const statementCounts = new Map<FactRow['property'], number>();
   const displayed: FactRow[] = [];
   const importedSources: Source[] = [];
   const publicDetail = summaries.anonymousDetail && context === GLOBAL_SUBJECT_CONTEXT;
@@ -1940,9 +1941,10 @@ async function readSubjectNative(
           displayed.push(fact);
         }
       } else if (!original || !factKeys.has(identity)) {
-        const count = displayed.filter((row) => row.kind === 'statement' && row.property === fact.property).length;
+        const count = statementCounts.get(fact.property) ?? 0;
         if (original && count >= (isRelationProperty(release, fact.property!) ? 12 : 32)) continue;
-        factKeys.set(identity, displayed.length);
+        factKeys.add(identity);
+        statementCounts.set(fact.property, count + 1);
         displayed.push(fact);
       }
       if (entry.source && 'source' in entry.source && typeof entry.source.source === 'string')

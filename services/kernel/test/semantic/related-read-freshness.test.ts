@@ -2,9 +2,11 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { decodeLocator, encodeLocator } from '../../src/history/contract/index.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { loadRelatedIdentities, readRelated } from '../../src/semantic/related-subject-read.ts';
+import identityPoints from '../../src/semantic/read-related-identities.sql';
+import labelPoints from '../../src/semantic/read-related.sql';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { deadline, globalResource, identityFixture, release } from './identity-fixture.ts';
@@ -164,8 +166,30 @@ test('related identities follow fresh redirect and visibility state without retu
   const original = await f.create(0x6e10, 'Original label');
   const survivor = await f.create(0x6e20, 'Survivor label');
   const readIdentity = async (id: string) => (await loadRelatedIdentities(db.pool, [id])).get(id);
-  expect(await readIdentity(original)).toEqual({ id: original, visibility: 'visible', redirect: null });
-  expect(await readRelated(db.pool, [original])).toEqual({ [original]: { labels: { en: 'Original label' } } });
+  const trace = observeSql(db.pool);
+  try {
+    const ids = [original, survivor, original, 'not-a-subject'];
+    expect([...(await loadRelatedIdentities(db.pool, ids))]).toEqual([
+      [original, { id: original, visibility: 'visible', redirect: null }],
+      [survivor, { id: survivor, visibility: 'visible', redirect: null }],
+    ]);
+    expect(await readRelated(db.pool, ids)).toEqual({
+      [original]: { labels: { en: 'Original label' } },
+      [survivor]: { labels: { en: 'Survivor label' } },
+    });
+    expect(trace.records.filter(({ statement }) => statement === identityPoints.sql)).toHaveLength(1);
+    expect(trace.records.filter(({ statement }) => statement === labelPoints.sql)).toHaveLength(1);
+  } finally {
+    await trace.close();
+  }
+  const route = routeOf(original)!;
+  expect(
+    await identityPoints.run(db.pool, {
+      routes: [route],
+      subject_ids: [original],
+      partition_nos: [partitionOf(routeOf(survivor)!)],
+    }),
+  ).toEqual([]);
 
   await f.merge(original, survivor);
   expect((await readIdentity(original))?.redirect).toBe(survivor);
