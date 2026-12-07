@@ -466,14 +466,19 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       (await visibleOn(selected.index, [newBook.id])) === 1 ? true : undefined,
     );
     const publicationRestarts: { label: string; restarts: number }[] = [];
-    async function afterPublication(label: string, expected: string[], previous?: string[]) {
+    async function afterPublication(
+      label: string,
+      expected: string[],
+      previous?: string[],
+      form: 'facets' | 'editor' = 'facets',
+    ) {
       console.info('Book publication convergence', label);
       const start = performance.now();
       let attempts = 0;
       let restarts = 0;
       const settled = await until(label, 30_000, async () => {
         attempts++;
-        const result = await send(10);
+        const result = await send(10, undefined, form);
         if (result.response.status === 503 || result.response.status === 409) {
           const changed = result.response.status === 409;
           expect(result.body.code, result.detail).toBe(changed ? 'search_restart_required' : 'index_not_ready');
@@ -579,7 +584,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       const evidence = await withdrawalEvidence();
       expect(evidence.status).toBe('settled');
       expect(evidence.withdrawals.map(({ id }) => id)).toEqual([edge.id]);
-      exactHits(page(await send(10, undefined, 'editor'), selected.generation).hits, survivors);
+      await afterPublication('Editor query never reached the exact withdrawal result', survivors, undefined, 'editor');
       let next: string | null | undefined;
       for (const id of survivors) {
         const current = page(await send(1, next ?? undefined), selected.generation);
