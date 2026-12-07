@@ -608,7 +608,7 @@ export function searchRoutes<App>(
                           bookOwnerAdmission: {
                             job,
                             wait: permit,
-                            admit: (work) => admission.run('normal', job, work),
+                            admit: (work) => admission.run('normal', job, work, 'owner_readiness'),
                             hasQueuedNativeWork: () => admission.waitingNormal > 0,
                           },
                           bookDisclosure: {

@@ -1,4 +1,4 @@
-import { ProblemError } from './problem.ts';
+import { AdmissionRefusal, ProblemError, type AdmissionRefusalDetails } from './problem-error.ts';
 import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
 
 export const ADMISSION_LIMITS = { permits: 8, reserved: 2, bearer: 4, queue: 32 } as const;
@@ -20,6 +20,7 @@ type Limits = {
 };
 type Waiter = {
   lane: AdmissionWork;
+  stage: AdmissionRefusalDetails['stage'];
   context: JobContext;
   resolve: (release: () => void) => void;
   reject: (reason: unknown) => void;
@@ -94,7 +95,8 @@ export class Admission {
 
   private requireNormalCapacity(context: JobContext): void {
     requireLiveJob(context);
-    if (!this.available('normal') && this.queueFull() && !this.queues.bearer.tail) throw overloaded();
+    if (!this.available('normal') && this.queueFull() && !this.queues.bearer.tail)
+      throw new AdmissionRefusal({ lane: 'normal', stage: 'capacity_check', reason: 'shared_queue_full' });
   }
 
   private queueFull() {
@@ -132,9 +134,10 @@ export class Admission {
     lane: AdmissionWork,
     context: JobContext,
     job: (yieldPermit: AdmissionYield) => T | Promise<T>,
+    stage: 'entry' | 'owner_readiness' = 'entry',
   ): Promise<T> {
     let release = await measurePostHistoryPhase(lane === 'reserved' ? 'reserved_admission' : 'normal_admission', () =>
-      this.acquire(lane, context),
+      this.acquire(lane, context, stage),
     );
     let active = true;
     let finished = false;
@@ -172,7 +175,7 @@ export class Admission {
       }
       if (!context.signal?.aborted) {
         try {
-          const acquired = await this.acquire(lane, context);
+          const acquired = await this.acquire(lane, context, 'return');
           if (finished) {
             acquired();
             throw new Error('Admission job finished before permit reacquisition');
@@ -208,7 +211,11 @@ export class Admission {
     }
   }
 
-  private async acquire(lane: AdmissionWork, context: JobContext): Promise<() => void> {
+  private async acquire(
+    lane: AdmissionWork,
+    context: JobContext,
+    stage: AdmissionRefusalDetails['stage'],
+  ): Promise<() => void> {
     requireLiveJob(context);
     const available = this.available(lane);
     if (available) {
@@ -221,13 +228,16 @@ export class Admission {
       normalQueue !== undefined &&
       this.queues.normal.size + this.reservedNormalReturns >= normalQueue
     ) {
-      return Promise.reject(overloaded());
+      throw new AdmissionRefusal({ lane, stage, reason: 'lane_queue_full' });
     }
     if (this.queueFull()) {
       // An untouched bearer can retry. Keep room for work that already authenticated.
       const displaced = lane === 'bearer' ? undefined : this.queues.bearer.tail;
-      if (!displaced) throw overloaded();
-      this.remove(displaced, overloaded());
+      if (!displaced) throw new AdmissionRefusal({ lane, stage, reason: 'shared_queue_full' });
+      this.remove(
+        displaced,
+        new AdmissionRefusal({ lane: displaced.lane, stage: displaced.stage, reason: 'displaced' }),
+      );
     }
 
     return new Promise((resolve, reject) => {
@@ -235,10 +245,14 @@ export class Admission {
       const queue = this.queues[lane];
       const waiter: Waiter = {
         lane,
+        stage,
         context,
         resolve,
         reject,
-        timer: setTimeout(() => this.remove(waiter, overloaded()), remaining),
+        timer: setTimeout(
+          () => this.remove(waiter, new AdmissionRefusal({ lane, stage, reason: 'deadline' })),
+          remaining,
+        ),
         previous: queue.tail,
         next: undefined,
       };
@@ -303,7 +317,7 @@ export class Admission {
         continue;
       }
       if (waiter.context.deadline <= Date.now()) {
-        waiter.reject(overloaded());
+        waiter.reject(new AdmissionRefusal({ lane, stage: waiter.stage, reason: 'deadline' }));
         continue;
       }
       this.active[lane]++;

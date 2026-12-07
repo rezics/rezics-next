@@ -1,4 +1,5 @@
 import {
+  AdmissionRefusal,
   PROBLEM_TYPE_BASE,
   PROBLEMS,
   ProblemError,
@@ -129,7 +130,9 @@ export function logInternalError(options: {
       route,
       name: cause instanceof Error ? cause.name : typeof cause,
       ...(code === undefined ? {} : { code }),
-      stack: cause instanceof Error ? cause.stack : undefined,
+      ...(cause instanceof AdmissionRefusal
+        ? { admission: cause.admission }
+        : { stack: cause instanceof Error ? cause.stack : undefined }),
       ...(commandIndex === undefined ? {} : { command_index: commandIndex }),
       ...(options.postgresFailure === undefined ? {} : { postgres_failure: options.postgresFailure }),
       ...(options.commitCause === undefined ? {} : { commit_cause: options.commitCause }),

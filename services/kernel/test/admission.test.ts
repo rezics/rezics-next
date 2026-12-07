@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import { createPool } from '../src/database/pool.ts';
 import { Admission, ADMISSION_LIMITS } from '../src/http/admission.ts';
@@ -206,12 +206,27 @@ test('an overloaded request is served as a problem document', async () => {
   const app = createApp({ pool, admission }).get('/probe/work', ({ admission: lanes, job }) =>
     lanes.run('normal', job, async () => ({ ok: true })),
   );
-  const response = await app.handle(new Request('http://kernel.test/probe/work'));
-  expect(response.status).toBe(503);
-  expect(response.headers.get('retry-after')).toBe('1');
-  expect(await response.json()).toMatchObject({ code: 'overloaded', retryable: true, effect_status: 'not_applicable' });
-  blocker.open();
-  await holder;
+  const logger = spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const response = await app.handle(new Request('http://kernel.test/probe/work'));
+    expect(response.status).toBe(503);
+    expect(response.headers.get('retry-after')).toBe('1');
+    const problem = await response.json();
+    expect(problem).toMatchObject({ code: 'overloaded', retryable: true, effect_status: 'not_applicable' });
+    expect(logger).toHaveBeenCalledTimes(1);
+    const record = JSON.parse(String(logger.mock.calls[0]?.[0]));
+    expect(record).toMatchObject({
+      request_id: problem.request_id,
+      method: 'GET',
+      code: 'overloaded',
+      admission: { lane: 'normal', stage: 'entry', reason: 'shared_queue_full' },
+    });
+    expect(record).not.toHaveProperty('stack');
+  } finally {
+    logger.mockRestore();
+    blocker.open();
+    await holder;
+  }
 });
 
 test('mounted Book Search reads the current platform opening only when admitted', async () => {

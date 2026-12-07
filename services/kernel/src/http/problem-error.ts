@@ -168,3 +168,16 @@ export class ProblemError extends Error {
     this.extensions = options.extensions;
   }
 }
+
+export type AdmissionRefusalDetails = Readonly<{
+  lane: 'normal' | 'reserved' | 'bearer';
+  stage: 'entry' | 'return' | 'capacity_check' | 'owner_readiness';
+  reason: 'lane_queue_full' | 'shared_queue_full' | 'deadline' | 'displaced';
+}>;
+
+/** A named admission decision carries enough context to log without formatting a stack. */
+export class AdmissionRefusal extends ProblemError {
+  constructor(readonly admission: AdmissionRefusalDetails) {
+    super('overloaded', { headers: { 'retry-after': '1' } });
+  }
+}
