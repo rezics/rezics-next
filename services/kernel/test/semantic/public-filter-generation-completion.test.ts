@@ -10,7 +10,7 @@ import { createSearchGenerationPublication } from '../../src/search/generation-p
 import { createPublicFilterCustody, decodePublicFilterNativeState } from '../../src/search/public-filter-custody.ts';
 import { createOpenSearch, SearchUnavailableError } from '../../src/search/opensearch.ts';
 import { createSubjectIndex, subjectAlias, subjectIndexName, subjectGenerations } from '../../src/search/indices.ts';
-import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
+import { createSearchWriterGuard, type SearchRepairWriterReceipt } from '../../src/search/writer-guard.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
 import { subjectListingSource } from '../../src/library/listing-counts.ts';
 import { subjectConsumer } from '../../src/search/runner.ts';
@@ -854,28 +854,40 @@ test('publication repairs a newer settled Subject writer under its original Sour
         expect((await completion()).status).toBe('pending');
         expect(await retained()).toEqual(original);
         expect((await subjectGenerations(search, prefix)).active).toBeNull();
-        const historical = historicalEffects[0]!;
+        const historical = historicalEffects.find(
+          ({ receipt }) => decodePublicFilterNativeState<SearchRepairWriterReceipt>(receipt).subject === book,
+        );
+        if (!historical) throw new Error('Missing original Book repair effect');
         const effectKey = [proof.observation, job.job, historical.page, historical.item];
         await f.db.pool.query(
           `DELETE FROM search.public_filter_repair_effect WHERE (partition_no,observation,execution,page,item)=(0,$1,$2,$3,$4)`,
           effectKey,
         );
         try {
-          expect(await runtime.publication.activate(job, context())).toMatchObject({
-            status: 'preparing',
-            advanced: false,
-          });
-          expect(await readWriter()).toEqual(newer);
-          expect(await retained()).toEqual(original);
+          let blocked = false;
+          for (let turn = 0; turn < 8 && !blocked; turn++) {
+            const pending = await runtime.publication.activate(job, context());
+            expect(pending.status).toBe('preparing');
+            expect(await readWriter()).toEqual(newer);
+            expect(await retained()).toEqual(original);
+            expect((await subjectGenerations(search, prefix)).active).toBeNull();
+            blocked = pending.status === 'preparing' && pending.advanced === false;
+          }
+          expect(blocked).toBe(true);
         } finally {
           await f.db.pool.query(
             `INSERT INTO search.public_filter_repair_effect(partition_no,observation,execution,page,item,receipt) VALUES (0,$1,$2,$3,$4,$5)`,
             [...effectKey, historical.receipt],
           );
         }
-        const renewed = await runtime.publication.activate(job, context());
-        expect(renewed).toMatchObject({ status: 'preparing', advanced: true });
-        const fresh = await readWriter();
+        // A bounded maintenance turn can advance winner verification before it reaches writer renewal.
+        let fresh = newer;
+        for (let turn = 0; turn < 8 && fresh.repair_receipt === first.repair_receipt; turn++) {
+          const renewed = await runtime.publication.activate(job, context());
+          expect(renewed.status).toBe('preparing');
+          expect(await retained()).toEqual(original);
+          fresh = await readWriter();
+        }
         expect(fresh.repair_locator).toBe(first.repair_locator);
         expect(fresh.repair_receipt).not.toBe(first.repair_receipt);
         expect(fresh.writer_transaction_id).not.toBe(newer.writer_transaction_id);
