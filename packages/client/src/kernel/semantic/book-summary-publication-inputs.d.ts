@@ -17,6 +17,9 @@ type RepresentativeSlot = {
     slot_id: string;
     ordinal: number;
 };
+type RepresentativeRow = RepresentativeSlot & {
+    id: string | null;
+};
 type SummaryKey = {
     route: number;
     partition_no: number;
@@ -33,6 +36,11 @@ export type BookSummaryPublicationInputs = {
     reference: ContentCoverRef | null;
     sourceAllowed: boolean;
 };
+type BasisRow = {
+    lineage: string | null;
+    release: BookSummaryPublicationBasis['release'] | null;
+    homes: SummaryHome[];
+};
 export declare function readBookSummaryPublicationBasis(client: AccessClient, partitions: readonly number[]): Promise<{
     lineage: string;
     release: {
@@ -41,6 +49,26 @@ export declare function readBookSummaryPublicationBasis(client: AccessClient, pa
     };
     homes: SummaryHome[];
 } | undefined>;
+export declare function bookSummaryClosingInputsSql({ partitions, routes, ids, lookahead, representatives, }: Record<'partitions' | 'routes' | 'ids' | 'lookahead' | 'representatives', string>): string;
+export type BookSummaryClosingRow = BasisRow & {
+    visible: string[];
+    lookahead_ready: boolean;
+    representatives: RepresentativeRow[];
+};
+export declare function bookSummaryClosingObservation(row: BookSummaryClosingRow | undefined, homeCount: number): {
+    basis: {
+        lineage: string;
+        release: {
+            digest: string;
+            head: number;
+        };
+        homes: SummaryHome[];
+    } | undefined;
+    visible: Set<string>;
+    lookaheadReady: boolean;
+    selected: Map<string, RepresentativeSlot[]>;
+};
+export type BookSummaryClosingObservation = ReturnType<typeof bookSummaryClosingObservation>;
 /** Read live Summary visibility, lookahead and representative inputs on one closing snapshot. */
 export declare function readBookSummaryClosingInputs(client: AccessClient, partitions: readonly number[], subjects: readonly SummaryKey[], representatives: readonly SummaryKey[], lookahead?: string): Promise<{
     basis: {
