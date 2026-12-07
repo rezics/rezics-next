@@ -30,6 +30,7 @@ import readRelatedPoints from '../../src/semantic/read-related.sql';
 import readRelatedVisibility from '../../src/semantic/read-subject-related-states.sql';
 import readLinkCheckpoint from '../../src/semantic/read-link-checkpoint.sql';
 import readSubjectIdentity from '../../src/semantic/read-subject-identity.sql';
+import readSubjectHolder from '../../src/semantic/read-subject.sql';
 import readSummaries from '../../src/semantic/summaries-read.sql';
 import readLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
 import initializePublication from '../../src/semantic/subject-page-publication-initialize.sql';
@@ -676,13 +677,13 @@ test('public Detail shares one normal permit and one current permission observat
             .some(({ statement }) => statement === readLinkCheckpoint['~standard'].query.text),
         ).toBe(true);
         const beforeWithdrawal = trace.records.length;
-        const afterHolder = trace.hold({ statement: 'COMMIT' }, 'after');
+        const afterHolder = trace.hold({ statement: readSubjectHolder['~standard'].query.text }, 'after');
         const inFlight = app.handle(new Request(`http://kernel.test${path}`));
         try {
           await Promise.race([
             afterHolder.entered,
             inFlight.then(() => {
-              throw new Error('Detail returned before the holder transaction closed');
+              throw new Error('Detail returned before the holder query completed');
             }),
           ]);
           expect(
