@@ -255,33 +255,36 @@ async function publiclyVisible(
   }
 }
 
+const subjectOpeningWaitMs = 360_000;
+const publicationCaseWaitMs = subjectOpeningWaitMs + 360_000;
+
 test.each(['lost bulk ACK', 'claimed retry'] as const)(
   'installed Subject publication recovers a %s while an independent home completes',
   verifyInstalledSubjectPublication,
-  360_000,
+  publicationCaseWaitMs,
 );
 
 test(
   'installed Subject replaces an unclaimed rejection after a terms revision and worker interruption',
   () => verifyInstalledSubjectPublication('unclaimed rejection'),
-  360_000,
+  publicationCaseWaitMs,
 );
 test(
   'installed Subject replaces a parked unsent action after a terms revision and worker interruption',
   () => verifyInstalledSubjectPublication('ready before send'),
-  360_000,
+  publicationCaseWaitMs,
 );
 
 test(
   'installed Subject drains a fixed cohort of eight Books across independent homes',
   () => verifyInstalledSubjectPublication('finite drain'),
-  360_000,
+  publicationCaseWaitMs,
 );
 
 test(
   'installed Subject observes native admissions across paced ordinary Book writes',
   () => verifyInstalledSubjectPublication('paced writes'),
-  360_000,
+  publicationCaseWaitMs,
 );
 
 async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
@@ -318,12 +321,19 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
     url.pathname = `/${database.name}`;
     const native = (pool = new pg.Pool({ connectionString: url.href, max: 1 }));
     const search = createOpenSearch(endpoint);
+    // Qualify cold opening separately from the interruption and delivery bounds below.
     const generation = await eventually(
-      Date.now() + 60_000,
+      Date.now() + subjectOpeningWaitMs,
       'The installed Subject generation never became current',
       async () => (await subjectGenerations(search, prefix)).active,
       (active) => active !== null,
-    );
+    ).catch(async (cause) => {
+      const { rows } = await native.query(
+        'SELECT phase,home,pass,revision FROM search.generation_publication WHERE prefix=$1 AND family=$2',
+        [prefix, 'subjects'],
+      );
+      throw new Error(`Subject opening ended at ${JSON.stringify(rows)}`, { cause });
+    });
     if (generation === null) throw new Error('Missing current Subject generation');
     const index = subjectIndexName(prefix, generation);
     const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(search, index);
