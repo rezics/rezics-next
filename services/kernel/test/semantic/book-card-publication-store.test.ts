@@ -39,9 +39,10 @@ test('native Book card delivery warms locale changes and statement visibility be
       { 'schema:author': author, 'schema:inLanguage': 'ja' },
       { en: 'Initial native Book', ja: '日本語の書名' },
     );
+    const edition = await fixture.create('bf:Instance');
     const retained = await fixture.create(
       'schema:Book',
-      { 'schema:author': author },
+      { 'schema:author': author, 'rezics:representativeEdition': edition },
       { en: 'Retained native Book', 'zh-Hans': '简体书名', 'zh-Hant': '繁體書名' },
     );
     const historical = [retained];
@@ -113,6 +114,7 @@ test('native Book card delivery warms locale changes and statement visibility be
           statements: records.length,
           reconstructed: nativeBookRead.length,
           published: records.filter(({ statement }) => statement.includes(" - 'result' AS variant")).length,
+          closingInputs: records.filter(({ statement }) => statement.includes(' AS lookahead_ready')).length,
           relationPreviews: reads(relationPreviews),
           relationLocators: reads(relationLocators),
           relationCompacts: reads(relationCompactFacts),
@@ -136,6 +138,7 @@ test('native Book card delivery warms locale changes and statement visibility be
     const publishedDetail = await detail();
     expect(publishedDetail.response).toEqual(stockDetail.response);
     expect(publishedDetail.published).toBe(1);
+    expect(publishedDetail.closingInputs).toBe(1);
     expect(publishedDetail.reconstructed).toBe(0);
     const previousRelations = await detail(book, bilingual, true);
     expect(publishedDetail.response).toEqual(previousRelations.response);
@@ -243,7 +246,9 @@ test('native Book card delivery warms locale changes and statement visibility be
     const refreshedDetail = await detail(retained);
     expect(refreshedDetail.response).toEqual(legacyDetail.response);
     expect(refreshedDetail.published).toBe(1);
+    expect(refreshedDetail.closingInputs).toBe(1);
     expect(refreshedDetail.reconstructed).toBe(0);
+    expect((await read([retained])).get(retained)?.summaryInputs.edition).toBe(edition);
     await warm();
     await warm();
     expect(await publicationVersion(retained)).toEqual(refreshed);

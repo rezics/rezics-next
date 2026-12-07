@@ -80,21 +80,61 @@ export async function readBookSummaryPublicationBasis(client: AccessClient, part
   return currentBasis(rows[0], distinct.length);
 }
 
-const closingRepresentatives = readRepresentativeEditions.sql.trim().replace(/;$/, '').replace(/\$1\b/g, '$5');
-const closingInputs = `WITH basis AS (${readPublicationBasis.sql.trim().replace(/;$/, '')}),
+export function bookSummaryClosingInputsSql({
+  partitions,
+  routes,
+  ids,
+  lookahead,
+  representatives,
+}: Record<'partitions' | 'routes' | 'ids' | 'lookahead' | 'representatives', string>) {
+  const basis = readPublicationBasis.sql
+    .trim()
+    .replace(/;$/, '')
+    .replace(/\$1\b/g, () => partitions);
+  const slots = readRepresentativeEditions.sql
+    .trim()
+    .replace(/;$/, '')
+    .replace(/\$1\b/g, () => representatives);
+  return `WITH basis AS (${basis}),
   visible AS MATERIALIZED (
     SELECT subject.route,subject.subject_id,subject.type
-    FROM unnest($2::integer[], $3::uuid[]) requested(route,id)
+    FROM unnest(${routes}, ${ids}) requested(route,id)
     JOIN LATERAL (SELECT route,subject_id,type FROM semantic.subject
       WHERE (route,subject_id)=(requested.route,requested.id) AND visibility='visible' LIMIT 1) subject ON true
   )
   SELECT basis.*,
     ARRAY(SELECT subject_id::text FROM visible) AS visible,
-    (SELECT coalesce(jsonb_agg(slot), '[]'::jsonb) FROM (${closingRepresentatives}) slot) AS representatives,
+    (SELECT coalesce(jsonb_agg(slot), '[]'::jsonb) FROM (${slots}) slot) AS representatives,
     EXISTS (SELECT FROM visible v
       JOIN core.partition p ON p.partition_no=v.route/16 AND p.write_state='active'
-      WHERE v.subject_id=$4::uuid AND v.type='schema:Book') AS lookahead_ready
+      WHERE v.subject_id=${lookahead} AND v.type='schema:Book') AS lookahead_ready
   FROM basis`;
+}
+
+const closingInputs = bookSummaryClosingInputsSql({
+  partitions: '$1',
+  routes: '$2::integer[]',
+  ids: '$3::uuid[]',
+  lookahead: '$4::uuid',
+  representatives: '$5',
+});
+
+export type BookSummaryClosingRow = BasisRow & {
+  visible: string[];
+  lookahead_ready: boolean;
+  representatives: RepresentativeRow[];
+};
+
+export function bookSummaryClosingObservation(row: BookSummaryClosingRow | undefined, homeCount: number) {
+  return {
+    basis: currentBasis(row, homeCount),
+    visible: new Set(row?.visible),
+    lookaheadReady: row?.lookahead_ready === true,
+    selected: representativeSlots(row?.representatives ?? []),
+  };
+}
+
+export type BookSummaryClosingObservation = ReturnType<typeof bookSummaryClosingObservation>;
 
 /** Read live Summary visibility, lookahead and representative inputs on one closing snapshot. */
 export async function readBookSummaryClosingInputs(
@@ -105,9 +145,7 @@ export async function readBookSummaryClosingInputs(
   lookahead?: string,
 ) {
   const distinct = [...new Set([0, ...partitions])];
-  const { rows } = await client.query<
-    BasisRow & { visible: string[]; lookahead_ready: boolean; representatives: RepresentativeRow[] }
-  >({
+  const { rows } = await client.query<BookSummaryClosingRow>({
     name: 'semantic_book_summary_closing_inputs_v2',
     text: closingInputs,
     values: [
@@ -118,11 +156,5 @@ export async function readBookSummaryClosingInputs(
       JSON.stringify(representatives),
     ],
   });
-  const row = rows[0];
-  return {
-    basis: currentBasis(row, distinct.length),
-    visible: new Set(row?.visible),
-    lookaheadReady: row?.lookahead_ready === true,
-    selected: representativeSlots(row?.representatives ?? []),
-  };
+  return bookSummaryClosingObservation(rows[0], distinct.length);
 }

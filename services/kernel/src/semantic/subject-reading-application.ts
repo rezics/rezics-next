@@ -2329,27 +2329,49 @@ async function readSubjectPage(
       pool,
       async (client) => {
         const allowed = mode === 'authorize' ? await decide(client, ids) : null;
-        // Authorize the original ids against this label read's snapshot before following redirects.
+        // Book labels stay provisional until the Summary batch authorizes their original ids.
         const references = allowed
           ? await application.readRelated(
               client,
               ids.filter((id) => allowed.get(id) === true),
             )
-          : await application.readRelated(client, ids, (visible) =>
-              decide(client, ids, async (_client, candidates) =>
-                Object.fromEntries(candidates.map((id) => [id, visible.has(id)])),
-              ),
+          : await application.readRelated(
+              client,
+              ids,
+              mode === 'book'
+                ? undefined
+                : (visible) =>
+                    decide(client, ids, async (_client, candidates) =>
+                      Object.fromEntries(candidates.map((id) => [id, visible.has(id)])),
+                    ),
             );
         if (mode !== 'book') return { references };
         const relatedIds = [...new Set(Object.entries(references).map(([id, value]) => value.redirect ?? id))];
         const active = relatedIds.length ? await ports.readActiveRelease(client) : null;
         if (active && relatedIds.length === 1) await client.query('SET LOCAL plan_cache_mode = force_generic_plan');
-        // Each selected target still gets its own live permission decision on
-        // the same snapshot that supplies its labels, edition and cover.
+        let originals: ReadonlyMap<string, boolean> | undefined;
+        const decideReferences: SubjectSummaryBatchAuthorizer = async (snapshot, requested, eligibility) => {
+          if (originals || !eligibility) return decide(snapshot, requested, eligibility);
+          const summaryIds = new Set(requested);
+          originals = await decide(
+            snapshot,
+            [...new Set([...Object.keys(references), ...requested])],
+            async (connection, candidates, at) => {
+              const projected = candidates.filter((id) => summaryIds.has(id));
+              const visible = projected.length ? await eligibility(connection, projected, at) : {};
+              return Object.fromEntries(
+                candidates.map((id) => [id, Object.hasOwn(references, id) || visible[id] === true]),
+              );
+            },
+          );
+          return originals;
+        };
+        // A redirect keeps separate decisions for the requested original and its target.
+        // Editions discovered by this projection still get their own decisions.
         const summaries = active
           ? await projectSummaries(
               ports,
-              { client, pool, routeKey, deadline, release: active.release, decideBook: decide },
+              { client, pool, routeKey, deadline, release: active.release, decideBook: decideReferences },
               relatedIds,
               input.languages,
               undefined,
@@ -2357,7 +2379,10 @@ async function readSubjectPage(
               false,
             )
           : new Map<string, SubjectSummary | null>();
-        return { references, summaries };
+        return {
+          references: Object.fromEntries(Object.entries(references).filter(([id]) => originals?.get(id) === true)),
+          summaries,
+        };
       },
       deadline,
       { batchTransactionSetup: reuseSnapshotEvidence },

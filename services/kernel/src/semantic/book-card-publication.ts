@@ -7,6 +7,7 @@ import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
 import {
   readBookSummaryClosingInputs,
   summaryKeys,
+  type BookSummaryClosingObservation,
   type BookSummaryPublicationInputs,
 } from './book-summary-publication-inputs.ts';
 import type {
@@ -165,7 +166,7 @@ async function prepareSummaryClose(
   const decide = retainedSummary ?? (await prepareSummaryDecisions(deps, prepared));
   const readIds = [...new Set(lookahead ? [...ids, lookahead.id] : ids)];
   const readKeys = summaryKeys(readIds);
-  return async (client: AccessClient) => {
+  return async (client: AccessClient, observedInputs?: BookSummaryClosingObservation) => {
     requireAccessDeadline(deps.deadline);
     if (lookahead && !readKeys.some(({ id }) => id === lookahead.id)) return lookahead.changed();
     const {
@@ -173,7 +174,8 @@ async function prepareSummaryClose(
       visible,
       lookaheadReady,
       selected,
-    } = await readBookSummaryClosingInputs(client, partitions, readKeys, representatives, lookahead?.id);
+    } = observedInputs ??
+    (await readBookSummaryClosingInputs(client, partitions, readKeys, representatives, lookahead?.id));
     const eligibility: ReadDecisionEligibility = async (_client, requested) =>
       Object.fromEntries(requested.map((id) => [id, visible.has(id)]));
     // Summary and lookahead use the same related-read formula on this snapshot.
@@ -248,7 +250,7 @@ export async function preparePublishedBookSummary(
   if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes || !canBatchSummaryDecisions(deps)) return;
   // The request-scoped handle shares preparation only. It decides on this summary's closing snapshot.
   const decide = await prepareDecisions();
-  return async (client: AccessClient, card: PublishedBookSummary) => {
+  return async (client: AccessClient, card: PublishedBookSummary, observedInputs: BookSummaryClosingObservation) => {
     if (
       card.original !== original ||
       card.summary.id !== original ||
@@ -258,7 +260,7 @@ export async function preparePublishedBookSummary(
     )
       return;
     const close = await prepareSummaryClose(deps, [card], { retainedSummary: decide });
-    return (await close(client)) ? card.summary : undefined;
+    return (await close(client, observedInputs)) ? card.summary : undefined;
   };
 }
 

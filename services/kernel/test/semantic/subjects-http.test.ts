@@ -21,6 +21,7 @@ import { linkProjection } from '../../src/semantic/links.ts';
 
 import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
+import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import releaseExists from '../../src/semantic/definitions-exists.sql';
 import readRelatedPoints from '../../src/semantic/read-related.sql';
@@ -644,6 +645,14 @@ test('public Detail shares one normal permit and one current permission observat
         expect(summary).toBeGreaterThan(labels);
         const connectionId = statements[labels]!.connectionId;
         expect(statements[summary]!.connectionId).toBe(connectionId);
+        const relatedRead = statements.slice(labels).filter((execution) => execution.connectionId === connectionId);
+        const relatedCommit = relatedRead.findIndex((execution) => /^COMMIT/.test(execution.statement));
+        expect(relatedCommit).toBeGreaterThan(0);
+        const relatedPermissions = relatedRead
+          .slice(0, relatedCommit)
+          .filter((execution) => execution.statement === anonymousPermission['~standard'].query.text);
+        expect(relatedPermissions).toHaveLength(1);
+        expect(relatedPermissions.every(authorBinding)).toBe(true);
         expect(
           statements
             .slice(labels + 1, summary)

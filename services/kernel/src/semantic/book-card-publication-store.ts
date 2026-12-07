@@ -21,7 +21,12 @@ import {
   readBookListPublicationBasis,
   type BookListPublicationBasis,
 } from './list-presentation.ts';
-import { summaryKeys } from './book-summary-publication-inputs.ts';
+import {
+  bookSummaryClosingInputsSql,
+  bookSummaryClosingObservation,
+  type BookSummaryClosingRow,
+  summaryKeys,
+} from './book-summary-publication-inputs.ts';
 import { withReadTransaction } from './read.ts';
 import type { SubjectSummaryBatchAuthorizer } from './subject-reading-application.ts';
 
@@ -56,6 +61,33 @@ const currentBookCards = `FROM unnest($1::integer[], $2::uuid[]) requested(route
   WHERE c.published IS NOT NULL AND p.write_state='active' AND c.lineage=${restoreLineage}
     AND c.publication_release=${activeRelease} AND c.published->'variants' ? $3::text`;
 
+const currentSummary = `WITH packet AS MATERIALIZED (
+  SELECT requested.route,requested.id,(c.published->'variants'->$3::text) - 'result' AS variant
+  ${currentBookCards}
+), inputs AS MATERIALIZED (
+  SELECT packet.*,
+    CASE WHEN packet.variant#>>'{summaryInputs,edition}'
+      ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      THEN (packet.variant#>>'{summaryInputs,edition}')::uuid
+    END AS edition,
+    ARRAY(SELECT (home->>'partition')::integer
+      FROM jsonb_array_elements(packet.variant#>'{summaryInputs,basis,homes}') home
+      UNION SELECT 0) AS partitions
+  FROM packet
+)
+SELECT inputs.variant,cardinality(inputs.partitions) AS home_count,closing.*
+FROM inputs
+CROSS JOIN LATERAL (${bookSummaryClosingInputsSql({
+  partitions: 'inputs.partitions',
+  routes:
+    'array_remove(ARRAY[inputs.route,get_byte(uuid_send(inputs.edition),10)*256+get_byte(uuid_send(inputs.edition),11)],NULL)',
+  ids: 'array_remove(ARRAY[inputs.id,inputs.edition],NULL)',
+  lookahead: 'NULL::uuid',
+  representatives: `CASE WHEN inputs.variant#>'{summaryInputs,representatives}' <> 'null'::jsonb
+    THEN jsonb_build_array(jsonb_build_object('route',inputs.route,'id',inputs.id,'partition_no',inputs.route/16))
+    ELSE '[]'::jsonb END`,
+})}) closing`;
+
 /** Read the common published Summary without fetching the Search-specific List payload. */
 export async function readPublishedBookSummary(
   deps: CopyWorkListPresentationDependencies,
@@ -73,12 +105,14 @@ export async function readPublishedBookSummary(
     async (client) => {
       const {
         rows: [row],
-      } = await client.query<{ variant: Omit<BookCardVariant, 'result'> }>({
-        name: 'semantic_book_card_summary_v1',
-        text: `SELECT (c.published->'variants'->$3::text) - 'result' AS variant ${currentBookCards}`,
+      } = await client.query<BookSummaryClosingRow & { variant: Omit<BookCardVariant, 'result'>; home_count: number }>({
+        name: 'semantic_book_card_summary_with_inputs_v1',
+        text: currentSummary,
         values: [[route], [original], languages.join(',')],
       });
-      return row?.variant ? confirm(client, { original, ...row.variant }) : undefined;
+      return row?.variant
+        ? confirm(client, { original, ...row.variant }, bookSummaryClosingObservation(row, row.home_count))
+        : undefined;
     },
     deps.deadline,
     { batchTransactionSetup: true },
