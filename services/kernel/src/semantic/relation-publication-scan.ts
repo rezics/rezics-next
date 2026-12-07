@@ -4,6 +4,7 @@ import { readProjectorEnvelopePage, type Envelope } from '../events/log.ts';
 import { relationRelayFootprint } from './link-projection-inputs.ts';
 import readWaits from './links-blocked-publication-homes.sql';
 import checkBasis from './links-check-sparse-basis.sql';
+import completeScan from './links-complete-sparse-scan.sql';
 import lockDispatch from './links-lock-sparse-dispatch.sql';
 import saveScan from './links-save-sparse-scan.sql';
 import directSubjects from './links-sparse-direct-subjects.sql';
@@ -15,12 +16,17 @@ export function readRelationWaits(client: PoolClient, consumer: string, homes: n
   return readWaits.run(client, { consumer, homes });
 }
 
-type IdentityBasis = Record<string, readonly [epoch: number, generation: string]>;
+type IdentityBasis = Record<string, [epoch: number, generation: string]>;
+type ScanPlan = {
+  save?: (typeof saveScan)['~reylo']['input'];
+  dispatch?: Envelope;
+  proof?: (typeof lockDispatch)['~reylo']['input'];
+};
 
 /** The original checkpoint stays parked. Each page records only skipped dependencies and its own scan position. */
 export async function scanRelationPublications(pool: Pool, consumer: string, envelopes: readonly Envelope[]) {
   const head = envelopes[0]!;
-  const page = await withReadTransaction(pool, async (client) => {
+  const page = await withReadTransaction<ScanPlan | undefined>(pool, async (client) => {
     const [wait] = await readRelationWaits(client, consumer, [head.partition]);
     if (wait?.epoch !== head.epoch || wait.barrier || !wait.pending_through || !wait.generation) return;
     if (!wait.checkpoint_position || BigInt(wait.checkpoint_position) !== head.position - 1n) return;
@@ -105,9 +111,13 @@ export async function scanRelationPublications(pool: Pool, consumer: string, env
     };
   });
   if (page?.save && (await saveScan.run(pool, page.save)).length !== 1) return;
-  if (page?.dispatch)
-    return {
-      envelope: page.dispatch,
-      authorize: async (tx: CommandTransaction) => (await lockDispatch.run(tx, page.proof!))?.current === true,
-    };
+  if (!page?.dispatch || !page.proof) return;
+  const { dispatch: envelope, proof } = page;
+  return {
+    envelope,
+    authorize: async (tx: CommandTransaction) => (await lockDispatch.run(tx, proof))?.current === true,
+    async complete(tx: CommandTransaction) {
+      await completeScan.run(tx, proof);
+    },
+  };
 }

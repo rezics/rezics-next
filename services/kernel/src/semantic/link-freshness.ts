@@ -2,13 +2,15 @@ import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
-import { readUnaffectingProjectionSuffixes } from '../events/log.ts';
+import { BATCH_ENVELOPES, readUnaffectingProjectionSuffixes } from '../events/log.ts';
+import { LINKS_PROJECTED, RELATION_PUBLICATION_PROGRESS } from './events.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SessionComponent } from '../tokens/session.ts';
 import type { MissingCheckpointOwner, SubjectLinkWaitReason } from './contract/subject-errors.ts';
 import readLinkCheckpoint from './read-link-checkpoint.sql';
+import readRelatedCoverage from './links-read-related-coverage.sql';
 import readPendingMember from './links-read-pending-member.sql';
 import prioritizeReads from './links-prioritize-reads.sql';
 import readProjectionPending from './merge-read-projection-pending.sql';
@@ -18,9 +20,18 @@ import { importCatalogueLinkTraceEnabled, writeImportCatalogueLinkTrace } from '
 export const FRESHNESS_WAIT_MS = 2_000;
 export const FRESHNESS_POLL_MS = 100;
 const LINKS_CONSUMER = 'semantic_links';
+export type RelatedLinkCoverage = boolean | 'scope';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 type YieldAdmission = <T>(wait: () => Promise<T>) => Promise<T>;
+type LinkPollOptions = {
+  members?: readonly string[];
+  yieldAdmission?: YieldAdmission | undefined;
+  observeWait?: ((reason: SubjectLinkWaitReason) => void) | undefined;
+  observeMissing?: boolean;
+  anchor?: SessionComponent | undefined;
+  scope?: boolean;
+};
 
 export async function pendingMergeSources(
   pool: Pool,
@@ -211,17 +222,37 @@ export async function subjectLinksCovered(
   return pending === null;
 }
 
-export async function linksCaughtUp(
+/** Public relation pages can certify all requested Link work for the exact displayed Subject. */
+export async function readRelatedLinkCoverage(
+  client: PoolClient,
+  seen: readonly SessionComponent[],
+  subject: string,
+): Promise<RelatedLinkCoverage> {
+  const transport = preparedStatementClient(
+    client,
+    readRelatedCoverage['~standard'].query.text,
+    'semantic_related_link_coverage_v1',
+  );
+  const [observed] = await readRelatedCoverage.run(transport, {
+    consumer: LINKS_CONSUMER,
+    partitions: seen.map(({ partition }) => partition),
+    epochs: seen.map(({ epoch }) => epoch),
+    positions: seen.map(({ position }) => position),
+    subject,
+    route: routeOf(subject)!,
+    tail_limit: BATCH_ENVELOPES,
+    maintenance: [LINKS_PROJECTED, RELATION_PUBLICATION_PROGRESS],
+  });
+  return observed?.coverage === 'scope' ? 'scope' : observed?.coverage === 'checkpoint';
+}
+
+async function pollSubjectLinkCoverage(
   pool: Pool,
   seen: readonly SessionComponent[],
   subject: string,
   deadline = deadlineFor(FRESHNESS_WAIT_MS),
-  members: readonly string[] = [],
-  yieldAdmission?: YieldAdmission,
-  observeWait?: (reason: SubjectLinkWaitReason) => void,
-  observeMissing = false,
-  anchor?: SessionComponent,
-): Promise<boolean> {
+  { members = [], yieldAdmission, observeWait, observeMissing = false, anchor, scope = false }: LinkPollOptions = {},
+): Promise<RelatedLinkCoverage> {
   const pollingStarted = Date.now();
   let requestedPriority = false;
   let lastObservation: SubjectLinkWaitReason = 'deadline';
@@ -243,21 +274,23 @@ export async function linksCaughtUp(
       const covered = await readPoll(
         pool,
         (client) =>
-          subjectLinksCovered(
-            client,
-            seen,
-            subject,
-            observeMissing,
-            anchor,
-            (reason) => {
-              lastObservation = reason;
-            },
-            observeCheckpoint,
-          ),
+          scope
+            ? readRelatedLinkCoverage(client, seen, subject)
+            : subjectLinksCovered(
+                client,
+                seen,
+                subject,
+                observeMissing,
+                anchor,
+                (reason) => {
+                  lastObservation = reason;
+                },
+                observeCheckpoint,
+              ),
         deadline,
       );
       const pendingMembers = covered && members.length ? await pendingMergeSources(pool, members, deadline) : [];
-      if (covered && pendingMembers.length === 0) return true;
+      if (covered && pendingMembers.length === 0) return covered;
       if (pendingMembers.length) lastObservation = 'merge';
       // Only the authorized full read supplies an anchor. The hint carries no
       // subject or viewer identity and never establishes checkpoint coverage.
@@ -291,6 +324,28 @@ export async function linksCaughtUp(
   }
 }
 
+export async function linksCaughtUp(
+  pool: Pool,
+  seen: readonly SessionComponent[],
+  subject: string,
+  deadline = deadlineFor(FRESHNESS_WAIT_MS),
+  members: readonly string[] = [],
+  yieldAdmission?: YieldAdmission,
+  observeWait?: (reason: SubjectLinkWaitReason) => void,
+  observeMissing = false,
+  anchor?: SessionComponent,
+): Promise<boolean> {
+  return (
+    (await pollSubjectLinkCoverage(pool, seen, subject, deadline, {
+      members,
+      yieldAdmission,
+      observeWait,
+      observeMissing,
+      anchor,
+    })) === true
+  );
+}
+
 // Leave at least half of the remaining request budget for authorization and the read.
 export function subjectLinkWaitDeadline(deadline: number): number {
   const started = Date.now();
@@ -319,4 +374,14 @@ export function waitForSubjectLinks(
     observeMissing,
     anchor,
   );
+}
+
+export function waitForRelatedSubjectLinks(
+  pool: Pool,
+  seen: readonly SessionComponent[],
+  subject: string,
+  deadline: number,
+  members: readonly string[] = [],
+): Promise<RelatedLinkCoverage> {
+  return pollSubjectLinkCoverage(pool, seen, subject, subjectLinkWaitDeadline(deadline), { members, scope: true });
 }

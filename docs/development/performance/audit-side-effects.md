@@ -827,11 +827,42 @@ queued and History refused coverage until the original closed. The terminal step
 saved dependencies, and both scheduler suites passed.
 [Mounted paginated relay](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/paginated-sparse-relay-exact.log)
 
+Completing a classified marked publication advances the scan position inside the same native
+transaction that records publication completion. The public forward and inverse link readers
+can use that scan to cover the exact visible Subject on every required home. For each uncovered
+session component they check the current owner, the parked generation, its identity stamps,
+and the absence of the displayed Subject in the retained dependency index. The authorized
+page snapshot rechecks the proof before seeking rows. The reader also checks unresolved
+merges and receiving fences. The Link checkpoint and History still require contiguous delivery.
+
+An echoed session can include the projector's own progress after its certified cut. The
+public link readers can verify up to 64 complete maintenance events across the uncovered
+components using positions, event counts, and event types. A missing position, ordinary Link
+delta, or stale identity stamp withholds this coverage. The SQL control also held back an
+uncovered second session component after a first component qualified. The generic plan at
+65,536 retained dependencies sought the full dependency primary key and the exact outbox
+position interval.
+[Scoped coverage and maintenance tail control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-related-scope-control.log) ·
+[Related coverage index plan](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-related-coverage-plan.log)
+
+Mounted run `mxcqmti6-3c48eea9` used the signed session of a publication that finished beyond
+70 intervening positions. The forward request issued two coverage statements, one poll and one
+authorized snapshot check. The echoed session also qualified on the inverse reader. The held
+receiver and an independent Subject with a later ordinary deletion stayed pending, and History
+refused the independent publication while the contiguous checkpoint was held.
+[Mounted scoped reads](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-related-read-final.log)
+
+The parent revision `bf710c3948d67` reproduced the qualified Link fixture's missing receipt-key
+configuration and the related-read fixture's missing native Record history declaration.
+It also reproduced the ordinary Link suite's planner capture of deadline settings and the
+property-page fixture's missing response fields.
+[Parent fixture comparison](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-related-read-parent.log) ·
+[Parent Link suite](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/sparse-related-links-parent.log)
+
 Early ordinary delivery needs whole-envelope custody shared with the ordered worker, plus native
-fencing or receipts on the actual receiving writes. Independent reader freshness needs coverage
-for the exact requested scope. Safe sparse admission across changes in an earlier identity stamp
-needs a way to rebuild the affected dependencies. A later marked origin that is itself waiting
-holds the scan position until that origin can finish through native custody.
+fencing or receipts on the actual receiving writes. Safe sparse admission across changes in an
+earlier identity stamp needs a way to rebuild the affected dependencies. A later marked origin
+that is itself waiting holds the scan position until that origin can finish through native custody.
 
 Coalescing the older publication into the deletion or restoration requires a supersession proof for
 every old receiving key, including historical destinations and scopes in the frozen repair page.

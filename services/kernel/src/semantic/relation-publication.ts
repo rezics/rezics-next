@@ -44,6 +44,10 @@ export type RelationPublicationAttempt = Readonly<
 >;
 type PublicationTransition = 'armed' | 'projected' | 'settling' | 'retiring' | 'abandoned' | 'complete';
 type RelationPublicationStep = 'advanced' | 'waiting' | 'complete';
+export type SparseRelationDispatch = {
+  authorize: NonNullable<RelationPublicationAttempt['authorizeSparseDispatch']>;
+  complete: (tx: CommandTransaction) => Promise<void>;
+};
 export type RelationSourceEvent = Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
 export type RelationRepairChange = RelationSourceEvent['changes'][number] & { source_key_revision?: number };
 type RelationOrigin = {
@@ -517,7 +521,7 @@ export async function stepRelationPublication(
     withdrawn: ReadonlySet<string>,
   ) => Promise<boolean>,
   repair: RepairProjectedRelation,
-  authorizeSparseDispatch?: RelationPublicationAttempt['authorizeSparseDispatch'],
+  sparseDispatch?: SparseRelationDispatch,
 ): Promise<RelationPublicationStep> {
   const work = await readRelationPublication(pool, envelope);
   if (!work) return 'waiting';
@@ -528,7 +532,7 @@ export async function stepRelationPublication(
     position: envelope.position,
     id: work.publication_id,
     generation: work.generation,
-    ...(authorizeSparseDispatch && { authorizeSparseDispatch }),
+    ...(sparseDispatch && { authorizeSparseDispatch: sparseDispatch.authorize }),
   };
   const commit = async (write: (tx: CommandTransaction) => Promise<boolean>) =>
     (
@@ -538,7 +542,12 @@ export async function stepRelationPublication(
       })
     ).value;
   const progress = (changed: boolean): RelationPublicationStep => (changed ? 'advanced' : 'waiting');
-  const transition = (action: PublicationTransition) => commit((tx) => advanceRelationPublication(tx, attempt, action));
+  const transition = (action: PublicationTransition) =>
+    commit(async (tx) => {
+      const advanced = await advanceRelationPublication(tx, attempt, action);
+      if (advanced && action === 'complete') await sparseDispatch?.complete(tx);
+      return advanced;
+    });
   // Finishing native deliveries only needs the exact receiving plan, even if History removed the original payload.
   if (work.phase === 'retiring' || work.phase === 'settling') {
     const delivery = await deliverRelationPublicationPage(pool, attempt, 'settle');
@@ -563,9 +572,7 @@ export async function stepRelationPublication(
     }
     switch (work.phase) {
       case 'queued':
-        return progress(
-          (await prepareRelationPublication(pool, envelope, authorizeSparseDispatch !== undefined)) !== null,
-        );
+        return progress((await prepareRelationPublication(pool, envelope, sparseDispatch !== undefined)) !== null);
       case 'arming': {
         const delivery = await deliverRelationPublicationPage(pool, attempt, 'arm');
         if (delivery === 'idle') return progress(await transition('armed'));

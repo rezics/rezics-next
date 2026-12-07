@@ -73,6 +73,7 @@ import {
   subjectReadEligibility,
 } from '../eligibility.ts';
 import { listSubjectLinks, listSubjectRelations, waitForSubjectLinks } from '../links.ts';
+import { waitForRelatedSubjectLinks } from '../link-freshness.ts';
 import { listSubjectGraph } from '../graph.ts';
 import { readSubjectRelationCounts, type SubjectRelationCountResponse } from '../counts.ts';
 import { isNormalizedEditionIsbn, MAX_ISBN_EDITIONS, readIsbnEditions } from '../isbn-editions.ts';
@@ -2874,7 +2875,7 @@ function subjectRoutes(
         const resource = { route, id: params.id };
         const seen = [...session.components];
         const caughtUp = await admission.run('normal', job, () =>
-          waitForSubjectLinks(pool, seen, params.id, job.deadline),
+          waitForRelatedSubjectLinks(pool, seen, params.id, job.deadline),
         );
         const check = await authorize({ ...resource, eligibility: subjectReadEligibility(resource) });
         try {
@@ -2997,7 +2998,7 @@ function subjectRoutes(
         const resource = { route, id: params.id };
         const seen = [...session.components];
         const caughtUp = await admission.run('normal', job, () =>
-          waitForSubjectLinks(pool, seen, params.id, job.deadline),
+          waitForRelatedSubjectLinks(pool, seen, params.id, job.deadline),
         );
         const check = await authorize({ ...resource, eligibility: subjectReadEligibility(resource) });
         try {

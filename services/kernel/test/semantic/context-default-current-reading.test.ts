@@ -688,7 +688,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     const second = await proposeSlot('replacement');
     const adopt = async (context: string, candidate?: string) => {
       const state = await request('GET', `${path}?${new URLSearchParams({ property, target: receiver, context })}`);
-      await request('POST', `/v1/subjects/${holder}:adopt`, {
+      const result = await f.call('POST', `/v1/subjects/${holder}:adopt`, 'owner', {
         context,
         property,
         target: receiver,
@@ -696,6 +696,8 @@ test('persisted Context defaults agree across correction readings and rebuilt re
         expected_head: state.adoption?.head ?? null,
         selection: candidate ? [{ candidate, rank: 'normal' }] : [],
       });
+      expect([200, 201], JSON.stringify(result.body)).toContain(result.status);
+      return result.headers.get('rezics-session-token');
     };
     await adopt(GLOBAL_CONTEXT, first);
     await adopt(suppressed.id);
@@ -826,7 +828,8 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     }));
   await dependentSlot.update();
   const dependentOrigin = await latestOrigin();
-  await independentSlot.update();
+  const independentSession = await independentSlot.update();
+  expect(independentSession).toBeString();
   const independentOrigin = await latestOrigin();
   expect(dependentOrigin.position - withdrawalOrigin.position).toBeGreaterThan(64n);
   expect(independentOrigin.position).toBeGreaterThan(dependentOrigin.position);
@@ -885,6 +888,59 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       ['in', 'out'].flatMap((side) => [GLOBAL_CONTEXT, suppressed.id].map((context) => ({ side, context }))),
     ),
   );
+  const [certificate] = (
+    await f.admin.query<{ through: string }>(
+      `SELECT through_position::text AS through FROM semantic.relation_publication_scan
+       WHERE (partition_no, origin_epoch, origin_position) = ($1,$2,$3)`,
+      scanInput,
+    )
+  ).rows;
+  expect(certificate?.through).toBe(String(independentOrigin.position));
+  const readRelated = async (path: string, session: string) => {
+    const result = await f.call(
+      'GET',
+      `${path}?property=${encodeURIComponent(property)}`,
+      'owner',
+      undefined,
+      undefined,
+      session,
+    );
+    f.status(result, 200);
+    return result;
+  };
+  const forwardRoute = `/v1/subjects/${independent}/relations`;
+  const reverseRoute = `/v1/subjects/${independentTarget}/links`;
+  let coverageReads = 0;
+  const forward = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _operands, dispatch) {
+        if (sql.includes('semantic.relation_publication_scan_subject AS dependency')) coverageReads++;
+        return dispatch();
+      },
+    },
+    () => readRelated(forwardRoute, independentSession!),
+  );
+  expect(coverageReads).toBe(2);
+  expect(forward.body.freshness.caught_up).toBe(true);
+  expect(forward.body.relations).toMatchObject([
+    { target: independentTarget, statement: { id: independentSlot.second } },
+  ]);
+  const echoedSession = forward.headers.get('rezics-session-token');
+  expect(echoedSession).toBeString();
+  const inverse = await readRelated(reverseRoute, echoedSession!);
+  expect(inverse.body.freshness.caught_up).toBe(true);
+  expect(inverse.body.links).toMatchObject([{ subject: independent, statement: independentSlot.second }]);
+  const blocked = await readRelated(`/v1/subjects/${target}/links`, independentSession!);
+  expect(blocked.body.freshness.caught_up).toBe(false);
+  const ordinary = await f.call('DELETE', `/v1/subjects/${independent}/candidates/${independentSlot.second}`, 'owner');
+  f.status(ordinary, 200);
+  const ordinarySession = ordinary.headers.get('rezics-session-token');
+  expect(ordinarySession).toBeString();
+  const pastCertificate = await readRelated(forwardRoute, ordinarySession!);
+  expect(pastCertificate.body.freshness.caught_up).toBe(false);
+  expect(pastCertificate.body.relations).toEqual([]);
+  await request('POST', `/v1/subjects/${independent}/candidates/${independentSlot.second}:restoreDeleted`, {});
   f.setNow(new Date(f.clock().getTime() + 30 * 86_400_000));
   const retention = f.retention();
   for (let page = 0; (await sourceStates()).get(original) !== 'withdrawn' && page < 16; page++)

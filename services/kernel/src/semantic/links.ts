@@ -87,10 +87,16 @@ import {
   type RelationRepairChange,
   type RelationRepairPage,
   type RepairProjectedRelation,
+  type SparseRelationDispatch,
 } from './relation-publication.ts';
 import readRepairPayloads from './read-relation-repair-payloads.sql';
 import readRepairContexts from './read-relation-repair-contexts.sql';
-import { pendingMergeSources, waitForSubjectLinks } from './link-freshness.ts';
+import {
+  pendingMergeSources,
+  readRelatedLinkCoverage,
+  waitForRelatedSubjectLinks,
+  type RelatedLinkCoverage,
+} from './link-freshness.ts';
 export { waitForSubjectLinks } from './link-freshness.ts';
 import readVisibility from './read-visibility.sql';
 import upsertInboundLinks from './upsert-inbound-links.sql';
@@ -1245,17 +1251,14 @@ export function linkProjection(
           if (!repair) throw new Error('Context relation projection requires a repair worker');
           const origin = envelopes[0]!;
           const deadline = performance.now() + 50;
-          const advance = (
-            envelope: Envelope,
-            authorizeSparseDispatch?: RelationPublicationAttempt['authorizeSparseDispatch'],
-          ) =>
+          const advance = (envelope: Envelope, sparseDispatch?: SparseRelationDispatch) =>
             stepRelationPublication(
               pool,
               envelope,
               (source, attempt, withdrawn) =>
                 applyGlobalRelationCut(pool, envelope, source, attempt, withdrawn, repair),
               repair,
-              authorizeSparseDispatch,
+              sparseDispatch,
             );
           for (let step = 0; step < repairSteps; step++) {
             const result = await advance(origin);
@@ -1270,7 +1273,7 @@ export function linkProjection(
               const sparse = await scanRelationPublications(pool, LINKS_CONSUMER, envelopes);
               if (sparse && performance.now() < deadline)
                 for (let remaining = step; remaining < repairSteps; remaining++) {
-                  const progress = await advance(sparse.envelope, sparse.authorize);
+                  const progress = await advance(sparse.envelope, sparse);
                   if (progress !== 'advanced' || performance.now() >= deadline) break;
                 }
               break;
@@ -1538,7 +1541,7 @@ export async function listSubjectLinks(
     prepareAuthorization?: () => Promise<AccessCheck>;
     deadline?: number;
     seen: readonly SessionComponent[];
-    caughtUp?: boolean;
+    caughtUp?: RelatedLinkCoverage;
   },
 ): Promise<SubjectLinksPage> {
   const route = routeOf(options.subject);
@@ -1576,7 +1579,7 @@ export async function listSubjectLinks(
     if (!validAfter(decoded.after, options.property)) throw new PageCursorError('invalid');
     cursor = decoded;
   }
-  let caughtUp = options.caughtUp ?? (await waitForSubjectLinks(pool, options.seen, options.subject, deadline));
+  let coverage = options.caughtUp ?? (await waitForRelatedSubjectLinks(pool, options.seen, options.subject, deadline));
   const readPage = async (refreshAuthorization = true) => {
     if (refreshAuthorization) await refreshStatementReaderAuthorization();
     const authorize =
@@ -1594,6 +1597,8 @@ export async function listSubjectLinks(
         if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
         if (context !== GLOBAL_CONTEXT) await requireRelationRanges(client, [range]);
         if (cursor && cursor.epoch !== identity.epoch) throw new PageCursorError('stale');
+        const caughtUp =
+          coverage === 'scope' ? !!(await readRelatedLinkCoverage(client, options.seen, options.subject)) : coverage;
         const afterSource = typeof cursor?.after[1] === 'string' ? cursor.after[1] : NIL_UUID;
         const afterStatement = typeof cursor?.after[2] === 'string' ? cursor.after[2] : NIL_UUID;
         let scanCapped = false;
@@ -1791,18 +1796,14 @@ export async function listSubjectLinks(
   let pendingMembers = await pendingMergeSources(pool, snapshot.scannedMembers, deadline);
   while (pendingMembers.length) {
     if (Date.now() >= deadline) {
-      caughtUp = false;
       snapshot.page.freshness.caught_up = false;
       break;
     }
-    caughtUp = await waitForSubjectLinks(pool, options.seen, options.subject, deadline, pendingMembers);
+    coverage = await waitForRelatedSubjectLinks(pool, options.seen, options.subject, deadline, pendingMembers);
     // Even an unready wait can outlive evidence or a grant. Recheck current
     // source authority before returning either a fresh or an eventual page.
     snapshot = await readPage();
-    if (!caughtUp) {
-      snapshot.page.freshness.caught_up = false;
-      break;
-    }
+    if (!snapshot.page.freshness.caught_up) break;
     pendingMembers = await pendingMergeSources(pool, snapshot.scannedMembers, deadline);
   }
   const page = snapshot.page;
@@ -1986,7 +1987,7 @@ type SubjectRelationsOptions = {
   deadline?: number;
   authorizeSummary?: SummaryDependencies['authorize'];
   seen: readonly SessionComponent[];
-  caughtUp?: boolean;
+  caughtUp?: RelatedLinkCoverage;
 };
 
 /** Forward relation page over the holder-local projection, with current statements filled only for this page. */
@@ -2022,7 +2023,8 @@ export async function listSubjectRelations(
     if (!validRelationAfter(decoded.after)) throw new PageCursorError('invalid');
     cursor = decoded;
   }
-  const caughtUp = options.caughtUp ?? (await waitForSubjectLinks(pool, options.seen, options.subject, deadline));
+  const coverage =
+    options.caughtUp ?? (await waitForRelatedSubjectLinks(pool, options.seen, options.subject, deadline));
   if (options.caughtUp === undefined) await refreshStatementReaderAuthorization();
   const authorize =
     options.caughtUp === undefined && options.prepareAuthorization
@@ -2037,6 +2039,8 @@ export async function listSubjectRelations(
       if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
       if (context !== GLOBAL_CONTEXT) await requireRelationRanges(client, [range]);
       if (cursor && cursor.epoch !== identity.epoch) throw new PageCursorError('stale');
+      const caughtUp =
+        coverage === 'scope' ? !!(await readRelatedLinkCoverage(client, options.seen, options.subject)) : coverage;
       const scanLimit = options.type ? 4 * options.limit : options.limit;
       const parameters = {
         route,
