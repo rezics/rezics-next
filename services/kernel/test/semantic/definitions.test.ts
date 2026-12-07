@@ -365,6 +365,7 @@ test('dedicated page-data reconciliation retains the historical release and does
 });
 
 test('Global Subject revision reads bind both heads while keeping their historical release', async () => {
+  await bootstrapRelease(pool, release('3.0.0'));
   const current = (await activeRelease(pool))!;
   const nextRelease = release('4.0.0');
   const nextDigest = releaseDigest(nextRelease);

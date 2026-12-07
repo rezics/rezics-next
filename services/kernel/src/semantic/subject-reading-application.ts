@@ -17,7 +17,7 @@ import type {
   SubjectReadingNativePort,
   SubjectReadingFenceTuple,
   SubjectReadingFence,
-} from './contract/index.ts';
+} from './contract/subject-reading.ts';
 import type { ContextRecord } from './context.ts';
 import { FencePending, fencedIds, fenceKey, withoutFencedEntries, type CandidateSource } from './fences.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
