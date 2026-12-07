@@ -7,6 +7,7 @@ import { withRequestDeadline } from '../../src/request/deadline.ts';
 import { newId } from '../../src/route/route.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { readSubject } from '../../src/semantic/subject.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -113,6 +114,7 @@ test('an expired subject read answers retryable 503 instead of 404', async () =>
     writeRate: realAccess.writeRate,
     routeKey: new Uint8Array(32).fill(13),
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(9)]]) },
+    receiptKeys: testReceiptKeys(),
     requestDeadlineMs: 1,
   });
   // Compile routes and initialize Access outside the measured request.
