@@ -1191,7 +1191,9 @@ export function createDefaultDiscoverySearch(
       return operation;
     },
     feed,
-    open,
+    open(principal, request, context) {
+      return open(principal, ownDiscoveryRequest(request), context);
+    },
     close() {
       closed = true;
       return (closing ??= (async () => {

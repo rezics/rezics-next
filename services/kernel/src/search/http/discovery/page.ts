@@ -10,7 +10,7 @@ import type { DiscoveryPage, DiscoveryUnionHit } from '../../discovery.ts';
 import { EmptyRecoverySchema } from '../empty-recovery-schemas.ts';
 import { t } from 'elysia';
 import { Compile } from 'typebox/compile';
-import { closed, continuation, unavailable, evidenceOrDefault } from './primitives.ts';
+import { closed, continuation, unavailable } from './primitives.ts';
 import {
   viewerFacts,
   admitCollectionFollows,
