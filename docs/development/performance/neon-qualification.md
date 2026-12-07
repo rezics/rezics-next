@@ -837,7 +837,7 @@ sessions idle in a transaction. The stock fallback and the exhausted native queu
 the relevant capacity constraints for this workload. Recreating the same pair would spend
 another cold setup on the same decision. A further mixed comparison needs a change to
 checkout lifetimes, admission cost or witnessed rank-grant availability. The newer Detail
-snapshot change has its own mounted correctness receipt and still needs integrated timing.
+snapshot change has mounted correctness and quiet lease measurements. Its mixed timing remains open.
 
 ```sh
 bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 1150000 --max-ms 2700000 \
@@ -852,3 +852,44 @@ python3 ../grade-pair.py .temp/final-book-mixed
 [Paired scheduled-arrival and publication grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-a-pair/grade.json) ·
 [Paired overload origins](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-a-pair/overloads.json) ·
 [Paired fixture hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/signed-a-pair/probe-input.sha256)
+
+### Matched ordinary Book Detail leases
+
+Fresh SSH authentication and remote command execution succeeded on A, B and C. The normal check
+transport also admitted and ran the test process on A. Run `mxdg3hyu-8c6c725b` hit the comparison's
+60-second test limit on each attempt. The corrected comparison used the existing Book card fixture
+ceiling of 180 seconds and recorded explicit fixture and publication milestones.
+
+C run `mxdgb05d-4b45d9ec` mounted both readers against one PostgreSQL fixture and one published Book
+with a related author. The overlay pins `a01e4ae9c76bb` and loads the two modules from
+`425d4cbf8572b^` for the control. Both readers use the same route, database and fixture writes. The
+comparison discarded six warm-up pairs and alternated the order of 24 measured pairs. Each request
+used the published primary summary. Response bytes, session header, ETag, cache control and content type
+matched throughout.
+
+| Cost per successful Detail | Previous readers | Shared snapshot |
+| --- | ---: | ---: |
+| Database checkouts | 10 | 8 |
+| Driver SQL submissions | 38 | 34 |
+| Median total connection hold | 11.797 ms | 11.017 ms |
+
+The median paired hold reduction was 0.795 ms and the median paired response reduction was 0.800 ms.
+Twenty-one of the 24 scored pairs reduced hold time. These are quiet local service costs with SQL
+observation. The full A offer rate, scheduled-arrival latency and queue grades remain open.
+
+The same physical run regenerated the schema and built one Reylo analysis for the four selected files.
+Analysis took 358.066 seconds. The combined receipt contains successful Detail, held-home and independent
+retry checks. The initial Book birth fixture failed because its expected ID came from a separate
+allocation. The corrected fixture seeds the requested page state from the actual native Subject insert.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b,c --estimate-ms 390000 --max-ms 1150000 \
+  --returns services/kernel/db/semantic/schema.sql --returns services/kernel/db/schema.sql . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bash -ec 'bun run --cwd services/kernel derived schema
+bun run --cwd services/kernel check --tests-only test/semantic/book-detail-lease-pair.test.ts test/semantic/book-canonical-birth.test.ts test/semantic/book-create-home.test.ts test/semantic/book-create-retry.test.ts'
+```
+
+[A setup and timeout log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-paired-lease/native-detail-lease-a.log) ·
+[Combined C log and raw comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-paired-lease/native-detail-and-birth.log) ·
+[Paired summary](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-paired-lease/detail-pair-summary.json) ·
+[Exact combined inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-paired-lease/combined-probe-input.sha256)
