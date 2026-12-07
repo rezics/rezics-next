@@ -19,9 +19,9 @@ specific evidence still needed. The 100× projection remains an open target.
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
 | P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Stateful retirement and ordered continuation still require native evidence. |
-| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. General single-snapshot and O(1) closing-proof claims remain unqualified. |
+| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. General single-snapshot and O(1) closing-proof claims remain unqualified. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. A general engine-round target still needs a matched trace. |
-| P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. The cross-request registry, proposed CPU target and general byte-forwarding require complete Search timing and current disclosure proof. |
+| P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
 | P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. `e6de5539c6b96` opens fresh preparation gates on a replacement service in the same worker. Durable-ready Subject transport still needs its remaining recovery and load qualification. |
 | P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. Exact Source and History obligations still require their independently accountable roles. |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. The larger C seed still takes minutes to open both aliases. |
@@ -624,3 +624,138 @@ bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 120000 --max-ms 5400
 [Native Book and validation comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-read-cost/native-check-c.log) ·
 [A request-ownership retest](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-read-cost/ownership-recheck-a.log) ·
 [Private probe hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/search-read-cost/probe-input.sha256)
+
+### Native Book candidate cut and registry reuse
+
+The B diagnostic `mxde6jhe-1cdffcc6` at `85220e182ee5b` passed the full Book journey with
+durable commits and both publication owners running. During the existing Book's eligibility
+transition, its first request returned 503 at native FINAL and the second returned the exact
+expanded page. The transition took 650 ms after polling began, with zero restarts. Neither
+opening/closing position nor suffix instrumentation fired. B did not reproduce the C refusal.
+The two C refusals remain attributed only to the candidate home-position comparison.
+
+The stock candidate reader can return an exact home epoch and opening position even when
+QUERY supplies no identity-owned term packet. `6a320aaf481e2` carries that cut into the native
+anchor recheck for literal Book candidates in the mounted Book view. It leaves relation, live
+Subject anchor and whole-page rank checks in their existing owners. The deterministic cases
+exercise a proven unrelated advance, an epoch change and an advance without the proof. An
+ordinary route without the Book-view rank contract still requires its original position.
+
+`6affe90b1515b` keeps one validated registry per Account hydration mode on each mounted
+Discovery service. It reuses a registry only when the freshly selected immutable release,
+language order, owner dispatch and omission metadata agree. Readiness and authorization are
+still read on each request. The Book opening regression drives three consecutive first pages
+and checks the assembly count separately from the number of current Review readiness reads.
+A local screen with 40 catalogue registrations spent a median 18.76 µs of process CPU per
+uncached registry assembly. This establishes the scale of the avoided work, excluding any
+contention or end-to-end effects.
+
+B run `mxdeho84-20b06ddc` at `6a320aaf481e2` passed 26 cases across request ownership,
+current disclosure and the full Book journey. During the newly eligible Book's transition,
+the first request received 503. The second returned the exact expanded page after 542 ms
+with zero restarts. Exact continuation, the dual-index rebuild, durable replay and withdrawal
+also passed. This verifies the candidate cases and the complete journey on B. The earlier
+C transition failure remains a separate observation.
+
+`8c1b146c4af27` also reuses the digest of a native registry's immutable kind directory for the
+same freshly observed omission bytes. A changed omission, a different directory or a different
+registry uses the original digest derivation. The local probe checked byte-equivalent digests
+for stable omissions, changed state, return to earlier state and a different directory order.
+On 41 kinds, six alternating samples of 2,500 calls each reduced the median process CPU of the
+repeated digest from 208.59 to 1.61 µs. This is a measurement of digest generation alone.
+[Digest probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/registry-digest-probe.ts) ·
+[CPU samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/registry-digest-cpu.json)
+
+```sh
+bun - < /home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/registry-digest-probe.ts
+
+bun scripts/remote-check.ts --allowed-hosts c,b --estimate-ms 460000 --max-ms 1500000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check \
+  --tests-only test/search/book-word-filter-http.test.ts
+
+bun scripts/remote-check.ts --allowed-hosts b,c --estimate-ms 470000 --max-ms 1500000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check \
+  --tests-only test/search/discovery-request-ownership.test.ts \
+  test/search/query-privacy-current-disclosure.test.ts test/search/book-word-filter-http.test.ts
+
+bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 630000 --max-ms 1800000 \
+  --returns .temp/final-book-mixed . -- env BOOK_CREATE_PAIR=1 BOOK_FINAL_MIX_RATE=1000 \
+  bun run --cwd services/kernel check --tests-only test/search/final-book-mixed.test.ts
+
+bun scripts/remote-check.ts --allowed-hosts b,c --estimate-ms 280000 --max-ms 1000000 . -- \
+  env BOOK_CREATE_PAIR=1 BOOK_RANK_NATIVE_CHECK=1 KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check --tests-only test/search/book-word-filter-http.test.ts
+```
+
+[B transition diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/native-anchor.log) ·
+[Combined native check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/native-combined.log) ·
+[Private diagnostic patch](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/anchor-diagnostics.patch)
+
+The prior test overlay configured a synthetic lifetime on the Kernel side and supplied only the
+signing keys to OpenSearch. A receiver can sign a scorer receipt without the host lifetime lock,
+but the publisher requires the receipt's lifetime to match its configured lifetime. The stock
+single-A run preserves that workload setup for comparison. The isolated signed probe supplies the
+same real boot/device/inode domain to both processes and mounts the exact file read-only. It checks
+a real signed receipt before building the fixture and requires a grant and a durable signed window
+for exact first-page and cursor results.
+
+B run `mxdevthl-6ac2f07c` at `8c1b146c4af27` passed the isolated signed-reader probe. The
+signed capture receipt attested to the configured lifetime. The published Book generation had
+one active grant and no prior window. The split page and exact continuation took 99.7 ms and
+62.4 ms respectively, and the database retained one signed window after continuation. The
+preceding correct request took 350.7 ms. These individual requests establish mounted serving
+and continuation with the signed window. Signed throughput and capacity under shared admission
+remain open. The next matched run should count signed starts, continuations, fallback causes,
+grant turnover and route lease time within the offered window.
+[Signed receiver probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/native-signed.log) ·
+[Signed fixture patch](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/signed-fixture.patch) ·
+[Signed fixture hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/signed-overlay.sha256)
+
+### Stock single-host A after the Discovery changes
+
+A run `mxdepepw-b4f8d37c` used `8c1b146c4af27` with the ordinary shared admission queue on
+four HTTP listeners. The 20-second window offered 750 Detail, 150 Search and 100 Create
+originals per second. Each Search original required the exact first page, continuation and
+linked Detail. Both publication owners finished the seed, and the pinned reference completed
+before offered traffic began. PostgreSQL fsync, synchronous commit and full-page writes were on.
+
+| Original | Offered and issued | Correct by cutoff | Correct RPS | Failed | Correct after cutoff | Unissued |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Detail | 15,000 | 2,895 | 144.75 | 11,977 | 128 | 0 |
+| Search journey | 3,000 | 0 | 0 | 2,994 | 6 | 0 |
+| Durable Create | 2,000 | 25 | 1.25 | 1,972 | 3 | 0 |
+
+All 20,000 planned originals settled, with 16,943 HTTP 503 failures. No operation completed
+95% of its originals correctly before cutoff, so scheduled-arrival p95 is unavailable for
+all three. A success-only response percentile would omit the missed requests.
+
+| Publication owner | Durable originals covered | Pending at client drain | Oldest pending at client drain | Pending after observation | Oldest pending after observation |
+| --- | ---: | ---: | --- | ---: | --- |
+| Discovery | 28 of 28 | 0 | None | 0 | None |
+| Subject | 28 of 28 | 0 | None | 0 | None |
+
+Both physical copies contained all 28 generated Books, and the receipt replay check succeeded.
+The measured publication debt covers accepted durable originals. The 100 Create originals per
+second target remains unsatisfied. Mounted server logs contain 2,890 Search overload refusals
+at native enqueue and 37 before or during bearer admission. The issuer observed only 19 valid
+Search first pages, eight valid continuations and six valid linked Details. The latest stock run
+still needs more admission and serving capacity. It does not establish a throughput benefit
+from the measured registry CPU saving.
+
+The four HTTP processes held 726,495 pool lease-ms over the offered window, or 36.32 of
+40 pool connections on average. Across 99 PostgreSQL snapshots of the same window, the
+HTTP sessions averaged 20.33 idle in a transaction and 7.49 active. Pool sampling and
+server activity have different scopes. These counters locate occupied client transaction
+time and cannot assign it to individual routes. A larger admission queue would leave that
+occupancy in place. The next throughput comparison should price complete lease lifetimes
+along with HTTP admission.
+
+The earlier A FIFO control reached 172.85 Detail, zero Search, and 1.25 Create correct RPS.
+Both runs used the same offered shape and grading. They used separate database seeds and actor
+identities, so the difference in Detail throughput does not isolate an implementation effect.
+
+[A run log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/mixed-a/native-mixed-a.log) ·
+[Arrival and publication grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/mixed-a/grade.json) ·
+[Mounted overload counts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/mixed-a/overloads.json) ·
+[HTTP lease and PostgreSQL state counts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/mixed-a/http-session-cost.json) ·
+[A fixture hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-anchor-cut/mixed-a/probe-input.sha256)
