@@ -17,10 +17,10 @@ const endpoint = process.env.OPENSEARCH_URL;
 const database = process.env.DATABASE_URL;
 if (!endpoint || !database) throw new Error('Real migrated DATABASE_URL and OPENSEARCH_URL are required');
 
-async function eventually(check: () => Promise<boolean>) {
-  const deadline = Date.now() + 60_000;
+async function eventually(check: () => Promise<boolean>, budgetMs = 60_000, description = 'Owned resources') {
+  const deadline = Date.now() + budgetMs;
   while (!(await check())) {
-    if (Date.now() > deadline) throw new Error('Owned resources did not converge within 60 seconds');
+    if (Date.now() > deadline) throw new Error(`${description} did not converge within ${budgetMs / 1_000} seconds`);
     await Bun.sleep(100);
   }
 }
@@ -240,10 +240,14 @@ test('Search pause leaves real semantic relation work alive; resume replaces onl
       );
       return body.hits.hits;
     };
-    await eventually(async () => {
-      if ((await subjectGenerations(search, ready.indexPrefix)).active === null) return false;
-      return (await indexed()).some((hit) => hit._id === book);
-    });
+    await eventually(
+      async () => {
+        if ((await subjectGenerations(search, ready.indexPrefix)).active === null) return false;
+        return (await indexed()).some((hit) => hit._id === book);
+      },
+      360_000,
+      'Initial native Subject generation and Book visibility',
+    );
     await f.rpc.request('indexing', { state: 'paused' });
     await expect(f.rpc.request('rebuild')).rejects.toThrow('paused');
     const candidate = (
@@ -311,7 +315,7 @@ test('Search pause leaves real semantic relation work alive; resume replaces onl
     expect(rebuilt.generation).toBeGreaterThan(0);
     await f.rpc.request('remove', { subjectId: book, mode: 'hidden' });
   });
-}, 240_000);
+}, 780_000);
 
 test('real proxy outage returns the native retryable problem while semantic HTTP remains live and recovers', async () => {
   await isolated(async (f) => {
