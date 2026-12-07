@@ -42,6 +42,7 @@ import {
   prepareSubjectReadDecisions,
   relatedReadDecisionEligibility,
   relatedReadEligibility,
+  type SubjectDetailIdentity,
 } from './eligibility.ts';
 import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Item, type Statement } from './item.ts';
 import { propertySlotViews, slotId, slotView } from './slots.ts';
@@ -92,6 +93,7 @@ import { requireRelationRanges } from './relation-receiver-coverage.ts';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
 import readSourceMembers from './source-records-members.sql';
 import { loadRelated, loadRelatedIdentities, readRelated as readRelatedNative } from './related-subject-read.ts';
+import { readCoveredSubjectPrimary } from './subject-detail-primary-batch.ts';
 export type { RelatedState } from './related-subject-read.ts';
 import { RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -162,6 +164,7 @@ type YieldSubjectAdmission = <T>(wait: () => Promise<T>) => Promise<T>;
 
 export type SubjectReadOptions = {
   anonymousDetail?: boolean;
+  batchPrimary?: boolean;
   readPublishedBookSummary?: (original: string, digest: string) => Promise<SubjectSummary | undefined>;
   reviewIdentity?: ReviewedPersonSource;
   selectedSynopsis?: { input: SelectedSynopsisInput; admit: () => Promise<boolean> };
@@ -1581,11 +1584,15 @@ async function readSubjectNative(
         !summaries.observeMissingCheckpoint
           ? LINKS_CONSUMER
           : undefined;
-      const preflight = await withReadTransaction(
-        pool,
-        async (client) => {
-          const observeGlobalHeads = summaries.anonymousDetail === true && linkConsumer !== undefined;
-          const identity = await readAuthorizedSubjectIdentity(
+      async function readPreflightOn(
+        client: PoolClient,
+        observed?: SubjectDetailIdentity,
+        holderRows?: SubjectReadRow[],
+      ) {
+        const observeGlobalHeads = summaries.anonymousDetail === true && linkConsumer !== undefined;
+        const identity =
+          observed ??
+          (await readAuthorizedSubjectIdentity(
             pool,
             client,
             route,
@@ -1593,84 +1600,92 @@ async function readSubjectNative(
             initialAuthorize,
             linkConsumer,
             observeGlobalHeads,
+          ));
+        if (!identity) return null;
+        if (identity.redirect && identity.redirect !== terminal)
+          throw new SubjectRedirectError(subjectId, identity.redirect);
+        const component = {
+          partition: identity.partitionNo,
+          epoch: identity.epoch,
+          position: BigInt(identity.position),
+        };
+        const securityRevision = BigInt(identity.securityRevision);
+        const waitUntil = subjectLinkWaitDeadline(deadline);
+        let reason: SubjectLinkWaitReason = 'checkpoint-deadline';
+        let covered: boolean;
+        try {
+          if (identity.anchorLinksCovered) requireAccessDeadline(waitUntil);
+          covered =
+            identity.anchorLinksCovered === true ||
+            (await withReadTransaction(
+              pool,
+              (bounded) =>
+                subjectLinksCovered(
+                  bounded,
+                  summaries.seen ?? [],
+                  subjectId,
+                  summaries.observeMissingCheckpoint,
+                  component,
+                  (observed) => {
+                    reason = observed;
+                  },
+                ),
+              waitUntil,
+            ));
+        } catch (error) {
+          if (!(error instanceof AccessUnavailableError && error.reason === 'deadline')) throw error;
+          requireAccessDeadline(deadline);
+          throw new SubjectProjectionPreparingError(terminal ? 'merged-member' : 'subject', 'initial', reason);
+        }
+        const birthKeyword =
+          !covered &&
+          summaries.anonymousDetail &&
+          context === GLOBAL_SUBJECT_CONTEXT &&
+          !terminal &&
+          !summaries.seen?.length &&
+          !summaries.selectedSynopsis &&
+          !summaries.reviewIdentity &&
+          !readsPrivateStatements() &&
+          identity.revision === 1 &&
+          securityRevision === 0n
+            ? await readBookDetailBirthKeyword(client, subjectId, component)
+            : undefined;
+        // Identity, permission, link evidence and body all belong to this one native snapshot.
+        if (covered || birthKeyword) {
+          const globalHeads = !observeGlobalHeads
+            ? undefined
+            : identity.globalReleaseDigest == null || identity.globalReleaseHead == null
+              ? null
+              : {
+                  digest: identity.globalReleaseDigest,
+                  head: identity.globalReleaseHead,
+                  extensionDigest: identity.globalExtensionDigest,
+                  extensionHead: identity.globalExtensionHead,
+                };
+          const snapshot = await readCurrentOn(
+            client,
+            initialAuthorize,
+            identity.revision,
+            securityRevision,
+            component,
+            birthKeyword,
+            globalHeads,
+            holderRows,
           );
-          if (!identity) return null;
-          if (identity.redirect && identity.redirect !== terminal)
-            throw new SubjectRedirectError(subjectId, identity.redirect);
-          const component = {
-            partition: identity.partitionNo,
-            epoch: identity.epoch,
-            position: BigInt(identity.position),
-          };
-          const securityRevision = BigInt(identity.securityRevision);
-          const waitUntil = subjectLinkWaitDeadline(deadline);
-          let reason: SubjectLinkWaitReason = 'checkpoint-deadline';
-          let covered: boolean;
-          try {
-            if (identity.anchorLinksCovered) requireAccessDeadline(waitUntil);
-            covered =
-              identity.anchorLinksCovered === true ||
-              (await withReadTransaction(
-                pool,
-                (bounded) =>
-                  subjectLinksCovered(
-                    bounded,
-                    summaries.seen ?? [],
-                    subjectId,
-                    summaries.observeMissingCheckpoint,
-                    component,
-                    (observed) => {
-                      reason = observed;
-                    },
-                  ),
-                waitUntil,
-              ));
-          } catch (error) {
-            if (!(error instanceof AccessUnavailableError && error.reason === 'deadline')) throw error;
-            requireAccessDeadline(deadline);
-            throw new SubjectProjectionPreparingError(terminal ? 'merged-member' : 'subject', 'initial', reason);
-          }
-          const birthKeyword =
-            !covered &&
-            summaries.anonymousDetail &&
-            context === GLOBAL_SUBJECT_CONTEXT &&
-            !terminal &&
-            !summaries.seen?.length &&
-            !summaries.selectedSynopsis &&
-            !summaries.reviewIdentity &&
-            !readsPrivateStatements() &&
-            identity.revision === 1 &&
-            securityRevision === 0n
-              ? await readBookDetailBirthKeyword(client, subjectId, component)
-              : undefined;
-          // Identity, permission, link evidence and body all belong to this one native snapshot.
-          if (covered || birthKeyword) {
-            const globalHeads = !observeGlobalHeads
-              ? undefined
-              : identity.globalReleaseDigest == null || identity.globalReleaseHead == null
-                ? null
-                : {
-                    digest: identity.globalReleaseDigest,
-                    head: identity.globalReleaseHead,
-                    extensionDigest: identity.globalExtensionDigest,
-                    extensionHead: identity.globalExtensionHead,
-                  };
-            const snapshot = await readCurrentOn(
-              client,
-              initialAuthorize,
-              identity.revision,
-              securityRevision,
-              component,
-              birthKeyword,
-              globalHeads,
-            );
-            if (!snapshot?.freshnessRetry) return { covered: true as const, snapshot };
-          }
-          return { covered: false as const, component, revision: identity.revision, securityRevision, waitUntil };
-        },
-        deadline,
-        { batchTransactionSetup: summaries.reuseSnapshotEvidence === true },
-      );
+          if (!snapshot?.freshnessRetry) return { covered: true as const, snapshot };
+        }
+        return { covered: false as const, component, revision: identity.revision, securityRevision, waitUntil };
+      }
+      const grouped =
+        summaries.batchPrimary && linkConsumer && !readsPrivateStatements()
+          ? await readCoveredSubjectPrimary(pool, subjectId, linkConsumer, deadline, initialAuthorize, readPreflightOn)
+          : undefined;
+      const preflight =
+        grouped !== undefined
+          ? grouped
+          : await withReadTransaction(pool, readPreflightOn, deadline, {
+              batchTransactionSetup: summaries.reuseSnapshotEvidence === true,
+            });
       if (!preflight) return null;
       if (preflight.covered) return preflight.snapshot;
       const requireProjection = async (
@@ -1708,24 +1723,31 @@ async function readSubjectNative(
         authorizedComponent?: SubjectComponent,
         birthKeyword?: GlobalRelationPreview,
         globalHeads?: SubjectGlobalReleaseHeads | null,
+        holderRows?: SubjectReadRow[],
       ) {
         const partition = authorizedComponent ? undefined : await readPartition(client, partitionOf(route));
         const component =
           authorizedComponent ??
           (partition && { partition: partition.partitionNo, epoch: partition.epoch, position: partition.position });
         if (!component) return null;
-        const rows = listed(
-          (await readSubjectStatement.run(
-            preparedStatementClient(client, readSubjectStatement['~standard'].query.text, 'semantic_subject_detail_v6'),
-            {
-              route,
-              subject_id: subjectId,
-              probe_global_properties: context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements(),
-              public_detail: summaries.anonymousDetail === true && !terminal,
-              include_term_sources: summaries.reuseSnapshotEvidence === true && !terminal,
-            },
-          )) as SubjectReadRow[] | SubjectReadRow | null,
-        );
+        const rows =
+          holderRows ??
+          listed(
+            (await readSubjectStatement.run(
+              preparedStatementClient(
+                client,
+                readSubjectStatement['~standard'].query.text,
+                'semantic_subject_detail_v6',
+              ),
+              {
+                route,
+                subject_id: subjectId,
+                probe_global_properties: context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements(),
+                public_detail: summaries.anonymousDetail === true && !terminal,
+                include_term_sources: summaries.reuseSnapshotEvidence === true && !terminal,
+              },
+            )) as SubjectReadRow[] | SubjectReadRow | null,
+          );
         if (!rows.length) {
           return null;
         }
@@ -2400,6 +2422,12 @@ async function readSubjectPage(
         languages: input.languages,
         ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
         reuseSnapshotEvidence,
+        batchPrimary:
+          reuseSnapshotEvidence &&
+          !input.includeViewerActions &&
+          !input.includeDocuments &&
+          !input.selectedSynopsis &&
+          !input.reviewIdentity,
         ...(reuseSnapshotEvidence &&
           ports.readPublishedBookSummary && {
             readPublishedBookSummary: (original, digest) =>

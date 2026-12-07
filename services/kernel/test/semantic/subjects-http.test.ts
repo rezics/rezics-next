@@ -22,6 +22,7 @@ import { linkProjection } from '../../src/semantic/links.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
+import permissionTime from '../../src/access/permission-time.sql';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import releaseExists from '../../src/semantic/definitions-exists.sql';
 import readRelatedPoints from '../../src/semantic/read-related.sql';
@@ -716,6 +717,94 @@ test('public Detail shares one normal permit and one current permission observat
   expect(prepare.mock.calls[0]?.[2]).toEqual(expect.any(Function));
   expect(admission.running.normal).toBe(0);
   expect(admission.waiting).toBe(0);
+}, 60_000);
+
+test('distinct ready Details share holder reads and independently disclose their results', async () => {
+  const writer = (await createReadFixture({ type: 'schema:Person', labels: { en: 'Batch author' } })).body.subject.id;
+  const book = (
+    await createReadFixture({
+      labels: { en: 'Batch Book' },
+      statements: { 'schema:author': [author(writer)] },
+    })
+  ).body.subject.id as string;
+  let peer: string;
+  do {
+    peer = (await createReadFixture({ labels: { en: 'Sparse batch peer' } })).body.subject.id;
+  } while (partitionOf(routeOf(book)!) === partitionOf(routeOf(peer)!));
+  for (const id of [book, peer]) await catchUpLinks(id);
+  const app = createKernel({ pool, access: realAccess.access, tokens, receiptKeys, routeKey });
+  const read = (id: string) => app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
+  async function response(result: Response) {
+    return {
+      status: result.status,
+      body: await result.text(),
+      etag: result.headers.get('etag'),
+      anchors: decodeSession(tokens, 'anonymous', result.headers.get(SESSION_HEADER)!),
+    };
+  }
+  const expectedBook = await response(await read(book));
+  const expectedPeer = await response(await read(peer));
+  const trace = observeSql(pool);
+  try {
+    async function pair(ids: string[], afterHolder?: () => Promise<void>) {
+      const start = trace.records.length;
+      const time = permissionTime['~standard'].query.text;
+      const first = trace.hold({ statement: time }, 'after');
+      const second = trace.hold({ statement: time, occurrence: 2 }, 'after');
+      const commit = afterHolder && trace.hold({ statement: 'COMMIT' }, 'after');
+      const replies = ids.map(read);
+      async function reach(gate: Promise<unknown>, failure: string) {
+        await Promise.race([
+          gate,
+          Promise.race(replies).then(() => {
+            throw new Error(failure);
+          }),
+        ]);
+      }
+      try {
+        await reach(Promise.all([first.entered, second.entered]), 'Detail completed before both originals were ready');
+        first.release();
+        second.release();
+        if (commit) {
+          await reach(commit.entered, 'Detail completed before the shared holder committed');
+          await afterHolder!();
+          commit.release();
+        }
+        const values = await Promise.all(replies.map(async (reply) => response(await reply)));
+        const executed = trace.records.slice(start);
+        const identity = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,identity.'));
+        const holder = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,holder.'));
+        expect(identity).toHaveLength(1);
+        expect(holder).toHaveLength(1);
+        expect(holder[0]!.connectionId).toBe(identity[0]!.connectionId);
+        for (const query of [identity[0]!, holder[0]!]) {
+          const keys = JSON.parse(String(query.parameters[0])) as { ordinal: number; subject_id: string }[];
+          expect(keys.map(({ subject_id }) => subject_id).sort()).toEqual([...ids].sort());
+          expect(keys.map(({ ordinal }) => ordinal)).toEqual([0, 1]);
+        }
+        return values;
+      } finally {
+        first.release();
+        second.release();
+        commit?.release();
+        await Promise.allSettled(replies);
+      }
+    }
+    expect(await pair([book, peer])).toEqual([expectedBook, expectedPeer]);
+    const [other, withdrawn] = await pair([peer, book], async () => {
+      const result = await admin.query(
+        "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
+        [routeOf(writer), writer],
+      );
+      expect(result.rowCount).toBe(1);
+    });
+    expect(other).toEqual(expectedPeer);
+    expect(withdrawn?.status).toBe(200);
+    expect(withdrawn?.body).not.toContain(writer);
+    expect(withdrawn).toEqual(await response(await read(book)));
+  } finally {
+    await trace.close();
+  }
 }, 60_000);
 
 test('queued anonymous Detail shares one read while later arrivals observe a committed hide', async () => {

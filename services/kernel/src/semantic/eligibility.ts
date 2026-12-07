@@ -275,6 +275,19 @@ export function relatedReadEligibility(
 
 const identityReads = new AsyncLocalStorage<{ pool: Pool; client: PoolClient; subject: string; revision: string }>();
 
+export type SubjectDetailIdentity = NonNullable<Awaited<ReturnType<typeof readSubjectIdentity.run>>>;
+
+export function authorizeObservedSubjectIdentity(
+  pool: Pool,
+  client: PoolClient,
+  subject: string,
+  identity: SubjectDetailIdentity,
+  authorize: (client: PoolClient) => Promise<boolean>,
+) {
+  if (identity.visibility !== 'visible') return Promise.resolve(false);
+  return identityReads.run({ pool, client, subject, revision: identity.securityRevision }, () => authorize(client));
+}
+
 /** The detail reader owns this repeatable-read snapshot. Its identity row supplies the
  * same visibility and security revision as the public-floor point on this client. */
 export async function readAuthorizedSubjectIdentity(
@@ -296,11 +309,9 @@ export async function readAuthorizedSubjectIdentity(
       observe_global_heads: observeGlobalHeads,
     },
   );
-  if (identity?.visibility !== 'visible') return null;
-  const allowed = await identityReads.run({ pool, client, subject, revision: identity.securityRevision }, () =>
-    authorize(client),
-  );
-  return allowed ? identity : null;
+  return identity && (await authorizeObservedSubjectIdentity(pool, client, subject, identity, authorize))
+    ? identity
+    : null;
 }
 
 export type SubjectDetailCheck = AccessCheck & { readonly termCandidate?: boolean };
