@@ -73,11 +73,14 @@ test('Zone subject list rechecks source membership after the subject summary is 
     },
   }));
 
-  async function query(query: string | { text: string }) {
+  async function query(query: string | { text: string; rowMode?: 'array' }) {
     const text = typeof query === 'string' ? query : query.text;
     if (text.includes('AS fresh_table'))
       throw Object.assign(new Error('test catalog unavailable'), { code: '42501', severity: 'ERROR' });
-    if (text.includes('FROM access.exposure_opening')) return { rows: [{ at, open: true }], rowCount: 1 };
+    if (text.includes('FROM access.exposure_opening')) {
+      const rows = typeof query !== 'string' && query.rowMode === 'array' ? [[at, 't']] : [{ at, open: true }];
+      return { rows, rowCount: 1 };
+    }
     if (text.includes('INSERT INTO zones.page_preparation')) {
       calls.push('progress');
       return { rows: [{ revision: '1' }], rowCount: 1 };

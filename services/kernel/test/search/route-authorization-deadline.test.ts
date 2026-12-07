@@ -19,10 +19,15 @@ function fixture(options: { allowed?: boolean; lateCheckout?: boolean; stalledCh
   let finishCheck: (() => void) | undefined;
   const client = () =>
     ({
-      async query(input: string | { text: string }) {
+      async query(input: string | { text: string; rowMode?: 'array' }) {
         const sql = typeof input === 'string' ? input : input.text;
+        const at = new Date().toISOString();
         return {
-          rows: sql.includes('exposure_opening') ? [{ open: true, at: new Date().toISOString() }] : [],
+          rows: !sql.includes('exposure_opening')
+            ? []
+            : typeof input !== 'string' && input.rowMode === 'array'
+              ? [[at, 't']]
+              : [{ open: true, at }],
         };
       },
       release() {
@@ -157,7 +162,7 @@ test('the mounted anonymous Book result closes both gates and current subject ac
           }
           if (sql.includes('FROM access.exposure_opening')) {
             openingGateReads.push('single');
-            return { rows: [{ open: openingClosed !== 'search', at }] };
+            return { rows: [[at, openingClosed !== 'search' ? 't' : 'f']] };
           }
           throw new Error('Unexpected opening client query');
         },

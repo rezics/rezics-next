@@ -13,7 +13,7 @@ import {
 } from '../../command/command.ts';
 import { readPartition } from '../../partition/partition.ts';
 import { nativeSourceQuery } from '../../database/native-source-query.ts';
-import { withBoundedReadConnection } from '../../database/pool.ts';
+import { hasQueryAccounting, withBoundedReadConnection } from '../../database/pool.ts';
 import { remaining } from '../deadline.ts';
 import type { AccessClient, AccountActor, AccessContext, Resource } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
@@ -224,7 +224,10 @@ export async function readExposure(
             }
           }
           const input = { group, at: instant };
-          const row = await accessNativeWork(work, 'opening', input, {}, () => openingRead.run(bounded, input));
+          const row =
+            nativeTime || work || hasQueryAccounting(pool)
+              ? await accessNativeWork(work, 'opening', input, {}, () => openingRead.run(bounded, input))
+              : await nativeSourceQuery(bounded, openingRead, input, 'compiled', 'access_opening_read_v1');
           if (!row || typeof row.open !== 'boolean' || typeof row.at !== 'string')
             throw new Error('Exposure catalogue read failed');
           if (phase === 'open') {

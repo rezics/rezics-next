@@ -92,11 +92,17 @@ test.each([
     );
   let retained: { request: string; basis: string; generation: string; revision: string; position: unknown } | undefined;
   // Mirror the native keyed read and revision CAS. The real Zone runtime owns the cursor and union.
-  async function query(statement: string | { text: string; values: unknown[] }, args: unknown[] = []) {
+  async function query(
+    statement: string | { text: string; values: unknown[]; rowMode?: 'array' },
+    args: unknown[] = [],
+  ) {
     const [text, values] = typeof statement === 'string' ? [statement, args] : [statement.text, statement.values];
     if (text.includes('AS fresh_table'))
       throw Object.assign(new Error('test catalog unavailable'), { code: '42501', severity: 'ERROR' });
-    if (text.includes('FROM access.exposure_opening')) return { rows: [{ at, open: true }], rowCount: 1 };
+    if (text.includes('FROM access.exposure_opening')) {
+      const rows = typeof statement !== 'string' && statement.rowMode === 'array' ? [[at, 't']] : [{ at, open: true }];
+      return { rows, rowCount: 1 };
+    }
     if (text.includes('INSERT INTO zones.page_preparation')) {
       const [, , expected, , , request, basis, generation, position] = values;
       if (retained && retained.revision !== String(expected)) return { rows: [], rowCount: 0 };
