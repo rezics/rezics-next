@@ -462,6 +462,7 @@ export function createRealmRankSource(deps: Dependencies): RealmRankSource {
               route,
               subject_id: row.subjectId,
               partition_no: input.partition,
+              link_consumer: '',
             });
             return identity && identity.redirect === null && (await check(client));
           },

@@ -278,12 +278,12 @@ export async function currentDiscoveryPrimaryCandidates(
     if (!selected.length) continue;
     const entry = registry.entries.find((value) => value.owner === owner);
     if (!entry) unavailable();
-    const terms =
+    const termObservation =
       entry.owner === 'semantic' ? await readSubjectTerms(entry.source, selected, filter, release, context) : null;
     for (const [partition, group] of partitioned(selected)) {
       const ids = [...new Set(group.map(({ id }) => id))];
       if (entry.owner === 'semantic') {
-        const { position, rows: current } = await readSubjectHome(entry.source, partition, ids, terms);
+        const { position, rows: current } = await readSubjectHome(entry.source, partition, ids, termObservation?.terms);
         subjects.set(partition, { partition, position, subjects: [...current.values()] });
         for (const key of group) {
           const row = current.get(key.id);

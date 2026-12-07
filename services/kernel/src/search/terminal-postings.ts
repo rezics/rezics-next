@@ -169,6 +169,13 @@ async function readPhysicalTextField(search: OpenSearch, target: string, work: S
   return mapping.status === 200 ? mapping.body?.[target]?.mappings?.search_text?.mapping?.search_text : undefined;
 }
 
+type TerminalPostings = {
+  opening: PhysicalPrimary;
+  work(): SearchRequestWork;
+  close(): ReturnType<typeof readTerminalReader>;
+  query(ranked: Record<string, unknown>): Record<string, unknown>;
+};
+
 export async function prepareTerminalPostings(
   search: OpenSearch,
   target: string,
@@ -176,7 +183,7 @@ export async function prepareTerminalPostings(
   slots: number,
   deadline: number,
   readField = readPhysicalTextField,
-) {
+): Promise<TerminalPostings | undefined> {
   const operands = mandatoryOperands(ast).slice(0, 8);
   if (!operands.length) return;
   let bytes = 0;

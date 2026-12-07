@@ -1100,29 +1100,42 @@ test('published Book cards retain only an epoch-bound proof of an unrelated home
   await expect(read()).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
-test('primary membership reobserves the live Subject owner after hydration instead of replaying its initial snapshot', async () => {
-  const row = book(1);
-  let reads = 0;
-  const owner = registry([row]);
-  const semantic = owner.entries.find((entry) => entry.owner === 'semantic')!;
-  if (semantic.owner !== 'semantic') throw new Error('Expected Subject owner');
-  const initial = semantic.source.read.bind(semantic.source);
-  semantic.source.read = async (partition, ids) => {
-    reads++;
-    const snapshot = await initial(partition, ids);
-    return reads === 1 ? snapshot : { ...snapshot, position: snapshot.position + 1n, subjects: [] };
-  };
-  await expect(
-    currentDiscoveryPrimaryCandidates(
-      owner,
-      [{ owner: 'semantic', kind: row.type, route: routeOf(row.id)!, id: row.id }],
-      undefined,
-      bundledRelease,
-      context,
-    ),
-  ).rejects.toMatchObject({ code: 'search_restart_required' });
-  expect(reads).toBe(2);
-});
+test.each(['full snapshot', 'candidate terms'] as const)(
+  'primary membership reobserves the live Subject owner after hydration (%s)',
+  async (opening) => {
+    const row = book(1);
+    let reads = 0;
+    const owner = registry([row]);
+    const semantic = owner.entries.find((entry) => entry.owner === 'semantic')!;
+    if (semantic.owner !== 'semantic') throw new Error('Expected Subject owner');
+    const initial = semantic.source.read.bind(semantic.source);
+    const usesTerms = opening === 'candidate terms';
+    let termReads = 0;
+    if (usesTerms)
+      semantic.source.readCandidateTerms = async (ids) => {
+        termReads++;
+        expect(ids).toEqual([row.id]);
+        const partition = subjectPartition(row.id);
+        return new Map([[partition, await initial(partition, ids)]]);
+      };
+    semantic.source.read = async (partition, ids) => {
+      reads++;
+      const snapshot = await initial(partition, ids);
+      return !usesTerms && reads === 1 ? snapshot : { ...snapshot, position: snapshot.position + 1n, subjects: [] };
+    };
+    await expect(
+      currentDiscoveryPrimaryCandidates(
+        owner,
+        [{ owner: 'semantic', kind: row.type, route: routeOf(row.id)!, id: row.id }],
+        undefined,
+        bundledRelease,
+        context,
+      ),
+    ).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(reads).toBe(usesTerms ? 1 : 2);
+    expect(termReads).toBe(usesTerms ? 1 : 0);
+  },
+);
 
 test('each catalogue nomination retains its own kind and revision in one current Subject check', async () => {
   const bookHit = hit(1);

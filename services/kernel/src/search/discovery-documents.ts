@@ -624,7 +624,13 @@ export function parseDiscoveryHitProjection(
   registry: DiscoveryRegistry,
   hit: unknown,
   order: 'id' | 'name' | 'relevance',
-) {
+): {
+  key: DiscoveryDocumentKey;
+  sourcePosition: string;
+  revision: string;
+  name?: unknown;
+  sourceVersion?: string | null;
+} {
   try {
     if (!record(hit) || typeof hit._id !== 'string') throw new TypeError('Missing discovery hit identity');
     const key = parseDiscoveryDocumentKey(registry, hit._id);
