@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { subjectAlias } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { hasAuthorAdoptionEvent } from './support/author-adoption-event.ts';
 import { createOutcomeRpc } from './support/outcome-rpc.ts';
 import type {
   SupervisorObservation,
@@ -264,7 +265,7 @@ test('Search pause leaves real semantic relation work alive; resume replaces onl
       { context: ready.globalContext, expected_head: null },
       'acceptor',
     );
-    await post(
+    const adopted = await post(
       f,
       `/v1/subjects/${book}:adopt`,
       {
@@ -277,20 +278,14 @@ test('Search pause leaves real semantic relation work alive; resume replaces onl
       },
       'acceptor',
     );
+    const { revision } = adopted as { revision: number };
+    expect(revision).toBeNumber();
     const name = f.owned.find((r) => r.kind === 'kernel_database')!;
     const url = new URL(database!);
     url.pathname = `/${'name' in name ? name.name : ''}`;
     const pool = new Pool({ connectionString: url.href, max: 1 });
     try {
-      await eventually(
-        async () =>
-          (
-            await pool.query('SELECT 1 FROM semantic.relation_facet_value WHERE subject_id=$1 AND witness_id=$2', [
-              book,
-              candidate,
-            ])
-          ).rowCount === 1,
-      );
+      expect(await hasAuthorAdoptionEvent(pool, book, revision, candidate, target)).toBe(true);
     } finally {
       await pool.end();
     }

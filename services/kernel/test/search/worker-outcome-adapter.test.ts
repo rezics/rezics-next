@@ -16,6 +16,7 @@ import { createSearchService } from '../../src/search/service.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
+import { hasAuthorAdoptionEvent } from './support/author-adoption-event.ts';
 import { createOutcomeRpc } from './support/outcome-rpc.ts';
 import type { WorkerStats } from './support/outcome-worker.ts';
 
@@ -263,11 +264,7 @@ test('only search pauses: real semantic witnesses and source events converge, th
       })
     ).candidate as string;
     await post(`/v1/subjects/${book}/candidates/${candidate}:accept`, { context: GLOBAL_CONTEXT, expected_head: null });
-    const before = await pool.query('SELECT count(*)::int AS n FROM core.outbox WHERE type=$1 AND subject=$2', [
-      'com.rezics.subject.relation_facet_changed.v1',
-      book,
-    ]);
-    await post(`/v1/subjects/${book}:adopt`, {
+    const adopted = await post(`/v1/subjects/${book}:adopt`, {
       context: GLOBAL_CONTEXT,
       property: 'schema:author',
       target,
@@ -275,22 +272,14 @@ test('only search pauses: real semantic witnesses and source events converge, th
       selection: [{ candidate, rank: 'normal' }],
       expected_head: null,
     });
+    expect(adopted.revision).toBeNumber();
+    expect(await hasAuthorAdoptionEvent(pool, book, adopted.revision, candidate, target)).toBe(true);
     const source = subjectSource(pool, routeKey);
     await eventually(async () => {
-      const hint = await pool.query(
-        'SELECT witness_id FROM semantic.relation_facet_value WHERE route=$1 AND subject_id=$2 AND property=$3 AND value=$4',
-        [routeOf(book), book, 'schema:author', target],
-      );
-      const events = await pool.query('SELECT count(*)::int AS n FROM core.outbox WHERE type=$1 AND subject=$2', [
-        'com.rezics.subject.relation_facet_changed.v1',
-        book,
-      ]);
       const snapshot = await source.read(partitionOf(routeOf(book)!), [book]);
       return (
-        hint.rows[0]?.witness_id === candidate &&
-        events.rows[0].n > before.rows[0].n &&
         snapshot.subjects[0]?.statements.some((row) => row.property === 'schema:author' && row.value === target) ===
-          true
+        true
       );
     });
     expect((await indexed(book))[0]!._source.statements).not.toContain(`schema:author=${target}`);
