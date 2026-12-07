@@ -157,6 +157,7 @@ async function readSubjectTerms(
   if (!keys.length || context.textField || (context.textQuery && context.currentTextProjection !== 'terms'))
     return null;
   let read = source.readCandidateTerms?.bind(source);
+  let book = false;
   if (filter && !typePredicate(filter)) {
     if (
       context.conceptFilter ||
@@ -167,13 +168,14 @@ async function readSubjectTerms(
     )
       return null;
     read = source.readBookFilterCandidates?.bind(source);
+    book = keys.every(({ kind }) => kind === 'schema:Book');
   }
   if (!read) return null;
   const ids = [...new Set(keys.map(({ id }) => id))];
   if (ids.length > REQUEST_SOURCE_KEYS) return null;
   const terms = await admit(() => read(ids, context.deadline));
   if (terms && terms.size !== partitioned(keys).size) unavailable();
-  return terms;
+  return terms && { terms, book };
 }
 
 export async function readCandidateAccounts(
@@ -531,10 +533,11 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
   if (source) {
     const keys = semantic.map(({ key }) => key);
     const observeRelationRelease = context.observeRelationRelease;
-    const terms =
-      context.initialBookTerms !== undefined
-        ? context.initialBookTerms
-        : await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead);
+    const fallback =
+      context.initialBookTerms === undefined
+        ? await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead)
+        : null;
+    const terms = context.initialBookTerms ?? fallback?.terms;
     const openingRelationRelease =
       context.initialBookTerms && observeRelationRelease
         ? openingBookTermRelease(context.initialBookTerms, observeRelationRelease, context.deadline)
@@ -549,8 +552,13 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       throw new SearchOperationError('search_restart_required');
     }
     if (context.initialBookTerms && terms?.size !== partitioned(keys).size) unavailable();
+    // The stock Book reader also supplies a native opening cut. Its close still
+    // reads current anchors and requires the same epoch-bound continuity proof.
+    const bookTerms =
+      context.initialBookTerms ??
+      (fallback?.book && source.readAnchors && context.allowDefiniteRelationNonmatches ? fallback.terms : undefined);
     const bookPositions = new Map<number, BookSourcePosition>();
-    for (const [partition, { epoch, position }] of context.initialBookTerms ?? [])
+    for (const [partition, { epoch, position }] of bookTerms ?? [])
       if (epoch !== undefined) bookPositions.set(partition, { epoch, position });
     await readCandidateHomes(
       semantic.map((candidate) => ({ id: candidate.key.id, candidate })),

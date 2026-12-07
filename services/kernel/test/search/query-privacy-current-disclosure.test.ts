@@ -547,6 +547,7 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
         {
           partition,
           position: 3n,
+          epoch: 1,
           subjects: [{ ...row, statements: row.statements.filter(({ property }) => property === 'schema:wordCount') }],
         },
       ] as const;
@@ -557,14 +558,27 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
     pages++;
     return terms;
   };
-  source.readAnchors = async (keys) => {
+  let advance: { epoch: number; unchangedSince?: bigint } | undefined;
+  source.readAnchors = async (keys, _deadline, positions) => {
     const requested = rows.filter(({ id }) => keys.includes(id));
     expect(keys).toEqual(requested.map(({ id }) => id));
     anchorPages++;
     return new Map(
       requested.map((row) => {
         const partition = subjectPartition(row.id);
-        return [partition, { partition, position: 3n, subjects: [row] }];
+        return [
+          partition,
+          {
+            partition,
+            epoch: advance?.epoch ?? 1,
+            position: advance ? 4n : 3n,
+            ...(advance?.unchangedSince === 3n &&
+              positions?.get(partition)?.position === 3n && {
+                bookUnchangedSince: advance.unchangedSince,
+              }),
+            subjects: [row],
+          },
+        ];
       }),
     );
   };
@@ -572,6 +586,14 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   expect({ pages, anchorPages, wide }).toEqual({ pages: 1, anchorPages: 2, wide: 0 });
   expect(await read(undefined, terms)).toEqual(reference);
   expect({ pages, anchorPages, wide }).toEqual({ pages: 1, anchorPages: 4, wide: 0 });
+  advance = { epoch: 1, unchangedSince: 3n };
+  expect(await read(true)).toEqual(reference);
+  await expect(read()).rejects.toThrow();
+  advance = { epoch: 2, unchangedSince: 3n };
+  await expect(read(true)).rejects.toThrow();
+  advance = { epoch: 1 };
+  await expect(read(true)).rejects.toThrow();
+  advance = undefined;
   const incomplete = new Map(terms);
   incomplete.delete(subjectPartition(rows[0]!.id));
   await expect(read(undefined, incomplete)).rejects.toThrow();
