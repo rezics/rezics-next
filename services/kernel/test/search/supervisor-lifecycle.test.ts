@@ -301,7 +301,10 @@ test('Search pause leaves real semantic relation work alive; resume replaces onl
     const stats = (await f.rpc.request<SupervisorObservation>('inspect')).workerStats!;
     expect(stats.searchStarterInvocations).toBe(2);
     expect(stats.registrationCounts).toEqual(ready.workerStats.registrationCounts);
-    expect(stats.startedServices).toEqual({ ...ready.workerStats.startedServices, search: 2 });
+    expect(stats.startedServices).toEqual({
+      ...ready.workerStats.startedServices,
+      search: ready.workerStats.startedServices.search! * 2,
+    });
     const rebuilt = await f.rpc.request<{ generation: number }>('rebuild');
     expect(rebuilt.generation).toBeGreaterThan(0);
     await f.rpc.request('remove', { subjectId: book, mode: 'hidden' });
