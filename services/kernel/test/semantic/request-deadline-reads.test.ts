@@ -15,9 +15,8 @@ if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test data
 const pool = createPool(databaseUrl);
 const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
 const timeouts: number[] = [];
-let delayRead = false;
+let readDelayMs = 0;
 let delayedReads = 0;
-let resumeClock: (() => void) | undefined;
 
 pool.on('connect', (client) => {
   const query = client.query.bind(client) as (...args: unknown[]) => unknown;
@@ -25,10 +24,9 @@ pool.on('connect', (client) => {
     const text = typeof statement === 'string' ? statement : statement.text;
     const timeout = /statement_timeout\s*=\s*'(\d+)ms'/.exec(text);
     if (timeout) timeouts.push(Number(timeout[1]));
-    if (delayRead) {
+    if (readDelayMs > 0) {
       delayedReads++;
-      resumeClock?.();
-      return Bun.sleep(20).then(() => query(statement, ...args));
+      return Bun.sleep(readDelayMs).then(() => query(statement, ...args));
     }
     return query(statement, ...args);
   }) as typeof client.query;
@@ -94,7 +92,7 @@ test('semantic reads preserve settled source failures across expiry and recover 
     clock.mockRestore();
   }
 
-  delayRead = true;
+  readDelayMs = 20;
   try {
     await expect(
       withRequestDeadline(Date.now() + 10, () => readSubject(pool, id, allow, undefined, new Uint8Array(32).fill(13))),
@@ -102,7 +100,7 @@ test('semantic reads preserve settled source failures across expiry and recover 
       reason: 'deadline',
     });
   } finally {
-    delayRead = false;
+    readDelayMs = 0;
   }
   expect(await readSubject(pool, id, allow, undefined, new Uint8Array(32).fill(13))).toBeNull();
 });
@@ -115,25 +113,21 @@ test('an expired subject read answers retryable 503 instead of 404', async () =>
     routeKey: new Uint8Array(32).fill(13),
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(9)]]) },
     receiptKeys: testReceiptKeys(),
-    requestDeadlineMs: 1,
+    requestDeadlineMs: 750,
   });
   // Compile routes and initialize Access outside the measured request.
   kernel.compile();
-  await kernel.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
+  const request = () => new Request(`http://kernel.test/v1/subjects/${id}`);
+  expect((await kernel.handle(request())).status).toBe(404);
   delayedReads = 0;
-  delayRead = true;
-  // Start elapsed time at the transport, so admission scheduling cannot consume the 1ms budget first.
-  const now = Date.now();
-  const clock = spyOn(Date, 'now').mockReturnValue(now);
-  resumeClock = () => clock.mockRestore();
+  readDelayMs = 1_500;
   try {
-    const response = await kernel.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
+    const response = await kernel.handle(request());
     expect(delayedReads).toBeGreaterThan(0);
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ code: 'deadline_exceeded', retryable: true });
   } finally {
-    delayRead = false;
-    resumeClock = undefined;
-    clock.mockRestore();
+    readDelayMs = 0;
   }
+  expect((await kernel.handle(request())).status).toBe(404);
 });
