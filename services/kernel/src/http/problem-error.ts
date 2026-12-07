@@ -171,7 +171,7 @@ export class ProblemError extends Error {
 
 export type AdmissionRefusalDetails = Readonly<{
   lane: 'normal' | 'reserved' | 'bearer';
-  stage: 'entry' | 'return' | 'capacity_check' | 'owner_readiness';
+  stage: 'entry' | 'return' | 'capacity_check' | 'owner_readiness' | 'continuation';
   reason: 'lane_queue_full' | 'shared_queue_full' | 'deadline' | 'displaced';
 }>;
 

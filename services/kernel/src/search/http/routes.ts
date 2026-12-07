@@ -54,7 +54,7 @@ import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
 import { readEmptyRecovery, type EmptyRecoveryAction, type EmptyRecoveryCandidate } from '../empty-recovery.ts';
 import { EmptyRecoveryActionsSchema, EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
-import { createStockBookRankOpenings } from './stock-book-rank-openings.ts';
+import { createBookRankContinuations, createStockBookRankOpenings } from './stock-book-rank-openings.ts';
 import type { StockBookRankOpening } from '../stock-book-rank-window.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
 import {
@@ -171,6 +171,7 @@ export function searchRoutes<App>(
     { needsAdvanced: boolean; check: AccessCheck },
     DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage
   >();
+  const bookRankContinuations = createBookRankContinuations();
 
   const trending = createTrendingSearchesService({ pool, clock });
   const mounted = knowledgeDiscoveryRoutes(app, {
@@ -585,6 +586,7 @@ export function searchRoutes<App>(
           permit: AdmissionYield,
           { needsAdvanced, check }: Awaited<ReturnType<typeof prepareMixed>>,
           stock?: StockBookRankOpening,
+          rankRequest?: string,
         ): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
           if (body.kindPage?.metadataOnly) {
             if (!discoveryKinds) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
@@ -606,6 +608,7 @@ export function searchRoutes<App>(
           if (!ownerAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
           const observeRelationRelease = createActiveRelationReleaseObserver(pool, job.deadline);
           const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
+          let continuedRank: string | undefined;
           const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(
             await searchHttpExecute(nativeBody, () =>
               discovery(
@@ -638,6 +641,9 @@ export function searchRoutes<App>(
                           confirmed() {
                             if (bookDisclosure.state === 'checked') bookDisclosure.state = 'confirmed';
                           },
+                          continued(cursor: string) {
+                            continuedRank = cursor;
+                          },
                         },
                       }
                     : {}),
@@ -656,6 +662,8 @@ export function searchRoutes<App>(
             { count: page.hits.length, next: page.next, as_of: page.as_of },
             ownerAccess ? { access: ownerAccess, actor, deadline: job.deadline, routeKey } : undefined,
           );
+          if (rankRequest && continuedRank && page.next === continuedRank && bookDisclosure.state === 'confirmed')
+            bookRankContinuations.issue(admission, rankRequest, continuedRank);
           return {
             ...page,
             ...(emptyRecovery ? { emptyRecovery } : {}),
@@ -664,23 +672,33 @@ export function searchRoutes<App>(
         }
         function mixed(shareStockRank = false): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
           set.headers['cache-control'] = 'private, no-store';
+          let rankRequest: string | undefined;
           if (
             shareStockRank &&
             discovery &&
             actor.kind === 'anonymous' &&
             body.geo === undefined &&
             body.population === undefined &&
-            body.cursor === undefined &&
             body.kindCursor === undefined &&
             body.kindPage?.cursor === undefined &&
             !body.kindPage?.metadataOnly &&
             isBookViewRequest({ ...nativeBody, representation: 'discovery-v1' })
           ) {
-            const key = canonicalize(nativeBody);
-            if (key !== undefined)
-              return bookRankOpenings(key, admission, job, { prepare: prepareMixed, read: readMixed });
+            rankRequest = canonicalize({ ...nativeBody, cursor: undefined });
+            if (rankRequest && body.cursor === undefined)
+              return bookRankOpenings(rankRequest, admission, job, {
+                prepare: prepareMixed,
+                read: (permit, prepared, stock) => readMixed(permit, prepared, stock, rankRequest),
+              });
           }
-          return admission.run('normal', job, async (permit) => readMixed(permit, await prepareMixed(permit)));
+          const credited =
+            rankRequest && body.cursor && bookRankContinuations.claim(admission, rankRequest, body.cursor);
+          return admission.run(
+            'normal',
+            job,
+            async (permit) => readMixed(permit, await prepareMixed(permit), undefined, rankRequest),
+            credited ? 'continuation' : 'entry',
+          );
         }
         async function catalogue(): Promise<SearchHttpResponse> {
           return runBookCatalogueRead(admission, job, async (permit) => {

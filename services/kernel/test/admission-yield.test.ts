@@ -206,6 +206,40 @@ test('an unfunded speculative wait takes its alternative on the live permit', as
   expect(admission.waiting).toBe(0);
 });
 
+test('a funded continuation trades a waiting position and yields three starts to ordinary FIFO work', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 8, normalQueue: 8 });
+  const blocker = gate();
+  const holding = admission.run('normal', later(), () => blocker.opened);
+  const order: string[] = [];
+  const ordinary = Array.from({ length: 8 }, (_, id) =>
+    admission.run('normal', later(), async () => order.push(`ordinary ${id}`)).catch((error: unknown) => error),
+  );
+  expect(admission.waitingNormal).toBe(8);
+  const credited = [1, 2].map((id) =>
+    admission.run('normal', later(), async () => order.push(`continuation ${id}`), 'continuation'),
+  );
+  expect(admission.waitingNormal).toBe(8);
+  await expect(admission.run('normal', later(), async () => {}, 'continuation')).rejects.toMatchObject({
+    admission: { stage: 'continuation', reason: 'lane_queue_full' },
+  });
+  for (const displaced of await Promise.all(ordinary.slice(-2)))
+    expect(displaced).toMatchObject({ admission: { stage: 'entry', reason: 'displaced' } });
+  blocker.open();
+  await Promise.all([holding, ...ordinary, ...credited]);
+  expect(order).toEqual([
+    'continuation 1',
+    'ordinary 0',
+    'ordinary 1',
+    'ordinary 2',
+    'continuation 2',
+    'ordinary 3',
+    'ordinary 4',
+    'ordinary 5',
+  ]);
+  expect(admission.waitingNormal).toBe(0);
+  expect(admission.running.normal).toBe(0);
+});
+
 test('a reserved return is bounded separately from the total available queue', async () => {
   const admission = new Admission({ permits: 3, reserved: 1, queue: 5 });
   const work = gate();

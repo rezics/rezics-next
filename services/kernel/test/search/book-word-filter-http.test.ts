@@ -55,7 +55,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const observations: { observation: DiscoveryServingObservation; observedAt: number }[] = [];
     const origin = await native.startDefaultSearchServer(
       (observation) => observations.push({ observation, observedAt: performance.now() }),
-      1,
+      { httpPermits: 1, normalQueueLimit: 4 },
     );
     const tag = await fixture.createSubject('skos:Concept', 'Sea stories');
     const other = await fixture.createSubject('skos:Concept', 'Mountain stories');
@@ -296,11 +296,13 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
-    const busy = native.barrier({
-      phase: 'request',
-      method: 'POST',
-      path: `/${predecessor.index}/_search/point_in_time?keep_alive=300000ms&allow_partial_pit_creation=false`,
-    });
+    const blockAtPit = () =>
+      native.barrier({
+        phase: 'request',
+        method: 'POST',
+        path: `/${predecessor.index}/_search/point_in_time?keep_alive=300000ms&allow_partial_pit_creation=false`,
+      });
+    const busy = blockAtPit();
     const blocker = send(10);
     let openings: Promise<Awaited<ReturnType<typeof send>>[]>;
     try {
@@ -337,6 +339,28 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       ).rows;
     const paid = await retainedRank();
     expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1, members: 1 }]);
+    const crowded = blockAtPit();
+    const active = send(10);
+    const ordinary: Promise<Awaited<ReturnType<typeof send>>>[] = [];
+    let resumed: ReturnType<typeof send>;
+    try {
+      await reach(crowded.reached, 'The ordinary search did not hold the only permit for continuation', 2_000);
+      ordinary.push(...[11, 12, 13, 14].map((limit) => send(limit)));
+      await Bun.sleep(75);
+      expect((await send(15)).response.status).toBe(503);
+      expect((await send(2, peerSplit!.next!)).response.status).toBe(503);
+      resumed = send(1, peerSplit!.next!);
+      expect((await Promise.race(ordinary)).response.status).toBe(503);
+    } finally {
+      crowded.release();
+    }
+    expect((await active).response.status).toBe(200);
+    const ordinaryLast = await resumed;
+    expect(ordinaryLast.response.status, ordinaryLast.detail).toBe(200);
+    expect(ordinaryLast.body.bookDisclosureChecked).toBe(true);
+    expect(ordinaryLast.body.hits).toEqual(first.hits.slice(1));
+    expect(ordinaryLast.body.next).toBeNull();
+    await Promise.all(ordinary);
     await until('The complete Book rank kept its physical PIT', 30_000, async () => {
       const { rows } = await fixture.inspect<{ released: boolean }>(
         `SELECT count(*) FILTER (WHERE state='owned')=0 AND count(*) FILTER (WHERE state='released')>0 AS released
@@ -345,11 +369,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       );
       return rows[0]?.released ? true : undefined;
     });
-    const ordinaryLast = page(await send(1, peerSplit!.next!), predecessor.generation);
-    expect(ordinaryLast.hits).toEqual(first.hits.slice(1));
-    expect(ordinaryLast.next).toBeNull();
+    const independentReplay = page(await send(1, peerSplit!.next!), predecessor.generation);
+    expect(independentReplay.hits).toEqual(ordinaryLast.body.hits!);
+    expect(independentReplay.next).toBeNull();
     const fromAnotherReader = page(await send(1, ordinarySplit!.next!), predecessor.generation);
-    expect(fromAnotherReader.hits).toEqual(ordinaryLast.hits);
+    expect(fromAnotherReader.hits).toEqual(ordinaryLast.body.hits!);
     expect(fromAnotherReader.next).toBeNull();
     expect(await retainedRank()).toEqual(paid);
     const editorPage = page(await send(10, undefined, 'editor'), predecessor.generation);

@@ -1356,6 +1356,7 @@ function executeDiscoverySearch(
           const { queried, execution } = stockRank;
           context.bookStockRank.retained({ queried, execution });
         }
+        if (page.next !== null && (stockRank || terminalBook)) context.bookDisclosure?.continued?.(page.next);
         retained = page.next !== null && !admitted.collectionDirectory;
         return page;
       } catch (error) {

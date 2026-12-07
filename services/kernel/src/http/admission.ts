@@ -3,6 +3,7 @@ import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
 
 export const ADMISSION_LIMITS = { permits: 8, reserved: 2, bearer: 4, queue: 32 } as const;
 export const ADMISSION_RETURN_LIMIT = 2;
+const CONTINUATION_INTERVAL = 4;
 
 export type AdmissionLane = 'normal' | 'reserved';
 export type JobContext = { deadline: number; signal?: AbortSignal };
@@ -20,6 +21,7 @@ type Limits = {
 };
 type Waiter = {
   lane: AdmissionWork;
+  queue: WaitQueue;
   stage: AdmissionRefusalDetails['stage'];
   context: JobContext;
   resolve: (release: () => void) => void;
@@ -58,6 +60,9 @@ export class Admission {
   private readonly limits: Limits & { bearer: number; returning: number };
   private readonly active = { normal: 0, reserved: 0, bearer: 0 };
   private readonly queues = { normal: waitQueue(), reserved: waitQueue(), bearer: waitQueue() };
+  private readonly continuations = waitQueue();
+  private readonly continuationLimit: number;
+  private ordinaryStarts = CONTINUATION_INTERVAL - 1;
   private queued = 0;
   private normalFollowersWaiting = 0;
   private readonly normalJobs = new WeakMap<AdmissionYield, HeldNormalJob>();
@@ -69,6 +74,9 @@ export class Admission {
       bearer: limits.bearer ?? ADMISSION_LIMITS.bearer,
       returning: limits.returning ?? ADMISSION_RETURN_LIMIT,
     };
+    this.continuationLimit = Math.floor(
+      Math.min(limits.queue, limits.normalQueue ?? limits.queue) / CONTINUATION_INTERVAL,
+    );
   }
 
   get running(): Readonly<Record<AdmissionWork, number>> {
@@ -80,7 +88,7 @@ export class Admission {
   }
 
   get waitingNormal(): number {
-    return this.queues.normal.size + this.normalFollowersWaiting;
+    return this.queues.normal.size + this.continuations.size + this.normalFollowersWaiting;
   }
 
   /** Untouched credentials need no account checkout when their next native stage cannot even queue. */
@@ -131,7 +139,7 @@ export class Admission {
     const queuedNormal = this.waitingNormal;
     // Releasing this permit drains one normal waiter synchronously. Its queue
     // position can fund the return even when the queue is currently full.
-    const handoff = this.queues.normal.size > 0 ? 1 : 0;
+    const handoff = this.queues.normal.size + this.continuations.size > 0 ? 1 : 0;
     return (
       this.queued + this.reservedNormalReturns - handoff < this.limits.queue &&
       (this.limits.normalQueue === undefined ||
@@ -177,7 +185,7 @@ export class Admission {
     lane: AdmissionWork,
     context: JobContext,
     job: (yieldPermit: AdmissionYield) => T | Promise<T>,
-    stage: 'entry' | 'owner_readiness' = 'entry',
+    stage: 'entry' | 'owner_readiness' | 'continuation' = 'entry',
   ): Promise<T> {
     let release = await measurePostHistoryPhase(lane === 'reserved' ? 'reserved_admission' : 'normal_admission', () =>
       this.acquire(lane, context, stage),
@@ -265,13 +273,16 @@ export class Admission {
       this.active[lane]++;
       return this.release(lane);
     }
-    if (lane === 'normal' && this.normalQueueFull()) {
-      throw new AdmissionRefusal({ lane, stage, reason: 'lane_queue_full' });
-    }
-    if (this.queueFull()) {
-      // An untouched bearer can retry. Keep room for work that already authenticated.
-      const displaced = lane === 'bearer' ? undefined : this.queues.bearer.tail;
-      if (!displaced) throw new AdmissionRefusal({ lane, stage, reason: 'shared_queue_full' });
+    const continuation =
+      lane === 'normal' && stage === 'continuation' && this.continuations.size < this.continuationLimit;
+    const laneFull = lane === 'normal' && this.normalQueueFull();
+    if (laneFull || this.queueFull()) {
+      // A completed rank can trade a fresh entry's waiting position. Preserve funded returns.
+      const tail = this.queues.normal.tail;
+      const bearer = !laneFull && lane !== 'bearer' ? this.queues.bearer.tail : undefined;
+      const displaced = bearer ?? (continuation && tail?.stage === 'entry' ? tail : undefined);
+      if (!displaced)
+        throw new AdmissionRefusal({ lane, stage, reason: laneFull ? 'lane_queue_full' : 'shared_queue_full' });
       this.remove(
         displaced,
         new AdmissionRefusal({ lane: displaced.lane, stage: displaced.stage, reason: 'displaced' }),
@@ -280,9 +291,10 @@ export class Admission {
 
     return new Promise((resolve, reject) => {
       const remaining = Math.max(0, context.deadline - Date.now());
-      const queue = this.queues[lane];
+      const queue = continuation ? this.continuations : this.queues[lane];
       const waiter: Waiter = {
         lane,
+        queue,
         stage,
         context,
         resolve,
@@ -326,7 +338,7 @@ export class Admission {
   }
 
   private detach(waiter: Waiter): boolean {
-    const queue = this.queues[waiter.lane];
+    const { queue } = waiter;
     const { previous, next } = waiter;
     if (!previous && queue.head !== waiter) return false;
     if (previous) previous.next = next;
@@ -346,9 +358,16 @@ export class Admission {
   }
 
   private drain(lane: AdmissionWork): void {
-    const queue = this.queues[lane];
-    while (queue.head && this.available(lane)) {
+    const ordinary = this.queues[lane];
+    while (this.available(lane)) {
+      const queue =
+        lane === 'normal' &&
+        this.continuations.head &&
+        (!ordinary.head || this.ordinaryStarts >= CONTINUATION_INTERVAL - 1)
+          ? this.continuations
+          : ordinary;
       const waiter = queue.head;
+      if (!waiter) return;
       this.detach(waiter);
       if (waiter.context.signal?.aborted) {
         waiter.reject(abortReason(waiter.context.signal));
@@ -359,6 +378,10 @@ export class Admission {
         continue;
       }
       this.active[lane]++;
+      if (lane === 'normal') {
+        this.ordinaryStarts =
+          queue === this.continuations ? 0 : Math.min(this.ordinaryStarts + 1, CONTINUATION_INTERVAL - 1);
+      }
       waiter.resolve(this.release(lane));
     }
   }

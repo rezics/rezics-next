@@ -1,6 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { DEFAULT_REQUEST_DEADLINE_MS } from '../../command/command.ts';
+import {
+  ADMISSION_LIMITS,
+  requireLiveJob,
+  type Admission,
+  type AdmissionYield,
+  type JobContext,
+} from '../../http/admission.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import {
   STOCK_BOOK_RANK_GROUP_LIMIT,
@@ -13,6 +20,28 @@ type Opening<Prepared, Page> = {
   prepare(permit: AdmissionYield): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
 };
+
+/** A locally delivered rank can fund one immediate continuation's waiting preference. */
+export function createBookRankContinuations() {
+  type Credit = { request: string; expires: number };
+  const listeners = new WeakMap<Admission, Map<string, Credit>>();
+  return {
+    issue(admission: Admission, request: string, cursor: string) {
+      const credits = listeners.get(admission) ?? new Map<string, Credit>();
+      listeners.set(admission, credits);
+      credits.delete(cursor);
+      if (credits.size >= ADMISSION_LIMITS.queue) credits.delete(credits.keys().next().value!);
+      credits.set(cursor, { request, expires: Date.now() + DEFAULT_REQUEST_DEADLINE_MS });
+    },
+    claim(admission: Admission, request: string, cursor: string) {
+      const credits = listeners.get(admission);
+      const credit = credits?.get(cursor);
+      if (!credits || !credit || credit.request !== request) return false;
+      credits.delete(cursor);
+      return credit.expires > Date.now();
+    },
+  };
+}
 
 /** Group exact waiting openings before their normal slot starts. Each native role runs in the original request scope. */
 export function createStockBookRankOpenings<Prepared, Page>() {
