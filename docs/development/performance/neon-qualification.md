@@ -39,16 +39,19 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Original recommendation | Status | Decision and evidence |
 | --- | --- | --- |
 | Phase 0 redundant indexes and strict admission reuse | Implemented | The three indexes were removed and selected Detail admission was shared in `a61a76079d983` and `893008175033f`. Preserve native guards for each admitted statement and erasure effect. |
-| Phase 0 optional matcher, release, registry, double validation, engine profile and document/history budgets | Incomplete | `b069ff8055592`, `1b8da7febb8b8` and the bounded Definition commits cover selected work. Report whole-shape savings only after checking the active owner and iterator limits. The original P0-9 claim about every relation lane becoming empty is declined based on the actual builder. |
+| Phase 0 matcher, release, registry, double validation and engine profile | Incomplete | `b069ff8055592`, `1b8da7febb8b8` and the bounded Definition commits cover selected work. A cross-request matcher needs the exact index incarnation and analysis settings in its bound key. A registry cache needs the exact release and kind selection. Count relation skips, metadata reuse and request validation on the active owner path before assigning the 2–3 engine-call budget. The original P0-9 claim about every relation lane becoming empty is declined based on the actual builder. |
 | M15 and M16 document table and History body ceilings | Implemented | `6a9bc19d85ab0` enforces table-map budgets at the document boundary. `a87f9e34be746` charges History revision payload bytes before hydration. These are bounded-input guards with separate owner receipts. |
 | Phase 1 statement lifetime and read custody | Incomplete | Bounded native statement lifetime and warm exchange landed in `ed67d4187ff03`, `75ddca3938f37` and `33a90df20c762`. The global timeout-only replacement, blanket prepared-statement conversion and one-transaction targets still lack representative evidence. |
+| Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
 | Q2 universal stateless cursors and zero WAL | Declined | Exact retirement, lost replies, selected population and continued current disclosure require recoverable witness state. The selected bound-preserving Home and Search mechanisms are `2b1dfc0af0663`, `ac5cd68345fca` and `11af549861a45`. |
 | Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. The full external Search cut still needs source, disclosure and physical generation witnesses. A single cross-owner PostgreSQL snapshot cannot establish the current OpenSearch cut on its own. |
 | Phase 2 transaction-only erasure pointer and local rate bucket | Declined | Immutable Source and each recoverable artifact/role must remain discoverable. Speculative replica credits can strand unused quota, and charging within a rolled-back command changes the accepted-attempt budget. Exact duplicate capture removal and birth name changes are installed. |
 | Phase 2 asynchronous Context, effect receipts and Auth consent | Implemented | `1eacbebb65240` moves Context repair to its native worker, `be443686df82d` batches Source roles, and `c983f9575c006` groups contiguous receipt-only admissions. The current Auth consent worker advances a bounded account/client page. Higher fanout and release qualification remain distinct gates. |
+| Phase 2 fused Create and cross-home transport | Incomplete | Preserve the original receipt, quota charging, source roles, and applications of current publication terms. One owner-local SQL exchange can batch already known inputs. Receipts, Source and History still need exact loss/retry tests before fusing their writes. Shared bulk can keep separate, ordered per-home checkpoint acknowledgements. A claim that a Book has never been cited needs authoritative current credit evidence before skipping the reverse lookup. |
 | Q5 mandatory one physical index and checkpoint | Declined | Subject and Discovery independently prove complete visibility, versioned effects and withdrawal. Native ready dispatch and shared transport can retain separate outcomes. The two-corpus design remains current. |
 | Additional checkpoint shortcut suggested by WAL attribution | Declined | The durable zero checkpoint pins original payloads against cleanup. The native retention test demonstrates that inserting the pin prevents the same cleanup previously allowed. A candidate can batch admission of already-ready homes, commit all pins, then re-read the input before applying it. |
 | Q4 ETag/body cache, Phase 3.2 partition/temporal redesign and Phase 3.3 larger OpenSearch layouts | Incomplete | A body cache must prove current disclosure before returning bytes or 304. Shard layout, physical routing, ranking equivalence and hot-row widths still need matched scale evidence. |
+| Phase 3 Fact indexes, HOT updates and full-text mapping | Incomplete | The three proved redundant indexes were removed. Remaining index removals need plans for current and historical readers. Moving indexed revision counters requires tracing native freshness checks. Flattening nested terms changes match scope unless the replacement preserves per-value identity and phrase semantics. |
 | Parallel track and the eight uncovered domains | Incomplete | Reader, Messaging, Library export and Global Context increments are listed above. Economy, Geo, Messaging, Footprint, Incentive, Achievement, Launcher and Zones still need a combined three-scale audit. Q30, Q31 and R09 are outside the verified receipts here. |
 
 Neon's nine rejected experiments remain outside the rollout. The retained decisions cover the strategy rewrite,
@@ -66,9 +69,10 @@ Discovery publication and restores one source catalogue for both arms.
 [Pinned source and commands](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification) ·
 [Runner overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/durable-check-overlay.patch)
 
-The registered A preflight returned SSH exit 255 when the proxy closed the connection. The C diagnostic
+The registered A and B preflights returned SSH exit 255 when the proxy closed the connections. The C diagnostic
 keeps the 75/15/10 proportions and has its own host and offer rate. It cannot qualify the single-A floor.
-[A preflight](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/host-a-preflight.json)
+[A preflight](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/host-a-preflight.json) ·
+[B preflight](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/host-b-preflight.json)
 
 ### Commands and revision custody
 
@@ -89,6 +93,15 @@ bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 470000 --max-ms 1500
 bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 390000 --max-ms 1100000 . -- \
   env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
   test/search/book-word-filter-http.test.ts
+
+bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 1150000 --max-ms 2200000 \
+  --returns .temp/final-book-mixed . -- env BOOK_CREATE_PAIR=1 BOOK_FINAL_MIX_RATE=250 \
+  bun run --cwd services/kernel check --tests-only test/search/final-book-mixed.test.ts
+
+bun scripts/remote-check.ts --allowed-hosts c --estimate-ms 490000 --max-ms 1300000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/search/subject-current-visibility-recovery.test.ts test/search/type-collection-rank-http.test.ts \
+  -- --test-name-pattern 'lost bulk ACK|guards a withdrawn hit'
 ```
 
 Reuse the 14 canonical-generation and Effects assertions at the unchanged tested source and the 12
@@ -99,22 +112,25 @@ from the standard native test fixtures. The combined check above uses the durabl
 
 ### Results and open gates
 
-The combined C run `mxd7c3vr-4e846cb0` passed the signed Book rank window reader, Discovery dispatch,
-Discovery projection custody, durable canonical Book birth, and exact home admission files. The Book
-filter case returned the correct first page and Detail, then failed to find a retained rank cut before
-resuming the split page. The fixture had omitted the configured rank keys when constructing the worker
-and HTTP environments. The retest at `11eafaa457595` supplies the same isolated signer to both.
+The combined C run `mxd7c3vr-4e846cb0` returned 21 passes and 7 assertion failures across its seven
+completed files, followed by a remote lifetime timeout with the eighth file pending.
+
+| File or tested boundary | Result |
+| --- | --- |
+| Book rank-window reader | 11 passed |
+| Discovery ordinary dispatch and projection custody | 8 passed across two files |
+| Durable canonical Book birth and exact home admission | 2 passed across two files |
+| Exact Book filter and rebuild | 1 failed. It returned the correct first page and Detail, then could not find a retained rank cut before resuming the split page. The test fixture omitted the configured rank keys from both the worker and HTTP environments. The fixture retest at `11eafaa457595` supplies the same isolated signer to both. |
+| Installed Subject visibility and recovery | 6 failed at the initial 60-second readiness gate. None reached the injected interruption, recovery or visibility assertions. |
+| Native public-filter generation completion | Remote lifetime timeout after 1,410 seconds, without a file verdict. A read-only query observed an adopted, sealed original Source and the Subject scan advancing in pass 3. The four scenarios have prior targeted native receipts under the standard check fixture. |
+
 [Combined check output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/final-combined-c.log) ·
 [Signed fixture retest](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/signed-book-filter-retest-c.log)
 
-All six installed Subject recovery scenarios stopped at their initial 60-second readiness gate.
-Those attempts did not reach their interruption, recovery or visibility assertions. The targeted
-retest covers lost bulk acknowledgement and a withdrawn hit under the longer cold opening budget.
+The targeted retest covers lost bulk acknowledgement and a withdrawn hit under the longer cold opening budget.
 The separate Subject generation completion and Discovery recovery receipts cover their respective
 native boundaries.
-The C mixed capture is scheduled after the native checks release the host. Both A and B preflight SSH
-connections closed before a workload started.
-[B preflight](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/host-b-preflight.json) ·
+The C mixed capture is scheduled after the native checks release the host.
 [C mixed command and sequencing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-mixed-c.zsh) ·
 [Targeted recovery retest command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/final-qualification/run-recovery-c.zsh)
 
