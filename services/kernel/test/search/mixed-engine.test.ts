@@ -111,8 +111,12 @@ test('mixed decoder preserves exact native Account revision and tagged identity 
   ])
     expect(() => readDiscoveryEngineResult(complete([{ ...hit, _source: source }]), registry, index, plan)).toThrow();
   expect(() => readDiscoveryEngineResult({ ...complete([hit]), timed_out: true }, registry, index, plan)).toThrow();
+  const nativeName = { ...hit, fields: { name_sort: ['reader'] }, sort: ['reader', ...sort] };
+  expect(
+    readDiscoveryEngineResult(complete([nativeName]), registry, index, { ...plan, sort: 'name' }).hits[0]?.sort,
+  ).toEqual(nativeName.sort);
   expect(() =>
-    readDiscoveryEngineResult(complete([{ ...hit, sort: ['wrong', ...sort] }]), registry, index, {
+    readDiscoveryEngineResult(complete([{ ...nativeName, sort: ['wrong', ...sort] }]), registry, index, {
       ...plan,
       sort: 'name',
     }),

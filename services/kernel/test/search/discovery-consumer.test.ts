@@ -93,7 +93,7 @@ test('Home validates the reduced source proof and keeps the last raw order exact
   const key: DiscoveryKey = { owner: 'semantic', kind: 'schema:Book', route: 160, id };
   const identity = discoveryDocumentId(registry, key);
   const index = 'test-discovery-g1';
-  const sort = ['A Book', id, key.kind, identity];
+  const sort = ['a book', id, key.kind, identity];
   const source = {
     ...key,
     identity,
@@ -102,9 +102,9 @@ test('Home validates the reduced source proof and keeps the last raw order exact
     partition: 10,
     source_position: '17',
     security_revision: 11,
-    name_sort: sort[0],
+    name_sort: 'A Book',
   };
-  const raw = { _index: index, _id: identity, _source: source, sort };
+  const raw = { _index: index, _id: identity, _source: source, sort, fields: { name_sort: ['a book'] } };
   expect(readProjectedDiscoveryHits(complete([raw]), registry, index, 1, 'name')).toEqual([
     { key, index, sourcePosition: '17', revision: '11', matched: [], sort },
   ]);
@@ -122,7 +122,7 @@ test('Home validates the reduced source proof and keeps the last raw order exact
   ).toThrow(SearchUnavailableError);
   expect(() =>
     readProjectedDiscoveryHits(
-      complete([{ ...raw, _source: { ...source, name_sort: 'B Book' } }]),
+      complete([{ ...raw, fields: { name_sort: ['b book'] } }]),
       registry,
       index,
       1,

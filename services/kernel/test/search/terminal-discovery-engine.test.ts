@@ -108,8 +108,9 @@ test('mixed postings bind every examined row to START and yield to retained cust
     const pit = await search.request<{ pit_id: string }>('POST', '/' + target + '/_search/point_in_time', undefined, {
       query: { keep_alive: '30s', allow_partial_pit_creation: false },
     });
+    let rankedPit = pit.body.pit_id;
     try {
-      const { candidates } = await queryDiscoveryCandidates(search, registry, target, pit.body.pit_id, {
+      const ranked = await queryDiscoveryCandidates(search, registry, target, rankedPit, {
         size: 4,
         sort: 'relevance',
         query: evidence.query,
@@ -117,14 +118,25 @@ test('mixed postings bind every examined row to START and yield to retained cust
         boost: query,
         matchEvidence: evidence,
       });
+      const { candidates } = ranked;
+      rankedPit = ranked.pit;
       expect(
         result.hits.map((hit) => [hit.key, hit.sort, hit.engineEvidence?.highlight, hit.engineEvidence?.atoms]),
       ).toEqual(candidates.map((hit) => [hit.key, hit.sort, hit.engineEvidence?.highlight, hit.engineEvidence?.atoms]));
       expect(result.hits.map((hit) => [...(hit.matched ?? [])].sort())).toEqual(
         candidates.map((hit) => [...(hit.matched ?? [])].sort()),
       );
+      const byName = await queryDiscoveryCandidates(search, registry, target, rankedPit, {
+        size: 4,
+        sort: 'name',
+        filter: plan.filter!,
+      });
+      rankedPit = byName.pit;
+      expect(byName.candidates.map(({ key, document, sort }) => [key.id, document.name_sort, sort[0]])).toEqual([
+        [book, query, 'lucent 北海'],
+      ]);
     } finally {
-      await search.request('DELETE', '/_search/point_in_time', { pit_id: [pit.body.pit_id] });
+      await search.request('DELETE', '/_search/point_in_time', { pit_id: [rankedPit] });
     }
     const own = readTerminalDiscoveryRows(result.receipt, start, target, window.incarnation, plan);
     expect(own?.map((h) => h.id).sort()).toEqual([book, series].sort());

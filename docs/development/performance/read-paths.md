@@ -953,6 +953,15 @@ use their complete validation at publication. A valid non-Subject row still
 selects retained custody, and a malformed projected row refuses the window.
 Home uses the same projected decoder with its native name sort key.
 
+Name-ordered Discovery reads the indexed `name_sort` doc value with the hit
+and compares it to the returned sort key. OpenSearch can normalize the stored
+spelling when it indexes that field. In a private OpenSearch 3.10.1 PIT, the old
+comparison rejected `Alpha` with the sort key `alpha`. The normalized key
+matched the doc value on both pages, including `İstanbul` and the unnamed
+Subject's last-place sentinel. Retained Discovery and shared Home use the same
+native-key check and preserve the raw key in continuations.
+[Native name-order control](../../../.temp/neon-performance-audit/side-effects-wave-10/terminal-projection/native-home-fixed.log)
+
 On a private OpenSearch 3.10.1 index, four alternating pairs at each of two
 widths used writer-normalized multilingual data and included a BookSeries
 examined by the mandatory posting and rejected by the Book kind predicate.

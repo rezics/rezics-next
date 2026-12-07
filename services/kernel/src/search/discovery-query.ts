@@ -17,6 +17,7 @@ import {
 export type DiscoveryOrder = 'id' | 'name' | 'relevance';
 const discoverySortTies = [{ id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }];
 export const discoveryNameSort = [{ name_sort: { order: 'asc', missing: '_last' } }, ...discoverySortTies];
+export const discoveryNameSortFields = ['name_sort'];
 export type DiscoveryCandidate = {
   key: DiscoveryUnionKey;
   document: DiscoveryDocumentValue;
@@ -58,6 +59,22 @@ function tuple(value: unknown, order: DiscoveryOrder): value is SearchSortValue[
     ? typeof value[0] === 'number' && Number.isFinite(value[0])
     : value[0] === null || (typeof value[0] === 'string' && value[0].length <= 512 && value[0].isWellFormed());
 }
+
+function matchesNameSort(hit: Record<string, unknown>, sortValue: unknown, sourceName: unknown): boolean {
+  if (hit.fields !== undefined && !record(hit.fields)) return false;
+  const values = hit.fields?.name_sort;
+  if (sourceName === null) return values === undefined && sortValue === null;
+  // The name field's normalizer determines the native key, including for
+  // non-ASCII input. The original spelling in _source remains separate.
+  return (
+    typeof sourceName === 'string' &&
+    typeof sortValue === 'string' &&
+    Array.isArray(values) &&
+    values.length === 1 &&
+    sortValue === values[0]
+  );
+}
+
 export function compareDiscoveryTuple(
   left: readonly SearchSortValue[],
   right: readonly SearchSortValue[],
@@ -129,6 +146,7 @@ export function readDiscoveryCandidates(
     )
       malformed();
     if (plan.sort === 'relevance' && hit._score !== hit.sort[0]) malformed();
+    if (plan.sort === 'name' && !matchesNameSort(hit, hit.sort[0], document.name_sort)) malformed();
     if (
       hit.matched_queries !== undefined &&
       (!Array.isArray(hit.matched_queries) || !hit.matched_queries.every((value: unknown) => typeof value === 'string'))
@@ -184,6 +202,7 @@ export async function queryDiscoveryCandidates(
       query: discoveryNativeQuery(plan),
       ...(plan.matchEvidence ? { highlight: plan.matchEvidence.highlight } : {}),
       sort,
+      ...(plan.sort === 'name' && { docvalue_fields: discoveryNameSortFields }),
       ...(plan.after ? { search_after: plan.after } : {}),
     },
     { query: { allow_partial_search_results: false, search_type: 'dfs_query_then_fetch' } },
@@ -206,11 +225,7 @@ export function readDiscoveryEngineResult(
   const candidates = readDiscoveryCandidates(body, registry, physicalTarget, plan);
   return {
     hits: candidates.map(({ key, document, index, sort, matched, engineEvidence, creditEvidence }) => {
-      if (
-        document.document_format !== DISCOVERY_DOCUMENT_FORMAT ||
-        (plan.sort === 'name' && sort[0] !== document.name_sort)
-      )
-        malformed();
+      if (document.document_format !== DISCOVERY_DOCUMENT_FORMAT) malformed();
       const ownerDocument = document.owner === 'commerce' || document.owner === 'content';
       return {
         key,
@@ -247,7 +262,7 @@ export function readProjectedDiscoveryHits(
       !record(hit) ||
       hit._index !== index ||
       !tuple(hit.sort, order) ||
-      hit.sort[0] !== (order === 'name' ? name : hit._score) ||
+      (order === 'name' ? !matchesNameSort(hit, hit.sort[0], name) : hit.sort[0] !== hit._score) ||
       hit.sort[1] !== key.id ||
       hit.sort[2] !== key.kind ||
       hit.sort[3] !== hit._id ||

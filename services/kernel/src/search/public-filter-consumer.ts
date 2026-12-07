@@ -812,7 +812,7 @@ import {
 } from './discovery.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { isBookFilterPopulationCapture } from './discovery-candidate-coverage.ts';
-import { discoveryNameSort, readDiscoveryEngineResult } from './discovery-query.ts';
+import { discoveryNameSort, discoveryNameSortFields, readDiscoveryEngineResult } from './discovery-query.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
 
 const emptyConsumerCost = (): CustodyCost => ({
@@ -2841,6 +2841,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           pit: { id: q.snapshot.pit },
           size,
           sort,
+          ...(plan.sort === 'name' && { docvalue_fields: discoveryNameSortFields }),
           ...(profile && { profile: true }),
           track_total_hits: countWindow ? size + 1 : false,
           ...(after === undefined ? {} : { search_after: after }),

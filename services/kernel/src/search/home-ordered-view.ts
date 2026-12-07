@@ -7,7 +7,7 @@ import type { DiscoveryTarget } from './account-discovery.ts';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding, type SearchSortValue } from './cursor.ts';
 import type { DiscoveryEngineHit, DiscoveryRegistry } from './discovery.ts';
 import { HOME_ORDER_SOURCE_FIELDS } from './discovery-documents.ts';
-import { discoveryNameSort, readProjectedDiscoveryHits } from './discovery-query.ts';
+import { discoveryNameSort, discoveryNameSortFields, readProjectedDiscoveryHits } from './discovery-query.ts';
 import { homeOrderObservation, homeOrderTaskGroup, lockHomeOrderRead } from './home-order-lock.ts';
 import { discoveryIndexName } from './indices.ts';
 import { decode, encode } from './public-filter-codec.ts';
@@ -249,6 +249,7 @@ export function readHomeViewPage(input: {
           pit: { id: view.pit },
           _source: HOME_ORDER_SOURCE_FIELDS,
           sort: discoveryNameSort,
+          docvalue_fields: discoveryNameSortFields,
           size,
           track_total_hits: false,
           ...(after && { search_after: after }),
