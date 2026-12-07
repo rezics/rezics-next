@@ -498,6 +498,19 @@ the same original roster. The driver skips the surplus iteration that k6 may sch
 Its ACK audit accepts all Create slots in this profile and retains the existing 6/16 check in the two mixed profiles.
 [Writer diagnostic and ACK audit](../../../scripts/performance/README.md#repeating-capacity-inputs-and-proving-which-books-were-created)
 
+The four-listener diagnostic on C restored one PostgreSQL 19.0 seed with 100 normally enrolled authors and
+two Books. It kept `fsync`, `synchronous_commit` and `full_page_writes` on. Discovery reached its active
+physical generation with both Books and all 20,480 owner frontiers complete. The Subject alias never opened
+in the 400-second starting window. One run logged repeated PostgreSQL result-shape errors in metered population
+and repair. A follow-up traced the default Subject job through home 4,096 on pass one to `reconciled` at
+revision 147. It stayed there for at least 211 seconds. That follow-up yielded no classified metered result.
+The Book offer window stayed closed. Inspect the original Source bootstrap, repair step and its receiver ACK
+at `completeSource` before repeating the capacity workload. The evidence distinguishes a stopped activation
+frontier from its preceding progressing population. It gives no Create throughput or post-ACK visibility price.
+[Physical opening](../../../.temp/neon-performance-audit/side-effects-wave-14/opening-physical-scope.log) ·
+[Worker error](../../../.temp/neon-performance-audit/side-effects-wave-14/opening-physical-scope-worker.log) ·
+[Subject phase observations](../../../.temp/neon-performance-audit/side-effects-wave-14/query-shape-c.log)
+
 The separate historical migration `b3ce641136f1` called a SQL function with a function-scoped index planning setting. It kept the exact shard, creating transaction's `xmin` and positive revision predicates, then checked that the update returned a row. Its isolated evidence applies to the 64-row compensation relation. It does not price the other identity, receipt and outbox predicates in a complete Book commit. The 9.2 and 7.5 rates above belong to their recorded releases. No matched-A rate has been identified for this exact migration. The standalone fixture retains the original predicates for an isolated comparison. [Isolated compensation function](../../../scripts/performance/book-birth-compensation.sql)
 
 ### History membership under the joint Book input
