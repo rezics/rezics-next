@@ -1631,7 +1631,7 @@ async function readSubjectNative(
           return { covered: false as const, component, revision: identity.revision, securityRevision, waitUntil };
         },
         deadline,
-        { batchTransactionSetup: summaries.reuseSnapshotEvidence },
+        { batchTransactionSetup: summaries.reuseSnapshotEvidence === true },
       );
       if (!preflight) return null;
       if (preflight.covered) return preflight.snapshot;
@@ -1887,7 +1887,7 @@ async function readSubjectNative(
           pool,
           (client) => readCurrentOn(client, check, expectedRevision, expectedSecurityRevision),
           deadline,
-          { batchTransactionSetup: summaries.reuseSnapshotEvidence },
+          { batchTransactionSetup: summaries.reuseSnapshotEvidence === true },
         );
       let snapshot = await readCurrent();
       while (snapshot?.freshnessRetry) {
