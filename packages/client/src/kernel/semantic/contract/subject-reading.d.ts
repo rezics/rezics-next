@@ -9,6 +9,12 @@ export type SubjectReadingFence = SubjectReadingFenceTuple & Readonly<{
     takenDown: boolean;
     securityRevision: string | null;
 }>;
+export type SubjectGlobalReleaseHeads = Readonly<{
+    digest: string;
+    head: number;
+    extensionDigest: string | null;
+    extensionHead: number | null;
+}>;
 export type SubjectReadingNativePort<Runtime, Connection, Release, Context, Document, CharacterDocuments, Cover, FenceTuple extends SubjectReadingFenceTuple, Fence extends SubjectReadingFence> = Readonly<{
     readContextSnapshot(connection: Connection, context: string): Promise<Context | null>;
     readActiveRelease(connection: Connection): Promise<{
@@ -16,7 +22,7 @@ export type SubjectReadingNativePort<Runtime, Connection, Release, Context, Docu
         release: Release;
     } | null>;
     readRelease(connection: Connection, digest: string): Promise<Release | null>;
-    readSubjectRevisionReleases(connection: Connection, digest: string, context: string, includeActive: boolean): Promise<{
+    readSubjectRevisionReleases(connection: Connection, digest: string, context: string, includeActive: boolean, observedGlobalHeads?: SubjectGlobalReleaseHeads | null): Promise<{
         active: {
             digest: string;
             release: Release;

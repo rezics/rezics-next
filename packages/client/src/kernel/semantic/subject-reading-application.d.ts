@@ -6,7 +6,7 @@ import type { ContentCoverRef, ContentImportedFieldGroup } from './contract/doma
 import type { SubjectComponent } from './contract/subject-values.ts';
 import type { SubjectSummaryObservation } from './contract/summaries.ts';
 export type { SubjectSummaryObservation } from './contract/summaries.ts';
-import type { SubjectReadingAuthorizationPort, SubjectReadingNativePort, SubjectReadingFenceTuple, SubjectReadingFence } from './contract/index.ts';
+import type { SubjectReadingAuthorizationPort, SubjectReadingNativePort, SubjectReadingFenceTuple, SubjectReadingFence } from './contract/subject-reading.ts';
 import type { ContextRecord } from './context.ts';
 import { type CandidateSource } from './fences.ts';
 import { type Access, type AccessCheck, type AccessClient, type Actor, type ReadDecisionEligibility, type ReadDecisions } from '../request/access.ts';

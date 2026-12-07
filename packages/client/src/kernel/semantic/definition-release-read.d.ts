@@ -3,6 +3,7 @@ import { type Release } from '@rezics/definitions';
 import type { FilterRelease } from '@rezics/filter';
 import { Pool } from 'pg';
 import { type CommandTransaction } from '../command/command.ts';
+import type { SubjectGlobalReleaseHeads } from './contract/subject-reading.ts';
 /** A published release uses its own digest. A derived layer carries the exact published base used to build it. */
 export type DefinitionReleaseSelection = {
     digest: string;
@@ -64,7 +65,7 @@ export declare function storedActiveExtension(db: Db, route: number, context: st
  */
 export declare function layeredRelease(db: Db, base: DefinitionReleaseSelection, context: string, persist?: boolean, deadline?: number): Promise<Layer>;
 /** Resolve Subject facts against their stored revision and summaries against the current base. */
-export declare function readSubjectRevisionReleases(db: Db, digest: string, context: string, includeActive: boolean): Promise<{
+export declare function readSubjectRevisionReleases(db: Db, digest: string, context: string, includeActive: boolean, observedGlobalHeads?: SubjectGlobalReleaseHeads | null): Promise<{
     active: ActiveRelease | null;
     layer: Required<DefinitionReleaseSelection>;
 }>;

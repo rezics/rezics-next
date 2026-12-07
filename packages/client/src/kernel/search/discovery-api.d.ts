@@ -303,6 +303,7 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
     bookDisclosure?: Readonly<{
         check: BookPageDisclosureCheck;
         confirmed(): void;
+        continued?(cursor: string): void;
     }>;
     /** Mounted Book requests can share an opening owner observation and yield while waiting. */
     bookOwnerAdmission?: BookOwnerAdmission;

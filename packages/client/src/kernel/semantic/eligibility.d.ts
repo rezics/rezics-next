@@ -28,7 +28,7 @@ export declare function relatedReadEligibility(resource: {
 }, ids: readonly string[]): ResourceEligibility;
 /** The detail reader owns this repeatable-read snapshot. Its identity row supplies the
  * same visibility and security revision as the public-floor point on this client. */
-export declare function readAuthorizedSubjectIdentity(pool: Pool, client: PoolClient, route: number, subject: string, authorize: (client: PoolClient) => Promise<boolean>, linkConsumer?: string): Promise<{
+export declare function readAuthorizedSubjectIdentity(pool: Pool, client: PoolClient, route: number, subject: string, authorize: (client: PoolClient) => Promise<boolean>, linkConsumer?: string, observeGlobalHeads?: boolean): Promise<{
     visibility: "visible" | "hidden" | "taken_down";
     securityRevision: string;
     redirect: string | null;
@@ -36,6 +36,10 @@ export declare function readAuthorizedSubjectIdentity(pool: Pool, client: PoolCl
     epoch: number;
     position: string;
     revision: number | null;
+    globalReleaseDigest: string | null;
+    globalReleaseHead: number | null;
+    globalExtensionDigest: string | null;
+    globalExtensionHead: number | null;
     anchorLinksCovered: boolean;
 } | null>;
 export type SubjectDetailCheck = AccessCheck & {
