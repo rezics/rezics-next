@@ -1,4 +1,4 @@
-// Run on an isolated native stack with the ordinary Auth and Search workers.
+// Run on an isolated native stack with the ordinary Auth issuer.
 import { sleep } from 'k6';
 import { sha256 } from 'k6/crypto';
 import { SharedArray } from 'k6/data';
@@ -130,10 +130,13 @@ const profiles = {
   capacity: capacitySlots,
   'book-journey': capacitySlots,
   'search-only': Array(20).fill('search').join(' '),
+  'create-only': Array(20).fill('create').join(' '),
 };
 const profile = __ENV.MIXED_PROFILE ?? 'extended';
 if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
 const searchOnly = profile === 'search-only';
+const createOnly = profile === 'create-only';
+const measureVisibility = !searchOnly && !createOnly;
 const capacityProfile = profile === 'capacity' || profile === 'book-journey';
 if ((profile === 'book-journey') !== Boolean(bookJourney))
   throw new Error('The book-journey profile requires MIXED_BOOK_JOURNEY_FIXTURE and its SHA-256');
@@ -207,7 +210,7 @@ const probeOutcomes = Object.fromEntries(
     new Counter(`index_probe_search_${name}`),
   ]),
 );
-const visibilityFamilies = searchOnly ? [] : capacityProfile ? ['subject', 'discovery'] : ['subject'];
+const visibilityFamilies = measureVisibility ? (capacityProfile ? ['subject', 'discovery'] : ['subject']) : [];
 const familyMetrics = Object.fromEntries(
   visibilityFamilies.map((family) => [
     family,
@@ -243,7 +246,7 @@ export const options = {
       gracefulStop: `${timeout * (bookJourney ? 3 : 1) + 1000}ms`,
       exec: 'mixed',
     },
-    ...(!searchOnly && {
+    ...(measureVisibility && {
       index_visibility: {
         executor: 'constant-vus',
         vus: 1,
@@ -261,7 +264,7 @@ export const options = {
     ...Object.fromEntries(Object.keys(operations).map((name) => [`mixed_${name}_valid`, ['rate==1']])),
     dropped_iterations: ['count==0'],
     mixed_settled: [`count>=${rate * seconds}`],
-    ...(!searchOnly && {
+    ...(measureVisibility && {
       mixed_setup_visible: ['rate==1'],
       index_probe_visible: ['rate==1'],
       index_visible_samples: ['count>0'],
@@ -529,7 +532,7 @@ async function observeIndex(account, book, ack, measured, limit = probeLimit) {
 export async function setup() {
   const receipts = mixCounts.replay ? prepareReplayReceipts() : [];
   const run = deterministicRunId ?? crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-  if (searchOnly) return { run, seed: null, receipts };
+  if (!measureVisibility) return { run, seed: null, receipts };
   const key = `q${run}seed`;
   const filterCase = bookJourney?.cases[0];
   const { id, response, acknowledgedAt } = create(accounts[0], key, filterCase);
@@ -556,6 +559,9 @@ export async function setup() {
 let lastReceipt;
 export function mixed({ run, seed, receipts }) {
   const index = execution.scenario.iterationInTest;
+  // The executor can schedule one iteration at the duration boundary. A paired
+  // writer diagnostic uses the same planned originals in both restored stores.
+  if (createOnly && index >= rate * seconds) return;
   if (index === 0) {
     windowStart.add(execution.scenario.startTime);
     console.info(`Mixed request window opened at ${new Date(execution.scenario.startTime).toISOString()}`);
@@ -570,7 +576,7 @@ export function mixed({ run, seed, receipts }) {
     ? { id: bookCase.second[0], detailSha256: bookCase.detailSha256 }
     : subjects.length
       ? subjects[occurrence % subjects.length]
-      : { id: seed.id, text: seed.key };
+      : seed && { id: seed.id, text: seed.key };
   started.add(1);
   const start = Date.now();
   let response, ok, createAck;
@@ -724,7 +730,7 @@ export function handleSummary({ metrics }) {
   const bookCases = bookJourney?.cases;
   const fixtureCount = bookCases
     ? new Set(bookCases.flatMap((row) => [...row.first, ...row.second])).size
-    : subjects.length || 1;
+    : subjects.length || (measureVisibility ? 1 : 0);
   const report = {
     actorAndSubjectSha256: sha256(
       JSON.stringify([
@@ -755,7 +761,13 @@ export function handleSummary({ metrics }) {
         }
       : { fixtureBooks: fixtureCount }),
     fixtureSubjects: fixtureCount,
-    searchMode: bookJourney ? 'filtered-book-journey' : rawCorpus ? 'original-title-discovery' : 'book',
+    searchMode: createOnly
+      ? null
+      : bookJourney
+        ? 'filtered-book-journey'
+        : rawCorpus
+          ? 'original-title-discovery'
+          : 'book',
     detailBodyChecked: Boolean(detailFixture || bookJourney),
     ...(detailFixture && {
       detailAcceptLanguage: 'zh-Hant,en',
@@ -830,6 +842,7 @@ export function handleSummary({ metrics }) {
     clientFailureRetries: 0,
     failures: Object.fromEntries(Object.keys(errors).map((n) => [n, values(`mixed_error_${n}`).count ?? 0])),
     indexVisibility: {
+      measured: measureVisibility,
       observed: probes.passes ?? 0,
       failed: probes.fails ?? 0,
       createFailures: values('index_probe_created').fails ?? 0,

@@ -15,8 +15,9 @@ function requireEvidence(condition, message) {
 
 // Accept k6 --log-format raw or json. Never return unrelated lines or credential material.
 export function readMixedAcks(log, report) {
+  const createOnly = report.profile === 'create-only';
   requireEvidence(
-    (report.profile === 'capacity' || report.profile === 'book-journey') &&
+    (createOnly || report.profile === 'capacity' || report.profile === 'book-journey') &&
       typeof report.createAckCapture === 'string' &&
       captureId.test(report.createAckCapture),
     'Missing mixed Book ACK capture',
@@ -52,8 +53,8 @@ export function readMixedAcks(log, report) {
       Number.isSafeInteger(a.ordinal) &&
         a.ordinal >= 0 &&
         a.ordinal < report.dispatched &&
-        [6, 16].includes(a.ordinal % 20),
-      'Invalid capacity Create ordinal',
+        (createOnly || [6, 16].includes(a.ordinal % 20)),
+      'Invalid Create ordinal',
     );
     requireEvidence(
       uuid.test(a.subjectId) && uuid.test(a.actorId) && /^[0-9a-f]{64}$/.test(a.responseSha256),

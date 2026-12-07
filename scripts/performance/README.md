@@ -174,6 +174,14 @@ Its latency is the later of the two first successful responses. Each Book contri
 
 The reported successful requests/s count semantically valid responses completed inside the fixed arrival window. The report includes late completions in total successes, along with failure causes, per-operation 503 problem codes, unfinished arrivals, dropped work, per-operation latency and visibility samples. Supply `MIXED_MIN_RPS` for a measured throughput threshold. Keep the report with the server revision, hardware, dataset, durability settings and worker configuration for the run.
 
+Use `MIXED_PROFILE=create-only` for a matched Book writer diagnostic. Supply the same ordered native Auth
+accounts with Global `subject:create` and the same `MIXED_RUN_ID` on independent restores. At `MIXED_RATE=100`
+and `MIXED_SECONDS=20`, the driver offers up to 2,000 ordinary Book POSTs using the same input keys in both arms.
+Only planned Book arrivals generate requests. The report marks visibility as unmeasured.
+Capture all Create ACKs and prove fresh native receipts and outbox events with the commands below. For an ordinary
+publisher comparison, capture the two owners' exact checkpoint settlement and oldest pending age separately.
+Use the mixed profile for release capacity and HTTP freshness qualification.
+
 ### Repeating capacity inputs and proving which Books were created
 
 `MIXED_RUN_ID` optionally fixes the 16 lowercase hexadecimal characters used to build Create labels and idempotency keys. Run each arm against an independent copy of the same initial database and index state, with the same ordered account and catalogue fixtures. Use a different capture ID per execution. Reserve the input incarnation for one paired cell. Select it outside the seed and earlier write namespaces. The mixed scenario starts its ordinal sequence at zero on every invocation. For example, the 20-second 1,000/s cell offers 2,000 Create operands, all repeated in the 60-second 1,050/s cell if both use the same incarnation and account rotation. On retained state a repeated Create can return the original HTTP 201 and body. Begin every compared arm and cell with the intended common starting state and verify fresh durable births through the native receipt audit.

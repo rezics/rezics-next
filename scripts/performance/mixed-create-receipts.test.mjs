@@ -115,6 +115,20 @@ test('the ordinary Book journey proves the same Create slots as the capacity mix
   assert.throws(() => readMixedAcks([line(first), line(last)].join('\n'), { ...book, profile: 'extended' }), /capture/);
 });
 
+test('the writer diagnostic reconciles every arrival slot with its own durable receipt', () => {
+  const writer = { ...report, profile: 'create-only', dispatched: 2 };
+  const log = [line({ ...first, ordinal: 0 }), line({ ...last, ordinal: 1 })].join('\n');
+  const acks = readMixedAcks(log, writer);
+  assert.deepEqual(
+    acks.map(({ expectedLabel }) => expectedLabel),
+    ['q0123456789abcdefw0', 'q0123456789abcdefw1'],
+  );
+  const rows = native.map((row, ordinal) => ({ ...row, ordinal }));
+  assert.equal(proveFreshBirths(acks, rows, heads, endHeads, writer).durableAckCount, 1);
+  assert.throws(() => readMixedAcks(line({ ...first, ordinal: 2 }), writer), /ordinal/);
+  assert.throws(() => readMixedAcks(log, { ...report, dispatched: 2 }), /ordinal/);
+});
+
 test('rejects a genuine old 201, a second Create event, and a receipt outside its request', () => {
   const grade = (row, upper = endHeads) => proveFreshBirths(read(), [row, native[1]], heads, upper, report);
   assert.throws(() => grade({ ...native[0], position: '10' }), /outside the native cuts/);
