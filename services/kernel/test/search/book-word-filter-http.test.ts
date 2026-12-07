@@ -274,6 +274,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const predecessor = view;
     const ordered = [edge.id, longer.id].sort();
     const assertLiveRankCut = async (filter: DiscoveryFilterDocument) => {
+      // A named Book request stores its filter on the bootstrap for the shared registration.
       const { rows } = await fixture.inspect<{ tracked: boolean }>(
         `SELECT EXISTS (
            SELECT FROM semantic.public_filter_read_definition d
@@ -281,8 +282,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
            JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(b.partition_no,b.queried)
            JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
            WHERE d.partition_no=0 AND d.release_digest=$1 AND r.physical_target=$2
-             AND semantic.public_filter_native_json(d.capture::jsonb)->'filterDocument'=$3::jsonb
-             AND semantic.discovery_book_view_capture(d.capture) AND o.state='open'
+             AND semantic.public_filter_native_json(coalesce(b.book_request_capture,d.capture)::jsonb)->'filterDocument'=$3::jsonb
+             AND semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture)) AND o.state='open'
              AND o.book_rank_copy_cut IS NOT NULL
          ) AS tracked`,
         [fixture.release.digest, predecessor.index, JSON.stringify(filter)],
