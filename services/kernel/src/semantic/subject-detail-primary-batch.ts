@@ -1,6 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
 import { hasQueryAccounting } from '../database/pool.ts';
-import type { AccessCheck } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { authorizeObservedSubjectIdentity, type SubjectDetailIdentity } from './eligibility.ts';
 import readIdentity from './read-subject-identity.sql';
@@ -29,7 +28,7 @@ type Member = {
   subject: string;
   linkConsumer: string;
   deadline: number;
-  authorize: AccessCheck;
+  authorize(client: PoolClient): Promise<boolean>;
   finish(client: PoolClient, identity: SubjectDetailIdentity, rows: SubjectReadRow[]): Promise<() => void>;
   missing(): void;
   fallback(): void;
@@ -133,7 +132,7 @@ export function readCoveredSubjectPrimary<T>(
   subject: string,
   linkConsumer: string,
   deadline: number,
-  authorize: AccessCheck,
+  authorize: (client: PoolClient) => Promise<boolean>,
   read: (client: PoolClient, identity: SubjectDetailIdentity, rows: SubjectReadRow[]) => Promise<T>,
 ): Promise<T | null | undefined> | undefined {
   if (currentReadSnapshot(pool) || hasQueryAccounting(pool)) return;
