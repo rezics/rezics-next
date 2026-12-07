@@ -923,27 +923,72 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     gap = (await minimizeLaterLink()).value;
   }
   expect(gap).toBe('outbox-effects-not-dispatched');
+  const originalLink = (await readCommittedProjectionEnvelope(f.admin, laterOrigin, 64, 'projector'))!.events[
+    laterLocator.eventSeq
+  ]!;
+  expect(originalLink.type).toBe(LINKS_CHANGED);
   const locatorEffect = createSemanticLocatorEffect(f.pool);
   const canonicalEffect = createCanonicalGenerationWakeEffect(f.pool);
-  const relay = effectsRelay(
+  const effects = registerEffects(
+    [
+      { ...locatorEffect, types: [LINKS_CHANGED, SEMANTIC_LOCATOR_SCHEDULED] },
+      { ...canonicalEffect, types: [LINKS_CHANGED] },
+    ],
     f.pool,
-    registerEffects(
-      [
-        { ...locatorEffect, types: [LINKS_CHANGED, SEMANTIC_LOCATOR_SCHEDULED] },
-        { ...canonicalEffect, types: [LINKS_CHANGED] },
-      ],
-      f.pool,
-    ),
   );
+  const relay = effectsRelay(f.pool, effects);
+  const enqueue = effects.enqueue;
+  const lostEnqueueReply = new Error('Interrupted after enqueuing the relation effects');
+  let enqueueInterrupted = false;
+  effects.enqueue = async (envelopes) => {
+    await enqueue(envelopes);
+    if (!enqueueInterrupted && envelopes.some(({ position }) => position === laterOrigin.position)) {
+      enqueueInterrupted = true;
+      throw lostEnqueueReply;
+    }
+  };
   await launchWork({ databaseUrl: process.env.DATABASE_URL! });
   try {
     const deadline = Date.now() + 15_000;
     while (gap !== null && Date.now() < deadline) {
-      await relay.run(partition);
+      await relay.run(partition).catch((error: unknown) => {
+        if (error !== lostEnqueueReply) throw error;
+      });
       gap = (await minimizeLaterLink()).value;
       if (gap !== null) await Bun.sleep(25);
     }
     expect(gap).toBeNull();
+    expect(enqueueInterrupted).toBe(true);
+    const inputs = await f.admin.query<{ consumer: string; coordinate_only: boolean; input: string }>(
+      `SELECT receipt.consumer,receipt.coordinate_only,workflow.inputs AS input
+       FROM core.history_event_consumer receipt JOIN dbos.workflow_input workflow
+         ON workflow.workflow_uuid=receipt.workflow_id
+       WHERE (receipt.partition_no,receipt.position,receipt.event_seq)=($1,$2,$3)
+       ORDER BY receipt.consumer`,
+      [partition, laterOrigin.position.toString(), laterLocator.eventSeq],
+    );
+    expect(inputs.rows.map(({ consumer }) => consumer)).toEqual([
+      'semantic_canonical_generation',
+      'semantic_erasure_locator',
+    ]);
+    let originalBytes = 0;
+    let coordinateBytes = 0;
+    for (const { consumer, coordinate_only, input } of inputs.rows) {
+      expect(coordinate_only).toBe(true);
+      const decoded = JSON.parse(input);
+      expect(decoded.json).toEqual([
+        consumer,
+        {
+          source: `urn:rezics:log:${partition}.${laterOrigin.epoch}`,
+          sequence: laterOrigin.position.toString().padStart(19, '0'),
+          type: LINKS_CHANGED,
+        },
+      ]);
+      originalBytes += Buffer.byteLength(JSON.stringify({ ...decoded, json: [consumer, originalLink] }));
+      coordinateBytes += Buffer.byteLength(input);
+    }
+    expect(coordinateBytes).toBeLessThan(originalBytes);
+    console.info(`SEMANTIC_LINK_EFFECT_INPUTS original_bytes=${originalBytes} coordinate_bytes=${coordinateBytes}`);
     expect(
       (
         await f.admin.query(

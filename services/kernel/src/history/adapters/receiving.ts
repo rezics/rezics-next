@@ -14,7 +14,9 @@ import {
 } from '../../command/command.ts';
 import { withConnection } from '../../database/pool.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
+import { LINKS_CHANGED } from '../../semantic/events.ts';
 import { agentIdentityCopyRetentionGap } from './agent-identity-source.ts';
+import { semanticLinkReceivingGap } from './semantic-link-consumer.ts';
 import { lockNativeFamilyCoverage, type NativeFamilyCoverage } from './family-coverage-state.ts';
 import zoneSource from './zone-consumers.sql';
 import { nativePool } from './handles.ts';
@@ -294,21 +296,25 @@ export async function observeZoneHistoryConsumerClosure(
   };
 }
 
-async function isZoneHistoryArtifact(tx: CommandTransaction, artifact: HistoryArtifact): Promise<boolean> {
+async function receivingSourceKind(
+  tx: CommandTransaction,
+  artifact: HistoryArtifact,
+): Promise<'zone' | 'semantic-link' | null> {
   if (artifact.locator.artifactType === 'command-receipt/v1') {
     const kind = nativeReceiptKind(artifact.locator.commandKindId);
-    return kind !== undefined && ZONE_RECEIPT_KIND_SET().has(kind);
+    return kind !== undefined && ZONE_RECEIPT_KIND_SET().has(kind) ? 'zone' : null;
   }
-  if (artifact.locator.artifactType === 'outbox-event/v1') {
+  if (artifact.locator.artifactType === 'outbox-event/v1' && artifact.locator.partitionNo === artifact.partition) {
     const event = (
       await tx.query<{ type: string }>(
         `SELECT type FROM core.outbox WHERE partition_no=$1 AND position=$2 AND event_seq=$3 FOR SHARE`,
         [artifact.partition, artifact.locator.position.toString(), artifact.locator.eventSeq],
       )
     ).rows[0];
-    return event !== undefined && ZONE_EVENT_TYPE_SET().has(event.type);
+    if (event?.type === LINKS_CHANGED) return 'semantic-link';
+    return event !== undefined && ZONE_EVENT_TYPE_SET().has(event.type) ? 'zone' : null;
   }
-  return false;
+  return null;
 }
 
 function scopeDigest(artifact: HistoryArtifact): Buffer {
@@ -373,7 +379,8 @@ export async function recordHistoryReceivingProof(
     return 'history-receiving-barrier-home-unavailable';
   if (hasLiveCommandTransaction(tx) && currentCommand(tx).partition !== partition)
     return 'history-receiving-artifact-home-unavailable';
-  const zoneArtifact = await isZoneHistoryArtifact(tx, { partition, locator, accounts: [] });
+  const sourceKind = await receivingSourceKind(tx, { partition, locator, accounts: [] });
+  const zoneArtifact = sourceKind === 'zone';
   if (context?.discriminant?.kind === 'zone-cleanup' && !zoneArtifact)
     return 'zone-history-receiving-artifact-mismatch';
   if (zoneArtifact) {
@@ -400,14 +407,17 @@ export async function recordHistoryReceivingProof(
   }
   if (!(await lockHistoryBarrier(tx, barrier))) throw new TypeError('History barrier mismatch');
   const encoded = Buffer.from(encodeLocator(locator));
-  const custodyGap = await historyReceivingGap(
-    tx,
-    partition,
-    locator,
-    remoteLibraryBulkReceipt ? undefined : barrier,
-    pool,
-    context,
-  );
+  const custodyGap =
+    sourceKind === 'semantic-link' && locator.artifactType === 'outbox-event/v1'
+      ? await semanticLinkReceivingGap(tx, locator)
+      : await historyReceivingGap(
+          tx,
+          partition,
+          locator,
+          remoteLibraryBulkReceipt ? undefined : barrier,
+          pool,
+          context,
+        );
   if (custodyGap) return custodyGap;
   if (!(await historyPhysicalProof(tx, partition, locator))) throw new TypeError('History physical copy remains');
   const rows = await nativeScope(tx, partition, locator.artifactType, encoded);
@@ -650,7 +660,8 @@ async function nativeReceipt(
     artifact.locator.commandKindId === LIBRARY_BULK_TARGET_COMMAND_KIND_ID &&
     artifact.partition !== partitionOf(barrier.accountRoute);
   if (artifact.partition !== partitionOf(barrier.accountRoute) && !remoteLibraryBulkReceipt) return null;
-  const zoneArtifact = await isZoneHistoryArtifact(tx, artifact);
+  const sourceKind = await receivingSourceKind(tx, artifact);
+  const zoneArtifact = sourceKind === 'zone';
   if (context?.discriminant?.kind === 'zone-cleanup' && !zoneArtifact) return null;
   if (zoneArtifact) {
     const closure = await observeZoneHistoryConsumerClosure(
@@ -662,17 +673,18 @@ async function nativeReceipt(
     if (closure.state === 'pending') return null;
   }
   if (!(await lockHistoryBarrier(tx, barrier))) return null;
-  if (
-    await historyReceivingGap(
-      tx,
-      artifact.partition,
-      artifact.locator,
-      remoteLibraryBulkReceipt ? undefined : barrier,
-      pool,
-      context,
-    )
-  )
-    return null;
+  const gap =
+    sourceKind === 'semantic-link' && artifact.locator.artifactType === 'outbox-event/v1'
+      ? await semanticLinkReceivingGap(tx, artifact.locator)
+      : await historyReceivingGap(
+          tx,
+          artifact.partition,
+          artifact.locator,
+          remoteLibraryBulkReceipt ? undefined : barrier,
+          pool,
+          context,
+        );
+  if (gap) return null;
   const digest = scopeDigest(artifact);
   const encoded = Buffer.from(encodeLocator(artifact.locator));
   const rows = await nativeScope(tx, artifact.partition, artifact.locator.artifactType, encoded);

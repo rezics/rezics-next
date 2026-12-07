@@ -20,12 +20,17 @@ export { DBOS_SCHEMA } from '../work/client.ts';
 export const EFFECTS_QUEUE = 'effects';
 export const EFFECTS_CONSUMER = 'effects';
 
+export type EffectCoordinates = Pick<CloudEvent, 'source' | 'sequence' | 'type'>;
 export type Effect = {
   name: string;
   types: string[];
   delivery?: undefined;
   queue?: typeof MEDIA_QUEUE | 'governance';
   run(event: CloudEvent): Promise<void>;
+  coordinateInput?: {
+    types: readonly string[];
+    run(event: EffectCoordinates): Promise<void>;
+  };
   admit?: (client: PoolClient, event: CloudEvent) => Promise<void>;
 };
 export type NativeEffect = {
@@ -92,6 +97,13 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
   for (const effect of effects) {
     if (!/^[a-z][a-z0-9_]{0,62}$/.test(effect.name)) throw new RangeError(`Invalid effect name: ${effect.name}`);
     if (byName.has(effect.name)) throw new RangeError(`Duplicate effect name: ${effect.name}`);
+    if (
+      effect.delivery !== 'native' &&
+      effect.coordinateInput?.types.some(
+        (type) => !effect.types.includes(type) || isIdentityOriginalEffect(effect, { type }),
+      )
+    )
+      throw new TypeError(`Invalid coordinate-only events for effect ${effect.name}`);
     byName.set(effect.name, effect);
     for (const type of new Set(effect.types)) {
       if (type === 'com.rezics.history.minimized.v1') throw new TypeError('A minimized marker has no effect consumers');
@@ -104,20 +116,33 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
   }
 
   const runEffect = DBOS.registerStep(
-    async (name: string, event: CloudEvent) => {
+    async (name: string, event: CloudEvent | EffectCoordinates) => {
       const effect = byName.get(name);
       if (!effect?.run) throw new Error('Unknown durable effect');
-      if (isIdentityOriginalEffect(effect, event)) {
-        const selected = pool ?? compatibilityPool;
-        if (!selected) throw new Error('Identity original requires the actual work Pool');
-        requireIdentityFxOriginalDispatch(effect, selected);
-      }
-      await effect.run(event);
       const selected = pool ?? compatibilityPool;
+      const coordinateOnly = !('data' in event);
+      if (coordinateOnly) {
+        if (
+          effect.delivery === 'native' ||
+          !effect.coordinateInput?.types.includes(event.type) ||
+          Object.keys(event).length !== 3 ||
+          typeof event.source !== 'string' ||
+          typeof event.sequence !== 'string'
+        )
+          throw new TypeError('Invalid coordinate-only effect input');
+        await effect.coordinateInput.run(event);
+      } else {
+        if (isIdentityOriginalEffect(effect, event)) {
+          if (!selected) throw new Error('Identity original requires the actual work Pool');
+          requireIdentityFxOriginalDispatch(effect, selected);
+        }
+        await effect.run(event);
+      }
       if (selected)
         await selected.query(
-          "UPDATE core.history_event_consumer SET state='completed' WHERE workflow_id=$1 AND state='open'",
-          [DBOS.workflowID],
+          `UPDATE core.history_event_consumer SET state='completed',coordinate_only=$3
+           WHERE workflow_id=$1 AND consumer=$2 AND state='open'`,
+          [DBOS.workflowID, name, coordinateOnly],
         );
     },
     { name: 'effect.run', retriesAllowed: true, intervalSeconds: 1, backoffRate: 2, maxAttempts: 10 },
@@ -134,7 +159,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
     { name: 'effect.locator.done', retriesAllowed: true, maxAttempts: 10 },
   );
   const workflow = DBOS.registerWorkflow(
-    async (name: string, event: CloudEvent) => {
+    async (name: string, event: CloudEvent | EffectCoordinates) => {
       await runEffect(name, event);
       if (ERASURE_LOCATOR_EFFECTS.has(name)) await done(DBOS.workflowID!);
     },
@@ -254,6 +279,13 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
           );
           for (const { envelope, eventSeq, event, effect } of jobs) {
             if (isIdentityOriginalEffect(effect, event)) requireIdentityFxOriginalDispatch(effect, locatorPool());
+            const input = effect.coordinateInput?.types.includes(event.type)
+              ? {
+                  source: `urn:rezics:log:${envelope.partition}.${envelope.epoch}`,
+                  sequence: envelope.position.toString().padStart(19, '0'),
+                  type: event.type,
+                }
+              : event;
             const queue = ERASURE_LOCATOR_EFFECTS.has(effect.name)
               ? LOCATOR_EFFECTS_QUEUE
               : (effect.queue ?? EFFECTS_QUEUE);
@@ -264,7 +296,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
               ...(queue === 'governance'
                 ? {}
                 : { enqueueOptions: { queuePartitionKey: `${effect.name}:${partition}` } }),
-            })(effect.name, event);
+            })(effect.name, input);
           }
         }),
       );

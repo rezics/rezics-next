@@ -21,6 +21,7 @@ import {
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
   IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
+  LINKS_CHANGED,
   SEMANTIC_ERASURE_PROGRESS,
   SEMANTIC_EVENTS,
 } from './events.ts';
@@ -29,7 +30,8 @@ import {
   SEMANTIC_LOCATOR_ADVANCED,
   SEMANTIC_LOCATOR_SCHEDULED,
 } from './erasure-locator-receipt.ts';
-import type { Effect } from '../events/effects.ts';
+import type { Effect, EffectCoordinates } from '../events/effects.ts';
+import type { CloudEvent } from '../events/log.ts';
 import { recordSemanticSourceCommit, recordSemanticSourceDisposition } from './erasure-producer.ts';
 
 export const SEMANTIC_ERASURE_SCHEDULED = 'com.rezics.semantic.erasure.scheduled.v1';
@@ -1162,7 +1164,7 @@ async function settleLocatorObligation(
  * A replay sees the permanent source cursor, even when DBOS has lost its step result.
  */
 export function createSemanticLocatorEffect(pool: Pool): Effect {
-  return {
+  const effect = {
     name: 'semantic_erasure_locator',
     types: [
       ...Object.keys(SEMANTIC_EVENTS).filter(
@@ -1190,14 +1192,15 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
       'com.rezics.zone.deleted.v1',
       'com.rezics.zone.restored.v1',
     ],
-    async run(envelope) {
+    async run(envelope: EffectCoordinates | CloudEvent) {
       const match = /^urn:rezics:log:(\d+)\.(\d+)$/.exec(envelope.source);
       if (!match) throw new TypeError('Invalid native Semantic envelope source');
       const partition = Number(match[1]);
-      const position =
-        envelope.type === SEMANTIC_LOCATOR_SCHEDULED
-          ? (envelope.data as { position: string }).position
-          : envelope.sequence;
+      let position = envelope.sequence;
+      if (envelope.type === SEMANTIC_LOCATOR_SCHEDULED) {
+        if (!('data' in envelope)) throw new TypeError('Semantic locator continuation requires a source position');
+        position = (envelope.data as { position: string }).position;
+      }
       const checkpoint = await withConnection(pool, (tx) =>
         tx.query(
           `SELECT after_store,after_key::text,after_account::text,after_role,complete
@@ -1295,4 +1298,5 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
       });
     },
   };
+  return { ...effect, coordinateInput: { types: [LINKS_CHANGED], run: effect.run } };
 }

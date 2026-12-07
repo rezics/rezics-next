@@ -126,7 +126,10 @@ export function bindIdentityOriginalEffect<E extends HistoryHandle>(
   return value;
 }
 
-export function isIdentityOriginalEffect(effect: { name: string; types: string[] }, event: CloudEvent): boolean {
+export function isIdentityOriginalEffect(
+  effect: { name: string; types: string[] },
+  event: Pick<CloudEvent, 'type'>,
+): boolean {
   return effect.name === IDENTITY_FX_EFFECT && event.type === IDENTITY_FX_EVENT;
 }
 

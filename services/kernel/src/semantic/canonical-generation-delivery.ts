@@ -4,13 +4,14 @@ import { deadlineClient } from '../access/authenticate.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { type CommandTransaction, DEFAULT_REQUEST_DEADLINE_MS, noEffect, runCommand } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { Effect } from '../events/effects.ts';
+import type { Effect, EffectCoordinates } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import {
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
   CANONICAL_GENERATION_DELIVERED,
   CANONICAL_GENERATION_REBUILD_CONTINUED,
+  LINKS_CHANGED,
   SEMANTIC_ERASURE_PROGRESS,
   SEMANTIC_EVENTS,
 } from './events.ts';
@@ -51,7 +52,7 @@ function copyPage(input: CanonicalGenerationPageRequest): CanonicalGenerationPag
   return { after, limit, ...(input.unannouncedOnly === true && { unannouncedOnly: true as const }) };
 }
 
-function nativeHome(event: CloudEvent): number {
+function nativeHome(event: EffectCoordinates): number {
   const source = /^urn:rezics:log:(0|[1-9][0-9]*)\.([1-9][0-9]*)$/.exec(event.source);
   const partition = Number(source?.[1]);
   const epoch = Number(source?.[2]);
@@ -259,15 +260,15 @@ export function createCanonicalGenerationWakeEffect(pool: Pool): Effect {
     tail = pending.catch(() => {});
     return pending;
   }
-  return {
+  const effect = {
     name: 'semantic_canonical_generation',
     types,
-    async run(event) {
+    async run(event: EffectCoordinates | CloudEvent) {
       nativeHome(event);
       // Previously queued context wakes still need to complete their delivery.
       if (event.type === contextDirectoryChanged) return;
       if (event.type === CANONICAL_GENERATION_CONTINUATION) {
-        if (!Value.Check(SEMANTIC_EVENTS[CANONICAL_GENERATION_CONTINUATION], event.data))
+        if (!('data' in event) || !Value.Check(SEMANTIC_EVENTS[CANONICAL_GENERATION_CONTINUATION], event.data))
           throw new TypeError('Invalid canonical generation continuation');
         await resumeCanonicalGenerationDelivery(pool, event.data as CanonicalGenerationPageRequest);
       } else {
@@ -276,4 +277,5 @@ export function createCanonicalGenerationWakeEffect(pool: Pool): Effect {
       }
     },
   };
+  return { ...effect, coordinateInput: { types: [LINKS_CHANGED], run: effect.run } };
 }

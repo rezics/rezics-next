@@ -10,12 +10,16 @@ SELECT CASE
   ) THEN 'semantic-link-publication-pending'
   WHEN effects.partition_no IS NULL THEN 'outbox-effects-not-dispatched'
   WHEN (
-    SELECT count(*) FROM core.history_event_consumer AS receipt
-    WHERE (receipt.partition_no, receipt.position, receipt.event_seq) =
-      (event.partition_no, event.position, event.event_seq)
-      AND receipt.consumer IN ('semantic_erasure_locator', 'semantic_canonical_generation')
-      AND receipt.state = 'completed'
-  ) <> 2 THEN 'semantic-link-effect-receipts-pending'
+    SELECT count(*) = 2 AND bool_and(
+      receipt.consumer IN ('semantic_erasure_locator', 'semantic_canonical_generation')
+      AND receipt.state = 'completed' AND receipt.coordinate_only
+    )
+    FROM (
+      SELECT consumer, state, coordinate_only FROM core.history_event_consumer
+      WHERE (partition_no, position, event_seq) = (event.partition_no, event.position, event.event_seq)
+      ORDER BY consumer LIMIT 3 FOR SHARE
+    ) AS receipt
+  ) IS NOT TRUE THEN 'semantic-link-effect-receipts-pending'
   WHEN NOT EXISTS (
     SELECT 1 FROM semantic.erasure_delivery AS delivery
     WHERE (delivery.partition_no, delivery.source_position) = (event.partition_no, event.position)
@@ -32,5 +36,5 @@ LEFT JOIN core.consumer_checkpoint AS effects ON effects.partition_no = event.pa
   AND effects.consumer = 'effects' AND effects.epoch = event.epoch AND effects.position >= event.position
 WHERE (event.partition_no, event.position, event.event_seq) =
   (:partition::integer, :position::text::bigint, :event_seq::integer)
-  AND event.type = :event_type::text AND event.payload_state = 'present'
+  AND event.type = :event_type::text AND event.payload_state = :payload_state::text
 LIMIT 1;

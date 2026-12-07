@@ -709,11 +709,21 @@ receiving completion and rollback. The platform hold scenario reached the requir
 `:hold` route, which returned 404.
 [Mounted History evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/native-link-history-custody.log)
 
-The two relation effects use the event coordinates and type. Their generic dispatcher currently
-stores the whole event in DBOS. The next receiving change should give these effect inputs a
-coordinate-only contract and record that disposition at admission. Account History can then use
-the exact per-slot dispositions for receiving closure. A completed workflow or a minimized
-outbox slot alone cannot prove that its persisted SDK argument has been cleared.
+The two relation effects now enqueue the event source, sequence and type. The runtime records
+that input form on the exact consumer receipt after the handler succeeds. Replaying dispatch
+uses the original workflow identity. Other event types keep their declared input contract,
+including the locator continuation's older source position and the canonical scan cursor.
+History checks the two completed coordinate-only receipts and their exact slot, and refuses
+unexpected consumers. Same-home account receiving verifies the original barrier, retained
+association, physical minimization and current owner state using the same native evidence.
+The selected History original still needs a measured local allocation and routing for this
+artifact before its default service can claim that coverage.
+Mounted run `mxcn1edp-5a3927cf` interrupted dispatch after both workflows were enqueued and
+retried the original slot. Its two stored inputs totaled 371 bytes. Serializing the same
+event under the previous input contract would have taken 2,867 bytes. Same-home Account
+History rejected a completed receipt without the coordinate-only evidence and verified the
+committed proof using a real account tombstone. The effects admission regressions also passed.
+[Mounted coordinate-only effects](../../../.temp/neon-performance-audit/side-effects-wave-3/context-withdrawal/native-coordinate-effects-final.log)
 
 Global adoption now uses one indexed registration existence check in its origin insert and
 emits the changed Global keys. The Semantic work module starts the repair relay with its native
