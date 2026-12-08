@@ -2376,14 +2376,46 @@ async function readAdmittedSubjectPage(
     mode: 'authorize' | 'observed' | 'book' = 'authorize',
   ): Promise<{
     references: Awaited<ReturnType<typeof readRelatedNative>>;
-    summaries?: Map<string, DisplaySummary | null>;
+    summaries?: Map<string, Pick<DisplaySummary, 'type' | 'types' | 'cover'> | null>;
   }> {
     return withReadTransaction(
       pool,
       async (client) => {
         const allowed = mode === 'authorize' ? await decide(client, ids) : null;
-        const bookReference =
-          mode === 'book' && ids.length === 1 ? await ports.readBookRelatedReference?.(client, ids[0]!) : undefined;
+        const readBook = mode === 'book' && ids.length === 1 ? ports.readBookRelatedReference : undefined;
+        const original = ids[0]!;
+        const native = decide.anonymousSubjectRead;
+        const book =
+          readBook &&
+          (native
+            ? await native.read(
+                client,
+                async (bounded, databaseDeadline) => {
+                  const row = await readBook(bounded, original, databaseDeadline);
+                  return { row, ...(row.accessObservation && { observation: row.accessObservation }) };
+                },
+                async (reference, observed) => {
+                  const type = reference.coverlessType;
+                  const definition = type && reference.active?.release.types[type];
+                  if (!type || !definition || !observed || !Object.hasOwn(reference.references, original))
+                    return { reference };
+                  const types = [...new Set([type, ...definition.bases])];
+                  if (types.includes('schema:CreativeWork')) return { reference };
+                  const allowed = observed([original], new Set([original]));
+                  if (!allowed) return { reference };
+                  const visible = allowed.get(original) === true;
+                  return {
+                    reference,
+                    projection: {
+                      references: visible ? reference.references : {},
+                      summaries: new Map(visible ? [[original, { type, types, cover: null }]] : []),
+                    },
+                  };
+                },
+              )
+            : { reference: await readBook(client, original) });
+        if (book && 'projection' in book && book.projection) return book.projection;
+        const bookReference = book?.reference;
         // Book labels stay provisional until the Summary batch authorizes their original ids.
         const references =
           bookReference?.references ??

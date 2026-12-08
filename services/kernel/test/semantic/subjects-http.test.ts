@@ -664,9 +664,13 @@ test('public Detail shares one normal permit and one current permission observat
             ) && authorBinding(execution),
         );
         expect(labels).toBeGreaterThanOrEqual(0);
-        expect(summary).toBeGreaterThan(labels);
+        expect(statements[labels]!.statement).toContain('AS "accessObservation"');
+        expect(summary).toBe(-1);
+        expect(body.related[writerId]).toMatchObject({
+          types: [...new Set(['schema:Person', ...bundledRelease.types['schema:Person']!.bases])],
+          cover: null,
+        });
         const connectionId = statements[labels]!.connectionId;
-        expect(statements[summary]!.connectionId).toBe(connectionId);
         const relatedRead = statements.slice(labels).filter((execution) => execution.connectionId === connectionId);
         const relatedCommit = relatedRead.findIndex((execution) => /^COMMIT/.test(execution.statement));
         expect(relatedCommit).toBeGreaterThan(0);
@@ -675,18 +679,10 @@ test('public Detail shares one normal permit and one current permission observat
           relatedSnapshot.some(({ statement }) => statement === activeReleasePointer['~standard'].query.text),
         ).toBe(false);
         expect(relatedSnapshot.some(({ statement }) => /^SET LOCAL plan_cache_mode/.test(statement))).toBe(false);
-        const relatedPermissions = relatedSnapshot.filter(
-          (execution) => execution.statement === anonymousPermission['~standard'].query.text,
-        );
-        expect(relatedPermissions).toHaveLength(1);
-        expect(relatedPermissions.every(authorBinding)).toBe(true);
         expect(
-          statements
-            .slice(labels + 1, summary)
-            .some(
-              (execution) => execution.connectionId === connectionId && /^(COMMIT|ROLLBACK)/.test(execution.statement),
-            ),
-        ).toBe(false);
+          relatedSnapshot.filter(({ statement }) => statement === anonymousPermission['~standard'].query.text),
+        ).toHaveLength(0);
+        expect(relatedSnapshot.slice(1).some(({ statement }) => statement.includes('FROM core.partition'))).toBe(false);
         const beforeContinuation = trace.records.length;
         const continuation = await app.handle(
           new Request(`http://kernel.test${path}`, {
@@ -711,6 +707,17 @@ test('public Detail shares one normal permit and one current permission observat
         signedTrace = { start: signedSqlStart, end: trace.records.length };
         expect(signed.status, signedBody).toBe(200);
         expect(JSON.parse(signedBody)).toMatchObject({ subject: { id }, related });
+        expect(JSON.parse(signedBody).related[writerId]).toEqual(body.related[writerId]);
+        expect(
+          trace.records
+            .slice(signedSqlStart)
+            .some(
+              (execution) =>
+                [readSummaries['~standard'].query.text, readLanguageSummaries['~standard'].query.text].includes(
+                  execution.statement,
+                ) && authorBinding(execution),
+            ),
+        ).toBe(true);
         expect(signedBody).not.toContain(hiddenId);
         expect(run.mock.calls.slice(signedStart).filter(([lane]) => lane === 'normal')).toHaveLength(1);
         const beforeWithdrawal = trace.records.length;

@@ -9,6 +9,7 @@ import type { Item } from './contract/item-values.ts';
 import { RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
 import { observedActiveRelease, routeZeroReleasePointer } from './definition-release-read.ts';
 import { withReadTransaction } from './read.ts';
+import { slotId } from './slots.ts';
 import readRelatedStatement from './read-related.sql';
 import readRelatedIdentities from './read-related-identities.sql';
 
@@ -139,7 +140,7 @@ function relatedReader(
   authorize?: (visible: ReadonlySet<string>) => Promise<ReadonlyMap<string, boolean>>,
   observed?: Map<string, RelatedState>,
 ) {
-  return async (client: PoolClient) => {
+  return async (client: Queryable) => {
     const episode: RelatedEpisode = observed ? { ids: [...ids], pending: Promise.resolve(observed) } : { ids: [] };
     const states = await loadRelatedInEpisode(client, ids, episode);
     const decisions = authorize
@@ -185,34 +186,68 @@ export async function readRelated(
 }
 
 /** Project one Book reference and the active Definitions pointer on the same native snapshot. */
-export async function readBookRelatedReference(client: PoolClient, id: string) {
+export async function readBookRelatedReference(client: Queryable, id: string, databaseDeadline?: string) {
   const ids = [id];
   const bindings = relatedBindings(ids);
   const empty: Awaited<ReturnType<typeof readRelated>> = {};
-  const missing = { references: empty, active: null, genericPlan: false };
+  const missing = { references: empty, active: null, genericPlan: false, coverlessType: null, accessObservation: null };
   if (!bindings.subject_ids.length) return missing;
   const query = readRelatedStatement['~standard'].query;
+  // An absent routed Fact head rules out both compact and expanded image candidates.
+  const coverless = databaseDeadline !== undefined;
   const {
     rows: [row],
   } = await client.query<
-    RelatedState & { releaseDigest: string | null; releaseHead: number | null; planCacheMode: string | null }
+    RelatedState & {
+      releaseDigest: string | null;
+      releaseHead: number | null;
+      planCacheMode: string | null;
+      coverlessType: string | null;
+      accessObservation: AnonymousSubjectReadObservation | null;
+    }
   >({
-    name: 'semantic_book_related_subject_and_release_v1',
-    text: `SELECT related.*, definitions.digest AS "releaseDigest", definitions.head AS "releaseHead",
+    name: coverless
+      ? 'semantic_book_related_subject_and_cover_state_v1'
+      : 'semantic_book_related_subject_and_release_v1',
+    text: `WITH related AS MATERIALIZED (${readRelatedStatement.sql.replace(/;\s*$/, '')})
+      SELECT related.*, definitions.digest AS "releaseDigest", definitions.head AS "releaseHead",
         CASE WHEN related.redirect IS NULL AND definitions.head IS NOT NULL
-          THEN set_config('plan_cache_mode', 'force_generic_plan', true) END AS "planCacheMode"
-      FROM (${readRelatedStatement.sql.replace(/;\s*$/, '')}) related
+          THEN set_config('plan_cache_mode', 'force_generic_plan', true) END AS "planCacheMode",
+        ${
+          coverless
+            ? `cover_state.type AS "coverlessType",
+             CASE WHEN cover_state.type IS NOT NULL
+               THEN ${anonymousSubjectObservationSql('ARRAY[related.id]', '$4')} END AS "accessObservation"`
+            : 'NULL AS "coverlessType", NULL AS "accessObservation"'
+        }
+      FROM related
       LEFT JOIN LATERAL (${routeZeroReleasePointer().replace(/;\s*$/, '')}) definitions
-        ON related.visibility='visible'`,
-    values: [...query.encode(bindings)],
+        ON related.visibility='visible'
+      ${
+        coverless
+          ? `LEFT JOIN LATERAL (
+            SELECT native.type
+            FROM semantic.subject native
+            JOIN core.partition home ON home.partition_no=($3::integer[])[1] AND home.write_state='active'
+            WHERE related.visibility='visible' AND related.redirect IS NULL AND definitions.head IS NOT NULL
+              AND native.route=($1::integer[])[1] AND native.subject_id=related.id::uuid
+              AND native.route >= home.partition_no * 16 AND native.route < (home.partition_no + 1) * 16
+              AND NOT EXISTS (SELECT FROM semantic.fact image
+                WHERE (image.route,image.subject_id,image.slot_id)=(native.route,native.subject_id,$5::uuid)
+                  AND image.route >= home.partition_no * 16 AND image.route < (home.partition_no + 1) * 16)
+            LIMIT 1
+          ) cover_state ON true`
+          : ''
+      }`,
+    values: [...query.encode(bindings), ...(coverless ? [databaseDeadline, slotId(id, 'schema:image')] : [])],
   });
   if (!row) return missing;
-  const { releaseDigest, releaseHead, planCacheMode, ...state } = row;
+  const { releaseDigest, releaseHead, planCacheMode, coverlessType, accessObservation, ...state } = row;
   const observed = new Map([[state.id, { ...state, labels: state.labels ?? {} }]]);
   const references = await relatedReader(ids, undefined, observed)(client);
   const active =
     Object.hasOwn(references, id) && releaseDigest !== null && releaseHead !== null
       ? await observedActiveRelease(client, { digest: releaseDigest, head: releaseHead })
       : null;
-  return { references, active, genericPlan: planCacheMode === 'force_generic_plan' };
+  return { references, active, genericPlan: planCacheMode === 'force_generic_plan', coverlessType, accessObservation };
 }
