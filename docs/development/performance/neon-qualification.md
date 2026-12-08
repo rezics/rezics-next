@@ -53,7 +53,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Q31 bounded text and prefix | Implemented | `66a9584af4271` preserves a third result for incomplete text and prefix, including under Boolean negation, and passes unresolved candidates to the caller. The existing native case exercises cap-plus-one current text under index lag through Search, continuation and Suggest. A pinned receipt for that specific case remains open in this audit. [Native case](../../../services/kernel/test/search/current-text-coverage-native.test.ts) |
 | Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
 | Q2 universal stateless cursors and zero WAL | Declined | Exact retirement, lost replies, selected population and continued current disclosure require recoverable witness state. The selected bound-preserving Home and Search mechanisms are `2b1dfc0af0663`, `ac5cd68345fca` and `11af549861a45`. |
-| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. External Search still needs the native source, disclosure and physical generation witnesses. |
+| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. `3d5225df5e12b` and `b136d7f37fc49` reduce the direct retained opening from three native exchanges to one. External Search still needs the native Source, disclosure and physical generation witnesses. [Retained opening](#native-opening-for-retained-book-ranks) |
 | Phase 2 transaction-only erasure pointer and local rate bucket | Declined | Immutable Source and each recoverable artifact/role must remain discoverable. Speculative replica credits can strand unused quota, and charging within a rolled-back command changes the accepted-attempt budget. Exact duplicate capture removal and birth name changes are installed. |
 | Phase 2 asynchronous Context, effect receipts and Auth consent | Implemented | `1eacbebb65240` moves Context repair to its native worker, `be443686df82d` batches Source roles, and `c983f9575c006` groups contiguous receipt-only admissions. The current Auth consent worker advances a bounded account/client page. Higher fanout and release qualification remain distinct gates. |
 | Phase 2 fused Create and cross-home transport | Incomplete | `792d39f9bee81` runs the ordinary single-label Source membership, Fact, subject count, initial Page and Source seal in one native exchange when the Page closes immediately. Current authority, the real receipt and outbox fence, deferred validation and durable commit retain their boundaries. Shared bulk can keep separate, ordered per-home checkpoint acknowledgements. A claim that a Book has never been cited needs authoritative current credit evidence before skipping the reverse lookup. |
@@ -4118,3 +4118,57 @@ The 750/150/100 capacity contract scores the concurrent mix and requires
 the complete Search journey, including the continuation and exact linked Detail.
 [Detail-only receipt](public-detail-batching.md#four-local-http-pools) ·
 [Search-only receipt](single-a-work-bounds.md#how-much-work-must-the-ordinary-ranked-search-path-remove)
+
+### Native opening for retained Book ranks
+
+`3d5225df5e12b` with the row-alias correction in `b136d7f37fc49` reads
+the retained stock rank, current singleton keyword evidence and bound Source parent in one statement on the
+existing repeatable-read snapshot. A retained continuation and the
+first borrower of a closed HTTP group use the composed statement.
+Eligible later borrowers reuse the same request-local opening. Each
+borrower still validates its own durable member, current keyword,
+Source and disclosure before a response can leave FINAL. When the
+embedded identity cannot attest a direct terminal, the ordinary
+owner reader completes the proof on the same snapshot.
+
+The earlier width-eight identical cohort issued seven stock-rank
+FINAL statements, which took 66 to 69 ms of submitted SQL per cohort.
+Those repeated reads include each member and the live copy cut.
+Reusing one member's closing output on a later snapshot would lose the
+current withdrawal proof. A shared closing snapshot would require all
+live members to reach the same close before individual publication.
+The opening change preserves the existing FINAL sequence. Its saving
+is two dependent exchanges on each direct retained opening, with one
+extra owner read on a fallback. It supplies no mixed capacity result.
+[Earlier cohort trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/grade.json) ·
+[Borrower and continuation reader](../../../services/kernel/src/search/book-rank-window-reader.ts)
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-stock-opening/run.sh 3d5225df5e12b c
+bash .temp/neon-performance-audit/neon-direct-batch/book-stock-opening/run.sh b136d7f37fc49 a,c mounted-only
+```
+
+C `mxekehku-a2ea8394` passed the 14 reader cases with 90 assertions.
+The mounted case reached the paid rank, then both borrowers fell back to
+new openings. The unqualified SQL alias `parent` resolved to the text
+column of the same name. An isolated PostgreSQL check reproduced SQLSTATE
+`42883` and verified that `binding_row` selects the complete record.
+The focused mounted run changes only the alias and reuses the reader
+receipt. Full local TypeScript checking could not complete because the
+checkout lacks generated modules including SQL declarations.
+[First C run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-opening/native-3d5225df5e12-c.log)
+
+A `mxekn5qi-232654e3` passed the mounted case at
+`b136d7f37fc49` with 372 assertions and zero reruns. The three exact
+first pages used one normal grant after the blocker, with one retained
+opening, zero standalone retained parent queries, and two borrower
+FINAL statements. The retained query took 20.70 ms and the group held its
+permit for 361.64 ms over 150 traced SQL exchanges. This is one mounted
+group. Its timing has no matched control. The mounted case verified each
+continuation, the linked Detail, lost commit handling, replay, index
+replacement and current withdrawal. Scoped lint and formatting passed.
+Keep the full A mixed score on the previous pinned revision until the
+serving path receives a materially different capacity candidate.
+[Group trace grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-opening/group-grade.json) ·
+[Mounted A result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-opening/native-b136d7f37fc4-a,c.log) ·
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-opening/native-b136d7f37fc4-a,c.jsonl)
