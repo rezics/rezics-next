@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { proposeStatement } from '../../src/semantic/candidates.ts';
 import { batchCommand } from '../../src/semantic/bulk.ts';
 import { takedownSourceFence } from '../../src/content/source-fence-command.ts';
+import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { changeStatementDisclosure, readStatementAs } from '../../src/semantic/statement-disclosure.ts';
 import type { FactClause } from '../../src/search/disclosure/check.ts';
@@ -369,6 +370,14 @@ test('current normalized range unit and same-statement qualifier evidence uses t
 test('native imported source fences invalidate leaf progress and a final recorded witness without a relay', async () => {
   const book = await f.baseline();
   const read = await leafReader();
+  const readCurrent = async (request: Parameters<typeof read>[1]) => {
+    const nativeT = await mintReadTime(db.pool);
+    try {
+      return await read(db.pool, request, { ...f.options(), nativeT });
+    } finally {
+      releaseOperationalTime(nativeT);
+    }
+  };
   const page = searchCandidatePage(db.pool, routeKey, async () => {
     throw new Error('Book candidate selection needed repair');
   });
@@ -436,7 +445,7 @@ test('native imported source fences invalidate leaf progress and a final recorde
     book,
   ]);
   await f.adopt(book, 'schema:inLanguage', [candidate], Number(row.rows[0].head));
-  const before = current(await read(db.pool, f.request(book, languageLeaf), f.options()));
+  const before = current(await readCurrent(f.request(book, languageLeaf)));
   expect(before.facts[0]!.statement.value).toBe('en');
   expect(await candidateLanguages()).toEqual(['en']);
   await takedownSourceFence(
@@ -450,16 +459,12 @@ test('native imported source fences invalidate leaf progress and a final recorde
     },
     { idempotencyKey: randomUUID(), deadline: deadline(), requestId: randomUUID() },
   );
-  const final = await read(
-    db.pool,
-    { ...f.request(book, languageLeaf), revalidate: before.facts[0]!.witness },
-    f.options(),
-  );
+  const final = await readCurrent({ ...f.request(book, languageLeaf), revalidate: before.facts[0]!.witness });
   expect(await candidateLanguages()).toEqual([]);
   expect(final.state !== 'current' || final.facts.length === 0).toBe(true);
   expect(JSON.stringify(final)).not.toContain(source.external_id);
   const oldProgress: LeafProgress = { basis: before.basis, phase: 'selection', valueOrdinal: 0, after: '0' };
-  expect((await read(db.pool, f.request(book, languageLeaf, oldProgress), f.options())).state).toBe('basis_changed');
+  expect((await readCurrent(f.request(book, languageLeaf, oldProgress))).state).toBe('basis_changed');
 }, 120_000);
 
 test('public consent and terminal retraction cannot disclose a private body through internal leaf keys', async () => {
