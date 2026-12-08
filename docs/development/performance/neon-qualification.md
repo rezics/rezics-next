@@ -5961,10 +5961,21 @@ checks. Compare isolated A only after the native checks qualify. The A
 pair includes both candidate Access changes and counts standalone and
 combined content submissions over the same offered interval.
 
+B `mxf2lo5q-c88cf894` at `9e52bfe535895` passed the mounted Book HTTP
+check with 392 assertions and the native Source check with 91. No files
+reran. The first Book page used one composed keyword/content statement
+and one standalone opening content statement. A forced content digest
+mismatch used two standalone content statements and returned the same
+ordered page. The fixture also checked stale keyword scope, both
+publishers and resume. The check command took 215.23 s. Cached native
+analysis rebuilt one SQL file in 1.11 s. Scoped lint and formatting
+passed. The native run used tests-only mode.
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/run-mounted.sh 9e52bfe535895
 bash .temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/run-a.sh 4e65b7ef4feed 9e52bfe535895
 ```
 
 [Mounted runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/run-mounted.sh) ·
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/native-mounted.jsonl) ·
 [Paired A inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/paired-inputs.sha256)
