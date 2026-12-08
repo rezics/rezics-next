@@ -21,16 +21,19 @@ import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.FilterDirectoryReader;
 import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.StandardDirectoryReader;
+import org.opensearch.Version;
+import org.opensearch.action.search.SearchContextId;
 import org.opensearch.action.search.SearchRequest;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.search.SearchType;
-import org.opensearch.Version;
 import org.opensearch.cluster.metadata.IndexNameExpressionResolver;
 import org.opensearch.cluster.node.DiscoveryNodes;
 import org.opensearch.cluster.service.ClusterService;
+import org.opensearch.common.lease.Releasables;
 import org.opensearch.common.settings.ClusterSettings;
 import org.opensearch.common.settings.IndexScopedSettings;
 import org.opensearch.common.settings.Settings;
@@ -68,7 +71,9 @@ import org.opensearch.rest.RestRequest;
 import org.opensearch.rest.action.RestStatusToXContentListener;
 import org.opensearch.script.ScriptService;
 import org.opensearch.search.builder.SearchSourceBuilder;
+import org.opensearch.search.internal.PitReaderContext;
 import org.opensearch.search.internal.ReaderContext;
+import org.opensearch.search.internal.ShardSearchContextId;
 import org.opensearch.search.internal.ShardSearchRequest;
 import org.opensearch.threadpool.ThreadPool;
 import org.opensearch.transport.client.Client;
@@ -107,7 +112,10 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
     private final Map<ReaderContext, RankGrantGate.Lease> readers =
         java.util.Collections.synchronizedMap(new IdentityHashMap<>());
     private final Map<String, IndexShard> localPrimaries = new ConcurrentHashMap<>();
+    private final Map<ShardSearchContextId, PitReader> pitReaders = new ConcurrentHashMap<>();
+    private final Semaphore stockReaderCapacity = new Semaphore(8);
     private static final Map<IndexReader.CacheKey, String> readerStamps = new IdentityHashMap<>();
+    private NamedWriteableRegistry writeables;
     private ThreadContext context;
     private RankReceiverLifetimeLock lifetime;
 
@@ -136,6 +144,7 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
     ) {
         if (enabled) {
             context = pool.getThreadContext();
+            this.writeables = writeables;
             if ("single-node".equals(environment.settings().get("discovery.type")))
                 lifetime = RankReceiverLifetimeLock.configured(UUID.fromString(boot));
         }
@@ -168,6 +177,16 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                 var lease = readers.remove(reader);
                 if (lease != null) gate.readerFreed(lease);
             }
+            @Override public void onNewPitContext(ReaderContext reader) {
+                if (!(reader instanceof PitReaderContext pit) || !qualified(pit.indexShard())) return;
+                // Native DFS and query phases use the same supplier for the lifetime of this PIT.
+                try (var searcher = pit.acquireSearcher("rezics_book_stock_pit")) {
+                    pitReaders.put(pit.id(), new PitReader(pit, readerIdentity(searcher.getDirectoryReader())));
+                }
+            }
+            @Override public void onFreePitContext(ReaderContext reader) {
+                pitReaders.remove(reader.id());
+            }
         });
     }
 
@@ -195,25 +214,50 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         return stamp;
     }
 
-    private Map<String, Object> captureReader(String name, String uuid) {
+    private record ReaderIdentity(String reader, String history) {}
+    private record PitReader(PitReaderContext context, ReaderIdentity identity) {}
+
+    private static ReaderIdentity readerIdentity(DirectoryReader reader) {
+        var helper = reader.getReaderCacheHelper();
+        if (helper == null || !(FilterDirectoryReader.unwrap(reader) instanceof StandardDirectoryReader nativeReader))
+            throw refuse("unqualified_reader_history", RestStatus.CONFLICT);
+        String history = nativeReader.getSegmentInfos().getUserData().get(Engine.HISTORY_UUID_KEY);
+        if (history == null || !history.matches("[A-Za-z0-9_-]{1,128}"))
+            throw refuse("unqualified_reader_history", RestStatus.CONFLICT);
+        return new ReaderIdentity(captureStamp(helper), history);
+    }
+
+    private IndexShard readerShard(String name, String uuid) {
         var shard = localPrimaries.get(uuid);
         if (shard == null || !shard.shardId().getIndex().getName().equals(name) || !qualified(shard))
             throw refuse("unqualified_reader_capture", RestStatus.CONFLICT);
+        return shard;
+    }
+
+    private ReaderIdentity currentReader(IndexShard shard) {
         try (var supplier = shard.acquireSearcherSupplier(Engine.SearcherScope.EXTERNAL);
              var searcher = supplier.acquireSearcher("rezics_book_rank_stamp")) {
-            var reader = searcher.getDirectoryReader();
-            var helper = reader.getReaderCacheHelper();
-            if (helper == null || localPrimaries.get(uuid) != shard || !qualified(shard))
+            if (localPrimaries.get(shard.shardId().getIndex().getUUID()) != shard || !qualified(shard))
                 throw refuse("unqualified_reader_capture", RestStatus.CONFLICT);
-            if (!(FilterDirectoryReader.unwrap(reader) instanceof StandardDirectoryReader nativeReader))
-                throw refuse("unqualified_reader_history", RestStatus.CONFLICT);
-            // SegmentInfos belongs to this held scorer. A shard-level read can observe a replacement engine.
-            String history = nativeReader.getSegmentInfos().getUserData().get(Engine.HISTORY_UUID_KEY);
-            if (history == null || !history.matches("[A-Za-z0-9_-]{1,128}"))
-                throw refuse("unqualified_reader_history", RestStatus.CONFLICT);
-            return Map.of("boot", boot, "index", name, "index_uuid", uuid, "reader", captureStamp(helper),
-                "history_uuid", history);
+            return readerIdentity(searcher.getDirectoryReader());
         }
+    }
+
+    private Map<String, Object> readerClaims(String name, String uuid, ReaderIdentity identity) {
+        return Map.of("boot", boot, "index", name, "index_uuid", uuid, "reader", identity.reader(),
+            "history_uuid", identity.history());
+    }
+
+    private ReaderIdentity stockPitReader(IndexShard shard, String token) {
+        var decoded = SearchContextId.decode(writeables, token);
+        var node = decoded.shards().get(shard.shardId());
+        if (decoded.shards().size() != 1 || node == null || node.getClusterAlias() != null
+                || !node.getNode().equals(shard.routingEntry().currentNodeId()))
+            throw refuse("unqualified_stock_pit_copy", RestStatus.CONFLICT);
+        var captured = pitReaders.get(node.getSearchContextId());
+        if (captured == null || captured.context().indexShard() != shard || !token.equals(captured.context().getPitId()))
+            throw refuse("unproved_stock_pit", RestStatus.CONFLICT);
+        return captured.identity();
     }
 
     @Override
@@ -276,7 +320,58 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         IndexNameExpressionResolver resolver, Supplier<DiscoveryNodes> nodes
     ) {
         if (!enabled) return List.of();
-        return List.of(new Control(), new Rank(), new Winners());
+        return List.of(new Control(), new Rank(), new Winners(), new StockReaders());
+    }
+
+    private final class StockReaders extends BaseRestHandler {
+        @Override public String getName() { return "rezics_book_stock_readers"; }
+        @Override public List<Route> routes() {
+            return List.of(new Route(RestRequest.Method.POST, PATH + "/stock_pit_reader"),
+                new Route(RestRequest.Method.POST, PATH + "/stock_current_reader"));
+        }
+
+        @Override
+        protected RestChannelConsumer prepareRequest(RestRequest request, NodeClient client) throws IOException {
+            String kind = request.path().substring(PATH.length() + 1);
+            var claims = envelope(request, kind).fields();
+            String name = index(claims);
+            String uuid = label(claims, "index_uuid");
+            String nonce = canonicalUuid(claims.get("nonce"));
+            if (kind.equals("stock_pit_reader")) {
+                requireKeys(claims, "boot", "index", "index_uuid", "nonce", "pit");
+                String pit = label(claims, "pit", 4096);
+                return channel -> {
+                    var identity = stockPitReader(readerShard(name, uuid), pit);
+                    var captured = new java.util.HashMap<>(readerClaims(name, uuid, identity));
+                    captured.put("nonce", nonce);
+                    captured.put("pit_digest", HEX.formatHex(digest(pit)));
+                    try (var body = JsonXContent.contentBuilder()) {
+                        body.map(captured);
+                        sendSigned(channel, "stock_pit_reader_receipt", body);
+                    }
+                };
+            }
+            requireKeys(claims, "boot", "index", "index_uuid", "nonce");
+            return channel -> {
+                var shard = readerShard(name, uuid);
+                if (!stockReaderCapacity.tryAcquire()) throw refuse("stock_reader_busy", RestStatus.TOO_MANY_REQUESTS);
+                var release = Releasables.releaseOnce(stockReaderCapacity::release);
+                var listener = ActionListener.runAfter(ActionListener.<Boolean>wrap(ignored -> {
+                    var captured = new java.util.HashMap<>(readerClaims(name, uuid, currentReader(shard)));
+                    captured.put("nonce", nonce);
+                    try (var body = JsonXContent.contentBuilder()) {
+                        body.map(captured);
+                        sendSigned(channel, "stock_current_reader_receipt", body);
+                    }
+                }, new RestStatusToXContentListener<SearchResponse>(channel)::onFailure), release::close);
+                // Take the same pending-refresh gate as a new stock PIT before observing its external reader.
+                try {
+                    shard.awaitShardSearchActive(listener::onResponse);
+                } catch (RuntimeException error) {
+                    listener.onFailure(error);
+                }
+            };
+        }
     }
 
     private static final class WinnerRead {
@@ -399,7 +494,7 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                 var uuid = label(claims, "index_uuid");
                 var nonce = label(claims, "nonce");
                 return channel -> {
-                    var captured = new java.util.HashMap<>(captureReader(name, uuid));
+                    var captured = new java.util.HashMap<>(readerClaims(name, uuid, currentReader(readerShard(name, uuid))));
                     captured.put("nonce", nonce);
                     if (lifetime != null) captured.put("lifetime", lifetime.tenure().domain().wire());
                     try (var body = JsonXContent.contentBuilder()) {
@@ -414,7 +509,7 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                 requireKeys(claims, "boot", "id", "epoch", "index", "index_uuid", "allocation", "cut", "reader", "slots", "active", "expires");
                 var grant = grant(claims, id, epoch);
                 Runnable verify = () -> {
-                    if (!grant.reader().equals(captureReader(grant.index(), grant.indexUuid()).get("reader")))
+                    if (!grant.reader().equals(currentReader(readerShard(grant.index(), grant.indexUuid())).reader()))
                         throw refuse("scoring_reader_changed", RestStatus.CONFLICT);
                 };
                 return channel -> signedReply(channel, "activation_receipt", grant, null,

@@ -117,6 +117,53 @@ test('capture binds the fresh challenge, native boot and physical target', async
   }
 });
 
+test('stock proof binds the exact PIT and requires a fresh receipt for a later comparison', async () => {
+  const pit = 'opaque-retained-pit';
+  let pitDigest = createHash('sha256').update(pit).digest('hex');
+  let receiptKey = keys.receipt;
+  let responseNonce: unknown;
+  let currentNonce: unknown;
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      if (request.method === 'GET') return Response.json({ boot });
+      const verb = new URL(request.url).pathname.split('/').at(-1)!;
+      const { fields } = await requestClaims(request, verb);
+      const { pit: token, ...binding } = fields;
+      const captured = { ...binding, reader, history_uuid: 'history' };
+      if (verb === 'stock_pit_reader') {
+        expect(token).toBe(pit);
+        return Response.json(signed('stock_pit_reader_receipt', { ...captured, pit_digest: pitDigest }, receiptKey));
+      }
+      expect(verb).toBe('stock_current_reader');
+      currentNonce = fields.nonce;
+      return Response.json(
+        signed('stock_current_reader_receipt', { ...captured, nonce: responseNonce ?? currentNonce }, receiptKey),
+      );
+    },
+  });
+  try {
+    const client = createBookRankReceiver(createOpenSearch(server.url.href), keys);
+    const held = { ...target, pit };
+    const stamp = await client.captureStockPit(held, context());
+    expect(stamp).toEqual({ ...target, boot, reader, history: 'history' });
+    expect(await client.stockReaderCurrent(stamp!, context())).toBe(true);
+    responseNonce = currentNonce;
+    expect(await client.stockReaderCurrent(stamp!, context())).toBe(false);
+    responseNonce = undefined;
+    expect(await client.stockReaderCurrent({ ...stamp!, history: 'different' }, context())).toBe(false);
+    receiptKey = keys.request;
+    expect(await client.stockReaderCurrent(stamp!, context())).toBe(false);
+    expect(await client.captureStockPit(held, context())).toBeUndefined();
+    receiptKey = keys.receipt;
+    pitDigest = createHash('sha256').update('a different PIT').digest('hex');
+    expect(await client.captureStockPit(held, context())).toBeUndefined();
+  } finally {
+    server.stop(true);
+  }
+});
+
 test('activation and retirement require the original native tuple, operation and bounded gate state', async () => {
   const original = grant();
   const fence = randomUUID();

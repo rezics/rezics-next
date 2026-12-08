@@ -50,15 +50,18 @@ export type BookRankGrant = Readonly<{
   expires: number;
 }>;
 
-type Capture = Readonly<{
+export type StockBookReaderStamp = Readonly<{
   boot: string;
   reader: string;
   index: string;
   indexUuid: string;
   history: string;
-  lifetime?: string;
-  receipt: Readonly<{ claims: string; mac: string }>;
 }>;
+type Capture = StockBookReaderStamp &
+  Readonly<{
+    lifetime?: string;
+    receipt: Readonly<{ claims: string; mac: string }>;
+  }>;
 type RankPermit = Pick<BookRankGrant, 'boot' | 'id' | 'epoch' | 'index' | 'expires'> &
   Readonly<{ attempt: string; payload: string }>;
 type SignedBookRankReceipt<Operation, Mode> = Readonly<{
@@ -96,6 +99,13 @@ export type BookRankReceiver = Readonly<{
     context: BookRankReceiverContext,
   ): Promise<Readonly<{ body: unknown; requestDigest: string }>>;
 }>;
+export type StockBookReaderReceiver = Readonly<{
+  captureStockPit(
+    target: Readonly<{ index: string; indexUuid: string; pit: string }>,
+    context: BookRankReceiverContext,
+  ): Promise<StockBookReaderStamp | undefined>;
+  stockReaderCurrent(stamp: StockBookReaderStamp, context: BookRankReceiverContext): Promise<boolean>;
+}>;
 
 const prefix = '/_rezics_book_rank/';
 const indexName = /^[a-z0-9][a-z0-9-]{0,124}-discovery-g[1-9][0-9]{0,14}$/;
@@ -108,6 +118,7 @@ export function isBookRankLifetime(value: unknown): value is string {
 }
 const captureFields = ['boot', 'index', 'index_uuid', 'nonce', 'reader', 'history_uuid'] as const;
 const boundCaptureFields = [...captureFields, 'lifetime'] as const;
+const stockPitCaptureFields = [...captureFields, 'pit_digest'] as const;
 const maxControlBytes = 32 * 1024;
 const maxRankBytes = 128 * 1024;
 
@@ -199,7 +210,7 @@ function receiptMode(value: unknown, { active: limit, ...identity }: BookRankGra
 export function createBookRankReceiver(
   engine: Pick<OpenSearch, 'request'>,
   keys: BookRankReceiverKeys,
-): BookRankReceiver {
+): BookRankReceiver & StockBookReaderReceiver {
   if (
     !(keys.request instanceof Uint8Array) ||
     keys.request.byteLength !== 32 ||
@@ -292,6 +303,59 @@ export function createBookRankReceiver(
           };
       } catch {
         return;
+      }
+    },
+    async captureStockPit({ index, indexUuid, pit }, context) {
+      if (!indexName.test(index) || !label(indexUuid) || !label(pit, 4096)) return;
+      try {
+        const boot = await receiverBoot(context);
+        if (!boot) return;
+        const nonce = randomUUID();
+        const receipt = await control(
+          'stock_pit_reader',
+          'stock_pit_reader_receipt',
+          { boot, index, index_uuid: indexUuid, nonce, pit },
+          context,
+        );
+        const captured = receipt?.parsed;
+        if (
+          fields(captured, stockPitCaptureFields) &&
+          captured.boot === boot &&
+          captured.index === index &&
+          captured.index_uuid === indexUuid &&
+          captured.nonce === nonce &&
+          captured.pit_digest === createHash('sha256').update(pit).digest('hex') &&
+          typeof captured.reader === 'string' &&
+          uuid.test(captured.reader) &&
+          typeof captured.history_uuid === 'string' &&
+          historyUuid.test(captured.history_uuid)
+        )
+          return { boot, reader: captured.reader, index, indexUuid, history: captured.history_uuid };
+      } catch {
+        return;
+      }
+    },
+    async stockReaderCurrent({ boot, index, indexUuid, reader, history }, context) {
+      if (
+        !uuid.test(boot) ||
+        !indexName.test(index) ||
+        !label(indexUuid) ||
+        !uuid.test(reader) ||
+        !historyUuid.test(history)
+      )
+        return false;
+      const query = { boot, index, index_uuid: indexUuid, nonce: randomUUID() };
+      try {
+        const receipt = await control('stock_current_reader', 'stock_current_reader_receipt', query, context);
+        const captured = receipt?.parsed;
+        return (
+          fields(captured, captureFields) &&
+          Object.entries(query).every(([key, value]) => captured[key] === value) &&
+          captured.reader === reader &&
+          captured.history_uuid === history
+        );
+      } catch {
+        return false;
       }
     },
     async activate(value, context) {
