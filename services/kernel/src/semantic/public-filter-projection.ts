@@ -5,6 +5,7 @@ import { facetProperties } from '@rezics/filter';
 import type { Source } from '@rezics/definitions/bulk';
 import type { Pool, PoolClient } from 'pg';
 import { prepareReadDecisions } from '../request/access.ts';
+import { anonymousSubjectRead } from '../access/anonymous-subject-read.ts';
 import { withCompiledPermissionChecks } from '../access/permission.ts';
 import type { AccessCheck } from '../access/index.ts';
 import { mintReadTime, type AuthoritativeTime, type CommandTransaction } from '../command/command.ts';
@@ -793,11 +794,11 @@ type IdentityPoint = SubjectRow & {
   erased: boolean;
   book_definition_digest: string | null;
   book_definition_head: number | null;
+  book_access_at: string | null;
+  book_access_live: boolean | null;
 };
-type BookIdentityReader = (
-  client: PoolClient,
-  points: readonly { row: IdentityPoint; allowed: boolean }[],
-) => Promise<void>;
+type ObservedIdentityPoint = { row: IdentityPoint; allowed: boolean };
+type BookIdentityReader = (client: PoolClient, points: readonly ObservedIdentityPoint[]) => Promise<void>;
 type IdentityFloor = { id: string; visible: boolean; revision: string };
 
 async function startIdentityWindow(
@@ -835,6 +836,59 @@ async function startIdentityWindow(
   );
 }
 
+/** The unmetered anonymous Book floor and current point come from one native snapshot. */
+async function readAnonymousBookIdentityPoints(
+  config: Configuration,
+  keys: readonly { id: string; route: number }[],
+  digest: string,
+  deadline: number,
+  readBook: BookIdentityReader,
+) {
+  const decisions = await prepareReadDecisions(config.access, {
+    actor: { kind: 'anonymous' },
+    actions: new Set(['subject:read']),
+    context: { pool: config.pool, deadline },
+  });
+  const access = anonymousSubjectRead(decisions);
+  if (!access) return null;
+  const ids = keys.map(({ id }) => id);
+  return inSnapshot(
+    config.pool,
+    deadline,
+    (client) =>
+      access.read(
+        client,
+        async (bounded, databaseDeadline) => {
+          const points = (await nativeSourceQuery(bounded, readIdentityPointsQuery, {
+            ids,
+            routes: keys.map(({ route }) => route),
+            book_terms: true,
+            book_access_deadline: databaseDeadline,
+            verified_book_release: digest,
+          })) as IdentityPoint[];
+          const anchor = points[0];
+          if (!anchor?.book_access_at || anchor.book_access_live === null) return { row: points };
+          return {
+            row: points,
+            observation: { ids: points.map(({ id }) => id), at: anchor.book_access_at, live: anchor.book_access_live },
+          };
+        },
+        async (points, decide) => {
+          const result = new Map<string, ObservedIdentityPoint>();
+          const currentIds = points.map(({ id }) => id);
+          const visible = new Set(points.filter(({ visibility }) => visibility === 'visible').map(({ id }) => id));
+          const allowed = decide?.(currentIds, visible);
+          if (!allowed) return result;
+          for (const row of points)
+            result.set(row.id, { row, allowed: visible.has(row.id) && allowed.get(row.id) === true });
+          if (result.size === keys.length) await readBook(client, [...result.values()]);
+          return result;
+        },
+      ),
+    true,
+  );
+}
+
 /** Prepare before checkout, then verify the exact visibility revision and evaluate native Access at T
  * on the same snapshot as the owner, privacy head, redirect and selection evidence. */
 async function readIdentityPoints(
@@ -847,7 +901,7 @@ async function readIdentityPoints(
     retain,
     readBook,
   }: {
-    retain?: (client: PoolClient, points: Map<string, { row: IdentityPoint; allowed: boolean }>) => Promise<boolean>;
+    retain?: (client: PoolClient, points: Map<string, ObservedIdentityPoint>) => Promise<boolean>;
     readBook?: BookIdentityReader;
   } = {},
 ) {
@@ -876,8 +930,10 @@ async function readIdentityPoints(
     const points = (await nativeSourceQuery(client, readIdentityPointsQuery, {
       ...input,
       book_terms: readBook !== undefined,
+      book_access_deadline: null,
+      verified_book_release: null,
     })) as IdentityPoint[];
-    const result = new Map<string, { row: IdentityPoint; allowed: boolean }>();
+    const result = new Map<string, ObservedIdentityPoint>();
     const eligible = new Map<string, IdentityPoint>();
     for (const row of points) {
       const floor = prepared.get(row.id);
@@ -980,14 +1036,7 @@ async function readIdentityWindows(
         payer.cost.accessPoints++;
         payer.cost.dependencyPoints++;
       }
-      let initialFloors = depth === 0 ? firstFloors : undefined;
-      if (!time) {
-        const initial = await startIdentityWindow(config, meaning, deadline, keys);
-        if (!initial) return false;
-        time = initial.time;
-        initialFloors = initial.floors;
-      }
-      const observe = (result: Map<string, { row: IdentityPoint; allowed: boolean }>) => {
+      const observe = (result: Map<string, ObservedIdentityPoint>) => {
         for (const { id, route } of keys) {
           const state = result.get(id);
           const partition = partitionOf(route);
@@ -1011,6 +1060,22 @@ async function readIdentityWindows(
         }
       };
       const lastBatch = offset + keys.length === ids.length;
+      // Only the complete direct root of one window can supply its initial terms.
+      const direct = depth === 0 && windows.length === 1 && offset === 0 && lastBatch ? readBook : undefined;
+      if (direct && !time && !firstFloors && !retain) {
+        const native = await readAnonymousBookIdentityPoints(config, keys, meaning.digest, deadline, direct);
+        if (native) {
+          observe(native);
+          continue;
+        }
+      }
+      let initialFloors = depth === 0 ? firstFloors : undefined;
+      if (!time) {
+        const initial = await startIdentityWindow(config, meaning, deadline, keys);
+        if (!initial) return false;
+        time = initial.time;
+        initialFloors = initial.floors;
+      }
       if (retain && windows.length === 1 && lastBatch) {
         await readIdentityPoints(config, keys, time, deadline, initialFloors, {
           async retain(client, result) {
@@ -1021,8 +1086,6 @@ async function readIdentityWindows(
           },
         });
       } else {
-        // Only the complete direct root of one window can supply its initial terms.
-        const direct = depth === 0 && windows.length === 1 && offset === 0 && lastBatch ? readBook : undefined;
         observe(
           await readIdentityPoints(
             config,
