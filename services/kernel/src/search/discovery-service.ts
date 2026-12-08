@@ -696,7 +696,7 @@ function executeDiscoverySearch(
           admitted.sort === 'relevance' &&
           coverage.queryBookFirstWindow;
         const captured = await (selectedBookWindow && coverage.captureBookFirstWindow
-          ? coverage.captureBookFirstWindow(nativePlan, { ownerReadsFinished: () => omittedReadsFinished })
+          ? coverage.captureBookFirstWindow(nativePlan)
           : coverage.capture(nativePlan, 'pit'));
         if (captured.status === 'preparing') {
           await prepare(captured.repair);

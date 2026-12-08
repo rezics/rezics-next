@@ -60,15 +60,8 @@ export type CustodyExecution = Readonly<{
 }>;
 /** Durable bounded lease: the producer must release in finally, including failed native work. */
 export type CustodyUse = Readonly<{ observation: string; token: string }>;
-export type ParkBookPitOpen = <T>(dispatch: () => Promise<T>) => Promise<T>;
 export type CustodyRankedPitGrant =
-  | Readonly<{
-      status: 'granted';
-      owner: RankedBookPitOwner;
-      allowRankHistory?: true;
-      parkOpen?: ParkBookPitOpen;
-      fund(): void;
-    }>
+  | Readonly<{ status: 'granted'; owner: RankedBookPitOwner; allowRankHistory?: true; fund(): void }>
   | Readonly<{ status: 'rank_pending' }>;
 export type CustodyCost = PublicFilterCost &
   Readonly<{ statements: number; rows: number; bytes: number; engineRequests: number }>;

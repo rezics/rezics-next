@@ -5,7 +5,6 @@ import { encode } from './public-filter-codec.ts';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
 import type { BookKeywordIdentityClose, ReleaseActivation, SubjectSnapshot } from './source.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
-import type { ParkBookPitOpen } from './public-filter-custody-contract.ts';
 import type {
   PublicCanonicalCaptureInput,
   PublicFilterConsumerCapture,
@@ -49,11 +48,7 @@ export type BookPagePresentationClose = (() => Promise<BookPageDisclosureCheck>)
 };
 export class BookCardPresentationStale extends Error {}
 export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
-export type BookFirstWindowAdmission = Readonly<{
-  ownerReadsFinished?: () => boolean;
-  waitForRank?: (delayMs: number) => Promise<void>;
-  parkPitOpen?: ParkBookPitOpen;
-}>;
+export type BookRankWait = (delayMs: number) => Promise<void>;
 
 /** Request-local access to the SAME native consumer. This object is never serialized
  * or accepted as permission: every transition resolves the original native rows.
@@ -63,7 +58,7 @@ export type PublicFilterCoveragePage = Readonly<{
   /** This mounted caller has selected an original first window and will query it on this page. */
   captureBookFirstWindow?(
     plan: PublicCanonicalCaptureInput,
-    admission?: BookFirstWindowAdmission,
+    waitForRank?: BookRankWait,
     members?: readonly import('./stock-book-rank-window.ts').StockBookRankMember[],
   ): Promise<PublicFilterConsumerCapture>;
   captureWitness?(): PublicFilterCaptureWitness | undefined;

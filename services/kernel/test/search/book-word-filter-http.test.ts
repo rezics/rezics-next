@@ -71,7 +71,6 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       );
     });
   let loseOpeningCommit = false;
-  let holdOpening: { reached: PromiseWithResolvers<void>; release: PromiseWithResolvers<void> } | undefined;
   let commitClient: Client | undefined;
   let unconfirmedObservation: string | undefined;
   let lostCommit = false;
@@ -83,15 +82,6 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
-    if (holdOpening && typeof query === 'object' && query.name === 'semantic_attach_named_book_request_v1') {
-      const hold = holdOpening;
-      holdOpening = undefined;
-      return Promise.resolve(result).then(async (reply) => {
-        hold.reached.resolve();
-        await hold.release.promise;
-        return reply;
-      });
-    }
     const openedKeywords = typeof query === 'object' && query.name === keywordDispatch ? query.values?.[10] : undefined;
     if (changedKeyword && Array.isArray(openedKeywords) && openedKeywords[0] === changedKeyword) keywordObservations++;
     const packetKeywords = typeof query === 'object' ? query.values?.at(-4) : undefined;
@@ -418,24 +408,6 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         method: 'POST',
         path: `/${predecessor.index}/_search/point_in_time?keep_alive=300000ms&allow_partial_pit_creation=false`,
       });
-    const openingHold = { reached: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() };
-    const parkedPit = blockAtPit();
-    holdOpening = openingHold;
-    const parked = send(10);
-    let competingDetail: Promise<void> | undefined;
-    try {
-      await reach(openingHold.reached.promise, 'The parked Book did not attach its original Source request', 2_000);
-      competingDetail = detail(edge.id, 200);
-      await Bun.sleep(75);
-      openingHold.release.resolve();
-      await reach(parkedPit.reached, 'The parked Book did not dispatch the original PIT', 2_000);
-      await reach(competingDetail, 'A queued Detail could not use the parked normal permit', 1_000);
-    } finally {
-      openingHold.release.resolve();
-      parkedPit.release();
-      await Promise.allSettled([parked, ...(competingDetail ? [competingDetail] : [])]);
-    }
-    exactHits(page(await parked, predecessor.generation).hits, ordered);
     const busy = blockAtPit();
     compiler.mockClear();
     sql.mockClear();

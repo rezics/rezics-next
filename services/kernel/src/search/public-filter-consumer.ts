@@ -81,7 +81,7 @@ import {
   type BookPageDisclosureCheck,
   type BookPageDisposition,
   type BookPagePresentationClose,
-  type BookFirstWindowAdmission,
+  type BookRankWait,
   type PublicFilterCaptureWitness,
 } from './public-filter-coverage-page.ts';
 import { admitFilter, parseFilter, walkDiscoveryFilter, walkFilter, type NumericFilterRange } from '@rezics/filter';
@@ -4054,10 +4054,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     publication?: Readonly<{ job: string; consumer: PublicFilterConsumer }>,
     preparationMeter?: Meter,
     selectBookFirstWindow = false,
-    firstWindowAdmission?: BookFirstWindowAdmission,
+    waitForRank?: BookRankWait,
     stockRankMembers?: readonly StockBookRankMember[],
   ): Promise<PublicFilterConsumerCapture> {
-    const { waitForRank, parkPitOpen } = firstWindowAdmission ?? {};
     let unpublished: { registration: string; bootstrap: string } | undefined;
     let undispatchedRank: typeof unpublished;
     let grantedOpen = false;
@@ -4170,7 +4169,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 status: 'granted',
                 owner,
                 ...(rankInputs >= historyHeadroom && { allowRankHistory: true }),
-                ...(parkPitOpen && { parkOpen: parkPitOpen }),
                 fund: m.check,
               };
             },
@@ -6332,7 +6330,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       plan: PublicCanonicalCaptureInput,
       snapshot: 'pit' | 'prepared',
       selectBookFirstWindow = false,
-      firstWindowAdmission?: BookFirstWindowAdmission,
+      waitForRank?: BookRankWait,
       members?: readonly StockBookRankMember[],
     ) {
       const stockRankMembers = members?.map(({ id, deadline }) => ({ id, deadline }));
@@ -6356,7 +6354,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           undefined,
           undefined,
           selectBookFirstWindow,
-          firstWindowAdmission,
+          waitForRank,
           stockRankMembers,
         );
         if (result.status === 'captured') page.queried = result.queried;
@@ -6384,9 +6382,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       capture: capturePage,
       captureBookFirstWindow: (
         plan: PublicCanonicalCaptureInput,
-        firstWindowAdmission?: BookFirstWindowAdmission,
+        waitForRank?: BookRankWait,
         members?: readonly StockBookRankMember[],
-      ) => capturePage(plan, 'pit', true, firstWindowAdmission, members),
+      ) => capturePage(plan, 'pit', true, waitForRank, members),
       query: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
         query(q, refill, false) as Promise<PublicFilterConsumerQuery>,
       queryDiscovery: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>

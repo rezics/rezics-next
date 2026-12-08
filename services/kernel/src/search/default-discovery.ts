@@ -101,7 +101,6 @@ import {
   BookCardPresentationStale,
   installPublicFilterCoveragePage,
   openPublicFilterCoveragePage,
-  type BookFirstWindowAdmission,
   type BookPageDisclosureCheck,
   type BookPagePresentationClose,
   type PublicFilterCaptureWitness,
@@ -646,28 +645,18 @@ export function createDefaultDiscoverySearch(
         const capture = async (
           plan: Parameters<PublicFilterCoveragePage['capture']>[0],
           snapshot: 'pit' | 'prepared',
-          selected?: BookFirstWindowAdmission,
+          selected = false,
         ) => {
           const native = await open();
-          const ownerReadsFinished = selected?.ownerReadsFinished;
           const result = await (selected && native.captureBookFirstWindow
             ? native.captureBookFirstWindow(
                 plan,
                 firstBook && ownerAdmission
-                  ? {
-                      waitForRank: (delayMs) =>
-                        ownerAdmission.wait(() => Bun.sleep(delayMs), {
-                          reserveReturn: true,
-                          ifUnfunded: () => Promise.resolve(),
-                        }),
-                      ...(!context.bookStockRank &&
-                        ownerReadsFinished && {
-                          parkPitOpen: (dispatch) =>
-                            ownerReadsFinished() && ownerAdmission.hasQueuedNativeWork?.()
-                              ? ownerAdmission.wait(dispatch, { reserveReturn: true })
-                              : dispatch(),
-                        }),
-                    }
+                  ? (delayMs) =>
+                      ownerAdmission.wait(() => Bun.sleep(delayMs), {
+                        reserveReturn: true,
+                        ifUnfunded: () => Promise.resolve(),
+                      })
                   : undefined,
                 context.bookStockRank?.kind === 'open' ? context.bookStockRank.members : undefined,
               )
@@ -691,10 +680,8 @@ export function createDefaultDiscoverySearch(
             return result;
           },
           ...(mountedBookDisclosure && {
-            captureBookFirstWindow: (
-              plan: Parameters<PublicFilterCoveragePage['capture']>[0],
-              admission?: BookFirstWindowAdmission,
-            ) => capture(plan, 'pit', admission ?? {}),
+            captureBookFirstWindow: (plan: Parameters<PublicFilterCoveragePage['capture']>[0]) =>
+              capture(plan, 'pit', true),
             async queryBookFirstWindow(queried: PublicFilterQueriedObservation) {
               const native = await open(queried);
               const result = await (native.queryBookFirstWindow?.(queried) ?? native.queryDiscovery(queried));
