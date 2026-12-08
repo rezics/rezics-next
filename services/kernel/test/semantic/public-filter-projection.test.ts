@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { releaseDigest } from '@rezics/definitions';
 import { parseText } from '@rezics/search-text';
+import { createAccess } from '../../src/access/index.ts';
 import anonymousPermissionRead from '../../src/access/permission-check-anonymous.sql';
 import { runCommand } from '../../src/command/command.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
@@ -1115,6 +1116,15 @@ test('native public Subject identity batches retain the same anchors without cre
     expect(calls.filter((sql) => sql === identityFloors.sql)).toHaveLength(1);
     expect(calls.filter((sql) => sql === anonymousPermissionRead['~standard'].query.text)).toHaveLength(1);
     const original = subjects[0]!;
+    // The audit fixture wraps the decision handle to count permission calls.
+    // Use the installed native handle for this packet's snapshot assertions.
+    const native = publicFilterSource({
+      ...f.config,
+      access: createAccess({
+        actions: new Map([['subject:read', { anonymous: true, 'x-resource-types': ['semantic.subject'] }]]),
+        clock: f.config.clock,
+      }),
+    });
     const termsRead: string[] = [];
     const termsContext = { deadline: Date.now() + 15_000 };
     const withTerms = await withQueryAccounting(
@@ -1126,7 +1136,7 @@ test('native public Subject identity batches retain the same anchors without cre
         },
       },
       () =>
-        source.readPublicFilterSubjectIdentities!({
+        native.readPublicFilterSubjectIdentities!({
           subjects: [original],
           context: termsContext,
           meaning: { digest, release: retained },
