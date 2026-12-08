@@ -167,12 +167,11 @@ test('two primary shards publish the native Subject and Discovery generations', 
     const text = 'shardlayoutnative';
     const books = [await fixture.createSubject('schema:Book', text), await fixture.createSubject('schema:Book', text)];
     const ids = books.map(({ id }) => id).sort();
-    await fixture.catchUp(books);
     const search = createOpenSearch(process.env.OPENSEARCH_URL!);
     const prefix = fixture.search!.indexPrefix;
+    const deadline = Date.now() + 180_000;
     for (const alias of [subjectAlias(prefix), discoveryAlias(prefix)]) {
       let physical: string | undefined;
-      const deadline = Date.now() + 180_000;
       while (Date.now() < deadline) {
         try {
           const { body } = await search.request<{
@@ -195,6 +194,7 @@ test('two primary shards publish the native Subject and Discovery generations', 
       if (!physical) throw new Error('Both Books must appear on ' + alias);
       expect(await readIndexPrimaryShards(search, physical)).toBe(2);
     }
+    await fixture.catchUp(books);
     const query = { text, filter: { type: { in: ['schema:Book'] } }, sort: 'id', limit: 1 };
     const first = await fixture.request('anonymous', 'POST', '/v1/subjects:search', query);
     expect(first.status).toBe(200);
