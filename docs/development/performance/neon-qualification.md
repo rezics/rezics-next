@@ -2174,3 +2174,9 @@ An isolated exchange saving cannot close that gap by itself. The next structural
 price set-oriented reads for distinct ready originals and the full cost of a natively revalidated
 Detail projection. Both must preserve independent deadlines, exact responses across a concurrent
 edit and withdrawal, and durability and publisher capacity under mixed traffic.
+
+The next covered-holder candidate shares the identity and body exchanges for distinct ready
+originals. Single A verified native parity and withdrawal and observed 141 distinct-ID holder
+groups at 750 offered Detail requests/s in the mounted diagnostic. The matched mixed offer
+remains open because the unloaded Search reference did not become ready. [Covered holder
+batch evidence](public-detail-batching.md#covered-holder-batch)

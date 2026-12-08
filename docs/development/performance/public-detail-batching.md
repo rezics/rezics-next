@@ -71,6 +71,73 @@ The removable work is repeated native statement setup, protocol and result envel
 
 The retained warm generic plans for an archived raw summary recordset provide a physical check. They used the first 1, 12 and 72 IDs in the same catalogue order, with display fallback off and no publication-date request. Each plan returned one row per input. The summed `Actual Loops` at the executed Subject, fact and outbound-link relation scans were respectively 1/3/1, 12/36/12 and 72/216/72. Root shared buffer hits were 17, 202 and 1,232, with zero shared reads or temp writes. Recorded execution times were 0.250, 0.442 and 1.534 ms. Width changes the subject mix and the first 12 singleton prices were never measured as a matched set. These plans establish that multiple keys can be read together and that keyed physical work persists. They cannot price two complete GETs or a nonresident workload. Keep the two-key plan and total process CPU as separate observations in the comparison.
 
+### Covered holder batch
+
+`0bc7200f0cbc7` enrolls ready public Global originals after individual Access preparation.
+Enrollment ends at four originals or on the next event-loop turn. The cohort opens a fresh repeatable-read transaction and
+uses the routed ordinal to associate each identity, Link checkpoint and holder fact row with its caller.
+Every visible covered original runs its own prepared Access proof before the holder query. Uncovered or
+redirected originals continue through the ordinary path once the shared transaction settles. The shared
+transaction performs no Link catch-up. The later disclosure and presentation snapshots remain independent.
+
+The holder experiment shares transaction setup, the identity submission and the initial term and
+revision submission. Slot resolution remains per original. Every caller still occupies its normal
+permit during the group, so a reduction in physical checkouts alone cannot establish a capacity gain.
+The matched mix observes how often distinct originals are ready together and how many committed
+holder groups occur within the offered window.
+
+Single A run `mxdx1jif-eebfb455` on `bfac288ce9966` passed three mounted cases with 89 assertions
+and produced the client declarations. Two distinct roots matched their singletons' complete bytes,
+ETags and session anchors with one identity submission and one holder submission. Reversing the
+request order and committing an author hide while the holder read was paused withheld that author
+from the Book and preserved the peer's result. Run `mxdwsyg5-ccc86abc` separately passed the
+imported-source withdrawal. Its compiler exposed an overconstrained callback type, and the original
+withdrawal gates matched any background COMMIT. The follow-up binds each gate to its holder query
+and reuses the earlier imported-source receipt.
+
+[Initial native command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/run-a.sh) ·
+[Initial native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/native-a.log) ·
+[Scoped follow-up command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/run-fix-a.sh) ·
+[Scoped follow-up log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/fix-native-a.log) ·
+[Scoped follow-up input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/fix-input.sha256)
+
+The matched single-A run `mxdx8yad-97a365ea` used the same 24-Book, 750/150/100 schedule with
+durability and both publication workers. Both owners covered the seed. The first Search of the
+unloaded reference kept returning `index_not_ready` through the readiness window. The issuer
+never started, so throughput, scheduled-arrival percentiles and drain queue scores are unavailable.
+The runner started an automatic retry after the failed case. The retry was stopped, and reconciliation
+verified cleanup of the original A allocation. The mounted holder checks stay on their own receipts.
+The next matched command selects the benchmark's exact test name to suppress the automatic repeat
+and records bounded native serving observations during reference construction.
+
+[Mixed A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/run-mix-a.sh) ·
+[Mixed A log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/mix-native-a.log) ·
+[Allocation settlement](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/mix-settlement.json) ·
+[Reference observation command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/run-scored-a.sh)
+
+Native A run `mxdxraoj-3d08b24c` on `bfac288ce9966` measured natural group formation. It used
+12 authored Books, one in-process mounted application, 32 normal permits and a 40-session pool.
+Each Detail-only window issued the scheduled arrivals for three seconds. Sequential response
+bytes supplied an oracle for every Book. The SQL observer counted the distinct subject IDs
+submitted to the grouped holder reader.
+
+| Offered Detail/s | Issued | Exact by cutoff | Exact after cutoff | HTTP 503 | Holder inputs sent in groups | Distinct-ID holder groups |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 75 | 225 | 224 | 1 | 0 | 10 | 4 |
+| 250 | 750 | 716 | 34 | 0 | 224 | 98 |
+| 750 | 2,250 | 1,846 | 141 | 263 | 323 | 141 |
+
+Every HTTP 200 matched its oracle. At 750 offered/s the holder reader received groups of size two,
+three and four 105, 31 and five times, respectively. The common phase therefore groups distinct
+originals under natural arrivals as well as at the deterministic test gates. This mounted diagnostic
+measures availability of batching on the candidate. A paired stock arm and mixed Search, Create and
+publication are required to attribute a capacity change. The 750/s Detail window reached 615.33 exact
+completions/s by cutoff.
+
+[Detail readiness command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/run-detail-rate-a.sh) ·
+[Detail readiness log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/rate-native-a.log) ·
+[Detail readiness input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/rate-input.sha256)
+
 ## Necessary CPU and occupancy
 
 The historical 216 exact-local-body comparisons over 72 IDs averaged 6.11912 Bun CPU-ms including the issuer and 3.98108 PostgreSQL CPU-ms on the already batched arm. Only 3 of 216 digests matched the separately captured registered oracle. At the conditional allocations of 18 CPU-ms/Search, 19 CPU-ms/Create and 1.30 common cores, the remaining 6.10 cores for 750 Details/s allow **less than 8.13333 CPU-ms/Detail**. Against the local 10.10020 control, the necessary net saving is **greater than 1.96687 CPU-ms/original**. The separate registered foreground Detail-only 750/s control returned 699.10 correct/s at p95 108 ms. With the ordinary worker the corresponding result was 664.05/s at p95 121 ms. Neither control measures ready-to-batch times, common work or a mixed candidate. [Operating allocation and receipt scope](serving-design-derivation.md#a-conditional-operating-region) · [Integrated Detail controls](read-paths.md#global-statement-display-on-subject-detail)
