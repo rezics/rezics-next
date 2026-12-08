@@ -427,7 +427,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     }
     expect((await blocker).response.status).toBe(200);
     const opened = await openings;
-    const queries = (name: string) =>
+    const queries = (name: string): readonly (readonly unknown[])[] =>
       sql.mock.calls.filter(
         ([query]: readonly unknown[]) => query && typeof query === 'object' && 'name' in query && query.name === name,
       );
