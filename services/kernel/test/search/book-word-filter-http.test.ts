@@ -5,6 +5,7 @@ import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bookPopulationGenericPlans } from '../../src/semantic/public-filter-coverage-population.ts';
+import contextPublicEvidence from '../../src/semantic/context-public-evidence.sql';
 import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/book-detail-admission.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
@@ -335,6 +336,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     compiler.mockClear();
     const firstQuery = sql.mock.calls.length;
     const initial = await send(10);
+    const firstQueryNames = sql.mock.calls.slice(firstQuery).map(([query]: readonly unknown[]) => {
+      if (query && typeof query === 'object' && 'name' in query) return query.name;
+    });
     const firstQueries = sql.mock.calls.slice(firstQuery).map(([query]: readonly unknown[]) => {
       if (typeof query === 'string') return query;
       if (query && typeof query === 'object' && 'text' in query && typeof query.text === 'string') return query.text;
@@ -367,6 +371,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(rows).toEqual([{ tracked: true }]);
     };
     const first = page(initial, predecessor.generation);
+    const openedAt = firstQueryNames.indexOf('semantic_book_search_opening_v1');
+    const authorizedAt = firstQueryNames.indexOf('access_anonymous_permission_formula_v1');
+    expect(openedAt).toBeGreaterThanOrEqual(0);
+    expect(authorizedAt).toBeGreaterThan(openedAt);
+    expect(firstQueryNames.slice(openedAt + 1, authorizedAt)).not.toContain('access_permission_time_v1');
+    expect(firstQueries.slice(openedAt + 1, authorizedAt)).not.toContain(contextPublicEvidence.sql);
     const setup = `BEGIN ISOLATION LEVEL REPEATABLE READ; ${bookPopulationGenericPlans}`;
     expect(firstQueries.filter((query) => query === setup)).toHaveLength(1);
     expect(firstQueries).not.toContain(bookPopulationGenericPlans);
@@ -408,8 +418,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       sql.mock.calls.filter(
         ([query]: readonly unknown[]) => query && typeof query === 'object' && 'name' in query && query.name === name,
       );
-    // One public gate read for the blocker and one for the admitted group.
-    expect(queries('access_opening_admission_v1')).toHaveLength(2);
+    // One composed opening for the blocker and one shared gate read for the admitted group.
+    expect(queries('semantic_book_search_opening_v1')).toHaveLength(1);
+    expect(queries('access_opening_admission_v1')).toHaveLength(1);
     // Both borrowers check their own durable member and current cut at FINAL.
     expect(queries('stock_book_rank_window_v2')).toHaveLength(1);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(2);

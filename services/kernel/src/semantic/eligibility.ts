@@ -2,7 +2,10 @@ import { withCompiledPermissionChecks } from '../access/permission.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentReadSnapshot } from './read.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
-import { globalReadPreparation } from '../access/global-read-preparation.ts';
+import { globalReadPreparation, retainGlobalReadPreparation } from '../access/global-read-preparation.ts';
+import { PlatformClosedError } from '../access/gates/admission.ts';
+import openingAdmission from '../access/gates/opening-admission.sql';
+import { withManagementReadConnection } from '../access/management-read-connection.ts';
 import { createResourcePublicEligibility, type ResourceEligibility } from '../access/eligibility.ts';
 import type {
   ResourceEligibilityPrepareContext,
@@ -17,6 +20,7 @@ import {
   prepareReadDecisions,
   type Access,
   type AccessCheck,
+  type AccessContext,
   type Actor,
   type ReadDecisionEligibility,
   type Resource,
@@ -183,7 +187,7 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
     ({ resource }) => pointWork(resource, bytes({ kind: 'community' }), true),
     async ({ pool, resource: identity, deadline }) => {
       const shared = globalReadPreparation(pool);
-      if (shared?.context) return { value: shared.context, usage: EMPTY_ACCESS_WORK };
+      if (shared?.context !== undefined) return { value: shared.context, usage: EMPTY_ACCESS_WORK };
       const row =
         (await withBoundedReadConnection(
           pool,
@@ -223,6 +227,41 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
     prepare: prepare.run,
     verify: verify.run,
   });
+}
+
+const bookSearchOpeningSql = `SELECT admission.open, context.kind, clock_timestamp()::text AS "databaseAt"
+  FROM (${openingAdmission.sql.trim().replace(/;$/, '')}) admission
+  LEFT JOIN LATERAL (
+    ${contextPublicEvidence.sql.trim().replace(/;$/, '').replace(/\$1\b/g, '0').replace(/\$2\b/g, '$3')}
+  ) context ON admission.open`;
+
+/** Read both opening gates and Global Access preparation on one native statement. */
+export async function openAnonymousBookSearch(
+  actor: Actor,
+  context: AccessContext,
+  groups: readonly ['search', 'search_advanced'],
+  at: Date,
+) {
+  const instant = at.toISOString();
+  const { pool, deadline } = context;
+  const { row, observedAt } = await withManagementReadConnection(pool, deadline, async (client) => {
+    const observedAt = Date.now();
+    const { rows } = await client.query<{ open: boolean; kind: string | null; databaseAt: string }>({
+      name: 'semantic_book_search_opening_v1',
+      text: bookSearchOpeningSql,
+      values: [groups, instant, GLOBAL_CONTEXT],
+    });
+    return { row: rows[0], observedAt };
+  });
+  if (typeof row?.open !== 'boolean') throw new Error('Exposure catalogue read failed');
+  if (!row.open) throw new PlatformClosedError();
+  const eligibility = globalReadEligibility('subject:read');
+  retainGlobalReadPreparation(actor, context, eligibility, row.kind === null ? null : { kind: row.kind }, {
+    at: instant,
+    databaseAt: row.databaseAt,
+    observedAt,
+  });
+  return eligibility;
 }
 
 /** Related-read floor for a bounded summary page: visibility alone, one exact subject point each. */

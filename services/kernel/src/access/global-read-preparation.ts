@@ -1,10 +1,10 @@
 import type { Access, AccessContext, Actor, Resource } from '../request/access.ts';
-import { accessEvidenceDeadline } from './evidence-deadline.ts';
+import { ACCESS_EVIDENCE_TTL_MS, accessEvidenceDeadline } from './evidence-deadline.ts';
 import type { ResourceEligibility } from './eligibility.ts';
 
 type Inputs = {
   deadline: number;
-  context?: { kind: string };
+  context?: { kind: string } | null;
   clock?: { at: string; databaseAt: string | undefined; observedAt: number };
 };
 type Page = {
@@ -28,6 +28,19 @@ export function pairGlobalReadPreparation(
   const page = { actor, pool, deadline };
   pages.set(presentation, page);
   pages.set(subjects, page);
+}
+
+/** Retain native preparatory inputs for the exact anonymous Global capability. */
+export function retainGlobalReadPreparation(
+  actor: Actor,
+  { pool, deadline }: AccessContext,
+  eligibility: ResourceEligibility,
+  context: NonNullable<Inputs['context']> | null,
+  clock: NonNullable<Inputs['clock']>,
+) {
+  if (actor.kind !== 'anonymous') return;
+  const expires = Math.min(deadline, clock.observedAt + ACCESS_EVIDENCE_TTL_MS);
+  pages.set(eligibility, { actor, pool, deadline, inputs: { context, clock, deadline: expires } });
 }
 
 export function bindGlobalReadPreparation(

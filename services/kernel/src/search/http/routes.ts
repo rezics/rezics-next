@@ -43,7 +43,7 @@ import type { createApp } from '../../http/app.ts';
 import { actionCatalogue, requiresNativeAdmission, type AdmissionYield } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
-import { globalReadEligibility } from '../../semantic/eligibility.ts';
+import { globalReadEligibility, openAnonymousBookSearch } from '../../semantic/eligibility.ts';
 import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
@@ -356,7 +356,8 @@ export function searchRoutes<App>(
           });
         const geoClusters = body.geoClusters;
         const { emptyRecoveryActions: _emptyRecoveryActions, geoClusters: _geoClusters, ...nativeBody } = body;
-        async function admitOpening(groupsOpened?: true) {
+        const openBookGroups = () => admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
+        async function admitOpening(groupsOpened?: true, openBook: () => Promise<void> = openBookGroups) {
           if (body.geo !== undefined || geoClusters !== undefined) {
             set.headers['cache-control'] = 'private, no-store';
             await admitGroup({
@@ -408,7 +409,7 @@ export function searchRoutes<App>(
             !body.kindPage?.metadataOnly &&
             isBookViewRequest({ ...body, representation: 'discovery-v1' });
           if (bookOpening) {
-            if (!groupsOpened) await admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
+            if (!groupsOpened) await openBook();
           } else if (!publicBook) await admitSearchGroup('search');
           if (
             body.kindPage?.metadataOnly &&
@@ -445,11 +446,14 @@ export function searchRoutes<App>(
           if (needsAdvanced && !bookOpening) await admitSearchGroup('search_advanced');
           return { needsAdvanced, publicBook };
         }
-        function prepare(permit: AdmissionYield): Promise<AccessCheck> {
+        function prepare(
+          permit: AdmissionYield,
+          eligibility?: ReturnType<typeof globalReadEligibility>,
+        ): Promise<AccessCheck> {
           return authorize(
             {
               ...resource(),
-              ...(includeEligibility ? { eligibility: globalReadEligibility('subject:read') } : {}),
+              ...(includeEligibility ? { eligibility: eligibility ?? globalReadEligibility('subject:read') } : {}),
             },
             permit,
           );
@@ -573,8 +577,21 @@ export function searchRoutes<App>(
           });
         }
         async function prepareMixed(permit: AdmissionYield, groupsOpened?: true) {
-          const { needsAdvanced } = await admitOpening(groupsOpened);
-          const check = await prepare(permit);
+          let eligibility: ReturnType<typeof globalReadEligibility> | undefined;
+          const { needsAdvanced } = await admitOpening(
+            groupsOpened,
+            includeEligibility
+              ? async () => {
+                  eligibility = await openAnonymousBookSearch(
+                    actor,
+                    { pool, deadline: job.deadline },
+                    bookSearchOpeningGroups,
+                    clock(),
+                  );
+                }
+              : undefined,
+          );
+          const check = await prepare(permit, eligibility);
           if (
             !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
               deadlineError: () => new ProblemError('deadline_exceeded'),

@@ -236,7 +236,8 @@ test('mounted Book Search reads the current platform opening only when admitted'
   const first = admission.run('normal', later(), () => 'oldest');
   const app = searchRoutes(createApp({ pool, admission }), { pool, routeKey: new Uint8Array(32).fill(13) });
   const trace = observeSql(pool);
-  const openings = () => trace.records.filter(({ statement }) => statement === openingAdmission.sql);
+  const openings = () =>
+    trace.records.filter(({ statement }) => statement.includes(openingAdmission.sql.trim().replace(/;$/, '')));
   const search = () =>
     app.handle(
       new Request('http://kernel.test/v1/subjects:search', {
