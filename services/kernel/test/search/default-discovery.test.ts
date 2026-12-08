@@ -1,5 +1,5 @@
 import { parseText } from '@rezics/search-text';
-import { expect, spyOn, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import pg from 'pg';
@@ -286,29 +286,7 @@ test('ordinary configured server returns current mixed discovery through its def
 
     const active = (await discoveryGenerations(pool, prefix)).find(({ state }) => state === 'active')!;
     const before = await readFreshness(pool, discoveryConsumer(prefix, active.generation));
-    const transport = spyOn(globalThis, 'fetch');
-    let first: DiscoveryPage;
-    try {
-      first = await page(request);
-      const target = `/${discoveryIndexName(prefix, active.generation)}`;
-      const metadata = transport.mock.calls.flatMap(([input, options]) => {
-        if (options?.method !== 'GET' || !(input instanceof URL) || !input.pathname.startsWith(target)) return [];
-        return [input];
-      });
-      expect(
-        metadata.some((url) => {
-          const fields = url.searchParams.get('filter_path') ?? '';
-          return (
-            url.pathname === target &&
-            fields.includes('*.settings.index.uuid') &&
-            fields.includes('*.mappings.properties.match_atoms')
-          );
-        }),
-      ).toBe(true);
-      expect(metadata.some(({ pathname }) => pathname === `${target}/_mapping`)).toBe(false);
-    } finally {
-      transport.mockRestore();
-    }
+    const first = await page(request);
     const after = await readFreshness(pool, discoveryConsumer(prefix, active.generation));
     expect(Date.parse(first.as_of)).toBeGreaterThanOrEqual(before.asOf.getTime());
     expect(Date.parse(first.as_of)).toBeLessThanOrEqual(after.asOf.getTime());

@@ -12,6 +12,7 @@ import {
   createSubjectIndex,
   discoveryAlias,
   discoveryIndexName,
+  discoveryPhysicalTargetMatches,
   markSubjectCalendarReady,
   readCalendarPhysicalIndexUuid,
   readDiscoveryPhysicalIdentity,
@@ -22,7 +23,7 @@ import {
   subjectIndexName,
   subjectRebuildFormatCurrent,
 } from '../../src/search/indices.ts';
-import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { CALENDAR_INDEX_FORMAT, LEGACY_CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { writeIndexActions } from '../../src/search/write-actions.ts';
@@ -176,6 +177,26 @@ test('native Search and Discovery refuse old calendar PITs after physical alias 
     const uuid = await markSubjectCalendarReady(search, subjectPrefix, 2);
     const mixed = await readDiscoveryPhysicalIdentity(search, newDiscovery);
     if (!mixed) throw new Error('Discovery successor is missing');
+    const requests: string[] = [];
+    const observedSearch: OpenSearch = {
+      ...search,
+      request<T>(...args: Parameters<OpenSearch['request']>) {
+        const [method, path] = args;
+        requests.push(`${method} ${path}`);
+        return search.request<T>(...args);
+      },
+    };
+    const binding = {
+      prefix: discoveryPrefix,
+      generation: 2,
+      uuid: mixed.uuid,
+      incarnation: newAllocation,
+    };
+    expect(await discoveryPhysicalTargetMatches(observedSearch, binding, 'canonical')).toBe(true);
+    expect(requests).toEqual([`GET /${newDiscovery}`]);
+    expect(await discoveryPhysicalTargetMatches(search, { ...binding, incarnation: oldAllocation }, 'canonical')).toBe(
+      false,
+    );
     await search.request('POST', '/_aliases', {
       actions: [
         { remove: { index: oldSubject, alias: subjectAlias(subjectPrefix) } },
