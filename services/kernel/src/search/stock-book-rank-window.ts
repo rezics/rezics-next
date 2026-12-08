@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { PoolClient } from 'pg';
 import type { BookRankWindowCursor } from './discovery-service.ts';
 import type { DiscoveryEngineHit } from './discovery.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
@@ -149,8 +148,7 @@ const readRank = `WITH retained AS (
       AND c.locator->'stockWindow'=jsonb_build_object('registration',retained.registration,
         'incarnation',$5::text,'execution',$3::text,'expiresAt',retained.expires_at))`;
 
-export async function readStockBookRankWindow(
-  client: Pick<PoolClient, 'query'>,
+export function prepareStockBookRankWindow(
   prefix: string,
   read: BookRankWindowCursor | StockBookRankBorrow,
   capture: string,
@@ -160,10 +158,7 @@ export async function readStockBookRankWindow(
   const member = 'member' in read ? read.member : undefined;
   if (cursor.queried.snapshot.kind !== 'pit' || (member && member.deadline !== deadline)) return;
   const values = coordinates(cursor, capture, deadline);
-  const {
-    rows: [row],
-  } = await client.query<StockRankRow>({
-    name: 'stock_book_rank_window_v2',
+  return {
     text: readRank,
     values: [
       ...values,
@@ -172,30 +167,32 @@ export async function readStockBookRankWindow(
       false,
       member ? JSON.stringify(tree(member, 'value')) : null,
     ],
-  });
-  if (!row || ('consumed' in read && (read.consumed < 1 || read.consumed >= row.count))) return;
-  const window = decode<{
-    parent: string | null;
-    before: unknown;
-    consumed: number;
-    raw: unknown[];
-    exhausted: boolean;
-    keywordPruning?: BookKeywordPruning;
-  }>(row.payload);
-  if (
-    window.parent !== null ||
-    window.before !== undefined ||
-    window.consumed !== 0 ||
-    window.exhausted !== true ||
-    !Array.isArray(window.raw) ||
-    window.raw.length !== row.count
-  )
-    return;
-  const hits = window.raw.filter((value): value is DiscoveryEngineHit =>
-    isBookHit(value, cursor.queried.consumer.physicalTarget),
-  );
-  if (hits.length !== window.raw.length || new Set(hits.map(({ key }) => key.id)).size !== hits.length) return;
-  return { row, hits, keywordPruning: window.keywordPruning };
+    decode(row: StockRankRow | undefined) {
+      if (!row || ('consumed' in read && (read.consumed < 1 || read.consumed >= row.count))) return;
+      const window = decode<{
+        parent: string | null;
+        before: unknown;
+        consumed: number;
+        raw: unknown[];
+        exhausted: boolean;
+        keywordPruning?: BookKeywordPruning;
+      }>(row.payload);
+      if (
+        window.parent !== null ||
+        window.before !== undefined ||
+        window.consumed !== 0 ||
+        window.exhausted !== true ||
+        !Array.isArray(window.raw) ||
+        window.raw.length !== row.count
+      )
+        return;
+      const hits = window.raw.filter((value): value is DiscoveryEngineHit =>
+        isBookHit(value, cursor.queried.consumer.physicalTarget),
+      );
+      if (hits.length !== window.raw.length || new Set(hits.map(({ key }) => key.id)).size !== hits.length) return;
+      return { row, hits, keywordPruning: window.keywordPruning };
+    },
+  };
 }
 
 export function stockBookRankWindowProof(

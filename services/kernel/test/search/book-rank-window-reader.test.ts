@@ -115,7 +115,16 @@ function fixture(nativeReply?: (index: string) => unknown) {
   let keywordCount = 1;
   let savedWindow = false;
   let stockWindowCurrent = true;
+  let includeDirectOpeningScope = true;
+  const stockOpenings: string[] = [];
   const stockClosures: number[] = [];
+  const parent = {
+    identity: 'original-parent',
+    registration,
+    definition: consumer.readDefinition,
+    consumer: encode(consumer),
+    predicate: JSON.stringify({ keywords: [SEARCH_GLOBAL_CONTEXT.id] }),
+  };
   const retainedHits = [newId(0), newId(0)].map((id): DiscoveryEngineHit => ({
     key: { owner: 'semantic', kind: 'schema:Book', id, route: 0 },
     index,
@@ -184,9 +193,11 @@ function fixture(nativeReply?: (index: string) => unknown) {
             };
           }
           if (query.name === 'semantic_identity_subject_scope_point_v1') {
+            stockOpenings.push(query.name);
             return { rows: keywordIdentityRows(keywordCount) };
           }
-          if (query.name === 'stock_book_rank_window_v2') {
+          if (query.name === 'stock_book_rank_opening_v1') {
+            stockOpenings.push(query.name);
             const cut = { allocation: target.incarnation, lineage: 'book-copy-cut', lanes: ['0', '0', '0', '0'] };
             return {
               rows: [
@@ -199,6 +210,8 @@ function fixture(nativeReply?: (index: string) => unknown) {
                   writerRevision: '0',
                   originalCut: cut,
                   currentCut: cut,
+                  binding: parent,
+                  keyword: includeDirectOpeningScope ? keywordIdentityRows(keywordCount)[0] : null,
                 },
               ],
             };
@@ -218,17 +231,7 @@ function fixture(nativeReply?: (index: string) => unknown) {
           }
           if (query.name === 'book_rank_first_parent_v2') {
             calls.parent++;
-            return {
-              rows: [
-                {
-                  identity: 'original-parent',
-                  registration,
-                  definition: consumer.readDefinition,
-                  consumer: encode(consumer),
-                  predicate: JSON.stringify({ keywords: [SEARCH_GLOBAL_CONTEXT.id] }),
-                },
-              ],
-            };
+            return { rows: [parent] };
           }
           if (query.text.includes("g.state='active'")) {
             calls.grant++;
@@ -336,7 +339,11 @@ function fixture(nativeReply?: (index: string) => unknown) {
         consumed: 1,
       };
     },
+    stockOpenings,
     stockClosures,
+    omitDirectOpeningScope() {
+      includeDirectOpeningScope = false;
+    },
     expireStockWindow() {
       stockWindowCurrent = false;
     },
@@ -554,8 +561,11 @@ test.each(['keyword alias', 'expired rank'])('a stock Book FINAL with a %s withh
     );
   await opened.finish(disclose);
   expect(f.stockClosures).toEqual([2]);
+  expect(f.stockOpenings).toEqual(['stock_book_rank_opening_v1']);
 
+  f.omitDirectOpeningScope();
   const pending = (await f.visit({ resume }))!;
+  expect(f.stockOpenings.slice(1)).toEqual(['stock_book_rank_opening_v1', 'semantic_identity_subject_scope_point_v1']);
   if (change === 'keyword alias') f.addKeywordAlias();
   else f.expireStockWindow();
   await expect(pending.finish(unused)).rejects.toMatchObject({ code: 'search_restart_required' });

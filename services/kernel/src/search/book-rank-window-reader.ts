@@ -43,7 +43,7 @@ import { matchesSourceAnchorPosition, validateRequestSourceAnchors } from './req
 import type { BookSourcePosition } from './source.ts';
 import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
 import {
-  readStockBookRankWindow,
+  prepareStockBookRankWindow,
   stockBookRankWindowProof,
   type StockBookRankMember,
 } from './stock-book-rank-window.ts';
@@ -105,6 +105,43 @@ function coveredBookRank(proof: BookRankCoverage | undefined, originals: number)
   return proof?.covered === true && proof.read_only === true && proof.examined === originals;
 }
 
+function appendStatement(values: unknown[], text: string, bindings: readonly unknown[]) {
+  const offset = values.length;
+  values.push(...bindings);
+  return text.replace(/\$(\d+)/g, (_placeholder, index: string) => `$${offset + Number(index)}`);
+}
+
+async function readStockBookOpening(
+  client: Pick<PoolClient, 'query'>,
+  rank: NonNullable<ReturnType<typeof prepareStockBookRankWindow>>,
+  keyword: string,
+  parentValues: readonly unknown[],
+) {
+  const identity = prepareDirectIdentitySubjectScope(keyword);
+  const values: unknown[] = [...rank.values];
+  const identitySql = appendStatement(values, identity.text, identity.values);
+  const parentSql = appendStatement(values, readBookRankParentSql, parentValues);
+  const {
+    rows: [row],
+  } = await client.query<
+    NonNullable<Parameters<typeof rank.decode>[0]> & {
+      binding: BookRankParent | null;
+      keyword: Parameters<typeof identity.decode>[0] | null;
+    }
+  >({
+    name: 'stock_book_rank_opening_v1',
+    text: `SELECT retained.*,
+      (SELECT row_to_json(evidence) FROM (${identitySql}) evidence) AS keyword,
+      (SELECT row_to_json(parent) FROM (${parentSql}) parent) AS binding
+      FROM (${rank.text}) retained`,
+    values,
+  });
+  const stock = rank.decode(row);
+  if (!stock || !row) return;
+  const scope = row.keyword ? identity.decode(row.keyword) : undefined;
+  return { stock, scope, binding: row.binding };
+}
+
 async function closeStockBookRank(
   client: Pick<PoolClient, 'query'>,
   rank: NonNullable<ReturnType<typeof stockBookRankWindowProof>>,
@@ -117,13 +154,8 @@ async function closeStockBookRank(
   const values: unknown[] = [...rank.values];
   // Both fragments are fixed owner statements. Only their positional bindings
   // move, and all three see the same read-only native disclosure snapshot.
-  const append = (statement: string, bindings: readonly unknown[]) => {
-    const offset = values.length;
-    values.push(...bindings);
-    return statement.replace(/\$(\d+)/g, (_placeholder, index: string) => `$${offset + Number(index)}`);
-  };
-  const identitySql = append(identity.text, identity.values);
-  const parentSql = append(closeBookRankParentSql, parentValues);
+  const identitySql = appendStatement(values, identity.text, identity.values);
+  const parentSql = appendStatement(values, closeBookRankParentSql, parentValues);
   const {
     rows: [row],
   } = await client.query<BookRankCoverage & { keyword: Parameters<typeof identity.decode>[0] }>({
@@ -168,7 +200,7 @@ type StockRankOpening = {
   binding: BookRankParent;
   coverageArgs: (string | string[])[];
   basis: string;
-  stock: NonNullable<Awaited<ReturnType<typeof readStockBookRankWindow>>>;
+  stock: NonNullable<Awaited<ReturnType<typeof readStockBookOpening>>>['stock'];
   hits: readonly DiscoveryEngineHit[];
   saved?: never;
   fresh?: never;
@@ -312,8 +344,14 @@ export function createBookRankWindowReader(
     const requestCapture = JSON.stringify(tree(compiled.capture, 'value'));
     const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, routeDigest, meaning.digest];
     const size = BOOK_RANK_WINDOW_LIMIT + 1;
-    const keywordBasis = async (client: Pick<PoolClient, 'query'>) => {
-      const scope = await readIdentitySubjectScope(client, requestedKeyword, { coLocatedHomes: true });
+    const keywordBasis = async (
+      client: Pick<PoolClient, 'query'>,
+      direct?: ReturnType<ReturnType<typeof prepareDirectIdentitySubjectScope>['decode']>,
+    ) => {
+      const scope =
+        direct?.state === 'ready'
+          ? direct
+          : await readIdentitySubjectScope(client, requestedKeyword, { coLocatedHomes: true });
       return scope.state === 'ready' && scope.terminal === requestedKeyword && scope.count === 1 ? scope.basis : null;
     };
     if (
@@ -355,9 +393,19 @@ export function createBookRankWindowReader(
         ? enroll(JSON.stringify([keyForReader(rankGrantHint), meaning.digest, meaning.head, requestCapture]))
         : undefined;
     async function loadOpening(client: PoolClient) {
-      const stock = stockRead
-        ? await readStockBookRankWindow(client, target.prefix, stockRead, requestCapture, deadline)
+      const stockStatement = stockRead
+        ? prepareStockBookRankWindow(target.prefix, stockRead, requestCapture, deadline)
         : undefined;
+      if (stockRead && !stockStatement) return;
+      const dependencies = derive(projection, plan);
+      const coverageArgs = [
+        JSON.stringify(dependencies),
+        [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort(),
+      ];
+      const parentValues = [...targetArgs, requestCapture, ...coverageArgs, meaning.head];
+      const packet =
+        stockStatement && (await readStockBookOpening(client, stockStatement, requestedKeyword, parentValues));
+      const stock = packet?.stock;
       const saved =
         resume?.queried.snapshot.kind === 'prepared'
           ? await readCurrentBookRankWindow(client, resume, deadline)
@@ -367,7 +415,7 @@ export function createBookRankWindowReader(
       const readerKey = fresh ? keyForReader(fresh) : undefined;
       // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
       if (readerKey && refused(readerKey)) return;
-      const basis = await keywordBasis(client);
+      const basis = await keywordBasis(client, packet?.scope);
       if (basis === null) {
         // A target merge can change keyword membership without changing the Book copies.
         if (retained) throw new ProblemError('search_restart_required');
@@ -413,18 +461,15 @@ export function createBookRankWindowReader(
         if (refused(key)) return;
         rank = { payload, key, readerKey };
       }
-      const dependencies = derive(projection, plan);
-      const coverageArgs = [
-        JSON.stringify(dependencies),
-        [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort(),
-      ];
-      const {
-        rows: [binding],
-      } = await client.query<BookRankParent>({
-        name: 'book_rank_first_parent_v2',
-        text: readBookRankParentSql,
-        values: [...targetArgs, requestCapture, ...coverageArgs, meaning.head],
-      });
+      const binding = packet
+        ? packet.binding
+        : (
+            await client.query<BookRankParent>({
+              name: 'book_rank_first_parent_v2',
+              text: readBookRankParentSql,
+              values: parentValues,
+            })
+          ).rows[0];
       if (!binding) {
         if (retained) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
         return;
