@@ -27,7 +27,7 @@ native Book identity check.
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
 | P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Revision `e4fecf0cd9044` adopts one immutable signed window for overlapping exact Book queries. Revisions `8b2361f566bd4` and `83307c5bc1a4d` reuse the paid native rank and release its physical PIT before independent continuations. Ordinary stock first-page grouping and the remaining stateful retirement paths still need qualification. [Signed windows](#overlapping-complete-book-rank-windows) · [Ordinary stock ranks](#ordinary-book-rank-retention) |
-| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. `95a73d37fa9c8` saves one indexed identity setup submission. `4ea92efdca689` combines the ordinary mixed Discovery release and allocation lookup. |
+| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. `95a73d37fa9c8` saves one indexed identity setup submission. `4ea92efdca689` combines the ordinary mixed Discovery release and allocation lookup. `4f029ad842332` combines initial keyword scope and reserved Book dispatch. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. `64d028fd6c2d5` applies the singleton keyword proof to stock PIT ranks and reaches each sparse fixture pair in one first-page DFS window. The general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. `edb8ac1c404e2` counts the same native validation bytes without re-encoding. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. [Native meter](#native-validation-byte-accounting) |
 | P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. `6aef64da5ecba` releases Discovery relay grants during reverse-credit reads. The durable-ready switch and birth-only lookup bypass are declined. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
@@ -49,7 +49,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Original recommendation | Status | Decision and evidence |
 | --- | --- | --- |
 | Phase 0 redundant indexes and strict admission reuse | Implemented | The three indexes were removed and selected Detail admission was shared in `a61a76079d983` and `893008175033f`. Preserve native guards for each admitted statement and erasure effect. |
-| Phase 0 matcher, release, registry, double validation and engine profile | Incomplete | `b069ff8055592`, `1b8da7febb8b8` and the bounded Definition commits cover selected work. The active relation observer already uses the bounded release reader outside a retained snapshot. Empty signed-in follow overlays still prove current account-home authority. `8217fe4e9a49c` reuses confirmed analyzer fingerprints across matching index incarnations. Stock ranked Book serving omits the engine profile at its admitted bounded window. Other profiled captures use iterator counts as execution evidence. The general 2–3 engine-call budget remains open. |
+| Phase 0 matcher, release, registry, double validation and engine profile | Incomplete | `b069ff8055592`, `1b8da7febb8b8` and the bounded Definition commits cover selected work. The active relation observer already uses the bounded release reader outside a retained snapshot. Empty signed-in follow overlays still prove current account-home authority. `8217fe4e9a49c` reuses confirmed analyzer fingerprints across matching index incarnations. Keep exact JSON validation before Elysia body coercion so malformed inputs fail before authentication and retain their original pointer. Stock ranked Book serving omits the engine profile at its admitted bounded window. Other profiled captures use iterator counts as execution evidence. The general 2–3 engine-call budget remains open. |
 | M15 and M16 document table and History body ceilings | Implemented | `6a9bc19d85ab0` enforces table-map budgets at the document boundary. `a87f9e34be746` charges History revision payload bytes before hydration. These are bounded-input guards with separate owner receipts. |
 | Phase 1 statement lifetime and read custody | Incomplete | Bounded native statement lifetime and warm exchange landed in `ed67d4187ff03`, `75ddca3938f37` and `33a90df20c762`. The global timeout-only replacement, blanket prepared-statement conversion and one-transaction targets still lack representative evidence. |
 | Q07 append-only prepared Search output | Implemented for new builds | `5a916e4d1e97e` stores bounded raw and output segments under the exact build generation. `3ecdad5e7dc97` retains Book relevance results with the terminal append. The native test exercises 100, 500 and 1,000 rows, interruption and deep indexed windows. Earlier inline builds use their original reader. |
@@ -4834,8 +4834,19 @@ check overlay and covers birth, rollback, request ownership, ordinary
 mixed Discovery and exact ranked Book reads on the mounted routes.
 C rebuilt the native SQL analysis after the schema change. TypeScript
 reported diagnostics outside the edited source lines, and the runner
-continued into the mounted tests. The live log records each completed
-file separately.
+continued into the mounted tests. C `mxes7kgb-c6330546` passed
+the exact Book HTTP journey, the mounted Book birth and the mixed
+request ownership case with 455 assertions across those three files.
+The ordinary mixed fixture reached the active allocation but
+stopped in retained population bootstrap and repair before its
+first complete reply. C had previously reproduced the same
+first-reply timeout at `bafe066333837`. B passed the same current
+fixture file at `d06265989e760`. The origin of the current coverage
+delay remains open. The identity birth tests failed separately
+on a missing receipt key ring and an incomplete History declaration.
+`9f009e48610ba` binds the real fixture receipts, uses native
+History serialization and records coverage progress if mixed
+Discovery times out.
 
 ```sh
 bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 590000 --max-ms 1400000 \
@@ -4874,7 +4885,13 @@ refusal and restoration of per-invalidation writes on migration down.
 The mounted Book fixture measures actual authority writes in the
 original Create transaction and compares the epoch on replay. The
 Access fixture also measures the epoch on independent ballot revocation.
-The source-bound mounted batch was allocated to B at `165b7e422b6c0`.
+B `mxesgvd7-768a6232` at `165b7e422b6c0` passed 75 mounted
+Book birth assertions, 32 independent ballot revocation assertions
+and the dependency locking case. The final invalidator case reached
+its first Source epoch observation and stopped on the retired
+fixture board property. The fixture now reads the actual thread
+policy and changes its current native owner row. The follow-up
+reuses the passing birth, ballot and locking receipts.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/publication-authority-tx/run-native.sh
@@ -4888,3 +4905,44 @@ bun scripts/remote-check.ts --allowed-hosts b,c --bind-source --estimate-ms 5200
 
 [Local PostgreSQL result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/publication-authority-tx/native-local-final.log) ·
 [Mounted and authority checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/publication-authority-tx/native-remote.log)
+
+### Confirm the first Book keyword scope with reserved dispatch
+
+Eleven distinct successful fresh Book page captures in the C
+`4ea92efdca689` fixture had median intervals of 129.48 ms from
+allocation to capture, 25.15 ms from capture to query, and 38.52 ms
+from presentation to FINAL. These are application intervals for one
+mounted correctness fixture. The pre-capture interval contains the
+named Source attachment and PIT reservation work. It remains the
+largest measured span in this sample.
+
+`4f029ad842332` moves the initial direct keyword scope lookup into
+the post-commit check for a handed-off or reserved fresh Book
+window. The live dispatch proof and the keyword evidence share a
+statement snapshot. Both native work charges still apply. Query
+pruning still requires the ready singleton original, and FINAL
+still verifies that exact basis. Continuations retain their
+original-basis check. The mounted test now requires one combined
+dispatch, zero standalone initial keyword queries, and refusal
+when the live keyword identity changes at closing.
+
+The focused B batch at `9f009e48610ba` retests this Book path and
+the failed owner fixtures. C and B retain their independent prior
+receipts. A is pinned to the same product source for the ordinary
+single-listener 750/150/100 offer with PostgreSQL durability and
+both publishers. The run uses a newly frozen seed. The A overlay
+records capture separately from allocation and engine query.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b --slots 2 --bind-source --estimate-ms 440000 --max-ms 1100000 \
+  --returns services/kernel/.temp/schema-diagnostics . -- env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 \
+  bun run --cwd services/kernel check --tests-only \
+    test/search/book-word-filter-http.test.ts test/search/default-discovery.test.ts \
+    test/semantic/identity-epoch-cutover.test.ts test/content/hosted-publication-activation-currentness.test.ts -- \
+    --test-name-pattern 'ordinary Book filter HTTP|ordinary configured server returns current mixed discovery|all named and unlabeled person|same transaction birth initialization|source, container, earliest erasure'
+bash .temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/run-a.sh 9f009e48610ba5179bdb43f5a1d979569255e8f1
+```
+
+[Current mounted timing evidence](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/subject-revision-discovery/mounted-first-page-stages.json) ·
+[B native fixture recheck](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-owner-recheck/native-b.log) ·
+[A mixed run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/native-a.log)
