@@ -4997,6 +4997,14 @@ bun scripts/remote-check.ts --allowed-hosts b,c --slots 2 --bind-source --estima
 [Local PostgreSQL result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/named-start-owner/native-local.log) ·
 [Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/named-start-owner/native-mounted.log)
 
+B `mxeteek7-053e65ae` passed 374 assertions for the installed Book
+journey and 38 assertions for named and unlabeled agent birth. It
+used `5308a5006b8d2`, the recorded durability overlay and zero file
+reruns. The Book case included exact continuations, withdrawal,
+replacement of the published generation and durable replay. The
+agent case verified the native revision sequence and exact replay.
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/named-start-owner/native-mounted.jsonl)
+
 ### A mixed diagnostic after keyword dispatch coalescing
 
 Isolated A run `mxet2trj-388358e7` pinned `9f009e48610ba` and
@@ -5048,6 +5056,25 @@ python3 .temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/grade
 [Scheduled outcomes and publication queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/grade.json) ·
 [Search permit attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/stage-grade.json)
 
+The Q3 source review rules out replacing the installed Book FINAL
+with the existing generation and Book home cut alone. An imported
+statement source or agent erasure can change the response while those
+values remain current. Ordinary PIT also owes current physical
+incarnation, page seal and cursor custody. Stock retained FINAL
+already checks the rank, keyword identity and Source parent together.
+Signed rank is disabled in this A fixture.
+
+The published Summary can reuse the live activation already proved
+on the closing snapshot. That alone removes one index lookup from
+its existing statement and saves zero submissions. Combining the
+bounded Summary and List inputs could save one submission on covered
+cards. It would still owe separate eligibility checks, List security
+floors, and the existing fallback on incomplete inputs. Defer it until
+the held-time evidence attributes a material share to those reads.
+[Candidate content close](../../../services/kernel/src/semantic/search-candidate-page.ts#L525) ·
+[PIT FINAL](../../../services/kernel/src/search/public-filter-consumer.ts#L6643) ·
+[Stock retained FINAL](../../../services/kernel/src/search/book-rank-window-reader.ts#L140)
+
 ### Allocate the Source set in the single-label Book birth
 
 `75864dd7f4171` allocates the original command's Source set as the
@@ -5073,6 +5100,8 @@ mixed performance on this revision are pending.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-native-source/run-local.sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-native-source/run-mounted.sh 75864dd7f4171
 ```
 
-[Native and compiled adapter result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-source/native-local-with-adapter.log)
+[Native and compiled adapter result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-source/native-local-with-adapter.log) ·
+[Mounted acceptance](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-source/native-mounted.log)
