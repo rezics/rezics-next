@@ -76,6 +76,43 @@ artificial batching dwell, isolated micro-optimizations, a single-route throughp
 CSS/JavaScript preload. [Owner decisions and counterexamples](audit-side-effects.md) ·
 [Capacity and mixed controls](capacity.md) · [Checkpoint retention test](../../../services/kernel/test/history/subject-retention.test.ts)
 
+## Direct proposal decisions at the current bottleneck
+
+Single A control `mxexvamf-320ab0bd` recorded 2,718 first-page Search
+refusals at the full normal entry queue. Its 120 traced Search permit
+intervals had a median hold of 1,126.94 ms. The read stage spent
+135.39 of the 144.76 summed permit-seconds. The same listener logged
+1,808 Create normal-capacity refusals before credential verification,
+123 at the normal entry queue and four displaced normal entries. It
+logged zero bearer-lane refusals. The bearer split remains open for
+authentication workloads that reproduce the original pressure.
+The measured mix calls for less work per admitted read.
+
+| Neon proposal | Decision on the observed path |
+| --- | --- |
+| P0-9 use shard-local scoring on a single shard | Declined for the current Book rank. OpenSearch 3.10.1 with the installed Discovery mapping and one PIT returned identical hits, scores and continuations across eight pages with both search types. Twelve alternating windows of 24 calls per arm gave a median paired change of −0.50%, with changes from −19.13% to +69.44%. The per-arm median was 2.52 ms for DFS and 2.94 ms for shard-local scoring. This component result gives no reliable gain. |
+| P0-9 share physical metadata reads | The current rank check already asks OpenSearch for the physical UUID and mapping format in one metadata call. The final physical check belongs after ranking. Carry any reuse through the exact incarnation checks and price it before another mixed run. |
+| Q4 versioned Detail bytes and 304 | Decline a conditional response based on the current Subject revision ETag or asynchronous invalidation alone. The mounted withdrawal receipt changed the returned imported label and Source record while preserving that ETag. A viable cache must check the current holder and dependency versions, including absent Source inputs, under a bounded native read before releasing either bytes or 304. Invalidation can reduce cache occupancy. Return a fresh causal session envelope. |
+| Q3 one current read snapshot | Keep the scoped proposal open. The next comparison needs to remove a material part of admitted read work while retaining the exact rank, current Source, Access and withdrawal checks. Use the combined durable regression and one matched A comparison for a candidate that meets that threshold. |
+
+The separate Detail singleton experiment reduced a local PostgreSQL
+96-point window from 45.52 to 37.55 ms, about 0.083 ms per point.
+This narrowed variant was set aside. The coverless extension stopped in
+local setup before its assertions because History was not installed.
+Neither went into the application. The OpenSearch experiment also stayed
+out of the application. There is no new mounted or mixed capacity result.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/single-shard-dfs/run-local.sh
+```
+
+[Stock mixed grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/control-grade.json) ·
+[Admission and permit stage grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/control-stage-grade.json) ·
+[Native engine comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/single-shard-dfs/local.log) ·
+[Detail singleton probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-singleton-exchange/foreign-point.log) ·
+[Detail cache dependency contract](subject-detail-invalidation.md) ·
+[Mounted same-ETag withdrawal](audit-side-effects.md#move-read-work-to-the-smallest-provable-boundary)
+
 ## Native checks and capacity
 
 This section records the pinned run results and compares only the named workloads. The combined check uses a
