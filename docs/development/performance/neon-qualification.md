@@ -46,7 +46,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Phase 1 statement lifetime and read custody | Incomplete | Bounded native statement lifetime and warm exchange landed in `ed67d4187ff03`, `75ddca3938f37` and `33a90df20c762`. The global timeout-only replacement, blanket prepared-statement conversion and one-transaction targets still lack representative evidence. |
 | Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
 | Q2 universal stateless cursors and zero WAL | Declined | Exact retirement, lost replies, selected population and continued current disclosure require recoverable witness state. The selected bound-preserving Home and Search mechanisms are `2b1dfc0af0663`, `ac5cd68345fca` and `11af549861a45`. |
-| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. The full external Search cut still needs source, disclosure and physical generation witnesses. A single cross-owner PostgreSQL snapshot cannot establish the current OpenSearch cut on its own. |
+| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. The full external Search cut still needs source, disclosure and physical generation witnesses. A single cross-owner PostgreSQL snapshot cannot establish the current OpenSearch cut on its own. |
 | Phase 2 transaction-only erasure pointer and local rate bucket | Declined | Immutable Source and each recoverable artifact/role must remain discoverable. Speculative replica credits can strand unused quota, and charging within a rolled-back command changes the accepted-attempt budget. Exact duplicate capture removal and birth name changes are installed. |
 | Phase 2 asynchronous Context, effect receipts and Auth consent | Implemented | `1eacbebb65240` moves Context repair to its native worker, `be443686df82d` batches Source roles, and `c983f9575c006` groups contiguous receipt-only admissions. The current Auth consent worker advances a bounded account/client page. Higher fanout and release qualification remain distinct gates. |
 | Phase 2 fused Create and cross-home transport | Incomplete | `792d39f9bee81` runs the ordinary single-label Source membership, Fact, subject count, initial Page and Source seal in one native exchange when the Page closes immediately. Current authority, the real receipt and outbox fence, deferred validation and durable commit retain their boundaries. Shared bulk can keep separate, ordered per-home checkpoint acknowledgements. A claim that a Book has never been cited needs authoritative current credit evidence before skipping the reverse lookup. |
@@ -3722,3 +3722,54 @@ result remains open. The latest full A capacity receipt still belongs
 to `77b0409a7d9e4`.
 [B native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-closing-d69b71701352-a,b.log) ·
 [B run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-closing-d69b71701352-a,b.jsonl)
+
+### Anonymous Book opening preparation
+
+`56b8cc49bff0f` composes the two anonymous Book exposure openings,
+the Global Context eligibility input and the native Access preparation
+clock on one bounded read. The same exact Global capability carries the
+observed inputs into Access. They expire with the request and the
+existing short evidence lifetime. A closed group still refuses before
+Access, and the current Global permission and FINAL platform checks keep
+their existing snapshots. The ranked cohort can still share its gate
+read and retains individual Access preparation for its members. This
+change targets distinct admitted first pages and direct continuations.
+
+The ordinary mixed fixture now waits for the initial native generation
+activation separately from its serving deadline. On a serving failure
+it records the mounted phase and refusal counts. The fixture retains
+exact Account and Subject results, ordered continuation, withdrawal
+and physical replacement.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-mixed-bootstrap.sh d06265989e7603500b7bb3351769d8a6da7a8522 b
+bash .temp/neon-performance-audit/neon-direct-batch/run-book-opening.sh 56b8cc49bff0fac98dff30890aafe01658ab4e49 a,c
+```
+
+B `mxegoumq-865c5e74` completed the ordinary mixed fixture at
+`d06265989e76` with 1,926 assertions and no reruns. The mounted
+first page observed a response carrying both the UUID and canonical
+mapping fields. Its transport recorded no separate mapping request.
+Exact mixed order, all continuations, current withdrawal, stale cursor
+refusal and replacement with a new physical UUID passed. The
+fixture took 177 seconds on B and reused the native SQL analyses. The
+duration includes both physical generations.
+[Mounted mixed result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bootstrap-d06265989e76-b.log) ·
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bootstrap-d06265989e76-b.jsonl)
+
+C `mxegvudz-0d919623` exited 0 on `56b8cc49bff0f` with two
+tests and 379 assertions. The mounted saturation case confirmed that a
+refused request incurred zero opening-gate reads and an admitted request
+with closed gates incurred one. A successful distinct Book first page
+used the combined opening statement and zero separate Global Context
+preparation and Access clock queries before its permission formula. The
+same-route cohort used one combined blocker opening and one shared group
+opening, with the member checks and exact rank preserved. The Book
+fixture also passed exact current hits and continuations, queue pressure,
+lost opening acknowledgement, rebuild and withdrawal.
+The first Book publication had six visible Books after 126.80 seconds
+from the fixture's publication wait start. This measurement covers C
+and the mounted native fixture. Single-A mixed throughput for this
+combined source remains open.
+[Mounted Book and admission results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-opening-56b8cc49bff0-a,c.log) ·
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-opening-56b8cc49bff0-a,c.jsonl)
