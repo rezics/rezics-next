@@ -3,7 +3,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
 import { openIsolatedGrowthDatabase } from '../support/isolated-growth-database.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -175,7 +175,16 @@ test('initial ballot authority survives erasure of creator attribution, enumerat
     }
 
     const revoke = { resource, subject: active, role, valid: standing.valid };
+    const authorityEpoch = async () => {
+      const { rows } = await database.admin.query<{ epoch: string }>(
+        'SELECT epoch::text FROM core.publication_authority_epoch WHERE home_no=$1',
+        [partitionOf(resource.route)],
+      );
+      return BigInt(rows[0]!.epoch);
+    };
+    const beforeRevocation = await authorityEpoch();
     await expectStatus(await request('manager', 'POST', '/v1/roleGrants:revoke', revoke), 200);
+    expect(await authorityEpoch()).toBe(beforeRevocation + 1n);
     expect(await list()).toEqual([]);
     expect(await native()).toEqual({ key: expect.any(String), revoked: true, explicit: 0 });
     expect((await request('voter', 'PUT', route, assessment)).status).toBe(404);

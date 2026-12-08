@@ -493,9 +493,17 @@ END $$;
 CREATE FUNCTION core.bump_publication_authority(home integer) RETURNS void
     LANGUAGE plpgsql
     AS $$
+DECLARE
+  writer xid8 := pg_current_xact_id();
 BEGIN
+  -- The epoch identifies a committed change. Only a tuple already written
+  -- by this transaction can cover another invalidation of the same home.
+  IF EXISTS (SELECT FROM core.publication_authority_epoch AS authority
+    WHERE home_no=home AND writer_xid=writer AND authority.xmin=writer::xid) THEN
+    RETURN;
+  END IF;
   UPDATE core.publication_authority_epoch
-     SET epoch=epoch+1
+     SET epoch=epoch+1,writer_xid=writer
    WHERE home_no=home;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Publication authority home is not installed' USING ERRCODE='23514';
@@ -1843,7 +1851,7 @@ BEGIN
   IF ROW(NEW.node,NEW.write_state,NEW.moved_to,NEW.epoch)
        IS DISTINCT FROM ROW(OLD.node,OLD.write_state,OLD.moved_to,OLD.epoch) THEN
     UPDATE core.publication_authority_epoch
-       SET generation=gen_random_uuid(),epoch=0
+       SET generation=gen_random_uuid(),epoch=0,writer_xid=NULL
      WHERE home_no=NEW.partition_no;
   END IF;
   RETURN NEW;
@@ -3049,6 +3057,7 @@ CREATE TABLE core.publication_authority_epoch (
     home_no integer NOT NULL,
     generation uuid DEFAULT gen_random_uuid() NOT NULL,
     epoch bigint DEFAULT 0 NOT NULL,
+    writer_xid xid8,
     CONSTRAINT publication_authority_epoch_epoch_check CHECK ((epoch >= 0)),
     CONSTRAINT publication_authority_epoch_home_no_check CHECK (((home_no >= 0) AND (home_no <= 4095)))
 );

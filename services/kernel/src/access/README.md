@@ -7,7 +7,9 @@
 Content's native Book activation captures all installed home generations and epochs before checking exact target
 eligibility. Access advances the owning home epoch in the same transaction as account state/authentication-floor
 changes, the earliest erasure record and current resource grant, denial, role, initialization or principal-assignment
-changes. A committed proof includes only the homes reached by its exact source and container checks; the final
+changes. Repeated invalidations of the same home reuse the first bump when the live tuple proves the same native
+transaction wrote it. A rolled-back bump leaves the home eligible to advance again. A committed proof includes
+only the homes reached by its exact source and container checks; the final
 catalogue command locks those entries in numeric order through its publication commit. Account erasure is an early
 invalidator before downstream cleanup. Partition log position is not a substitute for these authority epochs.
 Access's existing decision remains authoritative; the epoch only tells Content when to repeat that decision.

@@ -35,6 +35,11 @@ test('authored Book birth confirms one native name and captures its full erasure
       BEGIN INSERT INTO public.book_birth_updates VALUES(NEW.subject_id); RETURN NULL; END $$;
       CREATE TRIGGER observe_book_birth_update AFTER UPDATE ON semantic.subject
       FOR EACH ROW EXECUTE FUNCTION public.observe_book_birth_update();
+      CREATE TABLE public.book_birth_authority_writes (home_no integer);
+      CREATE FUNCTION public.observe_book_birth_authority() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN INSERT INTO public.book_birth_authority_writes VALUES(NEW.home_no); RETURN NULL; END $$;
+      CREATE TRIGGER observe_book_birth_authority AFTER UPDATE ON core.publication_authority_epoch
+      FOR EACH ROW EXECUTE FUNCTION public.observe_book_birth_authority();
       CREATE FUNCTION public.seed_book_birth_page() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
         IF NEW.canonical_name='一冊' THEN
@@ -170,6 +175,9 @@ test('authored Book birth confirms one native name and captures its full erasure
           .query(
             `SELECT b.canonical_name AS name,k.version::text AS kind_version,
             (SELECT count(*)::int FROM public.book_birth_updates u WHERE u.subject_id=b.subject_id) AS updates,
+            (SELECT count(*)::int FROM public.book_birth_authority_writes w
+             WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS authority_writes,
+            (SELECT a.epoch::text FROM core.publication_authority_epoch a WHERE a.home_no=b.route/16) AS authority_epoch,
             (SELECT count(*)::int FROM semantic.erasure_locator l
              WHERE (l.partition_no,l.source_transaction_id,l.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS locators,
             (SELECT count(*)::int FROM semantic.erasure_source_record r
@@ -184,6 +192,8 @@ test('authored Book birth confirms one native name and captures its full erasure
         name: 'en' in labels ? labels.en : labels.ja,
         kind_version: String(2 + labelCount),
         updates: 0,
+        authority_writes: 1,
+        authority_epoch: expect.stringMatching(/^[1-9][0-9]*$/),
         locators: erasureCount,
         sources: erasureCount,
       });
