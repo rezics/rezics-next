@@ -1409,6 +1409,14 @@ export function createNativePublicFilterSourceBinding(
   // Only immutable definitions just resolved by this binding can be handed on
   // to its original preparation. Registration and the native epoch are checked there.
   const resolvedDefinitions = new WeakSet<PublicFilterSourceDefinition>();
+  let namedBookDefinition:
+    | {
+        capture: string;
+        registeredDefinition: string;
+        definition: PublicFilterSourceDefinition;
+        retained: SourceBindingRetainedDefinition;
+      }
+    | undefined;
   const sourceReader = (definition: PublicFilterSourceDefinition) =>
     readers.get(definition.source.id) ??
     ports.sourceFactory({
@@ -1441,6 +1449,45 @@ export function createNativePublicFilterSourceBinding(
         throw new BindingError('binding_mismatch');
     } else if (!isDeepStrictEqual(own.meaning.release, retained.meaning.release))
       throw new BindingError('binding_mismatch');
+  }
+  function verifyNamedBookDefinition(
+    row: DefinitionRow & { read_definition: string; registered_definition: string },
+    release: PublicFilterProjectionMeaning['release'],
+  ) {
+    const previous = namedBookDefinition;
+    const prior = previous?.definition;
+    // An attachment has re-observed the current publication. Only reuse immutable
+    // verification against the exact Source and registration data it returned.
+    if (
+      previous &&
+      prior &&
+      prior.readDefinition === row.read_definition &&
+      prior.source.id === row.source_id &&
+      prior.source.configuration === row.configuration &&
+      prior.source.epoch === row.owner_epoch &&
+      prior.meaning.digest === row.release_digest &&
+      prior.meaning.release === release &&
+      previous.capture === row.capture &&
+      previous.registeredDefinition === row.registered_definition &&
+      isDeepStrictEqual(prior.dependencyKeys, row.dependency_keys)
+    )
+      return previous;
+    const definition = restoreDefinition(row.read_definition, row, release, ports.search);
+    const retained = ports.search.decodeState<{ digest: string; data: SourceBindingRetainedDefinition }>(
+      row.registered_definition,
+    );
+    if (retained.digest !== hash(ports.search.encodeState(retained.data))) throw new BindingError('binding_mismatch');
+    requireSameDefinition(definition, retained.data);
+    freeze(definition);
+    freeze(retained.data);
+    resolvedDefinitions.add(definition);
+    namedBookDefinition = {
+      capture: row.capture,
+      registeredDefinition: row.registered_definition,
+      definition,
+      retained: retained.data,
+    };
+    return namedBookDefinition;
   }
   async function qualifyRankedBookOpen(
     db: CommandTransaction,
@@ -3680,7 +3727,6 @@ export function createNativePublicFilterSourceBinding(
             }
             if (attached.rowCount !== 1 || row.bootstrap !== attempt || row.book_request_capture !== bytes)
               throw new BindingError('binding_mismatch');
-            const definition = restoreDefinition(row.read_definition, row, meaning.release, ports.search);
             const consumer = decode<PublicFilterConsumer>(row.consumer);
             if (
               consumer.physicalTarget !== target.prefix + 'discovery-g' + target.generation ||
@@ -3689,14 +3735,7 @@ export function createNativePublicFilterSourceBinding(
               consumer.meaningDigest !== meaning.digest
             )
               throw new BindingError('binding_mismatch');
-            const retained = ports.search.decodeState<{ digest: string; data: SourceBindingRetainedDefinition }>(
-              row.registered_definition,
-            );
-            if (retained.digest !== hash(ports.search.encodeState(retained.data)))
-              throw new BindingError('binding_mismatch');
-            requireSameDefinition(definition, retained.data);
-            freeze(definition);
-            resolvedDefinitions.add(definition);
+            const { definition, retained } = verifyNamedBookDefinition(row, meaning.release);
             const result = await beginRetained(
               {
                 source: request.source,
@@ -3712,7 +3751,7 @@ export function createNativePublicFilterSourceBinding(
               definition,
               undefined,
               {
-                definition: retained.data,
+                definition: retained,
                 registration: { partition: 0, id: row.registration },
                 registeredDefinition: row.registered_definition,
                 queried: null,
@@ -4032,7 +4071,9 @@ export function createNativePublicFilterSourceBinding(
         !isDeepStrictEqual(existing.enrollmentRegistration, registration.registration)
       )
         throw new BindingError('binding_mismatch');
-      requireSameDefinition(resolved.definition, registration.definition);
+      // The named attachment's definition and registration were compared before
+      // the handoff from beginBookRequest. Other callers still prove that pair here.
+      if (!namedAttachment) requireSameDefinition(resolved.definition, registration.definition);
       if (
         consumer.readDefinition !== resolved.definition.readDefinition ||
         consumer.meaningDigest !== resolved.definition.meaning.digest

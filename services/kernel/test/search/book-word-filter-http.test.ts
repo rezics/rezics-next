@@ -1,10 +1,11 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
+import * as discoveryFilter from '../../src/search/discovery-filter.ts';
 import type { SubjectHttpHit } from '../../src/search/http/discovery/subject.ts';
 import {
   discoveryAlias,
@@ -49,6 +50,16 @@ async function reach(reached: Promise<void>, label: string, budgetMs: number): P
 
 test('ordinary Book filter HTTP serves exact pages and current details across a Discovery rebuild', async () => {
   const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
+  const compiler = spyOn(discoveryFilter, 'compileDiscoveryConsumerCapture');
+  const parentCompilations = () =>
+    compiler.mock.calls.filter(
+      ([capture, , registry]) =>
+        registry === undefined &&
+        capture.text?.kind === 'term' &&
+        capture.text.value === 'book' &&
+        capture.size === 3 &&
+        capture.pageSize === 1,
+    ).length;
   try {
     await fixture.setup.openFeatures(['search', 'search_advanced']);
     const native = fixture.search!;
@@ -263,6 +274,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       'Book filter publication',
       JSON.stringify({ view, visible, expected: ids.length, elapsedMs: publicationMs }),
     );
+    compiler.mockClear();
     const initial = await send(10);
     if (!view || initial.response.status !== 200 || visible !== ids.length) {
       try {
@@ -292,6 +304,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(rows).toEqual([{ tracked: true }]);
     };
     const first = page(initial, predecessor.generation);
+    expect(parentCompilations()).toBeGreaterThan(0);
     exactHits(first.hits, ordered);
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
@@ -303,10 +316,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         path: `/${predecessor.index}/_search/point_in_time?keep_alive=300000ms&allow_partial_pit_creation=false`,
       });
     const busy = blockAtPit();
+    compiler.mockClear();
     const blocker = send(10);
     let openings: Promise<Awaited<ReturnType<typeof send>>[]>;
     try {
       await reach(busy.reached, 'The ordinary search did not occupy the normal permit', 2_000);
+      expect(parentCompilations()).toBe(0);
       openings = Promise.all([send(1), send(1)]);
       await Bun.sleep(75);
     } finally {
@@ -701,6 +716,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(first.ms, 'First correct visitor page after the Book view was ready').toBeLessThan(1000);
     for (const { label, restarts } of publicationRestarts) expect(restarts, label).toBeLessThanOrEqual(1);
   } finally {
+    compiler.mockRestore();
     await fixture.close();
   }
 }, 1_200_000);
