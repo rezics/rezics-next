@@ -392,8 +392,9 @@ async function readBookKeywordOpeningPacket(
       SELECT (SELECT jsonb_agg(to_jsonb(c)) FROM cursors c) AS cursors,
         coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.property,s.slot_id,s.candidate_id) FROM selected s),'[]'::jsonb) AS selections,
         (SELECT to_jsonb(tag) FROM (${tagHeaders}) tag) AS tag,
+        -- Preserve the identity scope field order used by its opening and closing fingerprints.
         CASE WHEN EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent)
-          THEN (SELECT to_jsonb(scope) FROM (${tagIdentity}) scope) END AS identity`,
+          THEN (SELECT row_to_json(scope) FROM (${tagIdentity}) scope) END AS identity`,
     values,
   });
   if (!packet || packet.cursors?.length !== requests.length || !packet.tag)
