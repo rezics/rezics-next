@@ -2886,3 +2886,24 @@ The first-page priority remains reducing dependent native exchanges and measured
 A funded engine wait with two returns would release at most two of 32 shared permits at once.
 It would also need to close a successfully opened PIT after lost admission reentry. Measure the
 opening transaction and exact first-window dispatch before committing a larger scheduling change.
+
+### First-window PLAN and START transaction probe
+
+The clean named Book opener knows the page ID, retained reference, input budget and START
+arguments before submitting PLAN. PLAN returns the supplied ID. START must see the inserted
+`planned` page and still read current coverage. A sibling data-modifying CTE cannot start
+that page: the UPDATE reads the earlier snapshot. A local PostgreSQL 18.6 probe ran two
+sequential commands in a volatile PL/pgSQL routine inside READ COMMITTED. START saw PLAN,
+an outer rollback removed the page, and an intervening withdrawal committed by a second
+backend caused START to reject and roll back the planned row. [Probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-plan-start-probe/probe.sql) ·
+[Command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-plan-start-probe/run.py) ·
+[Result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-plan-start-probe/results.log)
+
+Use the existing PIT-retention transaction for the composed first window. Require the exact
+PLAN result before START and keep both logical charges. RESERVE still consumes START's proof
+and its dynamic cost. Dispatch still waits for confirmed commit. Named attachment and its
+rank claim keep the application verification and construction of durable claim bytes between
+them. The probe qualifies transaction semantics. Product integration must verify the retained
+plan and START results, withdrawal, commit loss cleanup and a reduction in SQL submissions and
+permit time for both matched and distinct fresh queries. Use the mounted SQL observation for
+those checks, then combine materially different serving fixes in the next full mixed run.
