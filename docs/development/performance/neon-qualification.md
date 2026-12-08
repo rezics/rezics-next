@@ -5095,13 +5095,53 @@ home, created a fallback Person without a Source allocation and
 verified rollback after a rejected Subject insertion. The installed
 function matches the schema dump. The mounted Book suite counts the
 eliminated standalone submission on its three single-label cases
-and retains it on the multilingual case. Mounted confirmation and
-mixed performance on this revision are pending.
+and retains it on the multilingual case.
+
+C `mxetyfic-7cb687cd` passed the 79-assertion mounted Book case
+and the nine-assertion generic Subject rollback and retry at
+`75864dd7f4171`, with zero file reruns. The Book case verified
+sealed Source membership, the current label Page, erasure
+inventory and durable HTTP replay. This check used the recorded
+durability overlay and the tests-only entry point. The first
+placement was stopped during setup to apply the durability overlay.
+Cold SQL analysis took 358.74 of the 461.96 seconds measured by
+the successful Kernel check.
+
+One isolated A mix at the same product revision now covers the
+combined START reuse and Source birth. It uses the existing
+20-second 750/150/100 schedule, one listener and both publishers
+with durability. The membership is frozen within this new arm.
+Compare the result with the earlier A timing diagnoses using the
+same scoring and phase boundaries. Keep fixture variation separate
+from any claim of causal improvement.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-native-source/run-local.sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-native-source/run-mounted.sh 75864dd7f4171
+bash .temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/run-a.sh 75864dd7f4171
 ```
 
 [Native and compiled adapter result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-source/native-local-with-adapter.log) ·
-[Mounted acceptance](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-source/native-mounted.log)
+[Mounted acceptance](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-source/native-mounted.log) ·
+[C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-source/native-mounted.jsonl) ·
+[Combined A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/native-a.log)
+
+### Discovery filter compilation probe
+
+A P0-10 candidate compiled only the requested polarity at each
+leaf and derived dependency properties from admitted predicates
+without building a discarded engine query. Against `8ed31ba8bda92`
+it produced identical query trees and conditions for 157 filters,
+including nested negation, mixed owner kinds and qualifiers. The
+consumer matched 238 admitted outputs and 76 refusals, with and
+without a registry. Sixty-six admitted outputs included the
+observed qualifier dependency.
+
+Six alternating local windows compiled the ordinary Book predicate
+25,000 times per arm. The median paired wall-time reduction was
+0.87%, with individual results from a 2.21% regression to a 4.07%
+improvement. The change was withdrawn. It did not justify another
+mounted regression or a capacity claim.
+
+[Probe command source](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-compile-polarity/compare.ts) ·
+[Probe result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-compile-polarity/comparison.log)
