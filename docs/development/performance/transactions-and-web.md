@@ -374,12 +374,13 @@ applied and reverted a live route edit while retaining route and component ident
 The source map resolved a generated navigation function to its original TypeScript declaration. These
 are development-server measurements over five warmed-server visits per arm and route.
 
-A cold [Subject subview](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) can sequence reader identity,
-canonical view, admitted page and type frame. Global subviews now start with the canonical view. The native reader
+A cold [Subject subview](../../../apps/web/src/routes/subjects/$id_.$slug_.$view.tsx) originally sequenced reader identity,
+canonical view, admitted page and type frame. Revision `b008c2b2eb99a` started Global subviews with the canonical view. The native reader
 helper always returns a null reader without a Realm or Board, so resolving it through the BFF adds no evidence. A
 loader test observed two server-function calls before the canonical read on the control, including that canonical call,
 and one after the change. A Board subview kept the reader call and its reader identity. This measures a removed
-round trip. Browser latency, warm frames and the separate Community path have their own evidence.
+round trip. The later composed Global visit is measured separately.
+[Latest subview evidence](neon-qualification.md#anonymous-global-subject-subview)
 
 Realm subviews carry Turnstile configuration with the admitted page response. The signed reader lookup and
 reader-bound query stay in the existing order. The admitted overview still supplies Realm-specific canonical

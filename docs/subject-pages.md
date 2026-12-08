@@ -1734,6 +1734,14 @@ A subject page is a set of views, each with its own URL under the subject's addr
 
 Decision: Overview and configured named-view aggregate reads follow the lifetime of their exact Query observers through the server request; another exact observer retains shared work, while final retirement prevents later continuation, overview, Terms advice and author hydration stages, and a fresh visit starts current native work.
 
+The anonymous Global subview visit asks the public Overview for its canonical
+address before opening the named view. A stale address returns the canonical
+destination and preserves the visit's search and fragment. An admitted Overview
+supplies the frame, tabs and previews to the named-view response. The named view
+and each continuation still run their own current read and must agree with the
+Overview's Subject and Context. When the Overview supplies a Book type frame,
+the same response carries it. The exact loader Query owns the composed visit.
+
 | View       | Path          | Shown when                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Overview   | `/`           | Always                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

@@ -48,7 +48,7 @@ native Book identity check.
 | P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. `75864dd7f4171` removes one Source allocation submission on the ordinary single-label path. `dc91cab5c9b62` consolidates four Book home writes into one on the exact initial label path. `bd361cf327856` reuses the native birth proof to remove two separate authorship validation submissions. [Book counters](#apply-exact-book-counters-once-at-initial-label-close) · [Authorship proof](#reuse-source-enrollment-for-original-authorship) · [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
 | P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. The 64-leaf erasure layout was declined for the current placement after a slower indexed cursor and larger footprint. Keep Access's native interval constraint and the transaction-ID indexes used by incremental readers. The current 1 TiB placement fails 1B authored Books with intact erasure inventory and fails 3B and 10B even before counting that inventory. Configurable OpenSearch primary counts landed in `9dd06ad60c6c0` and passed native dual publication and ordinary one-to-two-shard rebuild. Revision `0461a82c505c3` saved about 3% in paired segments with exact rank and excerpt parity. [PostgreSQL decisions](#postgresql-partitions-and-index-constraints) · [Ranking text postings](#ranking-text-postings-and-attributed-evidence) · [Primary shard layout](#primary-shard-layout-for-both-search-families) · [Book storage floor](#book-storage-floor-on-a) |
-| P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `b008c2b2eb99a` removes the Global Subject subview round trip. The combined Subject view and Search facets proposals and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
+| P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `13dfce6160353` composes the anonymous Global Subject subview on its admitted Overview and returns the available Book type frame in the same response. Combined Search facets and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
 | P1-5 maintenance and unaudited domains | Incomplete | `07130bf576972` and `e09311e3d5ecc` add the committed Messaging wake and validate its recipients. `f12a46a3f9a3c` and `97f7b3d9c3ba7` close the Library export control. Keep the remaining domain growth and correctness items open against their own contracts. |
 
 Source checks for topology and admission, both publication paths and Reader are in
@@ -3633,6 +3633,34 @@ offering traffic.
 [Physical publication](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-qualified-artifacts/candidate/cold.json) ·
 [Stock A publisher timestamps](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-a.log)
 
+The later matched A run at the stock settings took 237.86 and
+220.36 seconds from publisher boot until both owners covered the
+seed. Both jobs entered Subject fencing in pass one, restarted
+into an unfenced pass two, then ran the expected fenced pass three.
+Discovery was still reconciling after 120.22 and 90.08 seconds.
+The 93-row Subject prefix in the trace caps the diagnostic sample.
+[Matched A publisher trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/pair-a.log)
+
+B `mxfbzixk-659b5145` reproduced the extra pass at `4503a586b7d1d`
+under the stock protocols. Both physical indexes exposed the 24
+seed Books. The Subject job finished in fenced pass three with a
+131-key underlying inventory and no sparse cut. It reached the
+two-index observation 278.65 seconds after the listener started.
+Dashboard sampling captured the second drain reaching home 4,096,
+followed by 32.20 seconds of sampled fenced Subject enumeration.
+The first restart happened before the sampler connected. The test
+child buffered the detailed worker trace without forwarding it.
+The sampler also held a read-only session open during clone
+cleanup, causing the command to exit 1 after the publication
+assertions. The runner subsequently removed the private database
+container. The corrected diagnostic forwards the native reasons
+through the fixture's existing worker event stream and requires no
+separate database session.
+[B cold result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/artifacts-4503a586b7d1da173f427832f4d1686b6b5c4438/candidate/cold.json) ·
+[Gate samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/live-gate.log) ·
+[Native result and cleanup failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/native-4503a586b7d1da173f427832f4d1686b6b5c4438.log) ·
+[Corrected instrumentation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/instrument-next.py)
+
 Phase 2.1's duplicate Subject and revision check is folded into Revision
 Source enrollment in `77b0409a7d9e4`. For an authored Subject creation,
 the existing native revision lookup also verifies its create kind and
@@ -3909,6 +3937,46 @@ return the individual facet disposition in the original response.
 Mixed Kernel capacity remains tracked in the single-A receipt.
 [Display Definitions owner](../../../apps/web/src/subject/definitions.ts) ·
 [Search facet dependency](../../../apps/web/src/search/search-application.ts)
+
+#### Anonymous Global Subject subview
+
+Revision `13dfce6160353` uses the existing canonical Overview read
+for the same anonymous Global visit that loads a configured subview.
+The admitted Overview feeds tabs, previews and the Book frame in the
+same Web response. An obsolete address redirects before the named
+read. The admitted named page and continuation still have their own
+native read and must match the Subject and Context of the Overview.
+Definition release lookup for page composition remains independent.
+[Subject view contract](../../subject-pages.md#views)
+
+B `mxfc6967-0278a619` ran five affected Web files at `13dfce6160353`.
+Thirty of 36 cases passed. The first successful Global subview
+reached its exact Book frame with a single server function and two
+`pages:read` calls. The fixture then counted a legitimate catalogue
+Definition request as another page request. `494b79eb790ed` corrects
+that assertion and changes the stale source assertion to check that
+the component observes its loader's exact Query. Both scoped reader
+cases, the three Realm outcomes and the named-view lifetime case
+passed on B. The grouped URL test hit a duplicate Vite startup.
+
+C `mxfcfsas-791c5d48` tested `494b79eb790ed`. The fresh and stale-slug
+Global Book cases both passed with 73 assertions across the four
+selected cases. The fresh path made one server-function call and two
+native page reads with no separate Subject or type-frame request.
+The stale slug made one server-function call and one native page
+read, preserving the destination view, query and fragment. The
+remaining assertions in that run failed at an unchanged two-segment
+Overview 404 case and a separate Recipe template expectation. The
+broader Web suite and browser performance budget remain open.
+
+```sh
+cd apps/web
+bun run test tests/subject-private-read-signals.test.ts tests/subject-page-read-lifetime.test.ts tests/subject-context.test.ts tests/subject-views.test.ts tests/subject-urls.test.ts
+bun scripts/check-placement.ts -- bun scripts/isolated.ts --check-file bun test tests/subject-private-read-signals.test.ts tests/subject-views.test.ts tests/subject-urls.test.ts --test-name-pattern '^(the global Book subview reuses its public overview|each subject view is its own server-rendered URL|subject URLs use localized slugs)'
+```
+
+[B grouped Web results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-subview/group.log) ·
+[C focused Web results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-subview/focused-c.log)
 
 ### Current identity in the Book keyword closing packet
 
