@@ -520,23 +520,26 @@ test('a direct exact chapter explicitly reveals root and nested branches without
   const source = observed(book.source);
   const chapter = await book.chapter(true);
   await mount(source, chapter);
-  const article = host.querySelector('article');
+  const article = await waitForReader(() => host.querySelector('article'), 'exact chapter body');
   expect(source.read).toHaveBeenCalledTimes(1);
   await click(button(m.book_reader_root()));
   expect(source.read).toHaveBeenCalledTimes(2);
   expect(source.read.mock.calls[1]![0].address).toEqual({ ...book.contents(), selection: chapter.selection });
   expect(host.querySelector('article')).toBe(article);
-  const part = button(`${m.book_reader_contents()} · Part I · The journey`);
+  const part = await waitForReaderButton(`${m.book_reader_contents()} · Part I · The journey`);
   await act(async () => {
     part.focus();
     part.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
   });
   await settle();
   expect(part.getAttribute('aria-expanded')).toBe('true');
-  await click(button(`${m.book_reader_contents()} · The observatory`));
+  await click(await waitForReaderButton(`${m.book_reader_contents()} · The observatory`));
   expect(source.read).toHaveBeenCalledTimes(4);
   expect(host.querySelector('article')).toBe(article);
-  expect(host.querySelector(`[data-occurrence="${ids.reused}"] [aria-current]`)).not.toBeNull();
+  await waitForReader(
+    () => host.querySelector(`[data-occurrence="${ids.reused}"] [aria-current]`),
+    'revealed selected occurrence',
+  );
   expect(host.querySelector(`[data-occurrence="${ids.first}"] [aria-current]`)).toBeNull();
 });
 
@@ -2927,6 +2930,7 @@ test('Book reading display remains usable with blocked storage and bounds text s
   });
   try {
     await mount(source, await book.chapter());
+    await waitForChapter('The keeper opened the eastern shutters.');
     expect(host.textContent).toContain(m.book_reader_display_unavailable());
     const smaller = host.querySelector<HTMLButtonElement>(`button[aria-label="${m.book_reader_display_smaller()}"]`)!;
     const larger = host.querySelector<HTMLButtonElement>(`button[aria-label="${m.book_reader_display_larger()}"]`)!;
