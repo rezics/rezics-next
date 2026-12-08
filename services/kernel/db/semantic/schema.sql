@@ -7706,7 +7706,7 @@ BEGIN
     'start_generation',r.start_generation::text,
     'start_deadline',r.start_deadline::text
   ) FROM receipt r;
-END
+END;
 $_$;
 
 

@@ -1,3 +1,4 @@
+-- migrate:up
 -- The exact named Book START is shared by retained pages and a fresh first
 -- window. PLAN and START remain separate commands on the retention transaction.
 CREATE FUNCTION semantic.start_named_discovery_book_page(
@@ -266,5 +267,8 @@ BEGIN
     'start_generation',r.start_generation::text,
     'start_deadline',r.start_deadline::text
   ) FROM receipt r;
-END
+END;
 $$;
+
+-- migrate:down
+DROP FUNCTION semantic.start_named_discovery_book_page(jsonb, bigint, text, text[], integer, integer, uuid, uuid, integer, text);
