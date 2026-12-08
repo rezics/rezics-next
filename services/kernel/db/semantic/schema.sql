@@ -7603,16 +7603,15 @@ BEGIN
   ),
   binding AS MATERIALIZED (
     SELECT i.slot,i.execution_id,i.start_id AS requested_start,i.deadline,o.partition_no,o.observation,o.registration,o.queried,o.covered,
-      r.consumer,r.definition,r.physical_target,coalesce(attached.generation,r.coverage_generation) AS coverage_generation,
-      t.incarnation,b.bootstrap,b.book_withdrawals,b.read_definition,b.consumer AS bootstrap_consumer,
-      b.snapshot_kind,b.coverage_generation AS covered_generation,coalesce(attached.coverage_root,b.coverage_root) AS coverage_root,
-      coalesce(attached.bootstrap,b.bootstrap) AS coverage_bootstrap,
-      coalesce(attached.registration,o.registration) AS coverage_registration,
+      attached.consumer,attached.registered_definition AS definition,i.physical_target,attached.generation AS coverage_generation,
+      i.incarnation,b.bootstrap,b.book_withdrawals,b.read_definition,b.consumer AS bootstrap_consumer,
+      b.snapshot_kind,b.coverage_generation AS covered_generation,attached.coverage_root,
+      attached.bootstrap AS coverage_bootstrap,attached.registration AS coverage_registration,
 
       pending_scope.keys AS pending_keys,
       false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,
-      s.source_id,s.configuration,s.owner_epoch,s.route_digest,
-      d.release_digest,d.capture,b.book_request_capture,d.dependency_keys,d.coverage_keys,
+      attached.source_id,attached.configuration,attached.owner_epoch,attached.route_digest,
+      attached.release_digest,attached.capture,b.book_request_capture,attached.dependency_keys,attached.coverage_keys,
       -- Paged FINAL validates the tail as part of the ordered page_children.
       CASE WHEN pg.id IS NULL THEN e.execution END AS execution,
       CASE WHEN pg.id IS NULL THEN e.consumer_window END AS consumer_window,
@@ -7631,36 +7630,14 @@ BEGIN
       WHERE b.partition_no=0 AND b.bootstrap=
         CASE WHEN o.consumer_bootstrap ~ '^0:[0-9a-f-]{36}$' THEN substr(o.consumer_bootstrap,3)::uuid END LIMIT 1
     ) b ON true
-    /* semantic.population-owner-binding */
-    JOIN LATERAL (
-      SELECT r.* FROM search.public_filter_registration r
-      WHERE (r.partition_no,r.id)=(o.partition_no,o.registration) LIMIT 1
-    ) r ON true
-    JOIN LATERAL (
-      SELECT t.* FROM search.public_filter_target t
-      WHERE (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target) LIMIT 1
-    ) t ON true
-    JOIN LATERAL (
-      SELECT d.* FROM semantic.public_filter_read_definition d
-      WHERE (d.partition_no,d.read_definition)=(b.partition_no,b.read_definition) LIMIT 1
-    ) d ON true
-    JOIN LATERAL (
-      SELECT s.* FROM semantic.public_filter_source s
-      WHERE (s.partition_no,s.source_id,s.configuration)=(d.partition_no,d.source_id,d.configuration) LIMIT 1
-    ) s ON true
-    JOIN LATERAL (
-      SELECT p.* FROM core.partition p
-      WHERE p.partition_no=s.partition_no AND p.epoch=s.owner_epoch AND p.write_state='active' LIMIT 1
-    ) p ON true
-    LEFT JOIN LATERAL (
-      SELECT proof.* FROM semantic.discovery_book_original_binding(
-          r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication
-        ) proof WHERE b.book_request_capture IS NOT NULL AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'
-    ) attached ON true
-    /* semantic.end-population-owner-binding */
+    -- The original binding proves the same registration, target, Definition,
+    -- Source and active owner in this START snapshot.
+    JOIN LATERAL semantic.discovery_book_original_binding(
+      i.physical_target,i.incarnation,o.registration,b.read_definition,b.coverage_publication
+    ) attached ON b.book_request_capture IS NOT NULL
     CROSS JOIN LATERAL (
-      SELECT d.coverage_keys || coalesce(attached.coverage_keys,'{}'::text[])
-        || CASE WHEN (attached.job IS NOT NULL AND r.physical_target !~ 'discovery-g[1-9][0-9]*$') OR '["scope","catalogue-text"]'=ANY(d.coverage_keys)
+      SELECT attached.coverage_keys
+        || CASE WHEN '["scope","catalogue-text"]'=ANY(attached.coverage_keys)
            THEN i.catalogue_text_keys ELSE '{}'::text[] END AS keys
     ) pending_scope
 
@@ -7682,10 +7659,10 @@ BEGIN
     ) f ON true
     WHERE ((SELECT plans FROM width)=1 OR (pg.id IS NOT NULL AND pg.deadline=i.deadline AND pg.deadline>i.now
         AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL
-        AND semantic.public_filter_native_json(d.capture::jsonb)->'bookTypeList'='true'::jsonb))
+        AND semantic.public_filter_native_json(attached.capture::jsonb)->'bookTypeList'='true'::jsonb))
       AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
-      AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation
-      AND b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL AND b.bootstrap=$7::uuid AND b.snapshot_kind='pit' AND b.state='adopted' AND b.queried=o.observation AND b.owner_epoch=p.epoch AND b.coverage_generation IS NOT NULL
+      AND attached.consumer=i.consumer
+      AND b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL AND b.bootstrap=$7::uuid AND b.snapshot_kind='pit' AND b.state='adopted' AND b.queried=o.observation AND b.owner_epoch=attached.owner_epoch AND b.coverage_generation IS NOT NULL
       AND b.book_request_capture IS NOT NULL AND o.observation='0:'||b.bootstrap::text
       AND attached.job=b.coverage_publication AND attached.generation>=b.coverage_generation
       AND b.coverage_generation>=attached.covered_generation
@@ -7693,15 +7670,15 @@ BEGIN
         THEN EXISTS (SELECT FROM search.public_filter_original_home(o.partition_no,attached.registration,attached.bootstrap,4095)
           WHERE root=attached.coverage_root)
         ELSE true END
-      AND s.route_digest=i.route_digest AND d.coverage_keys IS NOT NULL
-      AND (EXISTS (SELECT 1 FROM semantic.definition_release WHERE route=0 AND digest=d.release_digest)
-        OR EXISTS (SELECT 1 FROM semantic.release_composite WHERE digest=d.release_digest))
+      AND attached.route_digest=i.route_digest AND attached.coverage_keys IS NOT NULL
+      AND (EXISTS (SELECT 1 FROM semantic.definition_release WHERE route=0 AND digest=attached.release_digest)
+        OR EXISTS (SELECT 1 FROM semantic.release_composite WHERE digest=attached.release_digest))
       AND (
         (i.publication_job IS NULL AND (i.execution_id IS NULL OR
           (e.id IS NOT NULL AND st.id IS NOT NULL
            AND (st.registration,st.observation,st.bootstrap,st.read_definition,st.consumer,
                 st.covered_generation,st.owner_epoch)=
-               (o.registration,o.observation,b.bootstrap,b.read_definition,r.consumer,b.coverage_generation,p.epoch))))
+               (o.registration,o.observation,b.bootstrap,b.read_definition,attached.consumer,b.coverage_generation,attached.owner_epoch))))
         OR EXISTS (
           SELECT 1 FROM semantic.public_filter_repair_step seal
           WHERE (seal.partition_no,seal.bootstrap,seal.execution,seal.step)=(0,b.bootstrap,e.id,i.terminal_step)
@@ -7713,7 +7690,7 @@ BEGIN
       )
       AND ((pg.id IS NULL AND i.page_id IS NULL AND e.page_id IS NULL)
         OR ((pg.observation,pg.registration,pg.definition,pg.consumer)=
-          (o.observation,o.registration,r.definition,r.consumer)
+          (o.observation,o.registration,attached.registered_definition,attached.consumer)
           AND f.token IS NOT NULL
           AND ((i.execution_id IS NULL AND pg.id=i.start_id
             AND pg.state='planned' AND pg.deadline=i.deadline AND pg.rounds=0 AND pg.pending IS NULL)
