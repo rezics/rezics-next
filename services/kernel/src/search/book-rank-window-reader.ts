@@ -688,52 +688,34 @@ export function createBookRankWindowReader(
         return { ...window.cursor, consumed };
       },
       async finish(check) {
-        await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
-          // PostgreSQL produced these exact typed JSON values when it validated this request.
-          const parentValues = [
-            ...targetArgs,
-            binding.domain,
-            binding.predicate,
-            ...coverageArgs,
-            JSON.stringify(raw),
-            meaning.head,
-            binding.parent,
-          ];
-          if (stockRead && stock && confirmedCut) {
-            const rank = stockBookRankWindowProof(
+        // PostgreSQL produced these typed JSON values when it validated this request.
+        const parentValues = [
+          ...targetArgs,
+          binding.domain,
+          binding.predicate,
+          ...coverageArgs,
+          JSON.stringify(raw),
+          meaning.head,
+          binding.parent,
+        ];
+        const proveStock = async (client: PoolClient, members?: readonly StockBookRankMember[]) => {
+          const rank =
+            stockRead &&
+            stock &&
+            confirmedCut &&
+            stockBookRankWindowProof(
               target.prefix,
               stockRead,
               requestCapture,
               stock.row,
               confirmedCut,
               deadline,
+              members,
             );
-            if (!rank || !(await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)))
-              throw new ProblemError('search_restart_required');
-          } else {
-            const rankCurrent = resume
-              ? saved &&
-                confirmedCut &&
-                (await bookRankWindowCutCurrent(client, {
-                  cursor: resume,
-                  window: saved,
-                  capture: requestCapture,
-                  current: confirmedCut,
-                  deadline,
-                }))
-              : fresh && (await bookRankGrantCurrentForDisclosure(client, fresh, fresh.erasureRevision));
-            if (!rankCurrent || (await keywordBasis(client)) !== basis)
-              throw new ProblemError('search_restart_required');
-            const {
-              rows: [proof],
-            } = await client.query<BookRankCoverage>({
-              name: 'book_rank_first_final_v2',
-              text: closeBookRankParentSql,
-              values: parentValues,
-            });
-            if (!coveredBookRank(proof, ids.length)) throw new ProblemError('search_restart_required');
-          }
-
+          if (!rank || !(await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)))
+            throw new ProblemError('search_restart_required');
+        };
+        const checkMember = async (client: PoolClient) => {
           let anchorsConfirmed = false;
           let staleCard: BookCardPresentationStale | undefined;
           try {
@@ -787,8 +769,66 @@ export function createBookRankWindowReader(
             }
           }
           if (staleCard) throw staleCard;
-        });
-        if (groupedBorrower && openingKey && !sharedOpening && stock && stableCut && opened.hits) {
+        };
+        let sharedClose = false;
+        if (groupedBorrower?.closeTogether && openingKey && stock && stableCut && opened.hits) {
+          const opening = sharedOpening ?? { binding, coverageArgs, basis, stock, hits: opened.hits };
+          // Later borrowers may reuse this immutable opening while FINAL is still pending.
+          // Each of them must pass the native roster, rank and disclosure before publication.
+          if (!sharedOpening) stockOpenings.set(groupedBorrower.group, { key: openingKey, opening });
+          sharedClose = await groupedBorrower.closeTogether({
+            opening,
+            run: (members, checkGroup) =>
+              withBoundedReadOnlyTransaction(
+                pool,
+                Math.min(...members.map((member) => member.deadline)),
+                async (client) => {
+                  await proveStock(client, members);
+                  await checkGroup(client);
+                },
+              ),
+            check: checkMember,
+          });
+        }
+        if (!sharedClose) {
+          await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
+            if (stockRead && stock && confirmedCut) {
+              await proveStock(client);
+            } else {
+              const rankCurrent = resume
+                ? saved &&
+                  confirmedCut &&
+                  (await bookRankWindowCutCurrent(client, {
+                    cursor: resume,
+                    window: saved,
+                    capture: requestCapture,
+                    current: confirmedCut,
+                    deadline,
+                  }))
+                : fresh && (await bookRankGrantCurrentForDisclosure(client, fresh, fresh.erasureRevision));
+              if (!rankCurrent || (await keywordBasis(client)) !== basis)
+                throw new ProblemError('search_restart_required');
+              const {
+                rows: [proof],
+              } = await client.query<BookRankCoverage>({
+                name: 'book_rank_first_final_v2',
+                text: closeBookRankParentSql,
+                values: parentValues,
+              });
+              if (!coveredBookRank(proof, ids.length)) throw new ProblemError('search_restart_required');
+            }
+            await checkMember(client);
+          });
+        }
+        if (
+          groupedBorrower &&
+          !groupedBorrower.closeTogether &&
+          openingKey &&
+          !sharedOpening &&
+          stock &&
+          stableCut &&
+          opened.hits
+        ) {
           stockOpenings.set(groupedBorrower.group, {
             key: openingKey,
             opening: { binding, coverageArgs, basis, stock, hits: opened.hits },

@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { PoolClient } from 'pg';
 import { Admission } from '../../src/http/admission.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import { createStockBookRankOpenings } from '../../src/search/http/stock-book-rank-openings.ts';
@@ -110,6 +112,77 @@ test('a missing shared Book rank sends the follower to ordinary admission with o
   expect(preparedFollower).toBe(1);
   expect(admission.waiting).toBe(0);
 });
+
+test.each([true, false])(
+  'borrowers wait for the shared Book transaction to settle (confirmed %s)',
+  async (confirmed) => {
+    const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
+    const deadline = Date.now() + 5_000;
+    const unblock = await holdNormalPermit(admission, { deadline });
+    const open = createStockBookRankOpenings<string, string>();
+    const rank = { execution: 'fixture-shared-close' } as StockBookRankLocator;
+    const opening = {};
+    const context = new AsyncLocalStorage<string>();
+    const checked = Promise.withResolvers<void>();
+    const settle = Promise.withResolvers<void>();
+    const events: string[] = [];
+    const client = {} as PoolClient;
+    const request = (name: string, at: number) =>
+      context.run(name, () =>
+        open(
+          'same Book query',
+          admission,
+          { deadline: at },
+          {
+            async prepare() {
+              return name;
+            },
+            async read(_permit, value, stock) {
+              if (stock?.kind === 'open') stock.retained(rank);
+              else if (stock?.kind === 'borrow') {
+                expect(stock.closeTogether).toBeDefined();
+                const shared = await stock.closeTogether!({
+                  opening,
+                  async run(members, check) {
+                    expect(members.map((member) => member.deadline)).toEqual([deadline - 100, deadline]);
+                    events.push('shared');
+                    await check(client);
+                    checked.resolve();
+                    await settle.promise;
+                    if (!confirmed) throw new ProblemError('search_restart_required');
+                  },
+                  async check(current) {
+                    expect(current).toBe(client);
+                    expect(context.getStore()).toBe(name);
+                    events.push(`check ${name}`);
+                  },
+                });
+                events.push(`${name}:${shared ? 'shared' : 'independent'}`);
+              }
+              return value;
+            },
+          },
+        ),
+      );
+    const originals = Promise.all([
+      request('opener', deadline),
+      request('first', deadline - 100),
+      request('second', deadline),
+    ]);
+    await unblock();
+    try {
+      await checked.promise;
+      expect(events).toEqual(['shared', 'check first', 'check second']);
+    } finally {
+      settle.resolve();
+    }
+    expect(await originals).toEqual(['opener', 'first', 'second']);
+    expect(events.slice(3)).toEqual(
+      confirmed ? ['first:shared', 'second:shared'] : ['first:independent', 'second:independent'],
+    );
+    expect(admission.running.normal).toBe(0);
+  },
+);
 
 test('a queued Book dispatch shares one opening with its live readers within the normal queue bound', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 4, normalQueue: 4 });
