@@ -3661,3 +3661,64 @@ open.
 [A result and queue snapshots](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed/mixed-grade.json) ·
 [Native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed/mixed-native-a.log) ·
 [Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed/mixed-remote-a.jsonl)
+
+### Discovery metadata and published List access
+
+Neon's duplicate engine metadata reads still occurred at mixed Discovery
+capture, restore and ranked-batch fallback. `bafe066333837` uses the
+installed canonical physical identity reader for that boundary. Each
+observation reads the UUID, allocation and required mapping fields in a
+single engine response, then compares them with the currently admitted
+database generation. Keep each later observation where the owning stage
+needs the current identity. The stock first-ranked Book path already used
+the single engine response.
+
+The latest retained distinct width-eight trace on A contains 16 exact
+first pages. Rebuilding Book candidate content after the keyword check
+cost 0.73 ms in submitted SQL and 1.48 ms through the start of Summary.
+Even removing the whole interval would free about 0.22 normal permits at
+150 first pages/s on that trace. Keep the complete content close.
+Independent imported withdrawal and agent erasure can change the
+disclosable statement set while the Book's home cut stays fixed.
+[Distinct Book trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/native-a.log)
+
+For Q3, `e7741f8399a19` captures exact positive security floors with
+the existing published Book List fingerprint inputs. A warm page with
+complete, consistent floors can skip the standalone List opening
+security-revision lookup and its checkout. Missing or conflicting floors
+use the current lookup. The chooser still obtains a fresh Access decision
+on the FINAL scope. List checks its current headers against its own IDs
+and floors, including mapped and related Subjects, alongside the
+independent Summary, relation, author and native Source proofs.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-mixed-metadata.sh bafe066333837297c3f460dc914129dea206abfd c
+bash .temp/neon-performance-audit/neon-direct-batch/run-list-floors.sh e7741f8399a19e1c26bdbfb602697016e2e362e0 c
+bash .temp/neon-performance-audit/neon-direct-batch/run-discovery-closing.sh d69b7170135224c2147e7cdcc4c5de665e91ac28 a,b
+```
+
+C `mxeftx7d-9a1250f8` passed the existing calendar cutover case. The
+broader default mixed fixture timed out before its first complete result
+and before the new metadata assertion. C `mxefxbdi-cf622a2e` stopped
+in host-pressure preparation before dispatching the Book card test.
+The combined follow-up tests the additional canonical identity assertion
+on the native cutover and the updated Book card close in one allocation.
+[C fixture output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/metadata-bafe06633383-c.log) ·
+[C preparation failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/list-floors-e7741f8399a1-c.log)
+
+B `mxeg4txg-fab45f20` exited 0 with two tests and 230 assertions.
+Canonical identity required exactly one GET for the matching physical
+index and refused the wrong allocation. The Book card case counted zero
+standalone List floor reads on the qualified page. It passed the fresh
+Access check, rejected a stale List revision after Summary, and retained
+the native statement visibility and erasure checks. Formatting and
+lint passed for the changed files. The combined native runtime check
+used PostgreSQL durability and performed zero test reruns.
+
+Preparation on B included 198 seconds waiting for host pressure to
+recover and 320 seconds of cold SQL analysis. The two test files
+consumed 79 seconds together. The broad default mixed fixture's end-to-end
+result remains open. The latest full A capacity receipt still belongs
+to `77b0409a7d9e4`.
+[B native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-closing-d69b71701352-a,b.log) ·
+[B run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-closing-d69b71701352-a,b.jsonl)
