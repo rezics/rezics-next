@@ -5454,6 +5454,53 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-card-close-paired/run-a
 [A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-card-close-paired/pair-a.jsonl) ·
 [Scheduled outcomes, queues and timing grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-card-close-paired/comparison.json)
 
+### Park the original Book PIT open under queued normal work
+
+On A `mxevvrlv-a87ff40e` control, 45 of 114 Search permit
+intervals lasted at least 1.8 seconds and accounted for 87.80 of
+152.87 occupied seconds. Allocation to capture used 28.23 seconds.
+That includes Source validation and PostgreSQL retention as well
+as the engine open. It sets an upper bound for savings in that
+stage at the observed service prices. The same artifact recorded
+26 of 83 retained stock openings with only one member.
+The request-level trace does not isolate time in the engine POST.
+
+The capture's before- and after-open reads verify the physical UUID.
+The ranking read independently verifies the allocation, calendar and
+document mapping. The existing readiness cases keep UUID fixed and
+change the comparator, allocation, credit or fact format. Each of
+those cases still needs the canonical refusal. Keep that format
+proof and actual FINAL under the original bound.
+
+`710e7d5da53c` uses the existing funded normal return only for
+the physical PIT POST when unrelated normal work is already queued,
+the omitted-owner reads have drained, and the original request is
+serving without stock-rank partners. The Source claim has committed
+before the yield. Its before- and after-open identity checks,
+durable adoption and FINAL stay in their original order. The
+request closure keeps a received PIT locator even if admission
+refuses the return. Custody uses the existing exact deletion and
+claim abort. An uncertain POST keeps the original durable claim.
+
+The selected B run combines scoped compiler verification with
+the native lost-return custody case and mounted Book journey.
+The mounted fixture sends a queued independent Detail through the
+single permit while the Book's real PIT request is held. The exact
+Book page must then complete. The broader HTTP journey retains its
+existing continuation, current disclosure and withdrawal checks.
+The independent capacity gate still requires lower occupied
+permit time and more correct mixed completions under the same caps.
+Reuse the completed A evidence until a comparable integrated
+candidate is ready.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/run-mounted.sh 710e7d5da53c
+```
+
+[Matched A decision](#read-published-book-card-closing-inputs-together) ·
+[Same-UUID format cases](../../../services/kernel/test/search/book-readiness.test.ts) ·
+[Focused B check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/native-mounted.log)
+
 ### Book storage floor on A
 
 Neon's all-Book sensitivity case uses one ordinary authored
