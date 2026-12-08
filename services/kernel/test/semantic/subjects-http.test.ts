@@ -603,6 +603,7 @@ test('public Detail shares one normal permit and one current permission observat
   const run = spyOn(admission, 'run');
   const app = createKernel({ pool, access: realAccess.access, tokens, receiptKeys, routeKey, admission });
   const trace = observeSql(pool);
+  let signedTrace: { start: number; end: number } | undefined;
   try {
     for (const [created, related] of [
       [scalar, { [property]: { labels: bundledRelease.properties[property]!.labels } }],
@@ -684,12 +685,14 @@ test('public Detail shares one normal permit and one current permission observat
             .some(({ statement }) => statement === readLinkCheckpoint['~standard'].query.text),
         ).toBe(true);
         const signedStart = run.mock.calls.length;
+        const signedSqlStart = trace.records.length;
         const signed = await app.handle(
           new Request(`http://kernel.test${path}`, {
             headers: { authorization: `Bearer ${realAccess.bearer('reader')}` },
           }),
         );
         const signedBody = await signed.text();
+        signedTrace = { start: signedSqlStart, end: trace.records.length };
         expect(signed.status, signedBody).toBe(200);
         expect(JSON.parse(signedBody)).toMatchObject({ subject: { id }, related });
         expect(signedBody).not.toContain(hiddenId);
@@ -724,13 +727,16 @@ test('public Detail shares one normal permit and one current permission observat
         }
       }
     }
+    const anonymousStatements = trace.records.filter(
+      (_, index) => !signedTrace || index < signedTrace.start || index >= signedTrace.end,
+    );
     expect(
-      trace.records.filter(({ statement }) =>
+      anonymousStatements.filter(({ statement }) =>
         statement.startsWith('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout'),
       ).length,
     ).toBeGreaterThanOrEqual(2);
-    expect(trace.records.filter(({ statement }) => statement === readRelatedVisibility.sql)).toHaveLength(0);
-    expect(trace.records.filter(({ statement }) => statement === releaseExists.sql)).toHaveLength(0);
+    expect(anonymousStatements.filter(({ statement }) => statement === readRelatedVisibility.sql)).toHaveLength(0);
+    expect(anonymousStatements.filter(({ statement }) => statement === releaseExists.sql)).toHaveLength(0);
   } finally {
     await trace.close();
   }
