@@ -27,7 +27,7 @@ native Book identity check.
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
 | P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Revision `e4fecf0cd9044` adopts one immutable signed window for overlapping exact Book queries. Revisions `8b2361f566bd4` and `83307c5bc1a4d` reuse the paid native rank and release its physical PIT before independent continuations. Ordinary stock first-page grouping and the remaining stateful retirement paths still need qualification. [Signed windows](#overlapping-complete-book-rank-windows) · [Ordinary stock ranks](#ordinary-book-rank-retention) |
-| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. `95a73d37fa9c8` saves one indexed identity setup submission. `4ea92efdca689` combines the ordinary mixed Discovery release and allocation lookup. `4f029ad842332` combines initial keyword scope and reserved Book dispatch. |
+| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. `95a73d37fa9c8` saves one indexed identity setup submission. `4ea92efdca689` combines the ordinary mixed Discovery release and allocation lookup. `4f029ad842332` combines initial keyword scope and reserved Book dispatch. `4e8e0b28d7c7d` reuses the original owner proof inside named START. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. `64d028fd6c2d5` applies the singleton keyword proof to stock PIT ranks and reaches each sparse fixture pair in one first-page DFS window. The general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. `edb8ac1c404e2` counts the same native validation bytes without re-encoding. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. [Native meter](#native-validation-byte-accounting) |
 | P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. `6aef64da5ecba` releases Discovery relay grants during reverse-credit reads. The durable-ready switch and birth-only lookup bypass are declined. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
@@ -4946,3 +4946,51 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/run-a.sh
 [Current mounted timing evidence](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/subject-revision-discovery/mounted-first-page-stages.json) ·
 [B native fixture recheck](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-owner-recheck/native-b.log) ·
 [A mixed run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/native-a.log)
+
+B `mxet1dio-20fb5c64` reused the SQL analysis and passed the
+377-assertion exact ranked Book case, including one combined
+keyword dispatch and zero standalone initial keyword lookups.
+It passed the ordinary mixed fixture with 1,859 assertions,
+covering exact order, continuations, current withdrawal and
+physical replacement. The Content epoch invalidator case passed.
+The native Subject rollback and retry also passed. The named
+account agent fixture expected revision one for every response.
+A named birth creates revision one and then records the label
+in revision two through the existing identity command. The
+updated fixture verifies each native revision, their shared
+transaction and the unchanged ledger on repeated delivery.
+[Passing Book receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-owner-recheck/native-b.log#L479) ·
+[Mixed fixture receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-owner-recheck/native-b.log#L556) ·
+[B run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-owner-recheck/native-b.jsonl)
+
+### Use the original owner proof at named Book START
+
+`4e8e0b28d7c7d` uses the existing native original binding for the
+registration, target, Definition, Source and active partition on
+the named START statement snapshot. The former query read each
+of those keys individually and then read them again in the
+original binding. The pending-key check now uses the single
+covered key array, including the applicable catalogue text
+keys. PLAN still locks its registration and reference. START
+still proves the visitor's own observation, page, reference,
+release and owner epoch. The pending, population fence and
+current change checks continue to control whether the page opens.
+
+The pinned local PostgreSQL 19 fixture applied all migrations,
+planned the new START statement, refused missing visitor custody
+and confirmed the installed function matches the committed dump.
+The focused mounted check at `5308a5006b8d2` covers the positive
+path, exact continuations, withdrawal and replay. The A mix
+already running at `9f009e48610ba` measures the prior START body.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/named-start-owner/run-local.sh
+bun scripts/remote-check.ts --allowed-hosts b,c --slots 2 --bind-source --estimate-ms 530000 --max-ms 1120000 \
+  --returns services/kernel/.temp/schema-diagnostics . -- env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 \
+  bun run --cwd services/kernel check --tests-only \
+    test/search/book-word-filter-http.test.ts test/semantic/identity-epoch-cutover.test.ts -- \
+    --test-name-pattern 'ordinary Book filter HTTP|all named and unlabeled person'
+```
+
+[Local PostgreSQL result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/named-start-owner/native-local.log) ·
+[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/named-start-owner/native-mounted.log)
