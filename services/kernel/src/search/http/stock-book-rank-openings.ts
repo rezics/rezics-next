@@ -63,26 +63,28 @@ export function createStockBookRankOpenings<Prepared, Page>() {
     try {
       await admission.run('normal', { deadline: group.members[0]!.job.deadline }, async (permit) => {
         close();
-        const admitted: { member: Member; prepared: Prepared }[] = [];
-        for (const member of group.members) {
+        let leader: { member: Member; prepared: Prepared; index: number } | undefined;
+        for (const [index, member] of group.members.entries()) {
           if (member.settled) continue;
           try {
-            admitted.push({
-              member,
-              prepared: await admission.runNormalMember(permit, member.job, () => member.prepare(permit)),
-            });
+            const prepared = await admission.runNormalMember(permit, member.job, () => member.prepare(permit));
+            if (member.settled) continue;
+            leader = { member, prepared, index };
+            break;
           } catch (error) {
             member.answer.reject(error);
           }
         }
-        const [leader, ...followers] = admitted.filter(({ member }) => !member.settled);
         if (!leader) return;
+        // Establish the planned roster before opening the rank. Each follower checks
+        // its own current access when it actually reads, including on fallback.
+        const followers = group.members.slice(leader.index + 1).filter((member) => !member.settled);
 
         let rank: StockBookRankLocator | undefined;
         const opening: StockBookRankOpening | undefined = followers.length
           ? {
               kind: 'open',
-              members: followers.map(({ member }) => member.rankMember),
+              members: followers.map((member) => member.rankMember),
               retained(value) {
                 rank = value;
               },
@@ -98,20 +100,29 @@ export function createStockBookRankOpenings<Prepared, Page>() {
           leader.member.answer.reject(error);
         }
 
-        for (const { member, prepared } of followers) {
+        for (const member of followers) {
           if (member.settled) continue;
           if (!rank) {
             fallback.push(member);
             continue;
           }
           member.release?.();
+          let preparedToRead = false;
           try {
             const borrowed: StockBookRankOpening = { kind: 'borrow', rank, member: member.rankMember };
             member.answer.resolve(
-              await admission.runNormalMember(permit, member.job, () => member.read(permit, prepared, borrowed)),
+              await admission.runNormalMember(permit, member.job, async () => {
+                const prepared = await member.prepare(permit);
+                preparedToRead = true;
+                return member.read(permit, prepared, borrowed);
+              }),
             );
           } catch (error) {
-            if (error instanceof ProblemError && ['search_restart_required', 'index_not_ready'].includes(error.code))
+            if (
+              preparedToRead &&
+              error instanceof ProblemError &&
+              ['search_restart_required', 'index_not_ready'].includes(error.code)
+            )
               fallback.push(member);
             else member.answer.reject(error);
           }
