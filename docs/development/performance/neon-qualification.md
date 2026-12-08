@@ -4630,7 +4630,71 @@ share a single rank or current Source fact that can be checked sooner
 or reused on the same native snapshot. Keep current disclosure and
 publication active in that comparison.
 
+Of the 33 borrower restarts after presentation, 18 followed a
+successful earlier borrower in the same group. The other 15
+preceded the first opportunity to cache an opening. Among all
+borrower outcomes, only 16 original reads followed a failure after
+a possible cached opening. Their combined read wall time was
+2,117.87 ms. Eviction after refusal would reach only those later
+reads, with at most 1.34% of the measured total held time available
+before charging the fresh opening. Price the first refusal and its
+exact native cause before adopting cache eviction alone.
+
 [Timing inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/inputs.sha256) ·
 [Capacity and queue grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/grade.json) ·
 [Held-time grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/stage-grade.json) ·
 [Native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/native-a.log)
+
+### Recheck a settled Book cut within the retained request
+
+A `mxeq4jtr-c9494d33` reran the isolated mixed schedule with a
+private FINAL verdict probe. It passed 97 assertions and scored
+71.05/1.45/0.80 timely exact originals per second. Both indexes
+covered all 21 acknowledged Creates and the replay matched. The
+ordinary stage counters again saw 21 borrowed 409s and six borrowed
+503s after presentation. The bound HTTP callback restored its own
+async context and discarded the new verdict observer's context. The
+returned trace contains zero detailed verdicts. It cannot attribute
+those failures to a specific native condition. A separate smoke
+case sets the observer inside the bound HTTP callback and records
+the rank verdict under the same member and group as the read.
+
+`e358002bf2b05` addresses one provable case without depending on
+that attribution. A retained Book whose immutable rank, custody,
+writer and erasure revisions still match may see a settled copy cut
+move during FINAL. Stop that closing read and reuse the existing
+bounded rank-delta reader once. Reuse the selected page only if its
+exact versioned engine proof establishes that all intervening
+copies are disjoint, or that the original cut is current again.
+The second FINAL checks the rank, current parent, keyword and all
+request disclosure on a new read-only snapshot. A relevant change,
+missing proof or further move still uses the ordinary refusal and
+independent fallback. Expired custody and unsettled copies keep
+their original refusal path. The retained rank and cursor stay
+unchanged.
+
+A `mxeqoj2c-6d3c40e8` at `e358002bf2b05` ran the 16 reader
+cases, the rank-delta case and the mounted Book journey in one
+durable allocation. All 18 passed with zero file reruns. The two
+new reader cases exercise one late settled cut. A versioned
+disjoint reply closes the same ranked window after one native
+history read and one engine check. A versioned matching reply
+returns the existing restart and never calls disclosure. The
+mounted journey verifies the new native SQL, exact first pages,
+continuations, linked Details, durable replay, the two-index
+rebuild and withdrawal. A live mixed comparison of the new
+recovery remains open, including the ratio of settled and
+unsettled late changes and the total permit cost per exact page.
+
+```sh
+# From e358002bf2b05 with the recorded durable-check overlay applied
+bun scripts/remote-check.ts --allowed-hosts c,a --bind-source --estimate-ms 345000 --max-ms 980000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/search/book-rank-window-reader.test.ts test/search/discovery-book-rank-delta.test.ts test/search/book-word-filter-http.test.ts
+```
+
+[Mixed diagnostic grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-final-causes/grade.json) ·
+[Returned stage and missing-verdict grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-final-causes/verdicts.json) ·
+[Observer binding smoke](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-final-causes/binding-smoke.log) ·
+[Durable A native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/settled-book-cut-final/native.log) ·
+[Durable A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/settled-book-cut-final/receipt.jsonl)
