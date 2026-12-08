@@ -2142,10 +2142,7 @@ export function createSearchGenerationPublication(
       }
     >(query, parameters);
     if (beforeRewind || (job.family === 'subjects' && job.fenced_pass))
-      meter[validationBytes] +=
-        Buffer.byteLength(query) +
-        Buffer.byteLength(encodePublicFilterNativeState(parameters)) +
-        Buffer.byteLength(encodePublicFilterNativeState(compared.rows));
+      meter[validationBytes] += Buffer.byteLength(query) + treeByteLength(parameters) + treeByteLength(compared.rows);
     meter.inputKeys += compared.rows.length;
     meter.frontierWrites += compared.rows.filter(({ refreshed }) => refreshed).length;
     if (compared.rows.length !== end - job.home) throw new Pending('routing_incomplete');
