@@ -2604,6 +2604,52 @@ schedule and both publishers and durability enabled. Count failed work as part o
 Keep a distinct-query workload to measure the path when matching originals are scarce.
 The total normal permit budget remains 32,000 permit-ms/s across all three routes. [Mixed permit budget](capacity.md#why-the-later-full-mixed-window-refused-work)
 
+### Grouped Book first-page dispatch and retained opening
+
+`8d50d60ede836` separates admitted stock Book group followers from the normal dispatch
+queue. The shared queue still bounds jobs that need a grant. Each listener bounds attached
+followers by its existing normal and shared queue limits, with at most eight originals in a
+group. A live group reads the opening Search exposure once after closing enrollment. Each
+request keeps its own opening Access, deadline and current disclosure. The local scheduler
+and admission-yield suites passed 13 cases. The focused A run `mxe3ahvf-40363259` passed the
+mounted admission refusal and live group scheduler cases. Its paired HTTP openings served the
+expected pages. The full Book journey stopped later when a query returned an undefined
+result after the second driver spy was restored. The next mounted case keeps one
+driver observer through fixture shutdown. [First A run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-entry/native-a.log) ·
+[Verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-entry/cleanup.json)
+
+`a42c672600397` shares a stable rank opening after the first eligible borrower confirms its
+current FINAL. The memo belongs to the frozen HTTP roster and exact Definitions activation,
+target, native observation, execution and request capture. It expires with the original rank.
+Each peer still reads its own identity and content evidence and matches its own durable
+roster entry and deadline at FINAL. A retained opening that no longer checks out follows the
+existing independent fallback. The current rank protocol's source-bound term witnesses carry
+the originating deadline, so borrowing their Map would discard part of the current content
+check. The implementation keeps that work per request.
+
+The earlier mixed drain's 92 retained opens enrolled 179 followers across 63 groups with
+followers. With the same groups and unchanged cuts, one borrowed opening per group could
+remove up to 116 of those 179 opening snapshots. The calculation excludes the opener's
+ordinary PIT path. A group of two gets the shared gate and dispatch benefits and has no second
+borrower to reuse a native rank opening. Achieved open and close counts, final journey
+throughput and costs on the distinct-query workload still need evidence.
+
+A run `mxe3klc3-833bca51` pins `a42c672600397fa081d8b838eb6d100a6d372417`. Its three-original
+case passed with two opening-gate reads counting the unrelated blocker, one stock rank
+opening and two independent borrower FINAL checks. All three originals received exact first
+pages in 415.48, 520.67 and 595.75 ms from their HTTP starts in the saturated mounted
+scenario. All three cursors worked after physical PIT release. The complete rebuild and
+withdrawal checks and the independent keyword-alias FINAL case passed at runtime. The
+combined command exited 1 on pre-existing types in the latter test file. The follow-up
+corrects those fixture types. Local TypeScript reported no diagnostics in the affected
+rank code and fixtures, with the overall project command still returning other diagnostics.
+The matched mixed run reuses the previous input fingerprints
+and pins the same application revision. [Combined A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-opening/run-a.sh) ·
+[Native runtime and compiler results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-opening/native-a.log) ·
+[Fixture compiler follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-opening/fixture-type-followup.log) ·
+[Mixed A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-mix/run-a.sh) ·
+[Matching mixed inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-mix/mixed-input-match.log)
+
 ### Historical Detail and mixed baselines
 
 The November 30 standalone candidate `ee93e0da191` averaged 741.85 exact Details/s at 750
@@ -2623,13 +2669,18 @@ The earlier one-listener A arm on `c2ae14ae709e3` used the 750/150/100 scheduled
 scored 109.65 exact Detail, zero timely Search journeys and 1.30 durable Create/s. The latest
 mixed Detail score of 81.70/s is 25.5% below that measured baseline, although it recovered from
 67.30/s in the immediately preceding run. Timely Search moved from zero to 0.10/s and Create
-fell from 1.30 to 1.25/s relative to the older A result. The intervening fixtures and revisions
-do not isolate the source of the Detail loss. Subsequent capacity decisions should retain the
-current exact 24-Book workload and compare both revisions on an equivalent restore if the earlier
-listener and reference overlay can be reproduced unchanged. The older published-reader 81.95/s
+fell from 1.30 to 1.25/s relative to the older A result. Every standalone Detail in the earlier
+listener run read the same Book. The latest fixture validates 24 different Books. The first
+24-Book stock run scored 70.10 Detail, zero timely Search and 0.85 durable Create/s. The
+latest 81.70 Detail/s is 16.5% higher than that closer workload-shape baseline. Revisions and
+fixture identities still differ, so neither comparison isolates changes in the code.
+[Earlier one-listener A arm](#completed-comparison-on-a) ·
+[Change to the Detail roster](#book-detail-access-preparation-and-mixed-detail-roster) ·
+[First 24-Book mixed run](#stock-single-a-mix-with-24-standalone-detail-originals)
+
+The older published-reader 81.95/s
 figure at 1,000 offered/s is the aggregate of 77.80 Detail, 3.10 Search and 1.05 Create/s under
-its own checks. [Earlier one-listener A arm](#completed-comparison-on-a) ·
-[Published reader and its route scores](capacity.md#final-published-reader-on-registered-a)
+its own checks. [Published reader and its route scores](capacity.md#final-published-reader-on-registered-a)
 
 ### Stable Book closing setup check
 

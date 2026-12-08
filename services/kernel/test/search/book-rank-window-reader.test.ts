@@ -319,7 +319,7 @@ test('a projected signed Book hit opens with its original identity and native ve
   const identity = `discovery-v1:${encodeURIComponent(kind)}:${id}`;
   const sourcePosition = '9007199254740997';
   const sort = [1, id, kind, identity];
-  const key = { owner: 'semantic', kind, route: 0, id };
+  const key = { owner: 'semantic' as const, kind, route: 0, id };
   const f = fixture((index) => ({
     _shards: { total: 1, successful: 1, skipped: 0, failed: 0 },
     timed_out: false,
@@ -433,11 +433,11 @@ test('opening peers share one immutable rank receipt with separate FINAL checks 
   const checked: string[] = [];
   await Promise.all([
     a.finish(async (_client, confirm) => {
-      confirm(a.bookTerms, books);
+      confirm!(a.bookTerms, books);
       checked.push('a');
     }),
     b.finish(async (_client, confirm) => {
-      confirm(b.bookTerms, books);
+      confirm!(b.bookTerms, books);
       checked.push('b');
     }),
   ]);
@@ -485,7 +485,7 @@ test('a keyword alias published after a retained Book rank opens prevents FINAL 
   const resume = f.retainWindow();
   const unchanged = (await f.visit({ resume }))!;
   await unchanged.finish(async (_tx, confirm) => {
-    confirm(
+    confirm!(
       unchanged.bookTerms!,
       unchanged.hits.map(({ key }) => key.id),
     );
@@ -495,7 +495,7 @@ test('a keyword alias published after a retained Book rank opens prevents FINAL 
   f.addKeywordAlias();
   await expect(
     changed.finish(async (_tx, confirm) => {
-      confirm(
+      confirm!(
         changed.bookTerms!,
         changed.hits.map(({ key }) => key.id),
       );
