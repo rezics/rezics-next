@@ -5177,3 +5177,29 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-partition-counters/run-
 
 [PostgreSQL comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-local-bootstrap.log) ·
 [Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-mounted.log)
+
+The next P1-1 candidate can defer the counter values to label close
+only while retaining the original home-row lock at Subject insertion.
+The native Source, authorship and initial self-mapping code do not
+read those counters before the label. The changed-name fallback
+depends on positive canonical population, so it must apply any
+deferred Subject and self-mapping deltas before refreshing the
+name. An absent home still needs the existing UPSERT. A scoped birth
+that ends without consuming its deferred work must fail the original
+commit guard.
+
+A two-session PostgreSQL 19 check compared the existing UPDATE with
+an early `FOR NO KEY UPDATE` on the actual counter table. Each
+blocked same-home `FOR SHARE NOWAIT` with `55P03`, allowed the
+unrelated home and ordinary committed reads, and released on rollback.
+The row-lock probe does not measure WAL or a full deferred birth.
+The next native comparison must observe exact counters and bootstrap
+wake, the changed-name fallback, rollback before label close and
+retained replay. Measure WAL as well as physical UPDATEs because the
+early tuple lock has its own cost.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-partition-counters/run-local.sh --lock-only
+```
+
+[Two-session lock result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-lock.log)
