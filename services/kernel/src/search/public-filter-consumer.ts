@@ -1811,7 +1811,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       previous,
       ceiling,
       encodePageWork(page.m.cost),
-    ] as const;
+    ];
   }
   async function beginPage(
     page: Page,
@@ -1886,7 +1886,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if ('client' in handoff) {
         reservePageWork(page, { points: 8, keys: 18, writes: 1 });
         // Preserve the PLAN reservation encoded in the new page's initial work.
-        const values = page.m.fundSql(singlePageControls.plan.text, () => [...pagePlanValues(page, id, use, ceiling)]);
+        const values = page.m.fundSql(singlePageControls.plan.text, () => pagePlanValues(page, id, use, ceiling));
         return handoff.start(q, page.context, { reference: use.token, ceiling, work: values[10] as string });
       }
       const moved = await handoff.transfer(q, handoff.previous, adopted, {
