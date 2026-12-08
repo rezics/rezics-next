@@ -20,7 +20,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
 | P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Revision `e4fecf0cd9044` adopts one immutable signed window for overlapping exact Book queries. Revisions `8b2361f566bd4` and `83307c5bc1a4d` reuse the paid native rank and release its physical PIT before independent continuations. Ordinary stock first-page grouping and the remaining stateful retirement paths still need qualification. [Signed windows](#overlapping-complete-book-rank-windows) · [Ordinary stock ranks](#ordinary-book-rank-retention) |
 | P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. |
-| P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. A general engine-round target still needs a matched trace. |
+| P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. `64d028fd6c2d5` applies the singleton keyword proof to stock PIT ranks and reaches each sparse fixture pair in one first-page DFS window. The general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
 | P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. `e6de5539c6b96` opens fresh preparation gates on a replacement service in the same worker. Durable-ready Subject transport still needs its remaining recovery and load qualification. |
 | P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. Exact Source and History obligations remain independently accountable. |
@@ -2981,3 +2981,69 @@ warm fixture with both publishers enabled. Price each possible common phase once
 keeping the per-original measured work. Drop the proposed batching if this optimistic
 bound saves less than 25% of aggregate permit time per exact first page. Test any qualifying
 candidate's actual reduction before scoring another full mixed offer.
+
+### Sparse keyword candidates on the ordinary Book path
+
+Run `mxe7arpg-87ab68a5` used `09d825ea4d4a9` with eight pairs of published Books. All pairs
+shared title terms, each pair had its own keyword, and both physical indexes contained the
+entire roster. Three pairs passed the warm first and second hit checks and returned exactly
+their two expected IDs at limit 10. Their second limit-1 pages kept a raw continuation.
+The fourth pair never served an exact first page in the warm observation. Its 74 requests
+each ran three native query windows and returned HTTP 503 `index_not_ready`. The probe
+offered no timed cohorts. The preparatory run `mxe73fyk-1bf8da0e` stopped on an assumption
+that its second small page had to be terminal. The public cursor represents a traversal
+step while the native candidate window remains open. [Preparatory receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-first-phase-cohorts/warm-continuation-check/native-a.log#L124) ·
+[Sparse baseline](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-first-phase-cohorts/baseline-failures.json) ·
+[Pagination contract](public-pagination.md#what-a-number-means)
+
+The stock positive keyword query admits both an exact indexed statement and overflow
+candidates. Overflow preserves incomplete statement projections and changes to target
+identity membership. A Book whose complete raw keyword set lacks the requested singleton
+has no possible match under that identity basis. `64d028fd6c2d5` applies the existing
+guarded-rank predicate to eligible stock PIT windows after the bounded singleton proof.
+The raw window records the original basis. Restored pages use that basis for replay or
+refill, and the current disclosure transaction checks it before finishing the page.
+Grouped borrowers and detached stock continuations compare it with the basis from their
+own current opening. Book copy, Source, Access and withdrawal checks still run. The
+independent keyword check uses the exact Book capture and the original scorer; the
+broader query still supplies the rank-delta proof.
+
+Run `mxe7p9cq-50e8e678` pins `64d028fd6c2d50ec9a00abb70cd7d89d4de0b6e9`. The sparse
+fixture returned the expected first and second Book for all eight pairs. Each second
+page was terminal, and the independent limit-10 check contained exactly the same pair.
+All 52 timed first pages were exact during two trials per capture shape and width. The
+cohort uses one normal permit to expose its work, a queue of 16, and both publishers
+with durable PostgreSQL settings. The timing excludes the permit used by its blocker.
+The same allocation passed the full mounted HTTP case with 363 assertions, including
+a changed singleton basis at FINAL, the linked Detail, rebuild, current withdrawal and
+durable replay. The native cases passed. The outer checker exited 1 on the private
+instrumented test's typing and lint. The corrected overlay passes local lint.
+
+| Captures | Width | Held ms per exact first page | SQL submissions per cohort | Maximum saving from sharing setup and opening gates |
+| --- | ---: | ---: | ---: | ---: |
+| Identical | 1 | 152.25 | 72 | 2.84% |
+| Identical | 4 | 82.09 | 233 | 2.87% |
+| Identical | 8 | 77.19 | 441 | 3.17% |
+| Distinct | 1 | 145.11 | 72 | 2.20% |
+| Distinct | 4 | 132.54 | 279 | 4.92% |
+| Distinct | 8 | 128.03 | 555 | 4.14% |
+
+Each identical cohort ran one PIT open and one DFS search. Each distinct original
+ran one PIT open and one DFS search. The distinct groups of eight spent a median
+57.48% of held time on SQL outside engine waits. Saving every duplicate SQL label
+would yield an optimistic ceiling of 52.27%. That estimate groups unlike unnamed
+statements and includes individually required writes. Sharing setup and the opening
+gate alone does not warrant a scheduling change under this probe's selection rule.
+In the second distinct group of eight, 219 unnamed exchanges took 257.15 ms of
+foreground query time. Across both groups of eight, the interval between the candidate
+content query and its commit contained 96 unnamed exchanges, taking 114.6 ms summed.
+Identify the separately owned keyword, content and fence reads within those intervals.
+Share or compose them on their existing snapshots where their operands and required
+decisions allow it. The measured cohorts do not supply the 750/150/100 scheduled grade.
+
+[Probe input and command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/run-a-original.sh) ·
+[Probe overlay used in the receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/overlay-run.py) ·
+[Raw A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/native-a.log) ·
+[Permit and SQL grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/grade.json) ·
+[Verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/cleanup.json) ·
+[Candidate content owner](../../../services/kernel/src/semantic/search-candidate-page.ts)
