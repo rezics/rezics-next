@@ -12,11 +12,15 @@ latest single-A pair tested combining the warm Book Source attachment
 and rank grant. Total goodput fell from 87.15 to 78.45/s. Revision
 `7fb42bb039c34` withdraws that candidate, leaving the Kernel tree
 identical to the tested baseline `9e52bfe535895`.
+The later current-branch single-A check at `694f958fc210f` measured
+68.50/5.05/1.10 timely correct originals/s. The durable replay and
+both publishers passed. The mixed capacity target remains open.
 The target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
 Reader transport, Space visibility, durable History positioning, and the
 native Book identity check.
+[Current-branch single-A result](#current-branch-single-a-mixed-check) ·
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
 [Latest matched decision](#matched-a-decision-for-the-named-book-opening) · [Accepted mixed evidence](#matched-a-result-for-the-book-content-closing-packet) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
@@ -5660,6 +5664,16 @@ and role independently discoverable and erasure resumable. The
 mixed-object case still needs a pinned mix, actual PostgreSQL and
 Search footprints, and rebuild headroom.
 
+A read-only SSH check reached all three configured check hosts.
+`df -B1` reported 631.63 GiB available on A, 1,281.27 GiB on B,
+and 694.29 GiB on C. For each host the check directory and Docker
+root reported the same volume totals. B had the most available
+space and was still 130.62 GiB below the 1B intact-inventory floor,
+before either index, PostgreSQL storage overhead, and rebuild
+headroom. Running this layout with 1B authored Books requires
+another placement.
+[Check-host storage observation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/erasure-home-partitions/check-host-capacity.json)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-scale-floor/run-local.sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-scale-required-rows/run-local.sh
@@ -6144,6 +6158,7 @@ admission remains open. `7fb42bb039c34` restores the exact Kernel tree
 of `9e52bfe535895`. The mixed and 1B/3B/10B capacity gates remain open.
 
 [Matched grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/comparison.json) ·
+[Control permit attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/control-stage-grade.json) ·
 [A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/pair-a.jsonl) ·
 [Trace overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/common-tracked-overlay.diff) ·
 [Harness archive](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/untracked-harness.tar.gz)
@@ -6431,3 +6446,63 @@ bash .temp/neon-performance-audit/neon-direct-batch/erasure-home-partitions/run.
 
 [Paired transactions](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/erasure-home-partitions/bench.log) ·
 [Durability settings, footprint and pruned plan](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/erasure-home-partitions/footprint-and-plan.txt)
+
+### Current-branch single-A mixed check
+
+A `mxf8dacn-b3cf5282` at `694f958fc210f` passed 82 assertions
+with exit 0 and zero reruns. One ordinary CLI listener used 32
+normal permits and 40 data connections. The exact first page,
+continuation and linked Detail shared the same isolated schedule
+with ordinary Detail and unique Book creation. PostgreSQL ran
+with fsync, full-page writes and synchronous commit on, with
+both Search publication lanes active.
+
+The 20-second offer issued and settled all 20,000 originals.
+There were zero unfinished operations and zero dropped arrivals.
+Every route had fewer than 95% correct by cutoff, so its p95
+from the planned arrivals is unavailable. Successful HTTP p95
+measures only the successful responses.
+
+| Original | Offered/s | Timely correct/s | Failed | Late correct | Unissued | Successful HTTP p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 68.50 | 13,589 | 41 | 0 | 740.5 ms |
+| Two-page Search with linked Detail | 150 | 5.05 | 2,888 | 11 | 0 | 2,855.1 ms |
+| Durable Create | 100 | 1.10 | 1,974 | 4 | 0 | 1,974.5 ms |
+
+The native check found 26 durable Creates and 26 resulting
+documents in each physical index. The replay returned the exact
+original HTTP 201. Discovery and Subject each had zero pending
+positions before offer, at client drain and after publication
+observation, so neither had an oldest pending item at the sampled
+cuts. Peak backlog between cuts remains unmeasured.
+
+The normal entry queue refused 2,728 of 3,000 Search first pages.
+157 first pages, 112 continuations and all 112 linked Details
+matched the exact reference. Continuation failures included 29
+restart responses, 14 not-ready responses and 2 overloads.
+The largest loss is at initial admission. Both publication lanes
+drained the durable Creates at the load this run admitted.
+
+The earlier `9e52bfe535895` arm recorded 78.75/7.05/1.35 correct/s.
+The latest absolute numbers are lower. The two runs used different
+fixture and writer seeds, and the earlier arm added stage tracing.
+The pair of observations leaves individual change impact
+unattributed. The earlier matched Search improvement and rejection
+of the warm named-opening variant retain their original receipts.
+[Earlier matched data](#matched-a-decision-for-the-named-book-opening) ·
+[Post-ranking admission cost](#post-ranking-work-on-the-ordinary-book-path)
+
+The native command took 426.10 s. Dependency preparation took
+127.41 s and included 100.16 s of host-pressure waits. The existing
+SQL analysis cache handled all 2,521 files. The current-branch
+check reused the mounted continuation, withdrawal and rebuild
+receipts and exercised replay and dual publication within its
+single mixed fixture. This invocation selected native tests.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/current-single-a/run-a.sh 694f958fc210f
+```
+
+[Mixed grade and queue ages](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-single-a/grade.json) ·
+[Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-single-a/native-a.jsonl) ·
+[Assertions and timing log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-single-a/native-a.log)
