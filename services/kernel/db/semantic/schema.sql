@@ -604,7 +604,7 @@ $_$;
 
 CREATE FUNCTION semantic.attach_open_ranked_discovery_book_request(text, bigint, text, uuid, text, text, text, jsonb, text[], uuid, bigint, text[], text, text, boolean) RETURNS TABLE(attachment jsonb, rank_consumer text, rank_cut jsonb)
     LANGUAGE plpgsql
-    AS $$
+    AS $_$
 DECLARE
   attached record;
   ranked record;
@@ -633,7 +633,7 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE='PFT03', MESSAGE='Book opening rank is unavailable';
   END IF;
   RETURN QUERY SELECT to_jsonb(attached),ranked.consumer,ranked.cut;
-END $$;
+END $_$;
 
 
 --
