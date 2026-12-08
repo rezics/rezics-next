@@ -1190,20 +1190,34 @@ supplier before its PIT context records the shard's segments. That inventory acq
 external reader separately. A refresh between the two reads can make both inventories describe
 the new reader while the PIT still scores on the earlier one. For late borrowing, qualify the
 actual PIT reader against the external reader on the same serving shard after the borrower's
-Source admission and the normal search-active gate. A single-shard comparison can use reader
-identity while both references are held. It requires a new engine interface. The existing
-independent PIT remains the fallback, and retained cursors still use their original reader.
+Source admission and the normal search-active gate. The Book rank receiver attests the Lucene
+cache key and engine history observed through the PIT's own immutable searcher supplier. A
+signed receipt binds that identity to the exact PIT, physical index, receiver boot and request
+nonce. The current comparison passes the same pending-refresh gate as a fresh PIT. Reader
+stamps can be compared after the original PIT has retired.
 [PIT opening](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/search/SearchService.java#L1139-L1161) ·
 [PIT segment capture](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/search/internal/PitReaderContext.java#L36-L47) ·
-[External segment read](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/index/engine/Engine.java#L1069-L1084)
+[External segment read](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/index/engine/Engine.java#L1069-L1084) ·
+[Reader attestation](../../../services/kernel/db/search/opensearch/book-rank-receiver/src/BookRankReceiver.java)
+
+A process can remember a complete committed stock window for the exact request capture. A
+new anonymous visit outside a closed admission group can start at raw ordinal zero when the
+registration, retained expiry, erasure revision, Book copy cut and current reader all qualify.
+The visit still closes its own owner and disclosure checks. A proof miss opens an independent
+PIT. Each emitted continuation holds the original rank and expiry. A locator hint can expire
+or be evicted without creating native ownership or affecting existing continuations.
+[Book window opening and FINAL](../../../services/kernel/src/search/book-rank-window-reader.ts)
 
 The scripted comparison admits a positive two-term Book query through the production route
 classifier. Two equally long Books tie with opposite term frequencies. An ineligible document
 changes the relative term weights, reversing the first Book under the production comparator
 while the scripted aggregate observations remain equal. The ranking calculation uses the pinned
-BM25 term-frequency and inverse-document-frequency formulas. The reader swap itself is a source
-interleave, with no installed engine measurement.
-[Positive Book rank control](../../../.temp/book-birth-guarded-settlement/reader-counterexample.test.ts)
+BM25 term-frequency and inverse-document-frequency formulas. An installed OpenSearch 3.10.1
+fixture also flipped two Book ranks by refreshing only ineligible documents after the shard
+became search-idle. The retained PIT kept its old order. The signed current comparison waited
+on the pending refresh and rejected the old reader.
+[Positive Book rank control](../../../.temp/book-birth-guarded-settlement/reader-counterexample.test.ts) ·
+[Installed OpenSearch fixture](../../../services/kernel/db/search/opensearch/book-rank-receiver/test/stock-pit-reader-native.ts)
 
 For a first serving comparison, close the admitted group before dispatching one actual PIT open.
 Every group member must already own its independent Source admission and rank proof. Later

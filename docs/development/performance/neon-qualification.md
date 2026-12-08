@@ -2872,14 +2872,14 @@ prior A input manifest. Preserve and verify the other seven matched inputs for t
 mixed comparison. The web application has no credit forwarding in this revision. The
 mounted receipt qualifies the scheduling behavior. The mixed capacity measurement is open.
 
-Late fresh first pages still open a current stock rank. The same Book copy cut can survive a
+At this checkpoint late first pages still opened a current stock rank. The same Book copy cut can survive a
 refresh of another document that changes BM25 scores. The stock PIT path does not attest the
 scoring reader at the initial search. The signed reader stamp is usable on the guarded rank
 path, and the signed candidate dispatched no guarded ranks in the preceding matched window.
 Reopen late reuse once the stock scorer can return an authenticated reader identity that a
 fresh request can observe after its own admission. Exact Source, Access and withdrawal checks
 would still run per original. [Rank freshness counterexample](serving-design-derivation.md#can-a-book-first-page-use-a-live-reader) ·
-[Signed path comparison](#paired-signed-and-stock-serving-on-a)
+[Signed path comparison](#paired-signed-and-stock-serving-on-a) · [Current reader proof](#current-reader-proof-for-a-detached-book-rank)
 
 The latest mixed result still bounds downstream-only gains to 156 first pages in 20 seconds.
 The first-page priority remains reducing dependent native exchanges and measured permit time.
@@ -3372,3 +3372,56 @@ a separate acceptance item.
 [Mixed grade and publication queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/mix/mixed-grade.json) ·
 [Matched inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/mix/mixed-input-match.log) ·
 [Mixed cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/mix/mixed-cleanup.json)
+
+### Current reader proof for a detached Book rank
+
+The queue count gives a capacity bound. If every Search original that avoided
+the 2,721 entry rejections completed correctly by schedule, A would still
+serve only 13.95 journeys/s. The distinct first-page mean of 102.55 ms at
+150 arrivals/s would occupy about 15.4 of 32 normal permits before
+continuations, linked Details, standalone Details and Creates.
+
+Revision `ad64142ab22b9` adds an authenticated stamp from the original
+OpenSearch PIT supplier. The isolated 3.10.1 fixture reversed the ranking
+of two Books by refreshing only ineligible documents on an idle shard.
+The fresh comparison crossed the pending-refresh gate and rejected the old
+stamp. The old PIT still returned the original order. An unknown PIT,
+wrong physical UUID, wrong receiver boot and retired PIT could supply no
+usable proof. The receiver protocol fixture rejected a replaced PIT digest,
+replayed nonce and wrong receipt key. The existing title-directed signed
+rank fixture passed its twelve cases on the same plugin build.
+
+```sh
+docker build -t rezics-stock-pit-reader-probe services/kernel/db/search/opensearch
+bun services/kernel/db/search/opensearch/book-rank-receiver/test/stock-pit-reader-native.ts
+bun services/kernel/db/search/opensearch/book-rank-receiver/test/title-directed-keyword-native.ts
+```
+
+The native scripts used a disposable local OpenSearch with the receiver's
+independently generated fixture keys. [Reader fixture result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/native-final.log) ·
+[Signed rank regression](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/native-title.log)
+
+Revision `c6c3fb7e21cfd` lets eligible later anonymous requests reuse
+that committed rank after their ordinary admission, current Source parent,
+exact Book cut, retained erasure revision and current reader comparison.
+Its locator hint starts at raw ordinal zero and retains the original
+expiry. FINAL still checks current disclosure and card data. An absent or
+changed opening proof selects the independent stock path. The old group
+roster and durable cursor remain subject to their existing proofs.
+
+```sh
+bash .temp/neon-performance-audit/book-pit-reader/run-a.sh c6c3fb7e21cfd141fdc9560dbe4131d55bc052d5
+```
+
+A run `mxeciuwr-3283cfe9` executed four files with 41 tests and 1,012
+assertions, with zero runtime failures or reruns. The mounted case waited
+for physical PIT retirement, served the same first page without a new
+native plan or retention write, and verified the original and later
+continuations independently. It also covered the Discovery rebuild,
+current disclosure, keyword scope change and linked Details. The single
+check exited 1 for the existing type error at
+`test/search/discovery-service.test.ts:462`, which the earlier Book closing
+check already recorded. The scoped changed files emitted no TypeScript
+diagnostics. [Mounted result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/mounted-a-c6c3fb7e21cf.log#L1473) ·
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/mounted-a-c6c3fb7e21cf.jsonl) ·
+[Previous compiler diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/check-output.txt#L890)
