@@ -481,8 +481,11 @@ test('a fresh Book publishes its first label on its original locked point and re
     expect(await point()).toEqual(created);
     const subjectReads = observer.records.filter(({ parameters }) => parameters.includes(id));
     expect(
-      subjectReads.filter(({ statement }) => statement === initializePublication['~standard'].query.text),
+      subjectReads.filter(({ statement }) => statement.includes('SELECT semantic.write_initial_subject_label_body')),
     ).toHaveLength(1);
+    expect(
+      subjectReads.filter(({ statement }) => statement === initializePublication['~standard'].query.text),
+    ).toHaveLength(0);
     expect(subjectReads.filter(({ statement }) => statement === lockPublication['~standard'].query.text)).toHaveLength(
       0,
     );
