@@ -220,13 +220,11 @@ test('exact chapter reads frozen neighbors while the first ancestor is still pen
   const pending = readHostedBook(
     {
       ...api,
-      async metadata(id, occurrenceId, query) {
-        if (occurrenceId === ids.nested) {
-          started.push('ancestor');
-          ancestorStarted.resolve();
-          await releaseAncestor.promise;
-        }
-        return api.metadata(id, occurrenceId, query);
+      async partPath(...args) {
+        started.push('ancestor');
+        ancestorStarted.resolve();
+        await releaseAncestor.promise;
+        return api.partPath(...args);
       },
       async navigate(id, occurrenceId, query) {
         started.push(query.direction);

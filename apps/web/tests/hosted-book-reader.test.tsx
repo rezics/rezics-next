@@ -724,18 +724,20 @@ test('a moved occurrence keeps its frozen body while current ancestors change; n
   const address = await book.chapter();
   const source = observed(book.source);
   await mount(source, address);
-  expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
+  await waitForChapter('The keeper opened the eastern shutters.');
   expect(source.read.mock.calls[0]![0].address).toEqual(address);
   expect(host.querySelector('nav')?.textContent).toContain('Part I · The journey');
   expect(host.querySelector('nav')?.textContent).not.toContain('The observatory');
   expect(host.textContent).toContain(m.book_reader_first());
   await click(button(m.book_reader_contents()));
+  const returnButton = await waitForReaderButton(m.book_reader_return_chapter());
   expect(host.textContent).toContain(m.book_reader_moved());
-  await click(button(m.book_reader_return_chapter()));
+  await click(returnButton);
   expect(source.read.mock.calls.at(-1)![0].address).toEqual(address);
 
   const unavailable = createIllustrativeHostedBook('unavailable-navigation');
   await mountReplacement(unavailable.source, await unavailable.chapter());
+  await waitForChapter('The keeper opened the eastern shutters.');
   expect(host.textContent).toContain(m.book_reader_navigation_unavailable());
   expect(host.textContent).not.toContain(m.book_reader_last());
   expect(host.querySelector('article')).not.toBeNull();
@@ -830,7 +832,7 @@ test('replacement observations and session ABA remove body and rows; late result
     { address: book.contents(ids.nested), locale: 'en', limit: 40, ancestorLimit: 24 },
     new AbortController().signal,
   );
-  await click(button(m.book_reader_contents()));
+  await click(await waitForReaderButton(m.book_reader_contents()));
   expect(host.querySelector('article')).toBeNull();
   const outside = document.createElement('button');
   outside.textContent = 'Outside reading';
@@ -897,7 +899,7 @@ test('a progress owner rendering failure leaves exact reading available; all eig
         throw new Error('Illustrative progress failure');
       },
     });
-    expect(host.querySelector('article')).not.toBeNull();
+    await waitForChapter('The keeper opened the eastern shutters.');
     expect(host.textContent).toContain(m.book_reader_progress_unavailable());
   } finally {
     console.error = report;
@@ -2120,8 +2122,10 @@ test('checkpoint save and restore use the authored anchor in a code-only chapter
         />
       ),
     });
-    const visible = host.querySelector<HTMLElement>('article [data-block-id="code-anchor"]')!;
-    expect(visible).not.toBeNull();
+    const visible = await waitForReader(
+      () => host.querySelector<HTMLElement>('article [data-block-id="code-anchor"]'),
+      'authored code block',
+    );
     expect(visible.tagName).toBe('DIV');
     expect(visible.getAttribute('lang')).toBe('ar');
     expect(visible.getAttribute('dir')).toBe('rtl');
@@ -2332,7 +2336,10 @@ test('a fresh exact reading restores the private block after admission and leave
         />
       ),
     });
-    const block = host.querySelector<HTMLElement>('article [data-block-id]')!;
+    const block = await waitForReader(
+      () => host.querySelector<HTMLElement>('article [data-block-id]'),
+      'restorable chapter block',
+    );
     block.getBoundingClientRect = () => new window.DOMRect(0, 600, 300, 100) as DOMRect;
     await act(async () =>
       read.resolve({
@@ -2454,14 +2461,15 @@ test('chapter return rereads the original sparse address and leaves a missing se
   const origin = { ...book.contents(ids.nested, illustrativeBookLastCursor), selection: chapter.selection };
   const source = observed(book.source);
   await mount(source, chapter, { contentsReturn: origin });
-  await click(button(m.book_reader_contents()));
+  await click(await waitForReaderButton(m.book_reader_contents()));
+  const returnButton = await waitForReaderButton(m.book_reader_return_chapter());
   expect(source.read).toHaveBeenCalledTimes(2);
   expect(source.read.mock.calls[1]?.[0].address).toEqual(origin);
   expect(host.textContent).toContain(m.book_reader_empty());
   expect(host.querySelector('[aria-current="location"]')).toBeNull();
   expect(host.querySelector('[data-occurrence]')).toBeNull();
   expect(document.activeElement).toBe(host.querySelector('h1'));
-  await click(button(m.book_reader_return_chapter()));
+  await click(returnButton);
   expect(source.read).toHaveBeenCalledTimes(3);
   expect(source.read.mock.calls[2]?.[0].address).toEqual(chapter);
 });
@@ -3067,7 +3075,12 @@ test('Book language choice mints an exact body address while Automatic and chapt
   const render = await mount(source, original, {
     hrefForAddress: (address, origin) => hostedBookAddressHref(address, 'en', origin),
   });
-  await click(host.querySelector<HTMLElement>('[data-slot="book-language-controls"] summary')!);
+  await click(
+    await waitForReader(
+      () => host.querySelector<HTMLElement>('[data-slot="book-language-controls"] summary'),
+      'chapter language disclosure',
+    ),
+  );
   expect(languages.list).toHaveBeenCalledTimes(1);
   await click(button('frLes volets'));
   expect((await waitForChapter('Le gardien ouvre les volets.')).getAttribute('lang')).toBe('fr');
@@ -3140,7 +3153,12 @@ test('Book language metadata pages replace sparsely and retired requests cannot 
   );
   const source = { ...book.source, languages: { list, select: mock(async () => ({ state: 'unavailable' as const })) } };
   await mount(source, address);
-  await click(host.querySelector<HTMLElement>('[data-slot="book-language-controls"] summary')!);
+  await click(
+    await waitForReader(
+      () => host.querySelector<HTMLElement>('[data-slot="book-language-controls"] summary'),
+      'chapter language disclosure',
+    ),
+  );
   expect(host.textContent).toContain(m.book_reader_language_empty());
   await click(button(m.book_reader_language_more()));
   expect(list).toHaveBeenCalledTimes(2);

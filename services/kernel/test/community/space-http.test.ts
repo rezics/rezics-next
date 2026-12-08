@@ -16,6 +16,7 @@ import { actionCatalogue, IDEMPOTENCY_HEADER, SESSION_HEADER } from '../../src/h
 import { newId } from '../../src/route/route.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 
 const issuer = 'https://space-http.auth.test';
@@ -152,6 +153,7 @@ beforeAll(async () => {
     pool,
     routeKey,
     tokens,
+    receiptKeys: testReceiptKeys(),
     access: (config) =>
       createAccess({
         ...config,
