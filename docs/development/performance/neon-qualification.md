@@ -2723,6 +2723,70 @@ path so that gains also apply when arrivals cannot share a rank.
 [Focused native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-final/native-a.log) ·
 [Verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-final/cleanup.json)
 
+#### Current Book card inputs and anonymous Access
+
+`ba084c4dd5405` composes the active visible Book membership read and Access's database
+deadline observation for the exact requested IDs. A complete membership result supplies
+the visibility floor to the existing anonymous policy. Incomplete membership still leaves
+the prepared card path. At FINAL, coverless prepared cards take a fresh native observation
+with current Summary inputs, covering originals, selected editions and the lookahead. The
+observer is tied to one exact set of up to 200 routed IDs and one live use. Media and Source
+Fence dependencies, larger sets, custom Access and publication writes continue through the
+ordinary decisions. List eligibility, stale covers, Source Fences and ranked disclosure
+retain their own checks.
+
+The A candidate combines the mounted Book journey, the native publication parity case and
+the 24-Book scheduled mix in one allocation. The card test compares a native and ordinary
+decision on the same warmed data, including a three-ID lookahead. The mix reuses the earlier
+8 input fingerprints, one listener, 32 normal permits, 40 data sessions and two ordinary
+publishers with PostgreSQL durability. [Combined A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-card-native-access/run-a.sh) ·
+[Matching inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-card-native-access/mixed-input-match.log) ·
+[A log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-card-native-access/mixed-native-a.log)
+
+#### Combined A result after restoring the admission bound
+
+Run `mxe4v2mv-f5f82b1f` pinned `ba084c4dd5405819dae80a64a482655d3750e181`. The native Book
+card case verified one extra anonymous Access formula on the ordinary path with identical
+inputs. The composed three-ID opening used no separate formula and rejected the wrong
+kind. The lookahead case still restarted on a different type. The mounted exact Search
+journey and mixed runtime cases passed as well. The overall command exited 1 on declaration,
+inferred callback types and formatting in the private archived mixed harness. No compiler
+diagnostics were attributed to the changed product files. The harness preserved the
+mixed result and its original run identity.
+
+| Operation | Offered/s | Earlier normal bound | Widened followers | Current normal bound | Current failed | Late correct | Unissued |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 81.70 | 55.85 | 72.50 | 13,519 | 31 | 0 |
+| Complete exact Search journey | 150 | 0.10 | 0 | 0.05 | 2,977 | 22 | 0 |
+| Durable Create | 100 | 1.25 | 0.90 | 1.15 | 1,973 | 4 | 0 |
+
+All 20,000 original arrivals were issued. The rate columns count correct completions per
+second inside their 20-second windows. Different fixture identities and intervening code
+make this a workload comparison. The current run recovered 16.65 Detail/s of the
+25.85 Detail/s decrease in the widened run. The three
+workloads have no finite p95 at planned arrival. Successful-request p95s on the current
+run were 642.0, 2,761.1 and 1,901.3 ms for Detail, Search and Create.
+
+Search returned 156 exact first pages, 107 continuations and 23 linked Details through
+drain. First-page queue-full refusals were 2,691 out of 3,000. Linked Detail was refused
+at normal entry 84 times. None of the first pages met 200 ms. At the measured first-page
+count, perfect downstream delivery would still yield at most 7.8 complete journeys/s.
+The composed proofs establish less native work on their own path. The mixed result leaves
+the same first-page capacity limitation and the 750/150/100 acceptance open. Prioritize
+more productive first-page permit time for both repeated and distinct queries before
+allocating an additional queue class.
+
+All 27 committed Creates appeared in both physical indexes and the exact HTTP 201 reply
+replayed. Discovery and Subject each held zero pending positions before the offer, at
+client drain, and after observation. The queues had no pending item to age at those cuts.
+The successor private runner gates the scheduled offer on one scoped product check in
+the same A allocation. It then uses the existing tests-only mode for the archived harness,
+preserving its runtime inputs and grade. It passes Bash syntax validation and has no native
+receipt yet. Reuse this run's runtime and grade evidence.
+[Mixed grade and publisher queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-card-native-access/mixed-grade.json) ·
+[Physical cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-card-native-access/mixed-cleanup.json) ·
+[Successor private command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-card-native-access/run-qualified-a.sh)
+
 ### Historical Detail and mixed baselines
 
 The November 30 standalone candidate `ee93e0da191` averaged 741.85 exact Details/s at 750
