@@ -26,7 +26,7 @@ native Book identity check.
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Matched A measured 110.95 correct/s with one listener and 77.95 with four at the same configured totals. The four-listener mode remains available for controlled topologies. `4fd49115be701` charges owner body readers to the shared ingress counter. |
 | P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. `21f7d9d4f25ba` shares prepared Access inputs between related reads and the published Summary while retaining each live decision. `d5904abdbcc5f` shares queued anonymous Global Detail reads with the same original and language profile. `c8bd1c11567f9` and `465bddc325225` pass mounted single-entry checks for signed-in, anonymous and imported Source Detail. `7dc529c00eba2` resolves eligible coverless related Subjects in their label statement. A universal one-checkout path and matched mixed capacity remain open. [Coverless Detail references](#coverless-related-labels-in-anonymous-book-detail) |
-| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. `4b67576960cb1` keeps current owner readiness on the held permit under pressure and uses a member’s funded return for an eligible cohort. `b5b08d66c5967` gives one preferred continuation to each freshly confirmed complete Book rank. `030454f0f33eb` extends the existing allowance to one verified linked Detail and has mounted A coverage. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
+| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. `4b67576960cb1` keeps current owner readiness on the held permit under pressure and uses a member’s funded return for an eligible cohort. `b5b08d66c5967` gives one preferred continuation to each freshly confirmed complete Book rank. `030454f0f33eb` extends the existing allowance to one verified linked Detail and has mounted A coverage. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. `710e7d5da53c` parks an eligible original Book PIT open with funded return. The single-permit mounted route passed. [PIT transport](#park-the-original-book-pit-open-under-queued-normal-work) |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
@@ -5494,12 +5494,15 @@ one in the existing Book fixture assertion and none in the
 changed application files. `824edb754f348` replaces the unsafe
 assertion cast. The remaining diagnostics span 150 other files.
 
-The corrected fixture in `9d372e27d894` queues independent Detail
-while the Source attachment is held, before the PIT transport.
-It checks both requests' exact output and keeps the existing
-continuation, disclosure and withdrawal checks. The HTTP-only
-B check is pending and reuses the passing cleanup case on
-identical application source and schema.
+B `mxexk52h-7fe9f2e3` at `9d372e27d894` returned exit
+zero and passed 396 assertions on its first attempt. The corrected
+fixture queued independent Detail while the Source attachment was
+held. It got the full Detail while the real Book PIT POST was
+still blocked on the single-permit listener. The Book then
+returned the exact page. The rest of the mounted journey verified
+continued rank, current withdrawal, durable replay and physical
+replacement with both publishers. It reuses the native
+lost-return check on identical application source and schema.
 
 The prepared single-A comparison counts real PIT POST time
 inside and outside normal admission on each arm, alongside the
@@ -5509,19 +5512,23 @@ schema. The latter has the same application source as the
 corrected fixture. The comparison can show whether the wait
 moved and whether other routes benefited at the same caps.
 Preparation verified the variant hashes and built the common
-instrumentation without starting a host workload.
+instrumentation. The paired workload was submitted on isolated
+A after B settled. Its terminal throughput and occupancy
+grades are pending.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/run-mounted.sh 710e7d5da53c
 bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/corrected-http/run-mounted.sh 9d372e27d894
-bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/run-a.sh 7e031d157e419 824edb754f348 --prepare-only
+bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/run-a.sh 7e031d157e419 824edb754f348
 ```
 
 [Matched A decision](#read-published-book-card-closing-inputs-together) ·
 [Same-UUID format cases](../../../services/kernel/test/search/book-readiness.test.ts) ·
 [Focused B check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/native-mounted.log) ·
 [B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/native-mounted.jsonl) ·
-[Corrected HTTP output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/corrected-http/native-mounted.log)
+[Corrected HTTP output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/corrected-http/native-mounted.log) ·
+[Corrected HTTP receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/corrected-http/native-mounted.jsonl) ·
+[Paired A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/pair-a.log)
 
 ### Book storage floor on A
 
