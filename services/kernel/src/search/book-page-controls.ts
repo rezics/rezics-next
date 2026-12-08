@@ -127,6 +127,12 @@ export function bookTargetBinding(operands: string): string {
     WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=${operands}`;
 }
 
+export function appendBookStatement(values: unknown[], text: string, bindings: readonly unknown[]) {
+  const offset = values.length;
+  values.push(...bindings);
+  return text.replace(/\$(\d+)/g, (_placeholder, index: string) => `$${offset + Number(index)}`);
+}
+
 export const bookReservedWindowDispatch = {
   name: 'search_book_reserved_window_dispatch_v2',
   text: `WITH live AS MATERIALIZED (SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint AS now)

@@ -10,6 +10,7 @@ import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../semantic/public-filter-coverage
 import { publicFilterCoverageKeys } from '../semantic/public-filter-coverage-pending.ts';
 import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
 import { bookRankGrantCurrentForDisclosure, readActiveBookRankGrant } from './book-rank-grant-custody.ts';
+import { appendBookStatement } from './book-page-controls.ts';
 import {
   BookRankCapacityError,
   BookRankGrantChangedError,
@@ -105,12 +106,6 @@ function coveredBookRank(proof: BookRankCoverage | undefined, originals: number)
   return proof?.covered === true && proof.read_only === true && proof.examined === originals;
 }
 
-function appendStatement(values: unknown[], text: string, bindings: readonly unknown[]) {
-  const offset = values.length;
-  values.push(...bindings);
-  return text.replace(/\$(\d+)/g, (_placeholder, index: string) => `$${offset + Number(index)}`);
-}
-
 async function readStockBookOpening(
   client: Pick<PoolClient, 'query'>,
   rank: NonNullable<ReturnType<typeof prepareStockBookRankWindow>>,
@@ -119,8 +114,8 @@ async function readStockBookOpening(
 ) {
   const identity = prepareDirectIdentitySubjectScope(keyword);
   const values: unknown[] = [...rank.values];
-  const identitySql = appendStatement(values, identity.text, identity.values);
-  const parentSql = appendStatement(values, readBookRankParentSql, parentValues);
+  const identitySql = appendBookStatement(values, identity.text, identity.values);
+  const parentSql = appendBookStatement(values, readBookRankParentSql, parentValues);
   const {
     rows: [row],
   } = await client.query<
@@ -154,8 +149,8 @@ async function closeStockBookRank(
   const values: unknown[] = [...rank.values];
   // Both fragments are fixed owner statements. Only their positional bindings
   // move, and all three see the same read-only native disclosure snapshot.
-  const identitySql = appendStatement(values, identity.text, identity.values);
-  const parentSql = appendStatement(values, closeBookRankParentSql, parentValues);
+  const identitySql = appendBookStatement(values, identity.text, identity.values);
+  const parentSql = appendBookStatement(values, closeBookRankParentSql, parentValues);
   const {
     rows: [row],
   } = await client.query<BookRankCoverage & { keyword: Parameters<typeof identity.decode>[0] }>({

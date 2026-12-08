@@ -49,6 +49,7 @@ import repairEffectSql from './public-filter-custody-repair-effect.sql';
 import repairPageSave from './public-filter-custody-repair-page-save.sql';
 import repairPageSql from './public-filter-custody-repair-page.sql';
 import {
+  appendBookStatement,
   bookReservedWindowDispatch,
   bookTargetBinding,
   closeExhaustedBookFirstWindow,
@@ -2242,32 +2243,49 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     q: PublicFilterQueriedObservation,
     use: CustodyUse,
     execution: string,
-    client?: PoolClient,
+    options?: { client?: PoolClient; initialKeyword?: string | undefined },
   ) {
     requirePhysicalBinding(q);
+    const keyword = options?.initialKeyword;
+    const identity = keyword ? prepareDirectIdentitySubjectScope(keyword) : undefined;
+    const values: unknown[] = [
+      scope.prefix,
+      scope.generation,
+      scope.uuid,
+      scope.incarnation,
+      meaning.digest,
+      page.id,
+      q.snapshot.observation,
+      use.token,
+      execution,
+      encodeNative(q),
+    ];
+    let statement = bookReservedWindowDispatch;
+    if (identity) {
+      reservePageWork(page, stockKeywordPoint);
+      const point = appendBookStatement(values, identity.text, identity.values);
+      statement = {
+        name: 'search_book_reserved_window_keyword_dispatch_v1',
+        text: `SELECT dispatch.*,
+          CASE WHEN dispatch.reserved THEN (SELECT row_to_json(proof) FROM (${point}) proof) END AS keyword
+          FROM (${bookReservedWindowDispatch.text}) dispatch`,
+      };
+    }
     // Reservation can wait on a lock. Recheck the exact attempt and its live lease after commit.
-    const dispatch = await pageSql<{ kinds: string[]; reserved: boolean }>(
-      page,
-      { points: 5, keys: 7, writes: 0 },
-      bookReservedWindowDispatch,
-      () => [
-        scope.prefix,
-        scope.generation,
-        scope.uuid,
-        scope.incarnation,
-        meaning.digest,
-        page.id,
-        q.snapshot.observation,
-        use.token,
-        execution,
-        encodeNative(q),
-      ],
-      client,
-    );
+    const dispatch = await pageSql<{
+      kinds: string[];
+      reserved: boolean;
+      keyword?: Parameters<ReturnType<typeof prepareDirectIdentitySubjectScope>['decode']>[0] | null;
+    }>(page, { points: 5, keys: 7, writes: 0 }, statement, () => values, options?.client);
     const permitted = dispatch.rows[0];
     if (!permitted) throw new ConsumerFailure('incarnation_changed');
     if (!permitted.reserved) throw new ConsumerFailure('observation_lost');
     if (!matchesDiscoveryKinds(permitted.kinds)) throw new ConsumerFailure('dependency_unavailable');
+    if (keyword && identity && permitted.keyword) {
+      const observed = identity.decode(permitted.keyword);
+      if (observed.state === 'ready' && observed.count === 1 && observed.terminal === keyword)
+        page.keywordPruning = { keyword, basis: observed.basis };
+    }
   }
   function requirePhysicalBinding(q: PublicFilterQueriedObservation) {
     if (q.consumer.physicalTarget !== target || q.consumer.meaningDigest !== meaning.digest)
@@ -4831,6 +4849,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         engine && page && mixed && config.discoveryBookView && !config.discoveryPreparation
           ? config.discoveryTarget
           : undefined;
+      let initialKeyword: string | undefined;
       if (previous?.keywordPruning) {
         const proof = previous.keywordPruning;
         const keyword = 'representation' in plan && singlePublishedBookKeyword(plan.filterDocument);
@@ -4856,8 +4875,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         hasLiteralBookRankKind(config.registry, meaning)
       ) {
         const keyword = singlePublishedBookKeyword(plan.filterDocument)?.value;
-        const basis = keyword && (await stockKeywordBasis(page, keyword));
-        if (keyword && basis) page.keywordPruning = { keyword, basis };
+        if (keyword && (firstBookHandoff || firstBookReservation)) initialKeyword = keyword;
+        else if (keyword) {
+          const basis = await stockKeywordBasis(page, keyword);
+          if (basis) page.keywordPruning = { keyword, basis };
+        }
       }
       const reserveAtStart =
         rankedBook && page && restoringMixed && page.bookRankContinuation && canCommitPopulationRole(page);
@@ -4880,6 +4902,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         reserveAtStart,
         firstBookHandoff,
         firstBookReservation,
+        initialKeyword,
         preparedMixed,
       };
     };
@@ -4966,14 +4989,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 async afterCommit(client) {
                   delete resumePage.unconfirmedContinuation;
                   if (resumed?.rankedScope)
-                    await confirmBookFirstWindow(
-                      resumed.rankedScope,
-                      resumePage,
-                      q,
-                      resumed.use,
-                      resumed.execution,
+                    await confirmBookFirstWindow(resumed.rankedScope, resumePage, q, resumed.use, resumed.execution, {
                       client,
-                    );
+                    });
                 },
               },
             )
@@ -4998,6 +5016,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         reserveAtStart,
         firstBookHandoff,
         firstBookReservation,
+        initialKeyword,
       } = planned;
       if (page && !firstBookHandoff && !firstBookReservation && !reserveAtStart && !resumed) {
         await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, restoring);
@@ -5015,7 +5034,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (resumed) encoded = resumed.encoded;
         else if (firstBookReservation) {
           if (!rankedBook) return m.unavailable('observation_lost');
-          await confirmBookFirstWindow(rankedBook, page, q, activeUse, execution);
+          await confirmBookFirstWindow(rankedBook, page, q, activeUse, execution, { initialKeyword });
           encoded = firstBookReservation.encoded;
         } else if (firstBookHandoff) {
           if (!rankedBook) return m.unavailable('observation_lost');
@@ -5025,13 +5044,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             work,
           });
           if (!reserved) return m.unavailable('observation_lost');
-          await confirmBookFirstWindow(rankedBook, page, q, activeUse, execution);
+          await confirmBookFirstWindow(rankedBook, page, q, activeUse, execution, { initialKeyword });
           encoded = reserved;
           delete page.firstBookHandoff;
         } else if (rankedBook && reserveAtStart) {
           const reserved = await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, true, {
             reserve,
-            confirm: (client) => confirmBookFirstWindow(rankedBook, page, q, activeUse, execution, client),
+            confirm: (client) => confirmBookFirstWindow(rankedBook, page, q, activeUse, execution, { client }),
           });
           if (!reserved) return m.unavailable('observation_lost');
           encoded = reserved;

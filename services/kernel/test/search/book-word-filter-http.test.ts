@@ -77,18 +77,13 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let changedKeyword: string | undefined;
   let keywordObservations = 0;
   const keywordPoint = 'semantic_identity_subject_scope_point_v1';
+  const keywordDispatch = 'search_book_reserved_window_keyword_dispatch_v1';
   const keywordClosingPacket = 'semantic_search_book_keyword_closing_packet_v3';
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
-    if (
-      changedKeyword &&
-      typeof query === 'object' &&
-      query.name === keywordPoint &&
-      Array.isArray(query.values?.[0]) &&
-      query.values[0][0] === changedKeyword
-    )
-      keywordObservations++;
+    const openedKeywords = typeof query === 'object' && query.name === keywordDispatch ? query.values?.[10] : undefined;
+    if (changedKeyword && Array.isArray(openedKeywords) && openedKeywords[0] === changedKeyword) keywordObservations++;
     const packetKeywords = typeof query === 'object' ? query.values?.at(-4) : undefined;
     if (
       changedKeyword &&
@@ -391,7 +386,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const setup = `BEGIN ISOLATION LEVEL REPEATABLE READ; ${bookPopulationGenericPlans}`;
     expect(firstQueries.filter((query) => query === setup)).toHaveLength(1);
     expect(firstQueries).not.toContain(bookPopulationGenericPlans);
-    expect(firstQueryNames.filter((name) => name === keywordPoint)).toHaveLength(1);
+    expect(firstQueryNames.filter((name) => name === keywordDispatch)).toHaveLength(1);
+    expect(firstQueryNames).not.toContain(keywordPoint);
     expect(firstQueryNames.filter((name) => name === keywordClosingPacket)).toHaveLength(1);
     expect(plannedOpenings()).toHaveLength(1);
     expect(firstQueries.some((query) => query?.includes('INSERT INTO search.public_filter_coverage_page'))).toBe(false);
