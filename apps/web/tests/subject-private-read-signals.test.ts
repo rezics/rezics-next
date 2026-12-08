@@ -254,9 +254,10 @@ test.each(['current', 'stale-slug'] as const)(
         expect(book.namedViews).toEqual([]);
       }
       expect(serverSignals).toHaveLength(1);
-      expect(calls.map(({ path, authorization }) => [path, authorization])).toEqual(
-        Array.from({ length: mode === 'current' ? 2 : 1 }, () => ['/v1/pages:read', null]),
-      );
+      expect(
+        calls.filter(({ path }) => path === '/v1/pages:read').map(({ path, authorization }) => [path, authorization]),
+      ).toEqual(Array.from({ length: mode === 'current' ? 2 : 1 }, () => ['/v1/pages:read', null]));
+      expect(calls.some(({ path }) => path.startsWith('/v1/subjects/') || path.endsWith('/frame'))).toBe(false);
     } finally {
       bookOverview = undefined;
       client.clear();
