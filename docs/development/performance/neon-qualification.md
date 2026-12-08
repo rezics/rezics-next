@@ -1,8 +1,8 @@
 # Neon audit implementation and qualification
 
 The original audit reviewed `dev@40d15c0ea0adf`. The latest same-seed
-single-A comparison scored 69.75/0.75/0.95 exact originals per second
-with the Search control and 78.40/2.70/1.15 with the Search candidate.
+single-A comparison scored 58.50/2.85/0.85 exact originals per second
+on `cb57665c6aaa7` and 62.60/3.05/1.00 on `c606a9a0fa257`.
 The target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
@@ -10,7 +10,7 @@ Reader transport, Space visibility, durable History positioning, and the
 native Book identity check.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
-[Latest mixed evidence](#retained-book-opening-and-final-mixed-comparison)
+[Latest mixed evidence](#current-direct-changes-under-matched-a-load)
 
 ## Original findings
 
@@ -4385,7 +4385,7 @@ through its Summary path. The related withdrawal after the holder read
 was withheld. The import receipt remains valid for the identical
 production revision. Scoped format and lint passed. Full local
 typechecking still needs generated SQL declarations. The statement
-count is qualified and mixed throughput remains unmeasured at this pin.
+count is qualified. The subsequent mixed pair measures path uptake.
 [First A result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-7dc529c00eba-a,c.log) ·
 [C diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-probe-7dc529c00eba-a,c.log) ·
 [Mounted A result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-64e7915a428b-a,c.log) ·
@@ -4413,3 +4413,66 @@ bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 250000
 [Bun timings](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-bun.json) ·
 [Native tests](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-c.log) ·
 [C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-c.jsonl)
+
+### Current direct changes under matched A load
+
+`c606a9a0fa257` combines the retained Book rank opening, the History
+seal exchange and the coverless Detail related projection against
+`cb57665c6aaa7`. The abandoned shared FINAL is absent from both arms.
+The candidate runs first. Both arms restore the same 24 Books and
+100 actor credentials. They use one CLI listener, 32 normal permits,
+40 data connections, PostgreSQL durability and both ordinary
+publishers. The 20-second schedule offers 750 exact Detail reads,
+150 two-page Search journeys with linked Detail and 100 durable Creates
+per second. The runner verifies serving files for both pinned variants.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/current-partial-mix/run-a.sh cb57665c6aaa7 c606a9a0fa257
+python3 .temp/neon-performance-audit/neon-direct-batch/current-partial-mix/compare.py
+```
+
+A `mxen71k2-728bba6f` exited 0 with 137 assertions and zero file reruns.
+The candidate's initial setup reference returned HTTP 503. The fixture
+retried before the offer and verified the same complete exact reference
+as the control. Both arms dispatched and settled all 20,000 originals.
+
+| Original | Offered/s | Timely correct/s, control / candidate | Failed, control / candidate | Late correct, control / candidate | Unissued, control / candidate | Successful HTTP p95, control / candidate (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 58.50 / 62.60 | 13,800 / 13,717 | 30 / 31 | 0 / 0 | 830.05 / 781.00 |
+| Two-page Book Search with exact linked Detail | 150 | 2.85 / 3.05 | 2,920 / 2,927 | 23 / 12 | 0 / 0 | 3,053.05 / 3,116.60 |
+| Durable Book Create | 100 | 0.85 / 1.00 | 1,982 / 1,977 | 1 / 3 | 0 / 0 | 1,912.35 / 1,955.00 |
+
+Scheduled-arrival p95 and p99 are unavailable for every route because
+fewer than 95 percent completed correctly by cutoff. The successful
+HTTP p95 columns measure only successful requests. All 18 control and
+23 candidate acknowledged Creates reached both physical indexes. Both
+exact replays returned the original HTTP 201. Each Subject and Discovery
+queue had zero pending positions and no oldest pending age at all three
+samples, before offer, at client drain and after observation. Those
+queue samples cover the accepted Create rate in this mix.
+
+The aggregate timely rate rose from 62.20 to 66.65/s in this pair.
+Control submitted 1,280 standalone related summaries during the
+measurement. Candidate made 1,356 coverless related projections and
+zero standalone related-summary submissions. The result establishes
+uptake of the narrower Detail path. The pair gives only directional
+throughput evidence for the combined build. The separately qualified
+native validation meter landed after the pinned candidate.
+
+The normal entry queue refused 2,729 of the 3,000 Search first pages
+in each arm. Control and candidate had 115 and 109 exact first pages
+through drain. The candidate therefore could have completed at most
+5.45 journeys/s if every accepted exact first page had completed the
+remaining steps. Held first-page permit time per exact first page
+increased from 1,217.79 to 1,330.38 ms, including failed admitted work.
+Search acceptance still depends on reducing the current first-page
+native work per exact result at the same admission bounds. Further
+changes should demonstrate savings in occupied permit time and more
+exact first pages before a repeat at full mixed offer. The reclaimed
+Detail statements and lower Create amplification have their own
+qualification. The mixed target remains open for all three routes.
+
+[Verified revisions and SHA-256](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/variants.json) ·
+[Complete comparison and queue grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/comparison.json) ·
+[Native run output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/pair-a.log) ·
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/pair-a.jsonl)
