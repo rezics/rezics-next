@@ -75,9 +75,7 @@ export type PublicFilterCoveragePage = Readonly<{
   retainStockRank?(
     execution: string,
     consumed: number,
-    observePublication?: true,
   ): import('./discovery-service.ts').BookRankWindowCursor | undefined;
-  stockRankPublication?(): import('./stock-book-rank-window.ts').StockBookRankPublication | undefined;
   /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
   consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
   /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */

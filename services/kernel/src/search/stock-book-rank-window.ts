@@ -18,17 +18,11 @@ export const STOCK_BOOK_RANK_GROUP_LIMIT = 8;
 
 export type StockBookRankMember = Readonly<{ id: string; deadline: number }>;
 export type StockBookRankLocator = Omit<BookRankWindowCursor, 'consumed'>;
-export type StockBookRankPublication = Readonly<{ capture: string; erasureRevision: string; expiresAt: number }>;
-export type StockBookRankFresh = Readonly<{
-  rank: StockBookRankLocator;
-  erasureRevision: string;
-}>;
 export type StockBookRankBorrow = Readonly<{
   rank: StockBookRankLocator;
   member: StockBookRankMember;
   group: readonly StockBookRankMember[];
 }>;
-type StockBookRankRead = BookRankWindowCursor | StockBookRankBorrow | StockBookRankFresh;
 
 export type StockBookRankOpening =
   | Readonly<{
@@ -77,15 +71,10 @@ function coordinates(cursor: StockBookRankLocator, capture: string, deadline: nu
   ] as const;
 }
 
-export type StockBookRankRetention = Readonly<{
-  prefix: string;
-  cursor: BookRankWindowCursor;
-  capture: string;
-  observePublication?: true;
-}>;
+export type StockBookRankRetention = Readonly<{ prefix: string; cursor: BookRankWindowCursor; capture: string }>;
 
 export function stockBookRankReferenceClose(
-  { prefix, cursor, capture, observePublication }: StockBookRankRetention,
+  { prefix, cursor, capture }: StockBookRankRetention,
   use: CustodyUse,
   deadline: number,
 ) {
@@ -114,10 +103,7 @@ export function stockBookRankReferenceClose(
          'execution',o.execution,'expiresAt',o.expires_at)),floor(extract(epoch FROM clock_timestamp())*1000)::bigint,$13
      FROM marked o
      ON CONFLICT (partition_no,prefix,kind,(locator ->> 'key')) DO UPDATE SET id=stored.id
-       WHERE stored.locator=EXCLUDED.locator RETURNING id,
-       CASE WHEN $16::boolean THEN locator->'stockWindow'->>'expiresAt' END AS "stockExpiresAt",
-       CASE WHEN $16::boolean THEN (SELECT erasure_revision::text FROM search.book_rank_admission WHERE singleton)
-       END AS "stockErasureRevision"`,
+       WHERE stored.locator=EXCLUDED.locator RETURNING id`,
     values: [
       ...values,
       `close:${prefix}`,
@@ -126,7 +112,6 @@ export function stockBookRankReferenceClose(
       Number.MAX_SAFE_INTEGER,
       use.observation,
       use.token,
-      observePublication === true,
     ],
   };
 }
@@ -167,11 +152,11 @@ const readRank = `WITH retained AS (
 export async function readStockBookRankWindow(
   client: Pick<PoolClient, 'query'>,
   prefix: string,
-  read: StockBookRankRead,
+  read: BookRankWindowCursor | StockBookRankBorrow,
   capture: string,
   deadline: number,
 ) {
-  const cursor = 'rank' in read ? read.rank : read;
+  const cursor = 'member' in read ? read.rank : read;
   const member = 'member' in read ? read.member : undefined;
   if (cursor.queried.snapshot.kind !== 'pit' || (member && member.deadline !== deadline)) return;
   const values = coordinates(cursor, capture, deadline);
@@ -188,12 +173,7 @@ export async function readStockBookRankWindow(
       member ? JSON.stringify(tree(member, 'value')) : null,
     ],
   });
-  if (
-    !row ||
-    ('consumed' in read && (read.consumed < 1 || read.consumed >= row.count)) ||
-    ('erasureRevision' in read && row.erasureRevision !== read.erasureRevision)
-  )
-    return;
+  if (!row || ('consumed' in read && (read.consumed < 1 || read.consumed >= row.count))) return;
   const window = decode<{
     parent: string | null;
     before: unknown;
@@ -220,13 +200,13 @@ export async function readStockBookRankWindow(
 
 export function stockBookRankWindowProof(
   prefix: string,
-  read: StockBookRankRead,
+  read: BookRankWindowCursor | StockBookRankBorrow,
   capture: string,
   previous: StockRankRow,
   cut: Readonly<Record<string, unknown>>,
   deadline: number,
 ) {
-  const cursor = 'rank' in read ? read.rank : read;
+  const cursor = 'member' in read ? read.rank : read;
   const member = 'member' in read ? read.member : undefined;
   if (member && member.deadline !== deadline) return;
   const values = coordinates(cursor, capture, deadline);

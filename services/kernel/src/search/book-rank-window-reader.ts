@@ -16,8 +16,6 @@ import {
   BookRankReaderChangedError,
   BookRankWindowError,
   type BookRankReceiver,
-  type StockBookReaderReceiver,
-  type StockBookReaderStamp,
 } from './book-rank-receiver.ts';
 import {
   BOOK_RANK_WINDOW_LIMIT,
@@ -47,10 +45,7 @@ import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
 import {
   readStockBookRankWindow,
   stockBookRankWindowProof,
-  type StockBookRankFresh,
-  type StockBookRankLocator,
   type StockBookRankMember,
-  type StockBookRankPublication,
 } from './stock-book-rank-window.ts';
 
 export const readBookRankParentSql = `WITH shape AS MATERIALIZED (
@@ -208,54 +203,15 @@ async function waitForSharedRank<T>(result: Promise<T>, deadline: number, signal
 export function createBookRankWindowReader(
   pool: Pool,
   routeKey: Uint8Array,
-  receiver: (Pick<BookRankReceiver, 'rank'> & Partial<StockBookReaderReceiver>) | undefined,
+  receiver: Pick<BookRankReceiver, 'rank'> | undefined,
   search: OpenSearch,
   lifetime: string | undefined,
-) {
+): NonNullable<DefaultDiscoverySearchConfig['readBookRankWindow']> {
   const routeDigest = createHash('sha256').update(routeKey).digest('hex');
   const derive = createSearchSourceBindingAdapter().deriveDependencyKeys;
   const refusals = new Map<string, number>();
   const pendingRanks = new Map<string, PendingRankGroup>();
   const stockOpenings = new WeakMap<readonly StockBookRankMember[], { key: string; opening: StockRankOpening }>();
-  const stockRanks = new Map<string, StockBookRankFresh & { stamp: StockBookReaderStamp; expiresAt: number }>();
-  let capturingStockReaders = 0;
-  const stockKey = (index: string, indexUuid: string, incarnation: string, head: number, capture: string) =>
-    createHash('sha256')
-      .update(JSON.stringify([index, indexUuid, incarnation, head, capture]))
-      .digest('hex');
-  const prepareStockRank =
-    receiver?.captureStockPit && receiver.stockReaderCurrent
-      ? (
-          rank: StockBookRankLocator,
-          scope: Readonly<{ index: string; indexUuid: string; incarnation: string; head: number }>,
-          deadline: number,
-        ) => {
-          const snapshot = rank.queried.snapshot;
-          // A failed or slow observation cannot delay delivery of the stock page.
-          if (snapshot.kind !== 'pit' || capturingStockReaders >= 8) return;
-          capturingStockReaders++;
-          const stamp = receiver.captureStockPit!(
-            { index: scope.index, indexUuid: scope.indexUuid, pit: snapshot.pit },
-            { deadline: Math.min(deadline, Date.now() + 25) },
-          )
-            .catch(() => undefined)
-            .finally(() => capturingStockReaders--);
-          return (publication: StockBookRankPublication) => {
-            void stamp.then((witness) => {
-              if (!witness || publication.expiresAt <= Date.now()) return;
-              const key = stockKey(scope.index, scope.indexUuid, scope.incarnation, scope.head, publication.capture);
-              stockRanks.delete(key);
-              if (stockRanks.size === 256) stockRanks.delete(stockRanks.keys().next().value!);
-              stockRanks.set(key, {
-                rank,
-                stamp: witness,
-                expiresAt: publication.expiresAt,
-                erasureRevision: publication.erasureRevision,
-              });
-            });
-          };
-        }
-      : undefined;
   function enroll(key: string) {
     let group = pendingRanks.get(key);
     if (!group) {
@@ -293,7 +249,7 @@ export function createBookRankWindowReader(
       refusals.delete(refusals.keys().next().value!);
     refusals.set(key, until);
   }
-  const read: NonNullable<DefaultDiscoverySearchConfig['readBookRankWindow']> = async ({
+  return async ({
     plan,
     registry,
     target,
@@ -306,20 +262,23 @@ export function createBookRankWindowReader(
     signal,
     resume,
     stockFirst,
-    allowLateStock,
   }) => {
     if (resume && stockFirst) return;
+    const retained = resume ?? stockFirst?.rank;
+    const stockRead = stockFirst ?? (resume?.queried.snapshot.kind === 'pit' ? resume : undefined);
     const index = discoveryIndexName(target.prefix, target.generation);
     const keyForReader = ({ boot, id, epoch, reader }: BookRankGrantHint) =>
       JSON.stringify([index, target.uuid, target.incarnation, boot, id, epoch, reader]);
     // This observation can only select the independent PIT path for a new visit.
     // A signed opening or continuation always verifies its own current authority.
-    const mayDispatchSigned =
-      receiver &&
-      lifetime &&
-      (rankGrantHint === undefined ||
-        (rankGrantHint !== null && rankGrantHint.expires > deadline && !refused(keyForReader(rankGrantHint))));
-    if (!resume && !stockFirst && !mayDispatchSigned && (!allowLateStock || stockRanks.size === 0)) return;
+    if (
+      !retained &&
+      (!receiver ||
+        !lifetime ||
+        (rankGrantHint !== undefined &&
+          (rankGrantHint === null || rankGrantHint.expires <= deadline || refused(keyForReader(rankGrantHint)))))
+    )
+      return;
     if (
       !plan.filterDocument ||
       !plan.pageSize ||
@@ -351,15 +310,6 @@ export function createBookRankWindowReader(
     const projection = { digest: meaning.digest, release: meaning.release };
     const compiled = compileDiscoveryConsumerCapture(plan, projection, registry);
     const requestCapture = JSON.stringify(tree(compiled.capture, 'value'));
-    const lateKey =
-      allowLateStock && !resume && !stockFirst
-        ? stockKey(index, target.uuid, target.incarnation, meaning.head, requestCapture)
-        : undefined;
-    const remembered = lateKey ? stockRanks.get(lateKey) : undefined;
-    const late = remembered && remembered.expiresAt > deadline ? remembered : undefined;
-    const retained = resume ?? stockFirst?.rank ?? late?.rank;
-    if (!retained && !mayDispatchSigned) return;
-    const stockRead = stockFirst ?? (resume?.queried.snapshot.kind === 'pit' ? resume : late);
     const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, routeDigest, meaning.digest];
     const size = BOOK_RANK_WINDOW_LIMIT + 1;
     const keywordBasis = async (client: Pick<PoolClient, 'query'>) => {
@@ -420,16 +370,14 @@ export function createBookRankWindowReader(
       const basis = await keywordBasis(client);
       if (basis === null) {
         // A target merge can change keyword membership without changing the Book copies.
-        if (retained && !late) throw new ProblemError('search_restart_required');
+        if (retained) throw new ProblemError('search_restart_required');
         return;
       }
       if (
         stock?.keywordPruning &&
         (stock.keywordPruning.keyword !== requestedKeyword || stock.keywordPruning.basis !== basis)
-      ) {
-        if (late) return;
+      )
         throw new ProblemError('search_restart_required');
-      }
       let rank: { payload: string; key: string; readerKey: string } | undefined;
       if (fresh && readerKey) {
         // Bind a refusal to this grant, captured reader and the exact proposed wire request.
@@ -478,7 +426,7 @@ export function createBookRankWindowReader(
         values: [...targetArgs, requestCapture, ...coverageArgs, meaning.head],
       });
       if (!binding) {
-        if (retained && !late) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+        if (retained) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
         return;
       }
       const predicate = JSON.parse(binding.predicate) as { keywords: string[] };
@@ -504,10 +452,7 @@ export function createBookRankWindowReader(
     const opened =
       sharedOpening ??
       (await withBoundedReadOnlyTransaction(pool, deadline, loadOpening).finally(() => cohort?.leave()));
-    if (!opened) {
-      if (lateKey && stockRanks.get(lateKey) === late) stockRanks.delete(lateKey);
-      return;
-    }
+    if (!opened) return;
     const { binding, coverageArgs, basis, fresh, rank, saved, stock } = opened;
     const consumer = decode<PublicFilterConsumer>(binding.consumer);
     if (
@@ -522,18 +467,6 @@ export function createBookRankWindowReader(
     const stableCut =
       saved?.stableCut ??
       (stock && isDeepStrictEqual(stock.row.currentCut, stock.row.originalCut) ? stock.row.originalCut : undefined);
-    if (late) {
-      const verified =
-        stableCut &&
-        (await receiver?.stockReaderCurrent?.(late.stamp, {
-          deadline: Math.min(deadline, Date.now() + 25),
-          ...(signal && { signal }),
-        }));
-      if (!verified) {
-        if (lateKey && stockRanks.get(lateKey) === late) stockRanks.delete(lateKey);
-        return;
-      }
-    }
     const currentCut =
       retained && !stableCut
         ? await readDiscoveryBookRankDelta({
@@ -836,5 +769,4 @@ export function createBookRankWindowReader(
       },
     };
   };
-  return Object.assign(read, { prepareStockRank });
 }

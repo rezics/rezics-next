@@ -90,7 +90,7 @@ import { SearchOperationError } from './operation-outcomes.ts';
 import { createFreshness } from './freshness.ts';
 import { createBookOwnerReadiness } from './book-owner-readiness.ts';
 import type { AdmissionYield } from '../http/admission.ts';
-import type { StockBookRankBorrow, StockBookRankLocator, StockBookRankPublication } from './stock-book-rank-window.ts';
+import type { StockBookRankBorrow } from './stock-book-rank-window.ts';
 import { searchObservation } from './search-context.ts';
 import type {
   PublicDiscoveryConsumerOperations,
@@ -162,14 +162,8 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       signal?: AbortSignal;
       resume?: BookRankWindowCursor;
       stockFirst?: StockBookRankBorrow;
-      allowLateStock?: true;
     }>,
   ): Promise<RankedBookWindow | undefined>;
-  prepareStockRank?(
-    rank: StockBookRankLocator,
-    scope: Readonly<{ index: string; indexUuid: string; incarnation: string; head: number }>,
-    deadline: number,
-  ): ((publication: StockBookRankPublication) => void) | undefined;
   observeServing?(observation: DiscoveryServingObservation): void;
 };
 export type DefaultDiscoverySearch = Readonly<{
@@ -691,9 +685,7 @@ export function createDefaultDiscoverySearch(
               observe('query', 'reason' in result ? result.reason : result.status);
               return result;
             },
-            retainStockRank: (execution: string, consumed: number, observePublication?: true) =>
-              opened?.retainStockRank?.(execution, consumed, observePublication),
-            stockRankPublication: () => opened?.stockRankPublication?.(),
+            retainStockRank: (execution: string, consumed: number) => opened?.retainStockRank?.(execution, consumed),
           }),
           consume: async (execution, consumed, finalWindow) => (await open()).consume(execution, consumed, finalWindow),
           async finish(_checkBookDisclosure, bookDisposition) {
@@ -946,14 +938,6 @@ export function createDefaultDiscoverySearch(
           mountedBookDisclosure &&
           config.readBookRankWindow && {
             stockBookRank: true as const,
-            ...(config.prepareStockRank && {
-              prepareStockRank: (rank: StockBookRankLocator) =>
-                config.prepareStockRank!(
-                  rank,
-                  { index: textTarget, indexUuid: book.uuid, incarnation: book.incarnation, head: bookSelection.head },
-                  deadline,
-                ),
-            }),
             async readBookRankWindow(
               plan: DiscoveryConsumerCaptureInput,
               resume?: BookRankWindowCursor,
@@ -976,7 +960,6 @@ export function createDefaultDiscoverySearch(
                   }),
                 ...(resume && { resume }),
                 ...(context.bookStockRank?.kind === 'borrow' && { stockFirst: context.bookStockRank }),
-                ...(!context.bookStockRank && { allowLateStock: true }),
               });
               if (!result) return;
               observe('query', 'queried');
