@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { routeOf } from '../route/route.ts';
 import {
+  prepareReleasedIdentityScopePoint,
   readReleasedIdentityMappingPointInSnapshot,
   readReleasedIdentityMappingsInSnapshot,
   type IdentityMappingReadOptions,
@@ -35,6 +36,7 @@ type ScopePage = Readonly<{
   next: IdentitySubjectScopeFrontier | null;
 }>;
 type Client = Pick<PoolClient, 'query'>;
+type MappingObservation = Awaited<ReturnType<typeof readReleasedIdentityMappingPointInSnapshot>>;
 
 function fingerprint(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -42,6 +44,48 @@ function fingerprint(value: unknown): string {
 
 async function subjectStates(client: Client, ids: readonly string[]) {
   return (await client.query<IdentityScopeSubject>(identityScopeSubjects('$1', '$2'), [ids, ids.map(routeOf)])).rows;
+}
+
+function observedScope(
+  requested: string,
+  selected: MappingObservation,
+  states: IdentityScopeSubject[],
+  group: IdentityScopeGroup | null | undefined,
+  canonical?: MappingObservation,
+): ScopeResult {
+  const original = selected.mappings[0];
+  const home = selected.evidence.sourceRows[0]?.control_partition;
+  if (original?.state !== 'mapped' || home == null) return { state: 'unavailable' };
+  const { terminal, epoch } = original;
+  const count = Number(group?.observed_count);
+  if (!group || !Number.isSafeInteger(count) || count < 1 || count > IDENTITY_SUBJECT_SCOPE_MAX_ORIGINALS)
+    return { state: 'unavailable' };
+  const basis = fingerprint([
+    requested,
+    terminal,
+    group,
+    states,
+    comparableIdentityEvidence(selected.evidence),
+    canonical ? comparableIdentityEvidence(canonical.evidence) : null,
+  ]);
+  return { state: 'ready', terminal, basis, home, generation: group.generation, epoch, count };
+}
+
+/** Decode only a direct, visible terminal on the embedding query's snapshot. */
+export function prepareDirectIdentitySubjectScope(requested: string) {
+  const point = prepareReleasedIdentityScopePoint(requested);
+  return {
+    text: point.text,
+    values: point.values,
+    decode(row: Parameters<typeof point.decode>[0]): ScopeResult {
+      const selected = point.decode(row);
+      const original = selected.mappings[0];
+      const direct = selected.directScope;
+      if (original?.state !== 'mapped' || original.terminal !== requested || !direct) return { state: 'unavailable' };
+      if (direct.subjects.length !== 1 || direct.subjects[0]?.visibility !== 'visible') return { state: 'missing' };
+      return observedScope(requested, selected, direct.subjects, direct.group);
+    },
+  };
 }
 
 /**
@@ -95,18 +139,7 @@ export async function readIdentitySubjectScope(
           endpoints,
         ])
       ).rows[0];
-  const count = Number(group?.observed_count);
-  if (!group || !Number.isSafeInteger(count) || count < 1 || count > IDENTITY_SUBJECT_SCOPE_MAX_ORIGINALS)
-    return { state: 'unavailable' };
-  const basis = fingerprint([
-    requested,
-    terminal,
-    group,
-    states,
-    comparableIdentityEvidence(selected.evidence),
-    terminal === requested ? null : comparableIdentityEvidence(canonical.evidence),
-  ]);
-  return { state: 'ready', terminal, basis, home, generation: group.generation, epoch: original.epoch, count };
+  return observedScope(requested, selected, states, group, terminal === requested ? undefined : canonical);
 }
 
 /** Seek one window of the published directory in the scope's own snapshot. */

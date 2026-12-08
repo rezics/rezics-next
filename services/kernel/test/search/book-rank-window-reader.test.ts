@@ -114,6 +114,8 @@ function fixture(nativeReply?: (index: string) => unknown) {
   let onDispatch: (() => Promise<void>) | undefined;
   let keywordCount = 1;
   let savedWindow = false;
+  let stockWindowCurrent = true;
+  const stockClosures: number[] = [];
   const retainedHits = [newId(0), newId(0)].map((id): DiscoveryEngineHit => ({
     key: { owner: 'semantic', kind: 'schema:Book', id, route: 0 },
     index,
@@ -183,6 +185,32 @@ function fixture(nativeReply?: (index: string) => unknown) {
           }
           if (query.name === 'semantic_identity_subject_scope_point_v1') {
             return { rows: keywordIdentityRows(keywordCount) };
+          }
+          if (query.name === 'stock_book_rank_window_v2') {
+            const cut = { allocation: target.incarnation, lineage: 'book-copy-cut', lanes: ['0', '0', '0', '0'] };
+            return {
+              rows: [
+                {
+                  payload: encode({ parent: null, consumed: 0, raw: retainedHits, exhausted: true }),
+                  count: retainedHits.length,
+                  registration,
+                  expiresAt: String(Date.now() + 90_000),
+                  erasureRevision: '0',
+                  writerRevision: '0',
+                  originalCut: cut,
+                  currentCut: cut,
+                },
+              ],
+            };
+          }
+          if (query.name === 'stock_book_rank_disclosure_v1') {
+            const examined = JSON.parse(query.values?.at(-3) as string).length;
+            stockClosures.push(examined);
+            return {
+              rows: stockWindowCurrent
+                ? [{ covered: true, read_only: true, examined, keyword: keywordIdentityRows(keywordCount)[0] }]
+                : [],
+            };
           }
           if (query.name === 'book_rank_first_final_v2') {
             const examined = JSON.parse(query.values?.[10] as string).length;
@@ -299,6 +327,18 @@ function fixture(nativeReply?: (index: string) => unknown) {
     retainWindow() {
       savedWindow = true;
       return newBookRankWindowCursor(consumer, 1);
+    },
+    stockContinuation() {
+      const execution = crypto.randomUUID();
+      return {
+        queried: { consumer, snapshot: { kind: 'pit' as const, observation: `0:${execution}`, pit: 'stock-pit' } },
+        execution,
+        consumed: 1,
+      };
+    },
+    stockClosures,
+    expireStockWindow() {
+      stockWindowCurrent = false;
     },
     plan,
     target,
@@ -501,6 +541,26 @@ test('a keyword alias published after a retained Book rank opens prevents FINAL 
       );
     }),
   ).rejects.toMatchObject({ code: 'search_restart_required' });
+});
+
+test.each(['keyword alias', 'expired rank'])('a stock Book FINAL with a %s withholds disclosure', async (change) => {
+  const f = fixture();
+  const resume = f.stockContinuation();
+  const opened = (await f.visit({ resume }))!;
+  const disclose: Parameters<typeof opened.finish>[0] = async (_tx, confirm) =>
+    confirm!(
+      opened.bookTerms,
+      opened.hits.map(({ key }) => key.id),
+    );
+  await opened.finish(disclose);
+  expect(f.stockClosures).toEqual([2]);
+
+  const pending = (await f.visit({ resume }))!;
+  if (change === 'keyword alias') f.addKeywordAlias();
+  else f.expireStockWindow();
+  await expect(pending.finish(unused)).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(f.stockClosures).toEqual([2, 2]);
+  expect(f.activeCheckouts()).toBe(0);
 });
 
 test.each([

@@ -5,7 +5,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { readIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
+import { prepareDirectIdentitySubjectScope, readIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
 import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../semantic/public-filter-coverage-maintenance.ts';
 import { publicFilterCoverageKeys } from '../semantic/public-filter-coverage-pending.ts';
 import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
@@ -44,7 +44,7 @@ import type { BookSourcePosition } from './source.ts';
 import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
 import {
   readStockBookRankWindow,
-  stockBookRankWindowCurrent,
+  stockBookRankWindowProof,
   type StockBookRankMember,
 } from './stock-book-rank-window.ts';
 
@@ -98,6 +98,46 @@ SELECT current_setting('transaction_read_only')='on' AS read_only, (SELECT count
       OR r.subject_epoch IS DISTINCT FROM r.source_epoch OR r.position IS NULL OR r.position>r.source_position
   ) AS covered
 FROM parent`;
+
+type BookRankCoverage = { covered: boolean; read_only: boolean; examined: number };
+
+function coveredBookRank(proof: BookRankCoverage | undefined, originals: number) {
+  return proof?.covered === true && proof.read_only === true && proof.examined === originals;
+}
+
+async function closeStockBookRank(
+  client: Pick<PoolClient, 'query'>,
+  rank: NonNullable<ReturnType<typeof stockBookRankWindowProof>>,
+  keyword: string,
+  basis: string,
+  parentValues: unknown[],
+  originals: number,
+) {
+  const identity = prepareDirectIdentitySubjectScope(keyword);
+  const values: unknown[] = [...rank.values];
+  // Both fragments are fixed owner statements. Only their positional bindings
+  // move, and all three see the same read-only native disclosure snapshot.
+  const append = (statement: string, bindings: readonly unknown[]) => {
+    const offset = values.length;
+    values.push(...bindings);
+    return statement.replace(/\$(\d+)/g, (_placeholder, index: string) => `$${offset + Number(index)}`);
+  };
+  const identitySql = append(identity.text, identity.values);
+  const parentSql = append(closeBookRankParentSql, parentValues);
+  const {
+    rows: [row],
+  } = await client.query<BookRankCoverage & { keyword: Parameters<typeof identity.decode>[0] }>({
+    name: 'stock_book_rank_disclosure_v1',
+    text: `WITH current_rank AS MATERIALIZED (${rank.text})
+      SELECT coverage.*, (SELECT row_to_json(evidence) FROM (${identitySql}) evidence) AS keyword
+      FROM (${parentSql}) coverage
+      WHERE (SELECT count(*) FROM current_rank)=1`,
+    values,
+  });
+  if (!row?.keyword || !coveredBookRank(row, originals)) return false;
+  const scope = identity.decode(row.keyword);
+  return scope.state === 'ready' && scope.basis === basis && scope.count === 1;
+}
 
 type BookRankHitBody = Readonly<{
   _shards: { total: number; skipped: number };
@@ -599,47 +639,50 @@ export function createBookRankWindowReader(
       },
       async finish(check) {
         await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
-          const rankCurrent =
-            stockRead && stock && confirmedCut
-              ? await stockBookRankWindowCurrent(
-                  client,
-                  target.prefix,
-                  stockRead,
-                  requestCapture,
-                  stock.row,
-                  confirmedCut,
+          // PostgreSQL produced these exact typed JSON values when it validated this request.
+          const parentValues = [
+            ...targetArgs,
+            binding.domain,
+            binding.predicate,
+            ...coverageArgs,
+            JSON.stringify(raw),
+            meaning.head,
+            binding.parent,
+          ];
+          if (stockRead && stock && confirmedCut) {
+            const rank = stockBookRankWindowProof(
+              target.prefix,
+              stockRead,
+              requestCapture,
+              stock.row,
+              confirmedCut,
+              deadline,
+            );
+            if (!rank || !(await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)))
+              throw new ProblemError('search_restart_required');
+          } else {
+            const rankCurrent = resume
+              ? saved &&
+                confirmedCut &&
+                (await bookRankWindowCutCurrent(client, {
+                  cursor: resume,
+                  window: saved,
+                  capture: requestCapture,
+                  current: confirmedCut,
                   deadline,
-                )
-              : resume
-                ? saved &&
-                  confirmedCut &&
-                  (await bookRankWindowCutCurrent(client, {
-                    cursor: resume,
-                    window: saved,
-                    capture: requestCapture,
-                    current: confirmedCut,
-                    deadline,
-                  }))
-                : fresh && (await bookRankGrantCurrentForDisclosure(client, fresh, fresh.erasureRevision));
-          if (!rankCurrent || (await keywordBasis(client)) !== basis) throw new ProblemError('search_restart_required');
-          const {
-            rows: [proof],
-          } = await client.query<{ covered: boolean; read_only: boolean; examined: number }>({
-            name: 'book_rank_first_final_v2',
-            text: closeBookRankParentSql,
-            // PostgreSQL produced these exact typed JSON values when it validated this request.
-            values: [
-              ...targetArgs,
-              binding.domain,
-              binding.predicate,
-              ...coverageArgs,
-              JSON.stringify(raw),
-              meaning.head,
-              binding.parent,
-            ],
-          });
-          if (!proof?.covered || !proof.read_only || proof.examined !== ids.length)
-            throw new ProblemError('search_restart_required');
+                }))
+              : fresh && (await bookRankGrantCurrentForDisclosure(client, fresh, fresh.erasureRevision));
+            if (!rankCurrent || (await keywordBasis(client)) !== basis)
+              throw new ProblemError('search_restart_required');
+            const {
+              rows: [proof],
+            } = await client.query<BookRankCoverage>({
+              name: 'book_rank_first_final_v2',
+              text: closeBookRankParentSql,
+              values: parentValues,
+            });
+            if (!coveredBookRank(proof, ids.length)) throw new ProblemError('search_restart_required');
+          }
 
           let anchorsConfirmed = false;
           let staleCard: BookCardPresentationStale | undefined;

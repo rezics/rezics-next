@@ -181,8 +181,7 @@ export async function readStockBookRankWindow(
   return { row, hits };
 }
 
-export async function stockBookRankWindowCurrent(
-  client: Pick<PoolClient, 'query'>,
+export function stockBookRankWindowProof(
   prefix: string,
   read: BookRankWindowCursor | StockBookRankBorrow,
   capture: string,
@@ -192,10 +191,9 @@ export async function stockBookRankWindowCurrent(
 ) {
   const cursor = 'member' in read ? read.rank : read;
   const member = 'member' in read ? read.member : undefined;
-  if (member && member.deadline !== deadline) return false;
+  if (member && member.deadline !== deadline) return;
   const values = coordinates(cursor, capture, deadline);
-  const result = await client.query({
-    name: 'stock_book_rank_window_final_v2',
+  return {
     text: `SELECT 1 FROM (${readRank}) stock
        WHERE stock.payload=$14 AND stock."erasureRevision"=$15 AND stock."writerRevision"=$16
          AND stock."originalCut"=$17::jsonb
@@ -215,6 +213,5 @@ export async function stockBookRankWindowCurrent(
       JSON.stringify(previous.originalCut),
       JSON.stringify(cut),
     ],
-  });
-  return result.rowCount === 1;
+  };
 }

@@ -777,6 +777,25 @@ function directIdentityScopePage() {
     LIMIT 1) AS direct_scope FROM mapping`;
 }
 
+type ReleasedIdentityMappingRow = {
+  sources: Record<string, unknown>[];
+  owners: IdentityOwnerEvidence[];
+  groups: Record<string, unknown>[];
+  direct_scope?: { subjects: IdentityScopeSubject[]; group: IdentityScopeGroup | null } | null;
+};
+
+/** Embed the same native point evidence in another read on the owner's snapshot. */
+export function prepareReleasedIdentityScopePoint(original: string) {
+  const keys = [original];
+  const routes = mappingRoutes(keys);
+  const sourceHomes = new Set(routes.map(partitionOf));
+  return {
+    text: directIdentityScopePage(),
+    values: [keys, routes, [...sourceHomes]],
+    decode: (row: ReleasedIdentityMappingRow) => releasedMappingObservation(row, keys, routes, sourceHomes),
+  };
+}
+
 /** Each invocation observes one independent, bounded PostgreSQL statement snapshot. */
 async function readReleasedMappingPage(
   client: Pick<PoolClient, 'query'>,
@@ -787,17 +806,21 @@ async function readReleasedMappingPage(
 ) {
   const {
     rows: [row],
-  } = await client.query<{
-    sources: Record<string, unknown>[];
-    owners: IdentityOwnerEvidence[];
-    groups: Record<string, unknown>[];
-    direct_scope?: { subjects: IdentityScopeSubject[]; group: IdentityScopeGroup | null } | null;
-  }>({
+  } = await client.query<ReleasedIdentityMappingRow>({
     name: withDirectScope ? 'semantic_identity_subject_scope_point_v1' : 'semantic_identity_page_mappings_v3',
     text: withDirectScope ? directIdentityScopePage() : pageMappings.sql,
     values: [keys, exactRoutes, [...sourceHomes]],
   });
   if (!row) throw new Error('Missing native identity page observation');
+  return releasedMappingObservation(row, keys, exactRoutes, sourceHomes);
+}
+
+function releasedMappingObservation(
+  row: ReleasedIdentityMappingRow,
+  keys: string[],
+  exactRoutes: number[],
+  sourceHomes: ReadonlySet<number>,
+) {
   const sourceRows = row.sources.map(selectedSourceEvidence);
   const controlHomes = new Set(
     sourceRows.flatMap((value) =>
