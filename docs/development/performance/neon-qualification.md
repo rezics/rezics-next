@@ -17,7 +17,7 @@ native Book identity check.
 | Neon item | Status | Installed work or remaining decision |
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Matched A measured 110.95 correct/s with one listener and 77.95 with four at the same configured totals. The four-listener mode remains available for controlled topologies. `4fd49115be701` charges owner body readers to the shared ingress counter. |
-| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. `21f7d9d4f25ba` shares prepared Access inputs between related reads and the published Summary while retaining each live decision. `d5904abdbcc5f` shares queued anonymous Global Detail reads with the same original and language profile. `c8bd1c11567f9` and `465bddc325225` pass mounted single-entry checks for signed-in, anonymous and imported Source Detail. A universal one-checkout path and matched mixed capacity remain open. |
+| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. `21f7d9d4f25ba` shares prepared Access inputs between related reads and the published Summary while retaining each live decision. `d5904abdbcc5f` shares queued anonymous Global Detail reads with the same original and language profile. `c8bd1c11567f9` and `465bddc325225` pass mounted single-entry checks for signed-in, anonymous and imported Source Detail. `7dc529c00eba2` resolves eligible coverless related Subjects in their label statement. A universal one-checkout path and matched mixed capacity remain open. [Coverless Detail references](#coverless-related-labels-in-anonymous-book-detail) |
 | P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. `4b67576960cb1` keeps current owner readiness on the held permit under pressure and uses a member’s funded return for an eligible cohort. `b5b08d66c5967` gives one preferred continuation to each freshly confirmed complete Book rank. `030454f0f33eb` extends the existing allowance to one verified linked Detail and has mounted A coverage. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
@@ -4336,3 +4336,52 @@ rollback on a sealed account. It reused the passing Book receipt.
 The History revision follows both pins of the A Search comparison.
 [Mounted Book result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/history-guard-4f45166d5e98-c.log) ·
 [Current History result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/history-guard-4f45166d5e98-c-current.log)
+
+### Coverless related labels in anonymous Book Detail
+
+`7dc529c00eba2` extends the existing singleton related-label and
+Definitions read with an exact active home, an empty routed image slot,
+and the native Access observation from the same snapshot. A visible
+direct Subject whose active type is outside CreativeWork now uses that
+observation to return the original labels, exact `type` and `types`,
+and `cover: null`. The related response consumes those fields.
+Image candidates, CreativeWork representatives, redirects and callers
+without the anonymous native Access capability use the ordinary
+Summary projection. The earlier current foreign-target and final
+imported Source checks keep their independent cuts.
+
+The mounted Detail case checks the related packet in the native trace
+and expects zero standalone Summary, Access-formula and partition reads
+in that related snapshot. The same case exercises an authenticated
+fallback and hides the related Subject after the holder observation.
+The co-scheduled native import cases cover support withdrawal and
+partially covered revisions. This selection measures dispatch and
+correctness on the normal entry point.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-detail.sh 7dc529c00eba2 a,c
+bash .temp/neon-performance-audit/neon-direct-batch/run-detail-coverless-probe.sh 7dc529c00eba2 a,c
+bash .temp/neon-performance-audit/neon-direct-batch/run-detail-linked.sh 64e7915a428bd a,c
+```
+
+A `mxemjf7e-f60783ee` passed both import cases with 95 assertions.
+Its mounted case still dispatched the ordinary Summary. C
+`mxemr18p-596b9145` reached the same fallback. The shared test Access
+observer copies the read-decision handle without transferring its native
+anonymous capability. The focused fixture uses the production Access
+factory directly with its test credentials in `64e7915a428bd`.
+The production source remained identical across these runs.
+
+A `mxemyfpp-9c9f3a79` passed the focused mounted case with 56 assertions
+and zero reruns. The native label packet dispatched, the related read
+used zero standalone Summary, permission-formula or partition queries,
+and the authenticated request produced the same related presentation
+through its Summary path. The related withdrawal after the holder read
+was withheld. The import receipt remains valid for the identical
+production revision. Scoped format and lint passed. Full local
+typechecking still needs generated SQL declarations. The statement
+count is qualified and mixed throughput remains unmeasured at this pin.
+[First A result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-7dc529c00eba-a,c.log) ·
+[C diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-probe-7dc529c00eba-a,c.log) ·
+[Mounted A result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-64e7915a428b-a,c.log) ·
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-64e7915a428b-a,c.jsonl)
