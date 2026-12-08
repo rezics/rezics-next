@@ -459,7 +459,12 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
             const owner = await issue(claim, undefined, child, options.scoped);
             if (mode === 'lost_grant' || !owner) return;
             if (owner.consumer === null) return { status: 'rank_pending' as const };
-            return { status: 'granted' as const, owner, fund, allowRankHistory: options.history };
+            return {
+              status: 'granted' as const,
+              owner,
+              fund,
+              ...(options.history && { allowRankHistory: options.history }),
+            };
           },
         }),
       },

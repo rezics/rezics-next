@@ -595,7 +595,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         expect([
           [503, 'index_not_ready'],
           [409, 'search_restart_required'],
-        ]).toContainEqual([current.response.status, current.body.code]);
+        ]).toContainEqual([current.response.status, current.body.code ?? '']);
         expect(current.body.hits).toBeUndefined();
         expect(current.body.next).toBeUndefined();
       }
@@ -621,7 +621,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect([
         [409, 'search_restart_required'],
         [503, 'index_not_ready'],
-      ]).toContainEqual([stale.response.status, stale.body.code]);
+      ]).toContainEqual([stale.response.status, stale.body.code ?? '']);
       expect(stale.body.hits).toBeUndefined();
       expect(stale.body.next).toBeUndefined();
     } catch (error) {
