@@ -325,6 +325,7 @@ export function createBookRankWindowReader(
     const readIdentities = source.readPublicFilterSubjectIdentities?.bind(source);
     const readAnchors = subjects.readBookAnchorsOnSnapshot?.bind(subjects);
     if (!readIdentities || !readAnchors) return;
+    const readCurrentAnchors = readAnchors;
 
     let keyword: string | undefined;
     let wordCount: NumericFilterRange | undefined;
@@ -502,6 +503,7 @@ export function createBookRankWindowReader(
       sharedOpening ??
       (await withBoundedReadOnlyTransaction(pool, deadline, loadOpening).finally(() => cohort?.leave()));
     if (!opened) return;
+    const openedHits = opened.hits;
     const { binding, coverageArgs, basis, fresh, rank, saved, stock } = opened;
     const consumer = decode<PublicFilterConsumer>(binding.consumer);
     if (
@@ -641,7 +643,7 @@ export function createBookRankWindowReader(
       )
         throw new ProblemError('search_restart_required');
     } else {
-      hits = opened.hits!;
+      hits = openedHits!;
     }
 
     const raw = hits.map(({ key }) => ({ id: key.id, route: key.route }));
@@ -761,7 +763,7 @@ export function createBookRankWindowReader(
         }
         if (raw.some(({ route }) => !positions.has(partitionOf(route))))
           throw new ProblemError('search_restart_required');
-        const anchors = await readAnchors(client, ids, deadline, positions);
+        const anchors = await readCurrentAnchors(client, ids, deadline, positions);
         for (const [home, originals] of bookTerms) {
           const current = anchors.get(home);
           const expected = new Map(originals.subjects.map((row) => [row.id, row]));
@@ -786,10 +788,10 @@ export function createBookRankWindowReader(
       if (staleCard) throw staleCard;
     }
     async function afterFinish() {
-      if (groupedBorrower && openingKey && !sharedOpening && stock && stableCut && opened.hits) {
+      if (groupedBorrower && openingKey && !sharedOpening && stock && stableCut && openedHits) {
         stockOpenings.set(groupedBorrower.group, {
           key: openingKey,
-          opening: { binding, coverageArgs, basis, stock, hits: opened.hits },
+          opening: { binding, coverageArgs, basis, stock, hits: openedHits },
         });
       }
       if (!retainsRank) return;

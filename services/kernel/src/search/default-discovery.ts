@@ -1038,7 +1038,7 @@ export function createDefaultDiscoverySearch(
                   config.bookCardPublications &&
                   plan.text && {
                     async selectOnSnapshot<T extends { hits: readonly DiscoveryUnionHit[] }>(
-                      select: (terms: Awaited<ReturnType<typeof result.readBookTerms>>) => Promise<T>,
+                      select: (terms: Awaited<ReturnType<RankedBookWindow['readBookTerms']>>) => Promise<T>,
                     ) {
                       const text = currentText(result.physicalTarget).prepareTextQuery(plan.text!);
                       await text.prepareLiterals();

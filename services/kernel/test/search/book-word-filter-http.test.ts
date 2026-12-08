@@ -82,7 +82,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const keywordDispatch = 'search_book_reserved_window_keyword_dispatch_v1';
   const keywordClosingPacket = 'semantic_search_book_keyword_closing_packet_v3';
   const keywordClosingWithContent = 'semantic_search_book_keyword_closing_packet_with_content_v1';
-  const isKeywordClosing = (name?: string) => name === keywordClosingPacket || name === keywordClosingWithContent;
+  const isKeywordClosing = (name: unknown) => name === keywordClosingPacket || name === keywordClosingWithContent;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
