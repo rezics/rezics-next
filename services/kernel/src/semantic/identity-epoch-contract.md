@@ -1028,7 +1028,7 @@ in the actual owners. The following actual writer inventory retains native sourc
   Global creation authority, source fence, tuple claim and receipt replay. A preexisting claimed tuple is not a birth.
   A failed claim, source fence or later native command fence rolls back self initialization too.
 - `account-agents.ts:ensureAccountAgent -> ensureInTransaction`: BOTH named (`writeSubject`) and unnamed
-  (`createUnlabeledAgent` direct `create-subject.sql`/`create-revision.sql`) paths, for person AND organization,
+  (`createUnlabeledAgent` direct `create-subject.sql`) paths, for person AND organization,
   bind actual deterministic `accountAgentId`, kind, account and existing platform creation command. Software retains
   its current definition/kind constraints. Native platform creation is a specific existing owner path, not arbitrary
   `basis === null` permission. No generic actor bypass or new action is introduced.

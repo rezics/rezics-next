@@ -48,7 +48,6 @@ import readIdentitySubject from './candidates-read-adoption-subject.sql';
 import { linkChangeEvents, linkChanges } from './link-changes.ts';
 import { expandSlot, slotId } from './slots.ts';
 import { matchesTarget } from './targets.ts';
-import createRevision from './create-revision.sql';
 import insertSubject from './create-subject.sql';
 import changePartitionSubjectCount from './change-partition-subject-count.sql';
 import readLabelChoicesStatement from './read-label-choices.sql';
@@ -289,15 +288,9 @@ async function writeSubjectNative(
     current_release: baseDigest,
     canonical_book_labels: canonicalBookLabels,
     check_agent_for_actor: birthActor,
-  });
-  if (inserted?.denied) throw new AccountAgentWriteDeniedError(subjectId);
-  await createRevision.run(tx, {
-    route,
-    subject_id: subjectId,
-    release: baseDigest,
-    transaction_id: transactionId,
     source: options.source ?? accountSource(tx, statementSubjects),
   });
+  if (inserted?.denied) throw new AccountAgentWriteDeniedError(subjectId);
   // Historic trusted callbacks carry no creation capability and acquire no author rights.
   if (initializesAuthorship) await initializeRevisionAuthorship(tx, { subject: subjectId, revision: 1 });
   if (domain) await domain.subjects.initializeIdentity(tx, subjectId);

@@ -23,7 +23,6 @@ import readAccountAgentRevocation from './account-agent-read-revocation.sql';
 import changePartitionSubjectCount from './change-partition-subject-count.sql';
 import syncLabel from './account-agent-sync-label.sql';
 import insertSubject from './create-subject.sql';
-import createRevision from './create-revision.sql';
 import { identityEpochStore } from './identity-adapters/index.ts';
 
 type Queryable = Pick<PoolClient, 'query'>;
@@ -210,8 +209,8 @@ async function createUnlabeledAgent(
     current_release: release,
     canonical_book_labels: null,
     check_agent_for_actor: null,
+    source: null,
   });
-  await createRevision.run(tx, { route, subject_id: id, release, transaction_id: transactionId, source: null });
   await identityEpochStore().initializeSubject(tx, id);
   await changePartitionSubjectCount.run(tx, { partition_no: partitionOf(route), delta: 1 });
   await initializeSubjectPagePublication(tx, { route, id });
