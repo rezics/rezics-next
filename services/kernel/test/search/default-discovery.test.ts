@@ -1,5 +1,5 @@
 import { parseText } from '@rezics/search-text';
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import pg from 'pg';
@@ -21,13 +21,17 @@ import { readFreshness } from '../../src/search/freshness.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import type { DiscoveryPage, DiscoveryUnionHit } from '../../src/search/discovery.ts';
 
-async function eventually<T>(read: () => Promise<T | undefined>, stage = 'native preparation'): Promise<T> {
-  const deadline = Date.now() + 60_000;
+async function eventually<T>(
+  read: () => Promise<T | undefined>,
+  stage = 'native preparation',
+  { budgetMs = 60_000, intervalMs = 100 } = {},
+): Promise<T> {
+  const deadline = Date.now() + budgetMs;
   for (;;) {
     const value = await read();
     if (value !== undefined) return value;
     if (Date.now() >= deadline) throw new Error(`Default discovery did not complete ${stage}`);
-    await Bun.sleep(100);
+    await Bun.sleep(intervalMs);
   }
 }
 
@@ -209,8 +213,22 @@ test('ordinary configured server returns current mixed discovery through its def
     expect(registrations.startedServices.semantic).toBeGreaterThan(0);
     expect(registrations.startedServices.search).toBeGreaterThan(0);
     expect(registrations.searchStarterInvocations).toBe(1);
+    // Charge native index bootstrap separately from the mounted serving deadline.
+    await eventually(
+      async () => (await discoveryGenerations(pool, prefix)).find(({ state }) => state === 'active'),
+      'initial Discovery generation activation',
+      { budgetMs: 300_000, intervalMs: 500 },
+    );
     let servingObservations = 0;
-    server = await startServer({ ...readConfig(env), observeDiscoveryServing: () => servingObservations++ });
+    const stages = new Map<string, number>();
+    server = await startServer({
+      ...readConfig(env),
+      observeDiscoveryServing({ stage, result, witness }) {
+        servingObservations++;
+        const key = [stage, result, witness?.stage, witness?.reason].filter(Boolean).join('/');
+        stages.set(key, (stages.get(key) ?? 0) + 1);
+      },
+    });
     const origin = server.url;
     const request = {
       representation: 'discovery-v1',
@@ -256,9 +274,11 @@ test('ordinary configured server returns current mixed discovery through its def
         return JSON.stringify(observed) === JSON.stringify(expected) ? true : undefined;
       }, 'the complete mixed fixture');
     } catch (cause) {
-      throw new Error(`Expected mixed fixtures ${JSON.stringify(expected)} and received ${JSON.stringify(observed)}`, {
-        cause,
-      });
+      const counts = Object.fromEntries(stages);
+      throw new Error(
+        `Expected mixed fixtures ${JSON.stringify(expected)} and received ${JSON.stringify(observed)} with serving stages ${JSON.stringify(counts)}`,
+        { cause },
+      );
     }
     expect(servingObservations).toBeGreaterThan(0);
     servingObservations = 0;
@@ -286,7 +306,28 @@ test('ordinary configured server returns current mixed discovery through its def
 
     const active = (await discoveryGenerations(pool, prefix)).find(({ state }) => state === 'active')!;
     const before = await readFreshness(pool, discoveryConsumer(prefix, active.generation));
-    const first = await page(request);
+    const transport = spyOn(globalThis, 'fetch');
+    let first: DiscoveryPage;
+    try {
+      first = await page(request);
+      const target = `/${discoveryIndexName(prefix, active.generation)}`;
+      const metadata = transport.mock.calls.flatMap(([input, options]) =>
+        options?.method === 'GET' && input instanceof URL && input.pathname.startsWith(target) ? [input] : [],
+      );
+      expect(
+        metadata.some((url) => {
+          const fields = url.searchParams.get('filter_path') ?? '';
+          return (
+            url.pathname === target &&
+            fields.includes('*.settings.index.uuid') &&
+            fields.includes('*.mappings.properties.match_atoms')
+          );
+        }),
+      ).toBe(true);
+      expect(metadata.some(({ pathname }) => pathname === `${target}/_mapping`)).toBe(false);
+    } finally {
+      transport.mockRestore();
+    }
     const after = await readFreshness(pool, discoveryConsumer(prefix, active.generation));
     expect(Date.parse(first.as_of)).toBeGreaterThanOrEqual(before.asOf.getTime());
     expect(Date.parse(first.as_of)).toBeLessThanOrEqual(after.asOf.getTime());
