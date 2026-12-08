@@ -102,7 +102,7 @@ The measured mix calls for less work per admitted read.
 | P0-9 use shard-local scoring on a single shard | Declined for the current Book rank. OpenSearch 3.10.1 with the installed Discovery mapping and one PIT returned identical hits, scores and continuations across eight pages with both search types. Twelve alternating windows of 24 calls per arm gave a median paired change of −0.50%, with changes from −19.13% to +69.44%. The per-arm median was 2.52 ms for DFS and 2.94 ms for shard-local scoring. This component result gives no reliable gain. |
 | P0-9 share physical metadata reads | The current rank check already asks OpenSearch for the physical UUID and mapping format in one metadata call. The final physical check belongs after ranking. Carry any reuse through the exact incarnation checks and price it before another mixed run. |
 | Q4 versioned Detail bytes and 304 | Decline a conditional response based on the current Subject revision ETag or asynchronous invalidation alone. The mounted withdrawal receipt changed the returned imported label and Source record while preserving that ETag. A viable cache must check the current holder and dependency versions, including absent Source inputs, under a bounded native read before releasing either bytes or 304. Invalidation can reduce cache occupancy. Return a fresh causal session envelope. |
-| Q3 one current read snapshot | Keep the scoped proposal open. The named Source FINAL probe below closes one low-yield path. The next comparison needs to remove a material part of admitted read work while retaining the exact rank, current Source, Access and withdrawal checks. |
+| Q3 one current read snapshot | The bounded post-ranking cut removes the repeated content projection on qualifying first and retained Book pages. Mounted checks cover exact output, current withdrawal and detached recovery on a cold label. A paired run is required to adopt the change for mixed capacity. [First-page and recovery evidence](#direct-first-book-snapshot) |
 
 The separate Detail singleton experiment reduced a local PostgreSQL
 96-point window from 45.52 to 37.55 ms, about 0.083 ms per point.
@@ -3893,13 +3893,17 @@ existing receipt. It selected C when A's host-pressure gate paused.
 [C Space result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/space-opening-93071330e573-a,c.log) ·
 [C native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/space-opening-93071330e573-a,c.jsonl)
 
-Web display Definitions already use a bounded digest cache. Ordinary
-Book Search can start its native request before presentation
-Definitions. General Web facets use the result's current applicability
-and their refusal can invalidate the visit. A combined Search response
-can remove the second admission and HTTP interval while retaining that
-dependency. Mixed Kernel capacity remains tracked in the single-A
-receipt.
+Web display Definitions cache the current pointer for 60 seconds
+and retain validated immutable releases by digest. Ordinary Book
+Search can start its native request before presentation Definitions.
+Decline unconditional concurrent Search and facets. The ordinary
+Search result carries current owner applicability and the Web app
+uses it to select up to eight facet operands. `none` and `unknown`
+exclude each affected facet class. A native facet refusal can
+invalidate that same visit. The supported combined response would
+derive the facet request after obtaining current applicability and
+return the individual facet disposition in the original response.
+Mixed Kernel capacity remains tracked in the single-A receipt.
 [Display Definitions owner](../../../apps/web/src/subject/definitions.ts) ·
 [Search facet dependency](../../../apps/web/src/search/search-application.ts)
 
@@ -6309,6 +6313,57 @@ bash .temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapsho
 [B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapshot/native-420da5fabdb975425c4d57baf3f9b0759c904fa5.jsonl) ·
 [Native assertions and compiler output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapshot/native-420da5fabdb975425c4d57baf3f9b0759c904fa5.log) ·
 [Compiler-only follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapshot/typecheck-3c35ccb780966dabf8b7378937b4885db89f8b0d.log)
+
+#### Direct first Book snapshot
+
+Revision `a8c99c1586386` tries the same current read cut on an
+independently reserved first Book window after the engine returns
+its ordered originals. A previously retained public text result
+enables the attempt for that incarnation. The bounded command uses
+the same client for current identity, candidate content, card and
+the Source FINAL. It records the consumed boundary and the correct
+cursor or exhausted disposition. Current Access and the native
+rank seal remain mandatory. Literal analysis completes before the
+command opens. The retained `open()` API keeps its existing finish
+boundary. Unavailable text or repairable presentation takes the
+detached path after a confirmed rollback and reuses the paid rank.
+
+B `mxfapclw-664fa041` verified that the mounted warm first page
+returned the exact results using one reserved ranking dispatch,
+one content projection and the closing packet without content.
+The same grouped invocation passed the 12 current-text cases and
+the 14 retained-window reader cases with 1,121 assertions. The
+mounted test then failed at the injected miss because the fixture
+expected object rows from a named statement that uses PostgreSQL
+array rows. The compiler recorded no diagnostics in changed
+files. The project command still reported existing diagnostics in
+unchanged files. Revision `5da0c901fb37e` corrects the injection
+before native packet decoding and leaves the product source intact.
+
+B `mxfazwr0-e696dbd2` then passed the mounted journey with 424
+assertions and zero reruns. It verified the successful shared cut
+and forced a cold label and a closing fingerprint mismatch in one
+request. The request confirmed a rollback, submitted one reserved
+ranking dispatch, and returned the exact original hits using the
+detached path. The three content reads were the aborted shared read,
+the detached opening and the independent fingerprint recheck. The
+same case exercised the exact continuation, queue admission for the
+linked Detail, current withdrawal, publication replacement and exact
+replay of a settled Create. The
+continued rank still required one content projection. Reuse the
+26 passing cases from the grouped run because their product source,
+fixtures and native schema are unchanged. The composed result is 27
+passing tests and 1,545 assertions across the two revisions.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/run.sh a8c99c1586386
+bash .temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/run.sh 5da0c901fb37e --tests-only test/search/book-word-filter-http.test.ts
+```
+
+[B grouped receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/native-a8c99c15863860da2c23ca75df891a4e73f6be01.jsonl) ·
+[Warm first-page assertions and fixture failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/native-a8c99c15863860da2c23ca75df891a4e73f6be01.log) ·
+[B mounted receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/native-5da0c901fb37e7880b153f1cda9d03d4e05c8fdb.jsonl) ·
+[Mounted assertions and timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/native-5da0c901fb37e7880b153f1cda9d03d4e05c8fdb.log)
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
