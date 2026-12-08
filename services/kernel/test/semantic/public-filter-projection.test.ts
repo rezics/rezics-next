@@ -1224,7 +1224,7 @@ test('native public Subject identity batches retain the same anchors without cre
     };
     const observeRelease = createActiveRelationReleaseObserver(f.db.pool, termsContext.deadline);
     const ranked = (initialBookTerms: typeof terms, afterText?: () => Promise<void>) => {
-      const work = { checkouts: 0, releaseReads: 0 };
+      const work = { checkouts: 0, contentReads: 0 };
       const result = withQueryAccounting(
         {
           connection(dispatch) {
@@ -1232,7 +1232,7 @@ test('native public Subject identity batches retain the same anchors without cre
             return dispatch();
           },
           query(sql, _values, dispatch) {
-            if (sql.includes('FROM semantic.definition_activation')) work.releaseReads++;
+            if (sql === bookContent.sql) work.contentReads++;
             return dispatch();
           },
         },
@@ -1259,8 +1259,9 @@ test('native public Subject identity batches retain the same anchors without cre
     expect([...independentResult.keys()]).toEqual([candidate]);
     const shared = ranked(terms);
     expect(await shared.result).toEqual(independentResult);
-    expect(independent.work.checkouts - shared.work.checkouts).toBe(1);
-    expect(independent.work.releaseReads - shared.work.releaseReads).toBe(1);
+    expect(shared.work.checkouts).toBe(independent.work.checkouts);
+    expect(independent.work.contentReads).toBe(0);
+    expect(shared.work.contentReads).toBe(1);
 
     const alternate = { ...retained, catalogue: { id: 'https://example.test/public-filter', version: '2' } };
     const alternateDigest = releaseDigest(alternate);

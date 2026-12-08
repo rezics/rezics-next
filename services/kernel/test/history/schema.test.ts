@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
+import { ALL_ACCOUNT_ROLES } from '../../src/history/contract/index.ts';
 import { newId } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
@@ -70,7 +71,9 @@ async function awaitBlocked(ids: { blocked: number; blocker: number }) {
 test('locator seal progress and work have the exact unique keys and pending partial index', async () => {
   const keys = await db.admin.query<{ table_name: string; key: string }>(`SELECT c.relname AS table_name,
     pg_get_constraintdef(k.oid) AS key FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
-    WHERE k.connamespace='core'::regnamespace AND c.relname LIKE 'history_%' AND k.contype IN ('p','u') ORDER BY c.relname`);
+    WHERE k.connamespace='core'::regnamespace
+      AND c.relname IN ('history_locator', 'history_progress', 'history_seal', 'history_work')
+      AND k.contype IN ('p','u') ORDER BY c.relname`);
   expect(keys.rows).toEqual([
     {
       table_name: 'history_locator',
@@ -215,7 +218,7 @@ test('oversize locators and unknown artifact types versions roles states routes 
     [3, 'unknown/v1'],
     [3, 'command-receipt/v2'],
     [5, 0],
-    [5, 64],
+    [5, ALL_ACCOUNT_ROLES + 1],
     [5, -1],
     [6, 2],
     [1, -1],
@@ -230,7 +233,7 @@ test('oversize locators and unknown artifact types versions roles states routes 
   for (const type of ['outbox-event/v1', 'durable-work/v1']) {
     const args = values(account);
     args[3] = type;
-    args[5] = 63;
+    args[5] = ALL_ACCOUNT_ROLES;
     await db.admin.query(insert, args);
   }
   await db.admin.query(insert, values(account));
