@@ -132,7 +132,7 @@ async function readStockBookOpening(
     name: 'stock_book_rank_opening_v1',
     text: `SELECT retained.*,
       (SELECT row_to_json(evidence) FROM (${identitySql}) evidence) AS keyword,
-      (SELECT row_to_json(parent) FROM (${parentSql}) parent) AS binding
+      (SELECT row_to_json(binding_row) FROM (${parentSql}) binding_row) AS binding
       FROM (${rank.text}) retained`,
     values,
   });
