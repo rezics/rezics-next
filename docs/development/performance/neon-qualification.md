@@ -5482,24 +5482,46 @@ request closure keeps a received PIT locator even if admission
 refuses the return. Custody uses the existing exact deletion and
 claim abort. An uncertain POST keeps the original durable claim.
 
-The selected B run combines scoped compiler verification with
-the native lost-return custody case and mounted Book journey.
-The mounted fixture sends a queued independent Detail through the
-single permit while the Book's real PIT request is held. The exact
-Book page must then complete. The broader HTTP journey retains its
-existing continuation, current disclosure and withdrawal checks.
-The independent capacity gate still requires lower occupied
-permit time and more correct mixed completions under the same caps.
-Reuse the completed A evidence until a comparable integrated
-candidate is ready.
+B `mxex7vi5-2deb6370` at `710e7d5da53c` passed all five
+native PIT cases, including exact deletion and bootstrap abort
+when the response arrives and admission refuses the return. The
+combined run exited 1. The mounted fixture blocked the PIT before
+waiting for a SQL statement that runs inside its later adoption.
+It timed out twice before exercising the parked permit. The
+frozen runner used global compiler mode because its Git snapshot
+lacked the parent object. It reported 474 unique diagnostics,
+one in the existing Book fixture assertion and none in the
+changed application files. `824edb754f348` replaces the unsafe
+assertion cast. The remaining diagnostics span 150 other files.
+
+The corrected fixture in `9d372e27d894` queues independent Detail
+while the Source attachment is held, before the PIT transport.
+It checks both requests' exact output and keeps the existing
+continuation, disclosure and withdrawal checks. The HTTP-only
+B check is pending and reuses the passing cleanup case on
+identical application source and schema.
+
+The prepared single-A comparison counts real PIT POST time
+inside and outside normal admission on each arm, alongside the
+scheduled exact originals and both publisher outcomes. Control
+`7e031d157e419` and candidate `824edb754f348` have the same
+schema. The latter has the same application source as the
+corrected fixture. The comparison can show whether the wait
+moved and whether other routes benefited at the same caps.
+Preparation verified the variant hashes and built the common
+instrumentation without starting a host workload.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/run-mounted.sh 710e7d5da53c
+bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/corrected-http/run-mounted.sh 9d372e27d894
+bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/run-a.sh 7e031d157e419 824edb754f348 --prepare-only
 ```
 
 [Matched A decision](#read-published-book-card-closing-inputs-together) ·
 [Same-UUID format cases](../../../services/kernel/test/search/book-readiness.test.ts) ·
-[Focused B check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/native-mounted.log)
+[Focused B check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/native-mounted.log) ·
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/native-mounted.jsonl) ·
+[Corrected HTTP output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/corrected-http/native-mounted.log)
 
 ### Book storage floor on A
 
