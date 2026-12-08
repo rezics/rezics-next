@@ -36,7 +36,7 @@ native Book identity check.
 | P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. `6aef64da5ecba` releases Discovery relay grants during reverse-credit reads. The durable-ready switch and birth-only lookup bypass are declined. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
 | P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. `75864dd7f4171` removes one Source allocation submission on the ordinary single-label path. `dc91cab5c9b62` consolidates four Book home writes into one on the exact initial label path. [Book counters](#apply-exact-book-counters-once-at-initial-label-close) · [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
-| P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions and temporal GiST replacement still require owner-specific layout and native scale qualification. On A, required fixed-width values alone rule out 10B Books with their original Source sets on the current device. The 1B/3B and mixed-object placements remain open. [Book storage floor](#book-storage-floor-on-a) |
+| P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions and temporal GiST replacement still require owner-specific layout and native scale qualification. The current 1 TiB placement fails 1B authored Books with intact erasure inventory and fails 3B and 10B even before counting that inventory. Alternate representations and mixed-object placements remain open. [Book storage floor](#book-storage-floor-on-a) |
 | P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `b008c2b2eb99a` removes the Global Subject subview round trip. The combined Subject view and Search facets proposals and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
 | P1-5 maintenance and unaudited domains | Incomplete | `07130bf576972` and `e09311e3d5ecc` add the committed Messaging wake and validate its recipients. `f12a46a3f9a3c` and `97f7b3d9c3ba7` close the Library export control. Keep the remaining domain growth and correctness items open against their own contracts. |
 
@@ -93,7 +93,7 @@ The measured mix calls for less work per admitted read.
 | P0-9 use shard-local scoring on a single shard | Declined for the current Book rank. OpenSearch 3.10.1 with the installed Discovery mapping and one PIT returned identical hits, scores and continuations across eight pages with both search types. Twelve alternating windows of 24 calls per arm gave a median paired change of −0.50%, with changes from −19.13% to +69.44%. The per-arm median was 2.52 ms for DFS and 2.94 ms for shard-local scoring. This component result gives no reliable gain. |
 | P0-9 share physical metadata reads | The current rank check already asks OpenSearch for the physical UUID and mapping format in one metadata call. The final physical check belongs after ranking. Carry any reuse through the exact incarnation checks and price it before another mixed run. |
 | Q4 versioned Detail bytes and 304 | Decline a conditional response based on the current Subject revision ETag or asynchronous invalidation alone. The mounted withdrawal receipt changed the returned imported label and Source record while preserving that ETag. A viable cache must check the current holder and dependency versions, including absent Source inputs, under a bounded native read before releasing either bytes or 304. Invalidation can reduce cache occupancy. Return a fresh causal session envelope. |
-| Q3 one current read snapshot | Keep the scoped proposal open. The next comparison needs to remove a material part of admitted read work while retaining the exact rank, current Source, Access and withdrawal checks. Use the combined durable regression and one matched A comparison for a candidate that meets that threshold. |
+| Q3 one current read snapshot | Keep the scoped proposal open. The named Source FINAL probe below closes one low-yield path. The next comparison needs to remove a material part of admitted read work while retaining the exact rank, current Source, Access and withdrawal checks. |
 
 The separate Detail singleton experiment reduced a local PostgreSQL
 96-point window from 45.52 to 37.55 ms, about 0.083 ms per point.
@@ -5629,18 +5629,69 @@ WAL and rebuild headroom all add space.
 | 3 billion | 396.74 GiB | Footprint still open |
 | 10 billion | 1,322.48 GiB | Cannot fit |
 
-The 10B Book scenario exceeds the device before sizing the
-working set or peak physical footprint. Decline qualification on
-the current layout and host. Native partitioning changes routing
-and maintenance but leaves this fixed-width payload floor.
-Reopen this scenario with larger placement or a representation
-that changes the per-Book floor while preserving original history,
-Source provenance, withdrawal and both indexes. A mixed-object
-scenario needs its own pinned object mix and footprint.
+The extended catalog calculation at `bd361cf327856` includes one
+live English label Fact, its term head, one original Source member,
+and the two resource initialization rows created for each authored
+Book. The ordinary single-label mounted fixture already observed
+15 distinct erasure locators and 15 Source records per fresh Book.
+The second column below counts the authored rows. The third adds
+those exact inventory rows for the case in which all Books and
+their original erasure inventory remain live. Both sums omit
+variable-width fields, heap overhead, PostgreSQL indexes, both
+Search projections, WAL and rebuild space.
+
+| Authored Books | Authored row floor | Floor with original erasure inventory |
+| ---: | ---: | ---: |
+| 1 billion | 378.12 GiB | 1,411.89 GiB |
+| 3 billion | 1,134.35 GiB | 4,235.66 GiB |
+| 10 billion | 3,781.17 GiB | 14,118.85 GiB |
+
+The 1 TiB placement fails all three intact-inventory cases. At
+3B and 10B the authored rows alone exceed the device. Partitioning
+can improve routing and maintenance without reducing those bytes.
+Compare larger placement with a representation that shares the
+transaction-level provenance while leaving each original record
+and role independently discoverable and erasure resumable. The
+mixed-object case still needs a pinned mix, actual PostgreSQL and
+Search footprints, and rebuild headroom.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-scale-floor/run-local.sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-scale-required-rows/run-local.sh
 ```
 
 [Catalog calculation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scale-floor/catalog.sql) ·
 [Native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scale-floor/floor.log)
+
+
+[Extended catalog and multiplicities](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scale-required-rows/catalog.sql) ·
+[Extended native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scale-required-rows/result.log) ·
+[Mounted birth inventory and replay](#combine-the-book-labels-visibility-and-canonical-home-counts)
+
+### Named Source FINAL effective-home probe
+
+The existing native timing has 16 exact width-eight Book closures
+with a mean 25.00 ms transaction and 18 submissions. Named Source
+FINAL accounts for 5.46 ms of that total, and the already-co-located
+candidate content read accounts for 0.73 ms. The native rank seal
+and FINAL use the same repeatable-read transaction. FINAL still owns
+original settlement, active Source, coverage, current pending keys
+and retained children. Reading those base rows from a sibling
+writable CTE would see the old page and execution versions.
+
+A direct indexed behind-home read can reuse ACK protocol zero and
+the exact absence of a receiver subscription already proved in
+named FINAL. A disposable PostgreSQL 19 probe observed exact
+equivalence for zero behind homes, the earlier of two behind homes
+and absent original preparation. Its 1,920 calls per arm changed
+median component elapsed from 0.125 to 0.099 ms. The measured saving
+is about 0.026 ms and removes no submission. The candidate was
+withdrawn before a mounted run. Receiver-subscription and mixed
+capacity tests were left unrun for this path.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/named-book-behind/run.sh
+```
+
+[Exact closing timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/native-a.log) ·
+[Indexed candidate parity and time](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/named-book-behind/local-fixed.log)
