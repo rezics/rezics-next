@@ -7,7 +7,7 @@ import { searchRoutes } from '../../src/search/http/routes.ts';
 import type { SearchService } from '../../src/search/service-scope.ts';
 import type { DiscoveryPage } from '../../src/search/discovery.ts';
 import { isBookViewRequest } from '../../src/search/discovery-request.ts';
-import { authoritativeTimeValue } from '../../src/command/command.ts';
+import { authoritativeTimeValue, type AuthoritativeTime } from '../../src/command/command.ts';
 import { routeOf } from '../../src/route/route.ts';
 
 function fixture(options: { allowed?: boolean; lateCheckout?: boolean; stalledCheck?: boolean } = {}) {
@@ -124,7 +124,9 @@ test('an expired current check remains deadline_exceeded; current true and false
 
 test('the mounted anonymous Book result closes both gates and current subject access after projection', async () => {
   const at = '2026-12-03T00:00:00.000Z';
-  const clock = () => new Date(at);
+  const projectedAt = '2026-12-03T00:00:00.010Z';
+  let current = at;
+  const clock = () => new Date(current);
   const groups = ['search', 'search_advanced'];
   const trace: string[] = [];
   const openingGateReads: string[] = [];
@@ -135,17 +137,24 @@ test('the mounted anonymous Book result closes both gates and current subject ac
   let next: string | null = 'retained';
   let hits: DiscoveryPage['hits'] = [];
   let restart = false;
+  let observedTime: AuthoritativeTime | undefined;
   const startedSuggestions = Promise.withResolvers<void>();
   const releaseSuggestions = Promise.withResolvers<void>();
   const prefixes: string[] = [];
   const finalClient = {
-    async query(input: string | { text: string }) {
+    async query(input: string | { text: string; values?: unknown[] }) {
       const sql = typeof input === 'string' ? input : input.text;
-      if (sql.includes('transaction_timestamp()')) return { rows: [{ at }] };
-      if (sql.includes('FROM core.partition') && sql.includes('FROM access.exposure_opening')) {
-        finalGateReads.push('partition and openings');
+      const observesTime = sql.includes('transaction_timestamp()');
+      if (sql.includes('core.partition') && sql.includes('FROM access.exposure_opening')) {
+        finalGateReads.push(observesTime ? 'time, partition and openings' : 'partition and openings');
+        expect(typeof input === 'string' ? undefined : input.values).toContain(projectedAt);
         trace.push('current gates');
-        return { rows: [['active', null, '{' + groups.filter((group) => group !== revoke).join(',') + '}']] };
+        const opened = '{' + groups.filter((group) => group !== revoke).join(',') + '}';
+        return { rows: [observesTime ? [projectedAt, 'active', null, opened] : ['active', null, opened]] };
+      }
+      if (observesTime) {
+        finalGateReads.push('time');
+        return { rows: [{ at: projectedAt }] };
       }
       throw new Error('Unexpected final query');
     },
@@ -179,7 +188,8 @@ test('the mounted anonymous Book result closes both gates and current subject ac
       expect(action).toBe('subject:read');
       trace.push(client === finalClient ? 'current subject' : 'opening subject');
       if (client !== finalClient) return true;
-      expect(authoritativeTimeValue(time!)).toBe(at);
+      expect(authoritativeTimeValue(time!)).toBe(projectedAt);
+      observedTime = time;
       return revoke !== 'subject:read';
     },
   };
@@ -203,7 +213,12 @@ test('the mounted anonymous Book result closes both gates and current subject ac
       expect(isBookViewRequest(request)).toBe(true);
       expect(request).not.toHaveProperty('emptyRecovery');
       trace.push('projected');
-      await context.bookDisclosure!.check(finalClient);
+      current = projectedAt;
+      try {
+        await context.bookDisclosure!.check(finalClient);
+      } finally {
+        current = at;
+      }
       if (restart) throw new ProblemError('search_restart_required');
       if (completeNativeClose) context.bookDisclosure!.confirmed();
       return {
@@ -238,10 +253,12 @@ test('the mounted anonymous Book result closes both gates and current subject ac
       trace.length = 0;
       openingGateReads.length = 0;
       finalGateReads.length = 0;
+      observedTime = undefined;
       const response = await request({ filter: form, ...(form !== filter && { cursor: 'retained' }) });
       const body = await response.json();
       expect(openingGateReads).toEqual(['both']);
-      expect(finalGateReads).toEqual(['partition and openings']);
+      expect(finalGateReads).toEqual(['time, partition and openings']);
+      if (observedTime) expect(() => authoritativeTimeValue(observedTime!)).toThrow('live command attempt');
       expect(trace).toEqual([
         'opening subject',
         'projected',

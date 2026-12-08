@@ -7,6 +7,7 @@ import type { Pool } from 'pg';
 import {
   runCommand,
   authoritativeTimeValue,
+  withNativeReadTime,
   type CommandAuthorization,
   type AuthoritativeTime,
   type CommandOutcome,
@@ -155,20 +156,48 @@ export async function readExposureGroupsAt(client: AccessClient, groups: readonl
     throw new TypeError('Invalid exposure group page');
   const at = authoritativeTimeValue(time);
   if (!groups.length) return [];
-  const home = partitionOf(GLOBAL_CONTEXT.route);
   const row = await nativeSourceQuery(
     client,
     openGroupsAtPartition,
-    { partition_no: home, groups: [...groups], at },
-    { name: 'access_open_groups_at_partition_v1' },
+    { partition_no: partitionOf(GLOBAL_CONTEXT.route), groups: [...groups], at },
+    { name: 'access_open_groups_at_partition_v2' },
   );
-  if (!row) throw new CommandUnavailableError('overloaded', home);
+  const result = exposureGroupsFromRow(row, groups, at);
+  authoritativeTimeValue(time);
+  return result;
+}
+
+function exposureGroupsFromRow(
+  row: Awaited<ReturnType<typeof openGroupsAtPartition.run>>,
+  groups: readonly string[],
+  at: string,
+) {
+  const home = partitionOf(GLOBAL_CONTEXT.route);
+  if (!row?.writeState) throw new CommandUnavailableError('overloaded', home);
   if (row.writeState === 'moved') throw new CommandUnavailableError('moved', home, row.movedTo);
   if (!Array.isArray(row.opened) || row.opened.some((group) => typeof group !== 'string'))
     throw new Error('Open group read failed');
   const opened = new Set(row.opened);
-  authoritativeTimeValue(time);
   return groups.map((group) => ({ group, at, open: !requiresExplicitExposureGrant(group) && opened.has(group) }));
+}
+
+/** Observe the openings and lend their time to the caller's current Access check on the same snapshot. */
+export function withCurrentExposureGroups<T>(
+  client: AccessClient,
+  groups: readonly string[],
+  clock: (() => Date) | undefined,
+  check: (groups: ReturnType<typeof exposureGroupsFromRow>, time: AuthoritativeTime) => Promise<T>,
+): Promise<T> {
+  if (!groups.length || groups.length > 100 || groups.some((group) => !isExposureGroup(group)))
+    throw new TypeError('Invalid exposure group page');
+  const requested = [...groups];
+  return withNativeReadTime(
+    client,
+    openGroupsAtPartition,
+    { partition_no: partitionOf(GLOBAL_CONTEXT.route), groups: requested },
+    { clock, name: 'access_open_groups_at_partition_v2' },
+    (row, time) => check(exposureGroupsFromRow(row, requested, authoritativeTimeValue(time)), time),
+  );
 }
 
 /** The exposure read is a single temporal primary-key probe at the kernel's request T. */

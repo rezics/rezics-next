@@ -1,6 +1,15 @@
 import { expect, test } from 'bun:test';
-import { areExposureGroupsOpen, readExposureGroupsAt } from '../../../src/access/gates/catalogue.ts';
-import { authoritativeTimeValue, mintReadTime, releaseOperationalTime } from '../../../src/command/command.ts';
+import {
+  areExposureGroupsOpen,
+  readExposureGroupsAt,
+  withCurrentExposureGroups,
+} from '../../../src/access/gates/catalogue.ts';
+import {
+  authoritativeTimeValue,
+  mintReadTime,
+  releaseOperationalTime,
+  type AuthoritativeTime,
+} from '../../../src/command/command.ts';
 import { createPool, withConnection } from '../../../src/database/pool.ts';
 
 test('anonymous admission requires every opening to contain the same request instant', async () => {
@@ -54,12 +63,33 @@ test('the Global partition witness and ordered temporal openings share the same 
           ['book_final_open', 'book_final_closed', at],
         );
         expect(await readExposureGroupsAt(client, groups, time)).toEqual(expected);
+        let checked: AuthoritativeTime | undefined;
+        const combined = await withCurrentExposureGroups(client, groups, clock, async (openings, current) => {
+          expect(authoritativeTimeValue(current)).toBe(at);
+          checked = current;
+          return openings;
+        });
+        expect(combined).toEqual(expected);
+        expect(() => authoritativeTimeValue(checked!)).toThrow('live command attempt');
+        const databaseTime = await mintReadTime(client);
+        try {
+          await withCurrentExposureGroups(client, groups, undefined, async (_, current) => {
+            expect(authoritativeTimeValue(current)).toBe(authoritativeTimeValue(databaseTime));
+          });
+        } finally {
+          releaseOperationalTime(databaseTime);
+        }
         await client.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=0");
         expect(await readExposureGroupsAt(client, groups, time)).toEqual(expected);
         await client.query(
           "UPDATE core.partition SET write_state='moved',moved_to='owner-after-handoff' WHERE partition_no=0",
         );
         await expect(readExposureGroupsAt(client, groups, time)).rejects.toMatchObject({
+          reason: 'moved',
+          partition: 0,
+          movedTo: 'owner-after-handoff',
+        });
+        await expect(withCurrentExposureGroups(client, groups, clock, async () => undefined)).rejects.toMatchObject({
           reason: 'moved',
           partition: 0,
           movedTo: 'owner-after-handoff',

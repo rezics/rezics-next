@@ -44,8 +44,7 @@ import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { globalReadEligibility } from '../../semantic/eligibility.ts';
 import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
-import { GEO_READ_GATE, readExposureGroupsAt } from '../../access/gates/catalogue.ts';
-import { mintReadTime, releaseOperationalTime } from '../../command/command.ts';
+import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
 import type { GroupedReleaseSearchRequest } from '../service-contract.ts';
 import { LIST_CURSOR_BOUNDS } from '../../tokens/list-cursor.ts';
@@ -628,15 +627,16 @@ export function searchRoutes<App>(
                         ...(stock && { bookStockRank: stock }),
                         bookDisclosure: {
                           async check(client: Parameters<AccessCheck>[0]) {
-                            const time = await mintReadTime(client, clock);
-                            try {
-                              const groups = await readExposureGroupsAt(client, ['search', 'search_advanced'], time);
-                              if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
-                              if (!(await check(client, time))) throw new ProblemError('forbidden');
-                              bookDisclosure.state = 'checked';
-                            } finally {
-                              releaseOperationalTime(time);
-                            }
+                            await withCurrentExposureGroups(
+                              client,
+                              ['search', 'search_advanced'],
+                              clock,
+                              async (groups, time) => {
+                                if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
+                                if (!(await check(client, time))) throw new ProblemError('forbidden');
+                                bookDisclosure.state = 'checked';
+                              },
+                            );
                           },
                           confirmed() {
                             if (bookDisclosure.state === 'checked') bookDisclosure.state = 'confirmed';

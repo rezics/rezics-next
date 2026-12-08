@@ -27,6 +27,7 @@ import {
   withPretransactionReads,
 } from '../database/pool.ts';
 import { isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { lookupEventType, sealEventTypes } from '../events/catalogue.ts';
 import { readPartition } from '../partition/partition.ts';
 import { commandPhase, countContentionRetry, measureCommandPhase } from './timing.ts';
@@ -413,6 +414,29 @@ async function mintTime(
 /** Mints an authoritative time for a read outside a command, with no command context. */
 export function mintReadTime(client: CommandTransaction, clock?: () => Date, pool?: Pool): Promise<AuthoritativeTime> {
   return mintTime(client, clock, undefined, pool !== undefined && compiledControls.getStore() === pool);
+}
+
+/** Lend a read-only callback the time and evidence returned by one native statement on its client. */
+export async function withNativeReadTime<Input, Row extends { at: string }, T>(
+  client: CommandTransaction,
+  statement: StandardQueryV1<Input & { at: string }, Row | null, 'postgres'> & { readonly sql: string },
+  input: Input,
+  options: { clock?: (() => Date) | undefined; name: string },
+  read: (row: Row, time: AuthoritativeTime) => Promise<T>,
+): Promise<T> {
+  const row = await nativeSourceQuery(
+    client,
+    statement,
+    { ...input, at: configuredTime(options.clock) },
+    { name: options.name },
+  );
+  if (!row) throw new TypeError('No authoritative database time');
+  const time = retainTime(row);
+  try {
+    return await read(row, time);
+  } finally {
+    releaseOperationalTime(time);
+  }
 }
 
 export class IdempotencyConflictError extends Error {
