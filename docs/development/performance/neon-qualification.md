@@ -2690,6 +2690,39 @@ durable Create. [Actual mixed grade](/home/edge/projects/rezics/rezics-next/.tem
 [Native mixed log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-mix/mixed-native-a.log) ·
 [Verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-mix/mixed-cleanup.json)
 
+#### Retained Book FINAL proof and the next capacity gate
+
+`a99bcbd577599` reads exact stock rank custody, direct keyword identity evidence and
+Source parent coverage in one statement on the existing read-only repeatable-read snapshot.
+The stock proof still requires one matching execution and current cut. The member, deadline,
+expiry, erasure and writer revision constraints remain part of that proof. Semantic decodes
+the same ownership and visibility evidence and recomputes the existing singleton keyword
+basis. A redirect, changed basis or unavailable proof requires a restart. Each page continues
+through its own current Access, Source anchors and card disclosure. Prepared and fresh signed
+rank paths retain their existing FINAL.
+
+A run `mxe4enc2-adc066fb` passed scoped compilation, lint, formatting and all four
+selected runtime cases on that revision. The mounted HTTP test observed exactly one
+combined proof for each of the two stock borrowers. Both continuations, linked Detail,
+Discovery replacement and withdrawal remained exact. The focused negative cases
+withheld disclosure on a changed keyword identity and on an unavailable stock rank.
+This establishes three proof submissions reduced to one on the affected path.
+
+The latest mixed command spent 496.959 seconds in the admitted command and only 20 seconds
+offering arrivals. Publication and reference setup consumed 356.230 seconds from arm start
+through the starting line. Use the mounted retained and withdrawal cases for query shape
+and correctness changes, then combine materially different serving changes before scoring
+another full mixed window. Keep the same 24-Book scheduled comparison and separate
+distinct-query evidence. Use admission time, held permit time and PostgreSQL exchanges per
+exact completion to select the next bottleneck. Shared readiness can justify more arrivals
+only once the full journey releases usable capacity without reducing Detail and durable
+Create. Continue pricing the independent presentation work on the ordinary current Book
+path so that gains also apply when arrivals cannot share a rank.
+
+[Focused native command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-final/run-a.sh) ·
+[Focused native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-final/native-a.log) ·
+[Verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-final/cleanup.json)
+
 ### Historical Detail and mixed baselines
 
 The November 30 standalone candidate `ee93e0da191` averaged 741.85 exact Details/s at 750
