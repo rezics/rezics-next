@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { releaseDigest } from '@rezics/definitions';
 import { parseText } from '@rezics/search-text';
-import { createAccess } from '../../src/access/index.ts';
+import { nativePolicyCatalogueForAccess } from '../../src/access/policy-core.ts';
 import anonymousPermissionRead from '../../src/access/permission-check-anonymous.sql';
 import { runCommand } from '../../src/command/command.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
@@ -1118,13 +1118,11 @@ test('native public Subject identity batches retain the same anchors without cre
     const original = subjects[0]!;
     // The audit fixture wraps the decision handle to count permission calls.
     // Use the installed native handle for this packet's snapshot assertions.
-    const native = publicFilterSource({
-      ...f.config,
-      access: createAccess({
-        actions: new Map([['subject:read', { anonymous: true, 'x-resource-types': ['semantic.subject'] }]]),
-        clock: f.config.clock,
-      }),
-    });
+    const access = f.nativeAccess();
+    expect(nativePolicyCatalogueForAccess(access)?.actionByName['subject:read']?.resourceTypes).toContain(
+      'semantic.subject',
+    );
+    const native = publicFilterSource({ ...f.config, access });
     const termsRead: string[] = [];
     const termsContext = { deadline: Date.now() + 15_000 };
     const withTerms = await withQueryAccounting(

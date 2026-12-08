@@ -8,6 +8,7 @@ import { DEFAULT_REQUEST_DEADLINE_MS } from '../../../src/command/command.ts';
 import { randomUUID } from 'node:crypto';
 import { actionCatalogue } from '../../../src/http/request.ts';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
+import { createAccess } from '../../../src/access/index.ts';
 import { activeRelease } from '../../../src/semantic/definitions.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
@@ -233,14 +234,16 @@ async function prepareFixture(db: GrowthDatabase, bookSearchFacets: boolean) {
     expect(published.body).toEqual({ digest });
     await post(`/v1/definitions/releases/${digest}:activate`, { expected_head: active?.head ?? null });
   }
+  const accessConfig = { actions: actionCatalogue(kernel), clock: systemClock };
   const config = {
     pool: db.pool,
     routeKey,
     clock: systemClock,
-    access: real.access({ actions: actionCatalogue(kernel), clock: systemClock }),
+    access: real.access(accessConfig),
   };
   const meaning: PublicFilterProjectionMeaning = { digest, release };
-  return { db, real, accounts, config, meaning, create, propose, post, call };
+  const nativeAccess = () => createAccess({ ...accessConfig, auth: real.auth });
+  return { db, real, accounts, config, meaning, create, propose, post, call, nativeAccess };
 }
 export type Fixture = Awaited<ReturnType<typeof fixture>>;
 export const home = (subject: string) => partitionOf(routeOf(subject)!);
