@@ -89,13 +89,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       query.values[0][0] === changedKeyword
     )
       keywordObservations++;
+    const packetKeywords = typeof query === 'object' ? query.values?.at(-4) : undefined;
     if (
       changedKeyword &&
       typeof query === 'object' &&
       query.name === keywordClosingPacket &&
       query.values?.at(-1) === true &&
-      Array.isArray(query.values.at(-4)) &&
-      query.values.at(-4)[0] === changedKeyword
+      Array.isArray(packetKeywords) &&
+      packetKeywords[0] === changedKeyword
     ) {
       return Promise.resolve(result).then((reply) => {
         const group = reply.rows[0]?.identity?.direct_scope?.group;
