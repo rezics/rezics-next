@@ -51,7 +51,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Q31 bounded text and prefix | Implemented | `66a9584af4271` preserves a third result for incomplete text and prefix, including under Boolean negation, and passes unresolved candidates to the caller. The existing native case exercises cap-plus-one current text under index lag through Search, continuation and Suggest. A pinned receipt for that specific case remains open in this audit. [Native case](../../../services/kernel/test/search/current-text-coverage-native.test.ts) |
 | Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
 | Q2 universal stateless cursors and zero WAL | Declined | Exact retirement, lost replies, selected population and continued current disclosure require recoverable witness state. The selected bound-preserving Home and Search mechanisms are `2b1dfc0af0663`, `ac5cd68345fca` and `11af549861a45`. |
-| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. The full external Search cut still needs source, disclosure and physical generation witnesses. A single cross-owner PostgreSQL snapshot cannot establish the current OpenSearch cut on its own. |
+| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. External Search still needs the native source, disclosure and physical generation witnesses. |
 | Phase 2 transaction-only erasure pointer and local rate bucket | Declined | Immutable Source and each recoverable artifact/role must remain discoverable. Speculative replica credits can strand unused quota, and charging within a rolled-back command changes the accepted-attempt budget. Exact duplicate capture removal and birth name changes are installed. |
 | Phase 2 asynchronous Context, effect receipts and Auth consent | Implemented | `1eacbebb65240` moves Context repair to its native worker, `be443686df82d` batches Source roles, and `c983f9575c006` groups contiguous receipt-only admissions. The current Auth consent worker advances a bounded account/client page. Higher fanout and release qualification remain distinct gates. |
 | Phase 2 fused Create and cross-home transport | Incomplete | `792d39f9bee81` runs the ordinary single-label Source membership, Fact, subject count, initial Page and Source seal in one native exchange when the Page closes immediately. Current authority, the real receipt and outbox fence, deferred validation and durable commit retain their boundaries. Shared bulk can keep separate, ordered per-home checkpoint acknowledgements. A claim that a Book has never been cited needs authoritative current credit evidence before skipping the reverse lookup. |
@@ -3847,3 +3847,44 @@ dependency. Mixed Kernel capacity remains tracked in the single-A
 receipt.
 [Display Definitions owner](../../../apps/web/src/subject/definitions.ts) ·
 [Search facet dependency](../../../apps/web/src/search/search-application.ts)
+
+### Current identity in the Book keyword closing packet
+
+`e90e2e517c3bf` confirms the stock rank's original singleton keyword
+basis in the existing native keyword closing statement on FINAL.
+Both checks used the same routed point and native decoder on the
+same repeatable-read client. The packet requests and prices the
+additional point only for the matching keyword. The live basis must
+equal the one captured before scoring. Other windows and incomplete
+packet coverage use the standalone point. The candidate, card, Source,
+and physical generation guards retain their own observations.
+
+In the 16 recorded distinct A first pages at width eight, the
+standalone FINAL point averaged 0.83 ms and the interval through the
+next packet submission averaged 1.32 ms. Eliminating the entire
+interval represents at most 0.20 normal permits at 150 first pages
+per second on that trace. The scoped acceptance is one standalone
+point before rank and one combined point at FINAL, with the changed
+singleton still refusing the response. The matched A mixed receipt
+continues to establish the throughput baseline.
+[Width-eight A trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/native-a.log) ·
+[Native keyword closing reader](../../../services/kernel/src/semantic/search-relations.ts) ·
+[Stock FINAL](../../../services/kernel/src/search/public-filter-consumer.ts)
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-book-keyword-close.sh e90e2e517c3bf4f330108796e6101958913cd262 a,c
+```
+
+C `mxeihu34-5eb6d037` passed the mounted Book journey and native
+keyword projection in one isolated allocation, with 561 assertions
+and zero reruns. A connected before the runner selected C under host
+pressure. The mounted trace counted one standalone point and one
+combined closing packet. The changed singleton in the closing
+response returned HTTP 409 before disclosure. Exact first pages,
+continuations, linked Detail, admission pressure, lost opening
+acknowledgement, current withdrawal and physical generation
+replacement all passed. The runner kept PostgreSQL durability and
+the two publication owners active. `70da7c438eee9` narrows a test
+operand in TypeScript and the tested production source is identical.
+[C runtime output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-keyword-close-e90e2e517c3b-a,c.log) ·
+[C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-keyword-close-e90e2e517c3b-a,c.jsonl)
