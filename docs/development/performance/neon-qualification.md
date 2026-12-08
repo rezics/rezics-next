@@ -3257,3 +3257,82 @@ not repeated after their passing receipts. No new scheduled mixed result
 was obtained.
 [Candidate runtime and compiler receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/candidate-recheck/check-output.txt#L1203) ·
 [Candidate check cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/candidate-recheck/cleanup.json)
+
+### Current keyword and List observations at FINAL
+
+`79889ea72a379` attaches the current keyword headers, selected-statement
+seeks and absence cursors to one bounded statement on the existing FINAL
+client. The statement checks the opening home epochs before its seeks.
+It retains the original per-home limit and caps the combined selection at
+4,096 rows. A certified absence still needs current singleton identity.
+The direct identity observation retains its field order for the existing
+fingerprint. Unavailable direct identity and wider groups use the ordinary
+readers. Current disclosure, imported fences and activation remain live checks.
+
+The guarded List input carries its own anonymous Access observation on the
+same snapshot. Its decision checks the exact List IDs, with each visible
+row still required to match the security revision from List preparation.
+Summary and lookahead keep their own decisions. An unsupported or incomplete
+packet uses the ordinary Access formula. The native fixture tests both
+fallback and a stale List revision after Summary has closed successfully.
+
+The A command uses the ordinary durable fixture and the existing cohort
+instrumentation in the same allocation. The comparator is the prior
+`64d028fd6c2d5` width-eight cohort trace under the same single permit and
+queue configuration. Its timing covers the intervening Search changes,
+including candidate provenance and reference release. The mounted, Source
+and card checks test the specific closing decisions independently.
+
+```sh
+bash .temp/neon-performance-audit/book-closing-packets/run-a.sh 79889ea72a37976dab718390cf58af868c5a53ec
+```
+
+[Keyword authority](../../../services/kernel/src/semantic/search-relations.ts) ·
+[List input snapshot](../../../services/kernel/src/semantic/list-input-page.ts) ·
+[List decision](../../../services/kernel/src/semantic/list-presentation.ts)
+
+Run `mxeb0bwj-6d5de38a` on A returned all 52 timed first pages exactly.
+The eight warm continuations were exact and terminal, with both indexes
+published. The table compares median cohort results over the two trials
+at each width. Each timed cohort ran under one normal permit and a queue
+of 16. The measured permit interval excludes the blocker.
+
+| Queries | Width | Held ms per exact page before / after | SQL per cohort before / after |
+| --- | ---: | ---: | ---: |
+| Identical | 1 | 152.25 / 103.31 | 72 / 63 |
+| Identical | 4 | 82.09 / 81.97 | 233 / 200 |
+| Identical | 8 | 77.19 / 64.31 | 441 / 376 |
+| Distinct | 1 | 145.11 / 100.20 | 72 / 63 |
+| Distinct | 4 | 132.54 / 103.85 | 279 / 243 |
+| Distinct | 8 | 128.03 / 102.55 | 555 / 483 |
+
+In the 16 distinct width-eight pages, the closing transaction went from
+22 to 18 SQL submissions and from 35.97 to 25.00 ms elapsed per page.
+Each first page executed the composed keyword close, guarded List Access
+read and combined rank-reference release once. Opening identity and
+Source went from 12 to seven submissions and from 14.25 to 8.66 ms
+elapsed. The separate mixed workload still determines the capacity floor.
+[Cohort receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/native-a.log#L1313) ·
+[Cohort grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/grade.json) ·
+[Transaction grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/permit-transactions.json)
+
+The combined check exited 0 with 806 assertions across the cohort,
+mounted HTTP, Book card and native relation cases. It covered current
+positive and absent keyword evidence, a false List security floor, the
+standalone Access fallback, exact pages with linked Detail, Create replay,
+and publication recovery after withdrawal. All selected checks ran in
+one isolated allocation with PostgreSQL durability enabled. Runtime
+repeats were zero. The full compiler logged diagnostics outside the
+scoped files. [Complete check output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/check-output.txt#L1383) ·
+[Verified A cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/cleanup.json)
+
+The next A mixed command pins the same product revision. Its eight harness
+fingerprints match the preceding single-listener mixed receipt, including
+the listener, load driver and primary Detail instrumentation. The fixture
+again generates its own identities.
+
+```sh
+bash .temp/neon-performance-audit/book-closing-packets/mix/run-a.sh 79889ea72a37976dab718390cf58af868c5a53ec
+```
+
+[Matched input check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/mix/mixed-input-match.log)
