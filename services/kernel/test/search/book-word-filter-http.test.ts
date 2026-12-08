@@ -54,7 +54,44 @@ async function reach(reached: Promise<void>, label: string, budgetMs: number): P
 test('ordinary Book filter HTTP serves exact pages and current details across a Discovery rebuild', async () => {
   const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
   const compiler = spyOn(discoveryFilter, 'compileDiscoveryConsumerCapture');
+  const queryNative = Client.prototype.query;
   const sql = spyOn(Client.prototype, 'query');
+  const openingQuery = 'semantic_privacy_discovery_named_opening_start_v3';
+  const plannedOpenings = () =>
+    sql.mock.calls.filter(([query]: readonly unknown[]) => {
+      return (
+        query &&
+        typeof query === 'object' &&
+        'name' in query &&
+        query.name === openingQuery &&
+        'values' in query &&
+        Array.isArray(query.values) &&
+        typeof query.values[7] === 'string'
+      );
+    });
+  let loseOpeningCommit = false;
+  let commitClient: Client | undefined;
+  let unconfirmedObservation: string | undefined;
+  let lostCommit = false;
+  sql.mockImplementation(function (this: Client, ...args: unknown[]) {
+    const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
+    const result = Reflect.apply(queryNative, this, args);
+    if (loseOpeningCommit && typeof query === 'object' && query.name === openingQuery) {
+      if (typeof query.values?.[7] === 'string' && typeof query.values[0] === 'string') {
+        loseOpeningCommit = false;
+        commitClient = this;
+        unconfirmedObservation = JSON.parse(query.values[0])[0].observation;
+      }
+    }
+    if (commitClient === this && (typeof query === 'string' ? query : query.text) === 'COMMIT') {
+      commitClient = undefined;
+      return Promise.resolve(result).then(() => {
+        lostCommit = true;
+        throw Object.assign(new Error('Lost first-window COMMIT acknowledgement'), { code: 'ECONNRESET' });
+      });
+    }
+    return result;
+  } as typeof queryNative);
   const parentCompilations = () =>
     compiler.mock.calls.filter(
       ([capture, , registry]) =>
@@ -316,6 +353,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const setup = `BEGIN ISOLATION LEVEL REPEATABLE READ; ${bookPopulationGenericPlans}`;
     expect(firstQueries.filter((query) => query === setup)).toHaveLength(1);
     expect(firstQueries).not.toContain(bookPopulationGenericPlans);
+    expect(plannedOpenings()).toHaveLength(1);
+    expect(firstQueries.some((query) => query?.includes('INSERT INTO search.public_filter_coverage_page'))).toBe(false);
     expect(parentCompilations()).toBeGreaterThan(0);
     exactHits(first.hits, ordered);
     expect(visible).toBe(ids.length);
@@ -351,6 +390,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     // Both borrowers check their own durable member and current cut at FINAL.
     expect(queries('stock_book_rank_window_v2')).toHaveLength(1);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(2);
+    expect(plannedOpenings()).toHaveLength(2);
     sql.mockClear();
     const [ordinarySplit, peerSplit, lastSplit] = opened.map(({ response, body, detail }) => {
       expect(response.status, detail).toBe(200);
@@ -446,13 +486,28 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(fromLastReader.hits).toEqual(ordinaryLast.body.hits!);
     expect(fromLastReader.next).toBeNull();
     expect(await retainedRank()).toEqual(paid);
+    sql.mockClear();
     const editorPage = page(await send(10, undefined, 'editor'), predecessor.generation);
     exactHits(editorPage.hits, ordered);
     expect(editorPage.next).toBeNull();
+    expect(plannedOpenings()).toHaveLength(1);
     const split = page(await send(1, undefined, 'editor'), predecessor.generation);
     expect(split.hits).toEqual(editorPage.hits.slice(0, 1));
     expect(split.next).toEqual(expect.any(String));
     await assertLiveRankCut(authoredFilter);
+    loseOpeningCommit = true;
+    const unacknowledged = await send(10, undefined, 'editor');
+    expect(lostCommit).toBe(true);
+    expect(unacknowledged.response.status).toBe(503);
+    expect(unacknowledged.serving.some(({ stage }) => stage === 'query')).toBe(false);
+    await until('The unconfirmed opening kept its physical PIT', 30_000, async () => {
+      const { rows } = await fixture.inspect<{ released: boolean }>(
+        `SELECT count(*) FILTER (WHERE state='owned')=0 AND count(*) FILTER (WHERE state='released')>0 AS released
+         FROM search.public_filter_pit WHERE (partition_no,observation)=(0,$1)`,
+        [unconfirmedObservation],
+      );
+      return rows[0]?.released ? true : undefined;
+    });
     await until(
       'Subject setup never published its separate alias',
       30_000,

@@ -1787,7 +1787,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     prefix?: PublicFilterConsumerRefill,
     previous: string | null = null,
   ) {
-    return pageControl(page, 'plan', use.observation, id, { points: 8, keys: 18, writes: 1 }, () => [
+    return pageControl(page, 'plan', use.observation, id, { points: 8, keys: 18, writes: 1 }, () =>
+      pagePlanValues(page, id, use, ceiling, prefix, previous),
+    );
+  }
+  function pagePlanValues(
+    page: Page,
+    id: string,
+    use: CustodyUse,
+    ceiling: number,
+    prefix?: PublicFilterConsumerRefill,
+    previous: string | null = null,
+  ) {
+    return [
       locatorHome(use.observation),
       use.observation,
       id,
@@ -1799,7 +1811,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       previous,
       ceiling,
       encodePageWork(page.m.cost),
-    ]);
+    ] as const;
   }
   async function beginPage(
     page: Page,
@@ -1872,8 +1884,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const plan = () => planPage(page, id, use, ceiling);
     const sourceStart = async () => {
       if ('client' in handoff) {
-        await plan();
-        return handoff.start(q, page.context);
+        reservePageWork(page, { points: 8, keys: 18, writes: 1 });
+        // Preserve the PLAN reservation encoded in the new page's initial work.
+        const values = page.m.fundSql(singlePageControls.plan.text, () => [...pagePlanValues(page, id, use, ceiling)]);
+        return handoff.start(q, page.context, { reference: use.token, ceiling, work: values[10] as string });
       }
       const moved = await handoff.transfer(q, handoff.previous, adopted, {
         context: page.context,

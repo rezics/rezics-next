@@ -189,9 +189,8 @@ const cleanDiscoveryStart = (population: string) =>
     ),
   ).start;
 const cleanDiscoveryResumeStart = cleanDiscoveryStart(cleanDiscoveryPopulation);
-const cleanDiscoveryOpeningStart = cleanDiscoveryStart(
-  namedDiscoveryPopulation.replace('c.legacy_population_clock,', '').replace(populationOriginal, ''),
-);
+const namedDiscoveryPageStart = `/* semantic.privacy-start */
+  SELECT proof FROM semantic.start_named_discovery_book_page($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`;
 const cleanStableBookPopulationFinal = discoveryRankFinal(
   stableBookRankOperands,
   stableBookRankProof,
@@ -229,16 +228,18 @@ const namedStableBookPopulationFinal = discoveryRankFinal(
       'AND r.consumer=i.consumer',
     ),
 );
-const cleanDiscoveryResumes = new WeakMap<
-  PublicFilterConsumerContext,
-  Readonly<{ pool: Pool; queried: string; bootstrap: string; namedOpening?: true }>
->();
+export type NamedBookPagePlan = Readonly<{ reference: string; ceiling: number; work: string }>;
+type CleanDiscoveryResume = Readonly<{
+  pool: Pool;
+  queried: string;
+  bootstrap: string;
+  namedOpening?: true;
+  plan?: NamedBookPagePlan;
+}>;
+const cleanDiscoveryResumes = new WeakMap<PublicFilterConsumerContext, CleanDiscoveryResume>();
 
 /** The immutable Source cut selects a plan. START still reads current coverage on its own snapshot. */
-export function retainCleanDiscoveryResume(
-  context: PublicFilterConsumerContext,
-  cut: Readonly<{ pool: Pool; queried: string; bootstrap: string; namedOpening?: true }>,
-): void {
+export function retainCleanDiscoveryResume(context: PublicFilterConsumerContext, cut: CleanDiscoveryResume): void {
   cleanDiscoveryResumes.set(context, cut);
 }
 
@@ -859,6 +860,7 @@ async function readPopulations(
         : undefined;
     const cleanResume = resume?.pool === pool && resume.queried === member.queried ? resume : undefined;
     if (cleanResume) cleanDiscoveryResumes.delete(requests[0]!.context);
+    const namedStart = cleanResume?.namedOpening === true;
     const stableBook = discovery && member.rank_seal_transaction !== undefined;
     const start = requests[0]!.start;
     const opening = stableBook ? cleanBookPopulationStart(pool, member.queried, start) : undefined;
@@ -867,8 +869,8 @@ async function readPopulations(
     const role = final ? 'final' : 'start';
     const sql = (
       cleanResume
-        ? cleanResume.namedOpening
-          ? cleanDiscoveryOpeningStart
+        ? namedStart
+          ? namedDiscoveryPageStart
           : cleanDiscoveryResumeStart
         : handedOff
           ? handedOffDiscoveryStart
@@ -896,6 +898,9 @@ async function readPopulations(
       members.length,
       MAX_PAGE_COST,
       ...(handedOff ? [handedOff.proof] : cleanResume ? [cleanResume.bootstrap] : []),
+      ...(namedStart
+        ? [cleanResume.plan?.reference ?? null, cleanResume.plan?.ceiling ?? null, cleanResume.plan?.work ?? null]
+        : []),
     ];
     const shared = costs[0]!;
     shared.statements++;
@@ -903,8 +908,8 @@ async function readPopulations(
     dispatched = true;
     const query = {
       name: cleanResume
-        ? cleanResume.namedOpening
-          ? 'semantic_privacy_discovery_named_opening_start_v2'
+        ? namedStart
+          ? 'semantic_privacy_discovery_named_opening_start_v3'
           : 'semantic_privacy_discovery_clean_resume_start_v1'
         : handedOff
           ? 'semantic_privacy_discovery_handed_off_start_v2'
@@ -926,9 +931,9 @@ async function readPopulations(
       query_timeout: Math.max(1, deadline - Date.now()),
     };
     // A linked role stays on its native transaction. Other roles read current owner state.
-    const result = await withRequestDeadline(deadline, async () => {
+    const rows = await withRequestDeadline(deadline, async () => {
       if (!joined)
-        return withBoundedReadConnection(pool, deadline, (client) => client.query<Row>(query), {
+        return withBoundedReadConnection(pool, deadline, async (client) => (await client.query<Row>(query)).rows, {
           isUncertainSettledQueryError: () => true,
         });
       if (cleanStableBook && !search.coverageRoleGenericPlans?.(requests[0]!.context, pool, joined)) {
@@ -943,18 +948,21 @@ async function readPopulations(
         await joined.query(settings);
         query.query_timeout = Math.max(1, deadline - Date.now());
       }
-      return joined.query<Row>(query);
+      if (namedStart) {
+        const result = await joined.query<{ proof: Row }>(query);
+        return result.rows.map(({ proof }) => proof);
+      }
+      return (await joined.query<Row>(query)).rows;
     });
-    shared.bytes += search.encodedStateByteLength(result.rows);
-    if (!result.rows.length) {
+    shared.bytes += search.encodedStateByteLength(rows);
+    if (!rows.length) {
       if (!handedOff && !publication && discovery && !cleanResume) chargeDiscoveryBookWithdrawalRead(shared);
       accounted = true;
       requireDeadline();
       return unready();
     }
-    if (result.rows.length !== 1 || result.rows[0]!.slot !== 0)
-      throw new TypeError('Incomplete native population binding');
-    const observations = result.rows.map((row, slot) => {
+    if (rows.length !== 1 || rows[0]!.slot !== 0) throw new TypeError('Incomplete native population binding');
+    const observations = rows.map((row, slot) => {
       const member = members[slot]!;
       const observed = populationResult(
         row,

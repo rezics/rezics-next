@@ -12,6 +12,7 @@ import {
   readHandedOffDiscoveryStart,
   readPublicFilterPopulation,
   retainCleanDiscoveryResume,
+  type NamedBookPagePlan,
 } from './public-filter-coverage-population.ts';
 import {
   readOriginalPublicFilterProjectionPage,
@@ -820,6 +821,7 @@ export type FreshPitBookAdoption = Readonly<{
   start(
     queried: PublicFilterQueriedObservation,
     context: PublicFilterConsumerContext,
+    plan: NamedBookPagePlan,
   ): Promise<PrivacyReductionObservation>;
 }>;
 /** Lock the exact unissued claim before classifying its current Book rank proof. */
@@ -4171,7 +4173,7 @@ export function createNativePublicFilterSourceBinding(
                     configuration: bootstrap.definition.source.configuration,
                     registered_definition: definitionPayload,
                   },
-                  async start(queried, context) {
+                  async start(queried, context, plan) {
                     const q = structuredClone(queried);
                     if (
                       context.deadline !== deadline ||
@@ -4189,6 +4191,7 @@ export function createNativePublicFilterSourceBinding(
                       queried: ports.search.encodeState(q),
                       bootstrap: id,
                       namedOpening: true,
+                      plan,
                     });
                     return readPublicFilterPopulation(
                       pool,
