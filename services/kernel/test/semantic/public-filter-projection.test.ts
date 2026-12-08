@@ -19,6 +19,7 @@ import { readIdentitySubjectScope } from '../../src/semantic/identity-subject-sc
 import identityPoints from '../../src/semantic/public-filter-identity-points.sql';
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
 import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
+import bookContent from '../../src/semantic/search-candidate-content.sql';
 import bookTerms from '../../src/semantic/search-candidate-terms.sql';
 import {
   openingBookTermKeywordPage,
@@ -1146,14 +1147,15 @@ test('native public Subject identity batches retain the same anchors without cre
     expect(termsRead.filter((sql) => sql === identityPoints.sql)).toHaveLength(1);
     expect(termsRead.filter((sql) => sql.includes("set_config('enable_seqscan','off',true)"))).toHaveLength(2);
     expect(termsRead).not.toContain('SET LOCAL enable_seqscan = off');
-    expect(termsRead.filter((sql) => sql === bookTerms.sql)).toHaveLength(1);
-    expect(termsRead.filter((sql) => sql === bookStatements.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql === bookContent.sql)).toHaveLength(1);
+    expect(termsRead).not.toContain(bookTerms.sql);
+    expect(termsRead).not.toContain(bookStatements.sql);
     expect(termsRead.filter((sql) => sql === releaseBodies.sql)).toHaveLength(0);
     expect(termsRead.filter((sql) => sql.includes('FROM semantic.definition_activation'))).toEqual([
       identityPoints.sql,
     ]);
     const identityRead = termsRead.indexOf(identityPoints.sql);
-    const statementRead = termsRead.indexOf(bookStatements.sql);
+    const statementRead = termsRead.indexOf(bookContent.sql);
     expect(identityRead).toBeLessThan(statementRead);
     expect(termsRead.slice(identityRead, statementRead).some((sql) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/.test(sql))).toBe(
       false,
@@ -1338,6 +1340,7 @@ test('native public Subject identity batches retain the same anchors without cre
       identityPoints.sql,
     ]);
     expect(mismatchedReads).not.toContain(bookStatements.sql);
+    expect(mismatchedReads).not.toContain(bookContent.sql);
     const historical = await f.create('schema:Book', {
       'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
     });
