@@ -34,7 +34,7 @@ native Book identity check.
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. `64d028fd6c2d5` applies the singleton keyword proof to stock PIT ranks and reaches each sparse fixture pair in one first-page DFS window. The general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. `edb8ac1c404e2` counts the same native validation bytes without re-encoding. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. [Native meter](#native-validation-byte-accounting) |
 | P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. `6aef64da5ecba` releases Discovery relay grants during reverse-credit reads. The durable-ready switch and birth-only lookup bypass are declined. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
-| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. `75864dd7f4171` removes one Source allocation submission on the ordinary single-label path. `dc91cab5c9b62` consolidates four Book home writes into one on the exact initial label path. [Book counters](#apply-exact-book-counters-once-at-initial-label-close) · [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
+| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. `75864dd7f4171` removes one Source allocation submission on the ordinary single-label path. `dc91cab5c9b62` consolidates four Book home writes into one on the exact initial label path. `bd361cf327856` reuses the native birth proof to remove two separate authorship validation submissions. [Book counters](#apply-exact-book-counters-once-at-initial-label-close) · [Authorship proof](#reuse-source-enrollment-for-original-authorship) · [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
 | P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions and temporal GiST replacement still require owner-specific layout and native scale qualification. The current 1 TiB placement fails 1B authored Books with intact erasure inventory and fails 3B and 10B even before counting that inventory. Alternate representations and mixed-object placements remain open. [Book storage floor](#book-storage-floor-on-a) |
 | P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `b008c2b2eb99a` removes the Global Subject subview round trip. The combined Subject view and Search facets proposals and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
@@ -5695,3 +5695,41 @@ bash .temp/neon-performance-audit/neon-direct-batch/named-book-behind/run.sh
 
 [Exact closing timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/native-a.log) ·
 [Indexed candidate parity and time](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/named-book-behind/local-fixed.log)
+
+
+### Reuse Source enrollment for original authorship
+
+In `bd361cf327856`, the existing original erasure Source statement
+proves the exact new Subject and its first creation revision in
+the current command. Both native resource validators consume that
+evidence during grant initialization. The native manifest tracks
+each initializer separately and the transaction still writes both
+grants. A subsequent Terms revision retains its ordinary validator.
+
+B `mxezrx0t-364d512a` at that commit passed three selected tests
+and 473 assertions in a single durable allocation. The birth test
+observed zero standalone validation submissions for both declared
+resources across four ordinary Book births, including the
+multilingual path, and one on each later Terms revision. It
+verified the Source set, label publication, complete erasure
+inventory and exact idempotent replay. The timeout case rolled
+back a fresh Book before its receipt committed. The mounted
+Search case verified exact first pages, continuations and linked
+Detail, current withdrawal, replay and physical Discovery
+replacement with Subject publication active.
+
+The run reused all 2,516 SQL analyses and reran zero files.
+Host pressure accounted for 200.31 seconds of dependency
+preparation, including recovery waits and healthy dwell. The
+Kernel check took 225.30 seconds. Scoped lint and formatting
+passed locally. The combined run used the tests-only entry
+point. A full compiler check and a new matched A capacity score
+remain open. Price the two removed submissions with the next
+batch of material changes.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-authorship-birth/run-mounted.sh bd361cf327856
+```
+
+[Mounted regression output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-authorship-birth/native-mounted.log) ·
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-authorship-birth/native-mounted.jsonl)
