@@ -3,6 +3,7 @@ import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Item } from './contract/item-values.ts';
 import { RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
+import { observedActiveRelease, routeZeroReleasePointer } from './definition-release-read.ts';
 import { withReadTransaction } from './read.ts';
 import readRelatedStatement from './read-related.sql';
 import readRelatedIdentities from './read-related-identities.sql';
@@ -105,15 +106,13 @@ function isPool(value: Pool | PoolClient): value is Pool {
   return typeof (value as Pool).connect === 'function' && typeof (value as PoolClient).release !== 'function';
 }
 
-/** Labels of the requested ids, following one redirect, from this related-read episode. */
-export async function readRelated(
-  db: Pool | PoolClient,
+function relatedReader(
   ids: readonly string[],
   authorize?: (visible: ReadonlySet<string>) => Promise<ReadonlyMap<string, boolean>>,
+  observed?: Map<string, RelatedState>,
 ) {
-  assertBatch(ids, 'A related read accepts at most 256 ids');
-  const assemble = async (client: PoolClient) => {
-    const episode: RelatedEpisode = { ids: [] };
+  return async (client: PoolClient) => {
+    const episode: RelatedEpisode = observed ? { ids: [...ids], pending: Promise.resolve(observed) } : { ids: [] };
     const states = await loadRelatedInEpisode(client, ids, episode);
     const decisions = authorize
       ? await authorize(new Set(ids.filter((id) => states.get(id)?.visibility === 'visible')))
@@ -143,6 +142,48 @@ export async function readRelated(
     }
     return related;
   };
+}
+
+/** Labels of the requested ids, following one redirect, from this related-read episode. */
+export async function readRelated(
+  db: Pool | PoolClient,
+  ids: readonly string[],
+  authorize?: (visible: ReadonlySet<string>) => Promise<ReadonlyMap<string, boolean>>,
+) {
+  assertBatch(ids, 'A related read accepts at most 256 ids');
+  const assemble = relatedReader(ids, authorize);
   if (isPool(db)) return withReadTransaction(db, assemble);
   return assemble(db);
+}
+
+/** Project one Book reference and the active Definitions pointer on the same native snapshot. */
+export async function readBookRelatedReference(client: PoolClient, id: string) {
+  const ids = [id];
+  const bindings = relatedBindings(ids);
+  const missing = { references: {}, active: null, genericPlan: false };
+  if (!bindings.subject_ids.length) return missing;
+  const query = readRelatedStatement['~standard'].query;
+  const {
+    rows: [row],
+  } = await client.query<
+    RelatedState & { releaseDigest: string | null; releaseHead: number | null; planCacheMode: string | null }
+  >({
+    name: 'semantic_book_related_subject_and_release_v1',
+    text: `SELECT related.*, definitions.digest AS "releaseDigest", definitions.head AS "releaseHead",
+        CASE WHEN related.redirect IS NULL AND definitions.head IS NOT NULL
+          THEN set_config('plan_cache_mode', 'force_generic_plan', true) END AS "planCacheMode"
+      FROM (${readRelatedStatement.sql.replace(/;\s*$/, '')}) related
+      LEFT JOIN LATERAL (${routeZeroReleasePointer().replace(/;\s*$/, '')}) definitions
+        ON related.visibility='visible'`,
+    values: [...query.encode(bindings)],
+  });
+  if (!row) return missing;
+  const { releaseDigest, releaseHead, planCacheMode, ...state } = row;
+  const observed = new Map([[state.id, { ...state, labels: state.labels ?? {} }]]);
+  const references = await relatedReader(ids, undefined, observed)(client);
+  const active =
+    Object.hasOwn(references, id) && releaseDigest !== null && releaseHead !== null
+      ? await observedActiveRelease(client, { digest: releaseDigest, head: releaseHead })
+      : null;
+  return { references, active, genericPlan: planCacheMode === 'force_generic_plan' };
 }

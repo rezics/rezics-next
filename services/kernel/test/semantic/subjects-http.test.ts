@@ -26,7 +26,7 @@ import anonymousPermission from '../../src/access/permission-check-anonymous.sql
 import permissionTime from '../../src/access/permission-time.sql';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import releaseExists from '../../src/semantic/definitions-exists.sql';
-import readRelatedPoints from '../../src/semantic/read-related.sql';
+import activeReleasePointer from '../../src/semantic/definitions-active.sql';
 import readRelatedVisibility from '../../src/semantic/read-subject-related-states.sql';
 import readLinkCheckpoint from '../../src/semantic/read-link-checkpoint.sql';
 import readSubjectIdentity from '../../src/semantic/read-subject-identity.sql';
@@ -636,7 +636,8 @@ test('public Detail shares one normal permit and one current permission observat
             writerId,
           );
         const labels = statements.findLastIndex(
-          (execution) => execution.statement === readRelatedPoints.sql && authorBinding(execution),
+          (execution) =>
+            execution.statement.includes('definitions.digest AS "releaseDigest"') && authorBinding(execution),
         );
         const summary = statements.findIndex(
           (execution) =>
@@ -651,9 +652,14 @@ test('public Detail shares one normal permit and one current permission observat
         const relatedRead = statements.slice(labels).filter((execution) => execution.connectionId === connectionId);
         const relatedCommit = relatedRead.findIndex((execution) => /^COMMIT/.test(execution.statement));
         expect(relatedCommit).toBeGreaterThan(0);
-        const relatedPermissions = relatedRead
-          .slice(0, relatedCommit)
-          .filter((execution) => execution.statement === anonymousPermission['~standard'].query.text);
+        const relatedSnapshot = relatedRead.slice(0, relatedCommit);
+        expect(
+          relatedSnapshot.some(({ statement }) => statement === activeReleasePointer['~standard'].query.text),
+        ).toBe(false);
+        expect(relatedSnapshot.some(({ statement }) => /^SET LOCAL plan_cache_mode/.test(statement))).toBe(false);
+        const relatedPermissions = relatedSnapshot.filter(
+          (execution) => execution.statement === anonymousPermission['~standard'].query.text,
+        );
         expect(relatedPermissions).toHaveLength(1);
         expect(relatedPermissions.every(authorBinding)).toBe(true);
         expect(

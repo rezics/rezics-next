@@ -92,7 +92,12 @@ import readHiddenStatement from './subject-read-hidden.sql';
 import { requireRelationRanges } from './relation-receiver-coverage.ts';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
 import readSourceMembers from './source-records-members.sql';
-import { loadRelated, loadRelatedIdentities, readRelated as readRelatedNative } from './related-subject-read.ts';
+import {
+  loadRelated,
+  loadRelatedIdentities,
+  readRelated as readRelatedNative,
+  type readBookRelatedReference,
+} from './related-subject-read.ts';
 import { readCoveredSubjectPrimary } from './subject-detail-primary-batch.ts';
 export type { RelatedState } from './related-subject-read.ts';
 import { RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
@@ -148,6 +153,7 @@ export type SubjectReadingPorts = SubjectReadingNativePort<
   SubjectFence
 > &
   Readonly<{
+    readBookRelatedReference?: typeof readBookRelatedReference;
     readPublishedBookSummary?(
       runtime: SubjectReadingRuntime,
       original: string,
@@ -2351,26 +2357,35 @@ async function readSubjectPage(
       pool,
       async (client) => {
         const allowed = mode === 'authorize' ? await decide(client, ids) : null;
+        const bookReference =
+          mode === 'book' && ids.length === 1 ? await ports.readBookRelatedReference?.(client, ids[0]!) : undefined;
         // Book labels stay provisional until the Summary batch authorizes their original ids.
-        const references = allowed
-          ? await application.readRelated(
-              client,
-              ids.filter((id) => allowed.get(id) === true),
-            )
-          : await application.readRelated(
-              client,
-              ids,
-              mode === 'book'
-                ? undefined
-                : (visible) =>
-                    decide(client, ids, async (_client, candidates) =>
-                      Object.fromEntries(candidates.map((id) => [id, visible.has(id)])),
-                    ),
-            );
+        const references =
+          bookReference?.references ??
+          (allowed
+            ? await application.readRelated(
+                client,
+                ids.filter((id) => allowed.get(id) === true),
+              )
+            : await application.readRelated(
+                client,
+                ids,
+                mode === 'book'
+                  ? undefined
+                  : (visible) =>
+                      decide(client, ids, async (_client, candidates) =>
+                        Object.fromEntries(candidates.map((id) => [id, visible.has(id)])),
+                      ),
+              ));
         if (mode !== 'book') return { references };
         const relatedIds = [...new Set(Object.entries(references).map(([id, value]) => value.redirect ?? id))];
-        const active = relatedIds.length ? await ports.readActiveRelease(client) : null;
-        if (active && relatedIds.length === 1) await client.query('SET LOCAL plan_cache_mode = force_generic_plan');
+        const active = bookReference
+          ? bookReference.active
+          : relatedIds.length
+            ? await ports.readActiveRelease(client)
+            : null;
+        if (active && relatedIds.length === 1 && !bookReference?.genericPlan)
+          await client.query('SET LOCAL plan_cache_mode = force_generic_plan');
         let originals: ReadonlyMap<string, boolean> | undefined;
         const decideReferences: SubjectSummaryBatchAuthorizer = async (snapshot, requested, eligibility) => {
           if (originals || !eligibility) return decide(snapshot, requested, eligibility);

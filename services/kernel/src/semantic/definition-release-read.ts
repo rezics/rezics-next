@@ -173,12 +173,23 @@ async function cachedActiveRelease(db: Db, mode?: 'native') {
   return cachedActiveReleaseFromHead(await activeHead(db, mode));
 }
 
-function routeZeroReleasePointer() {
+/** Composable pointer for a caller's current Global read snapshot. */
+export function routeZeroReleasePointer() {
   return memoizedValue(routeZeroReleasePointer, () => {
     if (releasePointer.params.length !== 1 || releasePointer.params[0] !== 'route')
       throw new TypeError('Unexpected native release pointer operands');
     return releasePointer.sql.replace(/\$1\b/g, '0');
   });
+}
+
+/** Resolve a pointer observed in the caller's snapshot, including a cold body read. */
+export async function observedActiveRelease(
+  db: Pick<Pool, 'query'>,
+  head: NonNullable<Awaited<ReturnType<typeof activeHead>>>,
+): Promise<ActiveRelease> {
+  const release = releases.get(head.digest) ?? (await readRelease(db as Db, head.digest));
+  if (!release) throw new Error('Active definition release is missing');
+  return { ...head, release };
 }
 
 export async function activeRelease(
@@ -202,9 +213,7 @@ export async function activeRelease(
     async (db) => {
       const active = await activeHead(db, mode);
       if (!active) return null;
-      const release = releases.get(active.digest) ?? (await readRelease(db, active.digest));
-      if (!release) throw new Error('Active definition release is missing');
-      return { ...active, release };
+      return observedActiveRelease(db, active);
     },
     deadline,
   );

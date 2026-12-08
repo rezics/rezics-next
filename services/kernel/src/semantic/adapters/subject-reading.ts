@@ -13,11 +13,13 @@ import { createSubjectReadingApplication, type SubjectReadingPorts } from '../su
 import type { SubjectReadingApplication } from '../subject-reading-application.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from '../contract/subject-values.ts';
 import { readAnchoredFences, readCurrentSourceFences } from '../fences.ts';
+import { readBookRelatedReference } from '../related-subject-read.ts';
 
 /** Native Content and Semantic producers used by the ordinary Subject reading composition. */
 export function createNativeSubjectReadingPort(): SubjectReadingPorts {
   const content = nativeContentLifecycle();
   return Object.freeze({
+    readBookRelatedReference,
     readContextSnapshot(connection, context) {
       if (context === GLOBAL_SUBJECT_CONTEXT) return Promise.resolve(null);
       return contextSnapshot(connection as Pool, context);
