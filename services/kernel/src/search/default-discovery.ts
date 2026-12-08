@@ -112,6 +112,7 @@ import {
   type BookPagePresentationClose,
   type PublicFilterCaptureWitness,
   type PublicFilterCoveragePage,
+  type BookFirstWindowSelection,
 } from './public-filter-coverage-page.ts';
 import type { PublicFilterProjectionMeaning, PublicFilterSource } from '../semantic/public-filter-source-contract.ts';
 import { BookAnchorSelectionPending } from './source.ts';
@@ -426,6 +427,7 @@ export function createDefaultDiscoverySearch(
   config: DefaultDiscoverySearchConfig,
   producers: DiscoveryProducerEntry,
 ): DefaultDiscoverySearch {
+  let retainedBookTextIncarnation: string | undefined;
   const freshness = new Map<number, ReturnType<typeof createFreshness>>();
   const registries = new Map<
     true | 'verified-agent',
@@ -521,6 +523,32 @@ export function createDefaultDiscoverySearch(
         if (target !== textTarget) throw new ProblemError('search_restart_required');
         return (textDisclosure ??= disclosureApplication.currentTextForIncarnation(target, uuid, () => deadline))
           .matcher;
+      }
+      async function prepareBookSnapshot(target: string, query: import('./text.ts').TextNode) {
+        const text = currentText(target).prepareTextQuery(query);
+        const decisions = prepareReadDecisions(context.access, {
+          actor,
+          actions: new Set(['subject:read']),
+          context: { pool: config.pool, deadline },
+        });
+        const [literal, access] = await Promise.allSettled([text.prepareLiterals(), decisions]);
+        if (literal.status === 'rejected') throw literal.reason;
+        if (access.status === 'rejected') throw access.reason;
+        return async <T extends { hits: readonly DiscoveryUnionHit[] }>(
+          client: AccessClient,
+          select: () => Promise<T>,
+        ) => {
+          const snapshot: BookPageSnapshot = { client, text, decisions };
+          bookSnapshot = snapshot;
+          try {
+            const value = await select();
+            if (!snapshot.opening) throw new BookSnapshotMiss();
+            const presentation = snapshot.opening.stage(value.hits);
+            return { value, presentation: await presentation.close(), afterFinish: presentation.afterFinish };
+          } finally {
+            bookSnapshot = undefined;
+          }
+        };
       }
       const observe = (
         stage: DiscoveryServingObservation['stage'],
@@ -653,6 +681,7 @@ export function createDefaultDiscoverySearch(
       };
       installPublicFilterCoveragePage(consumer, (nativeContext) => {
         let page: Promise<PublicFilterCoveragePage> | undefined;
+        let closedFirstWindow = false;
         let opened: PublicFilterCoveragePage | undefined;
         const open = (queried?: Parameters<typeof runtime.openDiscovery>[4]) =>
           (page ??= (async () => {
@@ -700,10 +729,44 @@ export function createDefaultDiscoverySearch(
           ...(mountedBookDisclosure && {
             captureBookFirstWindow: (plan: Parameters<PublicFilterCoveragePage['capture']>[0]) =>
               capture(plan, 'pit', true),
-            async queryBookFirstWindow(queried: PublicFilterQueriedObservation) {
+            async queryBookFirstWindow(
+              queried: PublicFilterQueriedObservation,
+              select?: Parameters<NonNullable<PublicFilterCoveragePage['queryBookFirstWindow']>>[1],
+            ) {
               const native = await open(queried);
-              const result = await (native.queryBookFirstWindow?.(queried) ?? native.queryDiscovery(queried));
-              observe('query', 'reason' in result ? result.reason : result.status);
+              let afterFinish: ((page: DiscoveryPage) => DiscoveryPage) | undefined;
+              let observedQuery = false;
+              const selection: BookFirstWindowSelection | undefined =
+                select &&
+                observeBookListOpening &&
+                config.bookCardPublications &&
+                config.readBookRankWindow &&
+                uuid === retainedBookTextIncarnation
+                  ? {
+                      checkDisclosure: mountedBookDisclosure.check,
+                      async prepare() {
+                        const snapshot = await prepareBookSnapshot(textTarget, select.text);
+                        return async (client, window) => {
+                          observe('query', 'queried');
+                          observedQuery = true;
+                          const selected = await snapshot(client, () => select.select(window));
+                          afterFinish = selected.afterFinish;
+                          return { ...selected.value, presentation: selected.presentation };
+                        };
+                      },
+                    }
+                  : undefined;
+              const result = native.queryBookFirstWindow
+                ? await native.queryBookFirstWindow(queried, undefined, selection)
+                : await native.queryDiscovery(queried);
+              if (!observedQuery || result.status !== 'queried')
+                observe('query', 'reason' in result ? result.reason : result.status);
+              if ('closedWindow' in result && result.closedWindow) {
+                if (!afterFinish) throw new ProblemError('index_not_ready');
+                closedFirstWindow = true;
+                observe('final', 'book_snapshot_closed');
+                observeBookListOpening?.({ kind: 'closed', afterFinish });
+              }
               return result;
             },
             retainStockRank: (execution: string, consumed: number) => opened?.retainStockRank?.(execution, consumed),
@@ -714,7 +777,8 @@ export function createDefaultDiscoverySearch(
             const native = await page;
             const remaining = config.observeServing ? nativeContext.deadline - config.deadlineNow() : undefined;
             try {
-              await native.finish(mountedBookDisclosure?.check, bookDisposition, closingBookPage());
+              if (!closedFirstWindow)
+                await native.finish(mountedBookDisclosure?.check, bookDisposition, closingBookPage());
             } catch (error) {
               if (config.observeServing)
                 observe('final', error instanceof ProblemError ? error.code : native.failure(error).reason, remaining);
@@ -1040,26 +1104,12 @@ export function createDefaultDiscoverySearch(
                     async selectOnSnapshot<T extends { hits: readonly DiscoveryUnionHit[] }>(
                       select: (terms: Awaited<ReturnType<RankedBookWindow['readBookTerms']>>) => Promise<T>,
                     ) {
-                      const text = currentText(result.physicalTarget).prepareTextQuery(plan.text!);
-                      await text.prepareLiterals();
-                      const decisions = await prepareReadDecisions(context.access, {
-                        actor,
-                        actions: new Set(['subject:read']),
-                        context: { pool: config.pool, deadline },
-                      });
+                      const snapshot = await prepareBookSnapshot(result.physicalTarget, plan.text!);
                       let afterFinish: ((page: DiscoveryPage) => DiscoveryPage) | undefined;
                       const selected = await result.finishOnSnapshot!(async (terms, client) => {
-                        const snapshot: BookPageSnapshot = { client, text, decisions: Promise.resolve(decisions) };
-                        bookSnapshot = snapshot;
-                        try {
-                          const value = await select(terms);
-                          if (!snapshot.opening) throw new BookSnapshotMiss();
-                          const presentation = snapshot.opening.stage(value.hits);
-                          afterFinish = presentation.afterFinish;
-                          return { value, check: checkPage(await presentation.close()) };
-                        } finally {
-                          bookSnapshot = undefined;
-                        }
+                        const selected = await snapshot(client, () => select(terms));
+                        afterFinish = selected.afterFinish;
+                        return { value: selected.value, check: checkPage(selected.presentation) };
                       });
                       if (!selected || !afterFinish) return;
                       await confirmBook();
@@ -1097,7 +1147,8 @@ export function createDefaultDiscoverySearch(
         currentSelectedCandidates: (keys) => read.currentSelectedCandidates(keys),
         async finish() {
           await read.finish();
-          if (Date.now() < deadline) textDisclosure?.retain();
+          if (Date.now() < deadline && textDisclosure?.retain() && mountedBookDisclosure)
+            retainedBookTextIncarnation = uuid;
         },
         ...(mountedBookDisclosure && {
           installBookPresentation(prepare: BookPagePresentationClose) {

@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { AccessClient } from '../request/access.ts';
 import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
 import { encode } from './public-filter-codec.ts';
-import type { DiscoveryConsumerQuery } from './discovery.ts';
+import type { DiscoveryConsumerQuery, DiscoveryUnionHit } from './discovery.ts';
 import type { BookKeywordIdentityClose, ReleaseActivation, SubjectSnapshot } from './source.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
 import type {
@@ -51,6 +51,33 @@ export class BookCardPresentationStale extends Error {}
 export class BookSnapshotMiss extends Error {}
 export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
 export type BookRankWait = (delayMs: number) => Promise<void>;
+export type QueriedBookWindow = Extract<DiscoveryConsumerQuery, { status: 'queried' }>;
+export type ClosedBookFirstWindow = Readonly<{
+  consumed: number;
+  disposition: BookPageDisposition;
+  stockRank?: import('./discovery-service.ts').BookRankWindowCursor;
+}>;
+export type BookFirstWindowQuery = DiscoveryConsumerQuery & { closedWindow?: ClosedBookFirstWindow };
+export type SelectBookFirstWindow = Readonly<{
+  text: import('./text.ts').TextNode;
+  select(window: QueriedBookWindow): Promise<{
+    consumed: number;
+    disposition: BookPageDisposition;
+    hits: readonly DiscoveryUnionHit[];
+  }>;
+}>;
+export type BookFirstWindowSelector = (
+  client: PoolClient,
+  window: QueriedBookWindow,
+) => Promise<{
+  consumed: number;
+  disposition: BookPageDisposition;
+  presentation: BookPageDisclosureCheck;
+}>;
+export type BookFirstWindowSelection = Readonly<{
+  prepare(): Promise<BookFirstWindowSelector>;
+  checkDisclosure: BookPageDisclosureCheck;
+}>;
 
 /** Request-local access to the SAME native consumer. This object is never serialized
  * or accepted as permission: every transition resolves the original native rows.
@@ -73,7 +100,11 @@ export type PublicFilterCoveragePage = Readonly<{
     refill?: PublicFilterConsumerRefill,
   ): Promise<DiscoveryConsumerQuery>;
   /** Private mounted Book selection. Finish or refill must settle this first window before publication. */
-  queryBookFirstWindow?(queried: PublicFilterQueriedObservation): Promise<DiscoveryConsumerQuery>;
+  queryBookFirstWindow?(
+    queried: PublicFilterQueriedObservation,
+    select?: SelectBookFirstWindow,
+    selection?: BookFirstWindowSelection,
+  ): Promise<BookFirstWindowQuery>;
   /** Keep the complete first execution under its native expiry owner for independent continuation. */
   retainStockRank?(
     execution: string,

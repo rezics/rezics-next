@@ -64,7 +64,13 @@ import {
   revalidateOwnerCurrentSummaries,
   type SearchDisclosureApplication,
 } from './disclosure-application.ts';
-import { openPublicFilterCoveragePage, type BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
+import {
+  BookSnapshotMiss,
+  openPublicFilterCoveragePage,
+  type BookFirstWindowQuery,
+  type BookPageDisclosureCheck,
+  type ClosedBookFirstWindow,
+} from './public-filter-coverage-page.ts';
 import {
   admitTaggedWorkPlan,
   taggedWorkEngineWindow,
@@ -836,6 +842,7 @@ function executeDiscoverySearch(
       let consumed = 0;
       let examined = 0;
       let exhausted = false;
+      let firstWindow: ClosedBookFirstWindow | undefined;
       let closedBookSnapshot = false;
       let terminalBookTerms: Awaited<ReturnType<RankedBookWindow['readBookTerms']>> | undefined;
       let retained = false;
@@ -983,12 +990,29 @@ function executeDiscoverySearch(
         scan: while (!terminal && !home) {
           const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
-            const batch = await (bookView &&
-            !refill &&
-            !preparedTraversal &&
-            round === 0 &&
-            coverage.queryBookFirstWindow
-              ? coverage.queryBookFirstWindow(queried)
+            const queryFirst =
+              bookView && !refill && !preparedTraversal && round === 0 && coverage.queryBookFirstWindow;
+            let attemptedSelection = false;
+            const batch: BookFirstWindowQuery = await (queryFirst
+              ? queryFirst(
+                  queried,
+                  admitted.text && !spacePopulation && !request.cursor
+                    ? {
+                        text: admitted.text,
+                        async select({ window, result }) {
+                          attemptedSelection = true;
+                          const { selected } = await selectRows(result.hits, window.exhausted, result.bookTerms, true);
+                          const prefix =
+                            selected.consumed === 0 || selected.consumed === result.hits.length
+                              ? window.examined
+                              : window.positions[selected.consumed - 1]! + 1;
+                          const atEnd = prefix === window.examined && window.exhausted;
+                          if (!atEnd && hits.length !== admitted.limit) throw new BookSnapshotMiss();
+                          return { consumed: prefix, disposition: atEnd ? 'close-exhausted' : 'keep-cursor', hits };
+                        },
+                      }
+                    : undefined,
+                )
               : coverage.queryDiscovery(queried, refill));
             if (batch.status !== 'queried') {
               retained = batch.status === 'preparing';
@@ -1026,6 +1050,19 @@ function executeDiscoverySearch(
               // FINAL still authorizes the exact ranked window after projection.
               const ranked = queried;
               observeBookFreshness(ranked.consumer, () => config.asOf(ranked));
+            }
+            if (batch.closedWindow) {
+              firstWindow = batch.closedWindow;
+              consumed = firstWindow.consumed;
+              exhausted = firstWindow.disposition === 'close-exhausted';
+              break;
+            }
+            if (attemptedSelection) {
+              hits.length = 0;
+              seen.clear();
+              selectedRaw.clear();
+              witnesses.clear();
+              bookCandidateChecks.length = 0;
             }
             const inSpace = new Set<string>();
             if (spacePopulation) {
@@ -1244,7 +1281,7 @@ function executeDiscoverySearch(
           }
         }
         const execution = last;
-        let stockRank: BookRankWindowCursor | undefined;
+        let stockRank = firstWindow?.stockRank;
         const bookExhausted =
           bookView &&
           exhausted &&
@@ -1325,7 +1362,9 @@ function executeDiscoverySearch(
             : terminalBook
               ? terminalBook.retain(consumed)
               : config.stockBookRank && bookView && !request.cursor && execution
-                ? (stockRank = coverage.retainStockRank?.(execution.execution, consumed))
+                ? firstWindow
+                  ? stockRank
+                  : (stockRank = coverage.retainStockRank?.(execution.execution, consumed))
                 : undefined;
           projected.next = exhausted
             ? null

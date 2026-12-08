@@ -76,7 +76,7 @@ import {
   reserveHeldSubjectPreparation,
 } from '../semantic/public-filter-held-subject.ts';
 import { planColdSubjectEnrollment } from '../semantic/public-filter-coverage-baseline.ts';
-import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
+import { currentReadSnapshot, withBookCommandReadSnapshot, withReadTransaction } from '../semantic/read.ts';
 import { relationSource } from '../semantic/search-relations.ts';
 import {
   readIdentitySourceProjection,
@@ -146,6 +146,7 @@ export function composeSearchNativePorts(): SearchNativePorts {
     createKnowledgeDiscoverySource,
     createSubjectSourceKeyPages,
     currentReadSnapshot,
+    withBookCommandReadSnapshot,
     deadlineClient,
     hasVerifiedReleaseDigest,
     identityEpochStore,

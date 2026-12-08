@@ -43,7 +43,10 @@ type SemanticColdEnrollmentApi = Pick<
   typeof import('../semantic/public-filter-coverage-baseline.ts'),
   'planColdSubjectEnrollment'
 >;
-type SemanticReadApi = Pick<typeof import('../semantic/read.ts'), 'currentReadSnapshot' | 'withReadTransaction'>;
+type SemanticReadApi = Pick<
+  typeof import('../semantic/read.ts'),
+  'currentReadSnapshot' | 'withReadTransaction' | 'withBookCommandReadSnapshot'
+>;
 type SemanticIdentityStoreApi = Pick<
   typeof import('../semantic/identity-adapters/index.ts'),
   'identityEpochStore' | 'recordIdentityEpochNativeCommit'

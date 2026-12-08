@@ -381,10 +381,15 @@ function currentTextMatcher(
   }
 
   function retain() {
-    if (!retained) return;
+    if (!retained) return false;
+    let published = false;
     for (const [key, entry] of cache.entries) {
-      if (entry.retain) retained.cache.set(key, entry.tokens, entry.bytes);
+      if (entry.retain) {
+        retained.cache.set(key, entry.tokens, entry.bytes);
+        published = true;
+      }
     }
+    return published;
   }
 
   return { matcher: { matchesText, matchesTexts, matchesPrefix, prepareTextQuery }, retain };

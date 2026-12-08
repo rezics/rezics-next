@@ -78,6 +78,7 @@ export let subjectSource: SearchNativePorts['subjectSource'];
 export let verifySubjectErasureSourceProof: SearchNativePorts['verifySubjectErasureSourceProof'];
 export let withOwnerFilterNativeRead: SearchNativePorts['withOwnerFilterNativeRead'];
 export let withReadTransaction: SearchNativePorts['withReadTransaction'];
+export let withBookCommandReadSnapshot: SearchNativePorts['withBookCommandReadSnapshot'];
 
 /** Composition installs one complete producer set explicitly; module evaluation installs nothing. */
 export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePorts {
@@ -158,6 +159,7 @@ export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePort
   verifySubjectErasureSourceProof = port.verifySubjectErasureSourceProof;
   withOwnerFilterNativeRead = port.withOwnerFilterNativeRead;
   withReadTransaction = port.withReadTransaction;
+  withBookCommandReadSnapshot = port.withBookCommandReadSnapshot;
   return installed;
 }
 
