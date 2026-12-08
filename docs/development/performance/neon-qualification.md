@@ -6058,10 +6058,28 @@ parent because the native command still proves each current predicate.
 Both A arms install the additive schema routine. The control source
 continues through the original calls on that schema.
 
+B `mxf3vhrf-04011ecd` stopped at schema preflight. Its dump changed only
+the function's dollar-quote delimiters. `fc9c48cec2852` matches that
+native dump. B `mxf42le1-da02ef60` used the corrected source, passed
+schema comparison and rebuilt the 2,521-file SQL analysis in 342.77 s.
+It reached and passed the warm submission counts, distinct-query reuse,
+stale-parent rollback, lost-grant cleanup and the exact opening and
+continuation controls. It also reached the replacement and withdrawal
+checks. The file exited 1 after 379 assertions when the first fresh
+size-one page after withdrawal received `search_restart_required` from
+`subject_home_position_changed`. This refusal has occurred on earlier
+pins. No stale disclosure was accepted in this run. The mounted case
+still owes the complete fresh paginated sequence. The home-position
+diagnostic runs on the same application source. The isolated A pair can
+price the opening change while that separate check runs. Adoption still
+requires matching native correctness and mixed work evidence.
+
 ```sh
-bash .temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/run-mounted.sh 9ba6c52495bed
-bash .temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/run-a.sh 9e52bfe535895 9ba6c52495bed
+bash .temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/schema-qualified/run-mounted.sh fc9c48cec2852
+bash .temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/home-position/run-mounted.sh fc9c48cec2852
+bash .temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/run-a.sh 9e52bfe535895 fc9c48cec2852
 ```
 
-[Mounted runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/run-mounted.sh) ·
+[Schema preflight diff](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/schema-dump-delimiters.diff) ·
+[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/schema-qualified/native-mounted.log#L273) ·
 [Paired A inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/paired-inputs.sha256)
