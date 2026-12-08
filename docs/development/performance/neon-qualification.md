@@ -1,13 +1,13 @@
 # Neon audit implementation and qualification
 
 The original audit reviewed `dev@40d15c0ea0adf`. The latest matched
-single-A control measured 75.60/5.00/1.50 timely correct Detail,
-Search and Create originals per second. Moving anonymous Detail
-authority into the holder read saved one SQL submission in the mounted
-test. Mixed goodput fell from 82.10 to 76.55/s and the branch withdrew
-the candidate. The earlier funded Book PIT transport yield and Book card
-input join were also withdrawn after matched regressions. Each comparison
-verified durable creates, replay and both physical publications.
+single-A pair measured 78.35/5.05/1.50 timely correct Detail, Search and
+Create originals per second in control and 76.05/7.30/1.30 with native
+Book candidate Access and the combined closing packet. Search goodput
+rose 44.55%, traced permit work per exact first page fell 14.30% and
+total goodput moved from 84.90 to 84.65/s. The pair verified durable
+creates, replay and both physical publications. The branch retains the
+two Search changes and records the Detail and Create tradeoffs.
 The target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
@@ -15,7 +15,7 @@ Reader transport, Space visibility, durable History positioning, and the
 native Book identity check.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
-[Latest matched mixed evidence](#matched-a-decision-on-native-anonymous-detail-authority) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
+[Latest matched mixed evidence](#matched-a-result-for-the-book-content-closing-packet) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
 [Earlier late-cut decision](#matched-a-decision-on-late-cut-recovery) ·
 [Earlier mixed timing diagnostic](#a-mixed-diagnostic-on-the-combined-start-and-source-birth)
 
@@ -60,7 +60,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Q31 bounded text and prefix | Implemented | `66a9584af4271` preserves a third result for incomplete text and prefix, including under Boolean negation, and passes unresolved candidates to the caller. The existing native case exercises cap-plus-one current text under index lag through Search, continuation and Suggest. A pinned receipt for that specific case remains open in this audit. [Native case](../../../services/kernel/test/search/current-text-coverage-native.test.ts) |
 | Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
 | Q2 universal stateless cursors and zero WAL | Declined | Exact retirement, lost replies, selected population and continued current disclosure require recoverable witness state. The selected bound-preserving Home and Search mechanisms are `2b1dfc0af0663`, `ac5cd68345fca` and `11af549861a45`. |
-| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. `3d5225df5e12b` and `b136d7f37fc49` reduce the direct retained opening from three native exchanges to one. The mixed comparison declined shared FINAL after no shared closes committed. The two-input FINAL join in `68554f3bdea60` passed focused correctness. `f611172c48bbb` withdrew it after matched A. `127fc40682331` observes current Book candidate Access on the identity cut with one fewer read transaction. The complete post-ranking read cut still needs the native Source, disclosure and physical generation witnesses. [Native candidate Access](#native-book-candidate-access-at-the-ranked-identity-cut) · [Closing inputs](#read-published-book-card-closing-inputs-together) · [Retained opening](#native-opening-for-retained-book-ranks) · [Shared FINAL comparison](#retained-book-opening-and-final-mixed-comparison) |
+| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. `3d5225df5e12b` and `b136d7f37fc49` reduce the direct retained opening from three native exchanges to one. The mixed comparison declined shared FINAL after no shared closes committed. The two-input FINAL join in `68554f3bdea60` passed focused correctness. `f611172c48bbb` withdrew it after matched A. `127fc40682331` observes current Book candidate Access on the identity cut with one fewer read transaction. `9e52bfe535895` combines current candidate content with the keyword closing packet for eligible Books. Matched A improved exact Search goodput from 5.05 to 7.30/s. The complete post-ranking read cut still needs the native Source, disclosure and physical generation witnesses. [Matched Book result](#matched-a-result-for-the-book-content-closing-packet) · [Native candidate Access](#native-book-candidate-access-at-the-ranked-identity-cut) · [Closing inputs](#read-published-book-card-closing-inputs-together) · [Retained opening](#native-opening-for-retained-book-ranks) · [Shared FINAL comparison](#retained-book-opening-and-final-mixed-comparison) |
 | Phase 2 transaction-only erasure pointer and local rate bucket | Declined | Immutable Source and each recoverable artifact/role must remain discoverable. Speculative replica credits can strand unused quota, and charging within a rolled-back command changes the accepted-attempt budget. Exact duplicate capture removal and birth name changes are installed. |
 | Phase 2 asynchronous Context, effect receipts and Auth consent | Implemented | `1eacbebb65240` moves Context repair to its native worker, `be443686df82d` batches Source roles, and `c983f9575c006` groups contiguous receipt-only admissions. The current Auth consent worker advances a bounded account/client page. Higher fanout and release qualification remain distinct gates. |
 | Phase 2 fused Create and cross-home transport | Incomplete | `792d39f9bee81` runs the ordinary single-label Source membership, Fact, subject count, initial Page and Source seal in one native exchange when the Page closes immediately. Current authority, the real receipt and outbox fence, deferred validation and durable commit retain their boundaries. Shared bulk can keep separate, ordered per-home checkpoint acknowledgements. A claim that a Book has never been cited needs authoritative current credit evidence before skipping the reverse lookup. |
@@ -5958,7 +5958,7 @@ changes the returned fingerprint to exercise independent current
 content reconstruction, then runs its existing native rank, exact
 continuation, withdrawal, replacement, durable replay and publication
 checks. Compare isolated A only after the native checks qualify. The A
-pair includes both candidate Access changes and counts standalone and
+pair includes native candidate Access and content closing and counts standalone and
 combined content submissions over the same offered interval.
 
 B `mxf2lo5q-c88cf894` at `9e52bfe535895` passed the mounted Book HTTP
@@ -5979,3 +5979,53 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/
 [Mounted runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/run-mounted.sh) ·
 [B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/native-mounted.jsonl) ·
 [Paired A inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/paired-inputs.sha256)
+
+#### Matched A result for the Book content closing packet
+
+A `mxf2vo1o-7a7d3886` exited 0 with 191 assertions and zero reruns.
+It verified serving pins `4e65b7ef4feed` and `9e52bfe535895` with the
+same tracing overlay, seed, exact reference and 100 writer credentials.
+Each arm offered 20 seconds of 750/150/100 using one listener, 32 normal
+permits and 40 data connections. Both arms ran durable PostgreSQL and
+both ordinary physical publishers on isolated A. The command took
+731.81 s. PostgreSQL analysis examined three changed files in 1.47 s.
+
+| Original | Offered/s | Timely correct/s, control / candidate | Failed | Late correct | Unissued | Successful HTTP p95, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 78.35 / 76.05 | 13,403 / 13,441 | 30 / 38 | 0 / 0 | 576.40 / 617.30 |
+| Two-page Search with linked Detail | 150 | 5.05 / 7.30 | 2,884 / 2,842 | 15 / 12 | 0 / 0 | 2,668.75 / 2,696.30 |
+| Durable Create | 100 | 1.50 / 1.30 | 1,965 / 1,968 | 5 / 6 | 0 / 0 | 1,767.30 / 1,700.90 |
+
+All 20,000 originals were dispatched and settled per arm. Fewer than
+95% finished correctly by cutoff on each route, so scheduled-arrival
+p95 and p99 are unavailable throughout. Each index contained all 35
+control and all 32 candidate durable acknowledgements. Replays returned
+the original HTTP 201. Both queues had zero pending positions and no
+oldest pending item at all three samples, before offer, at client drain
+and after publication observation. Peak backlog between samples remains
+unmeasured.
+
+In the offered interval the control submitted 675 standalone content
+queries and 285 keyword closing packets. The candidate submitted 455
+standalone content queries and 363 combined keyword/content packets.
+These counts cover first pages and continuations, including admitted
+requests that fail. The mounted check supplies the per-page proof.
+Exact first page, continuation and linked Detail counts through drain
+rose from 189/118/116 to 214/166/158. Traced permit-ms per exact first
+page fell from 819.55 to 702.37, and presentation through FINAL fell
+from 299.68 to 275.14 permit-ms per exact first page.
+
+Retain the pair of original Neon Search changes. Native work fell on the
+intended path and the mixed arm completed 45 more timely exact Search
+journeys. Total goodput fell 0.29%, with 46 fewer timely Details and
+four fewer timely Creates. One fixed-order pair prices the combination.
+The separate effects of the candidate Access and closing changes remain
+unattributed. Search entry still refused 2,666 of 3,000 candidate first
+pages at the full normal queue. The larger Neon opening and ranking
+work reduction remains necessary at the 150/s target. This result leaves
+the aggregate mix and large-data gates open.
+
+[Matched grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/comparison.json) ·
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/pair-a.jsonl) ·
+[Trace overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/common-tracked-overlay.diff) ·
+[Harness archive](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/untracked-harness.tar.gz)
