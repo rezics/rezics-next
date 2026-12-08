@@ -3217,3 +3217,43 @@ output as an artifact to preserve file verdicts across transport recovery.
 ```sh
 bash .temp/neon-performance-audit/book-content-rank-close/retry/run-a.sh e54c11bb57375439bf75fca243e3c8235930cb35
 ```
+
+The combined recheck `mxea2ov6-7d4ae271` passed the mounted Book journey
+with 364 assertions and the PIT reference transaction check with 20
+assertions. The mounted group issued one combined stock rank retention and
+reference release. Exact continuation, linked Detail, indexed withdrawal
+recovery and durable replay passed. The separate imported-Source leaf
+case stopped at authenticated read-time admission. The follow-up
+`mxead6lg-62824451` supplied native time and received `not_ready` before
+the old witness assertions. The native candidate packet already returned
+the compact language with one submission and zero standalone provenance
+reads before that refusal. The existing witness case retains its
+assertions and remains unqualified.
+
+`9409a3991eba0` isolates the changed candidate reader from the separate
+authenticated leaf test and compares it with the ordinary Source on the
+same compact fact and imported replacement through current takedown.
+Only the fixture and test selection differ from the mounted recheck.
+The two passing mounted receipts remain valid for the product code.
+[Combined check output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/retry/check-output.txt#L1412) ·
+[Combined check cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/retry/cleanup.json) ·
+[Authenticated leaf result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/source-recheck/native-a.log#L1228) ·
+[Leaf check cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/source-recheck/cleanup.json)
+
+```sh
+bash .temp/neon-performance-audit/book-content-rank-close/candidate-recheck/run-a.sh 9409a3991eba0db08a56d2924839f0cc27d47714
+```
+
+A run `mxeai3s0-4309f711` passed the candidate check with 22 assertions.
+The ordinary and composed Source returned the same editorial compact fact,
+the same adopted imported fact and the same empty language selection after
+the durable takedown. Each composed read submitted one content packet
+and zero standalone provenance queries. The outer check rejected two
+fixture type annotations for Bun's equality assertions. `1cf9fd8d4aa6e`
+changes the expected array type only. The original native pass remains
+the runtime evidence. The cold schema analysis took 354.72 s once. The
+rechecks reused the analyses. The mounted HTTP and reference cases were
+not repeated after their passing receipts. No new scheduled mixed result
+was obtained.
+[Candidate runtime and compiler receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/candidate-recheck/check-output.txt#L1203) ·
+[Candidate check cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/candidate-recheck/cleanup.json)
