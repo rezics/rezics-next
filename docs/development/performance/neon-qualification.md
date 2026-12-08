@@ -3425,3 +3425,53 @@ check already recorded. The scoped changed files emitted no TypeScript
 diagnostics. [Mounted result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/mounted-a-c6c3fb7e21cf.log#L1473) ·
 [Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/mounted-a-c6c3fb7e21cf.jsonl) ·
 [Previous compiler diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/check-output.txt#L890)
+
+#### Matched A result for stock rank reuse
+
+```sh
+bash .temp/neon-performance-audit/book-pit-reader/run-pair-a.sh c6c3fb7e21cfd141fdc9560dbe4131d55bc052d5
+python3 .temp/neon-performance-audit/book-pit-reader/compare-pair.py
+```
+
+Run `mxecw5n1-b992f673` exited 0 with 151 assertions. Both arms used the
+same database seed, actors, reference, 20-second schedule, durability
+configuration, one listener, 32 normal permits and 40 data connections.
+The receiver was configured in both arms. The control suppressed the
+reuse hint collector. Each arm issued and settled 20,000 original
+requests and started with no qualifying signed rank grant.
+
+| Operation | Offered/s | Control correct/s | Reuse correct/s | Failed control / reuse | Late correct control / reuse | Unissued control / reuse |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 65.25 | 62.60 | 13,660 / 13,724 | 35 / 24 | 0 / 0 |
+| Exact two-page Book Search and linked Detail | 150 | 3.40 | 4.30 | 2,911 / 2,894 | 21 / 20 | 0 / 0 |
+| Durable Book Create | 100 | 1.10 | 0.90 | 1,976 / 1,976 | 2 / 6 | 0 / 0 |
+
+Scheduled-arrival p95 and p99 were unavailable for every operation in
+both arms. Search's successful-response p95 was 2,834.0 ms in control
+and 2,845.5 ms with reuse. The exact first-page, continuation and linked
+Detail counts were 143/91/89 and 141/108/106. First-page normal entry
+queue-full refusals were 2,724 and 2,704. Across the candidate listener
+lifetime, 91 capture attempts yielded 78 committed hints, 36 current
+comparisons qualified seven readers, and three reuse disclosures reached
+FINAL. Those three disclosures cannot account for the 18 additional
+timely Search journeys in the observed window. Aggregate timely
+throughput fell from 69.75 to 67.80/s.
+
+Both publication queues reported zero pending positions and no oldest
+pending item before offer, at client drain and after observation in both
+arms. Each arm acknowledged 24 Creates, found all 24 in each physical
+index, and replayed the original HTTP 201. The 93 control and 80 candidate
+retained stock ranks had zero owned physical PITs at drain.
+
+Revision `121e52c7f27d2` withdraws the automatic reuse and scorer
+observer. The Kernel tree is identical to `81c2de59285a8`. The installed
+proof and mounted correctness result remain reproducible at the recorded
+candidate. The next capacity checkpoint is the distinct first-page permit
+interval. The last cohort spent 55.11 percent outside engine work in SQL,
+including 25.00 ms in closing and 19.43 ms across named attachment, PIT
+claim, reservation and PLAN/START. Compare a reduction in those dependent
+exchanges with the same disclosure and publication obligations before
+repeating the full mixed schedule.
+[Matched grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-comparison.json) ·
+[Native A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-a.log) ·
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-a.jsonl)
