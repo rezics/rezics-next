@@ -3,6 +3,8 @@
 The original audit reviewed `dev@40d15c0ea0adf`. The latest same-seed
 single-A comparison scored 58.50/2.85/0.85 exact originals per second
 on `cb57665c6aaa7` and 62.60/3.05/1.00 on `c606a9a0fa257`.
+The subsequent single-arm timing diagnostic scored 78.45/6.05/1.00
+with a fresh fixture at the same offered rates and admission bounds.
 The target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
@@ -10,7 +12,8 @@ Reader transport, Space visibility, durable History positioning, and the
 native Book identity check.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
-[Latest mixed evidence](#current-direct-changes-under-matched-a-load)
+[Matched mixed evidence](#current-direct-changes-under-matched-a-load) ·
+[Latest mixed timing diagnostic](#where-search-holds-its-permit-under-mixed-load)
 
 ## Original findings
 
@@ -4563,3 +4566,71 @@ the individual outbox event still unknown.
 [Diagnostic patch and input hash](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-home-advance/probe.patch) ·
 [A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-home-advance/native-a.log) ·
 [A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-home-advance/native-a.jsonl)
+
+### Where Search holds its permit under mixed load
+
+A `mxepi5qp-50f54610` pinned `4db3a759f4b4b` and ran one
+20-second arm with the usual 750/150/100 schedule, one CLI listener,
+32 normal permits, 40 data connections, durable PostgreSQL and both
+ordinary publishers. The fixture generated a new 24-Book roster,
+actor IDs and exact reference. Its admission bounds and offered load
+match the earlier A pair. This arm prices the active serving phases
+under contention. The new fixture and timing overlay prevent an
+isolated before-and-after attribution.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/run-a.sh 4db3a759f4b4b
+python3 .temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/grade-stages.py
+```
+
+The run exited 0 with 74 assertions, zero file reruns and all
+20,000 originals issued and settled. Each p95 measured from
+scheduled arrival is unavailable because fewer than 95 percent
+completed correctly by cutoff.
+
+| Original | Offered/s | Timely correct/s | Failed | Late correct | Unissued | Successful HTTP p95 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 78.45 | 13,403 | 28 | 0 | 598.20 |
+| Two-page Book Search with linked Detail | 150 | 6.05 | 2,858 | 21 | 0 | 2,759.60 |
+| Durable Book Create | 100 | 1.00 | 1,978 | 2 | 0 | 1,900.75 |
+
+Both physical indexes contained all 22 acknowledged Creates, and
+the exact replay returned the original HTTP 201. Each of the Subject
+and Discovery queues had zero pending positions and no oldest pending
+age before offer, at client drain and after observation.
+
+At first-page entry the normal queue refused 2,674 of 3,000
+originals. There were 191 exact first pages, 145 exact continuations
+and 142 exact linked Details through drain. The 140 recorded permit
+intervals held 158,177.36 ms, or 828.15 ms per exact first page
+including unsuccessful admitted work. Thirty-seven intervals lasted
+at least 1,800 ms and accounted for 45.63% of the held time. The trace
+had 992 serving markers and zero overflow.
+
+| Portion of held time | All intervals | At least 1,800 ms |
+| --- | ---: | ---: |
+| Allocation to query result | 46.51% | 45.60% |
+| Presentation to successful FINAL | 37.28% | 35.21% |
+| Member preparation | 5.70% | 6.97% |
+| Shared readiness | 0.36% | 0.38% |
+
+These are intervals between application markers. They include
+native round trips, transport and application scheduling. Shared
+readiness and member preparation together accounted for 6.06% of
+the observed permit budget. The main reduction must reach the
+query opening and FINAL phases. Of 76 borrowed reads that returned
+`index_not_ready` or `search_restart_required`, 51 had Book-card
+presentation as their last recorded serving stage. Those two error
+paths used 19,888.38 held ms overall
+and 15,785.64 ms in the long intervals. Independent fallback still
+returned successful pages, so any avoidance of duplicate work must
+identify the exact shared stale proof and preserve a live original's
+independent fallback. The next decision is whether the late refusals
+share a single rank or current Source fact that can be checked sooner
+or reused on the same native snapshot. Keep current disclosure and
+publication active in that comparison.
+
+[Timing inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/inputs.sha256) ·
+[Capacity and queue grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/grade.json) ·
+[Held-time grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/stage-grade.json) ·
+[Native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/native-a.log)
