@@ -158,17 +158,23 @@ async function closeStockBookRank(
   const parentSql = appendStatement(values, closeBookRankParentSql, parentValues);
   const {
     rows: [row],
-  } = await client.query<BookRankCoverage & { keyword: Parameters<typeof identity.decode>[0] }>({
-    name: 'stock_book_rank_disclosure_v1',
+  } = await client.query<BookRankCoverage & { cut_current: boolean; keyword: Parameters<typeof identity.decode>[0] }>({
+    name: 'stock_book_rank_disclosure_v2',
     text: `WITH current_rank AS MATERIALIZED (${rank.text})
-      SELECT coverage.*, (SELECT row_to_json(evidence) FROM (${identitySql}) evidence) AS keyword
-      FROM (${parentSql}) coverage
+      SELECT r.cut_current, coverage.*, CASE WHEN r.cut_current THEN
+        (SELECT row_to_json(evidence) FROM (${identitySql}) evidence) END AS keyword
+      FROM current_rank r LEFT JOIN LATERAL (
+        SELECT checked.* FROM (${parentSql}) checked WHERE r.cut_current
+      ) coverage ON true
       WHERE (SELECT count(*) FROM current_rank)=1`,
     values,
   });
-  if (!row?.keyword || !coveredBookRank(row, originals)) return false;
+  if (row?.cut_current === false) return 'settled_cut_moved';
+  if (!row?.keyword || !coveredBookRank(row, originals)) return 'changed';
   const scope = identity.decode(row.keyword);
-  return scope.state === 'ready' && scope.terminal === keyword && scope.basis === basis && scope.count === 1;
+  return scope.state === 'ready' && scope.terminal === keyword && scope.basis === basis && scope.count === 1
+    ? 'current'
+    : 'changed';
 }
 
 type BookRankHitBody = Readonly<{
@@ -512,38 +518,38 @@ export function createBookRankWindowReader(
     const stableCut =
       saved?.stableCut ??
       (stock && isDeepStrictEqual(stock.row.currentCut, stock.row.originalCut) ? stock.row.originalCut : undefined);
-    const currentCut =
-      retained && !stableCut
-        ? await readDiscoveryBookRankDelta({
-            queried: retained.queried,
-            target,
-            registry,
-            capture: plan,
-            requestCapture,
-            meaning: projection,
-            remainingInputs: 160,
-            retainedWindow: !stock,
-            ...((saved?.globalCutUnavailable || stock?.row.originalCut.scope === true) && { scoped: true }),
-            reserve() {},
-            read: (statement, values) =>
-              withBoundedReadConnection(pool, deadline, (client) => client.query({ ...statement, values })),
-            search: {
-              ...search,
-              request: (method, path, body, options) =>
-                search.request(method, path, body, {
-                  ...options,
-                  timeoutMs: Math.max(1, deadline - Date.now()),
-                }),
-            },
-          })
-        : undefined;
+    const readRetainedCut = (queried: BookRankWindowCursor['queried'], scoped: boolean) =>
+      readDiscoveryBookRankDelta({
+        queried,
+        target,
+        registry,
+        capture: plan,
+        requestCapture,
+        meaning: projection,
+        remainingInputs: 160,
+        retainedWindow: !stock,
+        scoped,
+        reserve() {},
+        read: (statement, values) =>
+          withBoundedReadConnection(pool, deadline, (client) => client.query({ ...statement, values })),
+        search: {
+          ...search,
+          request: (method, path, body, options) =>
+            search.request(method, path, body, {
+              ...options,
+              timeoutMs: Math.max(1, deadline - Date.now()),
+            }),
+        },
+      });
+    const scoped = saved?.globalCutUnavailable === true || stock?.row.originalCut.scope === true;
+    const currentCut = retained && !stableCut ? await readRetainedCut(retained.queried, scoped) : undefined;
     if (currentCut?.status === 'changed') throw new ProblemError('search_restart_required');
     if (currentCut?.status === 'unproven')
       throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-    const confirmedCut =
-      stableCut ??
-      (currentCut && 'cuts' in currentCut ? currentCut.cuts?.current : undefined) ??
-      (currentCut?.status === 'stable' ? stock?.row.originalCut : undefined);
+    const confirmedRetainedCut = (delta: typeof currentCut) =>
+      (delta && 'cuts' in delta ? delta.cuts?.current : undefined) ??
+      (delta?.status === 'stable' ? stock?.row.originalCut : undefined);
+    const openingCut = stableCut ?? confirmedRetainedCut(currentCut);
 
     // The native guard must bound the complete raw ranked window before scoring.
     let receipt: SignedRankResult | undefined;
@@ -688,7 +694,7 @@ export function createBookRankWindowReader(
         return { ...window.cursor, consumed };
       },
       async finish(check) {
-        await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
+        async function closeCurrent(client: PoolClient, confirmedCut: typeof openingCut) {
           // PostgreSQL produced these exact typed JSON values when it validated this request.
           const parentValues = [
             ...targetArgs,
@@ -708,8 +714,10 @@ export function createBookRankWindowReader(
               confirmedCut,
               deadline,
             );
-            if (!rank || !(await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)))
-              throw new ProblemError('search_restart_required');
+            if (!rank) throw new ProblemError('search_restart_required');
+            const status = await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length);
+            if (status === 'settled_cut_moved') return false;
+            if (status !== 'current') throw new ProblemError('search_restart_required');
           } else {
             const rankCurrent = resume
               ? saved &&
@@ -791,8 +799,29 @@ export function createBookRankWindowReader(
             }
           }
           if (staleCard) throw staleCard;
-        });
-        if (groupedBorrower && openingKey && !sharedOpening && stock && stableCut && opened.hits) {
+          return true;
+        }
+        const closedOnOpening = await withBoundedReadOnlyTransaction(pool, deadline, (client) =>
+          closeCurrent(client, openingCut),
+        );
+        if (!closedOnOpening) {
+          if (!retained || !stock) throw new ProblemError('search_restart_required');
+          if (sharedOpening && groupedBorrower && stockOpenings.get(groupedBorrower.group)?.opening === sharedOpening)
+            stockOpenings.delete(groupedBorrower.group);
+          signal?.throwIfAborted();
+          if (deadline <= Date.now()) throw new ProblemError('deadline_exceeded');
+          // A settled late change can use the ordinary bounded history and exact engine proof.
+          // The new FINAL still reads all independent disclosure evidence on its own snapshot.
+          const refreshed = confirmedRetainedCut(
+            await readRetainedCut(retained.queried, scoped || openingCut?.scope === true),
+          );
+          if (
+            !refreshed ||
+            !(await withBoundedReadOnlyTransaction(pool, deadline, (client) => closeCurrent(client, refreshed)))
+          )
+            throw new ProblemError('search_restart_required');
+        }
+        if (closedOnOpening && groupedBorrower && openingKey && !sharedOpening && stock && stableCut && opened.hits) {
           stockOpenings.set(groupedBorrower.group, {
             key: openingKey,
             opening: { binding, coverageArgs, basis, stock, hits: opened.hits },

@@ -208,13 +208,12 @@ export function stockBookRankWindowProof(
   if (member && member.deadline !== deadline) return;
   const values = coordinates(cursor, capture, deadline);
   return {
-    text: `SELECT 1 FROM (${readRank}) stock
-       WHERE stock.payload=$14 AND stock."erasureRevision"=$15 AND stock."writerRevision"=$16
-         AND stock."originalCut"=$17::jsonb
-         AND CASE WHEN stock."currentCut" IS NULL THEN false
-           WHEN stock."currentCut"=$18::jsonb THEN true
+    text: `SELECT CASE WHEN stock."currentCut"=$18::jsonb THEN true
            ELSE search.discovery_book_pit_open_excludes($4,$6,$18::jsonb,stock."currentCut",$8)
-         END`,
+         END AS cut_current
+       FROM (${readRank}) stock
+       WHERE stock.payload=$14 AND stock."erasureRevision"=$15 AND stock."writerRevision"=$16
+         AND stock."originalCut"=$17::jsonb AND stock."currentCut" IS NOT NULL`,
     values: [
       ...values,
       `close:${prefix}`,

@@ -437,7 +437,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     // The borrowers share one native opening and check each durable member and cut at FINAL.
     expect(queries('stock_book_rank_opening_v1')).toHaveLength(1);
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
-    expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(2);
+    expect(queries('stock_book_rank_disclosure_v2')).toHaveLength(2);
     expect(
       queries(keywordClosingPacket).filter(([query]) => (query as { values: unknown[] }).values.at(-1) === null),
     ).toHaveLength(2);

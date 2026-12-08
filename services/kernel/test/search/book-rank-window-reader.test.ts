@@ -18,6 +18,7 @@ import { DISCOVERY_DOCUMENT_FORMAT, type DiscoveryEngineHit } from '../../src/se
 import type { SubjectSnapshot } from '../../src/search/source.ts';
 import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import { discoveryDocumentId } from '../../src/search/discovery-documents.ts';
 import { SEARCH_GLOBAL_CONTEXT } from '../../src/search/global-context.ts';
 import { encode } from '../../src/search/public-filter-codec.ts';
 
@@ -116,6 +117,12 @@ function fixture(nativeReply?: (index: string) => unknown) {
   let savedWindow = false;
   let stockWindowCurrent = true;
   let includeDirectOpeningScope = true;
+  let changedCopyMatches: boolean | undefined;
+  let copyCutReads = 0;
+  let copySearches = 0;
+  const stockCut = { allocation: target.incarnation, lineage: 'book-copy-cut', lanes: ['0', '0', '0', '0'] };
+  const laterStockCut = { ...stockCut, lanes: ['1', '0', '0', '0'] };
+  const changedBook = { owner: 'semantic' as const, kind: 'schema:Book', id: newId(0), route: 0 };
   const stockOpenings: string[] = [];
   const stockClosures: number[] = [];
   const parent = {
@@ -198,7 +205,6 @@ function fixture(nativeReply?: (index: string) => unknown) {
           }
           if (query.name === 'stock_book_rank_opening_v1') {
             stockOpenings.push(query.name);
-            const cut = { allocation: target.incarnation, lineage: 'book-copy-cut', lanes: ['0', '0', '0', '0'] };
             return {
               rows: [
                 {
@@ -208,21 +214,44 @@ function fixture(nativeReply?: (index: string) => unknown) {
                   expiresAt: String(Date.now() + 90_000),
                   erasureRevision: '0',
                   writerRevision: '0',
-                  originalCut: cut,
-                  currentCut: cut,
+                  originalCut: stockCut,
+                  currentCut: stockCut,
                   binding: parent,
                   keyword: includeDirectOpeningScope ? keywordIdentityRows(keywordCount)[0] : null,
                 },
               ],
             };
           }
-          if (query.name === 'stock_book_rank_disclosure_v1') {
+          if (query.name === 'stock_book_rank_disclosure_v2') {
             const examined = JSON.parse(query.values?.at(-3) as string).length;
             stockClosures.push(examined);
+            if (!stockWindowCurrent) return { rows: [] };
+            if (changedCopyMatches !== undefined && query.values?.[17] === JSON.stringify(stockCut))
+              return { rows: [{ cut_current: false }] };
             return {
-              rows: stockWindowCurrent
-                ? [{ covered: true, read_only: true, examined, keyword: keywordIdentityRows(keywordCount)[0] }]
-                : [],
+              rows: [
+                {
+                  cut_current: true,
+                  covered: true,
+                  read_only: true,
+                  examined,
+                  keyword: keywordIdentityRows(keywordCount)[0],
+                },
+              ],
+            };
+          }
+          if (query.name === 'search_discovery_book_rank_delta_v6' && changedCopyMatches !== undefined) {
+            copyCutReads++;
+            return {
+              rows: [
+                {
+                  status: 'complete',
+                  examined: 1,
+                  original_cut: stockCut,
+                  copy_cut: laterStockCut,
+                  live: [{ id: changedBook.id, route: changedBook.route, version: '2' }],
+                },
+              ],
             };
           }
           if (query.name === 'book_rank_first_final_v2') {
@@ -271,7 +300,32 @@ function fixture(nativeReply?: (index: string) => unknown) {
         throw refusal;
       },
     },
-    { request: unused, bulk: unused },
+    {
+      async request<T>(method, path) {
+        if (changedCopyMatches === undefined) return unused();
+        expect(method).toBe('POST');
+        expect(path).toBe(`/${index}/_search`);
+        copySearches++;
+        return {
+          status: 200,
+          body: {
+            timed_out: false,
+            _shards: { total: 1, successful: 1, skipped: 0, failed: 0 },
+            hits: {
+              hits: [
+                {
+                  _index: index,
+                  _id: discoveryDocumentId(registry, changedBook),
+                  _version: 2,
+                  matched_queries: [changedCopyMatches ? 'book_rank_possible' : 'book_rank_disjoint'],
+                },
+              ],
+            },
+          } as T,
+        };
+      },
+      bulk: unused,
+    },
     'lifetime',
   );
   const visit = (overrides: Partial<Parameters<typeof ranked>[0]> = {}) =>
@@ -341,6 +395,10 @@ function fixture(nativeReply?: (index: string) => unknown) {
     },
     stockOpenings,
     stockClosures,
+    moveStockCut(matches: boolean) {
+      changedCopyMatches = matches;
+    },
+    copyChecks: () => ({ native: copyCutReads, engine: copySearches }),
     omitDirectOpeningScope() {
       includeDirectOpeningScope = false;
     },
@@ -575,8 +633,40 @@ test.each(['keyword alias', 'expired rank'])('a stock Book FINAL with a %s withh
   else f.expireStockWindow();
   await expect(pending.finish(unused)).rejects.toMatchObject({ code: 'search_restart_required' });
   expect(f.stockClosures).toEqual([2, 2]);
+  expect(f.copyChecks()).toEqual({ native: 0, engine: 0 });
   expect(f.activeCheckouts()).toBe(0);
 });
+
+test.each([false, true])(
+  'a settled copy advance is checked once at stock Book FINAL (matches: %s)',
+  async (matches) => {
+    const f = fixture();
+    const resume = f.stockContinuation();
+    const opened = (await f.visit({ resume }))!;
+    const originalHits = opened.hits;
+    f.moveStockCut(matches);
+    let disclosed = 0;
+    const closing = opened.finish(async (_client, confirm) => {
+      disclosed++;
+      expect(f.stockClosures).toEqual([2, 2]);
+      confirm!(
+        opened.bookTerms,
+        originalHits.map(({ key }) => key.id),
+      );
+    });
+    if (matches) {
+      await expect(closing).rejects.toMatchObject({ code: 'search_restart_required' });
+      expect(f.stockClosures).toEqual([2]);
+    } else {
+      await closing;
+      expect(opened.hits).toBe(originalHits);
+    }
+    expect(disclosed).toBe(matches ? 0 : 1);
+    expect(f.copyChecks()).toEqual({ native: 1, engine: 1 });
+    expect(f.stockOpenings).toEqual(['stock_book_rank_opening_v1']);
+    expect(f.activeCheckouts()).toBe(0);
+  },
+);
 
 test.each([
   ['a replaced reader', new BookRankReaderChangedError()],
