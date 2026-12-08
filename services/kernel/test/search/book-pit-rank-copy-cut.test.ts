@@ -1609,7 +1609,9 @@ test('the Book seal refuses a moved publication even while its old physical gene
           false,
         );
       const unbound = async (replaced: boolean) => {
-        assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: false, book_replaced: replaced }]);
+        assert.deepEqual((await seal(1)).rows, [
+          { id: page, book_bound: false, book_replaced: replaced, book_release_head: null },
+        ]);
         assert.deepEqual((await sealStable(1)).rows, [
           {
             id: page,
@@ -1620,6 +1622,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
             rank_seal_execution: null,
             rank_seal_transaction: null,
             rank_seal_cut: null,
+            book_release_head: null,
           },
         ]);
       };
@@ -1644,7 +1647,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
         allocation,
       );
       assert.deepEqual((await seal(1, crypto.randomUUID())).rows, [
-        { id: page, book_bound: false, book_replaced: true },
+        { id: page, book_bound: false, book_replaced: true, book_release_head: null },
       ]);
       await run(
         'INSERT INTO semantic.definition_activation(route,head,digest,recorded_transaction_id) VALUES(0,$1,$2,$3)',
@@ -1673,6 +1676,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
         rank_seal_execution: null,
         rank_seal_transaction: null,
         rank_seal_cut: null,
+        book_release_head: null,
       };
       await run(
         `UPDATE search.public_filter_observation SET book_rank_copy_cut=jsonb_set(book_rank_copy_cut,'{lanes,0}','"101"')
@@ -1722,10 +1726,13 @@ test('the Book seal refuses a moved publication even while its old physical gene
       assert.equal(finishedSeal?.rank_seal_execution, tail);
       assert.match(finishedSeal?.rank_seal_transaction, /^[0-9]+$/);
       assert.deepEqual(finishedSeal?.rank_seal_cut, originalCut);
+      assert.equal(finishedSeal?.book_release_head, head + 1);
       assert.deepEqual((await sealStable(1)).rows, []);
       await run('ROLLBACK TO SAVEPOINT before_stable');
       assert.deepEqual((await seal(3)).rows, []);
-      assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: true, book_replaced: false }]);
+      assert.deepEqual((await seal(1)).rows, [
+        { id: page, book_bound: true, book_replaced: false, book_release_head: head + 1 },
+      ]);
       assert.deepEqual((await seal(1)).rows, []);
     } finally {
       await client.query('ROLLBACK');

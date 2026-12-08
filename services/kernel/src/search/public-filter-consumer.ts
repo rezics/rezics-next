@@ -6529,7 +6529,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             // attempt leaves them unread until the native rank interval is proven.
             // The card and Rating readers retain their own input bounds. The Source
             // page meter continues to price its claim, rank and disclosure evidence.
-            if (checkBookPresentation) await checkBookPresentation(page.roleClient!);
+            if (checkBookPresentation) {
+              // The Book seal joined this digest and activation head on the same snapshot.
+              const activation =
+                sealed.book_bound === true && sealed.book_release_head != null
+                  ? { digest: meaning.digest, head: sealed.book_release_head }
+                  : undefined;
+              await checkBookPresentation(page.roleClient!, undefined, activation);
+            }
             const readFinal = () => observe(page.queried!, page.start, execution, page.m, context, page);
             const scopedFinal =
               rank?.status === 'disjoint' ? rank.cuts.current.scope === true : page.bookRankCut === 'scoped';

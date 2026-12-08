@@ -114,7 +114,7 @@ const sealPage = (inputs: 'input' | 'qualified' | 'ranked') => `UPDATE search.pu
         ELSE p.tail_consumed IS NULL AND EXISTS (
           SELECT FROM search.public_filter_execution e WHERE (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.tail)
             AND e.page_id=p.id AND e.page_status='complete' AND i.consumed BETWEEN 0 AND e.page_raw) END${inputs === 'input' ? '' : '\n      AND i.book_bound'}${inputs === 'ranked' ? ' AND i.rank_matches' : ''}
-    RETURNING p.id${inputs === 'ranked' ? ',p.tail,i.rank_cut' : ''}`;
+    RETURNING p.id${inputs === 'input' ? '' : ',i.book_release_head'}${inputs === 'ranked' ? ',p.tail,i.rank_cut' : ''}`;
 
 const publishedBookView = `FROM search.discovery_book_view b
     JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
@@ -151,10 +151,10 @@ export const bookReservedWindowDispatch = {
 const qualifyBookSeal = `, qualified AS MATERIALIZED (
       SELECT i.*,current_book.matches IS TRUE AS book_bound,current_book.matches IS FALSE AS book_replaced,
         current_book.registration AS book_registration,current_book.definition AS book_definition,
-        current_book.bootstrap AS book_bootstrap
+        current_book.bootstrap AS book_bootstrap,current_book.release_head AS book_release_head
       FROM input i LEFT JOIN LATERAL (
         SELECT (b.generation,b.index_uuid,b.incarnation,b.release_digest)=
-          (i.generation,i.index_uuid,i.allocation,i.digest) AS matches,b.registration,b.definition,b.bootstrap
+          (i.generation,i.index_uuid,i.allocation,i.digest) AS matches,b.registration,b.definition,b.bootstrap,b.release_head
         ${publishedBookView} WHERE b.prefix=i.prefix
       ) current_book ON true
     )`;
@@ -292,9 +292,9 @@ export const pageControls = {
   sealBook: control(
     bookSealColumns,
     `${qualifyBookSeal}, sealed AS (${sealPage('qualified')})
-    SELECT id,true AS book_bound,false AS book_replaced FROM sealed
+    SELECT id,true AS book_bound,false AS book_replaced,book_release_head FROM sealed
     UNION ALL
-    SELECT page,false,book_replaced FROM qualified WHERE NOT book_bound`,
+    SELECT page,false,book_replaced,NULL FROM qualified WHERE NOT book_bound`,
   ),
   sealStableBook: control(
     { ...bookSealColumns, observation: 'text', queried: 'text', physical_target: 'text', scoped: 'boolean' },
@@ -326,9 +326,9 @@ export const pageControls = {
     ), sealed AS (${sealPage('ranked')})
     SELECT id,true AS book_bound,false AS book_replaced,false AS book_rank_moved,
       false AS book_rank_strict_unavailable,tail AS rank_seal_execution,
-      pg_current_xact_id()::text AS rank_seal_transaction,rank_cut AS rank_seal_cut FROM sealed
+      pg_current_xact_id()::text AS rank_seal_transaction,rank_cut AS rank_seal_cut,book_release_head FROM sealed
     UNION ALL
-    SELECT page,book_bound,book_replaced,rank_matches IS FALSE,strict_unavailable,NULL,NULL,NULL FROM ranked
+    SELECT page,book_bound,book_replaced,rank_matches IS FALSE,strict_unavailable,NULL,NULL,NULL,NULL FROM ranked
       WHERE NOT book_bound OR rank_matches IS FALSE`,
   ),
 };
@@ -418,26 +418,26 @@ function stableBookFirstWindow(exhausted: boolean) {
       FROM locked i WHERE (e.partition_no,e.observation,e.id,e.page_id)=(i.home,i.observation,i.execution,i.page)
         AND e.page_status='dispatched' AND e.consumer_window IS NULL AND e.page_engine_started
         AND e.page_size=i.raw+i.unused
-      RETURNING e.partition_no,e.page_id,e.id,i.unused,i.work,i.consumed,i.rank_cut,true AS ready
+      RETURNING e.partition_no,e.page_id,e.id,i.unused,i.work,i.consumed,i.rank_cut,i.book_release_head,true AS ready
     ), finished AS (
       UPDATE search.public_filter_coverage_page p SET state='sealed',tail=c.id,tail_consumed=c.consumed,pending=NULL,
         charged=p.charged-c.unused,revision=p.revision+1,work=c.work FROM completed c
       WHERE (p.partition_no,p.id)=(c.partition_no,c.page_id)
-      RETURNING p.partition_no,p.id,p.observation,p.tail,c.rank_cut
+      RETURNING p.partition_no,p.id,p.observation,p.tail,c.rank_cut,c.book_release_head
     )${exhausted ? holdExhaustedFirstWindow : saveFirstWindow}
     SELECT f.id,${exhausted ? 'r.observation_xmin' : 'r.id IS NOT NULL AS saved'},true AS book_bound,f.tail AS rank_seal_execution,
-      pg_current_xact_id()::text AS rank_seal_transaction,f.rank_cut AS rank_seal_cut
+      pg_current_xact_id()::text AS rank_seal_transaction,f.rank_cut AS rank_seal_cut,f.book_release_head
     FROM finished f LEFT JOIN ${exhausted ? 'live_held' : 'released'} r USING(id)`,
   )(1);
 }
 
 export const completeStableBookFirstWindow = {
-  name: 'search_page_completeStableBookFirstWindow_1_v2',
+  name: 'search_page_completeStableBookFirstWindow_1_v3',
   text: stableBookFirstWindow(false),
 };
 
 export const sealExhaustedBookFirstWindow = {
-  name: 'search_page_seal_exhausted_book_first_window_v2',
+  name: 'search_page_seal_exhausted_book_first_window_v3',
   text: stableBookFirstWindow(true),
 };
 
@@ -493,7 +493,7 @@ export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
     {
-      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v8' : phase === 'sealBook' ? 'v3' : phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`,
+      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v9' : phase === 'sealBook' ? 'v4' : phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`,
       text: statement(1),
     },
   ]),
@@ -503,6 +503,7 @@ export type ControlRow = {
   id: string;
   book_bound?: boolean;
   book_replaced?: boolean;
+  book_release_head?: number | null;
   book_rank_moved?: boolean;
   book_rank_strict_unavailable?: boolean;
   rank_seal_execution?: string | null;
