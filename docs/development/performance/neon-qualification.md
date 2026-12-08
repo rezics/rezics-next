@@ -40,7 +40,7 @@ native Book identity check.
 | P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. `6aef64da5ecba` releases Discovery relay grants during reverse-credit reads. The durable-ready switch and birth-only lookup bypass are declined. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
 | P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. `75864dd7f4171` removes one Source allocation submission on the ordinary single-label path. `dc91cab5c9b62` consolidates four Book home writes into one on the exact initial label path. `bd361cf327856` reuses the native birth proof to remove two separate authorship validation submissions. [Book counters](#apply-exact-book-counters-once-at-initial-label-close) · [Authorship proof](#reuse-source-enrollment-for-original-authorship) · [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
-| P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions and temporal GiST replacement still require owner-specific layout and native scale qualification. The current 1 TiB placement fails 1B authored Books with intact erasure inventory and fails 3B and 10B even before counting that inventory. Alternate representations and mixed-object placements remain open. [Book storage floor](#book-storage-floor-on-a) |
+| P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions and temporal GiST replacement still require owner-specific layout and native scale qualification. The current 1 TiB placement fails 1B authored Books with intact erasure inventory and fails 3B and 10B even before counting that inventory. Configurable OpenSearch primary counts landed in `9dd06ad60c6c0` and passed native dual publication at two shards. Alternate representations and mixed-object placements remain open. [Primary shard layout](#primary-shard-layout-for-both-search-families) · [Book storage floor](#book-storage-floor-on-a) |
 | P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `b008c2b2eb99a` removes the Global Subject subview round trip. The combined Subject view and Search facets proposals and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
 | P1-5 maintenance and unaudited domains | Incomplete | `07130bf576972` and `e09311e3d5ecc` add the committed Messaging wake and validate its recipients. `f12a46a3f9a3c` and `97f7b3d9c3ba7` close the Library export control. Keep the remaining domain growth and correctness items open against their own contracts. |
 
@@ -6230,7 +6230,24 @@ physical publication. It left both physical publication and
 pagination unverified. Revision `c64b951521211` first waits for the
 two aliases to expose the exact Books and checks the count, then
 requests the original exact HTTP continuation. The targeted B
-command selects only that outstanding case.
+command selected only that outstanding case. B `mxf6dsze-8b6c6402`
+exited 0 with 14 assertions and zero reruns. Both active aliases
+returned the same two expected originals from their own single
+physical target. The real searches covered two successful primary
+shards per target. The native settings agreed with the requested
+layout. The ordinary Catalogue HTTP first page and continuation
+returned the two originals in exact ID order and then exhausted.
+An in-place deployment rebuild and large-data performance still
+need their own acceptance runs.
+
+The focused command took 121.18 s. Its dependency artifact was a
+cache hit and restored in 3.82 s. The controller's 228.76 s
+dependency-preparation span included 198.29 s of host-pressure
+waits. The earlier grouped run covered the unchanged allocation
+controls and the ordinary Book journey. The final invocation
+reused those receipts and ran only the outstanding native case.
+Scoped formatting, lint and transpilation passed. Local project
+typechecking stopped because the SQL compiler had no database URL.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/shard-only/run-b.sh c64b951521211
@@ -6238,5 +6255,6 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/shard-onl
 
 [Generation layout contract](../../../services/kernel/src/search/README.md#generation-discovery-and-bootstrap) ·
 [Configuration and worker allocation receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/native.log#L313) ·
+[Two-shard native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/shard-only/native.log#L119) ·
 [OpenSearch index settings](https://docs.opensearch.org/latest/install-and-configure/configuring-opensearch/index-settings/) ·
 [OpenSearch default routing](https://docs.opensearch.org/latest/field-types/metadata-fields/routing/)
