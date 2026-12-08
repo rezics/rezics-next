@@ -29,10 +29,10 @@ const values = (account: string, key = Buffer.from([1])) => [
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
-  await db.admin.query(
-    "INSERT INTO core.partition(partition_no,node) VALUES($1,'history-test') ON CONFLICT DO NOTHING",
-    [partition],
-  );
+  const active = await db.admin.query("SELECT 1 FROM core.partition WHERE partition_no=$1 AND write_state='active'", [
+    partition,
+  ]);
+  expect(active.rowCount).toBe(1);
 }, 60_000);
 afterAll(async () => {
   await db?.close();
