@@ -1,14 +1,13 @@
 # Neon audit implementation and qualification
 
-The original audit reviewed `dev@40d15c0ea0adf`. The latest same-seed
-single-A comparison scored 67.05/3.95/0.90 exact originals per second
-with the existing Book card closing statements and 62.95/4.15/1.20
-with their join. The branch withdrew the join after the candidate
-lost 5.0% aggregate timely throughput. The matched pair issued all
-20,000 planned arrivals per arm and verified durable replay and both
-physical publications. Three earlier timing diagnostics used fresh
-rosters and scored 78.45/6.05/1.00, 61.45/3.00/0.95 and 67.55/5.80/1.15.
-Their different rosters prevent causal comparisons.
+The original audit reviewed `dev@40d15c0ea0adf`. The latest matched
+single-A run measured 72.00/5.05/1.05 timely correct originals per
+second with stock Book PIT admission and 70.60/5.05/0.90 with a funded
+transport yield. The branch withdrew the candidate after Search
+goodput held flat and total goodput fell 1.98%. The earlier matched
+Book card input join also reduced aggregate goodput and was withdrawn.
+Both comparisons verified durable creates, replay and both physical
+publications. Other fixtures used different rosters.
 The target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
@@ -16,7 +15,7 @@ Reader transport, Space visibility, durable History positioning, and the
 native Book identity check.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
-[Latest matched mixed evidence](#read-published-book-card-closing-inputs-together) ·
+[Latest matched mixed evidence](#park-the-original-book-pit-open-under-queued-normal-work) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
 [Earlier late-cut decision](#matched-a-decision-on-late-cut-recovery) ·
 [Earlier mixed timing diagnostic](#a-mixed-diagnostic-on-the-combined-start-and-source-birth)
 
@@ -26,7 +25,7 @@ native Book identity check.
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Matched A measured 110.95 correct/s with one listener and 77.95 with four at the same configured totals. The four-listener mode remains available for controlled topologies. `4fd49115be701` charges owner body readers to the shared ingress counter. |
 | P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. `21f7d9d4f25ba` shares prepared Access inputs between related reads and the published Summary while retaining each live decision. `d5904abdbcc5f` shares queued anonymous Global Detail reads with the same original and language profile. `c8bd1c11567f9` and `465bddc325225` pass mounted single-entry checks for signed-in, anonymous and imported Source Detail. `7dc529c00eba2` resolves eligible coverless related Subjects in their label statement. A universal one-checkout path and matched mixed capacity remain open. [Coverless Detail references](#coverless-related-labels-in-anonymous-book-detail) |
-| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. `4b67576960cb1` keeps current owner readiness on the held permit under pressure and uses a member’s funded return for an eligible cohort. `b5b08d66c5967` gives one preferred continuation to each freshly confirmed complete Book rank. `030454f0f33eb` extends the existing allowance to one verified linked Detail and has mounted A coverage. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. `710e7d5da53c` parks an eligible original Book PIT open with funded return. The single-permit mounted route passed. [PIT transport](#park-the-original-book-pit-open-under-queued-normal-work) |
+| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. `4b67576960cb1` keeps current owner readiness on the held permit under pressure and uses a member’s funded return for an eligible cohort. `b5b08d66c5967` gives one preferred continuation to each freshly confirmed complete Book rank. `030454f0f33eb` extends the existing allowance to one verified linked Detail and has mounted A coverage. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. The `710e7d5da53c` original Book PIT yield passed the single-permit mounted route. `558459142e31` withdrew it after matched A returned the same Search goodput at lower aggregate goodput. [PIT transport](#park-the-original-book-pit-open-under-queued-normal-work) |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
@@ -5504,17 +5503,59 @@ continued rank, current withdrawal, durable replay and physical
 replacement with both publishers. It reuses the native
 lost-return check on identical application source and schema.
 
-The prepared single-A comparison counts real PIT POST time
-inside and outside normal admission on each arm, alongside the
-scheduled exact originals and both publisher outcomes. Control
-`7e031d157e419` and candidate `824edb754f348` have the same
-schema. The latter has the same application source as the
-corrected fixture. The comparison can show whether the wait
-moved and whether other routes benefited at the same caps.
-Preparation verified the variant hashes and built the common
-instrumentation. The paired workload was submitted on isolated
-A after B settled. Its terminal throughput and occupancy
-grades are pending.
+A `mxexvamf-320ab0bd` compared `7e031d157e419` and
+`824edb754f348` with the same seed, schema, stock listener,
+32 normal permits, 40 database connections and both native
+publishers. The latter has the application source from the
+corrected fixture. The run returned exit zero and 147 assertions.
+
+| Operation | Offered/s | Stock correct/s | Yield correct/s | Failed stock / yield | Late correct stock / yield |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 72.00 | 70.60 | 13,529 / 13,547 | 31 / 40 |
+| Exact Search and linked Detail | 150 | 5.05 | 5.05 | 2,882 / 2,886 | 17 / 13 |
+| Durable Create | 100 | 1.05 | 0.90 | 1,975 / 1,979 | 4 / 3 |
+| Total | 1,000 | 78.10 | 76.55 | 18,386 / 18,412 | 52 / 56 |
+
+Stock issued all 20,000 originals and the yield arm issued
+19,999, with one unissued Detail. No issued request remained
+unfinished. Failures included 18,349 / 18,382 HTTP 503 and
+37 / 30 HTTP 409. Scheduled-arrival p95 and p99 were unavailable
+for all three operations because fewer than 95% completed
+correctly by cutoff. The exact first-page, continuation and
+linked Detail counts through drain were 162 / 119 / 118 on stock
+and 159 / 119 / 114 with the yield. The normal queue rejected
+2,718 / 2,695 Search first pages before work began.
+
+Both publishers indexed all 25 / 21 durable Creates and verified
+the sampled exact replay. Subject and Discovery each had zero
+pending homes or positions and no oldest pending item before
+offer, at client drain and after observation. Peak queue depth
+during the offer remains unmeasured.
+
+Measured Search permits were held for 144.76 / 137.20 seconds,
+a 7.56-second reduction. Stock recorded one reacquisition gap
+of 3.71 ms and the yield arm recorded 40 gaps totaling 7.39
+seconds. The gaps include scheduling and can only price time
+outside a recorded permit, while the mounted case proves the
+targeted PIT wait can be moved. The transport trace missed the
+Book calls because the pre-bound request restores its async
+context at dispatch. Permit tracing used the admission context
+directly and still captured releases and reacquisitions. The
+PIT-only elapsed share and finer stage timings are unavailable
+for this pair. Route scores and checkpoint outcomes are intact.
+
+`558459142e31` withdraws the yield and restores the tested
+control application and schema. It keeps the fixture's independent
+type narrowing. Lower permit occupancy produced no additional
+timely Search and the other two routes delivered fewer correct
+originals. This one fixed-order pair does not isolate the cause
+of their decline. HTTP PostgreSQL sessions averaged 14.92 / 14.87
+idle in a transaction and 4.09 / 4.07 active across the mix.
+Focus the existing single-snapshot work on time spent holding a
+native transaction between actual owner commands. Retain current
+Source, rank and disclosure checks. The queue-size and external
+wait adjustments already compared do not qualify the capacity
+floor. Reuse this pair for the decision.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/run-mounted.sh 710e7d5da53c
@@ -5528,7 +5569,9 @@ bash .temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paire
 [B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/native-mounted.jsonl) ·
 [Corrected HTTP output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/corrected-http/native-mounted.log) ·
 [Corrected HTTP receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/corrected-http/native-mounted.jsonl) ·
-[Paired A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/pair-a.log)
+[Paired A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/pair-a.log) ·
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/pair-a.jsonl) ·
+[Scheduled outcomes, queues and permit grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/comparison.json)
 
 ### Book storage floor on A
 
