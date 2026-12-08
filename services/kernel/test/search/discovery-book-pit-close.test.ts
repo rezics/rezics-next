@@ -206,12 +206,15 @@ test('retiring a Book request reference on FINAL leaves its cursor and sibling r
   expect(await references()).toEqual([resumed.token, sibling.token].sort());
   expect(await custody.release(resumed, f.context)).toMatchObject({ status: 'released' });
   const deleted = Promise.withResolvers<void>();
-  const engine = {
+  const engine: OpenSearch = {
     async request<T>() {
       deleted.resolve();
       return { status: 200, body: { pits: [{ pit_id: 'pit0', successful: true }] } as T };
     },
-  } as OpenSearch;
+    async bulk() {
+      throw new Error('Closing a retained PIT cannot send a bulk write');
+    },
+  };
   const closing = custody.closeObservation(f.first, engine, f.context);
   for (let attempt = 0; attempt < 200 && (await f.state()).search === 'open'; attempt++) await Bun.sleep(5);
   expect((await f.state()).search).toBe('closing');
@@ -502,15 +505,40 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
     const execution = crypto.randomUUID();
     const now = Date.now();
     await client.query(singlePageControls.plan.text, [
-      0, use.observation, page, use.token, now, f.context.deadline, null, 0, null, 1, '{}',
+      0,
+      use.observation,
+      page,
+      use.token,
+      now,
+      f.context.deadline,
+      null,
+      0,
+      null,
+      1,
+      '{}',
     ]);
     await client.query(
       "UPDATE search.public_filter_coverage_page SET state='open',revision=revision+1 WHERE (partition_no,id)=(0,$1)",
       [page],
     );
     await client.query(singlePageControls.reserve.text, [
-      0, page, use.observation, use.token, now, execution, null, 0, 1, '{}', '{}',
-      'work', 'work', use.observation, 1, 1, false,
+      0,
+      page,
+      use.observation,
+      use.token,
+      now,
+      execution,
+      null,
+      0,
+      1,
+      '{}',
+      '{}',
+      'work',
+      'work',
+      use.observation,
+      1,
+      1,
+      false,
     ]);
     await client.query(singlePageControls.complete.text, [0, page, execution, '{}', '{}', 1, '{}', 0]);
     await client.query(singlePageControls.seal.text, [0, page, execution, f.context.deadline, '{}', 0]);
@@ -532,9 +560,20 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
     );
     expect(held).toBeDefined();
     expect(
-      (await client.query(closeExhaustedBookFirstWindow.text, [
-        0, page, execution, use.observation, f.registration, encode(f.first), use.token, held!.xid, held!.xmin, 'completed',
-      ])).rows,
+      (
+        await client.query(closeExhaustedBookFirstWindow.text, [
+          0,
+          page,
+          execution,
+          use.observation,
+          f.registration,
+          encode(f.first),
+          use.token,
+          held!.xid,
+          held!.xmin,
+          'completed',
+        ])
+      ).rows,
     ).toEqual([{ id: page }]);
   };
   let lease: Awaited<ReturnType<typeof retainPublicClose>> | undefined;
