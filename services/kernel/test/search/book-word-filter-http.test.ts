@@ -111,11 +111,16 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         if (missBookText) {
           missBookText = false;
           return Promise.resolve(result).then((reply) => {
+            const column = (name: string) => reply.fields.findIndex((field: { name: string }) => field.name === name);
+            const stream = column('stream');
+            const kind = column('kind');
+            const operation = column('operation');
+            const body = column('body');
             const label = reply.rows.find(
-              (row: { stream: number; kind: string; body: unknown }) => row.stream === 0 && row.kind === 'label',
+              (row: (string | null)[]) => row[stream] === '0' && row[kind] === 'label' && row[operation] !== 'retract',
             );
             if (!label) throw new Error('Missing current label in the mounted Book packet');
-            label.body = `Uncached Book title ${crypto.randomUUID()}`;
+            label[body] = JSON.stringify(`Uncached Book title ${crypto.randomUUID()}`);
             return reply;
           });
         }
