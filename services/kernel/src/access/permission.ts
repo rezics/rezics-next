@@ -1,9 +1,8 @@
 import { globalReadPreparation } from './global-read-preparation.ts';
-import { anonymousSubjectPolicyDecision, installAnonymousSubjectRead } from './anonymous-subject-read.ts';
+import { installAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import {
   subjectDetailBatchPermissionTime,
   subjectDetailHolderPermissionTime,
-  hasLiveSubjectDetailIdentityClock,
 } from './subject-detail-permission-clock.ts';
 import {
   accessNativeWork,
@@ -617,26 +616,6 @@ async function checkPreparedPermission(
       );
       if (!stillValid() || typeof self?.allowed !== 'boolean') return { allowed: false, explicit: false };
       return { allowed: self.allowed, explicit: false, decisions: Object.freeze({ [resource.id]: self.allowed }) };
-    }
-    if (
-      action === 'subject:read' &&
-      (!policyCore || policyResourceType === 'semantic.subject') &&
-      facts.anonymous &&
-      facts.roles.length === 0 &&
-      facts.principalId === null &&
-      facts.assignmentRequestId === null &&
-      !facts.buyerEvidence &&
-      !facts.ownAccount &&
-      !facts.work &&
-      !page &&
-      !time &&
-      !includeExplicit &&
-      !compiledPermissionChecks.getStore() &&
-      hasLiveSubjectDetailIdentityClock(client, resource.id, facts.databaseDeadline)
-    ) {
-      const allowed = policyCore ? anonymousSubjectPolicyDecision(facts.policyCatalogue)?.(floor) : floor;
-      if (allowed !== undefined)
-        return { allowed, explicit: false, decisions: Object.freeze({ [resource.id]: allowed }) };
     }
     const formula = preparedFormula(facts, actor, action, resource, at, floor, policyCore, page, includeExplicit);
     // Without a candidate lookup this is the first ACL read. Preserve source

@@ -656,18 +656,6 @@ test('public Detail shares one normal permit and one current permission observat
       expect(
         statements.filter(({ statement }) => statement === globalReleaseHeads['~standard'].query.text),
       ).toHaveLength(0);
-      const identityRead = statements.findIndex(
-        ({ statement }) => statement === readSubjectIdentity['~standard'].query.text,
-      );
-      const holderRead = statements.findIndex(
-        ({ statement }) => statement === readSubjectHolder['~standard'].query.text,
-      );
-      expect(holderRead).toBeGreaterThan(identityRead);
-      expect(
-        statements
-          .slice(identityRead, holderRead)
-          .filter(({ statement }) => statement === anonymousPermission['~standard'].query.text),
-      ).toHaveLength(0);
       if (created === linked) {
         const authorBinding = ({ parameters }: (typeof statements)[number]) =>
           JSON.stringify(parameters, (_key, value) => (typeof value === 'bigint' ? value.toString() : value)).includes(
@@ -853,15 +841,21 @@ test('distinct ready Details share holder reads and independently disclose their
         expect(executed.filter(({ statement }) => statement === permissionTime['~standard'].query.text)).toHaveLength(
           0,
         );
+        for (const id of ids) {
+          expect(
+            executed.some(
+              ({ statement, parameters }) =>
+                statement === anonymousPermission['~standard'].query.text &&
+                parameters.includes(policyTime) &&
+                JSON.stringify(parameters).includes(id),
+            ),
+          ).toBe(true);
+        }
         const identity = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,identity.'));
         const holder = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,holder.'));
         expect(identity).toHaveLength(1);
         expect(holder).toHaveLength(1);
         expect(holder[0]!.connectionId).toBe(identity[0]!.connectionId);
-        const between = executed.slice(executed.indexOf(identity[0]!), executed.indexOf(holder[0]!));
-        expect(
-          between.filter(({ statement }) => statement === anonymousPermission['~standard'].query.text),
-        ).toHaveLength(0);
         for (const query of [identity[0]!, holder[0]!]) {
           const keys = JSON.parse(String(query.parameters[0])) as { ordinal: number; subject_id: string }[];
           expect(keys.map(({ subject_id }) => subject_id).sort()).toEqual([...ids].sort());

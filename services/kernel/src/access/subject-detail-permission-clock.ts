@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool } from 'pg';
-import type { AccessClient, AccessContext, Actor, Resource } from '../request/access.ts';
+import type { AccessContext, Actor, Resource } from '../request/access.ts';
 import type { ResourceEligibility, ResourceEligibilityPrepareContext } from './eligibility.ts';
 
 type Sample = Readonly<{ databaseAt: string; observedAt: number }>;
@@ -127,26 +127,4 @@ export function subjectDetailBatchPermissionTime(
   const sample = currentSample(clock.holder);
   delete clock.holder;
   return recorded(sample, time);
-}
-
-type IdentityClock = Readonly<{ client: AccessClient; subject: string; databaseAt: string }>;
-const identityClock = new AsyncLocalStorage<IdentityClock>();
-
-/** Lend the live holder's clock only to its exact native point check. */
-export function withSubjectDetailIdentityClock<T>(observation: IdentityClock, check: () => T): T {
-  return identityClock.run(observation, check);
-}
-
-export function hasLiveSubjectDetailIdentityClock(
-  client: AccessClient,
-  subject: string,
-  databaseDeadline: string,
-): boolean {
-  const observed = identityClock.getStore();
-  return (
-    observed !== undefined &&
-    observed.subject === subject &&
-    (observed.client === client || Object.prototype.isPrototypeOf.call(observed.client, client)) &&
-    Date.parse(observed.databaseAt) < Date.parse(databaseDeadline)
-  );
 }
