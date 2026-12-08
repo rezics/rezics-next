@@ -4404,6 +4404,12 @@ per sample. This comparison measures only byte accounting.
 C `mxencdua-6455198f` passed 15 tests and 215 assertions on
 `edb8ac1c404e2`, including exact tagged byte parity, generation
 publication and replay of a changed occupied home. Zero reruns.
+Those cases missed the fenced validation branch, where the counter
+had no import. A `mxeo5h07-331fb4a7` reproduced the resulting
+`ReferenceError` in `compareHomes` during the mounted worker's cold
+Subject publication. `9604d80686cc2` binds the counter and passes
+the scoped undefined-name check. The earlier C results establish
+the byte calculation and the exercised paths at that revision.
 
 ```sh
 bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 250000 --max-ms 720000 . -- \
@@ -4412,7 +4418,8 @@ bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 250000
 
 [Bun timings](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-bun.json) ·
 [Native tests](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-c.log) ·
-[C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-c.jsonl)
+[C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-c.jsonl) ·
+[Cold Subject worker failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-final-keyword/native.log)
 
 ### Current direct changes under matched A load
 
@@ -4472,7 +4479,68 @@ exact first pages before a repeat at full mixed offer. The reclaimed
 Detail statements and lower Create amplification have their own
 qualification. The mixed target remains open for all three routes.
 
+In the candidate, 40 of 135 completed first-page permit intervals
+lasted at least 1,800 ms and accounted for 77,652.06 of 145,011.62
+held milliseconds (53.55%). In control, 41 of 113 intervals accounted
+for 80,250.81 of 140,046.12 ms (57.30%). The observations through
+client drain include whole group permits and lack per-member stage
+and result attribution. A warm width-eight trace cannot explain this
+tail. A targeted competing-load probe should link each of these long
+intervals to its current native stage and terminal outcome before
+changing the queue or repeating the full offer.
+
 [Verified revisions and SHA-256](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/variants.json) ·
 [Complete comparison and queue grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/comparison.json) ·
 [Native run output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/pair-a.log) ·
 [A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/pair-a.jsonl)
+
+### Current singleton tag proof at ranked Book FINAL
+
+`daa9a19aef325` lends the rank reader's verified current singleton tag
+basis to the keyword close on the same FINAL client. For that tag the
+keyword packet already has current identity evidence, so PostgreSQL
+skips repeating the identity point when it verifies negative keyword
+witnesses. The packet still reads current relation owners, candidate
+anchors, cursors and selected statements. Candidate content still
+closes against current data, including the discarded scalar and
+lookahead. Native projection can change `search_selected.active`
+while the Book headers and home positions are unchanged.
+[Existing unchanged-anchor regression](../../../services/kernel/test/semantic/book-card-publication-store.test.ts#L547)
+
+A `mxeo5h07-331fb4a7` passed the 14 rank reader cases with 96
+assertions and the native keyword pruning case with 30 assertions
+on `daa9a19aef325`. Its mounted case found the missing byte counter
+import during cold Subject validation before reaching the selected
+rank proof. The C allocation of that old source was cancelled after
+the import failure was identified. The affected mounted case was
+rerun on the fixed source with the durability overlay.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a,c --bind-source --estimate-ms 320000 --max-ms 780000 . -- \
+  env KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
+  test/search/book-rank-window-reader.test.ts test/search/book-word-filter-http.test.ts test/search/book-keyword-pruning.test.ts
+# From a detached 9604d80686cc2 checkout with the recorded durable-check overlay applied
+bun scripts/remote-check.ts --allowed-hosts a,c --bind-source --estimate-ms 330000 --max-ms 850000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/search/book-word-filter-http.test.ts
+```
+
+A `mxeoluga-c2676647` at `9604d80686cc2` restored cold Subject
+publication and reached both retained borrower checks. The fixture
+verified that the two borrower keyword packets used the existing
+current identity and that the initial continuations and linked
+Detail were exact. It also verified exact single-page recovery after
+withdrawal and the current editor result. The mounted file still
+exited 1 after 330 assertions on its first attempt and 333 on the
+runner's isolated retry. In both attempts the fresh first page of
+the post-withdrawal paginated read captured the published view and
+reached presentation, then its original Subject-anchor comparison
+returned `subject_home_position_changed` and HTTP 409. The later
+post-withdrawal pages did not run. Diagnose that specific native home
+advance before repeating this fixture. Keep the mixed capacity claim
+on the previous measured pin.
+
+[Rank reader and pruning evidence](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-final-keyword/native.log) ·
+[Durable overlay inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-final-keyword/durable-input.sha256) ·
+[Mounted log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-final-keyword/durable-fixed.log) ·
+[Mounted receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-final-keyword/durable-fixed.jsonl)
