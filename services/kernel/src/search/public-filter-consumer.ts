@@ -10,6 +10,8 @@ import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
 import { BOOK_RANK_WINDOW_LIMIT } from './book-rank-window.ts';
+import { pruneBookKeywordCandidates, type BookKeywordPruning } from './book-keyword-pruning.ts';
+import { prepareDirectIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
 import {
   retainStockBookRankWindow,
   STOCK_BOOK_RANK_GROUP_LIMIT,
@@ -911,6 +913,7 @@ type RetainedWindow = Readonly<{
   before: readonly (string | number | null)[] | undefined;
   raw: readonly (SearchResult['hits'][number] | DiscoveryEngineHit)[];
   exhausted: boolean;
+  keywordPruning?: BookKeywordPruning;
   rounds: number;
   charged: number;
 }>;
@@ -1595,6 +1598,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     completedBookWindow?: Readonly<{ execution: string; window: string; work: string }>;
     deferredBookWindow?: DeferredBookWindow;
     stockRank?: import('./discovery-service.ts').BookRankWindowCursor;
+    keywordPruning?: BookKeywordPruning;
     captureWitness?: PublicFilterCaptureWitness;
     bookPopulation?: string;
     bookCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'>;
@@ -1656,6 +1660,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // The returned row is the same keyed control already reserved above.
     // Keep this true even at the result-side budget check and on lost receipts.
     return page.m.sql<T>(statement, values, true, client);
+  }
+  async function stockKeywordBasis(page: Page, keyword: string) {
+    const identity = prepareDirectIdentitySubjectScope(keyword);
+    const row = (
+      await pageSql<Parameters<typeof identity.decode>[0]>(
+        page,
+        { points: 6, keys: 8, writes: 0 },
+        { name: 'semantic_identity_subject_scope_point_v1', text: identity.text },
+        () => identity.values,
+      )
+    ).rows[0];
+    if (!row) return;
+    const scope = identity.decode(row);
+    if (scope.state === 'ready' && scope.count === 1 && scope.terminal === keyword) return scope.basis;
   }
   function groupControl(
     page: Page,
@@ -2861,6 +2879,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     context: PublicFilterConsumerContext,
     servingPage = false,
     rankedBook = false,
+    keywordPruning?: BookKeywordPruning,
   ) {
     if (q.snapshot.kind !== 'pit') throw new ConsumerFailure('observation_lost');
     let current = q;
@@ -2891,7 +2910,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         'POST',
         '/_search',
         {
-          query: compiled.query,
+          query: keywordPruning ? pruneBookKeywordCandidates(compiled.query, keywordPruning.keyword) : compiled.query,
           ...(compiled.matchEvidence ? { highlight: compiled.matchEvidence.highlight } : {}),
           _source: plan.sort === 'name' ? DISCOVERY_NAME_ROW_SOURCE_FIELDS : DISCOVERY_ROW_SOURCE_FIELDS,
           pit: { id: q.snapshot.pit },
@@ -4823,6 +4842,34 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         engine && page && mixed && config.discoveryBookView && !config.discoveryPreparation
           ? config.discoveryTarget
           : undefined;
+      if (previous?.keywordPruning) {
+        const proof = previous.keywordPruning;
+        const keyword = 'representation' in plan && singlePublishedBookKeyword(plan.filterDocument);
+        if (!page || !cut.bookRequest || !keyword || keyword.value !== proof.keyword)
+          throw new ConsumerFailure('observation_lost');
+        // A resumed cursor must keep its original candidate universe. A new
+        // identity basis could admit a Book before the stored search boundary.
+        if (
+          page.keywordPruning?.basis !== proof.basis &&
+          (await stockKeywordBasis(page, proof.keyword)) !== proof.basis
+        )
+          throw new ProblemError('search_restart_required');
+        page.keywordPruning = proof;
+      } else if (
+        page &&
+        rankedBook &&
+        cut.bookRequest &&
+        !prefix &&
+        after === undefined &&
+        'representation' in plan &&
+        requiresBookRank(plan) &&
+        config.registry &&
+        hasLiteralBookRankKind(config.registry, meaning)
+      ) {
+        const keyword = singlePublishedBookKeyword(plan.filterDocument)?.value;
+        const basis = keyword && (await stockKeywordBasis(page, keyword));
+        if (keyword && basis) page.keywordPruning = { keyword, basis };
+      }
       const reserveAtStart =
         rankedBook && page && restoringMixed && page.bookRankContinuation && canCommitPopulationRole(page);
       return {
@@ -5062,6 +5109,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           context,
           page !== undefined,
           rankedBook !== undefined,
+          page?.keywordPruning,
         );
         q = result.queried;
         raw = [...reused, ...result.raw];
@@ -5140,6 +5188,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         before: after,
         raw,
         exhausted,
+        ...(page?.keywordPruning && { keywordPruning: page.keywordPruning }),
         rounds: work.rounds,
         charged: work.charged,
       };
@@ -6559,6 +6608,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (sealed.book_rank_moved)
               return sealed.book_rank_strict_unavailable ? 'strict-cut-unavailable' : 'rank-moved';
             if (!requireStableRank) await checkDisclosure();
+            if (page.keywordPruning) {
+              const { keyword, basis } = page.keywordPruning;
+              if (!bookScope || !page.roleClient || (await stockKeywordBasis(page, keyword)) !== basis)
+                throw new ProblemError('search_restart_required');
+            }
             if (
               requireStableRank &&
               (!page.roleClient ||

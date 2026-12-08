@@ -4,6 +4,7 @@ import type { BookRankWindowCursor } from './discovery-service.ts';
 import type { DiscoveryEngineHit } from './discovery.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
 import { BOOK_RANK_WINDOW_LIMIT, isBookHit } from './book-rank-window.ts';
+import type { BookKeywordPruning } from './book-keyword-pruning.ts';
 
 export type StockBookRankExpiry = Readonly<{
   registration: string;
@@ -164,6 +165,7 @@ export async function readStockBookRankWindow(
     consumed: number;
     raw: unknown[];
     exhausted: boolean;
+    keywordPruning?: BookKeywordPruning;
   }>(row.payload);
   if (
     window.parent !== null ||
@@ -178,7 +180,7 @@ export async function readStockBookRankWindow(
     isBookHit(value, cursor.queried.consumer.physicalTarget),
   );
   if (hits.length !== window.raw.length || new Set(hits.map(({ key }) => key.id)).size !== hits.length) return;
-  return { row, hits };
+  return { row, hits, keywordPruning: window.keywordPruning };
 }
 
 export function stockBookRankWindowProof(

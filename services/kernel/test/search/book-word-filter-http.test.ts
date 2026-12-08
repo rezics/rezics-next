@@ -73,9 +73,26 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let commitClient: Client | undefined;
   let unconfirmedObservation: string | undefined;
   let lostCommit = false;
+  let changedKeyword: string | undefined;
+  let keywordObservations = 0;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
+    if (
+      changedKeyword &&
+      typeof query === 'object' &&
+      query.name === 'semantic_identity_subject_scope_point_v1' &&
+      Array.isArray(query.values?.[0]) &&
+      query.values[0][0] === changedKeyword &&
+      ++keywordObservations === 2
+    ) {
+      return Promise.resolve(result).then((reply) => {
+        const group = reply.rows[0]?.direct_scope?.group;
+        if (!group) throw new Error('Missing current keyword identity scope in the mounted proof');
+        group.observed_count = '2';
+        return reply;
+      });
+    }
     if (loseOpeningCommit && typeof query === 'object' && query.name === openingQuery) {
       if (typeof query.values?.[7] === 'string' && typeof query.values[0] === 'string') {
         loseOpeningCommit = false;
@@ -360,6 +377,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
+    changedKeyword = tag.id;
+    const changedScope = await send(1);
+    changedKeyword = undefined;
+    expect(keywordObservations).toBe(2);
+    expect(changedScope.body.code).toBe('search_restart_required');
+    expect(changedScope.body.hits).toBeUndefined();
     const blockAtPit = () =>
       native.barrier({
         phase: 'request',

@@ -373,6 +373,11 @@ export function createBookRankWindowReader(
         if (retained) throw new ProblemError('search_restart_required');
         return;
       }
+      if (
+        stock?.keywordPruning &&
+        (stock.keywordPruning.keyword !== requestedKeyword || stock.keywordPruning.basis !== basis)
+      )
+        throw new ProblemError('search_restart_required');
       let rank: { payload: string; key: string; readerKey: string } | undefined;
       if (fresh && readerKey) {
         // Bind a refusal to this grant, captured reader and the exact proposed wire request.
