@@ -2841,3 +2841,48 @@ receipts remain pinned to the original revision, with no repeated mixed run.
 [Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-final-plan-setup/native-a.log#L1498) ·
 [Local compiler output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-final-plan-setup/local-typecheck-followup.log) ·
 [Verified remote cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-final-plan-setup/cleanup.json)
+
+### Linked Book Detail admission and first-page ranking
+
+`030454f0f33eb` gives a confirmed anonymous Book continuation one short-lived admission
+credit for an ordinary Detail of a Book on that page. The listener tracks the exact returned
+IDs. A matching request can use the existing continuation allowance once while the credit is
+live. Ordinary Detail admission and all current authority, Source and disclosure checks still
+apply. The mounted test fills the normal queue, rejects an uncredited Detail and a wrong Book,
+admits the matching Detail while displacing one ordinary waiter, rejects a replay under the
+same pressure, and verifies the exact linked Book after the active holder completes.
+
+A run `mxe5o5p2-56585a87` pinned `030454f0f33eb14452c86990b1a09331cd7c5fe4` and exited 0.
+The mounted case passed 359 assertions with the durable check overlay and both publication
+owners active. It exercised exact pages, the saturated linked Detail, publication, rebuild,
+current withdrawal and durable replay. Scoped compilation, lint and formatting passed.
+The checker still printed existing project diagnostics outside the four scoped files.
+
+```sh
+bash .temp/neon-performance-audit/book-linked-detail-admission/run-a.sh 030454f0f33eb14452c86990b1a09331cd7c5fe4
+node --input-type=module --check < scripts/performance/mixed-api.js
+```
+
+[A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-linked-detail-admission/run-a.sh) ·
+[Mounted A result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-linked-detail-admission/native-a.log#L1473) ·
+[Remote cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-linked-detail-admission/cleanup.json)
+
+The load driver forwards the credit only on the linked request. Its digest changes from the
+prior A input manifest. Preserve and verify the other seven matched inputs for the next
+mixed comparison. The web application has no credit forwarding in this revision. The
+mounted receipt qualifies the scheduling behavior. The mixed capacity measurement is open.
+
+Late fresh first pages still open a current stock rank. The same Book copy cut can survive a
+refresh of another document that changes BM25 scores. The stock PIT path does not attest the
+scoring reader at the initial search. The signed reader stamp is usable on the guarded rank
+path, and the signed candidate dispatched no guarded ranks in the preceding matched window.
+Reopen late reuse once the stock scorer can return an authenticated reader identity that a
+fresh request can observe after its own admission. Exact Source, Access and withdrawal checks
+would still run per original. [Rank freshness counterexample](serving-design-derivation.md#can-a-book-first-page-use-a-live-reader) ·
+[Signed path comparison](#paired-signed-and-stock-serving-on-a)
+
+The latest mixed result still bounds downstream-only gains to 156 first pages in 20 seconds.
+The first-page priority remains reducing dependent native exchanges and measured permit time.
+A funded engine wait with two returns would release at most two of 32 shared permits at once.
+It would also need to close a successfully opened PIT after lost admission reentry. Measure the
+opening transaction and exact first-window dispatch before committing a larger scheduling change.
