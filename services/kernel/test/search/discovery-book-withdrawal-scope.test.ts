@@ -1988,6 +1988,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
         const reused = await stableFinal();
         assert.deepEqual({ ...reused, cost: ordinary.cost }, ordinary);
         assert.equal(ordinary.cost.inputKeys - reused.cost.inputKeys, 9);
+        assert.ok('statements' in ordinary.cost && 'statements' in reused.cost);
         assert.equal(ordinary.cost.statements, reused.cost.statements);
         if (controls) {
           const custody = createPublicFilterCustody(pool);
