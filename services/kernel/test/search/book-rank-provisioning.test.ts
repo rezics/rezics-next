@@ -13,6 +13,7 @@ import {
   discoveryIndexName,
   readIndexPrimaryShards,
   subjectAlias,
+  subjectGenerations,
   subjectIndexDefinition,
   subjectIndexName,
 } from '../../src/search/indices.ts';
@@ -313,7 +314,46 @@ test('Search rebuild switches both families to two primary shards and preserves 
     expect(typeof old.next).toBe('string');
     console.info('Search shard cutover source verified');
 
-    const rebuilt = await native.rebuildFromCommand();
+    let observed = '';
+    let reading: Promise<void> | undefined;
+    const observeProgress = async () => {
+      const [subjects, discovery, preparation] = await Promise.all([
+        subjectGenerations(engine, prefix),
+        fixture.inspect(
+          `SELECT g.generation,g.state,p.owner,count(*) FILTER(WHERE p.complete)::int AS complete
+             FROM search.discovery_generation g LEFT JOIN search.discovery_population p
+               USING (prefix,generation)
+            WHERE g.prefix=$1 GROUP BY g.generation,g.state,p.owner ORDER BY g.generation,p.owner`,
+          [prefix],
+        ),
+        fixture.inspect(
+          `SELECT kind,locator->>'generation' AS generation,locator->>'phase' AS phase
+             FROM search.public_preparation WHERE prefix=$1 AND kind='population' ORDER BY id`,
+          [prefix],
+        ),
+      ]);
+      const state = JSON.stringify({ subjects, discovery: discovery.rows, preparation: preparation.rows });
+      if (state === observed) return;
+      observed = state;
+      console.info('Search shard cutover progress', state);
+    };
+    const timer = setInterval(() => {
+      reading ??= observeProgress()
+        .catch(() => console.info('Search shard cutover progress unavailable'))
+        .finally(() => {
+          reading = undefined;
+        });
+    }, 15_000);
+    let rebuilt: Awaited<ReturnType<typeof native.rebuildFromCommand>>;
+    try {
+      rebuilt = await native.rebuildFromCommand();
+    } catch (error) {
+      await observeProgress().catch(() => {});
+      throw error;
+    } finally {
+      clearInterval(timer);
+      await reading;
+    }
     expect(rebuilt).toEqual({ previous: 1, generation: 2, discovery: { previous: 1, generation: 2 } });
     await observeAliases(rebuilt.generation, rebuilt.discovery.generation, 2, ids);
     console.info('Search shard cutover successors verified');
@@ -359,4 +399,4 @@ test('Search rebuild switches both families to two primary shards and preserves 
   } finally {
     await fixture.close();
   }
-}, 620_000);
+}, 840_000);

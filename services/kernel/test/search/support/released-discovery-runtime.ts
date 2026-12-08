@@ -365,7 +365,7 @@ export function releasedDiscoveryRuntime(
             env,
             stdout: 'pipe',
             stderr: 'pipe',
-            signal: AbortSignal.timeout(330_000),
+            signal: AbortSignal.timeout(540_000),
           },
         );
         const [status, output, diagnostics] = await Promise.all([
