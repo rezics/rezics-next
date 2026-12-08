@@ -14,12 +14,12 @@ specific evidence still needed. The 100× projection remains an open target.
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Matched A measured 110.95 correct/s with one listener and 77.95 with four at the same configured totals. The four-listener mode remains available for controlled topologies. `4fd49115be701` charges owner body readers to the shared ingress counter. |
 | P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. `21f7d9d4f25ba` shares prepared Access inputs between related reads and the published Summary while retaining each live decision. `d5904abdbcc5f` shares queued anonymous Global Detail reads with the same original and language profile. The all-route single-entry and one-checkout targets remain open. |
-| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. `4b67576960cb1` keeps current owner readiness on the held permit under pressure and uses a member’s funded return for an eligible cohort. `b5b08d66c5967` gives one preferred continuation to each freshly confirmed complete Book rank. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
+| P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. `4b67576960cb1` keeps current owner readiness on the held permit under pressure and uses a member’s funded return for an eligible cohort. `b5b08d66c5967` gives one preferred continuation to each freshly confirmed complete Book rank. `030454f0f33eb` extends the existing allowance to one verified linked Detail and has mounted A coverage. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
 | P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Revision `e4fecf0cd9044` adopts one immutable signed window for overlapping exact Book queries. Revisions `8b2361f566bd4` and `83307c5bc1a4d` reuse the paid native rank and release its physical PIT before independent continuations. Ordinary stock first-page grouping and the remaining stateful retirement paths still need qualification. [Signed windows](#overlapping-complete-book-rank-windows) · [Ordinary stock ranks](#ordinary-book-rank-retention) |
-| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. |
+| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. A general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
 | P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. `e6de5539c6b96` opens fresh preparation gates on a replacement service in the same worker. Durable-ready Subject transport still needs its remaining recovery and load qualification. |
@@ -2907,3 +2907,77 @@ them. The probe qualifies transaction semantics. Product integration must verify
 plan and START results, withdrawal, commit loss cleanup and a reduction in SQL submissions and
 permit time for both matched and distinct fresh queries. Use the mounted SQL observation for
 those checks, then combine materially different serving fixes in the next full mixed run.
+
+`486ea2bbfa7ee` moves the named START statement into the native `semantic` routine used by
+both a fresh named opening and an already-planned named page. A fresh opening supplies the
+reference, ceiling and reserved PLAN work. The routine checks the first page's loaded custody,
+inserts and confirms its planned locator, then reads current coverage and opens it in the
+second statement. The separate RESERVE, confirmed commit and engine dispatch retain their
+order. The first A command stopped in preflight because its migration lacked the dbmate
+header. `d9db3a2daeb93` adds the migration markers and passes the repository validator.
+[Rejected preflight](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start/migration-preflight/native-a.log#L38)
+
+A run `mxe6dzg7-26ecceeb` pinned `d9db3a2daeb93537a2c7c56c554e581e530f3db8`. The mounted
+exact journey passed 360 assertions with PostgreSQL durability and both publication workers.
+The SQL observer recorded one combined submission on the initial opener and no standalone
+PLAN insert on that request. It also observed the two combined submissions on the blocker and
+queued rank opener, and one on the distinct authored filter. Injecting a lost first-window
+COMMIT response produced HTTP 503 before rank query and the committed PIT was retired.
+The separate adopted-custody case passed. The physical run exited 1 on the PLAN tuple's
+readonly type and on missing static narrowing of the test's native statement counters.
+`b23c27c422fba` and `cdc917eafbcc3` address those diagnostics. The full mounted runtime
+receipt remains pinned to `d9db3a2daeb93`.
+
+```sh
+bash .temp/neon-performance-audit/book-native-plan-start/run-a.sh d9db3a2daeb93537a2c7c56c554e581e530f3db8
+```
+
+[Mounted and adopted-custody results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start/native-a.log#L1476) ·
+[Cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start/cleanup.json)
+
+Follow-up A run `mxe6tdhb-b150283e` pinned `cdc917eafbcc3fe6123f2e20d9b29255e864be88`.
+It reused the SQL analysis for all 2,522 files, reported no diagnostics in the three scoped
+production files, and passed the two selected native opening and withdrawal cases. The
+overall command exited 1 on four other fixture diagnostics. `fc4b19dba4796` corrects
+the fixture's compile-time operands. The local compiler reports no diagnostics in that
+fixture after the correction and still reports unrelated project errors, including missing
+generated SQL types. This run reuses the earlier mounted HTTP receipt.
+
+```sh
+bash .temp/neon-performance-audit/book-native-plan-quality/run-a.sh cdc917eafbcc3fe6123f2e20d9b29255e864be88
+```
+
+[Follow-up result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-quality/native-a.log#L1255) ·
+[Local fixture compilation log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-quality/local-fixture-typecheck.log) ·
+[Follow-up cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-quality/cleanup.json)
+
+The prepared mixed command verifies seven unchanged workload inputs and records the revised
+driver's header forwarding as the eighth input. The native results demonstrate one fewer
+client submission on the clean named opener. Across 11 same-shape successful first pages in
+each mounted receipt, the median capture-to-query interval was 44.05 ms before the change
+and 36.00 ms after it. The isolated fixtures have different identities and were run separately.
+Use this as a timing diagnostic. Permit time and mixed capacity remain open.
+[Mounted diagnostic calculation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start/compare-mounted.py) ·
+[Mounted diagnostic results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start/mounted-diagnostics.jsonl) ·
+[Prepared command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/run-a.sh) ·
+[Verified input fingerprints](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/mixed-input-match.log)
+
+### Bound on sharing first-page native phases
+
+The next candidate serves different captures against the same current Book allocation and
+Definitions release. A fixed group of already charged originals can share a checkout,
+setup and common owner observations. The existing page control submits slot-keyed work for
+different observations and associates each result with its original page ID. Reuse that
+boundary in the native first-page phases. The existing composed catalogue coordinator
+changes the named-page transaction path and reacquires admission between phases.
+[Page-control batching](../../../services/kernel/src/search/book-page-controls.ts) ·
+[Population binding](../../../services/kernel/src/semantic/public-filter-coverage-population.ts)
+
+Distinct captures retain their fresh stock DFS ranks, PITs, durable dispatch budgets and
+executions, current authority and withdrawal checks, cursors and cleanup. Verify a fresh
+withdrawal before FINAL and separate continuations. Trace one, four and eight enrolled
+originals for repeated captures and distinct captures with disjoint results. Use a single
+warm fixture with both publishers enabled. Price each possible common phase once while
+keeping the per-original measured work. Drop the proposed batching if this optimistic
+bound saves less than 25% of aggregate permit time per exact first page. Test any qualifying
+candidate's actual reduction before scoring another full mixed offer.
