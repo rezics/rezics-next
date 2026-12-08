@@ -13,7 +13,7 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
-import { openPublishedBookCards } from '../../src/semantic/book-card-publication.ts';
+import { openPublishedBookCards, prepareBookCardMembership } from '../../src/semantic/book-card-publication.ts';
 import { readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
 import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import {
@@ -220,20 +220,75 @@ test('native Book card delivery warms locale changes and statement visibility be
     const ordered = openPublishedBookCards(deps, [retained, book], { languages, workContext: true }, evidence, loaded);
     expect(ordered).toBeDefined();
     expect([...ordered!.facts.keys()]).toEqual([retained, book]);
+    const originals = [retained, book, editionBook];
+    const membership = (await prepareBookCardMembership(deps, originals))!;
+    const foreign = (await prepareBookCardMembership(deps, [retained, book, edition]))!;
+    const lookahead = {
+      id: editionBook,
+      changed(): never {
+        throw new Error('Lookahead scope changed');
+      },
+    };
+    const formulas = (records: ReturnType<typeof observeSql>['records']) =>
+      records.filter(({ statement }) => statement === anonymousPermission['~standard'].query.text).length;
     const closingTrace = observeSql(fixture.pool);
+    let closingFormulas: number;
     try {
-      const current = await ordered!.prepare();
+      const current = await ordered!.prepare(lookahead);
       expect(
         closingTrace.records.filter(({ statement }) => statement === permissionTime['~standard'].query.text),
       ).toHaveLength(1);
       expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
-      expect(
-        closingTrace.records.filter(({ statement }) => statement === anonymousPermission['~standard'].query.text)
-          .length,
-      ).toBeGreaterThanOrEqual(2);
+      const snapshots = closingTrace.records.filter(
+        ({ statement }) => statement.includes(' AS lookahead_ready') && statement.includes('AS "accessObservation"'),
+      );
+      expect(snapshots).toHaveLength(1);
+      expect(snapshots[0]?.parameters[2]).toEqual(originals);
+      expect(snapshots[0]?.parameters[3]).toBe(editionBook);
+      closingFormulas = formulas(closingTrace.records);
     } finally {
       await closingTrace.close();
     }
+    // The same ReadDecisions still authorizes the same inputs through the
+    // ordinary formula when its native observation is unavailable.
+    const stockAccess = {
+      ...deps.access,
+      async prepareReadDecisions(input: Parameters<NonNullable<typeof deps.access.prepareReadDecisions>>[0]) {
+        return { ...(await deps.access.prepareReadDecisions!(input)) };
+      },
+    };
+    const stock = openPublishedBookCards(
+      { ...deps, access: stockAccess },
+      [retained, book],
+      { languages, workContext: true },
+      evidence,
+      loaded,
+    );
+    const stockTrace = observeSql(fixture.pool);
+    try {
+      const current = await stock!.prepare(lookahead);
+      expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
+      expect(formulas(stockTrace.records)).toBe(closingFormulas + 1);
+    } finally {
+      await stockTrace.close();
+    }
+    const membershipTrace = observeSql(fixture.pool);
+    try {
+      expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, membership)).toBe(true);
+      expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, foreign)).toBe(false);
+      expect(
+        membershipTrace.records
+          .filter(({ statement }) => statement.includes('WITH membership AS MATERIALIZED'))
+          .map(({ parameters }) => parameters[1]),
+      ).toEqual([originals, [retained, book, edition]]);
+      expect(formulas(membershipTrace.records)).toBe(0);
+    } finally {
+      await membershipTrace.close();
+    }
+    const invalidLookahead = await ordered!.prepare({ ...lookahead, id: edition });
+    await expect(withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, invalidLookahead)).rejects.toThrow(
+      'Lookahead scope changed',
+    );
     expect((await readPublishedBookCards(fixture.pool, [book], ['fr'])).size).toBe(0);
     const localizedOriginals = [retained, book];
     const simplified = ['zh-Hans', 'zh', 'zh-Hant'];

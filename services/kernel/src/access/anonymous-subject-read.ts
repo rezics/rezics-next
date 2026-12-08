@@ -3,6 +3,8 @@ import type { AccessClient, ReadDecisions } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { AccessUnavailableError, requireAccessDeadline } from './unavailable.ts';
 
+export const ANONYMOUS_SUBJECT_OBSERVATION_LIMIT = 200;
+
 export type AnonymousSubjectReadObservation = Readonly<{
   ids: readonly string[];
   at: string;
@@ -83,7 +85,8 @@ export function installAnonymousSubjectRead(
           if (
             !usable ||
             ids.length < 1 ||
-            ids.length > 2 ||
+            ids.length > ANONYMOUS_SUBJECT_OBSERVATION_LIMIT ||
+            observation.ids.length !== ids.length ||
             observed.size !== ids.length ||
             new Set(ids).size !== ids.length ||
             ids.some((id) => routeOf(id) === null || !observed.has(id))

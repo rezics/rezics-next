@@ -1,3 +1,7 @@
+import {
+  anonymousSubjectObservationSql,
+  type AnonymousSubjectReadObservation,
+} from '../access/anonymous-subject-read.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -119,6 +123,10 @@ const closingInputs = bookSummaryClosingInputsSql({
   representatives: '$5',
 });
 
+const closingInputsWithAccess = `WITH inputs AS MATERIALIZED (${closingInputs})
+  SELECT inputs.*, ${anonymousSubjectObservationSql('$3::uuid[]::text[]', '$6')} AS "accessObservation"
+  FROM inputs`;
+
 export type BookSummaryClosingRow = BasisRow & {
   visible: string[];
   lookahead_ready: boolean;
@@ -137,24 +145,31 @@ export function bookSummaryClosingObservation(row: BookSummaryClosingRow | undef
 export type BookSummaryClosingObservation = ReturnType<typeof bookSummaryClosingObservation>;
 
 /** Read live Summary visibility, lookahead and representative inputs on one closing snapshot. */
-export async function readBookSummaryClosingInputs(
-  client: AccessClient,
+export function prepareBookSummaryClosingInputs(
   partitions: readonly number[],
   subjects: readonly SummaryKey[],
   representatives: readonly SummaryKey[],
   lookahead?: string,
 ) {
   const distinct = [...new Set([0, ...partitions])];
-  const { rows } = await client.query<BookSummaryClosingRow>({
-    name: 'semantic_book_summary_closing_inputs_v2',
-    text: closingInputs,
-    values: [
-      distinct,
-      subjects.map(({ route }) => route),
-      subjects.map(({ id }) => id),
-      lookahead ?? null,
-      JSON.stringify(representatives),
-    ],
-  });
-  return bookSummaryClosingObservation(rows[0], distinct.length);
+  const values = [
+    distinct,
+    subjects.map(({ route }) => route),
+    subjects.map(({ id }) => id),
+    lookahead ?? null,
+    JSON.stringify(representatives),
+  ];
+  return async (client: AccessClient, databaseDeadline?: string) => {
+    const { rows } = await client.query<
+      BookSummaryClosingRow & { accessObservation?: AnonymousSubjectReadObservation }
+    >({
+      name: databaseDeadline
+        ? 'semantic_book_summary_closing_with_access_v1'
+        : 'semantic_book_summary_closing_inputs_v2',
+      text: databaseDeadline ? closingInputsWithAccess : closingInputs,
+      values: databaseDeadline ? [...values, databaseDeadline] : values,
+    });
+    const row = bookSummaryClosingObservation(rows[0], distinct.length);
+    return { row, ...(rows[0]?.accessObservation && { observation: rows[0].accessObservation }) };
+  };
 }

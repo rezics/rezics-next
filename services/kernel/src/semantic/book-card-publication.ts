@@ -1,12 +1,18 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { AnonymousSubjectDecision } from '../access/anonymous-subject-read.ts';
+import {
+  ANONYMOUS_SUBJECT_OBSERVATION_LIMIT,
+  anonymousSubjectObservationSql,
+  anonymousSubjectRead,
+  type AnonymousSubjectDecision,
+  type AnonymousSubjectReadObservation,
+} from '../access/anonymous-subject-read.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { readFencesInSnapshot, type SourceFenceTuple } from '../content/source-fences.ts';
 import type { AccessClient, ReadDecisionEligibility, ReadDecisions } from '../request/access.ts';
 import { checkBookCardCoversInSnapshot, nativeContentLifecycle } from './adapters/content-lifecycle.ts';
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
 import {
-  readBookSummaryClosingInputs,
+  prepareBookSummaryClosingInputs,
   summaryKeys,
   type BookSummaryClosingObservation,
   type BookSummaryPublicationInputs,
@@ -88,19 +94,19 @@ export function bookCardPublicationVariant(
   return { ...display, format: 1, original, list: bookListPublicationView(basis, display.languages, result) };
 }
 
-async function readBookMembership(client: AccessClient, keys: ReturnType<typeof summaryKeys>): Promise<boolean> {
-  const { rows } = await client.query<{ id: string }>({
-    name: 'semantic_book_card_membership_v1',
-    text: `SELECT s.subject_id::text AS id
+const bookMembershipSql = `SELECT s.subject_id::text AS id
         FROM unnest($1::integer[], $2::uuid[]) requested(route,id)
         JOIN LATERAL (SELECT subject_id FROM semantic.subject
           WHERE route=requested.route AND subject_id=requested.id
             AND type='schema:Book' AND visibility='visible' LIMIT 1) s ON true
-        JOIN core.partition p ON p.partition_no=requested.route/16 AND p.write_state='active'`,
-    values: [keys.map(({ route }) => route), keys.map(({ id }) => id)],
-  });
-  return rows.length === keys.length;
-}
+        JOIN core.partition p ON p.partition_no=requested.route/16 AND p.write_state='active'`;
+
+const bookMembershipWithAccessSql = `WITH membership AS MATERIALIZED (${bookMembershipSql})
+  SELECT count(*)::integer AS count,
+    CASE WHEN count(*)=cardinality($2::uuid[]) THEN
+      ${anonymousSubjectObservationSql('$2::uuid[]::text[]', '$3')}
+    END AS "accessObservation"
+  FROM membership`;
 
 /** Check ordered Book membership without hydrating its display or related facts. */
 export async function prepareBookCardMembership(
@@ -110,13 +116,39 @@ export async function prepareBookCardMembership(
   if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes || !canBatchSummaryDecisions(deps)) return;
   const keys = summaryKeys(originals);
   if (!keys.length || keys.length !== originals.length || keys.length > 100) return;
-  const decide = await prepareSummaryDecisions(deps);
+  const decisions = prepareSubjectReadDecisions(deps);
+  const decide = await prepareSummaryDecisions(deps, decisions);
+  const native = anonymousSubjectRead(await decisions);
   const ids = keys.map(({ id }) => id);
+  const values = [keys.map(({ route }) => route), ids];
   return async (client: AccessClient) => {
-    if (!(await readBookMembership(client, keys))) return false;
-    const allowed = await decide(client, ids);
-    requireAccessDeadline(deps.deadline);
-    return ids.every((id) => allowed.get(id) === true);
+    const accept = async (count: number, observe?: AnonymousSubjectDecision) => {
+      if (count !== ids.length) return false;
+      const allowed = observe?.(ids, new Set(ids)) ?? (await decide(client, ids));
+      requireAccessDeadline(deps.deadline);
+      return ids.every((id) => allowed.get(id) === true);
+    };
+    if (native)
+      return native.read(
+        client,
+        async (bounded, databaseDeadline) => {
+          const {
+            rows: [row],
+          } = await bounded.query<{ count: number; accessObservation?: AnonymousSubjectReadObservation | null }>({
+            name: 'semantic_book_card_membership_with_access_v1',
+            text: bookMembershipWithAccessSql,
+            values: [...values, databaseDeadline],
+          });
+          return { row: row?.count ?? 0, ...(row?.accessObservation && { observation: row.accessObservation }) };
+        },
+        accept,
+      );
+    const { rows } = await client.query<{ id: string }>({
+      name: 'semantic_book_card_membership_v1',
+      text: bookMembershipSql,
+      values,
+    });
+    return accept(rows.length);
   };
 }
 
@@ -167,28 +199,30 @@ async function prepareSummaryClose(
   const decide = retainedSummary ?? (await prepareSummaryDecisions(deps, prepared));
   const readIds = [...new Set(lookahead ? [...ids, lookahead.id] : ids)];
   const readKeys = summaryKeys(readIds);
-  return async (
+  const load = prepareBookSummaryClosingInputs(partitions, readKeys, representatives, lookahead?.id);
+  const native =
+    prepared &&
+    !retainedSummary &&
+    media.length === 0 &&
+    tuples.size === 0 &&
+    readIds.length <= ANONYMOUS_SUBJECT_OBSERVATION_LIMIT
+      ? anonymousSubjectRead(await prepared)
+      : undefined;
+  const close = async (
     client: AccessClient,
-    observedInputs?: BookSummaryClosingObservation,
+    observedInputs: BookSummaryClosingObservation,
     observedDecide?: AnonymousSubjectDecision,
   ) => {
-    requireAccessDeadline(deps.deadline);
-    if (lookahead && !readKeys.some(({ id }) => id === lookahead.id)) return lookahead.changed();
-    const {
-      basis: current,
-      visible,
-      lookaheadReady,
-      selected,
-    } = observedInputs ??
-    (await readBookSummaryClosingInputs(client, partitions, readKeys, representatives, lookahead?.id));
+    const { basis: current, visible, lookaheadReady, selected } = observedInputs;
     const eligibility: ReadDecisionEligibility = async (_client, requested) =>
       Object.fromEntries(requested.map((id) => [id, visible.has(id)]));
+    const decideVisible = () => observedDecide?.(readIds, visible) ?? decide(client, readIds, eligibility);
     // Summary and lookahead use the same related-read formula on this snapshot.
     // Keep membership loss distinct from a stale display that can be rebuilt.
     let allowed: ReadonlyMap<string, boolean> | undefined;
     if (lookahead) {
       if (!lookaheadReady) lookahead.changed();
-      allowed = await decide(client, readIds, eligibility);
+      allowed = await decideVisible();
       requireAccessDeadline(deps.deadline);
       if (allowed.get(lookahead.id) !== true) lookahead.changed();
     }
@@ -211,7 +245,7 @@ async function prepareSummaryClose(
       if (advanced(original)) changedBooks.push({ original, languages, label: summary.label, inputs: summaryInputs });
       if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }
-    allowed ??= observedDecide?.(readIds, visible) ?? (await decide(client, readIds, eligibility));
+    allowed ??= await decideVisible();
     if (ids.some((id) => allowed.get(id) !== true)) return false;
     if (
       cards.some(
@@ -241,6 +275,17 @@ async function prepareSummaryClose(
       return summaryInputs.sourceAllowed === (key ? admitted.get(key) === true : false);
     });
     return sourcesMatch ? current.release : false;
+  };
+  return async (
+    client: AccessClient,
+    observedInputs?: BookSummaryClosingObservation,
+    observedDecide?: AnonymousSubjectDecision,
+  ) => {
+    requireAccessDeadline(deps.deadline);
+    if (lookahead && !readKeys.some(({ id }) => id === lookahead.id)) return lookahead.changed();
+    if (observedInputs) return close(client, observedInputs, observedDecide);
+    if (native) return native.read(client, load, (inputs, decide) => close(client, inputs, decide));
+    return close(client, (await load(client)).row);
   };
 }
 
