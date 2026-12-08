@@ -277,22 +277,26 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       view,
     );
     const locale = getLocale();
-    const canonical = deps.realm
-      ? undefined
-      : await awaitSubjectRoute(signal, () =>
-          readView({
-            data: {
-              reader,
-              id: params.id,
-              slug: params.slug,
-              view,
-              locale,
-              search: keepSearch('', location.searchStr, location.hash),
-              cursor,
-            },
-            signal,
-          }),
-        );
+    const globalVisit = !deps.realm && !deps.board;
+    const search = keepSearch('', location.searchStr, location.hash);
+    if (globalVisit && search.length > subjectRouteSearchLimit(search, cursor)) throw notFound();
+    const scopedCanonical =
+      !deps.realm && deps.board
+        ? await awaitSubjectRoute(signal, () =>
+            readView({
+              data: {
+                reader,
+                id: params.id,
+                slug: params.slug,
+                view,
+                locale,
+                search,
+                cursor,
+              },
+              signal,
+            }),
+          )
+        : undefined;
     // Reuse the current native reading for the head, never a retained navigation result.
     const communityQuery = subjectViewPagesQuery(
       params.id,
@@ -304,9 +308,13 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       reader,
       deps.board,
       reviewQuery,
+      globalVisit ? params.slug : undefined,
     );
     const loaded = await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(communityQuery));
     signal.throwIfAborted();
+    if ('visitRedirect' in loaded && typeof loaded.visitRedirect === 'string')
+      throw redirect(canonicalRedirect(loaded.visitRedirect, search));
+    const canonical = ('visit' in loaded && loaded.visit) || scopedCanonical;
     if (loaded.kind === 'missing') {
       const overview = await awaitSubjectRoute(signal, () =>
         context.queryClient.fetchQuery(
@@ -365,7 +373,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     const type = subjectPageType(loaded.overview);
     const [typeData, relations] = await awaitSubjectRoute(signal, () =>
       Promise.all([
-        context.queryClient.ensureQueryData(subjectFrameQuery(type ?? '', locale)),
+        loaded.bookFrame ?? context.queryClient.ensureQueryData(subjectFrameQuery(type ?? '', locale)),
         deps.streamProperty
           ? context.queryClient.ensureQueryData(subjectRelationsQuery(pageRelationProperties(loaded.page), locale))
           : Promise.resolve(undefined),
@@ -388,7 +396,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       kind: 'composed' as const,
       href,
       paths,
-      verification: canonical?.verification ?? loaded.verification,
+      verification: scopedCanonical?.verification ?? loaded.verification,
       currentHref,
       publicBookReview:
         view === 'reviews' &&
@@ -552,6 +560,7 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       page.requestedBoard,
       page.reviewQuery,
     ),
+    queryKey: communityQueryKey,
     enabled: false,
     notifyOnChangeProps: [],
   });

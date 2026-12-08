@@ -43,6 +43,8 @@ import { m } from '../../paraglide/messages.js';
 import { assertSubjectPageReadActive } from './subject-page-read-lifetime';
 import { includeReleasedWorkCatalogue } from './subject-page-composition';
 import { enrichVisualNovelCharacters } from './visual-novel-characters/read';
+import { subjectViewPaths, subjectUrlForView } from '../../subject/subject-href';
+import { subjectPageType } from './subject-page-summary';
 
 export const subjectKernelClient = createServerOnlyFn(
   async (
@@ -280,7 +282,9 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       typeof value.locale !== 'string' ||
       value.locale.length > 35 ||
       !isView(value.view) ||
-      (value.cursor !== undefined && typeof value.cursor !== 'string')
+      (value.cursor !== undefined && typeof value.cursor !== 'string') ||
+      (value.visitSlug !== undefined &&
+        (typeof value.visitSlug !== 'string' || value.visitSlug.length > 128 || value.realm || value.board))
     )
       throw notFound();
     return {
@@ -294,6 +298,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       reader: validateReader(value.reader),
       node: validatePageNode(value.node),
       reviewQuery: validateSubjectReviewQuery(value.reviewQuery, value.view),
+      visitSlug: value.visitSlug as string | undefined,
     };
   })
   .handler(async ({ data }) =>
@@ -310,6 +315,54 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         data.board,
       );
       assertSubjectPageReadActive(signal);
+      const cardLocale = locales.find((locale) => locale === data.locale);
+      const visitSlug = data.visitSlug;
+      const observed =
+        visitSlug !== undefined && cardLocale !== undefined
+          ? await loadSubjectPage(client, data.id, undefined, data.locale, {
+              signal,
+              overviewAddress: {
+                slug: visitSlug,
+                locale: cardLocale,
+                unlabelled: m.subject_value_unlabelled({}, { locale: cardLocale }),
+              },
+            }).then(
+              (read) => ({ read }),
+              (error: unknown) => ({ error }),
+            )
+          : undefined;
+      assertSubjectPageReadActive(signal);
+      const preparedOverview =
+        observed && 'read' in observed && observed.read.kind === 'page' && observed.read.overviewAddress
+          ? observed.read
+          : undefined;
+      let visit: { href: string; paths: ReturnType<typeof subjectViewPaths> } | undefined;
+      if (visitSlug !== undefined) {
+        const address =
+          observed && 'read' in observed && 'overviewAddress' in observed.read
+            ? observed.read.overviewAddress
+            : undefined;
+        let canonical;
+        if (cardLocale !== undefined && address) {
+          const { subjectAddressPaths } = await import('../../subject/load-subject');
+          canonical = subjectAddressPaths(address, cardLocale);
+        } else {
+          const fallback = await loadContextSubject(client, data.id, data.locale, { signal });
+          if (fallback.kind === 'missing') throw notFound();
+          canonical = fallback.value;
+        }
+        assertSubjectPageReadActive(signal);
+        if (canonical.id !== data.id || canonical.slug !== visitSlug || canonical.href.includes('/@'))
+          return {
+            kind: 'redirect' as const,
+            id: canonical.id,
+            visitRedirect: subjectUrlForView(canonical, data.view),
+          };
+        if (observed && 'error' in observed) throw observed.error;
+        if (observed && 'read' in observed && observed.read.kind === 'address')
+          throw new PageReadError('dependency_unavailable', 503);
+        visit = { href: canonical.href, paths: subjectViewPaths(canonical.paths, data.view) };
+      }
       const loaded = await loadViewPages(client, data.id, data.view, data.locale, data.cursor, {
         realm: data.realm,
         board: data.board,
@@ -317,9 +370,10 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         reviewQuery: data.reviewQuery,
         authorization,
         signal,
+        overview: preparedOverview?.page,
       });
       assertSubjectPageReadActive(signal);
-      if (loaded.kind !== 'page') return loaded;
+      if (loaded.kind !== 'page') return { ...loaded, visit };
       const cataloguePage = await includeReleasedWorkCatalogue(
         client,
         loaded.page,
@@ -346,7 +400,6 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
               signal,
             );
       const enriched = { ...loaded, page, overview };
-      const cardLocale = locales.find((locale) => locale === data.locale);
       const shareCard =
         data.realm === undefined && authorization === undefined && cardLocale !== undefined
           ? projectShareCardPage({ kind: 'page', page: overview }, { id: data.id, locale: cardLocale })
@@ -358,11 +411,20 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       const result = await withComposedCommunity(client, { kind: 'page', page }, signal);
       assertSubjectPageReadActive(signal);
       if (result.kind !== 'page') return result;
-      const verification = data.realm ? await subjectVerification() : undefined;
+      const bookFrame =
+        preparedOverview?.overviewTypeFrame !== undefined && subjectPageType(loaded.overview) === 'schema:Book'
+          ? (await import('../../subject/definitions')).displayTypeFrame(
+              preparedOverview.overviewTypeFrame,
+              data.locale,
+            )
+          : undefined;
+      const verification = data.realm || visit ? await subjectVerification() : undefined;
       assertSubjectPageReadActive(signal);
       return {
         ...enriched,
         shareCard,
+        visit,
+        bookFrame,
         ...(verification ? { verification } : {}),
         page: result.page,
         overview: communityOverview(loaded.overview),
@@ -791,6 +853,7 @@ export const subjectViewPagesQuery = (
   reader: string | null = null,
   board?: string,
   reviewQuery?: SubjectReviewQuery,
+  visitSlug?: string,
 ) =>
   queryOptions({
     ...publicRead,
@@ -807,6 +870,7 @@ export const subjectViewPagesQuery = (
       reader,
       board ?? null,
       ...(reviewQuery ? ([reviewQuery] as const) : []),
+      ...(visitSlug !== undefined ? (['visit', visitSlug] as const) : []),
     ] as const,
     retry: false,
     queryFn: async ({ signal }) =>
@@ -822,6 +886,7 @@ export const subjectViewPagesQuery = (
             ...(board ? { board } : {}),
             ...(reviewQuery ? { reviewQuery } : {}),
             ...(cursor !== undefined ? { cursor } : {}),
+            ...(visitSlug !== undefined ? { visitSlug } : {}),
           },
           signal,
         }),

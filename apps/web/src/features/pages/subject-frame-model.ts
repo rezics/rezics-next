@@ -92,6 +92,7 @@ export async function loadViewPages(
     node?: string | undefined;
     authorization?: string | undefined;
     signal?: SubjectPageReadLifetime | undefined;
+    overview?: SubjectPageData | undefined;
   } = {},
 ): Promise<ViewPagesLoad> {
   assertSubjectPageReadActive(options.signal);
@@ -149,7 +150,9 @@ export async function loadViewPages(
     }
   }
   assertSubjectPageReadActive(options.signal);
-  const overview = await loadSubjectPage(client, id, undefined, locale, { ...options, reviewQuery: undefined });
+  const overview = options.overview
+    ? { kind: 'page' as const, page: options.overview }
+    : await loadSubjectPage(client, id, undefined, locale, { ...options, reviewQuery: undefined });
   assertSubjectPageReadActive(options.signal);
   if (overview.kind !== 'page') return overview;
   assertSamePageContext(result.page, overview.page);

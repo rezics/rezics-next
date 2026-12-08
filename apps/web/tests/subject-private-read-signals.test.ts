@@ -38,6 +38,7 @@ let bookOverview:
       addressOnly?: boolean;
       frame?: TypeDirectoryFrame | null;
       outcome?: number;
+      namedViews?: string[];
     }
   | undefined;
 let realmView: { context: SelectedContext; missing: boolean; views: (string | undefined)[] } | undefined;
@@ -64,6 +65,11 @@ const native = createKernelClient('https://kernel.test', {
     }
     if (book && path === '/v1/pages:read') {
       const input = JSON.parse(String(init?.body));
+      if (book.namedViews && input.target.view) {
+        expect(input.overviewAddress).toBeUndefined();
+        book.namedViews.push(input.target.view);
+        return Response.json(recordedOverview);
+      }
       expect(input.overviewAddress).toMatchObject({ locale: 'en' });
       book.started.resolve();
       await book.finish;
@@ -198,12 +204,72 @@ test('the public Book overview skips separate canonical reading and starts the s
   }
 });
 
-test.each([false, true])('Book editions subview only resolves a request reader when scoped (%s)', async (scoped) => {
+test.each(['current', 'stale-slug'] as const)(
+  'the global Book subview reuses its public overview (%s)',
+  async (mode) => {
+    const { Route } = await import('../src/routes/subjects/$id_.$slug_.$view');
+    const load = Route.options.loader;
+    if (typeof load !== 'function') throw new Error('Expected the Subject subview route loader');
+    const client = new QueryClient();
+    const id = recordedSubject.subject.id;
+    const { params } = subjectHref({ id, label: recordedSubject.subject.labels.en }, 'en');
+    const book = {
+      started: deferred<void>(),
+      finish: Promise.resolve(),
+      frame: {
+        typeId: 'schema:Book',
+        label: 'book',
+        language: 'en',
+        coverRatio: '5:7',
+        schemaOrgType: 'https://schema.org/Book',
+      },
+      addressOnly: mode === 'stale-slug',
+      namedViews: [] as string[],
+    };
+    bookOverview = book;
+    calls.length = serverSignals.length = 0;
+    try {
+      const result = Promise.resolve().then(() =>
+        load({
+          params: { ...params, slug: mode === 'stale-slug' ? 'old-slug' : params.slug, view: 'editions' },
+          deps: {},
+          location: { searchStr: '?via=recent', hash: '#editions', publicHref: '/editions' },
+          context: { queryClient: client },
+          abortController: new AbortController(),
+        } as never),
+      );
+      if (mode === 'current') {
+        expect(await result).toMatchObject({
+          kind: 'composed',
+          reader: null,
+          type: { label: 'Book', ratio: '5:7', schemaOrgType: 'https://schema.org/Book' },
+          verification,
+          view: 'editions',
+        });
+        expect(book.namedViews).toEqual(['editions']);
+      } else {
+        await expect(result).rejects.toMatchObject({
+          options: { href: `/en/subjects/${id}/${params.slug}/editions?via=recent#editions` },
+        });
+        expect(book.namedViews).toEqual([]);
+      }
+      expect(serverSignals).toHaveLength(1);
+      expect(calls.map(({ path, authorization }) => [path, authorization])).toEqual(
+        Array.from({ length: mode === 'current' ? 2 : 1 }, () => ['/v1/pages:read', null]),
+      );
+    } finally {
+      bookOverview = undefined;
+      client.clear();
+    }
+  },
+);
+
+test('a board-scoped Book subview resolves its request reader before reading the page', async () => {
   const { Route } = await import('../src/routes/subjects/$id_.$slug_.$view');
   const load = Route.options.loader;
   if (typeof load !== 'function') throw new Error('Expected the Subject subview route loader');
   const { params } = subjectHref({ id: recordedSubject.subject.id, label: recordedSubject.subject.labels.en }, 'en');
-  const board = scoped ? recordedSubject.subject.id : undefined;
+  const board = recordedSubject.subject.id;
   const book = { started: deferred<void>(), finish: Promise.resolve(), canonicalRequestCount: 0 };
   bookOverview = book;
   calls.length = serverSignals.length = 0;
@@ -217,8 +283,8 @@ test.each([false, true])('Book editions subview only resolves a request reader w
       context: { queryClient: { fetchQuery, ensureQueryData } },
       abortController: new AbortController(),
     } as never);
-    expect(result).toMatchObject({ kind: 'composed', reader: scoped ? 'reader' : null, view: 'editions' });
-    expect(book.canonicalRequestCount).toBe(scoped ? 2 : 1);
+    expect(result).toMatchObject({ kind: 'composed', reader: 'reader', view: 'editions' });
+    expect(book.canonicalRequestCount).toBe(2);
     expect(fetchQuery).toHaveBeenCalledTimes(1);
     expect(ensureQueryData).toHaveBeenCalledTimes(1);
   } finally {
