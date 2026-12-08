@@ -449,13 +449,17 @@ export function openPublishedBookCards(
   return {
     summaries,
     facts: list.provisional,
-    async prepare(lookahead?: BookCardLookahead, onStaleCover?: (original: string) => void) {
+    async prepare(
+      lookahead?: BookCardLookahead,
+      onStaleCover?: (original: string) => void,
+      snapshot?: Readonly<{ client: AccessClient; decisions: Promise<ReadDecisions> }>,
+    ) {
       // Both owners use the same actor and action here. They still decide
       // their own IDs and eligibility on the closing snapshot.
-      const prepared = prepareSubjectReadDecisions(deps);
+      const prepared = snapshot?.decisions ?? prepareSubjectReadDecisions(deps);
       const [summary, facts] = await Promise.allSettled([
         prepareSummaryClose(deps, cards, { lookahead, onStaleCover, prepared }),
-        list.prepare(prepared),
+        list.prepare(prepared, snapshot?.client),
       ]);
       if (summary.status === 'rejected') throw summary.reason;
       if (facts.status === 'rejected') throw facts.reason;

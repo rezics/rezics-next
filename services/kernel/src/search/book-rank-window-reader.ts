@@ -8,7 +8,11 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { prepareDirectIdentitySubjectScope, readIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
 import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../semantic/public-filter-coverage-maintenance.ts';
 import { publicFilterCoverageKeys } from '../semantic/public-filter-coverage-pending.ts';
-import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
+import type {
+  PublicFilterConsumer,
+  PublicFilterSubjectIdentities,
+  PublicFilterSubjectIdentityRequest,
+} from '../semantic/public-filter-source-contract.ts';
 import { bookRankGrantCurrentForDisclosure, readActiveBookRankGrant } from './book-rank-grant-custody.ts';
 import { appendBookStatement } from './book-page-controls.ts';
 import {
@@ -38,10 +42,15 @@ import type { BookRankWindowCursor } from './discovery-service.ts';
 import { discoveryIndexName } from './indices.ts';
 import type { OpenSearch } from './opensearch.ts';
 import type { DiscoveryEngineHit, DiscoveryEngineResult } from './discovery.ts';
-import { BookCardPresentationStale } from './public-filter-coverage-page.ts';
+import { withReadTransaction } from './native-bindings.ts';
+import {
+  BookCardPresentationStale,
+  BookSnapshotMiss,
+  type BookPageDisclosureCheck,
+} from './public-filter-coverage-page.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
 import { matchesSourceAnchorPosition, validateRequestSourceAnchors } from './request-source-snapshot.ts';
-import type { BookSourcePosition } from './source.ts';
+import { BookAnchorSelectionPending, type BookSourcePosition } from './source.ts';
 import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
 import {
   prepareStockBookRankWindow,
@@ -639,18 +648,17 @@ export function createBookRankWindowReader(
     const originals = new Set(raw.map(({ id }) => id));
     if (originals.size !== raw.length) throw new ProblemError('search_restart_required');
     const ids = [...originals];
-    let bookTerms: NonNullable<DiscoveryEngineResult['bookTerms']> = new Map();
-    if (ids.length) {
-      const observed = await readIdentities({
-        subjects: ids,
-        meaning: projection,
-        context: { deadline },
-        inputLimit: Math.min(200, 6 * size + 3),
-        bookTerms: true,
-        bookKeyword: { value: keyword, wordCount },
-      });
-      if (observed.status !== 'observed' || !observed.bookTerms || observed.rows.length !== ids.length)
-        throw new ProblemError('index_not_ready');
+    const identityRequest: PublicFilterSubjectIdentityRequest = {
+      subjects: ids,
+      meaning: projection,
+      context: { deadline },
+      inputLimit: Math.min(200, 6 * size + 3),
+      bookTerms: true,
+      bookKeyword: { value: keyword, wordCount },
+    };
+    type BookTerms = NonNullable<DiscoveryEngineResult['bookTerms']>;
+    function verifiedTerms(observed: PublicFilterSubjectIdentities | undefined): BookTerms | undefined {
+      if (observed?.status !== 'observed' || !observed.bookTerms || observed.rows.length !== ids.length) return;
       const byId = new Map(observed.rows.map((row) => [row.subject, row]));
       for (const { key, revision } of hits) {
         const row = byId.get(key.id);
@@ -663,13 +671,148 @@ export function createBookRankWindowReader(
         )
           throw new ProblemError('search_restart_required');
       }
-      bookTerms = observed.bookTerms;
+      return observed.bookTerms;
+    }
+
+    async function readBookTerms() {
+      if (!ids.length) return new Map() as BookTerms;
+      const terms = verifiedTerms(await readIdentities!(identityRequest));
+      if (!terms) throw new ProblemError('index_not_ready');
+      return terms;
     }
 
     let retainsRank = false;
+    async function finishRead(client: PoolClient, bookTerms: BookTerms, check: BookPageDisclosureCheck) {
+      // PostgreSQL produced these exact typed JSON values when it validated this request.
+      const parentValues = [
+        ...targetArgs,
+        binding.domain,
+        binding.predicate,
+        ...coverageArgs,
+        JSON.stringify(raw),
+        meaning.head,
+        binding.parent,
+      ];
+      if (stockRead && stock && confirmedCut) {
+        const rank = stockBookRankWindowProof(
+          target.prefix,
+          stockRead,
+          requestCapture,
+          stock.row,
+          confirmedCut,
+          deadline,
+        );
+        if (!rank || !(await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)))
+          throw new ProblemError('search_restart_required');
+      } else {
+        const rankCurrent = resume
+          ? saved &&
+            confirmedCut &&
+            (await bookRankWindowCutCurrent(client, {
+              cursor: resume,
+              window: saved,
+              capture: requestCapture,
+              current: confirmedCut,
+              deadline,
+            }))
+          : fresh && (await bookRankGrantCurrentForDisclosure(client, fresh, fresh.erasureRevision));
+        if (!rankCurrent || (await keywordBasis(client)) !== basis) throw new ProblemError('search_restart_required');
+        const {
+          rows: [proof],
+        } = await client.query<BookRankCoverage>({
+          name: 'book_rank_first_final_v2',
+          text: closeBookRankParentSql,
+          values: parentValues,
+        });
+        if (!coveredBookRank(proof, ids.length)) throw new ProblemError('search_restart_required');
+      }
+
+      let anchorsConfirmed = false;
+      let staleCard: BookCardPresentationStale | undefined;
+      try {
+        await check(
+          client,
+          (terms, confirmed) => {
+            if (
+              terms === bookTerms &&
+              confirmed.length === ids.length &&
+              new Set(confirmed).size === ids.length &&
+              confirmed.every((id) => originals.has(id))
+            )
+              anchorsConfirmed = true;
+          },
+          // The native parent has checked this exact activation on the closing snapshot.
+          { digest: meaning.digest, head: meaning.head },
+          {
+            keyword: requestedKeyword,
+            current: (snapshot) => (snapshot === client ? basis : undefined),
+          },
+        );
+      } catch (error) {
+        if (!(error instanceof BookCardPresentationStale)) throw error;
+        staleCard = error;
+      }
+
+      if (ids.length && !anchorsConfirmed) {
+        const positions = new Map<number, BookSourcePosition>();
+        for (const [home, terms] of bookTerms) {
+          if (terms.epoch === undefined) throw new ProblemError('search_restart_required');
+          positions.set(home, { epoch: terms.epoch, position: terms.position });
+        }
+        if (raw.some(({ route }) => !positions.has(partitionOf(route))))
+          throw new ProblemError('search_restart_required');
+        const anchors = await readAnchors(client, ids, deadline, positions);
+        for (const [home, originals] of bookTerms) {
+          const current = anchors.get(home);
+          const expected = new Map(originals.subjects.map((row) => [row.id, row]));
+          const keys = raw.filter(({ route }) => partitionOf(route) === home).map(({ id }) => id);
+          if (!current || !matchesSourceAnchorPosition(current, originals.position, positions.get(home)))
+            throw new ProblemError('search_restart_required');
+          const verified = validateRequestSourceAnchors(current, home, keys);
+          if (verified.size !== keys.length) throw new ProblemError('search_restart_required');
+          for (const row of verified.values()) {
+            const original = expected.get(row.id);
+            if (
+              !original ||
+              row.visibility !== original.visibility ||
+              row.redirect !== original.redirect ||
+              row.securityRevision !== original.securityRevision ||
+              row.type !== original.type
+            )
+              throw new ProblemError('search_restart_required');
+          }
+        }
+      }
+      if (staleCard) throw staleCard;
+    }
+    async function afterFinish() {
+      if (groupedBorrower && openingKey && !sharedOpening && stock && stableCut && opened.hits) {
+        stockOpenings.set(groupedBorrower.group, {
+          key: openingKey,
+          opening: { binding, coverageArgs, basis, stock, hits: opened.hits },
+        });
+      }
+      if (!retainsRank) return;
+      const window = receipt?.retained;
+      if (!window || !fresh || !receipt) throw new ProblemError('search_restart_required');
+      if (window.written) return waitForSharedRank(window.written, deadline, signal);
+      // The first eligible finisher owns adoption through settlement. A lost
+      // acknowledgement cannot authorize another write of the same attempt.
+      window.written = adoptBookRankWindow(pool, {
+        cursor: window.cursor,
+        grant: fresh,
+        prefix: target.prefix,
+        attempt: receipt.attempt,
+        requestDigest: receipt.requestDigest,
+        parentDigest: bookRankParentDigest(binding.identity),
+        hits,
+        deadline,
+      });
+      await window.written;
+    }
     return {
       hits,
-      bookTerms,
+      readBookTerms,
       consumer,
       physicalTarget: index,
       incarnation: target.uuid,
@@ -682,135 +825,46 @@ export function createBookRankWindowReader(
         retainsRank = true;
         return { ...window.cursor, consumed };
       },
-      async finish(check) {
-        await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
-          // PostgreSQL produced these exact typed JSON values when it validated this request.
-          const parentValues = [
-            ...targetArgs,
-            binding.domain,
-            binding.predicate,
-            ...coverageArgs,
-            JSON.stringify(raw),
-            meaning.head,
-            binding.parent,
-          ];
-          if (stockRead && stock && confirmedCut) {
-            const rank = stockBookRankWindowProof(
-              target.prefix,
-              stockRead,
-              requestCapture,
-              stock.row,
-              confirmedCut,
-              deadline,
-            );
-            if (!rank || !(await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)))
-              throw new ProblemError('search_restart_required');
-          } else {
-            const rankCurrent = resume
-              ? saved &&
-                confirmedCut &&
-                (await bookRankWindowCutCurrent(client, {
-                  cursor: resume,
-                  window: saved,
-                  capture: requestCapture,
-                  current: confirmedCut,
-                  deadline,
-                }))
-              : fresh && (await bookRankGrantCurrentForDisclosure(client, fresh, fresh.erasureRevision));
-            if (!rankCurrent || (await keywordBasis(client)) !== basis)
-              throw new ProblemError('search_restart_required');
-            const {
-              rows: [proof],
-            } = await client.query<BookRankCoverage>({
-              name: 'book_rank_first_final_v2',
-              text: closeBookRankParentSql,
-              values: parentValues,
-            });
-            if (!coveredBookRank(proof, ids.length)) throw new ProblemError('search_restart_required');
-          }
-
-          let anchorsConfirmed = false;
-          let staleCard: BookCardPresentationStale | undefined;
-          try {
-            await check(
-              client,
-              (terms, confirmed) => {
-                if (
-                  terms === bookTerms &&
-                  confirmed.length === ids.length &&
-                  new Set(confirmed).size === ids.length &&
-                  confirmed.every((id) => originals.has(id))
-                )
-                  anchorsConfirmed = true;
-              },
-              // The native parent has checked this exact activation on the closing snapshot.
-              { digest: meaning.digest, head: meaning.head },
-              {
-                keyword: requestedKeyword,
-                current: (snapshot) => (snapshot === client ? basis : undefined),
-              },
-            );
-          } catch (error) {
-            if (!(error instanceof BookCardPresentationStale)) throw error;
-            staleCard = error;
-          }
-
-          if (ids.length && !anchorsConfirmed) {
-            const positions = new Map<number, BookSourcePosition>();
-            for (const [home, terms] of bookTerms) {
-              if (terms.epoch === undefined) throw new ProblemError('search_restart_required');
-              positions.set(home, { epoch: terms.epoch, position: terms.position });
-            }
-            if (raw.some(({ route }) => !positions.has(partitionOf(route))))
-              throw new ProblemError('search_restart_required');
-            const anchors = await readAnchors(client, ids, deadline, positions);
-            for (const [home, originals] of bookTerms) {
-              const current = anchors.get(home);
-              const expected = new Map(originals.subjects.map((row) => [row.id, row]));
-              const keys = raw.filter(({ route }) => partitionOf(route) === home).map(({ id }) => id);
-              if (!current || !matchesSourceAnchorPosition(current, originals.position, positions.get(home)))
-                throw new ProblemError('search_restart_required');
-              const verified = validateRequestSourceAnchors(current, home, keys);
-              if (verified.size !== keys.length) throw new ProblemError('search_restart_required');
-              for (const row of verified.values()) {
-                const original = expected.get(row.id);
-                if (
-                  !original ||
-                  row.visibility !== original.visibility ||
-                  row.redirect !== original.redirect ||
-                  row.securityRevision !== original.securityRevision ||
-                  row.type !== original.type
-                )
-                  throw new ProblemError('search_restart_required');
-              }
-            }
-          }
-          if (staleCard) throw staleCard;
-        });
-        if (groupedBorrower && openingKey && !sharedOpening && stock && stableCut && opened.hits) {
-          stockOpenings.set(groupedBorrower.group, {
-            key: openingKey,
-            opening: { binding, coverageArgs, basis, stock, hits: opened.hits },
-          });
-        }
-        if (!retainsRank) return;
-        const window = receipt?.retained;
-        if (!window || !fresh || !receipt) throw new ProblemError('search_restart_required');
-        if (window.written) return waitForSharedRank(window.written, deadline, signal);
-        // The first eligible finisher owns adoption through settlement. A lost
-        // acknowledgement cannot authorize another write of the same attempt.
-        window.written = adoptBookRankWindow(pool, {
-          cursor: window.cursor,
-          grant: fresh,
-          prefix: target.prefix,
-          attempt: receipt.attempt,
-          requestDigest: receipt.requestDigest,
-          parentDigest: bookRankParentDigest(binding.identity),
-          hits,
-          deadline,
-        });
-        await window.written;
+      async finish(terms, check) {
+        await withBoundedReadOnlyTransaction(pool, deadline, (client) => finishRead(client, terms, check));
+        await afterFinish();
       },
+      ...(stockRead &&
+        stock &&
+        stableCut &&
+        ids.length &&
+        source.prepareBookIdentitySnapshot && {
+          async finishOnSnapshot<T>(
+            prepare: (terms: BookTerms, client: PoolClient) => Promise<{ value: T; check: BookPageDisclosureCheck }>,
+          ) {
+            const read = await source.prepareBookIdentitySnapshot!(identityRequest);
+            if (!read) return;
+            try {
+              const value = await withReadTransaction(
+                pool,
+                async (client) => {
+                  const terms = verifiedTerms(await read(client));
+                  if (!terms) throw new BookSnapshotMiss();
+                  const { value, check } = await prepare(terms, client);
+                  await finishRead(client, terms, check);
+                  return value;
+                },
+                deadline,
+                { batchTransactionSetup: true },
+              );
+              await afterFinish();
+              return { value };
+            } catch (error) {
+              if (
+                error instanceof BookSnapshotMiss ||
+                error instanceof BookCardPresentationStale ||
+                error instanceof BookAnchorSelectionPending
+              )
+                return;
+              throw error;
+            }
+          },
+        }),
     };
   };
 }

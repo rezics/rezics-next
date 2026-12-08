@@ -478,13 +478,14 @@ test('opening peers share one immutable rank receipt with separate FINAL checks 
   expect(cursorA.execution).toBe(cursorB.execution);
   expect([cursorA.consumed, cursorB.consumed]).toEqual([1, 2]);
   const checked: string[] = [];
+  const [termsA, termsB] = await Promise.all([a.readBookTerms(), b.readBookTerms()]);
   await Promise.all([
-    a.finish(async (_client, confirm) => {
-      confirm!(a.bookTerms, books);
+    a.finish(termsA, async (_client, confirm) => {
+      confirm!(termsA, books);
       checked.push('a');
     }),
-    b.finish(async (_client, confirm) => {
-      confirm!(b.bookTerms, books);
+    b.finish(termsB, async (_client, confirm) => {
+      confirm!(termsB, books);
       checked.push('b');
     }),
   ]);
@@ -531,19 +532,21 @@ test('a keyword alias published after a retained Book rank opens prevents FINAL 
   const f = fixture();
   const resume = f.retainWindow();
   const unchanged = (await f.visit({ resume }))!;
-  await unchanged.finish(async (_tx, confirm) => {
+  const unchangedTerms = await unchanged.readBookTerms();
+  await unchanged.finish(unchangedTerms, async (_tx, confirm) => {
     confirm!(
-      unchanged.bookTerms!,
+      unchangedTerms,
       unchanged.hits.map(({ key }) => key.id),
     );
   });
 
   const changed = (await f.visit({ resume }))!;
+  const changedTerms = await changed.readBookTerms();
   f.addKeywordAlias();
   await expect(
-    changed.finish(async (_tx, confirm) => {
+    changed.finish(changedTerms, async (_tx, confirm) => {
       confirm!(
-        changed.bookTerms!,
+        changedTerms,
         changed.hits.map(({ key }) => key.id),
       );
     }),
@@ -554,26 +557,28 @@ test.each(['keyword alias', 'expired rank'])('a stock Book FINAL with a %s withh
   const f = fixture();
   const resume = f.stockContinuation();
   const opened = (await f.visit({ resume }))!;
-  const disclose: Parameters<typeof opened.finish>[0] = async (tx, confirm, _activation, keyword) => {
+  const openedTerms = await opened.readBookTerms();
+  const disclose: Parameters<typeof opened.finish>[1] = async (tx, confirm, _activation, keyword) => {
     expect(keyword?.keyword).toBe(SEARCH_GLOBAL_CONTEXT.id);
     if (!keyword || !('current' in keyword)) throw new Error('Missing current stock keyword proof');
     expect(keyword.current(tx)).toEqual(expect.any(String));
     expect(keyword.current({ query: tx.query })).toBeUndefined();
     confirm!(
-      opened.bookTerms,
+      openedTerms,
       opened.hits.map(({ key }) => key.id),
     );
   };
-  await opened.finish(disclose);
+  await opened.finish(openedTerms, disclose);
   expect(f.stockClosures).toEqual([2]);
   expect(f.stockOpenings).toEqual(['stock_book_rank_opening_v1']);
 
   f.omitDirectOpeningScope();
   const pending = (await f.visit({ resume }))!;
+  const pendingTerms = await pending.readBookTerms();
   expect(f.stockOpenings.slice(1)).toEqual(['stock_book_rank_opening_v1', 'semantic_identity_subject_scope_point_v1']);
   if (change === 'keyword alias') f.addKeywordAlias();
   else f.expireStockWindow();
-  await expect(pending.finish(unused)).rejects.toMatchObject({ code: 'search_restart_required' });
+  await expect(pending.finish(pendingTerms, unused)).rejects.toMatchObject({ code: 'search_restart_required' });
   expect(f.stockClosures).toEqual([2, 2]);
   expect(f.activeCheckouts()).toBe(0);
 });

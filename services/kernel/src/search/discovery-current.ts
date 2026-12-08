@@ -32,7 +32,7 @@ import { currentDiscoveryFilter } from './discovery-filter.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { checkHits, type BookKeywordClose } from './disclosure/check.ts';
 import { SearchUnavailableError } from './opensearch.ts';
-import type { BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
+import { BookSnapshotMiss, type BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import {
   matchesSourceAnchorPosition,
   REQUEST_SOURCE_KEYS,
@@ -425,6 +425,7 @@ type CurrentCandidateContext = DiscoveryReadContext & {
   conceptFilter?: ConceptFilterExecution;
   allowDefiniteRelationNonmatches?: true;
   initialBookTerms?: DiscoveryEngineResult['bookTerms'];
+  bookSnapshot?: true;
   /** The retained Book page needs its next usable hit to set the consumed raw boundary. */
   bookPage?: Readonly<{
     remaining: number;
@@ -533,6 +534,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
   if (source) {
     const keys = semantic.map(({ key }) => key);
     const observeRelationRelease = context.observeRelationRelease;
+    if (context.bookSnapshot && (!context.initialBookTerms || !observeRelationRelease)) throw new BookSnapshotMiss();
     const fallback =
       context.initialBookTerms === undefined
         ? await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead)
@@ -546,6 +548,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       context.initialBookTerms && observeRelationRelease
         ? openingBookTermContentClose(context.initialBookTerms, observeRelationRelease, context.deadline)
         : undefined;
+    if (context.bookSnapshot && (!openingRelationRelease || !closeContent)) throw new BookSnapshotMiss();
     function requireCurrentContent(current: boolean) {
       if (current) return;
       context.observeSubjectRefusal?.('subject_values_changed');
@@ -579,10 +582,20 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       ...(terms && source.readAnchors
         ? {
             readAnchors: (ids: readonly string[], _deadline?: number, positions?: BookSourcePositions) =>
-              source.readAnchors!(ids, context.deadline, positions),
+              context.bookSnapshot
+                ? Promise.reject(new BookSnapshotMiss())
+                : source.readAnchors!(ids, context.deadline, positions),
           }
         : {}),
-      ...(source.prepareRelationFacets ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) } : {}),
+      ...(source.prepareRelationFacets
+        ? {
+            prepareRelationFacets: context.bookSnapshot
+              ? async () => {
+                  throw new BookSnapshotMiss();
+                }
+              : source.prepareRelationFacets.bind(source),
+          }
+        : {}),
       ...(prepareBookKeywords && {
         async prepareBookKeywords(ids, values, deadline, options) {
           const opening =
@@ -600,12 +613,25 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             nativeBookKeywords = opening;
             return opening;
           }
+          if (context.bookSnapshot) throw new BookSnapshotMiss();
           return prepareBookKeywords.call(source, ids, values, deadline, options);
         },
       }),
-      ...(source.matchRelationFacets ? { matchRelationFacets: source.matchRelationFacets.bind(source) } : {}),
+      ...(source.matchRelationFacets
+        ? {
+            matchRelationFacets: context.bookSnapshot
+              ? async () => {
+                  throw new BookSnapshotMiss();
+                }
+              : source.matchRelationFacets.bind(source),
+          }
+        : {}),
       read: createCurrentSourceReader({
-        current: source.read.bind(source),
+        current: context.bookSnapshot
+          ? async () => {
+              throw new BookSnapshotMiss();
+            }
+          : source.read.bind(source),
         initial(partition, ids) {
           const snapshot = snapshots.get(partition);
           if (!snapshot) unavailable();
@@ -836,6 +862,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
               context,
             )
           : undefined;
+      if (context.bookSnapshot && (!opening?.retainCandidateClose || !closeAnchors)) throw new BookSnapshotMiss();
       let summaries = await completeSummaries(
         first,
         opening ? async () => opening.summaries : hydrate,
@@ -936,6 +963,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     // Stock cards, empty responses, and refills still close their raw predicates
     // on the mounted native page, independent of how presentation was obtained.
     const installPageClose = context.retainBookCandidateClose;
+    if (context.bookSnapshot && (!anchorsOnPage || !contentOnPage || closeKeyword)) throw new BookSnapshotMiss();
     if (!contentOnPage && closeContent && installPageClose) retainCandidateClose(installPageClose);
     if (!anchorsOnPage && anchorKeys.length) {
       const readAnchors = anchorIds.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;

@@ -246,19 +246,16 @@ async function prepareListSubjectAccess(
   ids: string[],
   floors?: ReadonlyMap<string, string>,
   prepared: Promise<ReadDecisions> = prepareSubjectReadDecisions(deps),
+  snapshot?: AccessClient,
 ): Promise<PreparedListSubjectAccess> {
   const decisions = await prepared;
+  const load = async (client: AccessClient) => {
+    const rows = await nativeSourceQuery(client, readFloors, { routes: ids.map((id) => routeOf(id)!), ids });
+    return new Map(rows.filter((row) => row.visible).map((row) => [row.id, row.revision]));
+  };
   const captured =
     floors ??
-    (await withBoundedReadConnection(
-      deps.pool,
-      deps.deadline,
-      async (client) => {
-        const rows = await nativeSourceQuery(client, readFloors, { routes: ids.map((id) => routeOf(id)!), ids });
-        return new Map(rows.filter((row) => row.visible).map((row) => [row.id, row.revision]));
-      },
-      readOptions,
-    ));
+    (await (snapshot ? load(snapshot) : withBoundedReadConnection(deps.pool, deps.deadline, load, readOptions)));
   return { decisions, floors: captured };
 }
 
@@ -1396,10 +1393,10 @@ export function openPublishedBookListPage(
   if (ids.length > 100 || accounts.length > 100) return;
   return {
     provisional: structuredClone(provisional),
-    async prepare(decisions?: Promise<ReadDecisions>) {
+    async prepare(decisions?: Promise<ReadDecisions>, snapshot?: AccessClient) {
       // The stored positive floors are part of the publication's closing inputs.
       // The current List packet must still present those revisions and pass Access.
-      const prepared = await prepareListSubjectAccess(deps, ids, securityFloors, decisions);
+      const prepared = await prepareListSubjectAccess(deps, ids, securityFloors, decisions, snapshot);
       // A composed Summary close can supply the active home-zero release on this client and snapshot.
       return (client: AccessClient, activation?: Readonly<typeof active>) =>
         withListPresentationRead(deps.deadline, async () => {

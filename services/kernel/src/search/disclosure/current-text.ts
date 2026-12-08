@@ -348,7 +348,13 @@ function currentTextMatcher(
       return result;
     }
 
-    return { matches, matchesCached };
+    async function prepareLiterals() {
+      const analysis = prepareAnalysis(CJK_ANALYZER, literals);
+      if (analysis.inputs.some(({ tokens }) => tokens === undefined))
+        await completeAnalysis(CJK_ANALYZER, analysis, false);
+    }
+
+    return { matches, matchesCached, prepareLiterals };
   }
 
   function matchesTexts(subjects: readonly IndexedSubject[], query: TextNode): Promise<RelationFacetMatch[]> {

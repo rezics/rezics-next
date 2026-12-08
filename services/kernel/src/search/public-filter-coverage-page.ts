@@ -47,6 +47,8 @@ export type BookPagePresentationClose = (() => Promise<BookPageDisclosureCheck>)
   recover?: () => Promise<void>;
 };
 export class BookCardPresentationStale extends Error {}
+/** The retained rank is still available, but this page needs the detached owner reads. */
+export class BookSnapshotMiss extends Error {}
 export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
 export type BookRankWait = (delayMs: number) => Promise<void>;
 

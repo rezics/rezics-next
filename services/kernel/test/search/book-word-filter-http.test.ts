@@ -551,7 +551,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       );
       return rows[0]?.released ? true : undefined;
     });
-    const independentReplay = page(await send(1, peerSplit!.next!), predecessor.generation);
+    sql.mockClear();
+    const replayResponse = await send(1, peerSplit!.next!);
+    expect(replayResponse.serving, replayResponse.detail).toContainEqual(
+      expect.objectContaining({ stage: 'final', result: 'book_snapshot_closed' }),
+    );
+    expect(queries('semantic_search_candidate_content_v1')).toHaveLength(1);
+    expect(queries(keywordClosingWithContent)).toHaveLength(0);
+    const independentReplay = page(replayResponse, predecessor.generation);
     expect(independentReplay.hits).toEqual(ordinaryLast.body.hits!);
     expect(independentReplay.next).toBeNull();
     const fromAnotherReader = page(await send(1, ordinarySplit!.next!), predecessor.generation);
