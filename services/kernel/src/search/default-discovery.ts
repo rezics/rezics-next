@@ -7,7 +7,6 @@ import { observeSearchSpaceEntries, spaceEntryFollowing, type SpaceEntryFollowPr
 import type { KeyRing } from '../tokens/seal.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { isDeepStrictEqual } from 'node:util';
-import { activeRelease } from '../semantic/definitions.ts';
 import { searchSourcePublicationApplication } from './source-publication-application.ts';
 import { createWorkClient } from '../work/client.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
@@ -29,6 +28,7 @@ import { SearchUnavailableError } from './opensearch.ts';
 import { nativeDiscoveryRegistry } from './account-discovery.ts';
 import {
   readBookDiscoveryScope,
+  readDiscoveryPreparationScope,
   readDiscoveryScope,
   resolveDiscoveryOwnerAdapters,
   resolveFirstBookDiscoveryOwners,
@@ -419,7 +419,7 @@ export function createDefaultDiscoverySearch(
   const registries = new Map<
     true | 'verified-agent',
     {
-      release: NonNullable<Awaited<ReturnType<typeof activeRelease>>>['release'];
+      release: NonNullable<Awaited<ReturnType<typeof readDiscoveryPreparationScope>>>['release'];
       languages: readonly string[];
       registry: Awaited<ReturnType<typeof nativeDiscoveryRegistry>>;
     }
@@ -457,7 +457,7 @@ export function createDefaultDiscoverySearch(
     const execute = async () => {
       let operations: PublicDiscoveryConsumerOperations | undefined;
       const bookRequest = isBookViewRequest(request);
-      const bookSelection = bookRequest
+      const current = bookRequest
         ? await readBookDiscoveryScope(
             config.pool,
             config.prefix,
@@ -468,11 +468,13 @@ export function createDefaultDiscoverySearch(
               !request.cursor &&
               !request.kindPage?.cursor,
           )
-        : undefined;
-      const current = bookRequest ? bookSelection : await activeRelease(config.pool);
+        : await readDiscoveryPreparationScope(config.pool, config.prefix, deadline);
       if (!current) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+      const bookSelection = bookRequest ? current : undefined;
       const book = bookSelection?.scope;
-      const activeGeneration = book ?? (await readDiscoveryScope(config.pool, config.prefix, deadline, 'preparation'));
+      const activeGeneration = bookRequest
+        ? (book ?? (await readDiscoveryScope(config.pool, config.prefix, deadline, 'preparation')))
+        : current.scope;
       if (!activeGeneration) {
         config.observeServing?.({ generation: null, stage: 'allocation', result: 'no_active_generation' });
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });

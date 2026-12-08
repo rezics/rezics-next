@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { readRelease, verifiedBaseRelease } from '../semantic/definition-release-read.ts';
+import { observedActiveRelease, readRelease, verifiedBaseRelease } from '../semantic/definition-release-read.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { DiscoveryGeneration } from './generations.ts';
@@ -81,6 +81,8 @@ const bookRankHintColumn = `(SELECT jsonb_build_object(
        WHERE r.physical_target=g.prefix||'discovery-g'||g.generation::text AND r.state<>'retired'
          AND r.state='active' AND (r.index_uuid,r.allocation)=(g.index_uuid,g.incarnation)) AS "rankGrantHint",`;
 
+const preparingScope = "g.state IN ('active','ready','reconciling','populating','replaying')";
+
 const scopeRows = (
   selection: string,
   includeRankHint = false,
@@ -100,7 +102,7 @@ ORDER BY (g.state='active') DESC,g.generation DESC LIMIT 2`;
 export function readDiscoveryScope(pool: Pool, prefix: string, deadline: number, generation?: ScopeSelection) {
   const selection =
     generation === 'preparation'
-      ? "g.state IN ('active','ready','reconciling','populating','replaying')"
+      ? preparingScope
       : generation === undefined
         ? "g.state='active'"
         : "g.generation=$2 AND g.state IN ('populating','replaying','reconciling','ready','active','retiring','retired')";
@@ -131,10 +133,11 @@ function readDiscoveryScopeWithRelease(
   pool: Pool,
   prefix: string,
   deadline: number,
-  family: 'book' | 'active',
+  family: 'book' | 'active' | 'preparation',
   includeRankHint = false,
 ) {
-  const selection = family === 'book' ? publishedBookScope : "g.state='active'";
+  const selection =
+    family === 'book' ? publishedBookScope : family === 'preparation' ? preparingScope : "g.state='active'";
   return withBoundedReadConnection(
     pool,
     deadline,
@@ -155,8 +158,10 @@ function readDiscoveryScopeWithRelease(
       );
       if (!first) return;
       const { digest, head, rankGrantHint, ...candidate } = first;
-      const scope = !second && candidate.generation !== null ? candidate : undefined;
+      const unique = !second || (family === 'preparation' && second.generation !== null && second.state !== 'active');
+      const scope = unique && candidate.generation !== null ? candidate : undefined;
       if (family === 'active' && !scope) return;
+      if (family === 'preparation') return { ...(await observedActiveRelease(client, { digest, head })), scope };
       const release = verifiedBaseRelease(digest) ?? (await readRelease(client, digest, { composed: false }));
       if (release) return { scope, release, digest, head, ...(rankGrantHint !== undefined && { rankGrantHint }) };
     },
@@ -166,6 +171,10 @@ function readDiscoveryScopeWithRelease(
 
 export function readBookDiscoveryScope(pool: Pool, prefix: string, deadline: number, includeRankHint = false) {
   return readDiscoveryScopeWithRelease(pool, prefix, deadline, 'book', includeRankHint);
+}
+
+export function readDiscoveryPreparationScope(pool: Pool, prefix: string, deadline: number) {
+  return readDiscoveryScopeWithRelease(pool, prefix, deadline, 'preparation');
 }
 
 export async function readActiveDiscoveryDirectoryScope(pool: Pool, prefix: string, deadline: number) {

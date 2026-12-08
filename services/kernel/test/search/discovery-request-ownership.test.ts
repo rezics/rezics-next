@@ -39,7 +39,6 @@ import type {
 import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
 import * as accountDiscovery from '../../src/search/account-discovery.ts';
 import * as ownerRegistry from '../../src/search/discovery-owner-registry.ts';
-import * as definitions from '../../src/semantic/definitions.ts';
 import * as hydration from '../../src/search/discovery-hydration.ts';
 import * as publicRuntime from '../../src/search/public-runtime.ts';
 import * as freshness from '../../src/search/freshness.ts';
@@ -514,19 +513,23 @@ test('default discovery owns hydration languages and waits for registered metada
   const gate = deferred();
   let metadataKinds: NonNullable<Awaited<ReturnType<typeof ownerRegistry.readDiscoveryScope>>>['metadataKinds'] = [];
   spies.push(
-    spyOn(definitions, 'activeRelease').mockImplementation(async () => {
+    spyOn(ownerRegistry, 'readDiscoveryPreparationScope').mockImplementation(async () => {
       await gate.promise;
-      return { digest: bundledDigest, head: 1, release: bundledRelease };
+      return {
+        digest: bundledDigest,
+        head: 1,
+        release: bundledRelease,
+        scope: {
+          prefix: 'own-',
+          generation: 1,
+          uuid: 'index',
+          incarnation: 'allocation',
+          state: 'populating',
+          capability: null,
+          metadataKinds,
+        },
+      };
     }),
-    spyOn(ownerRegistry, 'readDiscoveryScope').mockImplementation(async () => ({
-      prefix: 'own-',
-      generation: 1,
-      uuid: 'index',
-      incarnation: 'allocation',
-      state: 'populating',
-      capability: null,
-      metadataKinds,
-    })),
     spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(
       async (_pool, _routeKey, _subjects, options) => {
         languages.push(options?.languages ? [...options.languages] : options?.languages);
