@@ -6263,6 +6263,53 @@ tests and reused the exact SQL analysis cache.
 [B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-text-snapshot/native.jsonl) ·
 [Grouped assertions and preparation timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-text-snapshot/native.log)
 
+#### Direct retained Book snapshot
+
+The stock retained window already owns its ordered original hits.
+Revision `420da5fabdb97` can read current identity and content, select
+the exact prefix and lookahead, load and check published cards, and
+run the stock FINAL on one bounded repeatable-read client. The
+closing keyword packet still checks the exact originals and rank
+basis. The native content closure can reuse the opening evidence
+only when the exact caller snapshot remains live and the activation
+agrees. This drops the content projection from that closing packet.
+
+Literal analysis and Access preparation finish before borrowing the
+client. Cached text matches use the current source values on that
+client. A miss, unavailable card packet or repairable stale card
+releases the snapshot before the detached path reads the same
+admitted rank. Stock continuations keep their original observation
+and cursor boundary. The capability check, transport projection and
+cursor encoding remain outside the transaction. Signed rank writes
+and the standalone first-window seal have their existing lifetimes.
+
+The mounted control checks the exact continuation, proves entry
+into the shared snapshot, and counts both the opening content
+statement and the closing variant. The qualifying path must read
+content once. B `mxf9r0wg-0f88e1b4` reached three exact retained
+responses on the shared snapshot. The asserted replay submitted
+one `semantic_search_candidate_content_v1` and zero content-bearing
+closing packets. All 27 selected tests passed with 1,522 assertions
+and zero reruns, including the mounted withdrawal, replay and
+publication replacement cases. The check command also ran the
+compiler and exited 1 on type diagnostics. Revision `3c35ccb780966`
+fixes the narrowed callback operands and the selected fixture's
+keyword-name predicate. The compiler-only follow-up reused the
+local SQL analysis and reported zero diagnostics in the changed
+files. The full project command still returned diagnostics in
+unchanged files, including missing generated Web imports.
+Mixed goodput and the independent first-window snapshot need
+their own evidence.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapshot/run.sh 420da5fabdb97
+bash .temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapshot/check-types.sh
+```
+
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapshot/native-420da5fabdb975425c4d57baf3f9b0759c904fa5.jsonl) ·
+[Native assertions and compiler output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapshot/native-420da5fabdb975425c4d57baf3f9b0759c904fa5.log) ·
+[Compiler-only follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapshot/typecheck-3c35ccb780966dabf8b7378937b4885db89f8b0d.log)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/run-b.sh 9dd06ad60c6c0
