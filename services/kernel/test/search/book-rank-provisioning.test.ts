@@ -7,10 +7,17 @@ import * as discovery from '../../src/search/account-discovery.ts';
 import { readSearchConfig } from '../../src/search/config.ts';
 import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
 import { DISCOVERY_LIVE_GENERATIONS_SQL } from '../../src/search/generations.ts';
-import { subjectIndexDefinition } from '../../src/search/indices.ts';
+import {
+  discoveryAlias,
+  readIndexPrimaryShards,
+  subjectAlias,
+  subjectIndexDefinition,
+} from '../../src/search/indices.ts';
+import { createOpenSearch, OpenSearchError } from '../../src/search/opensearch.ts';
 import { createSearchWorkModule } from '../../src/search/work.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
+import { createReleasedDiscoveryFixture } from '../support/released-discovery.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 
 const requestKey = 'Ab'.repeat(32);
@@ -32,11 +39,22 @@ test('Book rank allocation requires two distinct 32-byte hex keys and retains on
   ])
     expect(config(request, receipt)).toEqual(stock);
   expect(config(requestKey, receiptKey)).toEqual({ ...stock, provisionBookRank: true });
+  for (const value of ['0', '-1', '1.5', ' 2', '9007199254740992'])
+    expect(() => readSearchConfig({ ...env, KERNEL_SEARCH_PRIMARY_SHARDS: value })).toThrow(
+      'KERNEL_SEARCH_PRIMARY_SHARDS',
+    );
+  expect(readSearchConfig({ ...env, KERNEL_SEARCH_PRIMARY_SHARDS: '2' })).toEqual({ ...stock, primaryShards: 2 });
 });
 
-test.each([false, true])(
-  'ordinary Search worker allocates Subject and mixed Discovery with Book rank opt-in %p',
-  async (enabled) => {
+test.each([
+  { hasKeys: false, shardSetting: undefined },
+  { hasKeys: true, shardSetting: undefined },
+  { hasKeys: true, shardSetting: '2' },
+])(
+  'ordinary Search worker allocates the configured Subject and Discovery layout %p',
+  async ({ hasKeys, shardSetting }) => {
+    const enabled = hasKeys && shardSetting === undefined;
+    const settings = shardSetting === undefined ? {} : { number_of_shards: Number(shardSetting) };
     const prefix = 'launch-';
     const incarnation = crypto.randomUUID();
     const pool = {
@@ -101,7 +119,8 @@ test.each([false, true])(
         env: workerTestEnv({
           OPENSEARCH_URL: engine.url.href,
           KERNEL_SEARCH_PREFIX: prefix,
-          ...(enabled && { REZICS_BOOK_RANK_REQUEST_KEY: requestKey, REZICS_BOOK_RANK_RECEIPT_KEY: receiptKey }),
+          KERNEL_SEARCH_PRIMARY_SHARDS: shardSetting,
+          ...(hasKeys && { REZICS_BOOK_RANK_REQUEST_KEY: requestKey, REZICS_BOOK_RANK_RECEIPT_KEY: receiptKey }),
         }),
         queues: WORK_QUEUES,
         getAuthorization() {
@@ -119,9 +138,13 @@ test.each([false, true])(
         2500,
       );
       await both.promise;
-      expect(allocations.get('/launch-subjects-g1')?.settings).toEqual(subjectIndexDefinition().settings);
+      expect(allocations.get('/launch-subjects-g1')?.settings).toEqual({
+        ...(subjectIndexDefinition().settings as Record<string, unknown>),
+        ...settings,
+      });
       expect(allocations.get('/launch-discovery-g1')?.settings).toEqual({
         ...discoveryIndexDefinition().settings,
+        ...settings,
         ...(enabled && { 'index.search.concurrent_segment_search.mode': 'none' }),
       });
     } finally {
@@ -136,3 +159,55 @@ test.each([false, true])(
     }
   },
 );
+
+test('two primary shards publish the native Subject and Discovery generations', async () => {
+  const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native', searchPrimaryShards: 2 });
+  try {
+    await fixture.setup.openFeatures(['search', 'search_advanced']);
+    const text = 'shardlayoutnative';
+    const books = [await fixture.createSubject('schema:Book', text), await fixture.createSubject('schema:Book', text)];
+    const ids = books.map(({ id }) => id).sort();
+    await fixture.catchUp(books);
+    const search = createOpenSearch(process.env.OPENSEARCH_URL!);
+    const prefix = fixture.search!.indexPrefix;
+    for (const alias of [subjectAlias(prefix), discoveryAlias(prefix)]) {
+      let physical: string | undefined;
+      const deadline = Date.now() + 180_000;
+      while (Date.now() < deadline) {
+        try {
+          const { body } = await search.request<{
+            _shards: { total: number; failed: number };
+            hits: { hits: { _index: string; _source: { id: string } }[] };
+          }>('POST', `/${alias}/_search`, { size: 2, query: { terms: { id: ids } } });
+          const hits = body.hits.hits;
+          const target = hits[0]?._index;
+          if (target && hits.length === ids.length && hits.every(({ _index }) => _index === target)) {
+            expect(hits.map(({ _source }) => _source.id).sort()).toEqual(ids);
+            expect(body._shards).toMatchObject({ total: 2, failed: 0 });
+            physical = target;
+            break;
+          }
+        } catch (error) {
+          if (!(error instanceof OpenSearchError) || error.status !== 404) throw error;
+        }
+        await Bun.sleep(250);
+      }
+      if (!physical) throw new Error('Both Books must appear on ' + alias);
+      expect(await readIndexPrimaryShards(search, physical)).toBe(2);
+    }
+    const query = { text, filter: { type: { in: ['schema:Book'] } }, sort: 'id', limit: 1 };
+    const first = await fixture.request('anonymous', 'POST', '/v1/subjects:search', query);
+    expect(first.status).toBe(200);
+    expect((first.body.subjects as { id: string }[]).map(({ id }) => id)).toEqual(ids.slice(0, 1));
+    expect(typeof first.body.next).toBe('string');
+    const second = await fixture.request('anonymous', 'POST', '/v1/subjects:search', {
+      ...query,
+      cursor: first.body.next,
+    });
+    expect(second.status).toBe(200);
+    expect((second.body.subjects as { id: string }[]).map(({ id }) => id)).toEqual(ids.slice(1));
+    expect(second.body.next).toBeNull();
+  } finally {
+    await fixture.close();
+  }
+}, 300_000);

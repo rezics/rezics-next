@@ -8,6 +8,7 @@ type SearchEnvironment = { readonly [name: string]: string | undefined };
 export type SearchConfig = {
   url: string;
   prefix: string;
+  primaryShards?: number;
   subjectAckProtocol?: 1;
   subjectSubscriptionProtocol?: 1;
   discoveryShardCheckpoint?: true;
@@ -28,6 +29,11 @@ export function readSearchConfig(env: SearchEnvironment): SearchConfig | undefin
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new ConfigError('OPENSEARCH_URL');
   const prefix = env.KERNEL_SEARCH_PREFIX ?? 'rezics-';
   if (!isAdmittedSearchPrefix(prefix)) throw new ConfigError('KERNEL_SEARCH_PREFIX');
+  const shardSetting = env.KERNEL_SEARCH_PRIMARY_SHARDS;
+  const primaryShards = shardSetting === undefined ? undefined : Number(shardSetting);
+  if (shardSetting !== undefined && (!/^[1-9][0-9]*$/.test(shardSetting) || !Number.isSafeInteger(primaryShards))) {
+    throw new ConfigError('KERNEL_SEARCH_PRIMARY_SHARDS');
+  }
   function enabled(name: string) {
     const value = env[name];
     if (value !== undefined && value !== '0' && value !== '1') throw new ConfigError(name);
@@ -36,7 +42,8 @@ export function readSearchConfig(env: SearchEnvironment): SearchConfig | undefin
   return {
     url,
     prefix,
-    ...(readBookRankReceiverKeys(env) && { provisionBookRank: true }),
+    ...(primaryShards === undefined ? {} : { primaryShards }),
+    ...((primaryShards ?? 1) === 1 && readBookRankReceiverKeys(env) && { provisionBookRank: true }),
     ...(enabled('KERNEL_SEARCH_SUBJECT_ACK_PROTOCOL') ? { subjectAckProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL') ? { subjectSubscriptionProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_DISCOVERY_SHARD_CHECKPOINT') ? { discoveryShardCheckpoint: true } : {}),

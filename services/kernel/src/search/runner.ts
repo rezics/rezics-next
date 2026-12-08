@@ -143,6 +143,7 @@ export async function startSearchIndexing(options: {
   source: SubjectSource;
   listing: SubjectListingSource;
   prefix: string;
+  primaryShards?: number;
   intervalMs?: number;
   discoverMs?: number;
   concurrency?: number;
@@ -218,7 +219,7 @@ export async function startSearchIndexing(options: {
       let state = await subjectGenerations(search, options.prefix);
       if (stopped) return;
       if (state.generations.length === 0) {
-        await createSubjectIndex(search, options.prefix, 1);
+        await createSubjectIndex(search, options.prefix, 1, undefined, options.primaryShards);
         if (stopped) return;
         state = await subjectGenerations(search, options.prefix);
         if (!state.generations.includes(1))
@@ -511,6 +512,7 @@ export function startDiscoveryIndexing(options: {
   source: SubjectSource;
   listing: SubjectListingSource;
   prefix: string;
+  primaryShards?: number;
   routeKey: Uint8Array;
   provisionBookRank?: true;
   intervalMs?: number;

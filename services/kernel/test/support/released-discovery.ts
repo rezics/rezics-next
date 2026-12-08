@@ -263,6 +263,7 @@ export async function createReleasedDiscoveryFixture(
     kernelPool?: (url: string) => Pool | Promise<Pool>;
     search?: 'native';
     searchWorker?: 'owned-child';
+    searchPrimaryShards?: number;
     subjectSubscriptionProtocol?: 1;
     writeRateOverrides?: string;
     includeRetainedReactionSets?: true;
@@ -318,6 +319,7 @@ export async function createReleasedDiscoveryFixture(
       ? releasedDiscoveryRuntime(
           options.searchWorker === 'owned-child' ? undefined : options.kernelPool,
           options.subjectSubscriptionProtocol,
+          options.searchPrimaryShards,
         )
       : undefined;
   const onClockChange = (instant: Date) => {

@@ -1,5 +1,5 @@
 import { readPhysicalMatchAtomFormat } from './match-atoms.ts';
-import { discoveryIndexName } from './indices.ts';
+import { discoveryIndexName, readIndexPrimaryShards } from './indices.ts';
 import type { Pool } from 'pg';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { OpenSearch } from './opensearch.ts';
@@ -103,6 +103,7 @@ type DiscoveryRebuildRuntime = DiscoveryRebuild & {
   search: OpenSearch;
   listing: SubjectListingSource;
   observeWorker?: true;
+  primaryShards?: number;
 };
 
 export async function rebuildDiscovery(options: DiscoveryRebuildRuntime) {
@@ -111,9 +112,14 @@ export async function rebuildDiscovery(options: DiscoveryRebuildRuntime) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await finishDiscoveryRebuild(options, await requestDiscoveryRebuild(options));
     const index = discoveryIndexName(options.prefix, result.generation);
-    if ((await readPhysicalMatchAtomFormat(options.search, index)) === 'attributed') return result;
+    if (
+      (await readPhysicalMatchAtomFormat(options.search, index)) === 'attributed' &&
+      (options.primaryShards === undefined ||
+        (await readIndexPrimaryShards(options.search, index)) === options.primaryShards)
+    )
+      return result;
   }
-  throw new Error('Discovery rebuild could not publish the current Subject text evidence mapping');
+  throw new Error('Discovery rebuild could not publish the required mapping and shard layout');
 }
 
 /** Observe or recover this exact allocated generation, including after the observer itself restarts. */

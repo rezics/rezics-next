@@ -36,6 +36,7 @@ export type PublicPreparationOptions = {
   work: WorkClient;
   search: OpenSearch;
   prefix: string;
+  primaryShards?: number;
   source: SubjectSource & SubjectSourceKeyPages;
   listing: SubjectListingSource;
   runtime: DefaultPublicFilterRuntime;
@@ -397,7 +398,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         ensureLive();
         if (!state.generations.includes(generation)) {
           if (state.generations.length >= 3) throw new SearchUnavailableError('Public generation limit reached');
-          await createSubjectIndex(search, options.prefix, generation, signal);
+          await createSubjectIndex(search, options.prefix, generation, signal, options.primaryShards);
           ensureLive();
         }
         const uuid = await indexUuid(search, subjectIndexName(options.prefix, generation), signal);

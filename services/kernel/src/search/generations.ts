@@ -86,6 +86,7 @@ import {
   readSubjectCalendarMappingFormatForIndex,
   readSubjectCreditMappingFormatForIndex,
   readSubjectIndexUuid,
+  readIndexPrimaryShards,
   readSubjectMapping,
   discoveryPhysicalTargetMatches,
   markSubjectCalendarReady,
@@ -485,6 +486,7 @@ export async function rebuildSubjects(options: {
   search: OpenSearch;
   source: SubjectSource;
   prefix: string;
+  primaryShards?: number;
   runner: { refresh(context?: SearchTurnContext): Promise<void> };
   /** The real default worker owns identified reconciliation and alias activation. */
   publication?: 'native';
@@ -564,14 +566,21 @@ export async function rebuildSubjects(options: {
       const highest = state.generations.at(-1) ?? 0;
       generation = highest > (previous ?? 0) ? highest : highest + 1;
       // Advanced checkpoints cannot replay documents through a different physical writer codec.
+      const primaryShardsMatch = async (selected: number) =>
+        options.primaryShards === undefined ||
+        (await readIndexPrimaryShards(search, subjectIndexName(options.prefix, selected))) === options.primaryShards;
       const resumable =
-        highest > (previous ?? 0) && (await subjectRebuildFormatCurrent(search, options.prefix, highest));
+        highest > (previous ?? 0) &&
+        (await subjectRebuildFormatCurrent(search, options.prefix, highest)) &&
+        (await primaryShardsMatch(highest));
       generation = resumable ? highest : highest + 1;
       if (generation > highest && state.generations.length >= MAX_SUBJECT_GENERATIONS)
         throw new RebuildError('limit', generation);
-      await createSubjectIndex(search, options.prefix, generation);
+      await createSubjectIndex(search, options.prefix, generation, undefined, options.primaryShards);
       if (!(await subjectRebuildFormatCurrent(search, options.prefix, generation)))
         throw new SearchUnavailableError('Search rebuild requires the current Subject writer mapping');
+      if (!(await primaryShardsMatch(generation)))
+        throw new SearchUnavailableError('Search rebuild requires the configured Subject primary shard count');
       check();
       await options.runner.refresh({ deadline, signal: lifetime.signal });
       check();
@@ -2732,6 +2741,7 @@ async function recheckDiscoveryCutBatch(
 
 type AdvanceDiscoveryOptions = SearchTurnContext & {
   provisionBookRank?: true;
+  primaryShards?: number;
   pool: Pool;
   search: OpenSearch;
   prefix: string;
@@ -2971,6 +2981,7 @@ async function advanceDiscoveryTurn(
         target.incarnation,
         options.provisionBookRank,
         birth?.attempt,
+        options.primaryShards,
       );
     } catch (error) {
       allocationFailure = error;

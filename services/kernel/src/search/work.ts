@@ -541,6 +541,7 @@ export function createSearchWorkModule(
           listing,
           runtime,
           prefix: searchConfig.prefix,
+          ...(searchConfig.primaryShards !== undefined && { primaryShards: searchConfig.primaryShards }),
         });
         try {
           gates.preparation.offer(preparation);
@@ -560,6 +561,7 @@ export function createSearchWorkModule(
               source,
               listing,
               prefix: searchConfig.prefix,
+              ...(searchConfig.primaryShards !== undefined && { primaryShards: searchConfig.primaryShards }),
               discovery: {
                 routeKey,
                 producers: discoveryProducers,

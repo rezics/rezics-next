@@ -214,6 +214,7 @@ async function rebuild(): Promise<void> {
       search,
       source,
       prefix: config.prefix,
+      ...(config.primaryShards !== undefined && { primaryShards: config.primaryShards }),
       // The worker's runner discovers the new generation on its own.
       runner: { async refresh() {} },
     });
@@ -239,6 +240,7 @@ async function rebuild(): Promise<void> {
         observeWorker: true,
         producers,
         prefix: config.prefix,
+        ...(config.primaryShards !== undefined && { primaryShards: config.primaryShards }),
         routeKey,
       });
       console.log(JSON.stringify({ ...result, discovery }));

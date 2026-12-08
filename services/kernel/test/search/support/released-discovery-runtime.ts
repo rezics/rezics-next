@@ -116,6 +116,7 @@ export interface ReleasedDiscoveryComposition {
 export function releasedDiscoveryRuntime(
   kernelPool?: (url: string) => Pool | Promise<Pool>,
   subjectSubscriptionProtocol?: 1,
+  primaryShards?: number,
 ): ReleasedDiscoveryComposition {
   const ownership = searchWorkerOwnership(kernelPool);
   const url = process.env.OPENSEARCH_URL;
@@ -467,6 +468,7 @@ export function releasedDiscoveryRuntime(
           AUTH_JWKS_URL: runtime.authJwksUrl,
           OPENSEARCH_URL: proxy!.url,
           KERNEL_SEARCH_PREFIX: prefix,
+          KERNEL_SEARCH_PRIMARY_SHARDS: primaryShards?.toString(),
           REZICS_BOOK_RANK_REQUEST_KEY: process.env.REZICS_BOOK_RANK_REQUEST_KEY,
           REZICS_BOOK_RANK_RECEIPT_KEY: process.env.REZICS_BOOK_RANK_RECEIPT_KEY,
           REZICS_BOOK_RANK_LIFETIME_DOMAIN: process.env.REZICS_BOOK_RANK_LIFETIME_DOMAIN,

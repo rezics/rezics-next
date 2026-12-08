@@ -1766,6 +1766,15 @@ raise `SearchUnavailableError` before admitting a query or rebuild. Empty namesp
 rebuilding and retained older sets without an active alias remain valid discovery observations. Read helpers issue
 no creation requests.
 
+Set `KERNEL_SEARCH_PRIMARY_SHARDS` on the worker and rebuild command to allocate new Subject and Discovery
+generations with the same primary shard count. The value is a positive decimal integer supported by the
+OpenSearch cluster. Without the setting, the installed definitions allocate one primary shard. The count is
+fixed when the physical index is created. Change the count through the ordinary rebuild so both owners can
+replay, reconcile and publish their successors. The rebuild checks the actual count on each published target.
+Documents use OpenSearch's default ID routing. A multi-shard layout uses the ordinary rank path because the
+optional Book rank receiver requires one primary shard. [OpenSearch index settings](https://docs.opensearch.org/latest/install-and-configure/configuring-opensearch/index-settings/) ·
+[OpenSearch routing](https://docs.opensearch.org/latest/field-types/metadata-fields/routing/)
+
 A concrete mapping response must contain exactly the requested physical name, an object mapping and object
 properties. Missing legacy `_meta`/format or a well-formed unsupported nonnegative integer format yields no supported
 format; malformed metadata is unavailable. The existing supported format check remains mandatory before queries and

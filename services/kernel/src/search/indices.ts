@@ -92,8 +92,19 @@ export async function createSubjectIndex(
   prefix: string,
   generation: number,
   signal?: AbortSignal,
+  primaryShards?: number,
 ): Promise<void> {
-  return createIndex(search, prefix, generation, subjectIndexDefinition(), signal);
+  const definition = subjectIndexDefinition();
+  if (primaryShards === undefined) return createIndex(search, prefix, generation, definition, signal);
+  const settings = definition.settings;
+  if (!record(settings)) throw new TypeError('Subject index settings are unavailable');
+  return createIndex(
+    search,
+    prefix,
+    generation,
+    { ...definition, settings: { ...settings, number_of_shards: primaryShards } },
+    signal,
+  );
 }
 
 /** Allocation only; source exhaustion, replay, exact-key reconciliation and custody precede activation. */
@@ -104,9 +115,13 @@ export async function createDiscoveryIndex(
   incarnation?: string,
   provisionBookRank = false,
   birthAttempt?: string,
+  primaryShards?: number,
 ): Promise<void> {
   const index = discoveryIndexName(prefix, generation);
   const definition = nativeDiscoveryDefinition();
+  if (provisionBookRank && (primaryShards ?? 1) !== 1)
+    throw new RangeError('Book rank receiver requires one primary shard');
+  if (primaryShards !== undefined) definition.settings.number_of_shards = primaryShards;
   if (provisionBookRank) definition.settings['index.search.concurrent_segment_search.mode'] = 'none';
   const response = await search.request<{ acknowledged?: boolean }>('PUT', `/${index}`, {
     ...definition,
@@ -118,6 +133,25 @@ export async function createDiscoveryIndex(
   });
   if (response.body.acknowledged !== true)
     throw new SearchUnavailableError('Discovery allocation was not acknowledged');
+}
+
+/** Observe the final allocation setting on an exact physical index. */
+export async function readIndexPrimaryShards(search: OpenSearch, index: string): Promise<number> {
+  const { status, body } = await search.request<
+    Record<string, { settings?: { index?: { number_of_shards?: string | number } } }>
+  >('GET', `/${index}/_settings`, undefined, { query: { filter_path: '*.settings.index.number_of_shards' } });
+  const raw = body?.[index]?.settings?.index?.number_of_shards;
+  const count = typeof raw === 'string' && /^[1-9][0-9]*$/.test(raw) ? Number(raw) : raw;
+  if (
+    status !== 200 ||
+    !body ||
+    Object.keys(body).length !== 1 ||
+    typeof count !== 'number' ||
+    !Number.isSafeInteger(count) ||
+    count < 1
+  )
+    throw new SearchUnavailableError('Search primary shard count is unavailable');
+  return count;
 }
 
 /** Admit the canonical physical mapping; callers bind its persisted UUID separately. */

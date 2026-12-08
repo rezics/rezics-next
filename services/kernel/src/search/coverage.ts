@@ -81,6 +81,7 @@ export type ProjectionOptions = Readonly<{
   source: SubjectSource;
   listing: SubjectListingSource;
   prefix: string;
+  primaryShards?: number;
 }>;
 
 export interface SubjectProjectionCoordinator {
@@ -321,7 +322,7 @@ export async function initializeSubjectIncarnation(
   const current = await store.readPrefix(prefix);
   const allocated = await store.allocate(prefix, current?.revision ?? 0n, issued);
   if (!allocated) unavailable();
-  await createSubjectIndex(options.search, prefix, issued);
+  await createSubjectIndex(options.search, prefix, issued, undefined, options.primaryShards);
   const incarnation: IndexIncarnation = {
     prefix,
     generation: issued,
