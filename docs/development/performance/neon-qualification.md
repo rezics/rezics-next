@@ -4,8 +4,10 @@ The original audit reviewed `dev@40d15c0ea0adf`. The latest same-seed
 single-A comparison scored 63.25/2.45/0.95 exact originals per second
 with late-cut recovery disabled and 58.25/2.20/0.60 with it enabled.
 The branch withdrew the recovery in `a9d77094db473`.
-The subsequent single-arm timing diagnostic scored 78.45/6.05/1.00
-with a fresh fixture at the same offered rates and admission bounds.
+Two later single-arm timing diagnostics used fresh fixtures at the
+same offered rates and admission bounds. They scored 78.45/6.05/1.00
+and most recently 61.45/3.00/0.95. The different rosters prevent a
+causal throughput comparison between these runs.
 The target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
@@ -14,7 +16,7 @@ native Book identity check.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
 [Matched mixed evidence](#matched-a-decision-on-late-cut-recovery) ·
-[Latest mixed timing diagnostic](#where-search-holds-its-permit-under-mixed-load)
+[Latest mixed timing diagnostic](#a-mixed-diagnostic-after-keyword-dispatch-coalescing)
 
 ## Original findings
 
@@ -31,7 +33,7 @@ native Book identity check.
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. `64d028fd6c2d5` applies the singleton keyword proof to stock PIT ranks and reaches each sparse fixture pair in one first-page DFS window. The general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. `edb8ac1c404e2` counts the same native validation bytes without re-encoding. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. [Native meter](#native-validation-byte-accounting) |
 | P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. `6aef64da5ecba` releases Discovery relay grants during reverse-credit reads. The durable-ready switch and birth-only lookup bypass are declined. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
-| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
+| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. `75864dd7f4171` removes one Source allocation submission on the ordinary single-label path. [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
 | P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions, temporal GiST replacement and the 1B/3B/10B multi-shard design still require owner-specific layout and native scale qualification. |
 | P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `b008c2b2eb99a` removes the Global Subject subview round trip. The combined Subject view and Search facets proposals and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
@@ -4994,3 +4996,83 @@ bun scripts/remote-check.ts --allowed-hosts b,c --slots 2 --bind-source --estima
 
 [Local PostgreSQL result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/named-start-owner/native-local.log) ·
 [Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/named-start-owner/native-mounted.log)
+
+### A mixed diagnostic after keyword dispatch coalescing
+
+Isolated A run `mxet2trj-388358e7` pinned `9f009e48610ba` and
+completed the 76-assertion fixture. It used one CLI listener,
+40 HTTP connections, 32 normal permits, 32 queued requests and
+two funded returns. PostgreSQL reported `fsync`,
+`synchronous_commit` and `full_page_writes` enabled. Both
+publishers ran throughout. The fixed run seed covered 24 Books
+and 100 actors. Both physical indexes covered the seed before
+the 20-second 750/150/100 schedule. This pin predates the START
+reuse and combined Source allocation changes.
+
+| Operation | Offered | Timely correct/s | Failed | Late correct | Unissued | Correct HTTP p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 15,000 | 61.45 | 13,740 | 31 | 0 | 782 ms |
+| Exact two-page Search and linked Detail | 3,000 | 3.00 | 2,930 | 10 | 0 | 3,036 ms |
+| Durable Create | 2,000 | 0.95 | 1,977 | 4 | 0 | 1,972 ms |
+
+All 20,000 planned actions were issued and settled. The aggregate
+failure statuses were 18,621 HTTP 503 and 26 HTTP 409. Scheduled-arrival
+p95 was undefined for all three operations because fewer than 95%
+were correct by their cutoff. The table's HTTP p95 only describes
+correct results. All 23 durable Creates were covered by both
+publishers at client drain and were present in each physical index.
+The Discovery and Subject queues had zero pending homes and zero
+positions before offer, at drain and after observation. Oldest
+pending age was absent in each snapshot. The sampled Create replay
+returned the exact durable acknowledgement.
+
+The normal entry queue being full accounted for 2,734 of the 3,000
+first-page attempts. Of the 103 exact first pages, 71 reached an
+exact second page and 70 had an exact linked Detail. The second
+page returned 26 restart responses, five index-not-ready responses
+and one overload. Those outcomes still govern capacity after first
+admission. Across 147 observed Search permit intervals, median
+hold was 936.62 ms. Presentation to FINAL accounted for 27.73% of
+summed permit time, allocation to capture for 26.25%, and capture
+to query for 14.04%. These application intervals cover concurrent
+work and limit where to investigate. They do not isolate an
+individual SQL or engine service time. The fixture passed its
+integrity checks and missed all three throughput targets.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/run-a.sh 9f009e48610ba5179bdb43f5a1d979569255e8f1
+python3 .temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/grade-stages.py
+```
+
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/native-a.jsonl) ·
+[Scheduled outcomes and publication queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/grade.json) ·
+[Search permit attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-mixed/stage-grade.json)
+
+### Allocate the Source set in the single-label Book birth
+
+`75864dd7f4171` allocates the original command's Source set as the
+first statement of the existing PostgreSQL Subject and revision
+function. The combined branch requires an ordinary authored
+single-label Book, its declared Subject, the exact actor, and
+zero statement targets. The native function checks the home and
+returns the allocated revision for the existing Source set issuer.
+The durable command still owns membership collection, sealing,
+authorship, History, receipts and publisher enrollment. The
+standalone allocation remains for multilingual and generic creation,
+and account-agent creation supplies no implicit allocation.
+
+On disposable PostgreSQL 19 the full migrations and compiled Reylo
+statement passed. The fixture verified Source, Subject, canonical
+label and revision in one native transaction, refused a mismatched
+home, created a fallback Person without a Source allocation and
+verified rollback after a rejected Subject insertion. The installed
+function matches the schema dump. The mounted Book suite counts the
+eliminated standalone submission on its three single-label cases
+and retains it on the multilingual case. Mounted confirmation and
+mixed performance on this revision are pending.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-native-source/run-local.sh
+```
+
+[Native and compiled adapter result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-source/native-local-with-adapter.log)
