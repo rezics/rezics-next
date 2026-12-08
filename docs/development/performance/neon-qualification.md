@@ -3336,3 +3336,39 @@ bash .temp/neon-performance-audit/book-closing-packets/mix/run-a.sh 79889ea72a37
 ```
 
 [Matched input check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/mix/mixed-input-match.log)
+
+Run `mxebfjpy-3a2692fa` exited 0 with 80 assertions. It used one
+listener, 32 normal permits and 40 data connections. PostgreSQL fsync,
+synchronous commit and full-page writes stayed on. Both publications and
+all 24 published Book cards were ready at offer. The 20-second workload
+issued and settled all 20,000 planned originals.
+
+| Operation | Offered/s | Earlier timely correct/s | Current timely correct/s | Failed | Late correct | Unissued | Successful HTTP p95, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 64.70 | 70.30 | 13,565 | 29 | 0 | 742.50 |
+| Exact two-page Book Search and linked Detail | 150 | 2.85 | 3.70 | 2,904 | 22 | 0 | 2,857.25 |
+| Durable Book Create | 100 | 0.90 | 1.20 | 1,975 | 1 | 0 | 1,887.00 |
+
+All three operations had too few correct completions by the cutoff to
+score scheduled-arrival p95 or p99. Aggregate timely throughput rose from
+68.45 to 75.20/s. Search returned 140 first pages, 99 continuations and 96
+linked Details through drain. The prior counts were 114, 79 and 78.
+The first-page entry queue again refused 2,721 of 3,000. At that refusal
+count, even timely completion of every remaining Search original would
+give at most 13.95 journeys/s. The faster held path improved service for
+admitted work. The capacity floor still requires a substantial change
+before or inside admission. Compare the cost of acquiring and serving a
+current rank for the full offered population, rather than sizing from
+the successful-only latency.
+
+Both publication queues had zero pending positions and no oldest pending
+item before offer, at client drain and after observation. Both physical
+indexes contained all 25 acknowledged Creates. The original HTTP 201
+bytes replayed exactly. The 87 tracked retained stock ranks had zero
+owned physical PITs at drain. The fixture's Subject owner reached its
+fenced fourth pass before the mixed offer. That cold publication remains
+a separate acceptance item.
+[Mixed A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/mix/mixed-native-a.log#L150) ·
+[Mixed grade and publication queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/mix/mixed-grade.json) ·
+[Matched inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/mix/mixed-input-match.log) ·
+[Mixed cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-closing-packets/mix/mixed-cleanup.json)
