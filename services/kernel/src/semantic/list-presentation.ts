@@ -1094,6 +1094,7 @@ export type BookListPublication = {
     related: [string, string][];
     authorStates: [string, string][];
     revisions: { id: string; revision: number }[];
+    securityFloors?: [string, string][];
     factProof?: PublishedFactProof;
     originalMappingGuard?: MappingGuard;
     result: Parameters<CopyWorkListPresentationResult['set']>[];
@@ -1119,6 +1120,16 @@ function publicationSubject(value: SubjectObservation | null | undefined) {
 
 function publicationRelated(value: SubjectObservation | null | undefined) {
   return publicationFingerprint([value?.header, value?.labels]);
+}
+
+function sameListSecurityFloors(ids: readonly string[], floors: Iterable<readonly [string, string]>) {
+  const revisions = new Map<string, string>();
+  for (const [id, revision] of floors) {
+    const previous = revisions.get(id);
+    if (previous !== undefined && previous !== revision) return;
+    revisions.set(id, revision);
+  }
+  if (ids.every((id) => revisions.has(id))) return revisions;
 }
 
 function publishedFactProof(observation: ListCloseObservation): PublishedFactProof | undefined {
@@ -1240,6 +1251,12 @@ export async function captureBookListPublications(
       } = observation;
       if (sourceTuples.length || fences.size) return;
       const factProof = publishedFactProof(observation);
+      const securityFloors = sameListSecurityFloors(
+        observation.allFinalIds,
+        [sources, subjects, related].flatMap((group) =>
+          [...group].flatMap(([id, value]) => (value ? [[id, value.header.security] as const] : [])),
+        ),
+      );
       const revisions = new Map<string, { id: string; revision: number }>();
       for (const [id, value] of subjects)
         for (const { fact } of value?.selected ?? [])
@@ -1252,6 +1269,7 @@ export async function captureBookListPublications(
         workContext,
         observation: {
           ...rest,
+          ...(securityFloors && { securityFloors: [...securityFloors] }),
           ...(factProof && { factProof }),
           ...(guard && { originalMappingGuard: guard }),
           sources: [...sources].map(([id, value]) => [id, publicationFingerprint(value?.header)]),
@@ -1339,6 +1357,10 @@ export function openPublishedBookListPage(
   const active = { digest, head };
   const workPlan = workContext ? createListWorkPlanner(release, digest, evidence) : undefined;
   const ids = [...new Set(observations.flatMap((value) => value.allFinalIds))];
+  const securityFloors = sameListSecurityFloors(
+    ids,
+    observations.flatMap((observation) => observation.securityFloors ?? []),
+  );
   const terminals = new Set(observations.flatMap((value) => value.terminals));
   const labels = new Set(observations.flatMap((value) => value.relatedIds));
   const accounts = [...new Set(observations.flatMap((value) => value.accountIds))];
@@ -1375,7 +1397,9 @@ export function openPublishedBookListPage(
   return {
     provisional: structuredClone(provisional),
     async prepare(decisions?: Promise<ReadDecisions>) {
-      const prepared = await prepareListSubjectAccess(deps, ids, undefined, decisions);
+      // The stored positive floors are part of the publication's closing inputs.
+      // The current List packet must still present those revisions and pass Access.
+      const prepared = await prepareListSubjectAccess(deps, ids, securityFloors, decisions);
       // A composed Summary close can supply the active home-zero release on this client and snapshot.
       return (client: AccessClient, activation?: Readonly<typeof active>) =>
         withListPresentationRead(deps.deadline, async () => {

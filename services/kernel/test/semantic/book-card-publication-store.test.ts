@@ -25,6 +25,7 @@ import { withBoundedReadOnlyTransaction, withQueryAccounting } from '../../src/d
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import fullSummaries from '../../src/semantic/summaries-read.sql';
+import listSecurityFloors from '../../src/semantic/public-filter-identity-floors.sql';
 import requestedLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
 import relationPreviews from '../../src/semantic/subject-global-link-previews.sql';
 import relationLocators from '../../src/semantic/current-relations-live-candidate.sql';
@@ -238,6 +239,9 @@ test('native Book card delivery warms locale changes and statement visibility be
       expect(
         closingTrace.records.filter(({ statement }) => statement === permissionTime['~standard'].query.text),
       ).toHaveLength(1);
+      expect(
+        closingTrace.records.filter(({ statement }) => statement === listSecurityFloors['~standard'].query.text),
+      ).toHaveLength(0);
       expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
       const snapshots = closingTrace.records.filter(
         ({ statement }) => statement.includes(' AS lookahead_ready') && statement.includes('AS "accessObservation"'),
