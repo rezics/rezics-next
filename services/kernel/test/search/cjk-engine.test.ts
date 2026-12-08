@@ -76,9 +76,13 @@ test('the documented development analyzer is OpenSearch 3.x with analysis-icu an
   await createSubjectIndex(search, prefix, 1);
   const index = subjectIndexName(prefix, 1);
   const mapping = await search.request<
-    Record<string, { mappings: { properties: { names: { index_options?: string } } } }>
+    Record<string, { mappings: { properties: Record<string, { index_options?: string }> } }>
   >('GET', `/${index}/_mapping`);
-  expect(mapping.body[index]!.mappings.properties.names.index_options).toBe('offsets');
+  expect(mapping.body[index]!.mappings.properties).toMatchObject({
+    names: { index_options: 'offsets' },
+    descriptions: { index_options: 'offsets' },
+    search_text: { index_options: 'positions' },
+  });
   expect(await tokens(index, '魔法禁書目錄')).toEqual(['魔法', '法禁', '禁书', '书目', '目录']);
   expect(await tokens(index, '命運石之門')).toEqual(await tokens(index, '命运石之门'));
   const originalName = '命運石之門';

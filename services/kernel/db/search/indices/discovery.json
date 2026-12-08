@@ -129,7 +129,7 @@
       "search_text": {
         "type": "text",
         "analyzer": "cjk_bigram_v2",
-        "index_options": "offsets"
+        "index_options": "positions"
       },
       "name_sort": {
         "type": "keyword",

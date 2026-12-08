@@ -86,6 +86,13 @@ test('new physical discovery generations allocate one complete canonical mapping
   if (!definition || typeof definition !== 'object' || !('mappings' in definition))
     throw new Error('Expected a versioned mixed mapping');
   expect(hasDiscoveryDocumentFormat(definition.mappings)).toBe(true);
+  expect(definition.mappings).toMatchObject({
+    properties: {
+      names: { index_options: 'offsets' },
+      descriptions: { index_options: 'offsets' },
+      search_text: { index_options: 'positions' },
+    },
+  });
   await expect(requireDiscoveryIndexFormat(search as never, index)).resolves.toBeUndefined();
 });
 
