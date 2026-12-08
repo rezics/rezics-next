@@ -1,4 +1,5 @@
 import { globalReadPreparation } from './global-read-preparation.ts';
+import { installAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import {
   accessNativeWork,
   accessNativeDeclaration,
@@ -906,10 +907,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       // Every source query has its own bounded checkout before resource checkout.
       // None holds a connection while another partition is consulted.
       const compactSubjectDetail =
-        compiledPermissionChecks.getStore() === 'subject-detail' &&
-        action === 'subject:read' &&
-        !context.work &&
-        !time;
+        compiledPermissionChecks.getStore() === 'subject-detail' && action === 'subject:read' && !context.work && !time;
       const boundedRead = exactReadInverse.getStore() && (action === 'collection:read' || action === 'subject:read');
       const inverseAccount =
         (compactSubjectDetail || boundedRead) &&
@@ -1782,6 +1780,19 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
             });
           },
         });
+        if (
+          identity.kind === 'anonymous' &&
+          !context.work &&
+          !input.time &&
+          !context.time &&
+          !candidate &&
+          !compiledPermissionChecks.getStore() &&
+          !kindOriginalInvocation.getStore() &&
+          admitted.size === 1 &&
+          admitted.has('subject:read') &&
+          (typeActions === undefined || typeActions.get('semantic.subject')?.has('subject:read'))
+        )
+          installAnonymousSubjectRead(handle, policyCatalogue, deadline, databaseDeadline);
         readEvidence.set(handle, {
           time,
           async gate(client, action, clientAction, resource) {

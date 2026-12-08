@@ -56,6 +56,7 @@ import { termContext } from '@rezics/definitions/extension';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import type { Access, AccessCheck, AccountActor, Resource } from '../../request/access.ts';
 import { accessCheck, AuthenticationError, prepareReadDecisions } from '../../request/access.ts';
+import { anonymousSubjectRead } from '../../access/anonymous-subject-read.ts';
 import { readRevisionDetail } from '../revision-detail.ts';
 import { createApp } from '../../http/app.ts';
 import { defineRateLimit } from '../../http/rate-limit.ts';
@@ -1398,7 +1399,11 @@ function subjectRoutes(
                     actions: new Set(['subject:read']),
                     context: { pool, deadline: job.deadline },
                   });
-                  return async (client, ids, eligibility = relatedReadDecisionEligibility()) => {
+                  const decide: SubjectSummaryBatchAuthorizer = async (
+                    client,
+                    ids,
+                    eligibility = relatedReadDecisionEligibility(),
+                  ) => {
                     const allowed = new Map<string, boolean>();
                     const routable = [...new Set(ids)].filter((id) => routeOf(id) !== null);
                     for (let offset = 0; offset < routable.length; offset += 200) {
@@ -1413,6 +1418,8 @@ function subjectRoutes(
                     }
                     return allowed;
                   };
+                  const native = anonymousSubjectRead(decisions);
+                  return native ? Object.assign(decide, { anonymousSubjectRead: native }) : decide;
                 })();
                 return preparedSummaryBatch;
               },

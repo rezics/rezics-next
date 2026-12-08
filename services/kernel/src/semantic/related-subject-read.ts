@@ -1,4 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
+import {
+  anonymousSubjectObservationSql,
+  type AnonymousSubjectReadObservation,
+} from '../access/anonymous-subject-read.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Item } from './contract/item-values.ts';
@@ -50,6 +54,7 @@ export type RelatedState = {
   redirect: string | null;
   labels: Item['labels'];
 };
+type RelatedIdentity = Pick<RelatedState, 'id' | 'visibility' | 'redirect'>;
 
 type RelatedEpisode = { ids: string[]; pending?: Promise<Map<string, RelatedState>> };
 
@@ -92,7 +97,7 @@ export function loadRelated(client: object, ids: readonly string[]): Promise<Map
 export async function loadRelatedIdentities(
   client: Queryable,
   ids: readonly string[],
-): Promise<ReadonlyMap<string, Pick<RelatedState, 'id' | 'visibility' | 'redirect'>>> {
+): Promise<ReadonlyMap<string, RelatedIdentity>> {
   assertBatch(ids, 'A related read accepts at most 256 ids');
   const bindings = relatedBindings(ids);
   if (!bindings.subject_ids.length) return new Map();
@@ -100,6 +105,29 @@ export async function loadRelatedIdentities(
     await nativeSourceQuery(client, readRelatedIdentities, bindings, { name: 'semantic_related_identity_points_v1' }),
   );
   return new Map(rows.map((row) => [row.id, row]));
+}
+
+/** A directly visible singleton can supply Access's clock after its identity point read. */
+export async function loadRelatedIdentityWithAccess(client: Queryable, id: string, databaseDeadline: string) {
+  const bindings = relatedBindings([id]);
+  const identity = new Map<string, RelatedIdentity>();
+  if (!bindings.subject_ids.length) return { row: identity };
+  const {
+    rows: [found],
+  } = await client.query<RelatedIdentity & { accessObservation: AnonymousSubjectReadObservation | null }>({
+    name: 'semantic_related_identity_with_access_v1',
+    text: `WITH identity_rows AS MATERIALIZED (${readRelatedIdentities.sql.trim().replace(/;$/, '')})
+      SELECT identity_rows.*,
+        CASE WHEN visibility='visible' AND redirect IS NULL
+          THEN ${anonymousSubjectObservationSql('ARRAY[identity_rows.id]', '$4')}
+        END AS "accessObservation"
+      FROM identity_rows`,
+    values: [...readRelatedIdentities['~standard'].query.encode(bindings), databaseDeadline],
+  });
+  if (!found) return { row: identity };
+  const { accessObservation, ...state } = found;
+  identity.set(state.id, state);
+  return { row: identity, ...(accessObservation && { observation: accessObservation }) };
 }
 
 function isPool(value: Pool | PoolClient): value is Pool {

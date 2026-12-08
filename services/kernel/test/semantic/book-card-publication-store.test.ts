@@ -108,6 +108,16 @@ test('native Book card delivery warms locale changes and statement visibility be
               (query) => query.sql === statement || query['~standard'].query.text === statement,
             ) && parameters.some((value) => typeof value === 'string' && value.includes(id)),
         );
+        const accessInputs = records.flatMap((record, offset) => {
+          if (!record.statement.includes('AS "accessObservation"')) return [];
+          const snapshot = records.slice(offset + 1).filter((next) => next.connectionId === record.connectionId);
+          const commit = snapshot.findIndex(({ statement }) => /^COMMIT/.test(statement));
+          expect(commit).toBeGreaterThanOrEqual(0);
+          const formulas = snapshot
+            .slice(0, commit)
+            .filter(({ statement }) => statement === anonymousPermission['~standard'].query.text);
+          return [{ packet: record.statement.includes(" - 'result' AS variant"), formulas: formulas.length }];
+        });
         return {
           response,
           statements: records.length,
@@ -118,6 +128,7 @@ test('native Book card delivery warms locale changes and statement visibility be
           relationLocators: reads(relationLocators),
           relationCompacts: reads(relationCompactFacts),
           relationSources: reads(relationProvenance),
+          accessInputs,
         };
       } finally {
         await trace.close();
@@ -139,6 +150,27 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(publishedDetail.published).toBe(1);
     expect(publishedDetail.closingInputs).toBe(1);
     expect(publishedDetail.reconstructed).toBe(0);
+    expect(publishedDetail.accessInputs).toEqual([
+      { packet: false, formulas: 0 },
+      { packet: true, formulas: 0 },
+    ]);
+    let expiredDatabaseClock = false;
+    const expired = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, operands, dispatch) {
+          if (sql.includes(" - 'result' AS variant") && sql.includes('AS "accessObservation"')) {
+            (operands as unknown[])[3] = '2000-01-01T00:00:00Z';
+            expiredDatabaseClock = true;
+          }
+          return dispatch();
+        },
+      },
+      () =>
+        fixture.call('GET', `/v1/subjects/${book}`, undefined, 'anonymous', { 'accept-language': bilingual.join(',') }),
+    );
+    expect(expiredDatabaseClock).toBe(true);
+    expect(expired.status).toBe(503);
     const previousRelations = await detail(book, bilingual, true);
     expect(publishedDetail.response).toEqual(previousRelations.response);
     expect(publishedDetail.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
@@ -175,6 +207,7 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(withEdition.published).toBe(1);
     expect(withEdition.closingInputs).toBe(1);
     expect(withEdition.reconstructed).toBe(0);
+    expect(withEdition.accessInputs.find(({ packet }) => packet)).toEqual({ packet: true, formulas: 0 });
     expect((await read([editionBook])).get(editionBook)?.summaryInputs.edition).toBe(edition);
     const loaded = await read([retained, book]);
     expect(loaded.get(book)?.summary.label?.value).toBe('Initial native Book');

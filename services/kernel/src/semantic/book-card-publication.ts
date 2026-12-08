@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import type { AnonymousSubjectDecision } from '../access/anonymous-subject-read.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { readFencesInSnapshot, type SourceFenceTuple } from '../content/source-fences.ts';
 import type { AccessClient, ReadDecisionEligibility, ReadDecisions } from '../request/access.ts';
@@ -166,7 +167,11 @@ async function prepareSummaryClose(
   const decide = retainedSummary ?? (await prepareSummaryDecisions(deps, prepared));
   const readIds = [...new Set(lookahead ? [...ids, lookahead.id] : ids)];
   const readKeys = summaryKeys(readIds);
-  return async (client: AccessClient, observedInputs?: BookSummaryClosingObservation) => {
+  return async (
+    client: AccessClient,
+    observedInputs?: BookSummaryClosingObservation,
+    observedDecide?: AnonymousSubjectDecision,
+  ) => {
     requireAccessDeadline(deps.deadline);
     if (lookahead && !readKeys.some(({ id }) => id === lookahead.id)) return lookahead.changed();
     const {
@@ -206,7 +211,7 @@ async function prepareSummaryClose(
       if (advanced(original)) changedBooks.push({ original, languages, label: summary.label, inputs: summaryInputs });
       if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }
-    allowed ??= await decide(client, readIds, eligibility);
+    allowed ??= observedDecide?.(readIds, visible) ?? (await decide(client, readIds, eligibility));
     if (ids.some((id) => allowed.get(id) !== true)) return false;
     if (
       cards.some(
@@ -250,7 +255,12 @@ export async function preparePublishedBookSummary(
   if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes || !canBatchSummaryDecisions(deps)) return;
   // The request-scoped handle shares preparation only. It decides on this summary's closing snapshot.
   const decide = await prepareDecisions();
-  return async (client: AccessClient, card: PublishedBookSummary, observedInputs: BookSummaryClosingObservation) => {
+  const confirm = async (
+    client: AccessClient,
+    card: PublishedBookSummary,
+    observedInputs: BookSummaryClosingObservation,
+    observedDecide?: AnonymousSubjectDecision,
+  ) => {
     if (
       card.original !== original ||
       card.summary.id !== original ||
@@ -260,8 +270,11 @@ export async function preparePublishedBookSummary(
     )
       return;
     const close = await prepareSummaryClose(deps, [card], { retainedSummary: decide });
-    return (await close(client, observedInputs)) ? card.summary : undefined;
+    const native =
+      card.summaryInputs.media === null && card.summaryInputs.reference === null ? observedDecide : undefined;
+    return (await close(client, observedInputs, native)) ? card.summary : undefined;
   };
+  return { confirm, anonymousSubjectRead: decide.anonymousSubjectRead };
 }
 
 /** Build a private publication for the original Book. A reader still needs to close its native dependencies. */

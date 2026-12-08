@@ -1,4 +1,9 @@
 import { classifyUnavailability } from '../access/unavailable.ts';
+import {
+  anonymousSubjectObservationSql,
+  type AnonymousSubjectDecision,
+  type AnonymousSubjectReadObservation,
+} from '../access/anonymous-subject-read.ts';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -88,6 +93,24 @@ CROSS JOIN LATERAL (${bookSummaryClosingInputsSql({
     ELSE '[]'::jsonb END`,
 })}) closing`;
 
+// Observe Access's wall deadline after all live closing inputs are materialized.
+// Media and Source Fence dependencies use the regular Access formula.
+const currentSummaryWithAccess = `WITH closed AS MATERIALIZED (${currentSummary})
+SELECT closed.*,
+  CASE WHEN variant#>'{summaryInputs,media}'='null'::jsonb AND variant#>'{summaryInputs,reference}'='null'::jsonb
+    THEN ${anonymousSubjectObservationSql(
+      "array_remove(ARRAY[(($2::uuid[])[1])::text,variant#>>'{summaryInputs,edition}'],NULL)",
+      '$4',
+    )}
+  END AS "accessObservation"
+FROM closed`;
+
+type SummaryRow = BookSummaryClosingRow & {
+  variant: Omit<BookCardVariant, 'result'>;
+  home_count: number;
+  accessObservation?: AnonymousSubjectReadObservation | null;
+};
+
 /** Read the common published Summary without fetching the Search-specific List payload. */
 export async function readPublishedBookSummary(
   deps: CopyWorkListPresentationDependencies,
@@ -98,21 +121,44 @@ export async function readPublishedBookSummary(
 ) {
   const route = routeOf(original);
   if (route === null || !supportsLanguages(languages)) return;
-  const confirm = await preparePublishedBookSummary(deps, original, languages, digest, prepareDecisions);
-  if (!confirm) return;
+  const prepared = await preparePublishedBookSummary(deps, original, languages, digest, prepareDecisions);
+  if (!prepared) return;
   const summary = await withReadTransaction(
     deps.pool,
     async (client) => {
+      const values = [[route], [original], languages.join(',')];
+      const close = (row: SummaryRow | undefined, decide?: AnonymousSubjectDecision) =>
+        row?.variant
+          ? prepared.confirm(
+              client,
+              { original, ...row.variant },
+              bookSummaryClosingObservation(row, row.home_count),
+              decide,
+            )
+          : Promise.resolve(undefined);
+      if (prepared.anonymousSubjectRead)
+        return prepared.anonymousSubjectRead.read(
+          client,
+          async (bounded, databaseDeadline) => {
+            const {
+              rows: [row],
+            } = await bounded.query<SummaryRow>({
+              name: 'semantic_book_card_summary_with_access_v1',
+              text: currentSummaryWithAccess,
+              values: [...values, databaseDeadline],
+            });
+            return { row, ...(row?.accessObservation && { observation: row.accessObservation }) };
+          },
+          close,
+        );
       const {
         rows: [row],
-      } = await client.query<BookSummaryClosingRow & { variant: Omit<BookCardVariant, 'result'>; home_count: number }>({
+      } = await client.query<SummaryRow>({
         name: 'semantic_book_card_summary_with_inputs_v1',
         text: currentSummary,
-        values: [[route], [original], languages.join(',')],
+        values,
       });
-      return row?.variant
-        ? confirm(client, { original, ...row.variant }, bookSummaryClosingObservation(row, row.home_count))
-        : undefined;
+      return close(row);
     },
     deps.deadline,
     { batchTransactionSetup: true },

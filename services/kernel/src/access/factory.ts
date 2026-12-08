@@ -1,4 +1,5 @@
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
+import { forwardAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import { bindGlobalReadPreparation } from './global-read-preparation.ts';
 import { platformGateChecks, preparedReadTimes } from './read-bindings.ts';
 
@@ -716,7 +717,7 @@ export function createAccess(config: AccessConfig): Access {
         readTimes.set(context, time);
         gateReads.set(context, { actor, handle, time, checks: new Map() });
       }
-      return Object.freeze({
+      const boundedHandle = Object.freeze({
         ...(handle.prepareAccountAuthority
           ? {
               async prepareAccountAuthority(ids: readonly string[]) {
@@ -742,6 +743,8 @@ export function createAccess(config: AccessConfig): Access {
           });
         },
       } satisfies ReadDecisions);
+      forwardAnonymousSubjectRead(handle, boundedHandle);
+      return boundedHandle;
     },
     authenticate: authentication.authenticate,
     replayAuthorization: (action) => actions.get(action)?.replay,

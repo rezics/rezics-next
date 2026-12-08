@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { readSummaryWitness, summaryPositionRegion } from './summary-currentness.ts';
 import type { AccessWorkAccounting } from '../access/work.ts';
+import type { AnonymousSubjectDecision, AnonymousSubjectRead } from '../access/anonymous-subject-read.ts';
 import type { Release } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
 import { readNativeCalendarDate } from '@rezics/filter';
@@ -95,6 +96,7 @@ import readSourceMembers from './source-records-members.sql';
 import {
   loadRelated,
   loadRelatedIdentities,
+  loadRelatedIdentityWithAccess,
   readRelated as readRelatedNative,
   type readBookRelatedReference,
 } from './related-subject-read.ts';
@@ -321,11 +323,11 @@ type SummaryProjectionDependencies = Omit<SummaryDependencies, 'authorize' | 'de
   deadline: number;
 } & (Pick<SummaryDependencies, 'authorize'> | { decideBook: SubjectSummaryBatchAuthorizer });
 type Batches = readonly (readonly string[])[];
-export type SubjectSummaryBatchAuthorizer = (
+export type SubjectSummaryBatchAuthorizer = ((
   client: AccessClient,
   ids: readonly string[],
   eligibility?: ReadDecisionEligibility,
-) => Promise<ReadonlyMap<string, boolean>>;
+) => Promise<ReadonlyMap<string, boolean>>) & { anonymousSubjectRead?: AnonymousSubjectRead };
 
 export function canBatchSummaryDecisions({ access, work }: Pick<SummaryReaderDependencies, 'access' | 'work'>) {
   return Boolean(access.prepareReadDecisions && !work && accessRoot(access) === access);
@@ -1410,41 +1412,55 @@ async function disclosedTargets(
     const allowed = await withReadTransaction(
       pool,
       async (client) => {
-        const states = await loadRelatedIdentities(client, pending);
-        const visible = pending.filter((id) => states.get(id)?.visibility === 'visible');
-        const redirectIds = [
-          ...new Set(
-            visible.flatMap((id) => {
-              const target = states.get(id)?.redirect;
-              return target ? [target] : [];
-            }),
-          ),
-        ];
-        const redirectStates = await loadRelatedIdentities(client, redirectIds);
-        const authorized = new Set([
-          ...visible,
-          ...redirectIds.filter((id) => routeOf(id) !== null && redirectStates.get(id)?.visibility === 'visible'),
-        ]);
-        const decisions = authorized.size
-          ? await decide(
-              client,
-              [...authorized],
-              reuseSnapshotVisibility
-                ? async (_client, ids) => Object.fromEntries(ids.map((id) => [id, authorized.has(id)]))
-                : undefined,
-            )
-          : new Map<string, boolean>();
-        const allowed = new Map<string, boolean>();
-        for (const id of pending) {
-          const state = states.get(id);
-          const redirect = state?.redirect;
-          let readable = state?.visibility === 'visible' && decisions.get(id) === true;
-          if (readable && redirect) {
-            readable = redirectStates.get(redirect)?.visibility === 'visible' && decisions.get(redirect) === true;
+        async function close(
+          states: Awaited<ReturnType<typeof loadRelatedIdentities>>,
+          observedDecide?: AnonymousSubjectDecision,
+        ) {
+          const visible = pending.filter((id) => states.get(id)?.visibility === 'visible');
+          const redirectIds = [
+            ...new Set(
+              visible.flatMap((id) => {
+                const target = states.get(id)?.redirect;
+                return target ? [target] : [];
+              }),
+            ),
+          ];
+          const redirectStates = await loadRelatedIdentities(client, redirectIds);
+          const authorized = new Set([
+            ...visible,
+            ...redirectIds.filter((id) => routeOf(id) !== null && redirectStates.get(id)?.visibility === 'visible'),
+          ]);
+          const ids = [...authorized];
+          const decisions = authorized.size
+            ? (observedDecide?.(ids, authorized) ??
+              (await decide(
+                client,
+                ids,
+                reuseSnapshotVisibility
+                  ? async (_client, ids) => Object.fromEntries(ids.map((id) => [id, authorized.has(id)]))
+                  : undefined,
+              )))
+            : new Map<string, boolean>();
+          const allowed = new Map<string, boolean>();
+          for (const id of pending) {
+            const state = states.get(id);
+            const redirect = state?.redirect;
+            let readable = state?.visibility === 'visible' && decisions.get(id) === true;
+            if (readable && redirect) {
+              readable = redirectStates.get(redirect)?.visibility === 'visible' && decisions.get(redirect) === true;
+            }
+            allowed.set(id, readable);
           }
-          allowed.set(id, readable);
+          return allowed;
         }
-        return allowed;
+        if (reuseSnapshotVisibility && pending.length === 1 && decide.anonymousSubjectRead) {
+          return decide.anonymousSubjectRead.read(
+            client,
+            (bounded, databaseDeadline) => loadRelatedIdentityWithAccess(bounded, pending[0]!, databaseDeadline),
+            close,
+          );
+        }
+        return close(await loadRelatedIdentities(client, pending));
       },
       deadline,
       { batchTransactionSetup: reuseSnapshotVisibility },
