@@ -1,13 +1,13 @@
 # Neon audit implementation and qualification
 
 The original audit reviewed `dev@40d15c0ea0adf`. The latest matched
-single-A run measured 72.00/5.05/1.05 timely correct originals per
-second with stock Book PIT admission and 70.60/5.05/0.90 with a funded
-transport yield. The branch withdrew the candidate after Search
-goodput held flat and total goodput fell 1.98%. The earlier matched
-Book card input join also reduced aggregate goodput and was withdrawn.
-Both comparisons verified durable creates, replay and both physical
-publications. Other fixtures used different rosters.
+single-A control measured 75.60/5.00/1.50 timely correct Detail,
+Search and Create originals per second. Moving anonymous Detail
+authority into the holder read saved one SQL submission in the mounted
+test. Mixed goodput fell from 82.10 to 76.55/s and the branch withdrew
+the candidate. The earlier funded Book PIT transport yield and Book card
+input join were also withdrawn after matched regressions. Each comparison
+verified durable creates, replay and both physical publications.
 The target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
@@ -15,7 +15,7 @@ Reader transport, Space visibility, durable History positioning, and the
 native Book identity check.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
-[Latest matched mixed evidence](#park-the-original-book-pit-open-under-queued-normal-work) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
+[Latest matched mixed evidence](#matched-a-decision-on-native-anonymous-detail-authority) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
 [Earlier late-cut decision](#matched-a-decision-on-late-cut-recovery) ·
 [Earlier mixed timing diagnostic](#a-mixed-diagnostic-on-the-combined-start-and-source-birth)
 
@@ -5737,7 +5737,7 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-authorship-birth/run-mo
 
 ### Native anonymous Detail authority on the holder cut
 
-The latest stock A arm averages 14.60 HTTP backends idle in a
+The earlier stock A control `mxexvamf-320ab0bd` averages 14.60 HTTP backends idle in a
 transaction waiting for the client, 3.82 active without a recorded
 wait, 0.02 waiting for a data page and 0.01 waiting for WAL sync
 across 100 in-window database samples. The isolated A PostgreSQL
@@ -5784,3 +5784,69 @@ actual whole-route effect.
 [Mounted Detail output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/native-mounted.log) ·
 [C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/native-mounted.jsonl) ·
 [Matched A runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/run-a.sh)
+
+#### Matched A decision on native anonymous Detail authority
+
+Run `mxf0pugb-3241beef` exited 0 with one mounted mixed test, 174
+assertions and zero reruns. It verified serving source for control
+`4e65b7ef4feed` and candidate `478707e074af2` with the same trace
+overlay. Each arm restored the same seed and 100 writers, verified the
+same ordered Book reference and 24-Book Detail roster, and offered
+750/150/100 arrivals per second for 20 seconds. There was one ordinary
+listener, 32 normal permits and 40 data connections. PostgreSQL
+durability and both ordinary publishers were active on isolated A.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/run-a.sh 4e65b7ef4feed 478707e074af2
+```
+
+| Original | Offered/s | Timely correct/s, control / candidate | Failed | Late correct | Unissued | Successful HTTP p95, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 75.60 / 70.45 | 13,453 / 13,562 | 35 / 29 | 0 / 0 | 610.10 / 627.30 |
+| Two-page Search with linked Detail | 150 | 5.00 / 5.10 | 2,887 / 2,882 | 13 / 16 | 0 / 0 | 2,671.80 / 2,873.05 |
+| Durable Create | 100 | 1.50 / 1.00 | 1,966 / 1,975 | 4 / 5 | 0 / 0 | 1,950.05 / 1,867.40 |
+
+Both arms dispatched and settled all 20,000 originals. Scheduled-arrival
+p95 and p99 are unavailable for every operation because fewer than the
+required fraction completed correctly by cutoff. Both indexes published
+all 34 control and all 25 candidate durable acknowledgements, and both
+exact replays returned HTTP 201. Both queues started and ended at zero
+pending positions with no oldest pending item. At client drain the
+candidate Discovery queue had five pending positions and the oldest was
+39.34 ms old. The candidate Subject queue and both control queues were
+empty. The observations cover before offer, client drain and final drain.
+
+Total timely goodput fell 6.76%. Detail fell 6.81%. Committed holder
+groups of widths two, three and four had median wall times of
+130/166/226 ms in control and 129/171/207.50 ms with the candidate.
+The candidate reached 848 verified batched holders in the offered
+window against 864 in control. It cleared the focused correctness and
+SQL-count check, and the single ordered pair did not demonstrate a
+capacity gain. `a8a1c74ab2b36` withdrew the candidate. The final Kernel
+source is identical to the measured control.
+
+The full normal queue rejected 2,677 control and 2,668 candidate
+Search first pages. Traced control work occupied 861.57 normal
+permit-ms per exact first page through drain. At 150 journeys/s,
+32 permits would allow about 213 permit-ms per journey even if they
+were all assigned to Search. Continuations, linked Detail, standalone
+Detail and Create also draw from that budget. This bound gives the
+original Neon proposal to remove a full read pass priority over another
+single-exchange change or queue expansion. Use one post-ranking current
+read cut for the candidate packet where native Source validity,
+authorization, cards and generation can still be proved. Preserve
+the continuation's exact witness and withdrawal checks.
+
+This check reused the successful mounted regressions and recompared
+only mixed throughput. A analyzed one of 2,521 SQL files in 1.10 s.
+Waiting for initial Subject and Discovery publication occupied 453.80 s
+across both arms, about 65% of the 693.84 s remote command. Dedicated
+cold-start checks own cold publication. A reusable starting state for a
+future warm capacity comparison needs the same database cut, matching
+physical index contents and empty publication queues before either arm.
+
+[Paired grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/comparison.json) ·
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/pair-a.jsonl) ·
+[Matched inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/paired-inputs.sha256) ·
+[Trace overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/common-tracked-overlay.diff) ·
+[Harness archive](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/untracked-harness.tar.gz)
