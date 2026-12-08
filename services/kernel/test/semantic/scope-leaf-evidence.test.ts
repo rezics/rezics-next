@@ -454,7 +454,7 @@ test('Book candidate content reads compact and imported provenance before applyi
   });
   const language = (subject: IndexedSubject) =>
     subject.statements.filter(({ property }) => property === 'schema:inLanguage').map(({ value }) => value);
-  const expectLanguages = async (expected: readonly string[]) => {
+  const expectLanguages = async (expected: string[]) => {
     let packets = 0;
     let standaloneProvenance = 0;
     const result = await withQueryAccounting(
