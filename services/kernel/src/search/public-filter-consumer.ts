@@ -15,6 +15,7 @@ import { prepareDirectIdentitySubjectScope } from '../semantic/identity-subject-
 import {
   STOCK_BOOK_RANK_GROUP_LIMIT,
   type StockBookRankMember,
+  type StockBookRankPublication,
   type StockBookRankRetention,
 } from './stock-book-rank-window.ts';
 import {
@@ -1598,6 +1599,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     completedBookWindow?: Readonly<{ execution: string; window: string; work: string }>;
     deferredBookWindow?: DeferredBookWindow;
     stockRank?: import('./discovery-service.ts').BookRankWindowCursor;
+    observeStockPublication?: true;
+    stockPublication?: StockBookRankPublication;
     keywordPruning?: BookKeywordPruning;
     captureWitness?: PublicFilterCaptureWitness;
     bookPopulation?: string;
@@ -6383,7 +6386,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         query(q, refill, true) as Promise<DiscoveryConsumerQuery>,
       queryBookFirstWindow: (q: PublicFilterQueriedObservation) =>
         query(q, undefined, true, true) as Promise<DiscoveryConsumerQuery>,
-      retainStockRank(execution: string, consumed: number) {
+      retainStockRank(execution: string, consumed: number, observePublication?: true) {
         const plan = page.bookRankPlan;
         const deferred = page.deferredBookWindow;
         const window = deferred?.completion;
@@ -6407,8 +6410,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           page.finalPrefix.execution !== execution
         )
           return;
+        if (observePublication) page.observeStockPublication = true;
         return (page.stockRank = { queried: page.queried, execution, consumed });
       },
+      stockRankPublication: () => page.stockPublication,
       consume: (execution: string, consumed: number, finalWindow = false) =>
         run(async () => {
           const deferred = page.deferredBookWindow?.completion;
@@ -6666,7 +6671,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               if (!bookScope || !cursorUse || !page.roleClient || !page.bookRankRequestCapture)
                 throw new ConsumerFailure('observation_lost');
               reservePageWork(page, { points: 8, keys: 17, writes: 1 });
-              stockRank = { prefix: bookScope.prefix, cursor: page.stockRank, capture: page.bookRankRequestCapture };
+              stockRank = {
+                prefix: bookScope.prefix,
+                cursor: page.stockRank,
+                capture: page.bookRankRequestCapture,
+                ...(page.observeStockPublication && { observePublication: true }),
+              };
             }
             if (cursorUse && page.roleClient) {
               const released = await custody.releaseBookReference(cursorUse, page.roleClient, context, stockRank);
@@ -6822,6 +6832,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             const notified = page.m.take(await cursorRelease.notifyAfterCommit());
             if (notified.status !== 'released')
               throw new ConsumerFailure(notified.reason === 'deadline' ? 'deadline' : 'source_pending');
+            if (cursorRelease.stockPublication) page.stockPublication = cursorRelease.stockPublication;
           }
           if (closeFenced && fenceUse) {
             if (closeFenceCost) page.m.add(closeFenceCost);

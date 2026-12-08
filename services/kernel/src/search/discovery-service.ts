@@ -51,6 +51,7 @@ import type {
   DiscoveryKey,
 } from './discovery.ts';
 import type { DiscoverySearch } from './discovery-api.ts';
+import type { StockBookRankLocator, StockBookRankPublication } from './stock-book-rank-window.ts';
 import type { IndexedSubject, RelationFacetMatch } from './source.ts';
 import type {
   PublicFilterConsumerJob,
@@ -164,6 +165,7 @@ export type RankedBookWindow = Readonly<{
 type DiscoveryConfiguration = {
   disclosure?: SearchDisclosureApplication;
   stockBookRank?: true;
+  prepareStockRank?(rank: StockBookRankLocator): ((publication: StockBookRankPublication) => void) | undefined;
   consumer: PublicDiscoveryConsumerOperations;
   source: PublicFilterSource;
   keys: KeyRing;
@@ -1199,6 +1201,7 @@ function executeDiscoverySearch(
         }
         const execution = last;
         let stockRank: BookRankWindowCursor | undefined;
+        let rememberStockRank: ReturnType<NonNullable<DiscoveryConfiguration['prepareStockRank']>>;
         const bookExhausted =
           bookView &&
           exhausted &&
@@ -1275,8 +1278,14 @@ function executeDiscoverySearch(
             : terminalBook
               ? terminalBook.retain(consumed)
               : config.stockBookRank && bookView && !request.cursor && execution
-                ? (stockRank = coverage.retainStockRank?.(execution.execution, consumed))
+                ? (stockRank = coverage.retainStockRank?.(
+                    execution.execution,
+                    consumed,
+                    config.prepareStockRank ? true : undefined,
+                  ))
                 : undefined;
+          if (stockRank && config.prepareStockRank)
+            rememberStockRank = config.prepareStockRank({ queried: stockRank.queried, execution: stockRank.execution });
           projected.next = exhausted
             ? null
             : home
@@ -1352,6 +1361,8 @@ function executeDiscoverySearch(
           });
           return projected;
         });
+        const stockPublication = coverage.stockRankPublication?.();
+        if (stockPublication) rememberStockRank?.(stockPublication);
         if (stockRank && context.bookStockRank?.kind === 'open') {
           const { queried, execution } = stockRank;
           context.bookStockRank.retained({ queried, execution });

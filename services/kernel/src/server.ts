@@ -490,6 +490,9 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
               bookCardPublications: config.bookCardPublications ?? readPublishedBookCards,
               ...(searchConfig.homeOrderedView && { homeOrderedView: true }),
               ...(bookRankWindowReader && { readBookRankWindow: bookRankWindowReader }),
+              ...(bookRankWindowReader?.prepareStockRank && {
+                prepareStockRank: bookRankWindowReader.prepareStockRank,
+              }),
               ...(config.bookRank && { signedBookRank: true }),
               ...(config.observeDiscoveryServing ? { observeServing: config.observeDiscoveryServing } : {}),
               pool,

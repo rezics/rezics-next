@@ -3301,9 +3301,19 @@ export function createPublicFilterCustody(
           result = await sql(client, meter, statement, values, { points: 1, keys: 3, writes: 1 });
         } else result = await deleteReference(client, meter, use);
         if (result.rowCount !== 1) throw new Failure('observation_lost');
+        const row = result.rows[0];
+        const expiresAt = Number(row?.stockExpiresAt);
+        const stockPublication =
+          stockRank?.observePublication &&
+          Number.isSafeInteger(expiresAt) &&
+          expiresAt > context.deadline &&
+          typeof row.stockErasureRevision === 'string'
+            ? { capture: stockRank.capture, expiresAt, erasureRevision: row.stockErasureRevision }
+            : undefined;
         return {
           status: 'released' as const,
           cost: meter,
+          ...(stockPublication && { stockPublication }),
           notifyAfterCommit: () =>
             run(
               context,

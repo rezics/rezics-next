@@ -500,6 +500,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       );
       return rows[0]?.released ? true : undefined;
     });
+    if (process.env.BOOK_STOCK_REUSE_CHECK === '1') {
+      sql.mockClear();
+      const reused = page(await send(1), predecessor.generation);
+      expect(reused.hits).toEqual(first.hits.slice(0, 1));
+      expect(reused.next).toEqual(expect.any(String));
+      expect(plannedOpenings()).toHaveLength(0);
+      expect(queries('stock_book_rank_window_v2')).toHaveLength(1);
+      expect(queries('stock_book_rank_retain_and_release_v1')).toHaveLength(0);
+      const continuation = page(await send(1, reused.next!), predecessor.generation);
+      expect(continuation.hits).toEqual(ordinaryLast.body.hits!);
+      expect(continuation.next).toBeNull();
+    }
     const independentReplay = page(await send(1, peerSplit!.next!), predecessor.generation);
     expect(independentReplay.hits).toEqual(ordinaryLast.body.hits!);
     expect(independentReplay.next).toBeNull();
