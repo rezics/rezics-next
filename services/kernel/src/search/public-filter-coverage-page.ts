@@ -3,7 +3,7 @@ import type { AccessClient } from '../request/access.ts';
 import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
 import { encode } from './public-filter-codec.ts';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
-import type { ReleaseActivation, SubjectSnapshot } from './source.ts';
+import type { BookKeywordIdentityClose, ReleaseActivation, SubjectSnapshot } from './source.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
 import type {
   PublicCanonicalCaptureInput,
@@ -39,6 +39,7 @@ export type BookPageDisclosureCheck = (
   confirmOriginalAnchors?: (terms: ReadonlyMap<number, SubjectSnapshot>, originals: readonly string[]) => void,
   /** Present only when the native owner has checked this activation on the same transaction. */
   activation?: ReleaseActivation,
+  identityClose?: BookKeywordIdentityClose,
 ) => Promise<void>;
 /** Prepare read-only inputs independently of the physical check. The result runs on native FINAL. */
 export type BookPagePresentationClose = (() => Promise<BookPageDisclosureCheck>) & {

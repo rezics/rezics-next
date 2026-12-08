@@ -26,6 +26,7 @@ import {
   type RankedBookPitOwner,
 } from '../semantic/source-binding-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
+import { SearchOperationError } from './operation-outcomes.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import { encodeRepairIntent, encodeStagedRepairWork } from './public-filter-repair-encoding.ts';
@@ -1661,12 +1662,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // Keep this true even at the result-side budget check and on lost receipts.
     return page.m.sql<T>(statement, values, true, client);
   }
+  const stockKeywordPoint = { points: 6, keys: 8, writes: 0 };
   async function stockKeywordBasis(page: Page, keyword: string) {
     const identity = prepareDirectIdentitySubjectScope(keyword);
     const row = (
       await pageSql<Parameters<typeof identity.decode>[0]>(
         page,
-        { points: 6, keys: 8, writes: 0 },
+        stockKeywordPoint,
         { name: 'semantic_identity_subject_scope_point_v1', text: identity.text },
         () => identity.values,
       )
@@ -6595,11 +6597,30 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (sealed.book_rank_moved)
               return sealed.book_rank_strict_unavailable ? 'strict-cut-unavailable' : 'rank-moved';
             if (!requireStableRank) await checkDisclosure();
-            if (page.keywordPruning) {
-              const { keyword, basis } = page.keywordPruning;
-              if (!bookScope || !page.roleClient || (await stockKeywordBasis(page, keyword)) !== basis)
-                throw new ProblemError('search_restart_required');
-            }
+            const pruning = page.keywordPruning;
+            if (pruning && (!bookScope || !page.roleClient)) throw new ProblemError('search_restart_required');
+            let keywordChecked = false;
+            const confirmKeyword = (basis: string | undefined, expected: string) => {
+              keywordChecked = true;
+              if (basis !== expected) throw new ProblemError('search_restart_required');
+            };
+            const identityClose = pruning && {
+              keyword: pruning.keyword,
+              reserve() {
+                if (keywordChecked) return false;
+                reservePageWork(page, stockKeywordPoint);
+                return true;
+              },
+              confirm(basis: string | undefined, row: unknown) {
+                page.m.cost.bytes += treeByteLength(row, 'value');
+                page.m.check();
+                confirmKeyword(basis, pruning.basis);
+              },
+            };
+            const verifyKeyword = async () => {
+              if (pruning && !keywordChecked)
+                confirmKeyword(await stockKeywordBasis(page, pruning.keyword), pruning.basis);
+            };
             if (
               requireStableRank &&
               (!page.roleClient ||
@@ -6618,8 +6639,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 sealed.book_bound === true && sealed.book_release_head != null
                   ? { digest: meaning.digest, head: sealed.book_release_head }
                   : undefined;
-              await checkBookPresentation(page.roleClient!, undefined, activation);
+              try {
+                await checkBookPresentation(page.roleClient!, undefined, activation, identityClose);
+              } catch (error) {
+                // A pruning mismatch keeps precedence if the packet did not reach its identity check.
+                if (
+                  error instanceof ProblemError ||
+                  error instanceof SearchOperationError ||
+                  error instanceof BookCardPresentationStale
+                )
+                  await verifyKeyword();
+                throw error;
+              }
             }
+            await verifyKeyword();
             const readFinal = () => observe(page.queried!, page.start, execution, page.m, context, page);
             const scopedFinal =
               rank?.status === 'disjoint' ? rank.cuts.current.scope === true : page.bookRankCut === 'scoped';

@@ -771,7 +771,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         : undefined;
     function retainCandidateClose(install: (check: BookPageDisclosureCheck) => void) {
       const keyword = closeKeyword;
-      install(async (client, confirmOriginalAnchors, activation) => {
+      install(async (client, confirmOriginalAnchors, activation, identityClose) => {
         let anchorsClosed = false;
         const anchors =
           closeAnchors && keyword?.originalAnchors
@@ -785,7 +785,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
               }
             : undefined;
         if (!anchors) await closeAnchors?.(client);
-        const keywordCurrent = await keyword?.onSnapshot(client, anchors, activation);
+        const keywordCurrent = await keyword?.onSnapshot(client, anchors, activation, identityClose);
         if (anchors && !anchorsClosed) await anchors.verify();
         if (keyword && keywordCurrent !== true) refusePredicate('relation_unproven');
         if (closeContent) requireCurrentContent(await closeContent.onSnapshot(client, activation));

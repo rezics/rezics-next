@@ -76,19 +76,29 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let lostCommit = false;
   let changedKeyword: string | undefined;
   let keywordObservations = 0;
+  const keywordPoint = 'semantic_identity_subject_scope_point_v1';
+  const keywordClosingPacket = 'semantic_search_book_keyword_closing_packet_v2';
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
     if (
       changedKeyword &&
       typeof query === 'object' &&
-      query.name === 'semantic_identity_subject_scope_point_v1' &&
+      query.name === keywordPoint &&
       Array.isArray(query.values?.[0]) &&
-      query.values[0][0] === changedKeyword &&
-      ++keywordObservations === 2
+      query.values[0][0] === changedKeyword
+    )
+      keywordObservations++;
+    if (
+      changedKeyword &&
+      typeof query === 'object' &&
+      query.name === keywordClosingPacket &&
+      query.values?.at(-1) === true &&
+      Array.isArray(query.values.at(-4)) &&
+      query.values.at(-4)[0] === changedKeyword
     ) {
       return Promise.resolve(result).then((reply) => {
-        const group = reply.rows[0]?.direct_scope?.group;
+        const group = reply.rows[0]?.identity?.direct_scope?.group;
         if (!group) throw new Error('Missing current keyword identity scope in the mounted proof');
         group.observed_count = '2';
         return reply;
@@ -380,6 +390,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const setup = `BEGIN ISOLATION LEVEL REPEATABLE READ; ${bookPopulationGenericPlans}`;
     expect(firstQueries.filter((query) => query === setup)).toHaveLength(1);
     expect(firstQueries).not.toContain(bookPopulationGenericPlans);
+    expect(firstQueryNames.filter((name) => name === keywordPoint)).toHaveLength(1);
+    expect(firstQueryNames.filter((name) => name === keywordClosingPacket)).toHaveLength(1);
     expect(plannedOpenings()).toHaveLength(1);
     expect(firstQueries.some((query) => query?.includes('INSERT INTO search.public_filter_coverage_page'))).toBe(false);
     expect(parentCompilations()).toBeGreaterThan(0);
@@ -390,7 +402,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     changedKeyword = tag.id;
     const changedScope = await send(1);
     changedKeyword = undefined;
-    expect(keywordObservations).toBe(2);
+    expect(keywordObservations).toBe(1);
     expect(changedScope.body.code).toBe('search_restart_required');
     expect(changedScope.body.hits).toBeUndefined();
     const blockAtPit = () =>

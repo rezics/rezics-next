@@ -132,9 +132,9 @@ export async function openPreparedBookCardPage(input: {
               lookahead === undefined ? undefined : { id: lookahead, changed: restart },
               markStaleCover,
             );
-        return async (client, confirmOriginalAnchors, activation) => {
+        return async (client, confirmOriginalAnchors, activation, identityClose) => {
           if (alreadyAdmitted && !candidateClose) return restart();
-          await candidateClose?.(client, confirmOriginalAnchors, activation);
+          await candidateClose?.(client, confirmOriginalAnchors, activation, identityClose);
           if (!(await check(client))) {
             if (recovered) return restart();
             throw new BookCardPresentationStale();

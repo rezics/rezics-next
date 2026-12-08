@@ -41,6 +41,7 @@ import {
   MAX_RELATION_FACET_VALUES,
   SUBJECT_CANDIDATE_BATCH,
   type BookKeywordAnchorClose,
+  type BookKeywordIdentityClose,
   type BookKeywordReleaseCheck,
   type CompleteWorkLinkReservation,
   type NativeWorkLinkEvidence,
@@ -1341,6 +1342,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     ids: ReadonlySet<string>,
     group: readonly BookKeywordCut[],
     keyword: string,
+    identityClose?: BookKeywordIdentityClose,
   ): Promise<{ currentOwners: boolean } | undefined> {
     const subjects = [...ids].flatMap((id) => {
       const route = routeOf(id);
@@ -1375,6 +1377,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const selectionInputs = append('$1::jsonb', [JSON.stringify(selections)]);
     const identity = prepareDirectIdentitySubjectScope(keyword);
     const tagIdentity = append(identity.text, identity.values);
+    const confirmIdentity = identityClose?.keyword === keyword && identityClose.reserve() ? identityClose : undefined;
+    const readIdentity = append('$1::boolean', [confirmIdentity !== undefined]);
     const cursors = readCursors.sql
       .trim()
       .replace(/;$/, '')
@@ -1388,7 +1392,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       selections: SelectedStatement[];
       identity: Parameters<typeof identity.decode>[0] | null;
     }>({
-      name: 'semantic_search_book_keyword_closing_packet_v1',
+      name: 'semantic_search_book_keyword_closing_packet_v2',
       text: `/* semantic:book-keyword:closing-packet */
         WITH headers AS MATERIALIZED (${headers}), owners AS MATERIALIZED (
           SELECT owner.* FROM headers CROSS JOIN LATERAL jsonb_to_recordset(headers.owners)
@@ -1414,7 +1418,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           (SELECT current FROM gate) AS current_owners,
           coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM cursors c),'[]'::jsonb) AS cursors,
           coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.property,s.slot_id,s.candidate_id) FROM selected s),'[]'::jsonb) AS selections,
-          CASE WHEN EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent)
+          CASE WHEN (SELECT current FROM gate) AND
+              (${readIdentity} OR EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent))
             THEN (SELECT row_to_json(scope) FROM (${tagIdentity}) scope) END AS identity`,
       values,
     });
@@ -1428,11 +1433,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       cursors: new Map(group.map(({ partition, absences }) => [absences, absencesByHome.get(partition) ?? []])),
       selections: new Map(group.map(({ partition, cursors }) => [cursors, selectedByHome.get(partition) ?? []])),
     };
-    if (packet.identity) {
-      const scope = identity.decode(packet.identity);
-      if (scope.state === 'ready' && scope.terminal === keyword && scope.count === 1)
-        phase.keywordBases.set(keyword, scope.basis);
-    }
+    const scope = packet.identity ? identity.decode(packet.identity) : undefined;
+    const basis = scope?.state === 'ready' && scope.terminal === keyword && scope.count === 1 ? scope.basis : undefined;
+    if (basis !== undefined) phase.keywordBases.set(keyword, basis);
+    confirmIdentity?.confirm(basis, packet.identity);
     return { currentOwners: true };
   }
 
@@ -1444,6 +1448,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     finalClient?: CommandTransaction,
     anchors?: BookKeywordAnchorClose,
     activation?: ReleaseActivation,
+    identityClose?: BookKeywordIdentityClose,
   ) {
     // A composed caller with its own snapshot keeps the normal nested read contract.
     if (!finalClient && currentReadSnapshot(pool)) {
@@ -1480,7 +1485,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           finalClient !== undefined &&
           keyword !== undefined &&
           cuts.every(({ input }) => input.every(({ value }) => value === keyword)) &&
-          (await readBookKeywordClosingPacket(phase, requested, group, keyword));
+          (await readBookKeywordClosingPacket(phase, requested, group, keyword, identityClose));
         if (!packet) await readBookKeywordHeaders(phase, [...requested], finalClient !== undefined);
         if (anchors) await anchors.verify(share ? stableBookKeywordAnchors(phase, anchors) : undefined);
         if (packet && !packet.currentOwners) return false;
@@ -1565,9 +1570,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       matches: headers.map(({ id }) => matches.get(id)!),
       revalidate: () => revalidate(),
       revalidateBeforeReleaseCheck: revalidate,
-      revalidateOnSnapshot: (client, anchors, activation) =>
+      revalidateOnSnapshot: (client, anchors, activation, identityClose) =>
         withRequestDeadline(deadline, () =>
-          revalidateBookKeywordCuts(cuts, deadline, true, undefined, client, anchors, activation),
+          revalidateBookKeywordCuts(cuts, deadline, true, undefined, client, anchors, activation, identityClose),
         ),
     };
   }
