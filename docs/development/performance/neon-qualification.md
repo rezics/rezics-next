@@ -6174,6 +6174,17 @@ Create, linked Detail and continuation work. A candidate for the
 one-snapshot proposal needs to remove earlier work as well as
 retaining authorization, Source and rank proofs.
 
+Splitting those same permit intervals by the outcome of the
+attributed reader assigns 55.71 of the control's 56.34
+presentation-to-FINAL permit-seconds to returned pages.
+Requests that restarted after presentation account for 2.81
+permit-seconds from presentation to request exit. Earlier restart
+checks can reclaim part of that latter cost. The main opportunity
+lies in the current candidate and presentation work on pages that
+return. The intervals measure permit occupancy, including waiting
+between producers.
+[Existing permit attribution by outcome](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-text-snapshot/permit-outcomes.json)
+
 B `mxf5p3zm-56338b5e` pinned `3104c97297510` and passed both
 cases in `current-text-coverage-native.test.ts` with 1,208
 assertions. The mounted Catalogue case reused verified public
@@ -6219,9 +6230,43 @@ FINAL cost 24.02 ms. These individual mounted observations establish
 the command order. Per-producer attribution of the 56.34
 permit-seconds under mixed load remains open.
 
+Revision `d59f480048e88` prepares the same compiled text predicate
+for the standard matcher and for a synchronous read of completed
+analysis. The latter returns an absent result for a cold literal,
+a changed label, a different incarnation or an incomplete in-flight
+analysis. It uses completed tokens only and returns distinct results
+for a cache miss, a proved false predicate and incomplete coverage.
+The existing retention policy shares only confirmed public text
+fingerprints. An ordinary query literal stays on its request.
+
+The shared snapshot still needs the native candidate and card reads
+on the FINAL client, with the existing fallback upon a text cache
+miss. Keep original-anchor and keyword coverage, current Access,
+and the retained seal before Source FINAL. A complete mounted
+comparison should show one candidate-content projection per
+qualifying page and measure occupied time at that boundary.
+This increment establishes the engine-free text boundary. The
+mixed result at `694f958fc210f` remains the current capacity evidence.
+[Current text owner](../../../services/kernel/src/search/disclosure/current-text.ts)
+
+B `mxf939n4-904da348` ran the current-text cases and the ordinary
+Book HTTP journey together at `d59f480048e88`. All 13 tests passed
+with 1,420 assertions and zero reruns. The text cases covered
+new labels, replacement incarnations, private literals and pending
+analysis. The mounted case covered exact pages, current withdrawal,
+replay and publication replacement under the durable fixture. The
+native command took 175.29 s. The existing dependency artifact
+restored in 3.58 s of the 230.26 s preparation window, which also
+included 198.80 s of host-pressure waits. Scoped formatting, lint,
+and transpilation passed. The grouped invocation selected native
+tests and reused the exact SQL analysis cache.
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-text-snapshot/native.jsonl) ·
+[Grouped assertions and preparation timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-text-snapshot/native.log)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/run-b.sh 9dd06ad60c6c0
+bash .temp/neon-performance-audit/neon-direct-batch/book-text-snapshot/run-b.sh d59f480048e88
 ```
 
 [Native text receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/native.log#L333) ·
