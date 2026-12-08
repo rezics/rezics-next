@@ -83,12 +83,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
-    if (
-      holdOpening &&
-      typeof query === 'object' &&
-      query.name === openingQuery &&
-      typeof query.values?.[7] === 'string'
-    ) {
+    if (holdOpening && typeof query === 'object' && query.name === 'semantic_attach_named_book_request_v1') {
       const hold = holdOpening;
       holdOpening = undefined;
       return Promise.resolve(result).then(async (reply) => {
@@ -429,7 +424,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const parked = send(10);
     let competingDetail: Promise<void> | undefined;
     try {
-      await reach(openingHold.reached.promise, 'The parked Book did not reserve its original PIT', 2_000);
+      await reach(openingHold.reached.promise, 'The parked Book did not attach its original Source request', 2_000);
       competingDetail = detail(edge.id, 200);
       await Bun.sleep(75);
       openingHold.release.resolve();
