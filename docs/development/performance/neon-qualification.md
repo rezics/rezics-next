@@ -2409,3 +2409,56 @@ request's live outcome, queue delay and independent deadline when comparing eith
 [Quality follow-up result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/related-book-release/quality-a.log) ·
 [Native run cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/related-book-release/cleanup.json) ·
 [Quality run cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/related-book-release/quality-cleanup.json)
+
+### Anonymous Book Detail decisions inside their native read statements
+
+`f38084af1bee9` attaches the native anonymous Access formula's wall deadline to two existing
+snapshot reads. A visible singleton foreign reference returns its current identity and database-clock
+observation together. A published Book Summary with no selected media or Source Fence reference
+returns its current input pins, representative selection, per-ID visibility and Access observation
+together. The latter can include the exact selected edition. Each eligible close saves one separate
+formula submission. The earlier foreign disclosure and later Summary still take separate snapshots.
+
+The installed Access handle supplies the prepared database deadline before dispatch. The native
+owner statement binds the exact IDs and materializes its inputs before the PostgreSQL wall-clock
+comparison. The server checks the caller deadline again when consuming the
+observation. The returned transaction instant remains distinct from the wall clock. The installed
+policy still decides from the observed visibility and the anonymous formula's fixed grant inputs.
+The callback applies the observation once to its exact IDs. Redirects, media and Source dependencies,
+custom Access, and unsupported or metered decisions take their existing formula path.
+`985a5304a724f` leaves the owner's query lifetime in force when a packet has no usable Access
+observation. The required Access deadline is enforced when an observation is consumed.
+
+Run `mxe1gy70-be778c71` on A at `f38084af1bee9` passed both selected cases, 231 assertions, and
+the scoped compiler, lint and format checks. The mounted card case saw both fused observations
+and zero separate formulas on those snapshots. It produced the same full response from the
+published packet and reconstruction, including the representative-edition case. An expired database
+deadline with a live request returned HTTP 503. The second case exercised the one-permit mounted
+Detail and withdrew a referenced original during an in-flight holder read. Distant compiler
+diagnostics remain in the log outside the checked files.
+
+The mounted fixture recorded 25 statements on the published Detail and 37 on the same source
+revision's reconstruction. Those totals compare two serving modes. The separate-formula trace,
+compared with the previous one-formula-per-close contract, establishes two saved submissions in
+the eligible case. The 12-statement difference also includes native reconstruction. The small local
+probe at `985a5304a724f` verified the narrowed lifetime change. A packet miss returns to its
+caller under the owner's lifetime and an expired Access decision still fails closed. The absence
+of a native capability on a custom handle was also verified. Mixed throughput awaits the next
+combined measurement.
+
+The other repeatable cost is clock preparation. The historical complete-Detail trace contains
+138 permission-time exchanges across 69 successful requests. The ordinary unmetered anonymous
+holder could obtain its database wall sample during its existing visibility and security-revision
+point read. Its point formula would still validate the current revision and take its configured final
+decision instant. The request batch could borrow that same bounded calibration, derive its own
+deadline and keep its independent transaction time. The generic Access preparation supplies explicit
+decision instants and gate handles, so an ordinary-only borrower needs a separate capability.
+After a Link wait or a changed binding it needs a new sample. Compare the two removed clock
+submissions against exact mounted bytes, a different configured policy clock, and withdrawal
+between the holder and final reads.
+
+[Combined A check command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/anonymous-detail-access/run-a.sh) ·
+[Native A result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/anonymous-detail-access/native-a.log) ·
+[Physical A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/anonymous-detail-access/remote-a.jsonl) ·
+[Local lifetime probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/anonymous-detail-access/check-owner-clock.sh) ·
+[A cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/anonymous-detail-access/cleanup.json)
