@@ -536,6 +536,7 @@ test('a shared Book keyword opening removes the provisional match read and still
         subjectBatches: 0,
         ownerBatches: 0,
         closingHeaders: 0,
+        openingPackets: 0,
         tag: 0,
         routedTag: 0,
         definitions: 0,
@@ -576,6 +577,7 @@ test('a shared Book keyword opening removes the provisional match read and still
                 reads.routedTag++;
               }
             }
+            if (sql.startsWith('/* semantic:book-keyword:opening-packet */')) reads.openingPackets++;
             if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
             if (sql === readSelectedProbes['~standard'].query.text) {
               reads.selected++;
@@ -725,16 +727,16 @@ test('a shared Book keyword opening removes the provisional match read and still
     };
     const cutoff = await observe(() => openTerms(100_002));
     expect(cutoff.reads.selected).toBe(0);
+    expect(cutoff.reads.openingPackets).toBe(0);
     expect(take(cutoff.result, mixed)).toBeUndefined();
     const combined = await observe(() => openTerms());
     expect(combined.reads.checkouts).toBe(cutoff.reads.checkouts);
     expect(combined.reads.subjectBatches).toBe(0);
     expect(combined.reads.progress).toBe(0);
-    expect(combined.reads.cursors).toBe(1);
-    expect(combined.reads.cursorBatches).toBe(1);
-    expect(combined.reads.selected).toBe(1);
-    expect(combined.reads.selectedBatches).toBe(1);
-    expect(combined.reads.selectedInputs).toBe(2);
+    expect(combined.reads.openingPackets).toBe(1);
+    expect(combined.reads.cursors).toBe(0);
+    expect(combined.reads.selected).toBe(0);
+    expect(combined.reads.subjects).toBe(0);
     expect(take(combined.result, [first, missing, second, alsoMissing])?.matches).toEqual([true, false, true, false]);
     expect(take(combined.result, mixed.slice(1))).toBeUndefined();
     expect(take(combined.result, mixed, async () => observer())).toBeUndefined();

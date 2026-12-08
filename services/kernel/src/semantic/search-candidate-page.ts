@@ -444,11 +444,15 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     return null;
   const subjects = new Map<string, IndexedSubject>();
   const snapshots = new Map<number, SubjectSnapshot>();
+  const observedOwners = new Map<number, { writeState: 'active'; movedTo: null; epoch: number; position: bigint }>();
   for (const row of headers) {
     const partition = partitionOf(row.route);
     const position = BigInt(row.sourcePosition);
     const prior = snapshots.get(partition);
     if (prior && (prior.position !== position || prior.epoch !== row.epoch)) return null;
+    // Only active homes are admitted by the identity-point read on this client.
+    // The partition constraint excludes a move target on an active home.
+    if (!prior) observedOwners.set(partition, { writeState: 'active', movedTo: null, epoch: row.epoch, position });
     const snapshot = prior ?? { partition, position, epoch: row.epoch, subjects: [] };
     const subject = candidateSubject(row);
     snapshot.subjects.push(subject);
@@ -498,6 +502,7 @@ export async function readBookFilterTermsOnIdentitySnapshot(
       value,
       release,
       owner.deadline,
+      observedOwners,
     );
     if (page)
       keyword = { value, routeKey, byId: new Map(eligible.map(({ id }, index) => [id, page.matches[index]!])), page };

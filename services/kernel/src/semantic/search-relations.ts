@@ -61,7 +61,7 @@ import {
   readRelease,
 } from './definition-release-read.ts';
 import { sourceTuple } from './fences.ts';
-import { readIdentitySubjectScope } from './identity-subject-scope.ts';
+import { prepareDirectIdentitySubjectScope, readIdentitySubjectScope } from './identity-subject-scope.ts';
 import { prepareCharacterPersonPage } from '../search/character-person-voice.ts';
 import { anyCurrentMatch } from '../search/current-filter-plan.ts';
 import { indexedStatement, inSearchSnapshot, readSearchCanonicalGeneration } from './search-source.ts';
@@ -133,9 +133,10 @@ export type SearchSourceRelations = {
 type NativeRelationSnapshot = {
   tx: CommandTransaction;
   subjects: Map<string, SourceSubject | null>;
-  owners: Map<number, Partition>;
+  owners: Map<number, RelationOwner>;
   bookKeywords?: true;
 };
+type RelationOwner = Pick<Partition, 'writeState' | 'movedTo' | 'epoch' | 'position'>;
 type RelationRequest = {
   route: number;
   subject_id: string;
@@ -254,23 +255,29 @@ SELECT coalesce((SELECT jsonb_agg(to_jsonb(o)) FROM owners o),'[]'::jsonb) AS ow
        coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM headers h JOIN owners o
          ON o."partitionNo"=(h.route >> 4) AND o."writeState"<>'moved'),'[]'::jsonb) AS subjects`;
 
+type RelationHeaderRows = {
+  owners: (Omit<Partition, 'position'> & { position: string })[];
+  subjects: SourceSubject[];
+};
+
+function relationHeaderOperands(subjects: readonly { id: string; route: number }[]) {
+  return readSubjects['~standard'].query.encode({
+    partition_no: null,
+    routes: subjects.map(({ route }) => route),
+    subject_ids: subjects.map(({ id }) => id),
+  });
+}
+
 async function readRelationHeadersOnSnapshot(
   tx: CommandTransaction,
   subjects: readonly { id: string; route: number }[],
   homes: readonly number[],
   purpose: 'book-keyword' | 'source',
 ) {
-  const operands = readSubjects['~standard'].query.encode({
-    partition_no: null,
-    routes: subjects.map(({ route }) => route),
-    subject_ids: subjects.map(({ id }) => id),
-  });
+  const operands = relationHeaderOperands(subjects);
   const {
     rows: [observed],
-  } = await tx.query<{
-    owners: (Omit<Partition, 'position'> & { position: string })[];
-    subjects: SourceSubject[];
-  }>({
+  } = await tx.query<RelationHeaderRows>({
     name:
       purpose === 'book-keyword'
         ? 'semantic_search_book_keyword_closing_headers_v1'
@@ -279,6 +286,20 @@ async function readRelationHeadersOnSnapshot(
     values: [...operands, homes],
   });
   return observed;
+}
+
+function cacheRelationHeaders(
+  phase: BookKeywordSnapshot,
+  requested: readonly { id: string; route: number }[],
+  observed: RelationHeaderRows,
+) {
+  for (const owner of observed.owners)
+    phase.owners.set(owner.partitionNo, { ...owner, position: BigInt(owner.position) });
+  for (const { id, route } of requested) {
+    const owner = phase.owners.get(partitionOf(route));
+    if (owner && owner.writeState !== 'moved' && !phase.subjects.has(id)) phase.subjects.set(id, null);
+  }
+  for (const header of observed.subjects) phase.subjects.set(header.id, header);
 }
 
 async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly string[], closing = false) {
@@ -296,16 +317,13 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly 
     // and their home gates together while retaining exact missing identities.
     const observed = await readRelationHeadersOnSnapshot(phase.tx, subjects, [...homes], 'book-keyword');
     if (!observed) return;
-    for (const owner of observed.owners)
-      phase.owners.set(owner.partitionNo, { ...owner, position: BigInt(owner.position) });
-    for (const { id, route } of subjects) {
-      const owner = phase.owners.get(partitionOf(route));
-      if (owner && owner.writeState !== 'moved') phase.subjects.set(id, null);
-    }
-    for (const header of observed.subjects) phase.subjects.set(header.id, header);
+    cacheRelationHeaders(phase, subjects, observed);
     return;
   }
-  const owners = await readPartitions(phase.tx, [...homes]);
+  const owners = await readPartitions(
+    phase.tx,
+    [...homes].filter((home) => !phase.owners.has(home)),
+  );
   for (const owner of owners) phase.owners.set(owner.partitionNo, owner);
   const admitted = subjects.filter(({ id, route }) => {
     const owner = phase.owners.get(partitionOf(route));
@@ -319,6 +337,74 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly 
     subject_ids: admitted.map(({ id }) => id),
   });
   for (const row of rows) phase.subjects.set(row.id, row);
+}
+
+const nativeProbeParameters = ['prefetch.partition_no', 'prefetch.requests', 'prefetch.property_limit', '1000'];
+const probeRowsForHome = () =>
+  readProbeBatch.sql
+    .trim()
+    .replace(/;$/, '')
+    .replace(/\$(\d+)/g, (_, index: string) => nativeProbeParameters[Number(index) - 1]!);
+
+async function readBookKeywordOpeningPacket(
+  phase: BookKeywordSnapshot,
+  pages: readonly RoutedRequests[],
+  keyword: string,
+) {
+  const requests = pages.flatMap((page) => page.requests);
+  const route = routeOf(keyword);
+  if (
+    route === null ||
+    pages.reduce((sum, { requests }) => sum + requests.length * selectionLimit(requests.length), 0) > 4096
+  )
+    return;
+  const tag = [{ id: keyword, route }];
+  const values: unknown[] = [...readCursors['~standard'].query.encode({ partition_no: null, requests })];
+  const append = (statement: string, parameters: readonly unknown[]) => {
+    const offset = values.length;
+    values.push(...parameters);
+    return statement.replace(/\$(\d+)/g, (_, index: string) => `$${offset + Number(index)}`);
+  };
+  const tagOperands = relationHeaderOperands(tag);
+  const tagHeaders = append(relationHeadersOnSnapshot(tagOperands.length + 1), [...tagOperands, [partitionOf(route)]]);
+  const identity = prepareDirectIdentitySubjectScope(keyword);
+  const tagIdentity = append(identity.text, identity.values);
+  const {
+    rows: [packet],
+  } = await phase.tx.query<{
+    cursors: RelationCursorRow[];
+    selections: SelectedStatement[];
+    tag: RelationHeaderRows;
+    identity: Parameters<typeof identity.decode>[0] | null;
+  }>({
+    name: 'semantic_search_book_keyword_opening_packet_v1',
+    text: `/* semantic:book-keyword:opening-packet */
+      WITH cursors AS MATERIALIZED (${readCursors.sql.trim().replace(/;$/, '')}), homes AS MATERIALIZED (
+        SELECT route / 16 AS partition_no,
+          least(${MAX_RELATION_FACET_VALUES}, greatest(1, 1000 / count(*)::integer)) AS property_limit,
+          jsonb_agg(jsonb_build_object('route',route,'subject_id',subject_id,'property',property,'value',value,
+            'after_slot',CASE WHEN book_keyword_at_end THEN '${ZERO}' ELSE after_slot END,
+            'after_candidate',CASE WHEN book_keyword_at_end THEN '${ZERO}' ELSE after_candidate END)) AS requests
+        FROM cursors GROUP BY route / 16 HAVING NOT bool_and(book_keyword_absent)
+      ), selected AS (
+        SELECT witness.* FROM homes prefetch CROSS JOIN LATERAL (${probeRowsForHome()}) witness
+      )
+      SELECT (SELECT jsonb_agg(to_jsonb(c)) FROM cursors c) AS cursors,
+        coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.property,s.slot_id,s.candidate_id) FROM selected s),'[]'::jsonb) AS selections,
+        (SELECT to_jsonb(tag) FROM (${tagHeaders}) tag) AS tag,
+        CASE WHEN EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent)
+          THEN (SELECT to_jsonb(scope) FROM (${tagIdentity}) scope) END AS identity`,
+    values,
+  });
+  if (!packet || packet.cursors?.length !== requests.length || !packet.tag)
+    throw new Error('Incomplete native Book keyword opening packet');
+  if (!phase.subjects.has(keyword)) cacheRelationHeaders(phase, tag, packet.tag);
+  if (packet.identity) {
+    const scope = identity.decode(packet.identity);
+    if (scope.state === 'ready' && scope.terminal === keyword && scope.count === 1)
+      phase.keywordBases.set(keyword, scope.basis);
+  }
+  return { cursors: rowsByHome(packet.cursors), selections: rowsByHome(packet.selections) };
 }
 
 /** Reuse only the exact stable cut. Moved, advanced or unready homes need the Source fallback. */
@@ -376,6 +462,20 @@ async function readBookKeywordOpeningRows(
     requestsByHome.set(partition, requests);
   }
   const pages = [...requestsByHome].map(([partition, requests]) => ({ partition, requests }));
+  const packet = await readBookKeywordOpeningPacket(phase, pages, value);
+  if (packet) {
+    phase.openingRows = new Map(
+      pages.map(({ partition, requests }) => [
+        partition,
+        {
+          requests,
+          cursorRows: packet.cursors.get(partition) ?? [],
+          selections: packet.selections.get(partition) ?? [],
+        },
+      ]),
+    );
+    return;
+  }
   const cursorRowsByHome = await readRoutedRelationCursors(phase.tx, pages);
   const selectionPages: RoutedSelections[] = [];
   const opening = new Map<number, RoutedOpening>();
@@ -1307,10 +1407,12 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     value: string,
     runtime: NonNullable<Prepared['runtime']>,
     deadline: number,
+    observedOwners: ReadonlyMap<number, RelationOwner>,
   ): Promise<RetainedBookKeywordPage | undefined> {
     if (!headers.length || headers.length > MAX_RELATION_FACET_PROBES) return;
     const partitions = new Map<number, RelationFacetProbe[]>();
     const opening = { phase: bookKeywordPhase(client), runtime, needsRepair: false };
+    for (const [partition, owner] of observedOwners) opening.phase.owners.set(partition, owner);
     for (const header of headers) {
       opening.phase.subjects.set(header.id, header);
       const partition = partitionOf(header.route);
@@ -1324,7 +1426,6 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     );
     const property = 'schema:keywords';
     if (
-      partitions.size > 1 &&
       routeKey &&
       routeOf(value) !== null &&
       runtime.release?.properties[property]?.datatype === 'wikibase-item' &&
