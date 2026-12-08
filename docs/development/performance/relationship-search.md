@@ -49,6 +49,16 @@ A bounded receiver probe counted the required union of the same exact keyword an
 
 A small source-data comparison illustrates the possible spread. In the pinned 3,000 public Bangumi records, 29 titles contain the literal ガンダム in the original or Chinese title. All 29 carry a provider tag. All 29 carry 高达, 14 carry 科幻, and two carry 漫画. Those are deduplicated provider tag names per work, before Definitions, ranking, current eligibility or any word-count selection. On this example, membership in the first tag cannot save a single candidate. For a real page measure the number of wrong-tag candidates with complete coverage, the downstream work their removal actually avoids, and the extra publication work after edits. The acceptance compares the first and subsequent pages on the same data, including a newly eligible predecessor. [Pinned provider input and short reproduction](../../../.temp/handoffs/serving-acceptance-2026-11-30/public-search-service/relation-search-papers/tag-coverage.py)
 
+### Stock Book keyword admission
+
+An eligible stock PIT search now uses the same completeness predicate after a bounded
+singleton identity observation. The immutable raw window holds that observation's basis.
+Ordinary continuations and detached rank borrowers compare it with the current identity
+before using the window. FINAL checks it alongside current authority, Source and coverage.
+A fresh request with an ambiguous or unavailable singleton uses the wider predicate.
+The exact sparse-query and cohort measurements are recorded with the native receipts.
+[Stock serving evidence](neon-qualification.md#sparse-keyword-candidates-on-the-ordinary-book-path)
+
 ### Title-directed Book keyword admission
 
 The rank receiver recognizes the required exact-keyword or missing-completeness-marker filter when its literal agrees with the existing keyword clause. It visits at most 256 title postings. The word-count and keyword proofs share 512 checks for parent visits and values, and the existing word-count proof gets the first opportunity. The keyword proof reads only the installed keyword fields' sorted-set values for those titles. A missing marker, either missing value set, incompatible physical field data, or exhausted allowance supplies no exclusion. [Receiver proof](../../../services/kernel/db/search/opensearch/book-rank-receiver/src/BookKeywordTitleBound.java) · [Shared budget and filter shape](../../../services/kernel/db/search/opensearch/book-rank-receiver/src/BookTagPostingBound.java)

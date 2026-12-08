@@ -3045,5 +3045,53 @@ decisions allow it. The measured cohorts do not supply the 750/150/100 scheduled
 [Probe overlay used in the receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/overlay-run.py) ·
 [Raw A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/native-a.log) ·
 [Permit and SQL grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/grade.json) ·
+[Unnamed SQL intervals by neighboring named statements](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/unnamed-sql-neighbor-groups.json) ·
 [Verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/cleanup.json) ·
 [Candidate content owner](../../../services/kernel/src/semantic/search-candidate-page.ts)
+
+### Single-A mix with stock keyword pruning and linked Detail admission
+
+Run `mxe829qi-6c69ceef` pinned `64d028fd6c2d50ec9a00abb70cd7d89d4de0b6e9` with the
+named first-window submission, singleton keyword pruning and linked Detail credit.
+It used one listener, 32 normal permits and 40 data connections. PostgreSQL fsync,
+synchronous commit and full-page writes stayed on, and both publishers ran. The 24-Book,
+20-second offer issued and settled all 20,000 scheduled originals. Seven of eight harness
+fingerprints matched `mxe4v2mv-f5f82b1f`. The load driver now forwards the linked credit.
+The two runs generated distinct fixture identities.
+
+| Original | Offered/s | Earlier timely correct/s | Current timely correct/s | Current failed | Late correct | Unissued | Successful HTTP p95, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 72.50 | 64.70 | 13,681 | 25 | 0 | 737.0 |
+| Complete exact Book Search | 150 | 0.05 | 2.85 | 2,922 | 21 | 0 | 3,016.5 |
+| Durable Create | 100 | 1.15 | 0.90 | 1,979 | 3 | 0 | 1,985.0 |
+
+All three operations fell below the count required to score p95 or p99 from planned
+arrival. The run returned 114 exact first pages, 79 exact continuations and 78 exact
+linked Details through drain. The earlier run returned 156, 107 and 23. The linked
+Detail stage improved from 23 of 107 to 78 of 79. Its entry refusals dropped from 84 to
+one. The first-page normal entry queue refused 2,721 of 3,000, up from 2,691.
+At this first-page count, perfect downstream delivery would still give at most 5.7
+complete journeys/s over the offer duration. The combined result confirms the linked
+change under pressure and leaves first-page capacity and both competing route floors open.
+
+Both publication queues were empty before the offer, at client drain and after observation.
+Each queue had zero pending positions and no oldest pending age at each cut. All 21
+acknowledged Creates appeared in both physical indexes, and original HTTP 201 bytes
+replayed exactly. Stock retained ranks held 11 physical PITs at client drain. This
+receipt has no later application PIT inventory. The isolated A resources were cleaned up.
+
+The measured combined rate fell from 73.70 to 68.45 correct/s. Isolating the cause of
+each change would require paired controls at the same fixture cut. Detail committed 336
+holder groups with a mean group interval of 177.3 ms. The earlier 323 groups averaged
+150.8 ms. The current pool averaged 16.93 HTTP sessions idle in transaction and 3.36
+active. Target the dependent Source and Detail statements and their checkout intervals.
+
+```sh
+bash .temp/neon-performance-audit/book-native-plan-start-mix/run-a.sh 64d028fd6c2d50ec9a00abb70cd7d89d4de0b6e9
+```
+
+[Passing A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/mixed-native-a.log#L157) ·
+[Mixed grade and publication cuts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/mixed-grade.json) ·
+[Primary holder timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/mixed-primary-grade.json) ·
+[Matched inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/mixed-input-match.log) ·
+[Verified A cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/mixed-cleanup.json)
