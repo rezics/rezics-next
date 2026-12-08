@@ -160,7 +160,8 @@ export async function readRelated(
 export async function readBookRelatedReference(client: PoolClient, id: string) {
   const ids = [id];
   const bindings = relatedBindings(ids);
-  const missing = { references: {}, active: null, genericPlan: false };
+  const empty: Awaited<ReturnType<typeof readRelated>> = {};
+  const missing = { references: empty, active: null, genericPlan: false };
   if (!bindings.subject_ids.length) return missing;
   const query = readRelatedStatement['~standard'].query;
   const {

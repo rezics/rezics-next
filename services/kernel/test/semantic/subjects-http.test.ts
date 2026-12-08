@@ -828,7 +828,7 @@ test('queued anonymous Detail shares one read while later arrivals observe a com
   const held = admission.run('normal', { deadline: Date.now() + 12_000 }, () => blocker.promise);
   const requests: Promise<Response>[] = [];
   function request(signal?: AbortSignal) {
-    const response = app.handle(new Request(`http://kernel.test/v1/subjects/${id}`, { signal }));
+    const response = app.handle(new Request(`http://kernel.test/v1/subjects/${id}`, signal ? { signal } : undefined));
     requests.push(response);
     return response;
   }
