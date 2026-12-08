@@ -3157,3 +3157,63 @@ starting with the selected candidate's proposing-or-recording provenance and
 current source fence. Preserve each final check across independently changing
 owner data. A reduction confined to the keyword opening packet cannot
 establish that the mixed capacity gap closed.
+
+### Candidate provenance and stock rank finalization
+
+The retained trace has 16 exact first pages in the two distinct width-eight
+cohorts. Reading the transaction intervals from BEGIN through COMMIT gives
+the following means. SQL time sums the measured submissions in each interval.
+
+| Transaction | SQL submissions | Elapsed ms | SQL ms |
+| --- | ---: | ---: | ---: |
+| Closing rank, Source and card | 22 | 35.97 | 29.39 |
+| Opening identity and Source | 12 | 14.25 | 11.74 |
+| PIT retention, PLAN/START and reservation | 5 | 13.56 | 11.65 |
+| Named attachment and PIT claim | 4 | 7.98 | 6.87 |
+
+The independent review priced ATTACH, claim, retain, PLAN/START and RESERVE at
+about 16 ms per first page. The ordinary route still needs a committed claim
+before native PIT creation, physical identity checks before retention, and an
+admitted reservation and fresh publication check before scoring. PIT creation
+and scoring account for only 14.29 ms per exact first page even if both could
+yield their entire interval. The terminal lane requires a proven exhausted
+window and cannot serve the scheduled two-page journey. The closing
+transaction is the larger opening for further work. Compose pure current
+Source, Summary and permission evidence within that transaction where each
+owner can bind its exact inputs. Keep the rank seal, independent disclosure
+checks and error unwinding.
+[Recorded transaction spans](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-stock-keyword-pruned/native-a.log) ·
+[Transaction attribution command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/grade-transactions.py) ·
+[Page closure](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[Mounted candidate closure](../../../services/kernel/src/search/discovery-current.ts)
+
+`b3c7fba040524` shares the same proposing-or-recording Source lookup between
+native leaf reads and the bounded candidate content packet. The packet
+obtains provenance for at most 256 selected rows. Overflows still stop the
+current predicate and larger batches retain the separate authority read.
+Fence routes and takedowns are still checked on the same Source snapshot.
+The stock cursor path writes its existing durable rank close receipt and
+deletes the exact request reference in one statement. The observation and
+token must match before the rank can be marked. A failed close rolls back,
+and waiter notification still follows the confirmed commit.
+[Provenance authority](../../../services/kernel/db/semantic/migrations/20261208052700_selected_candidate_provenance.sql) ·
+[Candidate content](../../../services/kernel/src/semantic/search-candidate-content.sql) ·
+[Stock cursor custody](../../../services/kernel/src/search/stock-book-rank-window.ts)
+
+```sh
+bash .temp/neon-performance-audit/book-content-rank-close/run-a.sh b3c7fba040524b21a729cbbfaa698ec398e23e5a
+```
+
+The initial A run `mxe9inqm-39a68a5f` reached native tests and exited 1.
+Migration and SQL analysis completed. The recovered connection returned
+the final compiler output within a bounded tail, which omitted the native
+test verdicts. The existing retained-PIT fixture had a local type error and
+failed formatting. `e54c11bb57375` supplies its missing mock method and
+formats that fixture. The follow-up runner returns the complete check
+output as an artifact to preserve file verdicts across transport recovery.
+[Initial check output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/native-a.log#L37) ·
+[Verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-content-rank-close/cleanup.json)
+
+```sh
+bash .temp/neon-performance-audit/book-content-rank-close/retry/run-a.sh e54c11bb57375439bf75fca243e3c8235930cb35
+```
