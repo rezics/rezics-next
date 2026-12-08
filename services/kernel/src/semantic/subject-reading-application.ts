@@ -2354,6 +2354,15 @@ async function readSubjectPage(
   ports: SubjectReadingPorts,
   input: SubjectReadingPageRequest,
 ): Promise<SubjectReadingPageResult> {
+  return input.runNative((permit) => readAdmittedSubjectPage(application, ports, input, permit));
+}
+
+async function readAdmittedSubjectPage(
+  application: SubjectReadingApplication,
+  ports: SubjectReadingPorts,
+  input: SubjectReadingPageRequest,
+  yieldAdmission: YieldSubjectAdmission | undefined,
+): Promise<SubjectReadingPageResult> {
   const { runtime } = input;
   const { pool, routeKey, actor, access, deadline } = runtime;
   const reuseSnapshotEvidence = actor.kind === 'anonymous' && input.context === GLOBAL_SUBJECT_CONTEXT && !runtime.work;
@@ -2447,98 +2456,76 @@ async function readSubjectPage(
     return { propertyIds: ids.propertyIds, readableIds: [...ids.subjectIds].filter((id) => routeOf(id) !== null) };
   }
   const synopsisAnchors: SubjectComponent[] = [];
-  const read = await input
-    .runNative(async (yieldAdmission) => {
-      const options: SubjectReadOptions = {
-        languages: input.languages,
-        ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
-        reuseSnapshotEvidence,
-        batchPrimary:
-          reuseSnapshotEvidence &&
-          !input.includeViewerActions &&
-          !input.includeDocuments &&
-          !input.selectedSynopsis &&
-          !input.reviewIdentity,
-        ...(reuseSnapshotEvidence &&
-          ports.readPublishedBookSummary && {
-            readPublishedBookSummary: (original, digest) =>
-              ports.readPublishedBookSummary!(
-                runtime,
-                original,
-                input.languages,
-                digest,
-                input.authorization.prepareSummaryBatch,
-              ),
-          }),
-        ...(input.reviewIdentity ? { reviewIdentity: input.reviewIdentity } : {}),
-        ...(input.selectedSynopsis
-          ? {
-              selectedSynopsis: {
-                input: input.selectedSynopsis,
-                admit: async () => {
-                  const admitted = await ports.readCurrentDocument(runtime, input.selectedSynopsis!.document);
-                  for (const anchor of admitted?.anchors ?? [])
-                    synopsisAnchors.push({
-                      partition: anchor.partition.partitionNo,
-                      epoch: anchor.epoch,
-                      position: anchor.position,
-                    });
-                  const document = admitted?.document;
-                  return (
-                    !!document &&
-                    document.availability === 'available' &&
-                    document.subjectId === input.subject &&
-                    document.candidateId === input.selectedSynopsis!.statement &&
-                    document.digest === input.selectedSynopsis!.digest &&
-                    document.language === input.selectedSynopsis!.language
-                  );
-                },
-              },
-            }
-          : {}),
-        authorize: authorizeSummary,
-        seen: input.seen,
-        ...(input.observeMissingCheckpoint ? { observeMissingCheckpoint: true } : {}),
-        ...(yieldAdmission ? { yieldAdmission } : {}),
-        deadline,
-        prepareSummaryBatch: input.authorization.prepareSummaryBatch,
-        // Sequential Access preparation can share this read's live normal permit.
-        prepareAuthorize: (id) => input.authorization.prepareDetail(id, yieldAdmission),
-        readAs: input.readAs,
-      };
-      const native = await readSubjectNative(
-        ports,
-        application.readSubjectSummaries,
-        pool,
-        input.subject,
-        async () => false,
-        input.context,
-        routeKey,
-        options,
-      );
-      if (!native) return null;
-      if (!reuseSnapshotEvidence || native.globalRevisionRelease?.digest !== native.result.subject.release)
-        return { ...native, relatedRead: undefined };
-      const related = prepareReferences(native.result.subject);
-      const includeSummaries =
-        native.result.subject.type === 'schema:Book' &&
-        !input.includeViewerActions &&
-        !input.includeDocuments &&
-        !input.reviewIdentity &&
-        !input.selectedSynopsis;
-      const referenceRead: Awaited<ReturnType<typeof readReferences>> = related.readableIds.length
-        ? await readReferences(
-            related.readableIds,
-            await input.authorization.prepareSummaryBatch(),
-            includeSummaries ? 'book' : 'observed',
-          )
-        : { references: {} };
-      return { ...native, relatedRead: { ...related, ...referenceRead } };
-    })
-    .catch((error: unknown) => {
-      if (error instanceof SubjectRedirectError) return { redirect: error } as const;
-      throw error;
-    });
+  const options: SubjectReadOptions = {
+    languages: input.languages,
+    ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
+    reuseSnapshotEvidence,
+    batchPrimary:
+      reuseSnapshotEvidence &&
+      !input.includeViewerActions &&
+      !input.includeDocuments &&
+      !input.selectedSynopsis &&
+      !input.reviewIdentity,
+    ...(reuseSnapshotEvidence &&
+      ports.readPublishedBookSummary && {
+        readPublishedBookSummary: (original, digest) =>
+          ports.readPublishedBookSummary!(
+            runtime,
+            original,
+            input.languages,
+            digest,
+            input.authorization.prepareSummaryBatch,
+          ),
+      }),
+    ...(input.reviewIdentity ? { reviewIdentity: input.reviewIdentity } : {}),
+    ...(input.selectedSynopsis
+      ? {
+          selectedSynopsis: {
+            input: input.selectedSynopsis,
+            admit: async () => {
+              const admitted = await ports.readCurrentDocument(runtime, input.selectedSynopsis!.document);
+              for (const anchor of admitted?.anchors ?? [])
+                synopsisAnchors.push({
+                  partition: anchor.partition.partitionNo,
+                  epoch: anchor.epoch,
+                  position: anchor.position,
+                });
+              const document = admitted?.document;
+              return (
+                !!document &&
+                document.availability === 'available' &&
+                document.subjectId === input.subject &&
+                document.candidateId === input.selectedSynopsis!.statement &&
+                document.digest === input.selectedSynopsis!.digest &&
+                document.language === input.selectedSynopsis!.language
+              );
+            },
+          },
+        }
+      : {}),
+    authorize: authorizeSummary,
+    seen: input.seen,
+    ...(input.observeMissingCheckpoint ? { observeMissingCheckpoint: true } : {}),
+    ...(yieldAdmission ? { yieldAdmission } : {}),
+    deadline,
+    prepareSummaryBatch: input.authorization.prepareSummaryBatch,
+    // Sequential Access preparation can share this read's live normal permit.
+    prepareAuthorize: (id) => input.authorization.prepareDetail(id, yieldAdmission),
+    readAs: input.readAs,
+  };
+  const read = await readSubjectNative(
+    ports,
+    application.readSubjectSummaries,
+    pool,
+    input.subject,
+    async () => false,
+    input.context,
+    routeKey,
+    options,
+  ).catch((error: unknown) => {
+    if (error instanceof SubjectRedirectError) return { redirect: error } as const;
+    throw error;
+  });
   if (read && 'redirect' in read) return { kind: 'redirect', from: read.redirect.from, to: read.redirect.to };
   if (!read) return { kind: 'not-found' };
   const { result } = read;
@@ -2550,13 +2537,22 @@ async function readSubjectPage(
       ? read.globalRevisionRelease.release
       : await ports.readRelease(pool, result.subject.release);
   if (!release) throw new Error('Subject revision release is missing');
-  const { propertyIds, readableIds } = read.relatedRead ?? prepareReferences(result.subject);
-  let references: Awaited<ReturnType<typeof readRelatedNative>> = read.relatedRead?.references ?? {};
-  if (!read.relatedRead && readableIds.length) {
-    const decide = await input.authorization.prepareSummaryBatch();
-    ({ references } = await input.runNative(() => readReferences(readableIds, decide)));
-  }
-  const referenceSummaries = read.relatedRead?.summaries;
+  const { propertyIds, readableIds } = prepareReferences(result.subject);
+  const observedReferences = reuseSnapshotEvidence && read.globalRevisionRelease?.digest === result.subject.release;
+  const includeSummaries =
+    observedReferences &&
+    result.subject.type === 'schema:Book' &&
+    !input.includeViewerActions &&
+    !input.includeDocuments &&
+    !input.reviewIdentity &&
+    !input.selectedSynopsis;
+  const { references, summaries: referenceSummaries } = readableIds.length
+    ? await readReferences(
+        readableIds,
+        await input.authorization.prepareSummaryBatch(),
+        includeSummaries ? 'book' : observedReferences ? 'observed' : 'authorize',
+      )
+    : { references: {} };
   const shareCurrentBase = reuseSnapshotEvidence && result.subject.type === 'schema:Book' && readableIds.length > 0;
   const referencedIds = Object.entries(references).map(([id, value]) => value.redirect ?? id);
   const active =
@@ -2674,45 +2670,43 @@ async function readSubjectPage(
   };
   if (read.sourceDisclosure) {
     const { sources, holders } = read.sourceDisclosure;
-    await input
-      .runNative(async (permit) => {
-        const checks: AccessCheck[] = [];
-        for (const { row } of holders) checks.push(await input.authorization.prepareDetail(row.id, permit));
-        await withReadTransaction(
-          pool,
-          async (client) => {
-            for (const [index, { row, epoch }] of holders.entries()) {
-              const identity = await readAuthorizedSubjectIdentity(
-                pool,
-                client,
-                routeOf(row.id)!,
-                row.id,
-                checks[index]!,
-              );
-              if (
-                !identity ||
-                identity.epoch !== epoch ||
-                identity.redirect !== row.redirect ||
-                identity.revision !== row.revision ||
-                identity.securityRevision !== row.security_revision
-              )
-                throw new SubjectSourceDisclosureChangedError();
-            }
-            const withdrawn = await fencedIds(
+    try {
+      const checks: AccessCheck[] = [];
+      for (const { row } of holders) checks.push(await input.authorization.prepareDetail(row.id, yieldAdmission));
+      await withReadTransaction(
+        pool,
+        async (client) => {
+          for (const [index, { row, epoch }] of holders.entries()) {
+            const identity = await readAuthorizedSubjectIdentity(
+              pool,
               client,
-              routeKey,
-              sources.map((source, index) => ({ id: String(index), source })),
-              true,
+              routeOf(row.id)!,
+              row.id,
+              checks[index]!,
             );
-            if (withdrawn.size) throw new SubjectSourceDisclosureChangedError();
-          },
-          deadline,
-        );
-      })
-      .catch((error: unknown) => {
-        if (error instanceof FencePending) throw new SubjectSourceDisclosureChangedError();
-        throw error;
-      });
+            if (
+              !identity ||
+              identity.epoch !== epoch ||
+              identity.redirect !== row.redirect ||
+              identity.revision !== row.revision ||
+              identity.securityRevision !== row.security_revision
+            )
+              throw new SubjectSourceDisclosureChangedError();
+          }
+          const withdrawn = await fencedIds(
+            client,
+            routeKey,
+            sources.map((source, index) => ({ id: String(index), source })),
+            true,
+          );
+          if (withdrawn.size) throw new SubjectSourceDisclosureChangedError();
+        },
+        deadline,
+      );
+    } catch (error) {
+      if (error instanceof FencePending) throw new SubjectSourceDisclosureChangedError();
+      throw error;
+    }
   }
   return {
     kind: 'answer',

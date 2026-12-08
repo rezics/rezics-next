@@ -683,6 +683,17 @@ test('public Detail shares one normal permit and one current permission observat
             .slice(beforeContinuation)
             .some(({ statement }) => statement === readLinkCheckpoint['~standard'].query.text),
         ).toBe(true);
+        const signedStart = run.mock.calls.length;
+        const signed = await app.handle(
+          new Request(`http://kernel.test${path}`, {
+            headers: { authorization: `Bearer ${realAccess.bearer('reader')}` },
+          }),
+        );
+        const signedBody = await signed.text();
+        expect(signed.status, signedBody).toBe(200);
+        expect(JSON.parse(signedBody)).toMatchObject({ subject: { id }, related });
+        expect(signedBody).not.toContain(hiddenId);
+        expect(run.mock.calls.slice(signedStart).filter(([lane]) => lane === 'normal')).toHaveLength(1);
         const beforeWithdrawal = trace.records.length;
         const afterHolder = trace.hold({ statement: readSubjectHolder['~standard'].query.text }, 'after');
         const inFlight = app.handle(new Request(`http://kernel.test${path}`));

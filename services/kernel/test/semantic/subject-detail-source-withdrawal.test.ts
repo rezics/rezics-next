@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { SESSION_HEADER } from '@rezics/operations';
+import { Admission } from '../../src/http/admission.ts';
 import { routeOf } from '../../src/route/route.ts';
 import readSubjectStatement from '../../src/semantic/read-subject.sql';
 import readSupportRevision from '../../src/semantic/subject-read-hidden.sql';
@@ -84,7 +85,14 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       expect(untouched.body.subject.labels).toEqual({ en: plainLabel });
       expect(fenceReads(untouched.sql)).toHaveLength(0);
 
-      const missing = await traced(book.id);
+      const admissions = spyOn(Admission.prototype, 'run');
+      const missing = await traced(book.id).finally(() => {
+        try {
+          expect(admissions.mock.calls.filter(([lane]) => lane === 'normal')).toHaveLength(1);
+        } finally {
+          admissions.mockRestore();
+        }
+      });
       assert(missing.etag);
       sameEnvelope(missing, missing.etag);
       expect(missing.body.subject.labels).toEqual({ en: label });
