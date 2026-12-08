@@ -8,6 +8,7 @@ import { createPool, withConnection } from '../../src/database/pool.ts';
 import { withBookBindingSteps, type BindingOffer } from '../../src/request/book-binding-steps.ts';
 import { newId } from '../../src/route/route.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
+import type { ParkBookPitOpen } from '../../src/search/public-filter-custody-contract.ts';
 import { pageControls } from '../../src/search/book-page-controls.ts';
 import { decode, encode, encodeRetainedWindow } from '../../src/search/public-filter-codec.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
@@ -388,6 +389,7 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
       duringOpen?: () => Promise<void>;
       cut?: RankedBookPitOwner['cut'];
       pitReceipt?: { _shards?: unknown };
+      parkOpen?: ParkBookPitOpen;
     } = {},
   ) {
     const child = options.child ?? original;
@@ -464,6 +466,7 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
               owner,
               fund,
               ...(options.history && { allowRankHistory: options.history }),
+              ...(options.parkOpen && { parkOpen: options.parkOpen }),
             };
           },
         }),
@@ -552,6 +555,20 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     assert.deepEqual(ready.methods, control.methods);
     assert.equal(control.result.cost.statements - ready.result.cost.statements, 1);
     assert.equal(await state(ready.claim), 'retained');
+    const lostReturn = await tryOpen('ready', {
+      async parkOpen(dispatch) {
+        await dispatch();
+        throw new Error('Lost admission return after receiving the PIT');
+      },
+    });
+    assert.equal(lostReturn.result.status, 'unavailable');
+    assert.deepEqual(lostReturn.methods, ['GET', 'POST', 'DELETE']);
+    assert.equal(await state(lostReturn.claim), undefined);
+    assert.equal(
+      (await q('SELECT state FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', lostReturn.claim)).rows[0]
+        ?.state,
+      'aborted',
+    );
     const quiet = await tryOpen('ready', { scoped: true, history: true });
     assert.equal(quiet.result.status, 'retained');
     assert.equal(quiet.result.bookRankCut, 'strict');

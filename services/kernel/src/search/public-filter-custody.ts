@@ -91,6 +91,7 @@ import type {
   RetainedRepairPage,
   PublicFilterRepairSourceBinding,
   CustodyCost,
+  ParkBookPitOpen,
   CustodyPreparationFrontier,
   CustodyDefinition,
   CustodyExecution,
@@ -2239,12 +2240,17 @@ export function createPublicFilterCustody(
         };
         let fund: (() => void) | undefined;
         let dispatched = false;
-        let openedAt: number;
         let encoding: string;
         let consumer: PublicFilterConsumer;
         let rankCopyCut: RankedBookPitOwner['cut'] | null | undefined;
         let allowRankHistory = false;
-        let opened: { pit_id: string; _shards?: PhysicalPitStats['_shards'] & { skipped: number; failures?: unknown } };
+        let parkOpen: ParkBookPitOpen | undefined;
+        type OpenedPit = {
+          pit_id: string;
+          _shards?: PhysicalPitStats['_shards'] & { skipped: number; failures?: unknown };
+        };
+        const attempt: { receipt?: { openedAt: number; opened: OpenedPit } } = {};
+        let failedReturn: { reason: unknown } | undefined;
         try {
           if (rankedOpen) {
             const grant = await rankedOpen();
@@ -2256,6 +2262,7 @@ export function createPublicFilterCustody(
             encoding = grant.owner.consumer;
             rankCopyCut = grant.owner.cut;
             allowRankHistory = grant.allowRankHistory === true;
+            parkOpen = grant.parkOpen;
           } else {
             const owner = await readOwner();
             encoding = owner.consumer;
@@ -2272,21 +2279,33 @@ export function createPublicFilterCustody(
             if (!fund) throw new Failure('binding_mismatch');
             fund();
           }
-          openedAt = Date.now();
-          opened = await engine<typeof opened>(
-            search,
-            meter,
-            context,
-            'POST',
-            `/${consumer.physicalTarget}/_search/point_in_time?keep_alive=${input.keepAliveMs}ms`,
-            undefined,
-            {
-              ...(requireBookRank && { query: { allow_partial_pit_creation: 'false' } }),
-              onDispatch: () => {
-                dispatched = true;
+          const open = async () => {
+            const openedAt = Date.now();
+            const opened = await engine<OpenedPit>(
+              search,
+              meter,
+              context,
+              'POST',
+              `/${consumer.physicalTarget}/_search/point_in_time?keep_alive=${input.keepAliveMs}ms`,
+              undefined,
+              {
+                ...(requireBookRank && { query: { allow_partial_pit_creation: 'false' } }),
+                onDispatch: () => {
+                  dispatched = true;
+                },
               },
-            },
-          );
+            );
+            attempt.receipt = { opened, openedAt };
+          };
+          if (parkOpen) {
+            try {
+              await parkOpen(open);
+            } catch (reason) {
+              // A reply received before a failed return still identifies the exact PIT to retire.
+              if (!attempt.receipt) throw reason;
+              failedReturn = { reason };
+            }
+          } else await open();
         } catch (error) {
           // A granted caller that exhausted its deadline or budget before dispatch has
           // the same proof of absence as the exact opener with a confirmed deletion.
@@ -2304,6 +2323,8 @@ export function createPublicFilterCustody(
           }
           throw error;
         }
+        if (!attempt.receipt) throw new Failure('observation_lost');
+        const { opened, openedAt } = attempt.receipt;
         if (requireBookRank) {
           // Without an exact locator the original claim still owns the uncertain open.
           if (!validText(opened?.pit_id)) throw new Failure('observation_lost');
@@ -2323,6 +2344,10 @@ export function createPublicFilterCustody(
           : undefined;
         let attemptedRetention = false;
         try {
+          if (failedReturn) {
+            check(context);
+            throw failedReturn.reason;
+          }
           const shards = opened._shards;
           if (!shards || shards.failed) throw new Failure('observation_lost');
           if (
