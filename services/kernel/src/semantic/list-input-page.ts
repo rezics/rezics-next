@@ -33,46 +33,12 @@ type InputPage = {
   lineage: string | null;
   observation?: AnonymousSubjectReadObservation;
 };
-export type ListInputRow = {
-  homes: NativeHome[] | null;
-  headers: ListInputHeader[] | null;
-  lineage: string | null;
-  observation?: AnonymousSubjectReadObservation | null;
-};
 const withAccess = (text: string, deadline: string) => `WITH input AS MATERIALIZED (${text.trim().replace(/;$/, '')})
   SELECT input.*, CASE WHEN input.headers IS NOT NULL THEN
     ${anonymousSubjectObservationSql('$3::uuid[]::text[]', deadline)}
   END AS observation FROM input`;
 const openingWithAccess = withAccess(opening.sql, '$4');
 const guardedWithAccess = withAccess(guarded.sql, '$6');
-
-export function prepareListInput(homes: number[], routes: number[], ids: string[], guard?: MappingGuard) {
-  if (!homes.length || homes.length > 100 || routes.length !== ids.length || ids.length > 100) return;
-  const values = guard
-    ? [homes, routes, ids, JSON.stringify(guard.homes), JSON.stringify(guard.directories)]
-    : [homes, routes, ids];
-  if (guard && Buffer.byteLength(JSON.stringify(values)) > 65_536) return;
-  return (databaseDeadline?: string) =>
-    databaseDeadline
-      ? {
-          name: guard ? 'semantic_list_input_guarded_with_access_v1' : 'semantic_list_input_opening_with_access_v1',
-          text: guard ? guardedWithAccess : openingWithAccess,
-          values: [...values, databaseDeadline],
-        }
-      : {
-          name: guard ? 'semantic_list_input_guarded_v2' : 'semantic_list_input_opening_v2',
-          text: guard ? guarded.sql : opening.sql,
-          values,
-        };
-}
-
-export type BookListClosingInput = NonNullable<ReturnType<typeof prepareListInput>>;
-export type ObservedBookListInput = Readonly<{
-  input: BookListClosingInput;
-  client: AccessClient;
-  deadline: string;
-  row: ListInputRow;
-}>;
 
 async function readInput(
   client: AccessClient,
@@ -81,11 +47,33 @@ async function readInput(
   ids: string[],
   guard?: MappingGuard,
   databaseDeadline?: string,
-  prefetched?: ListInputRow,
 ): Promise<InputPage> {
-  const input = prefetched ? undefined : prepareListInput(homes, routes, ids, guard);
-  if (input || prefetched) {
-    const rows = prefetched ? [prefetched] : (await client.query<ListInputRow>(input!(databaseDeadline))).rows;
+  if (homes.length && homes.length <= 100 && routes.length === ids.length && ids.length <= 100) {
+    const values = guard
+      ? [homes, routes, ids, JSON.stringify(guard.homes), JSON.stringify(guard.directories)]
+      : [homes, routes, ids];
+    if (guard && Buffer.byteLength(JSON.stringify(values)) > 65_536) {
+      const original = await readGuardedListHomes(client, homes, guard);
+      return { homes: original.rows, headers: undefined, same: original.same, lineage: original.lineage };
+    }
+    const { rows } = await client.query<{
+      homes: NativeHome[] | null;
+      headers: ListInputHeader[] | null;
+      lineage: string | null;
+      observation?: AnonymousSubjectReadObservation | null;
+    }>(
+      databaseDeadline
+        ? {
+            name: guard ? 'semantic_list_input_guarded_with_access_v1' : 'semantic_list_input_opening_with_access_v1',
+            text: guard ? guardedWithAccess : openingWithAccess,
+            values: [...values, databaseDeadline],
+          }
+        : {
+            name: guard ? 'semantic_list_input_guarded_v2' : 'semantic_list_input_opening_v2',
+            text: guard ? guarded.sql : opening.sql,
+            values,
+          },
+    );
     const page = rows[0];
     if (rows.length === 1 && Array.isArray(page?.homes)) {
       const partitions = page.homes.map((row) => ({ ...row, position: BigInt(row.position) }));
@@ -123,8 +111,7 @@ export const readOpeningListInput = (
   routes: number[],
   ids: string[],
   databaseDeadline?: string,
-  prefetched?: ListInputRow,
-) => readInput(client, homes, routes, ids, undefined, databaseDeadline, prefetched);
+) => readInput(client, homes, routes, ids, undefined, databaseDeadline);
 export const readGuardedListInput = (
   client: AccessClient,
   homes: number[],
@@ -132,5 +119,4 @@ export const readGuardedListInput = (
   ids: string[],
   guard: MappingGuard,
   databaseDeadline?: string,
-  prefetched?: ListInputRow,
-) => readInput(client, homes, routes, ids, guard, databaseDeadline, prefetched);
+) => readInput(client, homes, routes, ids, guard, databaseDeadline);

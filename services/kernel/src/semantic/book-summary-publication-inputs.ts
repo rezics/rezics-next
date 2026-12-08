@@ -6,7 +6,6 @@ import { preparedStatementClient } from '../database/native-source-query.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { ContentCoverRef } from './contract/domain-ports.ts';
-import type { BookListClosingInput, ListInputRow, ObservedBookListInput } from './list-input-page.ts';
 import readPublicationBasis from './book-summary-publication-basis.sql';
 import readRepresentativeEditions from './summaries-representative-editions.sql';
 
@@ -145,11 +144,6 @@ export function bookSummaryClosingObservation(row: BookSummaryClosingRow | undef
 
 export type BookSummaryClosingObservation = ReturnType<typeof bookSummaryClosingObservation>;
 
-export type BookSummaryListInput = Readonly<{
-  input: BookListClosingInput;
-  observe(observed: ObservedBookListInput): void;
-}>;
-
 /** Read live Summary visibility, lookahead and representative inputs on one closing snapshot. */
 export function prepareBookSummaryClosingInputs(
   partitions: readonly number[],
@@ -165,36 +159,16 @@ export function prepareBookSummaryClosingInputs(
     lookahead ?? null,
     JSON.stringify(representatives),
   ];
-  return async (client: AccessClient, databaseDeadline?: string, list?: BookSummaryListInput) => {
-    const statement = {
+  return async (client: AccessClient, databaseDeadline?: string) => {
+    const { rows } = await client.query<
+      BookSummaryClosingRow & { accessObservation?: AnonymousSubjectReadObservation }
+    >({
       name: databaseDeadline
         ? 'semantic_book_summary_closing_with_access_v1'
         : 'semantic_book_summary_closing_inputs_v2',
       text: databaseDeadline ? closingInputsWithAccess : closingInputs,
       values: databaseDeadline ? [...values, databaseDeadline] : values,
-    };
-    const listQuery = databaseDeadline && list?.input(databaseDeadline);
-    // Both readers retain their own Access evidence and admitted IDs on this snapshot.
-    const query = listQuery
-      ? {
-          name: `book_summary_and_${listQuery.name}`,
-          text: `WITH summary AS MATERIALIZED (${statement.text}),
-            list_inputs AS MATERIALIZED (${listQuery.text.replace(
-              /\$(\d+)/g,
-              (_, index: string) => `$${statement.values.length + Number(index)}`,
-            )})
-          SELECT summary.*, (SELECT row_to_json(l) FROM list_inputs l) AS list_input FROM summary`,
-          values: [...statement.values, ...listQuery.values],
-        }
-      : statement;
-    const { rows } = await client.query<
-      BookSummaryClosingRow & {
-        accessObservation?: AnonymousSubjectReadObservation;
-        list_input?: ListInputRow | null;
-      }
-    >(query);
-    if (list && databaseDeadline && rows[0]?.list_input)
-      list.observe({ input: list.input, client, deadline: databaseDeadline, row: rows[0].list_input });
+    });
     const row = bookSummaryClosingObservation(rows[0], distinct.length);
     return { row, ...(rows[0]?.accessObservation && { observation: rows[0].accessObservation }) };
   };

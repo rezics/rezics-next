@@ -66,13 +66,7 @@ import { readLabels } from './subject.ts';
 import { currentReadSnapshot } from './read.ts';
 import { currentBookSummaryListOpening } from './book-summary-list-opening.ts';
 import readFloors from './public-filter-identity-floors.sql';
-import {
-  prepareListInput,
-  readOpeningListInput,
-  readGuardedListInput,
-  type ListInputHeader as Header,
-  type ObservedBookListInput,
-} from './list-input-page.ts';
+import { readOpeningListInput, readGuardedListInput, type ListInputHeader as Header } from './list-input-page.ts';
 import openingFloorsSQL from './list-presentation-opening-floors.sql';
 import subjectsSQL from './list-presentation-subjects.sql';
 import relationsSQL from './list-presentation-relations.sql';
@@ -1402,15 +1396,12 @@ export function openPublishedBookListPage(
   if (ids.length > 100 || accounts.length > 100) return;
   return {
     provisional: structuredClone(provisional),
-    async prepare(decisions?: Promise<ReadDecisions>, joinSummary?: true) {
+    async prepare(decisions?: Promise<ReadDecisions>) {
       // The stored positive floors are part of the publication's closing inputs.
       // The current List packet must still present those revisions and pass Access.
       const prepared = await prepareListSubjectAccess(deps, ids, securityFloors, decisions);
-      const wanted = joinSummary && anonymousSubjectRead(prepared.decisions) ? routedIds(ids) : [];
-      const routes = wanted.map((id) => routeOf(id)!);
-      const input = prepareListInput(routes.map(partitionOf), routes, wanted, mappingGuard);
       // A composed Summary close can supply the active home-zero release on this client and snapshot.
-      const close = (client: AccessClient, activation?: Readonly<typeof active>, prefetched?: ObservedBookListInput) =>
+      return (client: AccessClient, activation?: Readonly<typeof active>) =>
         withListPresentationRead(deps.deadline, async () => {
           if (activation && (activation.digest !== digest || activation.head !== head)) return false;
           const changed = Symbol('changed published Book List');
@@ -1429,16 +1420,9 @@ export function openPublishedBookListPage(
             }),
             native: { ...prepared, client },
             async readInput(native, homes, routes, ids, databaseDeadline) {
-              const observed =
-                prefetched &&
-                prefetched.input === input &&
-                prefetched.client === native &&
-                prefetched.deadline === databaseDeadline
-                  ? prefetched.row
-                  : undefined;
               const page = mappingGuard
-                ? await readGuardedListInput(native, homes, routes, ids, mappingGuard, databaseDeadline, observed)
-                : await readOpeningListInput(native, homes, routes, ids, databaseDeadline, observed);
+                ? await readGuardedListInput(native, homes, routes, ids, mappingGuard, databaseDeadline)
+                : await readOpeningListInput(native, homes, routes, ids, databaseDeadline);
               if (page.lineage !== lineage) throw changed;
               confirmedOriginalMappings = page.same;
               return page;
@@ -1485,7 +1469,6 @@ export function openPublishedBookListPage(
           const currentRelease = await readListReleasePointer(client);
           return currentRelease.digest === digest && currentRelease.head === head;
         });
-      return Object.assign(close, { input });
     },
   };
 }
