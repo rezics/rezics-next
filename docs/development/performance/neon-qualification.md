@@ -5733,3 +5733,41 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-authorship-birth/run-mo
 
 [Mounted regression output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-authorship-birth/native-mounted.log) ·
 [B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-authorship-birth/native-mounted.jsonl)
+
+
+### Native anonymous Detail authority on the holder cut
+
+The latest stock A arm averages 14.60 HTTP backends idle in a
+transaction waiting for the client, 3.82 active without a recorded
+wait, 0.02 waiting for a data page and 0.01 waiting for WAL sync
+across 100 in-window database samples. The isolated A PostgreSQL
+control reached 15,982.44 indexed reads/s and 5,499.05 durable
+commits/s through its native client. In the earlier matched
+128-to-512 MiB buffer comparison, larger buffers reduced relation
+I/O and correct throughput fell from 165.25 to 159.40/s. The latest
+32 MiB mixed-fixture setting leaves a configuration question for a
+larger working set. These results give the current Detail
+round-trip work priority over a generic buffer change.
+
+`478707e074af2` attaches the native database clock to the same
+holder identity statement that supplies the current visibility
+and security revision. An eligible anonymous point check can
+evaluate the native no-grant policy using its exact prepared
+floor and that live clock on the same checkout. A group uses its
+member's own proof. The existing independent current checks for
+related Subjects and sources still own those decisions. The
+candidate targets one SQL submission per eligible original,
+including singleton and grouped holders.
+
+The paired A comparison uses the same available seed and reference
+across `4e65b7ef4feed` and `478707e074af2`. Gate the offer on
+mounted correctness, then price exact Detail gain, all-route
+correct outcomes, holder-group residence and both publishers.
+The earlier 10.45 ms median query exchange explains why a
+submission can matter under load. The comparison estimates the
+actual whole-route effect.
+
+[Historical standalone and mixed workload distinctions](#historical-detail-and-mixed-baselines) ·
+[Prior shared buffer comparison](capacity.md) ·
+[Latest stock activity samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/artifacts/control/activity.json) ·
+[Matched A runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/run-a.sh)
