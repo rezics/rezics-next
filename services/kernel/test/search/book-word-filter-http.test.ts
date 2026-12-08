@@ -468,7 +468,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(2);
     expect(
-      queries(keywordClosingPacket).filter(([query]) => (query as { values: unknown[] }).values.at(-1) === null),
+      queries(keywordClosingPacket).filter(
+        ([query]: readonly unknown[]) =>
+          query !== null &&
+          typeof query === 'object' &&
+          'values' in query &&
+          Array.isArray(query.values) &&
+          query.values.at(-1) === null,
+      ),
     ).toHaveLength(2);
     expect(queries('stock_book_rank_retain_and_release_v1')).toHaveLength(1);
     expect(plannedOpenings()).toHaveLength(2);
