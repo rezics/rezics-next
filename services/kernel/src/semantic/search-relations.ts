@@ -1377,8 +1377,14 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const selectionInputs = append('$1::jsonb', [JSON.stringify(selections)]);
     const identity = prepareDirectIdentitySubjectScope(keyword);
     const tagIdentity = append(identity.text, identity.values);
-    const confirmIdentity = identityClose?.keyword === keyword && identityClose.reserve() ? identityClose : undefined;
-    const readIdentity = append('$1::boolean', [confirmIdentity !== undefined]);
+    const confirmIdentity =
+      identityClose?.keyword === keyword && 'reserve' in identityClose && identityClose.reserve()
+        ? identityClose
+        : undefined;
+    // A verified singleton in this FINAL snapshot also covers negative keyword witnesses.
+    const readIdentity = append('$1::boolean', [
+      phase.keywordBases.has(keyword) ? null : confirmIdentity !== undefined,
+    ]);
     const cursors = readCursors.sql
       .trim()
       .replace(/;$/, '')
@@ -1392,7 +1398,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       selections: SelectedStatement[];
       identity: Parameters<typeof identity.decode>[0] | null;
     }>({
-      name: 'semantic_search_book_keyword_closing_packet_v2',
+      name: 'semantic_search_book_keyword_closing_packet_v3',
       text: `/* semantic:book-keyword:closing-packet */
         WITH headers AS MATERIALIZED (${headers}), owners AS MATERIALIZED (
           SELECT owner.* FROM headers CROSS JOIN LATERAL jsonb_to_recordset(headers.owners)
@@ -1418,7 +1424,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           (SELECT current FROM gate) AS current_owners,
           coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM cursors c),'[]'::jsonb) AS cursors,
           coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.property,s.slot_id,s.candidate_id) FROM selected s),'[]'::jsonb) AS selections,
-          CASE WHEN (SELECT current FROM gate) AND
+          CASE WHEN (SELECT current FROM gate) AND ${readIdentity} IS NOT NULL AND
               (${readIdentity} OR EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent))
             THEN (SELECT row_to_json(scope) FROM (${tagIdentity}) scope) END AS identity`,
       values,
@@ -1467,6 +1473,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     }
     const verify = async (tx: CommandTransaction) => {
       const phase = bookKeywordPhase(tx);
+      if (identityClose && 'current' in identityClose) {
+        const basis = identityClose.current(tx);
+        if (basis !== undefined) phase.keywordBases.set(identityClose.keyword, basis);
+      }
       if (sharedOpening) {
         const subjects = new Set(cuts.flatMap(({ input }) => input.map(({ subject }) => subject)));
         if (finalClient)

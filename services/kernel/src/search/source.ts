@@ -39,12 +39,12 @@ export type BookKeywordAnchorClose = Readonly<{
   verify(current?: ReadonlyMap<number, SubjectAnchorSnapshot>): Promise<void>;
 }>;
 
-/** The stock rank's exact singleton proof, requested on the same FINAL client. */
-export type BookKeywordIdentityClose = Readonly<{
-  keyword: string;
-  reserve(): boolean;
-  confirm(basis: string | undefined, row: unknown): void;
-}>;
+/** The rank's exact singleton proof, read or requested on the same FINAL client. */
+export type BookKeywordIdentityClose = Readonly<{ keyword: string }> &
+  (
+    | Readonly<{ current(client: AccessClient): string | undefined }>
+    | Readonly<{ reserve(): boolean; confirm(basis: string | undefined, row: unknown): void }>
+  );
 
 /** One shared positive keyword set over a retained window of Book originals. */
 export type RetainedBookKeywordPage = Readonly<{

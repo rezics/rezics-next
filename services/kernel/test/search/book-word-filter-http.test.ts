@@ -77,7 +77,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let changedKeyword: string | undefined;
   let keywordObservations = 0;
   const keywordPoint = 'semantic_identity_subject_scope_point_v1';
-  const keywordClosingPacket = 'semantic_search_book_keyword_closing_packet_v2';
+  const keywordClosingPacket = 'semantic_search_book_keyword_closing_packet_v3';
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
@@ -438,6 +438,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_opening_v1')).toHaveLength(1);
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(2);
+    expect(
+      queries(keywordClosingPacket).filter(([query]) => (query as { values: unknown[] }).values.at(-1) === null),
+    ).toHaveLength(2);
     expect(queries('stock_book_rank_retain_and_release_v1')).toHaveLength(1);
     expect(plannedOpenings()).toHaveLength(2);
     sql.mockClear();

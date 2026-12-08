@@ -168,7 +168,7 @@ async function closeStockBookRank(
   });
   if (!row?.keyword || !coveredBookRank(row, originals)) return false;
   const scope = identity.decode(row.keyword);
-  return scope.state === 'ready' && scope.basis === basis && scope.count === 1;
+  return scope.state === 'ready' && scope.terminal === keyword && scope.basis === basis && scope.count === 1;
 }
 
 type BookRankHitBody = Readonly<{
@@ -750,6 +750,10 @@ export function createBookRankWindowReader(
               },
               // The native parent has checked this exact activation on the closing snapshot.
               { digest: meaning.digest, head: meaning.head },
+              {
+                keyword: requestedKeyword,
+                current: (snapshot) => (snapshot === client ? basis : undefined),
+              },
             );
           } catch (error) {
             if (!(error instanceof BookCardPresentationStale)) throw error;

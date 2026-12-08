@@ -554,11 +554,16 @@ test.each(['keyword alias', 'expired rank'])('a stock Book FINAL with a %s withh
   const f = fixture();
   const resume = f.stockContinuation();
   const opened = (await f.visit({ resume }))!;
-  const disclose: Parameters<typeof opened.finish>[0] = async (_tx, confirm) =>
+  const disclose: Parameters<typeof opened.finish>[0] = async (tx, confirm, _activation, keyword) => {
+    expect(keyword?.keyword).toBe(SEARCH_GLOBAL_CONTEXT.id);
+    if (!keyword || !('current' in keyword)) throw new Error('Missing current stock keyword proof');
+    expect(keyword.current(tx)).toEqual(expect.any(String));
+    expect(keyword.current({ query: tx.query })).toBeUndefined();
     confirm!(
       opened.bookTerms,
       opened.hits.map(({ key }) => key.id),
     );
+  };
   await opened.finish(disclose);
   expect(f.stockClosures).toEqual([2]);
   expect(f.stockOpenings).toEqual(['stock_book_rank_opening_v1']);
