@@ -1033,6 +1033,12 @@ BEGIN
     -- An inserted self mapping is already its own terminal. The row's route
     -- constraint binds the original UUID to the same home as its control.
     IF TG_OP='INSERT' AND NEW.original=NEW.terminal AND NEW.control_partition=NEW.route/16 THEN
+      IF NEW.origin='creation' AND NEW.control_group=NEW.original AND current_setting('semantic.book_birth_home',true)=
+        NEW.original::text||':'||NEW.recorded_transaction_id::text||':subject' THEN
+        PERFORM set_config('semantic.book_birth_home',
+          NEW.original::text||':'||NEW.recorded_transaction_id::text||':mapping',true);
+        RETURN NULL;
+      END IF;
       INSERT INTO semantic.partition_subjects(partition_no,canonical_generation) VALUES(NEW.control_partition,1)
         ON CONFLICT(partition_no) DO UPDATE SET canonical_generation=partition_subjects.canonical_generation+1;
       RETURN NULL;
@@ -1083,18 +1089,31 @@ DECLARE
   owner record;
   extra bigint;
   writer_revision bigint;
+  initial_label boolean;
+  deferred_home boolean;
+  seeded_name boolean;
   count_visible boolean;
 BEGIN
   FOR owner IN SELECT route,subject_id,count(*) AS changes FROM changed_labels WHERE kind='label'
     GROUP BY route,subject_id ORDER BY route,subject_id
   LOOP
-    count_visible:=false;
-    IF TG_TABLE_NAME='term_head' AND TG_OP='INSERT'
+    initial_label:=current_setting('semantic.initial_label_subject',true)=owner.subject_id::text;
+    deferred_home:=initial_label AND current_setting('semantic.book_birth_home',true)=
+      owner.subject_id::text||':'||current_setting('semantic.erasure_native_transaction',true)||':mapping';
+    seeded_name:=TG_TABLE_NAME='term_head' AND TG_OP='INSERT'
       AND current_setting('semantic.canonical_book_birth',true)=owner.subject_id::text
-      AND semantic.close_seeded_book_canonical_name(owner.route,owner.subject_id) THEN
+      AND semantic.close_seeded_book_canonical_name(owner.route,owner.subject_id);
+    count_visible:=seeded_name AND initial_label AND owner.changes=1;
+    IF deferred_home AND count_visible IS NOT TRUE THEN
+      -- A refresh updates the Subject and requires its own population to be present.
+      UPDATE semantic.partition_subjects SET canonical_count=canonical_count+1, canonical_generation=canonical_generation+2
+        WHERE partition_no=owner.route/16;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Deferred Book home is missing'; END IF;
+      PERFORM set_config('semantic.book_birth_home','',true);
+      deferred_home:=false;
+    END IF;
+    IF seeded_name THEN
       extra:=owner.changes;
-      count_visible:=owner.changes=1
-        AND current_setting('semantic.initial_label_subject',true)=owner.subject_id::text;
     ELSE
       PERFORM semantic.refresh_canonical_subject_name(owner.route,owner.subject_id);
       extra:=owner.changes-1;
@@ -1110,9 +1129,14 @@ BEGIN
       WHERE partition_no=owner.route/16 AND original=owner.subject_id;
     IF count_visible THEN
       UPDATE semantic.partition_subjects
-        SET canonical_generation=canonical_generation+2*extra, visible=visible+1
+        SET canonical_count=canonical_count+CASE WHEN deferred_home THEN 1 ELSE 0 END,
+            canonical_generation=canonical_generation+2*extra+CASE WHEN deferred_home THEN 2 ELSE 0 END,
+            visible=visible+1
         WHERE partition_no=owner.route/16;
-      IF FOUND THEN PERFORM set_config('semantic.initial_label_subject','',true); END IF;
+      IF FOUND THEN
+        PERFORM set_config('semantic.initial_label_subject','',true);
+        IF deferred_home THEN PERFORM set_config('semantic.book_birth_home','',true); END IF;
+      END IF;
     ELSE
       UPDATE semantic.partition_subjects SET canonical_generation=canonical_generation+2*extra
         WHERE partition_no=owner.route/16;
@@ -1152,6 +1176,17 @@ CREATE FUNCTION semantic.capture_canonical_subject_population() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP='INSERT' AND NEW.type='schema:Book' AND NEW.canonical_name IS NOT NULL
+    AND current_setting('semantic.book_birth_home',true)=
+      NEW.subject_id::text||':'||NEW.recorded_transaction_id::text||':offer' THEN
+    -- Keep the early row lock and postpone only its counter writes.
+    PERFORM 1 FROM semantic.partition_subjects WHERE partition_no=NEW.route/16 FOR NO KEY UPDATE;
+    IF FOUND THEN
+      PERFORM set_config('semantic.book_birth_home',
+        NEW.subject_id::text||':'||NEW.recorded_transaction_id::text||':subject',true);
+      RETURN NULL;
+    END IF;
+  END IF;
   -- Updating a Subject within its home used to remove and re-add its count.
   -- Both generation increments remain visible at commit, with one row write.
   IF TG_OP='UPDATE' AND OLD.route/16=NEW.route/16 THEN
@@ -2880,6 +2915,9 @@ CREATE FUNCTION semantic.commit_record_source_set() RETURNS trigger
     AS $$
 DECLARE saved semantic.record_source_set;
 BEGIN
+ IF split_part(current_setting('semantic.book_birth_home',true),':',2)=NEW.transaction_id::text THEN
+  RAISE EXCEPTION 'Deferred Book home was not counted at label close' USING ERRCODE='23514';
+ END IF;
  SELECT * INTO STRICT saved FROM semantic.record_source_set
   WHERE partition_no=NEW.partition_no AND transaction_id=NEW.transaction_id;
  IF NOT saved.sealed OR saved.native_xid<>pg_current_xact_id()::text OR NOT EXISTS(
@@ -2973,6 +3011,7 @@ CREATE FUNCTION semantic.create_subject_and_revision(p_route integer, p_subject 
     AS $$
 DECLARE
   agent_denied boolean;
+  home_offer text;
 BEGIN
   IF p_source_home IS NOT NULL THEN
     IF p_source_home<>p_route/16 THEN
@@ -2980,6 +3019,11 @@ BEGIN
     END IF;
     INSERT INTO semantic.record_source_set(partition_no,transaction_id)
       VALUES(p_source_home,p_tx) RETURNING revision::double precision INTO source_revision;
+    IF p_type='schema:Book' AND p_facts=1 AND p_actor IS NOT NULL AND jsonb_array_length(p_labels)=1
+      AND coalesce(current_setting('semantic.book_birth_home',true),'')='' THEN
+      home_offer:=p_subject::text||':'||p_tx::text||':offer';
+      PERFORM set_config('semantic.book_birth_home',home_offer,true);
+    END IF;
   END IF;
 
   WITH input AS MATERIALIZED (
@@ -3030,6 +3074,9 @@ BEGIN
     ON CONFLICT (partition_no, subject_id) DO NOTHING
   )
   SELECT blocked_agent.denied INTO STRICT agent_denied FROM blocked_agent;
+  IF home_offer=current_setting('semantic.book_birth_home',true) THEN
+    PERFORM set_config('semantic.book_birth_home','',true);
+  END IF;
 
   -- Finish Subject and privacy triggers before the initial revision.
   IF NOT agent_denied THEN
@@ -8672,7 +8719,15 @@ BEGIN
     PERFORM set_config('semantic.initial_label_subject',coalesce(previous_subject,''),true);
   END IF;
   IF NOT counted THEN
-    UPDATE semantic.partition_subjects SET visible = visible + 1 WHERE partition_no = home;
+    IF current_setting('semantic.book_birth_home',true)=p_subject::text||':'||p_tx::text||':mapping' THEN
+      UPDATE semantic.partition_subjects
+        SET canonical_count=canonical_count+1, canonical_generation=canonical_generation+2, visible=visible+1
+        WHERE partition_no=home;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Deferred Book home is missing'; END IF;
+      PERFORM set_config('semantic.book_birth_home','',true);
+    ELSE
+      UPDATE semantic.partition_subjects SET visible = visible + 1 WHERE partition_no = home;
+    END IF;
   END IF;
   publication := semantic.record_initial_subject_page_label(
     p_route, p_subject, p_tx::text || ':label:' || p_language, p_language, p_digest, p_time

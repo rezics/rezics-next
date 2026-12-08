@@ -269,6 +269,20 @@ async function writeSubjectNative(
   if (targetErrors.length) throw new SubjectInputError(targetErrors);
   const finishFollowsReservation = await reserveSelectedFollowsCreation(tx, options.release, facts, !authored);
   const initializesAuthorship = authored && creationDeclares(tx, revisionResource(subjectId, 1));
+  const nativeLabel =
+    ordinaryCreate &&
+    initializesAuthorship &&
+    !options.routeKey &&
+    !finishFollowsReservation &&
+    facts.length === 1 &&
+    label?.kind === 'label' &&
+    label.operation === 'assert' &&
+    label.property === null &&
+    label.statement_id === null &&
+    label.language &&
+    typeof label.body === 'string'
+      ? { language: label.language, slot: label.slot_id, sequence: label.log_seq, body: label.body }
+      : undefined;
   const canonicalBookLabels =
     ordinaryCreate && initializesAuthorship && type === 'schema:Book' && creationDeclares(tx, options.target)
       ? jsonParameter(
@@ -298,7 +312,7 @@ async function writeSubjectNative(
     return inserted.source_revision;
   };
   let sourceSet: SemanticRecordSourceSet;
-  if (birthActor !== null) {
+  if (birthActor !== null && nativeLabel) {
     // A single label has no relation, content or target write before birth.
     sourceSet = await beginSemanticRecordSourceSet(tx, async ({ partition, transaction }) => {
       if (transaction !== transactionId) throw new TypeError('Subject birth source transaction changed');
@@ -328,27 +342,12 @@ async function writeSubjectNative(
     };
   }
 
-  if (
-    ordinaryCreate &&
-    initializesAuthorship &&
-    !options.routeKey &&
-    !finishFollowsReservation &&
-    facts.length === 1 &&
-    label?.kind === 'label' &&
-    label.operation === 'assert' &&
-    label.property === null &&
-    label.statement_id === null &&
-    label.language &&
-    typeof label.body === 'string'
-  ) {
-    const after = publicState(label.body);
+  if (nativeLabel) {
+    const after = publicState(nativeLabel.body);
     const { outcome, time } = await writeInitialSubjectLabelBody(tx, sourceSet, {
       subject: subjectId,
       route,
-      language: label.language,
-      slot: label.slot_id,
-      sequence: label.log_seq,
-      body: label.body,
+      ...nativeLabel,
       digest: after.digest,
     });
     if (outcome?.stage !== 'done') {
@@ -356,7 +355,7 @@ async function writeSubjectNative(
         tx,
         { subject: { route, id: subjectId }, changeId: transactionId, outbox: events },
         {
-          component: { kind: 'label', key: label.language },
+          component: { kind: 'label', key: nativeLabel.language },
           before: { shown: false, digest: null },
           after,
           dependencies: [],

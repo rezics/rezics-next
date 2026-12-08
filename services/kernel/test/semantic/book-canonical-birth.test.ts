@@ -40,11 +40,12 @@ test('authored Book birth confirms one native name and captures its full erasure
       BEGIN INSERT INTO public.book_birth_authority_writes VALUES(NEW.home_no); RETURN NULL; END $$;
       CREATE TRIGGER observe_book_birth_authority AFTER UPDATE ON core.publication_authority_epoch
       FOR EACH ROW EXECUTE FUNCTION public.observe_book_birth_authority();
-      CREATE TABLE public.book_birth_partition_writes (home_no integer, canonical bigint, visible bigint);
+      CREATE TABLE public.book_birth_partition_writes (home_no integer, canonical bigint, population bigint, visible bigint);
       CREATE FUNCTION public.observe_book_birth_partition() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
         INSERT INTO public.book_birth_partition_writes VALUES(
           NEW.partition_no, NEW.canonical_generation-coalesce(OLD.canonical_generation,0),
+          NEW.canonical_count-coalesce(OLD.canonical_count,0),
           NEW.visible-coalesce(OLD.visible,0));
         RETURN NULL;
       END $$;
@@ -194,6 +195,8 @@ test('authored Book birth confirms one native name and captures its full erasure
              WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS partition_writes,
             (SELECT sum(w.canonical)::int FROM public.book_birth_partition_writes w
              WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS canonical_generation_delta,
+            (SELECT sum(w.population)::int FROM public.book_birth_partition_writes w
+             WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS canonical_count_delta,
             (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
              WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS visible_delta,
             (SELECT a.epoch::text FROM core.publication_authority_epoch a WHERE a.home_no=b.route/16) AS authority_epoch,
@@ -212,8 +215,9 @@ test('authored Book birth confirms one native name and captures its full erasure
         kind_version: String(2 + labelCount),
         updates: 0,
         authority_writes: 1,
-        partition_writes: labelCount === 1 ? 3 : 4,
+        partition_writes: labelCount === 1 ? 1 : 4,
         canonical_generation_delta: 2 + 2 * labelCount,
+        canonical_count_delta: 1,
         visible_delta: 1,
         authority_epoch: expect.stringMatching(/^[1-9][0-9]*$/),
         locators: erasureCount,
