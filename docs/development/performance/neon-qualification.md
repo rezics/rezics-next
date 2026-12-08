@@ -5252,3 +5252,50 @@ python3 .temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/g
 [Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/native-a.jsonl) ·
 [Scheduled outcomes and queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/grade.json) ·
 [Search permit timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/stage-grade.json)
+
+### Apply exact Book counters once at initial label close
+
+`dc91cab5c9b62` scopes the deferred home deltas to the native
+single-label Book path with original Source allocation. The Subject
+insert acquires the same-home lock before revision and identity work.
+The creation self-mapping contributes its generation delta to that
+exact request. The verified initial label then applies population
+`+1`, canonical generation `+4` and visibility `+1` in one update.
+The name-mismatch path flushes the earlier deltas before it refreshes
+the Subject's name. An absent home takes the existing UPSERT.
+The always-on native Source commit guard refuses a deferred birth
+that reaches commit before closing its counters.
+
+Disposable PostgreSQL 19 measured three home-row writes in the
+previous single-label path and one in the candidate. The mismatched
+name used three writes on the candidate and four on the control.
+The absent home used three on both. All three preserved the exact
+counter deltas, first-visibility bootstrap wake, title and sealed
+Source membership. The unclosed birth reached the commit guard,
+which rolled back its Subject, Source set and identity mapping.
+All six installed native functions matched the schema dump.
+A second session refused the Rating-style same-home lock while an
+actual native Book had paused after Subject insertion. Committed
+counter reads and an unrelated home were available. Rollback
+released the lock.
+
+In 24 local samples per arm, median WAL between the native Source
+allocation and label close was 11,632 bytes on the control and
+11,420 on the candidate, 1.82% less. Samples ran in one disposable
+database over fresh homes. This comparison scopes the measured
+savings to the native portion of Book birth. Mounted HTTP acceptance
+is running on the candidate. The earlier A mix qualifies its own
+source only. The missing indexed-read and durable-commit controls
+use the separate private PostgreSQL fixture on A.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-deferred-home/run-local.sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-deferred-home/run-local.sh --native-lock-only
+bash .temp/neon-performance-audit/neon-direct-batch/book-deferred-home/run-mounted.sh dc91cab5c9b62
+bash .temp/neon-performance-audit/neon-direct-batch/a-database-controls/run-a.sh 75864dd7f4171
+```
+
+[Counter, rollback and WAL result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-deferred-home/native-commit-and-wal.log) ·
+[Native Book lock probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-deferred-home/native-lock.log) ·
+[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-deferred-home/native-mounted.log) ·
+[A database controls](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/a-database-controls/native-a.log)
