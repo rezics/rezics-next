@@ -38,7 +38,7 @@ import { systemClock } from '../../../src/clock.ts';
 import type { SemanticOutcomeDriver } from '../../semantic/outcome-driver.ts';
 import type { CreatedSubject } from '../../support/released-discovery.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
-import { outcomeClockInstant, startOutcomeWorkerProcess } from './outcome-rpc.ts';
+import { outcomeClockInstant, outcomeWorkerProcessEnvironment, startOutcomeWorkerProcess } from './outcome-rpc.ts';
 import { searchProxy } from './outcome-supervisor.ts';
 import { searchWorkerOwnership, type SearchWorkerKind } from './runner-slot.ts';
 import type { SearchNativePorts } from '../../../src/search/composition.ts';
@@ -362,7 +362,7 @@ export function releasedDiscoveryRuntime(
           [process.execPath, fileURLToPath(new URL('../../../scripts/search.ts', import.meta.url)), 'rebuild'],
           {
             cwd: fileURLToPath(new URL('../../../', import.meta.url)),
-            env,
+            env: outcomeWorkerProcessEnvironment(env),
             stdout: 'pipe',
             stderr: 'pipe',
             signal: AbortSignal.timeout(540_000),
