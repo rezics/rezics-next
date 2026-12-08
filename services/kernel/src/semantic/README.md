@@ -1848,7 +1848,11 @@ Repeated deletion uses the native no-effect result without a duplicate domain ev
 
 `revisionResource` and `initializeRevisionAuthorship` retain their selected exported signatures. Initialization
 validates the actual same-command revision and principal, then calls the existing role initializer and native
-Semantic producer-role/Source-commit hooks. It does not attest shared history completeness. Proposal preflight
+Semantic producer-role/Source-commit hooks. For a declared Subject birth, Source enrollment proves the exact
+Subject and first creation revision were written by the current command. Both manifest validators reuse that
+proof during the two grant initializations. Each grant keeps its own manifest state and native write. Replays
+enter through the receipt, and later revisions still validate their own native row. History completeness belongs
+to the History owner. Proposal preflight
 reads the indexed latest revision and declares exactly its successor. A stale body restarts the whole manifest
 and authorization within the original deadline. Trusted legacy callback writes retain their ungranted behavior.
 

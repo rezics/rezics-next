@@ -108,7 +108,7 @@ import readVisibility from '../read-visibility.sql';
 import { AccountAgentLabelEditError, AccountAgentWriteDeniedError } from '../agents.ts';
 import readRedirect from '../read-redirect.sql';
 import { SourceRecordSchema } from '../source-records.ts';
-import { revisionResource, StaleRevisionAuthorshipError } from '../authorship.ts';
+import { matchesEnrolledSubjectBirth, revisionResource, StaleRevisionAuthorshipError } from '../authorship.ts';
 import { workReleaseCardFieldLimit, workReleaseCardLimit } from '../work-release-cards.ts';
 import type { ViewerActionBindings } from '../../access/index.ts';
 import { requireAccessDeadline } from '../../access/unavailable.ts';
@@ -830,6 +830,7 @@ function subjectRoutes(
           command.authorization?.mode !== 'execute'
         )
           return false;
+        if (matchesEnrolledSubjectBirth(client, subject, revision, type, candidate)) return true;
         if (type === 'semantic.subject') {
           const result = await client.query(
             `SELECT 1 FROM semantic.subject s

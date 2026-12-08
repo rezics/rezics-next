@@ -130,6 +130,13 @@ test('authored Book birth confirms one native name and captures its full erasure
         ),
       ).toHaveLength(0);
       expect(
+        submissions.filter((statement) =>
+          statement.includes('WHERE s.route=$1 AND s.subject_id=$2 AND s.recorded_transaction_id=$3::uuid'),
+        ),
+      ).toHaveLength(0);
+      const revisionDeclarationRead = 'WHERE r.route=$1 AND r.subject_id=$2 AND r.revision=$3';
+      expect(submissions.filter((statement) => statement.includes(revisionDeclarationRead))).toHaveLength(0);
+      expect(
         submissions.filter((statement) => statement.includes('SELECT semantic.write_initial_subject_label_body')),
       ).toHaveLength(labelCount === 1 ? 1 : 0);
       expect(
@@ -226,14 +233,16 @@ test('authored Book birth confirms one native name and captures its full erasure
       expect(await accepted(await request('POST', '/v1/subjects', input, idempotency), 201)).toEqual(body);
       expect(await state()).toEqual(before);
 
+      const editTrace = observeSql(pool);
       const edit = await request(
         'PATCH',
         `/v1/subjects/${id}/terms`,
         { labels: { en: 'Edited' } },
         crypto.randomUUID(),
         created.headers.get('etag')!,
-      );
+      ).finally(() => editTrace.close());
       await accepted(edit, 200);
+      expect(editTrace.records.filter(({ statement }) => statement.includes(revisionDeclarationRead))).toHaveLength(1);
       const edited = await state();
       expect(edited.name).toBe('Edited');
       expect(edited.updates).toBeGreaterThan(0);

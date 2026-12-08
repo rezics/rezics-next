@@ -22,6 +22,27 @@ export class StaleRevisionAuthorshipError extends Error {
   }
 }
 
+const enrolledBirths = new WeakMap<
+  CommandTransaction,
+  Readonly<{ subject: string; route: number; firstRevision: string }>
+>();
+
+/** The original Source enrollment checked both exact rows in this command. */
+export function matchesEnrolledSubjectBirth(
+  tx: CommandTransaction,
+  subject: string,
+  revision: number,
+  type: string,
+  resource: Readonly<Resource>,
+): boolean {
+  const birth = enrolledBirths.get(tx);
+  if (!birth || revision !== 1 || birth.subject !== subject || birth.route !== resource.route) return false;
+  return (
+    (type === 'semantic.subject' && resource.id === birth.subject) ||
+    (type === 'semantic.revision' && resource.id === birth.firstRevision)
+  );
+}
+
 export async function initializeRevisionAuthorship(
   tx: CommandTransaction,
   input: Readonly<{ subject: string; revision: number }>,
@@ -42,6 +63,13 @@ export async function initializeRevisionAuthorship(
 
   if (!(await enrollRevisionErasureSource(tx, route, input.subject, input.revision, declaredSubject)))
     throw new TypeError('Original native revision is missing from the current command body');
-  await initializeResourceGrants(tx, { resource: anchor, type: 'semantic.revision', creator });
-  if (declaredSubject) await initializeResourceGrants(tx, { resource: subject, type: 'semantic.subject', creator });
+  if (declaredSubject) {
+    enrolledBirths.set(tx, { subject: input.subject, route, firstRevision: anchor.id });
+  }
+  try {
+    await initializeResourceGrants(tx, { resource: anchor, type: 'semantic.revision', creator });
+    if (declaredSubject) await initializeResourceGrants(tx, { resource: subject, type: 'semantic.subject', creator });
+  } finally {
+    if (declaredSubject) enrolledBirths.delete(tx);
+  }
 }
