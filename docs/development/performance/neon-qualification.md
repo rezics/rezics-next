@@ -4,10 +4,10 @@ The original audit reviewed `dev@40d15c0ea0adf`. The latest same-seed
 single-A comparison scored 63.25/2.45/0.95 exact originals per second
 with late-cut recovery disabled and 58.25/2.20/0.60 with it enabled.
 The branch withdrew the recovery in `a9d77094db473`.
-Two later single-arm timing diagnostics used fresh fixtures at the
-same offered rates and admission bounds. They scored 78.45/6.05/1.00
-and most recently 61.45/3.00/0.95. The different rosters prevent a
-causal throughput comparison between these runs.
+Three later single-arm timing diagnostics used fresh fixtures at the
+same offered rates and admission bounds. They scored 78.45/6.05/1.00,
+61.45/3.00/0.95 and most recently 67.55/5.80/1.15. The different
+rosters prevent a causal throughput comparison between these runs.
 The target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
@@ -16,7 +16,7 @@ native Book identity check.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
 [Matched mixed evidence](#matched-a-decision-on-late-cut-recovery) ·
-[Latest mixed timing diagnostic](#a-mixed-diagnostic-after-keyword-dispatch-coalescing)
+[Latest mixed timing diagnostic](#a-mixed-diagnostic-on-the-combined-start-and-source-birth)
 
 ## Original findings
 
@@ -5167,8 +5167,11 @@ pending revision on first visibility. The installed functions matched
 the schema dump. The mounted fixture measures the entire Create
 transaction and its unchanged counters on replay. The bulk error
 fixture now injects an error at the actual native Subject write
-and uses its own receipt key. The two fixtures share one mounted
-batch. The ongoing A mix predates this change.
+and uses its own receipt key. B `mxeumbyf-0f4a17d4` at
+`ddb21fb86c9bc` passed 79 Book assertions and 21 batch error
+assertions. It verified three home writes in the exact single-label
+Create, unchanged durable replay and request-scoped error reporting.
+The A mix predates this change.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-partition-counters/run-local.sh
@@ -5176,7 +5179,8 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-partition-counters/run-
 ```
 
 [PostgreSQL comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-local-bootstrap.log) ·
-[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-mounted.log)
+[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-mounted.log) ·
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-mounted.jsonl)
 
 The next P1-1 candidate can defer the counter values to label close
 only while retaining the original home-row lock at Subject insertion.
@@ -5203,3 +5207,48 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-partition-counters/run-
 ```
 
 [Two-session lock result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-lock.log)
+
+### A mixed diagnostic on the combined START and Source birth
+
+Isolated A `mxeubm1i-5afd5af7` pinned `75864dd7f4171`
+and passed 82 fixture assertions. Both physical indexes covered
+the new 24-Book seed before the offer. The 20-second schedule used
+one listener, 32 normal permits, 40 HTTP connections, durability,
+and both publishers. This pin includes the original owner proof at
+START and one-exchange Book Source allocation. It predates the
+partition counter changes.
+
+| Operation | Offered | Timely correct/s | Failed | Late correct | Unissued | Correct HTTP p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 15,000 | 67.55 | 13,622 | 27 | 0 | 662 ms |
+| Exact two-page Search and linked Detail | 3,000 | 5.80 | 2,866 | 18 | 0 | 2,753 ms |
+| Durable Create | 2,000 | 1.15 | 1,974 | 3 | 0 | 1,885 ms |
+
+All 20,000 planned actions were issued and settled. Failures
+included 18,432 HTTP 503 and 30 HTTP 409. Scheduled-arrival p95
+and p99 were unavailable because fewer than 95% finished correctly
+by cutoff for each operation. Both publishers covered all 26
+durable Creates at drain, both physical indexes contained all 26,
+and the sampled replay matched. Both queues had zero pending homes
+and positions and no oldest pending age before the offer, at drain
+and after observation.
+
+The normal entry queue refused 2,687 Search first pages. Of 177
+exact first pages, 136 reached an exact continuation and 134
+finished the complete linked Detail through drain. Across 121
+observed Search permit intervals, median time held was 1,149.69 ms.
+Presentation to FINAL used 35.36% of the summed permit time.
+Allocation to capture used 18.63% and capture to query used 12.15%.
+Some retained-rank paths recorded allocation to query directly,
+accounting for another 17.45%. The new seed and different mix of
+accepted paths prevent isolating the effect of the source changes.
+The scoring result misses each capacity requirement.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/run-a.sh 75864dd7f4171
+python3 .temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/grade-stages.py
+```
+
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/native-a.jsonl) ·
+[Scheduled outcomes and queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/grade.json) ·
+[Search permit timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-start-mixed/stage-grade.json)
