@@ -2,7 +2,17 @@ import type { CommandTransaction } from '../../command/command.ts';
 import seal from './seal.sql';
 import { type AccountReference, HistorySealedError, validateScope } from '../contract/index.ts';
 
-/** Stable order, bounded materialization, then SHARE through commit, including an empty prefix. */
+const holdSealSql = `SELECT phase FROM core.history_seal
+  WHERE partition_no=$1 AND account_route=$2 AND account_id=$3 FOR SHARE`;
+
+const openSealSql = `WITH held AS MATERIALIZED (${holdSealSql}), inserted AS (
+  INSERT INTO core.history_seal(partition_no,account_route,account_id)
+  SELECT $1,$2,$3 WHERE NOT EXISTS (SELECT FROM held)
+  ON CONFLICT DO NOTHING RETURNING phase
+)
+SELECT phase FROM held UNION ALL SELECT phase FROM inserted`;
+
+/** Hold an existing seal or its new row through commit, in stable account order. */
 export async function guardHistoryAccounts(
   tx: CommandTransaction,
   partition: number,
@@ -13,17 +23,13 @@ export async function guardHistoryAccounts(
     (a, b) => a.accountRoute - b.accountRoute || a.accountId.localeCompare(b.accountId),
   )) {
     const args = [partition, account.accountRoute, account.accountId];
-    await tx.query(
-      `INSERT INTO core.history_seal(partition_no,account_route,account_id)
-      VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,
-      args,
-    );
-    const row = await tx.query(
-      `SELECT phase FROM core.history_seal
-      WHERE partition_no=$1 AND account_route=$2 AND account_id=$3 FOR SHARE`,
-      args,
-    );
-    if (row.rows[0]?.phase !== 'open') throw new HistorySealedError();
+    const {
+      rows: [opened],
+    } = await tx.query(openSealSql, args);
+    // A concurrent insert can win the unique key without being visible to the
+    // opening statement. Take SHARE on its row using the next statement's snapshot.
+    const held = opened ?? (await tx.query(holdSealSql, args)).rows[0];
+    if (held?.phase !== 'open') throw new HistorySealedError();
   }
 }
 
