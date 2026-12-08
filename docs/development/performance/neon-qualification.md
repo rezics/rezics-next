@@ -40,7 +40,7 @@ native Book identity check.
 | P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. `6aef64da5ecba` releases Discovery relay grants during reverse-credit reads. The durable-ready switch and birth-only lookup bypass are declined. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
 | P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. `75864dd7f4171` removes one Source allocation submission on the ordinary single-label path. `dc91cab5c9b62` consolidates four Book home writes into one on the exact initial label path. `bd361cf327856` reuses the native birth proof to remove two separate authorship validation submissions. [Book counters](#apply-exact-book-counters-once-at-initial-label-close) · [Authorship proof](#reuse-source-enrollment-for-original-authorship) · [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
-| P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions and temporal GiST replacement still require owner-specific layout and native scale qualification. The current 1 TiB placement fails 1B authored Books with intact erasure inventory and fails 3B and 10B even before counting that inventory. Configurable OpenSearch primary counts landed in `9dd06ad60c6c0` and passed native dual publication and ordinary one-to-two-shard rebuild. Revision `0461a82c505c3` removed aggregate ranking-text offsets and saved about 3% in paired segments with exact rank and excerpt parity. Alternate representations and mixed-object placements remain open. [Ranking text postings](#ranking-text-postings-and-attributed-evidence) · [Primary shard layout](#primary-shard-layout-for-both-search-families) · [Book storage floor](#book-storage-floor-on-a) |
+| P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. The 64-leaf erasure layout was declined for the current placement after a slower indexed cursor and larger footprint. Keep Access's native interval constraint and the transaction-ID indexes used by incremental readers. The current 1 TiB placement fails 1B authored Books with intact erasure inventory and fails 3B and 10B even before counting that inventory. Configurable OpenSearch primary counts landed in `9dd06ad60c6c0` and passed native dual publication and ordinary one-to-two-shard rebuild. Revision `0461a82c505c3` saved about 3% in paired segments with exact rank and excerpt parity. [PostgreSQL decisions](#postgresql-partitions-and-index-constraints) · [Ranking text postings](#ranking-text-postings-and-attributed-evidence) · [Primary shard layout](#primary-shard-layout-for-both-search-families) · [Book storage floor](#book-storage-floor-on-a) |
 | P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `b008c2b2eb99a` removes the Global Subject subview round trip. The combined Subject view and Search facets proposals and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
 | P1-5 maintenance and unaudited domains | Incomplete | `07130bf576972` and `e09311e3d5ecc` add the committed Messaging wake and validate its recipients. `f12a46a3f9a3c` and `97f7b3d9c3ba7` close the Library export control. Keep the remaining domain growth and correctness items open against their own contracts. |
 
@@ -58,6 +58,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Phase 0 redundant indexes and strict admission reuse | Implemented | The three indexes were removed and selected Detail admission was shared in `a61a76079d983` and `893008175033f`. Preserve native guards for each admitted statement and erasure effect. |
 | Phase 0 matcher, release, registry, double validation and engine profile | Incomplete | `b069ff8055592`, `1b8da7febb8b8` and the bounded Definition commits cover selected work. The active relation observer already uses the bounded release reader outside a retained snapshot. Empty signed-in follow overlays still prove current account-home authority. `8217fe4e9a49c` reuses confirmed analyzer fingerprints across matching index incarnations. Keep exact JSON validation before Elysia body coercion so malformed inputs fail before authentication and retain their original pointer. Stock ranked Book serving omits the engine profile at its admitted bounded window. Other profiled captures use iterator counts as execution evidence. The general 2–3 engine-call budget remains open. |
 | M15 and M16 document table and History body ceilings | Implemented | `6a9bc19d85ab0` enforces table-map budgets at the document boundary. `a87f9e34be746` charges History revision payload bytes before hydration. These are bounded-input guards with separate owner receipts. |
+| M05 and Q40 bounded Definition and text caches | Implemented | `2cb6698cfa2fb` bounds retained releases, extensions and combined Definition bodies with a weak identity map for verified digests. `8217fe4e9a49c` reuses only confirmed incarnation-bound text tokens under count and byte limits. Each Discovery instance retains at most four freshness readers and one registry per admitted account-context mode. |
 | Phase 1 statement lifetime and read custody | Incomplete | Bounded native statement lifetime and warm exchange landed in `ed67d4187ff03`, `75ddca3938f37` and `33a90df20c762`. The global timeout-only replacement, blanket prepared-statement conversion and one-transaction targets still lack representative evidence. |
 | Q07 append-only prepared Search output | Implemented for new builds | `5a916e4d1e97e` stores bounded raw and output segments under the exact build generation. `3ecdad5e7dc97` retains Book relevance results with the terminal append. The native test exercises 100, 500 and 1,000 rows, interruption and deep indexed windows. Earlier inline builds use their original reader. |
 | Q30 exact quantity ranges | Incomplete | `22d22885bc3ff` keeps evidence for non-round-trippable and non-point amounts unproven in both polarities. Its precision test covers a native amount that aliases the binary value 1 and verifies the projected candidate document. A mounted decimal-oracle candidate and final response comparison remains open. |
@@ -71,7 +72,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Q5 mandatory one physical index and checkpoint | Declined | Subject and Discovery independently prove complete visibility, versioned effects and withdrawal. Native ready dispatch and shared transport can retain separate outcomes. The two-corpus design remains current. |
 | Additional checkpoint shortcut suggested by WAL attribution | Declined | The durable zero checkpoint pins original payloads against cleanup. The native retention test demonstrates that inserting the pin prevents the same cleanup previously allowed. A candidate can batch admission of already-ready homes, commit all pins, then re-read the input before applying it. |
 | Q4 ETag/body cache, Phase 3.2 partition/temporal redesign and Phase 3.3 larger OpenSearch layouts | Incomplete | A body cache must prove current disclosure before returning bytes or 304. Shard layout, physical routing, ranking equivalence and hot-row widths still need matched scale evidence. |
-| Phase 3 Fact indexes, HOT updates and full-text mapping | Incomplete | The three proved redundant indexes were removed. Remaining index removals need plans for current and historical readers. Moving indexed revision counters requires tracing native freshness checks. Flattening nested terms changes match scope unless the replacement preserves per-value identity and phrase semantics. |
+| Phase 3 Fact indexes, HOT updates and full-text mapping | Incomplete | The three proved redundant indexes were removed. Remaining index removals need plans for current and historical readers. Keep the two transaction-ID indexes used for ordered suffixes and previously running writers. Flattening nested terms changes match scope unless the replacement preserves per-value identity and phrase semantics. [PostgreSQL decisions](#postgresql-partitions-and-index-constraints) |
 | Parallel track and the eight uncovered domains | Incomplete | Reader, Messaging, Library export and Global Context increments are listed above. Economy, Geo, Messaging, Footprint, Incentive, Achievement, Launcher and Zones still need a combined three-scale audit. R09 requires a mounted provider-fake reconciliation receipt with adverse evidence and duplicate, reordered and lost events. |
 
 Neon's nine rejected experiments remain outside the rollout. The retained decisions cover the strategy rewrite,
@@ -6360,3 +6361,73 @@ bash .temp/neon-performance-audit/neon-direct-batch/search-text-postings/native-
 
 [Native index size and exact query parity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-text-postings/local-pair.json) ·
 [Terminal parity and paired prefix receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-text-postings/native-paired/native.log#L44)
+
+### PostgreSQL partitions and index constraints
+
+Neon proposed 64–256 physical partitions for the largest routed
+tables. The first comparison used the two largest Book erasure
+inventories, `semantic.erasure_locator` and
+`semantic.erasure_source_record`. Both already bound the logical
+home on the ordered cursor and pending locator point. At
+`bd310ab67c7b8`, a disposable PostgreSQL 19.0 database held 524,288
+rows per table and layout, evenly distributed across 4,096 homes.
+Each layout used the same columns and index definitions. The
+candidate had 64 leaves per table hashed by `partition_no`.
+
+The prepared generic source cursor pruned 63 leaves and used one
+leaf primary key. Four clients ran 16,000 transactions per window,
+with the same seed and the control bracketing the candidate. Each
+repeatable-read transaction fetched one source continuation and one
+pending locator. The unpartitioned windows averaged 0.114–0.149 ms
+and 26,882–35,131 transactions/s. The hash windows averaged
+0.310–0.318 ms and 12,564–12,893 transactions/s. All read windows
+completed without failures. The two tables' initial heap and index
+footprint rose from 502,284,288 to 507,781,120 bytes (+1.09%).
+
+The durable write windows updated one locator and appended one
+source row per transaction with fsync and synchronous commit on.
+The unpartitioned layout returned 248.8–272.0 transactions/s and
+the hash layout 246.3–266.4 transactions/s. All four windows
+completed 16,000 transactions without failures. The ranges overlap.
+The harness uses the isolated table statements and adds no
+application triggers, Search traffic or publication workers.
+
+Decline this 64-leaf erasure layout for the current placement.
+Dropping it from the rollout preserves the indexed cursor and avoids
+a physical rewrite. This comparison isolates layout cost on two
+tables. It leaves vacuum concurrency, colder data and physical
+qualification at 1B, 3B and 10B open. The separately measured
+1,411.89 GiB floor for 1B authored Books already exceeds A's
+1 TiB budget. Partitioning these inventories retains every row.
+[PostgreSQL partition pruning and maintenance](https://www.postgresql.org/docs/current/ddl-partitioning.html) ·
+[Book storage floor](#book-storage-floor-on-a)
+
+Keep the native temporal constraint on
+`access.resource_role_grant`. The installed permission reader already
+uses a full-key B-tree predecessor, then tests containment. That
+predecessor relies on the GiST-backed key to reject overlapping
+intervals with different starts. A start-key B-tree alone allows
+both intervals. The full identity also includes subject kind and
+subject role. Replacing the exclusion would require the same
+interval invariant across every writer and transaction snapshot.
+Neon's selective-GiST option fits the current Access contract.
+[Access predecessor contract](../../../services/kernel/src/access/README.md) ·
+[Native temporal constraint](../../../services/kernel/db/access/schema.sql)
+
+Decline removing `relay_head_change` and
+`identity_home_birth_transaction` to enable HOT on these updates.
+Both readers seek the ordered suffix above the prior snapshot's
+upper XID and probe the exact XIDs that were still running at that
+snapshot. Those probes cover commits in both orders without reading
+every home on a quiet pass. Removing the indexes requires an
+equivalent ordered, recoverable change witness. The sweep does not
+add another durable write path for that purpose.
+[Relay change reader](../../../services/kernel/src/events/relay-discovery.ts) ·
+[Identity birth change reader](../../../services/kernel/src/semantic/identity-adapters/home-birth-basis.ts)
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/erasure-home-partitions/run.sh bd310ab67c7b8
+```
+
+[Paired transactions](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/erasure-home-partitions/bench.log) ·
+[Durability settings, footprint and pruned plan](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/erasure-home-partitions/footprint-and-plan.txt)
