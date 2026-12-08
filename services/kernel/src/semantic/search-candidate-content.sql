@@ -54,10 +54,7 @@ terms AS MATERIALIZED (
   SELECT :with_provenance::boolean AND NOT EXISTS (
     SELECT FROM selected_rows WHERE candidate_count >= (SELECT candidate_limit FROM limits)
   ) AS within_bound
-)
-SELECT stream, subject_id, kind, language, operation, body, route, slot_id, candidate_id,
-       property, ordinal, rank, release, candidate_count, candidate_source
-FROM (
+), packet AS MATERIALIZED (
   SELECT 0 AS stream, id::text AS subject_id, kind, language, operation, body,
          NULL::integer AS route, slot_id::text AS slot_id, NULL::text AS candidate_id,
          NULL::text AS property, NULL::integer AS ordinal, NULL::text AS rank,
@@ -71,5 +68,13 @@ FROM (
            SELECT p.source FROM semantic.selected_candidate_provenance(route, subject_id, candidate_id, slot_id) p
          ) END, subject_id, slot_id, NULL
   FROM selected_rows
-) packet
-ORDER BY stream, route, subject_order, property COLLATE "C", ordinal, slot_order, log_seq;
+), fingerprint AS MATERIALIZED (
+  SELECT encode(sha256(convert_to(jsonb_agg(to_jsonb(packet) ORDER BY
+    stream, route, subject_order, property COLLATE "C", ordinal, slot_order, log_seq, candidate_id
+  )::text, 'UTF8')), 'hex') AS book_fingerprint
+  FROM packet WHERE :book_fingerprint::boolean
+)
+SELECT stream, subject_id, kind, language, operation, body, route, slot_id, candidate_id,
+       property, ordinal, rank, release, candidate_count, candidate_source, fingerprint.book_fingerprint
+FROM packet CROSS JOIN fingerprint
+ORDER BY stream, route, subject_order, property COLLATE "C", ordinal, slot_order, log_seq, candidate_id;

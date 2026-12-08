@@ -75,10 +75,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let unconfirmedObservation: string | undefined;
   let lostCommit = false;
   let changedKeyword: string | undefined;
+  let changedContentFingerprint = false;
+  let changedContentReads = 0;
   let keywordObservations = 0;
   const keywordPoint = 'semantic_identity_subject_scope_point_v1';
   const keywordDispatch = 'search_book_reserved_window_keyword_dispatch_v1';
   const keywordClosingPacket = 'semantic_search_book_keyword_closing_packet_v3';
+  const keywordClosingWithContent = 'semantic_search_book_keyword_closing_packet_with_content_v1';
+  const isKeywordClosing = (name?: string) => name === keywordClosingPacket || name === keywordClosingWithContent;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
@@ -88,7 +92,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     if (
       changedKeyword &&
       typeof query === 'object' &&
-      query.name === keywordClosingPacket &&
+      isKeywordClosing(query.name) &&
       query.values?.at(-1) === true &&
       Array.isArray(packetKeywords) &&
       packetKeywords[0] === changedKeyword
@@ -99,6 +103,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         group.observed_count = '2';
         return reply;
       });
+    }
+    if (changedContentFingerprint && typeof query === 'object') {
+      if (query.name === 'semantic_search_candidate_content_v1') changedContentReads++;
+      if (query.name === keywordClosingWithContent)
+        return Promise.resolve(result).then((reply) => {
+          if (typeof reply.rows[0]?.content_fingerprint !== 'string') throw new Error('Missing Book content proof');
+          reply.rows[0].content_fingerprint = '0'.repeat(64);
+          return reply;
+        });
     }
     if (loseOpeningCommit && typeof query === 'object' && query.name === openingQuery) {
       if (typeof query.values?.[7] === 'string' && typeof query.values[0] === 'string') {
@@ -388,7 +401,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(firstQueries).not.toContain(bookPopulationGenericPlans);
     expect(firstQueryNames.filter((name) => name === keywordDispatch)).toHaveLength(1);
     expect(firstQueryNames).not.toContain(keywordPoint);
-    expect(firstQueryNames.filter((name) => name === keywordClosingPacket)).toHaveLength(1);
+    expect(firstQueryNames.filter(isKeywordClosing)).toEqual([keywordClosingWithContent]);
+    expect(firstQueryNames.filter((name) => name === 'semantic_search_candidate_content_v1')).toHaveLength(1);
     expect(plannedOpenings()).toHaveLength(1);
     expect(firstQueries.some((query) => query?.includes('INSERT INTO search.public_filter_coverage_page'))).toBe(false);
     expect(parentCompilations()).toBeGreaterThan(0);
@@ -396,6 +410,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
+    changedContentFingerprint = true;
+    const closingFallback = page(await send(10), predecessor.generation);
+    changedContentFingerprint = false;
+    exactHits(closingFallback.hits, ordered);
+    expect(closingFallback.next).toBeNull();
+    expect(changedContentReads).toBe(2);
     changedKeyword = tag.id;
     const changedScope = await send(1);
     changedKeyword = undefined;
@@ -435,7 +455,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(2);
     expect(
-      queries(keywordClosingPacket).filter(
+      [...queries(keywordClosingPacket), ...queries(keywordClosingWithContent)].filter(
         ([query]: readonly unknown[]) =>
           query !== null &&
           typeof query === 'object' &&

@@ -32,9 +32,18 @@ export type BookKeywordReleaseCheck = Readonly<{
   opening: ReleaseActivation;
   observe: () => Promise<ReleaseActivation | null>;
 }>;
+export type BookCandidateContentClosing = Readonly<{
+  routes: readonly number[];
+  originals: readonly string[];
+  termLimit: number;
+  properties: readonly string[];
+  propertyLimit: number;
+  confirm(client: AccessClient, fingerprint: string | null): void;
+}>;
 export type BookKeywordAnchorClose = Readonly<{
   originals: readonly string[];
   positions: BookSourcePositions;
+  content?: BookCandidateContentClosing;
   /** A missing shared observation invokes the ordinary anchor close on the same snapshot. */
   verify(current?: ReadonlyMap<number, SubjectAnchorSnapshot>): Promise<void>;
 }>;

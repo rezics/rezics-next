@@ -16,6 +16,7 @@ import type { CurrentRelationRelease } from '../search/disclosure/check.ts';
 import {
   BookAnchorSelectionPending,
   SUBJECT_CANDIDATE_BATCH,
+  type BookCandidateContentClosing,
   type BookSourcePositions,
   type IndexedSubject,
   type ReleaseActivation,
@@ -47,7 +48,7 @@ import type { PublicFilterBookKeyword } from './public-filter-source-contract.ts
 import { ownsNativeBookKeywordReader, relationSource } from './search-relations.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 import { currentTerms } from './search-source-terms.ts';
-import { withoutErasedStatementAgents } from './search-statement-attribution.ts';
+import { statementAgentIds, withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import anchors from './search-candidate-anchors.sql';
 import stableBookAnchors from './search-book-stable-anchors.sql';
 import oneHeader from './search-candidate-one-header.sql';
@@ -280,6 +281,10 @@ export function openingBookTermRelease(
 type BookTermContentClose = Readonly<{
   /** Recheck the complete original content on the supplied closing snapshot. */
   onSnapshot(client: AccessClient, activation?: ReleaseActivation): Promise<boolean>;
+  closingPacket?(): Readonly<{
+    content: BookCandidateContentClosing;
+    onSnapshot(client: AccessClient, activation?: ReleaseActivation): Promise<boolean>;
+  }>;
   now(): Promise<boolean>;
 }>;
 
@@ -342,9 +347,11 @@ async function readCandidateContent(
   {
     one,
     active,
+    retainBookFingerprint,
   }: {
     one?: { route: number; id: string } | undefined;
     active?: { digest: string; release: Release } | undefined;
+    retainBookFingerprint?: (fingerprint: string) => void;
   } = {},
 ): Promise<boolean> {
   const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
@@ -362,6 +369,7 @@ async function readCandidateContent(
             properties: [...properties],
             property_limit: statementLimit,
             with_provenance: withProvenance,
+            book_fingerprint: withProvenance && retainBookFingerprint !== undefined,
           },
           { name: 'semantic_search_candidate_content_v1' },
         )
@@ -435,6 +443,18 @@ async function readCandidateContent(
   });
   for (const { row, statement } of await withoutErasedStatementAgents(client, normalized))
     subjects.get(row.subject_id)!.statements.push(statement);
+  const fingerprint = packet?.[0]?.book_fingerprint;
+  // This witness carries the entire native term and selection packet. For
+  // foreign provenance, historic meanings, or agent disclosures the raw
+  // selection alone cannot reprove the presented values.
+  if (
+    fingerprint &&
+    selected.every(
+      (row) => row.release === active?.digest && 'candidate_source' in row && row.candidate_source === null,
+    ) &&
+    normalized.every((entry) => statementAgentIds(entry).length === 0)
+  )
+    retainBookFingerprint?.(fingerprint);
   return true;
 }
 
@@ -475,7 +495,13 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     subjects.set(subject.id, subject);
   }
   const release = { ...active, release: definitions };
-  if (!(await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey, { active: release })))
+  let fingerprint: string | undefined;
+  if (
+    !(await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey, {
+      active: release,
+      ...(owner.keyword && { retainBookFingerprint: (value: string) => (fingerprint = value) }),
+    }))
+  )
     return null;
   const requestedKeyword = owner.keyword;
   let keyword;
@@ -524,9 +550,10 @@ export async function readBookFilterTermsOnIdentitySnapshot(
   }
   const openedHeaders = headers.map((header) => ({ ...header }));
   const initialContent = structuredClone(retainedBookContent(subjects));
-  const onSnapshot = async (closing: AccessClient, activation?: ReleaseActivation) => {
+  const verifyContent = async (closing: AccessClient, activation?: ReleaseActivation, confirmed?: AccessClient) => {
     const pointer = activation ?? (await activeRelease(closing));
     if (pointer?.digest !== release.digest || pointer.head !== release.head) return false;
+    if (closing === confirmed) return true;
     const current = new Map(openedHeaders.map((row) => [row.id, candidateSubject(row)]));
     return (
       (await readCandidateContent(closing, openedHeaders, current, bookFilterProperties, routeKey, {
@@ -553,8 +580,24 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     }),
     ...(keyword && { keyword }),
     content: {
-      onSnapshot,
-      now: () => withReadTransaction(owner.pool, onSnapshot, owner.deadline),
+      onSnapshot: (closing, activation) => verifyContent(closing, activation),
+      ...(fingerprint && {
+        closingPacket() {
+          let confirmed: AccessClient | undefined;
+          const content: BookCandidateContentClosing = {
+            routes: openedHeaders.map(({ route }) => route),
+            originals: openedHeaders.map(({ id }) => id),
+            termLimit,
+            properties: bookFilterProperties,
+            propertyLimit: statementLimit,
+            confirm(closing, current) {
+              if (current === fingerprint) confirmed = closing;
+            },
+          };
+          return { content, onSnapshot: (closing, activation) => verifyContent(closing, activation, confirmed) };
+        },
+      }),
+      now: () => withReadTransaction(owner.pool, verifyContent, owner.deadline),
     },
     release: Object.freeze({
       digest: release.digest,

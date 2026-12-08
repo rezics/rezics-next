@@ -773,11 +773,13 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       const keyword = closeKeyword;
       install(async (client, confirmOriginalAnchors, activation, identityClose) => {
         let anchorsClosed = false;
+        const closing = closeAnchors && keyword?.originalAnchors ? closeContent?.closingPacket?.() : undefined;
         const anchors =
           closeAnchors && keyword?.originalAnchors
             ? {
                 originals: anchorIds,
                 positions: closingBookPositions,
+                ...(closing && { content: closing.content }),
                 async verify(current?: ReadonlyMap<number, SubjectAnchorSnapshot>) {
                   await closeAnchors(client, current);
                   anchorsClosed = true;
@@ -788,7 +790,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         const keywordCurrent = await keyword?.onSnapshot(client, anchors, activation, identityClose);
         if (anchors && !anchorsClosed) await anchors.verify();
         if (keyword && keywordCurrent !== true) refusePredicate('relation_unproven');
-        if (closeContent) requireCurrentContent(await closeContent.onSnapshot(client, activation));
+        if (closeContent) requireCurrentContent(await (closing ?? closeContent).onSnapshot(client, activation));
         if (anchorsClosed && context.initialBookTerms) confirmOriginalAnchors?.(context.initialBookTerms, anchorIds);
       });
       closeKeyword = undefined;
