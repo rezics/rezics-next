@@ -1,16 +1,27 @@
-WITH prepared AS MATERIALIZED (
+WITH input AS MATERIALIZED (
+  SELECT :route::integer AS route,:subject_id::uuid AS subject_id,:type::text AS type,
+    :transaction_id::uuid AS transaction_id,:current_facts::integer AS current_facts,
+    :current_release::text AS current_release,:canonical_book_labels::nullable(jsonb) AS labels,
+    :check_agent_for_actor::nullable(uuid) AS actor
+), blocked_agent AS MATERIALIZED (
+  SELECT EXISTS (
+    SELECT FROM input i
+    JOIN semantic.subject s ON (s.route,s.subject_id)=(i.route,i.subject_id)
+    JOIN semantic.account_agent_subject a ON (a.route,a.subject_id)=(s.route,s.subject_id)
+    WHERE i.actor IS NOT NULL AND s.visibility='visible' AND NOT a.verified AND a.account_id<>i.actor
+  ) AS denied
+), prepared AS MATERIALIZED (
   SELECT input.route,input.subject_id,input.type,input.transaction_id,input.current_facts,input.current_release,
     label.name,CASE WHEN label.name IS NOT NULL THEN
       set_config('semantic.canonical_book_birth',input.subject_id::text,true) END AS canonical_birth
-  FROM (SELECT :route::integer AS route,:subject_id::uuid AS subject_id,:type::text AS type,
-    :transaction_id::uuid AS transaction_id,:current_facts::integer AS current_facts,
-    :current_release::text AS current_release,:canonical_book_labels::nullable(jsonb) AS labels) input
+  FROM input
   LEFT JOIN LATERAL (
     SELECT l.body #>> '{}' AS name
     FROM jsonb_to_recordset(input.labels) l(language text,slot_id uuid,log_seq integer,body jsonb)
     WHERE input.type='schema:Book' AND jsonb_typeof(l.body)='string'
     ORDER BY l.language COLLATE "C",l.slot_id DESC,l.log_seq DESC LIMIT 1
   ) label ON true
+  WHERE NOT (SELECT denied FROM blocked_agent)
 ), created AS (
   INSERT INTO semantic.subject
     (route, subject_id, type, recorded_transaction_id, current_facts, current_release, book_birth_lineage, canonical_name)
@@ -22,14 +33,16 @@ WITH prepared AS MATERIALIZED (
          CASE WHEN input.canonical_birth IS NOT NULL THEN input.name END
   FROM prepared input
   RETURNING route, subject_id
+), privacy AS (
+  -- A Subject born after generation repair needs a privacy position on its first public read.
+  -- Use the same locked Source head as repair, preserving any reduction already recorded for this ID.
+  INSERT INTO semantic.public_filter_privacy_subject (partition_no, route, subject_id, owner_epoch, position)
+  SELECT h.partition_no, s.route, s.subject_id, h.owner_epoch, h.position
+  FROM created s
+  JOIN semantic.public_filter_privacy_head h ON h.partition_no = s.route / 16
+  JOIN core.partition p ON p.partition_no = h.partition_no AND p.epoch = h.owner_epoch
+  WHERE p.write_state = 'active' AND NOT h.population_fenced
+  FOR UPDATE OF h
+  ON CONFLICT (partition_no, subject_id) DO NOTHING
 )
--- A Subject born after generation repair needs its own privacy position on its first public read.
--- Use the same locked Source head as repair, preserving any reduction already recorded for this ID.
-INSERT INTO semantic.public_filter_privacy_subject (partition_no, route, subject_id, owner_epoch, position)
-SELECT h.partition_no, s.route, s.subject_id, h.owner_epoch, h.position
-FROM created s
-JOIN semantic.public_filter_privacy_head h ON h.partition_no = s.route / 16
-JOIN core.partition p ON p.partition_no = h.partition_no AND p.epoch = h.owner_epoch
-WHERE p.write_state = 'active' AND NOT h.population_fenced
-FOR UPDATE OF h
-ON CONFLICT (partition_no, subject_id) DO NOTHING;
+SELECT denied FROM blocked_agent;

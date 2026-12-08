@@ -89,6 +89,9 @@ test('authored Book birth confirms one native name and captures its full erasure
       const route = routeOf(id)!;
       const labelCount = Object.keys(labels).length;
       const submissions = trace.records.map(({ statement }) => statement);
+      expect(submissions.filter((statement) => statement.includes('AS agent_verified'))).toHaveLength(
+        labelCount === 1 ? 0 : 1,
+      );
       expect(
         submissions.filter(
           (statement) =>

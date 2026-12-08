@@ -3,6 +3,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { runCommand, type CommandAuthorization } from '../../src/command/command.ts';
+import { createResourceCreationManifest } from '../../src/access/creation-manifest.ts';
+import { parentCreationAuthorization } from '../../src/access/parent-creation.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { accessCommandAuthorization, type AccountActor, type Resource } from '../../src/request/access.ts';
@@ -15,6 +17,7 @@ import {
   verifyAccountAgent,
 } from '../../src/semantic/index.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { globalContextAnchor } from '../../src/semantic/context.ts';
 import { listSubjectLinks, linkProjection } from '../../src/semantic/links.ts';
 import { EditorialConflictError, proposeStatement } from '../../src/semantic/candidates.ts';
 import { mergeSubjectsInCommand, SubjectRedirectError } from '../../src/semantic/merges.ts';
@@ -294,6 +297,35 @@ test('only the account itself states facts about or pointing at its unverified a
   await expect(authorBook(other, agentId, 'Other account authored book')).rejects.toBeInstanceOf(
     AccountAgentWriteDeniedError,
   );
+  const target = { route: routeOf(agentId)!, id: agentId };
+  const key = randomUUID();
+  const deadline = deadlineFor(5_000);
+  const creation = {
+    async validate(): Promise<boolean> {
+      throw new Error('A refused birth cannot reach creation grants');
+    },
+  };
+  const manifest = createResourceCreationManifest([
+    { resource: target, type: 'semantic.subject', creator: other.accountId, creation },
+  ]);
+  await expect(
+    createSubject(pool, {
+      actor: other,
+      target,
+      idempotencyKey: key,
+      digest: digest(key),
+      item: { type: 'schema:Book', labels: { en: 'Conflicting Book birth' } },
+      release,
+      deadline,
+      authorization: parentCreationAuthorization({
+        access,
+        actor: other,
+        action: 'subject:create',
+        parent: globalContextAnchor,
+        context: { pool, deadline, resource: target, creation, manifest },
+      }),
+    }),
+  ).rejects.toBeInstanceOf(AccountAgentWriteDeniedError);
   await proposeOn(agentId, owner);
   const ownStatement = await admin.query(
     'SELECT source FROM semantic.revision WHERE subject_id = $1::uuid ORDER BY revision DESC LIMIT 1',

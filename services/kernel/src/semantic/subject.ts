@@ -223,7 +223,20 @@ async function writeSubjectNative(
   const dataTypes =
     (plan?.dataTypes as Record<string, DataType> | undefined) ?? factDataTypes(options.release.release, facts);
   const statementSubjects = [subjectId, ...checked.targets.map((item) => item.id)];
-  const itemDetails = await readWriteItemDetails(tx, statementSubjects);
+  const label = facts[0];
+  // The insert can check its one original when the command has no statement targets.
+  const birthActor =
+    ordinaryCreate &&
+    authored &&
+    type === 'schema:Book' &&
+    facts.length === 1 &&
+    label?.kind === 'label' &&
+    checked.targets.length === 0 &&
+    creationDeclares(tx, options.target)
+      ? (currentCommand(tx).basis?.actorAccountId ?? null)
+      : null;
+  const itemDetails =
+    birthActor === null ? await readWriteItemDetails(tx, statementSubjects) : new Map<string, ItemTypeDetails>();
   const privateAccounts = new Map<string, string>();
   for (const fact of facts) {
     if (fact.kind !== 'statement') continue;
@@ -265,7 +278,7 @@ async function writeSubjectNative(
         )
       : null;
   const baseDigest = options.release.baseDigest ?? options.release.digest;
-  await insertSubject.run(tx, {
+  const inserted = await insertSubject.run(tx, {
     route,
     subject_id: subjectId,
     type,
@@ -275,7 +288,9 @@ async function writeSubjectNative(
     ).length,
     current_release: baseDigest,
     canonical_book_labels: canonicalBookLabels,
+    check_agent_for_actor: birthActor,
   });
+  if (inserted?.denied) throw new AccountAgentWriteDeniedError(subjectId);
   await createRevision.run(tx, {
     route,
     subject_id: subjectId,
@@ -302,7 +317,6 @@ async function writeSubjectNative(
     };
   }
 
-  const label = facts[0];
   if (
     ordinaryCreate &&
     initializesAuthorship &&
