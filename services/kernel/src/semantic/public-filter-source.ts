@@ -47,7 +47,6 @@ import { readPublicFilterPopulation, readPublicFilterPagePopulations } from './p
 import {
   readPublicFilterProjectionPage as readProjectionPage,
   readPublicFilterSubjectIdentityWindows,
-  prepareBookIdentitySnapshot,
 } from './public-filter-projection.ts';
 import { isDeepStrictEqual } from 'node:util';
 import realmOfBoard from '../content/realm-of-board.sql';
@@ -407,8 +406,6 @@ export function createNativePublicFilterSource(
       ? {
           readPublicFilterSubjectIdentityWindows: (requests: readonly PublicFilterSubjectIdentityRequest[]) =>
             readPublicFilterSubjectIdentityWindows(config, requests, accessPort),
-          prepareBookIdentitySnapshot: (request: PublicFilterSubjectIdentityRequest) =>
-            prepareBookIdentitySnapshot(config, request, accessPort),
         }
       : {}),
     readPrivacyReductionHeads,

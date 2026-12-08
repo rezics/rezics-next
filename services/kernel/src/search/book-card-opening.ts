@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPublicFigureViews } from '../rating/public-figure-http.ts';
-import type { AccessClient, ReadDecisions } from '../request/access.ts';
+import type { AccessClient } from '../request/access.ts';
 import type { BookCardPublication } from '../semantic/book-card-publication.ts';
 import type {
   CopyWorkListPresentationDependencies,
@@ -41,7 +41,7 @@ export type PreparedBookCardOpening = Readonly<{
   kind: 'prepared';
   ids: readonly string[];
   selection: BookPageSummaries & { retainCandidateClose(check: BookPageDisclosureCheck): void };
-  stage(hits: readonly DiscoveryUnionHit[]): {
+  stage(page: DiscoveryPage): {
     close: BookPagePresentationClose;
     afterFinish(page: DiscoveryPage): DiscoveryPage;
   };
@@ -62,14 +62,13 @@ export async function openPreparedBookCardPage(input: {
   limit: number;
   languages: readonly string[];
   openingTerms?: ReadonlyMap<number, SubjectSnapshot>;
-  snapshot?: Readonly<{ client: AccessClient; decisions: Promise<ReadDecisions> }>;
   read: BookCardPublicationReader;
   readStock(): Promise<{
     selection: BookPageSummaries;
     list(ids: readonly string[]): Promise<CopyWorkListPresentationVisit>;
   }>;
 }): Promise<PreparedBookCardOpening | undefined> {
-  const { deps, originals, languages, openingTerms, read, snapshot } = input;
+  const { deps, originals, languages, openingTerms, read } = input;
   if (
     !originals.length ||
     originals.length > Math.min(input.limit + 1, 100) ||
@@ -78,18 +77,16 @@ export async function openPreparedBookCardPage(input: {
   )
     return;
   const alreadyAdmitted = openingTerms && openingBookTermMembership(openingTerms, deps, originals);
-  if (snapshot && !alreadyAdmitted) return;
   const checkOpening = alreadyAdmitted ? undefined : await prepareBookCardMembership(deps, originals);
   if (!alreadyAdmitted && !checkOpening) return;
   const ids = originals.slice(0, input.limit);
   const lookahead = originals[input.limit];
   const evidence = createSemanticCopyWorkEvidencePort();
-  const load = async (client: AccessClient) => {
+  const prepared = await withBoundedReadConnection(deps.pool, deps.deadline, async (client) => {
     const publications = await read(client, ids, languages);
     const opening = openPublishedBookCards(deps, ids, { languages, workContext: true }, evidence, publications);
     if (opening && (!checkOpening || (await checkOpening(client)))) return { opening, publications };
-  };
-  const prepared = await (snapshot ? load(snapshot.client) : withBoundedReadConnection(deps.pool, deps.deadline, load));
+  });
   if (!prepared) return;
   const summaries = new Map<string, SubjectSummary | null>(prepared.opening.summaries);
   if (lookahead) summaries.set(lookahead, null);
@@ -105,11 +102,11 @@ export async function openPreparedBookCardPage(input: {
         candidateClose = check;
       },
     },
-    stage(hits) {
+    stage(page) {
       if (
-        !hits.every(isBookHit) ||
+        !page.hits.every(isBookHit) ||
         !isDeepStrictEqual(
-          hits.map(({ key }) => key.id),
+          page.hits.map(({ key }) => key.id),
           ids,
         )
       )
@@ -134,7 +131,6 @@ export async function openPreparedBookCardPage(input: {
           : await prepared.opening.prepare(
               lookahead === undefined ? undefined : { id: lookahead, changed: restart },
               markStaleCover,
-              snapshot,
             );
         return async (client, confirmOriginalAnchors, activation, identityClose) => {
           if (alreadyAdmitted && !candidateClose) return restart();

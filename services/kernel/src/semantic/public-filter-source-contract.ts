@@ -1,7 +1,7 @@
 import type { SubjectSnapshot } from '../search/source.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import type { KindCataloguePin, Release } from '@rezics/definitions';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import type { AuthoritativeTime, CommandTransaction } from '../command/command.ts';
 import type { SourceFenceTuple } from '../content/index.ts';
 import type { Partition } from '../partition/partition.ts';
@@ -305,10 +305,6 @@ export type PublicFilterSource = Readonly<{
   readPublicFilterSubjectIdentities?(
     request: PublicFilterSubjectIdentityRequest,
   ): Promise<PublicFilterSubjectIdentities>;
-  /** Prepare anonymous Access before borrowing the caller's current Book read snapshot. */
-  prepareBookIdentitySnapshot?(
-    request: PublicFilterSubjectIdentityRequest,
-  ): Promise<((client: PoolClient) => Promise<PublicFilterSubjectIdentities | undefined>) | undefined>;
   /** First windows at one release. Each keeps its input allowance, redirect chain and readiness. */
   readPublicFilterSubjectIdentityWindows?(
     requests: readonly PublicFilterSubjectIdentityRequest[],

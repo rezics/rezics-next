@@ -550,12 +550,10 @@ export async function readBookFilterTermsOnIdentitySnapshot(
   }
   const openedHeaders = headers.map((header) => ({ ...header }));
   const initialContent = structuredClone(retainedBookContent(subjects));
-  const openedOnCaller = currentReadSnapshot(owner.pool) === client;
   const verifyContent = async (closing: AccessClient, activation?: ReleaseActivation, confirmed?: AccessClient) => {
     const pointer = activation ?? (await activeRelease(closing));
     if (pointer?.digest !== release.digest || pointer.head !== release.head) return false;
-    if (closing === confirmed || (openedOnCaller && closing === client && currentReadSnapshot(owner.pool) === client))
-      return true;
+    if (closing === confirmed) return true;
     const current = new Map(openedHeaders.map((row) => [row.id, candidateSubject(row)]));
     return (
       (await readCandidateContent(closing, openedHeaders, current, bookFilterProperties, routeKey, {
@@ -583,23 +581,22 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     ...(keyword && { keyword }),
     content: {
       onSnapshot: (closing, activation) => verifyContent(closing, activation),
-      ...(fingerprint &&
-        !openedOnCaller && {
-          closingPacket() {
-            let confirmed: AccessClient | undefined;
-            const content: BookCandidateContentClosing = {
-              routes: openedHeaders.map(({ route }) => route),
-              originals: openedHeaders.map(({ id }) => id),
-              termLimit,
-              properties: bookFilterProperties,
-              propertyLimit: statementLimit,
-              confirm(closing, current) {
-                if (current === fingerprint) confirmed = closing;
-              },
-            };
-            return { content, onSnapshot: (closing, activation) => verifyContent(closing, activation, confirmed) };
-          },
-        }),
+      ...(fingerprint && {
+        closingPacket() {
+          let confirmed: AccessClient | undefined;
+          const content: BookCandidateContentClosing = {
+            routes: openedHeaders.map(({ route }) => route),
+            originals: openedHeaders.map(({ id }) => id),
+            termLimit,
+            properties: bookFilterProperties,
+            propertyLimit: statementLimit,
+            confirm(closing, current) {
+              if (current === fingerprint) confirmed = closing;
+            },
+          };
+          return { content, onSnapshot: (closing, activation) => verifyContent(closing, activation, confirmed) };
+        },
+      }),
       now: () => withReadTransaction(owner.pool, verifyContent, owner.deadline),
     },
     release: Object.freeze({

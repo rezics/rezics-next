@@ -47,28 +47,6 @@ export function currentReadSnapshot(pool: Pool): PoolClient | undefined {
   return snapshot?.live ? snapshot.client : undefined;
 }
 
-/** Bind Semantic reads to an already open, locally owned repeatable-read command. */
-export async function withBookCommandReadSnapshot<T>(
-  pool: Pool,
-  client: PoolClient,
-  deadline: number,
-  read: () => Promise<T>,
-): Promise<T> {
-  requireAccessDeadline(deadline);
-  if (currentReadSnapshot(pool) || client.getTransactionStatus() !== 'T')
-    throw new AccessUnavailableError('overloaded');
-  const snapshot = { client, deadline, live: true };
-  const next = new Map(snapshots.getStore());
-  next.set(pool, snapshot);
-  try {
-    const result = await snapshots.run(next, read);
-    requireAccessDeadline(deadline);
-    return result;
-  } finally {
-    snapshot.live = false;
-  }
-}
-
 /** A single native SELECT has its own snapshot. Reuse a caller's repeatable-read snapshot when present. */
 export function withReadStatement<T>(
   pool: Pool,

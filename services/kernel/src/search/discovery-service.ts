@@ -38,7 +38,6 @@ import {
   ownDiscoveryRequest,
   type MixedDiscoveryRequest,
 } from './discovery-request.ts';
-import type { PoolClient } from 'pg';
 import type {
   DiscoveryPage,
   DiscoveryReadContext,
@@ -64,13 +63,7 @@ import {
   revalidateOwnerCurrentSummaries,
   type SearchDisclosureApplication,
 } from './disclosure-application.ts';
-import {
-  BookSnapshotMiss,
-  openPublicFilterCoveragePage,
-  type BookFirstWindowQuery,
-  type BookPageDisclosureCheck,
-  type ClosedBookFirstWindow,
-} from './public-filter-coverage-page.ts';
+import { openPublicFilterCoveragePage, type BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import {
   admitTaggedWorkPlan,
   taggedWorkEngineWindow,
@@ -160,18 +153,12 @@ export type BookRankWindowCursor = Readonly<{
 
 export type RankedBookWindow = Readonly<{
   hits: readonly DiscoveryEngineHit[];
-  readBookTerms(): Promise<NonNullable<DiscoveryEngineResult['bookTerms']>>;
+  bookTerms: NonNullable<DiscoveryEngineResult['bookTerms']>;
   consumer: import('../semantic/public-filter-source-contract.ts').PublicFilterConsumer;
   physicalTarget: string;
   incarnation: string;
   retain(consumed: number): BookRankWindowCursor;
-  finish(terms: NonNullable<DiscoveryEngineResult['bookTerms']>, check: BookPageDisclosureCheck): Promise<void>;
-  finishOnSnapshot?<T>(
-    prepare: (
-      terms: NonNullable<DiscoveryEngineResult['bookTerms']>,
-      client: PoolClient,
-    ) => Promise<{ value: T; check: BookPageDisclosureCheck }>,
-  ): Promise<{ value: T } | undefined>;
+  finish(check: BookPageDisclosureCheck): Promise<void>;
 }>;
 
 type DiscoveryConfiguration = {
@@ -204,15 +191,7 @@ type DiscoveryConfiguration = {
     plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
     resume?: BookRankWindowCursor,
     ownerReadsFinished?: () => boolean,
-  ): Promise<
-    | (Omit<RankedBookWindow, 'finish' | 'finishOnSnapshot'> & {
-        finishBook(terms: NonNullable<DiscoveryEngineResult['bookTerms']>): Promise<void>;
-        selectOnSnapshot?<T extends { hits: readonly DiscoveryUnionHit[] }>(
-          select: (terms: NonNullable<DiscoveryEngineResult['bookTerms']>) => Promise<T>,
-        ): Promise<{ value: T } | undefined>;
-      })
-    | undefined
-  >;
+  ): Promise<(Omit<RankedBookWindow, 'finish'> & { finishBook(): Promise<void> }) | undefined>;
   terminalAsOf?(physical: { physicalTarget: string; incarnation: string }): ReturnType<DiscoveryConfiguration['asOf']>;
   now(): number;
   openHomeOrder?(
@@ -755,7 +734,6 @@ function executeDiscoverySearch(
         remaining?: number,
         observedExhausted?: boolean,
         retainLookahead?: (key: DiscoveryKey) => void,
-        bookSnapshot?: true,
       ) =>
         ownerRead(candidates.length, () =>
           currentDiscoveryCandidates(
@@ -765,7 +743,6 @@ function executeDiscoverySearch(
             release,
             {
               ...currentContext,
-              ...(bookSnapshot && { bookSnapshot }),
               ...(matchEvidencePlan ? { matchEvidencePlan } : {}),
               ...(bookView && { allowDefiniteRelationNonmatches: true }),
               ...(bookTerms !== undefined &&
@@ -810,21 +787,13 @@ function executeDiscoverySearch(
         candidates: readonly DiscoveryEngineHit[],
         observedExhausted: boolean,
         bookTerms?: DiscoveryEngineResult['bookTerms'],
-        bookSnapshot?: true,
       ) => {
         const remaining = admitted.limit - hits.length;
         let lookahead: DiscoveryEngineHit | undefined;
-        const current = await currentRows(
-          candidates,
-          bookTerms,
-          remaining,
-          observedExhausted,
-          (key) => {
-            lookahead = candidates.find((candidate) => candidate.key === key);
-            if (!lookahead) throw ready();
-          },
-          bookSnapshot,
-        );
+        const current = await currentRows(candidates, bookTerms, remaining, observedExhausted, (key) => {
+          lookahead = candidates.find((candidate) => candidate.key === key);
+          if (!lookahead) throw ready();
+        });
         const selected = selectCurrentPredicatePage(candidates, current, {
           limit: remaining,
           exhausted: observedExhausted,
@@ -842,9 +811,6 @@ function executeDiscoverySearch(
       let consumed = 0;
       let examined = 0;
       let exhausted = false;
-      let firstWindow: ClosedBookFirstWindow | undefined;
-      let closedBookSnapshot = false;
-      let terminalBookTerms: Awaited<ReturnType<RankedBookWindow['readBookTerms']>> | undefined;
       let retained = false;
       let failed = false;
       try {
@@ -933,34 +899,15 @@ function executeDiscoverySearch(
           if (terminalBook) observeBookFreshness(terminalBook, () => config.terminalAsOf!(terminalBook));
           if (resumeBook)
             for (const { key } of terminal.hits.slice(0, resumeBook.consumed)) seen.add(predicateIdentity(key));
-          const selectTerminal = async (terms: DiscoveryEngineResult['bookTerms'], bookSnapshot?: true) => {
-            const { selected, current } = await selectRows(terminal.hits, true, terms, bookSnapshot);
-            consumed = selected.consumed;
-            exhausted = consumed === terminal.hits.length;
-            if (!terminalBook) {
-              if (!exhausted || !selected.exhausted) throw ready();
-              finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
-            }
-            if ((!exhausted && hits.length !== admitted.limit) || (resumeBook && consumed <= resumeBook.consumed))
-              throw ready();
-            return { hits };
-          };
-          if (!home && terminalBook?.selectOnSnapshot) {
-            const initialSeen = [...seen];
-            closedBookSnapshot = !!(await terminalBook.selectOnSnapshot((terms) => selectTerminal(terms, true)));
-            if (!closedBookSnapshot) {
-              hits.length = 0;
-              selectedRaw.clear();
-              witnesses.clear();
-              bookCandidateChecks.length = 0;
-              seen.clear();
-              for (const identity of initialSeen) seen.add(identity);
-            }
+          const { selected, current } = await selectRows(terminal.hits, true, terminalBook?.bookTerms);
+          consumed = selected.consumed;
+          exhausted = consumed === terminal.hits.length;
+          if (!terminalBook) {
+            if (!exhausted || !selected.exhausted) throw ready();
+            finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
           }
-          if (!closedBookSnapshot) {
-            terminalBookTerms = await terminalBook?.readBookTerms();
-            await selectTerminal(terminalBookTerms);
-          }
+          if ((!exhausted && hits.length !== admitted.limit) || (resumeBook && consumed <= resumeBook.consumed))
+            throw ready();
         }
         if (home) {
           const scanBound = taggedWorkRawBound(false, undefined, admitted.limit);
@@ -990,29 +937,12 @@ function executeDiscoverySearch(
         scan: while (!terminal && !home) {
           const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
-            const queryFirst =
-              bookView && !refill && !preparedTraversal && round === 0 && coverage.queryBookFirstWindow;
-            let attemptedSelection = false;
-            const batch: BookFirstWindowQuery = await (queryFirst
-              ? queryFirst(
-                  queried,
-                  admitted.text && !spacePopulation && !request.cursor
-                    ? {
-                        text: admitted.text,
-                        async select({ window, result }) {
-                          attemptedSelection = true;
-                          const { selected } = await selectRows(result.hits, window.exhausted, result.bookTerms, true);
-                          const prefix =
-                            selected.consumed === 0 || selected.consumed === result.hits.length
-                              ? window.examined
-                              : window.positions[selected.consumed - 1]! + 1;
-                          const atEnd = prefix === window.examined && window.exhausted;
-                          if (!atEnd && hits.length !== admitted.limit) throw new BookSnapshotMiss();
-                          return { consumed: prefix, disposition: atEnd ? 'close-exhausted' : 'keep-cursor', hits };
-                        },
-                      }
-                    : undefined,
-                )
+            const batch = await (bookView &&
+            !refill &&
+            !preparedTraversal &&
+            round === 0 &&
+            coverage.queryBookFirstWindow
+              ? coverage.queryBookFirstWindow(queried)
               : coverage.queryDiscovery(queried, refill));
             if (batch.status !== 'queried') {
               retained = batch.status === 'preparing';
@@ -1050,19 +980,6 @@ function executeDiscoverySearch(
               // FINAL still authorizes the exact ranked window after projection.
               const ranked = queried;
               observeBookFreshness(ranked.consumer, () => config.asOf(ranked));
-            }
-            if (batch.closedWindow) {
-              firstWindow = batch.closedWindow;
-              consumed = firstWindow.consumed;
-              exhausted = firstWindow.disposition === 'close-exhausted';
-              break;
-            }
-            if (attemptedSelection) {
-              hits.length = 0;
-              seen.clear();
-              selectedRaw.clear();
-              witnesses.clear();
-              bookCandidateChecks.length = 0;
             }
             const inSpace = new Set<string>();
             if (spacePopulation) {
@@ -1281,7 +1198,7 @@ function executeDiscoverySearch(
           }
         }
         const execution = last;
-        let stockRank = firstWindow?.stockRank;
+        let stockRank: BookRankWindowCursor | undefined;
         const bookExhausted =
           bookView &&
           exhausted &&
@@ -1296,11 +1213,7 @@ function executeDiscoverySearch(
               },
             }
           : terminalBook
-            ? {
-                async finish() {
-                  if (!closedBookSnapshot) await terminalBook.finishBook(terminalBookTerms!);
-                },
-              }
+            ? { finish: terminalBook.finishBook }
             : terminal && 'finish' in terminal
               ? {
                   async finish() {
@@ -1362,9 +1275,7 @@ function executeDiscoverySearch(
             : terminalBook
               ? terminalBook.retain(consumed)
               : config.stockBookRank && bookView && !request.cursor && execution
-                ? firstWindow
-                  ? stockRank
-                  : (stockRank = coverage.retainStockRank?.(execution.execution, consumed))
+                ? (stockRank = coverage.retainStockRank?.(execution.execution, consumed))
                 : undefined;
           projected.next = exhausted
             ? null

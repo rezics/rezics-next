@@ -12,9 +12,12 @@ latest single-A pair tested combining the warm Book Source attachment
 and rank grant. Total goodput fell from 87.15 to 78.45/s. Revision
 `7fb42bb039c34` withdraws that candidate, leaving the Kernel tree
 identical to the tested baseline `9e52bfe535895`.
-The later current-branch single-A check at `694f958fc210f` measured
-68.50/5.05/1.10 timely correct originals/s. The durable replay and
-both publishers passed. The mixed capacity target remains open.
+The latest matched single-A run used `694f958fc210f` as control.
+The combined Book snapshot candidate raised timely correct Search
+from 6.00 to 6.60/s and lowered Detail from 82.25 to 72.05/s.
+Total goodput fell from 89.60 to 79.95/s. The branch restores the
+control Kernel and retains the receipts. Durable replay and both
+publishers passed in both arms. The mixed capacity target remains open.
 The target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
@@ -23,7 +26,7 @@ native Book identity check.
 [Current-branch single-A result](#current-branch-single-a-mixed-check) ·
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
-[Latest matched decision](#matched-a-decision-for-the-named-book-opening) · [Accepted mixed evidence](#matched-a-result-for-the-book-content-closing-packet) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
+[Latest matched decision](#matched-a-decision-on-the-book-snapshot-batch) · [Accepted mixed evidence](#matched-a-result-for-the-book-content-closing-packet) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
 [Earlier late-cut decision](#matched-a-decision-on-late-cut-recovery) ·
 [Earlier mixed timing diagnostic](#a-mixed-diagnostic-on-the-combined-start-and-source-birth)
 
@@ -102,7 +105,7 @@ The measured mix calls for less work per admitted read.
 | P0-9 use shard-local scoring on a single shard | Declined for the current Book rank. OpenSearch 3.10.1 with the installed Discovery mapping and one PIT returned identical hits, scores and continuations across eight pages with both search types. Twelve alternating windows of 24 calls per arm gave a median paired change of −0.50%, with changes from −19.13% to +69.44%. The per-arm median was 2.52 ms for DFS and 2.94 ms for shard-local scoring. This component result gives no reliable gain. |
 | P0-9 share physical metadata reads | The current rank check already asks OpenSearch for the physical UUID and mapping format in one metadata call. The final physical check belongs after ranking. Carry any reuse through the exact incarnation checks and price it before another mixed run. |
 | Q4 versioned Detail bytes and 304 | Decline a conditional response based on the current Subject revision ETag or asynchronous invalidation alone. The mounted withdrawal receipt changed the returned imported label and Source record while preserving that ETag. A viable cache must check the current holder and dependency versions, including absent Source inputs, under a bounded native read before releasing either bytes or 304. Invalidation can reduce cache occupancy. Return a fresh causal session envelope. |
-| Q3 one current read snapshot | The bounded post-ranking cut removes the repeated content projection on qualifying first and retained Book pages. Mounted checks cover exact output, current withdrawal and detached recovery on a cold label. A paired run is required to adopt the change for mixed capacity. [First-page and recovery evidence](#direct-first-book-snapshot) |
+| Q3 one current read snapshot | Decline the combined first and retained Book variant. Mounted correctness and exact rollback passed. Matched A saved closing work and lowered aggregate goodput by 10.77%. Keep the earlier native Book Access reuse and combined closing packet. [Mixed decision](#matched-a-decision-on-the-book-snapshot-batch) · [First-page and recovery evidence](#direct-first-book-snapshot) |
 
 The separate Detail singleton experiment reduced a local PostgreSQL
 96-point window from 45.52 to 37.55 ms, about 0.083 ms per point.
@@ -6269,6 +6272,10 @@ tests and reused the exact SQL analysis cache.
 
 #### Direct retained Book snapshot
 
+The branch withdrew this candidate after the combined comparison
+on A. The mounted receipts establish the narrower read savings.
+[Mixed decision](#matched-a-decision-on-the-book-snapshot-batch)
+
 The stock retained window already owns its ordered original hits.
 Revision `420da5fabdb97` can read current identity and content, select
 the exact prefix and lookahead, load and check published cards, and
@@ -6315,6 +6322,9 @@ bash .temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapsho
 [Compiler-only follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-book-shared-snapshot/typecheck-3c35ccb780966dabf8b7378937b4885db89f8b0d.log)
 
 #### Direct first Book snapshot
+
+The branch withdrew this candidate together with the retained
+variant. [Mixed decision](#matched-a-decision-on-the-book-snapshot-batch)
 
 Revision `a8c99c1586386` tries the same current read cut on an
 independently reserved first Book window after the engine returns
@@ -6364,6 +6374,56 @@ bash .temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/r
 [Warm first-page assertions and fixture failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/native-a8c99c15863860da2c23ca75df891a4e73f6be01.log) ·
 [B mounted receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/native-5da0c901fb37e7880b153f1cda9d03d4e05c8fdb.jsonl) ·
 [Mounted assertions and timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/native-5da0c901fb37e7880b153f1cda9d03d4e05c8fdb.log)
+
+#### Matched A decision on the Book snapshot batch
+
+A `mxfb7u3n-7d8206bf` compared `694f958fc210f` with `a8c99c1586386`
+in one isolated native run. Both arms used the same seed, ordered
+arrivals, Detail references, durable writer actors, schema and trace
+overlay. One CLI listener used 32 normal permits and 40 data
+connections. PostgreSQL fsync, synchronous commit and full-page
+writes were on. Subject and Discovery publishers both ran. The
+test passed 171 assertions without a rerun.
+
+| Operation | Offered/s | Timely correct/s, control → candidate | Failed, control → candidate | Late correct, control → candidate | Successful HTTP p95, control → candidate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 82.25 → 72.05 | 13,330 → 13,523 | 25 → 36 | 559.0 → 655.2 ms |
+| Exact two-page Search with linked Detail | 150 | 6.00 → 6.60 | 2,847 → 2,851 | 33 → 17 | 2,538.4 → 2,678.4 ms |
+| Durable Create | 100 | 1.35 → 1.30 | 1,972 → 1,970 | 1 → 4 | 1,888.3 → 1,882.1 ms |
+| Total | 1,000 | 89.60 → 79.95 | 18,149 → 18,344 | 59 → 57 | — |
+
+Both arms issued and settled all 20,000 originals. Each route
+had fewer than 95% correct by the cutoff, so p95 from planned
+arrivals is unavailable. The control durably created 28 Books and
+the candidate 30. Both physical indexes contained exactly those
+Books and the exact Create replay returned the settled response in
+each arm. Discovery and Subject each had zero pending positions at
+the initial, client-drain and publication observation cuts in both
+arms, with no oldest pending item at those cuts.
+
+The candidate recorded 86 shared snapshot closures during the offer.
+Presentation through FINAL took 55.16 → 45.55 traced permit-seconds,
+and 257.76 → 224.38 ms per exact first page. Overall traced permit
+work per exact first page rose from 691.45 to 724.30 ms. The normal
+entry queue refused 2,660 → 2,674 of 3,000 first pages. Exact first
+pages fell from 214 to 203 and continuation restarts fell from 44 to
+31. The combined change improved timely two-page Search by 10.00%
+while aggregate timely correct throughput fell 10.77%. Keep the
+qualified control Kernel. The matched result prices the batch as a
+whole. The mount and A receipts remain available for both snapshots.
+
+The command took 692.69 s and source-bound preparation took
+124.11 s after placement. The run reused the native analysis cache.
+The 750/150/100 mixed gate and 1B/3B/10B physical gates remain open.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/run-a.sh 694f958fc210f a8c99c1586386
+```
+
+[Matched grade and queue samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/comparison.json) ·
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/pair-a.jsonl) ·
+[A command and assertions](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/pair-a.log) ·
+[Matched source and harness hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/paired-inputs.sha256)
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
