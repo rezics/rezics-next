@@ -60,7 +60,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Q31 bounded text and prefix | Implemented | `66a9584af4271` preserves a third result for incomplete text and prefix, including under Boolean negation, and passes unresolved candidates to the caller. The existing native case exercises cap-plus-one current text under index lag through Search, continuation and Suggest. A pinned receipt for that specific case remains open in this audit. [Native case](../../../services/kernel/test/search/current-text-coverage-native.test.ts) |
 | Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
 | Q2 universal stateless cursors and zero WAL | Declined | Exact retirement, lost replies, selected population and continued current disclosure require recoverable witness state. The selected bound-preserving Home and Search mechanisms are `2b1dfc0af0663`, `ac5cd68345fca` and `11af549861a45`. |
-| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. `3d5225df5e12b` and `b136d7f37fc49` reduce the direct retained opening from three native exchanges to one. The mixed comparison declined shared FINAL after no shared closes committed. The two-input FINAL join in `68554f3bdea60` passed focused correctness. `f611172c48bbb` withdrew it after matched A. External Search still needs the native Source, disclosure and physical generation witnesses. [Closing inputs](#read-published-book-card-closing-inputs-together) · [Retained opening](#native-opening-for-retained-book-ranks) · [Shared FINAL comparison](#retained-book-opening-and-final-mixed-comparison) |
+| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. `3d5225df5e12b` and `b136d7f37fc49` reduce the direct retained opening from three native exchanges to one. The mixed comparison declined shared FINAL after no shared closes committed. The two-input FINAL join in `68554f3bdea60` passed focused correctness. `f611172c48bbb` withdrew it after matched A. `127fc40682331` observes current Book candidate Access on the identity cut with one fewer read transaction. The complete post-ranking read cut still needs the native Source, disclosure and physical generation witnesses. [Native candidate Access](#native-book-candidate-access-at-the-ranked-identity-cut) · [Closing inputs](#read-published-book-card-closing-inputs-together) · [Retained opening](#native-opening-for-retained-book-ranks) · [Shared FINAL comparison](#retained-book-opening-and-final-mixed-comparison) |
 | Phase 2 transaction-only erasure pointer and local rate bucket | Declined | Immutable Source and each recoverable artifact/role must remain discoverable. Speculative replica credits can strand unused quota, and charging within a rolled-back command changes the accepted-attempt budget. Exact duplicate capture removal and birth name changes are installed. |
 | Phase 2 asynchronous Context, effect receipts and Auth consent | Implemented | `1eacbebb65240` moves Context repair to its native worker, `be443686df82d` batches Source roles, and `c983f9575c006` groups contiguous receipt-only admissions. The current Auth consent worker advances a bounded account/client page. Higher fanout and release qualification remain distinct gates. |
 | Phase 2 fused Create and cross-home transport | Incomplete | `792d39f9bee81` runs the ordinary single-label Source membership, Fact, subject count, initial Page and Source seal in one native exchange when the Page closes immediately. Current authority, the real receipt and outbox fence, deferred validation and durable commit retain their boundaries. Shared bulk can keep separate, ordered per-home checkpoint acknowledgements. A claim that a Book has never been cited needs authoritative current credit evidence before skipping the reverse lookup. |
@@ -5877,6 +5877,33 @@ requires exact candidate rows and selected terms. The mounted Book
 fixture covers ordered first pages, continuations, linked Detail,
 withdrawal, replacement, Create replay and both physical publishers.
 The runner uses the existing durability overlay and pins the candidate.
+
+B `mxf1o97o-b72daac6` at `127fc40682331` passed the mounted Book
+fixture with 368 assertions on its first attempt. The runner exited 1
+because the Source fixture wrapped the Access decision handle to record
+calls, dropping its native capability. C `mxf227rk-68802075` exercised
+a direct handle with a catalogue limited to the read action. That
+catalogue lacked the standing classification actions needed to register
+`semantic.subject`, so the test still entered the general path.
+
+Revision `2ade44b659dc2` uses the fixture's complete mounted action
+catalogue and asserts native Subject capability before tracing. C
+`mxf28c7r-8c7efd7e` exited 0 with 91 assertions and zero reruns.
+The exact native path submitted one indexed snapshot setup, one current
+identity statement and one candidate-content statement. The trace
+contains neither the preliminary identity floor read nor the separate
+permission formula. The tests-only check reused all SQL analyses and
+did not repeat the valid B HTTP case. The code in `services/kernel/src`
+is identical at both product pins. Scoped lint and formatting passed.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-native-candidate-access/qualified-identity/run.sh 2ade44b659dc2
+```
+
+[Mounted HTTP output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-candidate-access/native-mounted.log#L257) ·
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-candidate-access/native-mounted.jsonl) ·
+[Incomplete fixture receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-candidate-access/identity-receipt/native-mounted.jsonl) ·
+[Passing native Source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-candidate-access/qualified-identity/native-mounted.jsonl)
 
 Current scalar and keyword evidence still closes with the native exact
 rank and current Source. The opening read projects terms before the
