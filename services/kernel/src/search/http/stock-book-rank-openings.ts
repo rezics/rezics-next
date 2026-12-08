@@ -17,7 +17,7 @@ import {
 } from '../stock-book-rank-window.ts';
 
 type Opening<Prepared, Page> = {
-  prepare(permit: AdmissionYield): Promise<Prepared>;
+  prepare(permit: AdmissionYield, groupsOpened?: true): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
 };
 
@@ -44,7 +44,7 @@ export function createBookRankContinuations() {
 }
 
 /** Group exact waiting openings before their normal slot starts. Each native role runs in the original request scope. */
-export function createStockBookRankOpenings<Prepared, Page>() {
+export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadline: number) => Promise<void>) {
   type Member = Opening<Prepared, Page> & {
     job: JobContext;
     rankMember: StockBookRankMember;
@@ -63,11 +63,23 @@ export function createStockBookRankOpenings<Prepared, Page>() {
     try {
       await admission.run('normal', { deadline: group.members[0]!.job.deadline }, async (permit) => {
         close();
+        const live = group.members.filter(
+          ({ settled, job }) => !settled && !job.signal?.aborted && job.deadline > Date.now(),
+        );
+        let groupsOpened: true | undefined;
+        if (openGroups && live.length > 1) {
+          // All borrowers were waiting before this observation. Their individual
+          // Access, deadlines and current disclosure still belong to their requests.
+          await openGroups(Math.max(...live.map(({ job }) => job.deadline)));
+          groupsOpened = true;
+        }
         let leader: { member: Member; prepared: Prepared; index: number } | undefined;
         for (const [index, member] of group.members.entries()) {
           if (member.settled) continue;
           try {
-            const prepared = await admission.runNormalMember(permit, member.job, () => member.prepare(permit));
+            const prepared = await admission.runNormalMember(permit, member.job, () =>
+              member.prepare(permit, groupsOpened),
+            );
             if (member.settled) continue;
             leader = { member, prepared, index };
             break;
@@ -112,7 +124,7 @@ export function createStockBookRankOpenings<Prepared, Page>() {
             const borrowed: StockBookRankOpening = { kind: 'borrow', rank, member: member.rankMember };
             member.answer.resolve(
               await admission.runNormalMember(permit, member.job, async () => {
-                const prepared = await member.prepare(permit);
+                const prepared = await member.prepare(permit, groupsOpened);
                 preparedToRead = true;
                 return member.read(permit, prepared, borrowed);
               }),
@@ -144,7 +156,7 @@ export function createStockBookRankOpenings<Prepared, Page>() {
     const queue = queues.get(admission) ?? new Map<string, Group>();
     queues.set(admission, queue);
     const waiting = queue.get(key);
-    const release = waiting ? admission.reserveNormalFollower(job) : undefined;
+    const release = waiting ? admission.reserveGroupedFollower(job) : undefined;
     if (waiting && !release) return individually(admission, job, opening);
 
     const group = waiting ?? { members: [] };

@@ -169,7 +169,7 @@ export function searchRoutes<App>(
   const bookRankOpenings = createStockBookRankOpenings<
     { needsAdvanced: boolean; check: AccessCheck },
     DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage
-  >();
+  >((deadline) => admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), deadline));
   const bookRankContinuations = createBookRankContinuations();
 
   const trending = createTrendingSearchesService({ pool, clock });
@@ -355,7 +355,7 @@ export function searchRoutes<App>(
           });
         const geoClusters = body.geoClusters;
         const { emptyRecoveryActions: _emptyRecoveryActions, geoClusters: _geoClusters, ...nativeBody } = body;
-        async function admitOpening() {
+        async function admitOpening(groupsOpened?: true) {
           if (body.geo !== undefined || geoClusters !== undefined) {
             set.headers['cache-control'] = 'private, no-store';
             await admitGroup({
@@ -406,8 +406,9 @@ export function searchRoutes<App>(
             body.population === undefined &&
             !body.kindPage?.metadataOnly &&
             isBookViewRequest({ ...body, representation: 'discovery-v1' });
-          if (bookOpening) await admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
-          else if (!publicBook) await admitSearchGroup('search');
+          if (bookOpening) {
+            if (!groupsOpened) await admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
+          } else if (!publicBook) await admitSearchGroup('search');
           if (
             body.kindPage?.metadataOnly &&
             (body.representation !== 'discovery-v1' ||
@@ -570,8 +571,8 @@ export function searchRoutes<App>(
             },
           });
         }
-        async function prepareMixed(permit: AdmissionYield) {
-          const { needsAdvanced } = await admitOpening();
+        async function prepareMixed(permit: AdmissionYield, groupsOpened?: true) {
+          const { needsAdvanced } = await admitOpening(groupsOpened);
           const check = await prepare(permit);
           if (
             !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
@@ -678,6 +679,7 @@ export function searchRoutes<App>(
             discovery &&
             actor.kind === 'anonymous' &&
             body.geo === undefined &&
+            geoClusters === undefined &&
             body.population === undefined &&
             body.kindCursor === undefined &&
             body.kindPage?.cursor === undefined &&

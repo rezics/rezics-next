@@ -333,18 +333,31 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       });
     const busy = blockAtPit();
     compiler.mockClear();
-    const blocker = send(10);
-    let openings: Promise<Awaited<ReturnType<typeof send>>[]>;
+    const openingQueries = spyOn(Client.prototype, 'query');
+    let opened: Awaited<ReturnType<typeof send>>[];
     try {
-      await reach(busy.reached, 'The ordinary search did not occupy the normal permit', 2_000);
-      expect(parentCompilations()).toBe(0);
-      openings = Promise.all([send(1), send(1)]);
-      await Bun.sleep(75);
+      const blocker = send(10);
+      let openings: Promise<Awaited<ReturnType<typeof send>>[]>;
+      try {
+        await reach(busy.reached, 'The ordinary search did not occupy the normal permit', 2_000);
+        expect(parentCompilations()).toBe(0);
+        openings = Promise.all([send(1), send(1)]);
+        await Bun.sleep(75);
+      } finally {
+        busy.release();
+      }
+      expect((await blocker).response.status).toBe(200);
+      opened = await openings;
+      const exposureOpenings = openingQueries.mock.calls.filter(
+        ([query]: readonly unknown[]) =>
+          query && typeof query === 'object' && 'name' in query && query.name === 'access_opening_admission_v1',
+      );
+      // One read for the active blocker and one for both queued first pages.
+      expect(exposureOpenings).toHaveLength(2);
     } finally {
-      busy.release();
+      openingQueries.mockRestore();
     }
-    expect((await blocker).response.status).toBe(200);
-    const [ordinarySplit, peerSplit] = (await openings).map(({ response, body, detail }) => {
+    const [ordinarySplit, peerSplit] = opened.map(({ response, body, detail }) => {
       expect(response.status, detail).toBe(200);
       expect(body.bookDisclosureChecked).toBe(true);
       expect(body.hits).toEqual(first.hits.slice(0, 1));

@@ -110,3 +110,68 @@ test('a missing shared Book rank sends the follower to ordinary admission with o
   expect(preparedFollower).toBe(1);
   expect(admission.waiting).toBe(0);
 });
+
+test('a queued Book dispatch has bounded followers and shares one opening with its live readers', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 2, normalQueue: 2 });
+  const deadline = Date.now() + 5_000;
+  const unblock = await holdNormalPermit(admission, { deadline });
+  const observed = Promise.withResolvers<number>();
+  const finishOpening = Promise.withResolvers<void>();
+  const openingDeadlines: number[] = [];
+  const open = createStockBookRankOpenings<string, string>(async (bound) => {
+    openingDeadlines.push(bound);
+    observed.resolve(bound);
+    await finishOpening.promise;
+  });
+  const rank = { execution: 'fixture-execution' } as StockBookRankLocator;
+  const abort = new AbortController();
+  const seen: string[] = [];
+  const request = (name: string, at: number, signal?: AbortSignal) =>
+    open(
+      'same Book query',
+      admission,
+      { deadline: at, ...(signal && { signal }) },
+      {
+        async prepare(_permit, groupsOpened) {
+          seen.push(`${name}:${groupsOpened === true}`);
+          return name;
+        },
+        async read(_permit, value, stock) {
+          if (stock?.kind === 'open') stock.retained(rank);
+          return value;
+        },
+      },
+    );
+
+  const first = request('first', deadline - 500);
+  const other = admission.run('normal', { deadline }, () => 'ordinary');
+  const originals = Promise.allSettled([
+    first,
+    request('cancelled', deadline - 500, abort.signal),
+    request('peer', deadline),
+  ]);
+  expect(admission.waiting).toBe(2);
+  await expect(request('over limit', deadline)).rejects.toMatchObject({
+    admission: { lane: 'normal', stage: 'entry', reason: 'lane_queue_full' },
+  });
+  await unblock();
+  try {
+    expect(await observed.promise).toBe(deadline);
+    abort.abort(new Error('Cancelled while the shared opening read was active'));
+    const late = request('late', deadline);
+    finishOpening.resolve();
+    expect(await late).toBe('late');
+  } finally {
+    finishOpening.resolve();
+  }
+  expect(await originals).toEqual([
+    { status: 'fulfilled', value: 'first' },
+    { status: 'rejected', reason: abort.signal.reason },
+    { status: 'fulfilled', value: 'peer' },
+  ]);
+  expect(await other).toBe('ordinary');
+  expect(openingDeadlines).toEqual([deadline]);
+  expect(seen).toEqual(['first:true', 'peer:true', 'late:false']);
+  expect(admission.waiting).toBe(0);
+  expect(admission.running.normal).toBe(0);
+});
