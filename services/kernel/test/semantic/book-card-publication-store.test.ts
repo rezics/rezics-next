@@ -7,6 +7,7 @@ import {
   readBookFilterTermsOnIdentitySnapshot,
 } from '../../src/semantic/search-candidate-page.ts';
 import permissionTime from '../../src/access/permission-time.sql';
+import { subjectDetailEligibilityClockSql } from '../../src/semantic/eligibility.ts';
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { routeOf } from '../../src/route/route.ts';
@@ -129,6 +130,8 @@ test('native Book card delivery warms locale changes and statement visibility be
           relationCompacts: reads(relationCompactFacts),
           relationSources: reads(relationProvenance),
           accessInputs,
+          standaloneAccessTimes: reads(permissionTime),
+          eligibilityTimes: records.filter(({ statement }) => statement === subjectDetailEligibilityClockSql()).length,
         };
       } finally {
         await trace.close();
@@ -150,6 +153,8 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(publishedDetail.published).toBe(1);
     expect(publishedDetail.closingInputs).toBe(1);
     expect(publishedDetail.reconstructed).toBe(0);
+    expect(publishedDetail.eligibilityTimes).toBe(1);
+    expect(publishedDetail.standaloneAccessTimes).toBe(0);
     expect(publishedDetail.accessInputs).toEqual([
       { packet: false, formulas: 0 },
       { packet: true, formulas: 0 },

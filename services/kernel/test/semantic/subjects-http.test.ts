@@ -24,6 +24,7 @@ import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import permissionTime from '../../src/access/permission-time.sql';
+import { subjectDetailEligibilityClockSql } from '../../src/semantic/eligibility.ts';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import releaseExists from '../../src/semantic/definitions-exists.sql';
 import activeReleasePointer from '../../src/semantic/definitions-active.sql';
@@ -740,7 +741,15 @@ test('distinct ready Details share holder reads and independently disclose their
     peer = (await createReadFixture({ labels: { en: 'Sparse batch peer' } })).body.subject.id;
   } while (partitionOf(routeOf(book)!) === partitionOf(routeOf(peer)!));
   for (const id of [book, peer]) await catchUpLinks(id);
-  const app = createKernel({ pool, access: realAccess.access, tokens, receiptKeys, routeKey });
+  const policyTime = '2030-01-01T12:00:00.000Z';
+  const app = createKernel({
+    pool,
+    access: realAccess.access,
+    tokens,
+    receiptKeys,
+    routeKey,
+    clock: () => new Date(policyTime),
+  });
   const read = (id: string) => app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
   async function response(result: Response) {
     return {
@@ -756,7 +765,7 @@ test('distinct ready Details share holder reads and independently disclose their
   try {
     async function pair(ids: string[], afterHolder?: () => Promise<void>) {
       const start = trace.records.length;
-      const time = permissionTime['~standard'].query.text;
+      const time = subjectDetailEligibilityClockSql();
       const first = trace.hold({ statement: time }, 'after');
       const second = trace.hold({ statement: time, occurrence: 2 }, 'after');
       const holderRead = afterHolder && trace.hold({ statement: subjectDetailHolderBatchSql }, 'after');
@@ -780,6 +789,19 @@ test('distinct ready Details share holder reads and independently disclose their
         }
         const values = await Promise.all(replies.map(async (reply) => response(await reply)));
         const executed = trace.records.slice(start);
+        expect(executed.filter(({ statement }) => statement === permissionTime['~standard'].query.text)).toHaveLength(
+          0,
+        );
+        for (const id of ids) {
+          expect(
+            executed.some(
+              ({ statement, parameters }) =>
+                statement === anonymousPermission['~standard'].query.text &&
+                parameters.includes(policyTime) &&
+                JSON.stringify(parameters).includes(id),
+            ),
+          ).toBe(true);
+        }
         const identity = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,identity.'));
         const holder = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,holder.'));
         expect(identity).toHaveLength(1);

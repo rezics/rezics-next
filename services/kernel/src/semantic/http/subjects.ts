@@ -57,6 +57,10 @@ import { partitionOf, routeOf } from '../../route/route.ts';
 import type { Access, AccessCheck, AccountActor, Resource } from '../../request/access.ts';
 import { accessCheck, AuthenticationError, prepareReadDecisions } from '../../request/access.ts';
 import { anonymousSubjectRead } from '../../access/anonymous-subject-read.ts';
+import {
+  createSubjectDetailPermissionClock,
+  withSubjectDetailPermissionClock,
+} from '../../access/subject-detail-permission-clock.ts';
 import { readRevisionDetail } from '../revision-detail.ts';
 import { createApp } from '../../http/app.ts';
 import { defineRateLimit } from '../../http/rate-limit.ts';
@@ -1367,6 +1371,10 @@ function subjectRoutes(
         const observeMissingCheckpoint =
           request.headers.get('x-rezics-walk-subject-read') === 'source-scheme' && isImportCatalogueWalk();
         const readDetail = (onNativeStart?: () => void) => {
+          const permissionClock =
+            actor.kind === 'anonymous' && (query.context ?? GLOBAL_CONTEXT) === GLOBAL_CONTEXT
+              ? createSubjectDetailPermissionClock(pool, actor, params.id, job.deadline)
+              : undefined;
           let preparedSummaryBatch: Promise<SubjectSummaryBatchAuthorizer> | undefined;
           return subjectReading.readPage({
             runtime: {
@@ -1386,6 +1394,7 @@ function subjectRoutes(
                   { route: routeOf(id)!, id },
                   actor.kind === 'account' && (query.context ?? GLOBAL_CONTEXT) === GLOBAL_CONTEXT,
                   (resource) => authorize(resource, permit),
+                  permissionClock,
                 ),
               prepareSummary: (id, related, permit) => {
                 const route = routeOf(id)!;
@@ -1394,11 +1403,13 @@ function subjectRoutes(
               },
               prepareSummaryBatch: () => {
                 preparedSummaryBatch ??= (async () => {
-                  const decisions = await prepareReadDecisions(requestAccess, {
-                    actor,
-                    actions: new Set(['subject:read']),
-                    context: { pool, deadline: job.deadline },
-                  });
+                  const decisions = await withSubjectDetailPermissionClock(permissionClock, () =>
+                    prepareReadDecisions(requestAccess, {
+                      actor,
+                      actions: new Set(['subject:read']),
+                      context: { pool, deadline: job.deadline },
+                    }),
+                  );
                   const decide: SubjectSummaryBatchAuthorizer = async (
                     client,
                     ids,

@@ -1,0 +1,130 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Pool } from 'pg';
+import type { AccessContext, Actor, Resource } from '../request/access.ts';
+import type { ResourceEligibility, ResourceEligibilityPrepareContext } from './eligibility.ts';
+
+type Sample = Readonly<{ databaseAt: string; observedAt: number }>;
+type Observation = Readonly<Sample & { deadline: number }>;
+declare const requestClock: unique symbol;
+export type SubjectDetailPermissionClock = Readonly<{ [requestClock]: true }>;
+
+type DetailClock = {
+  pool: Pool;
+  actor: Actor;
+  subject: string;
+  deadline: number;
+  eligibility?: ResourceEligibility;
+  observed?: Observation;
+  holder?: Observation;
+};
+const clocks = new WeakMap<SubjectDetailPermissionClock, DetailClock>();
+const readClock = new AsyncLocalStorage<SubjectDetailPermissionClock>();
+
+export function createSubjectDetailPermissionClock(pool: Pool, actor: Actor, subject: string, deadline: number) {
+  const handle = Object.freeze({}) as SubjectDetailPermissionClock;
+  clocks.set(handle, { pool, actor, subject, deadline });
+  return handle;
+}
+
+function bound(clock: DetailClock, pool: Pool, actor: Actor, deadline: number) {
+  return (
+    actor === clock.actor &&
+    actor.kind === 'anonymous' &&
+    deadline <= clock.deadline &&
+    (pool === clock.pool || Object.prototype.isPrototypeOf.call(clock.pool, pool))
+  );
+}
+
+/** A holder retry or a redirect invalidates the previous sample before further preparation. */
+export function bindSubjectDetailPermissionClock(
+  handle: SubjectDetailPermissionClock,
+  eligibility: ResourceEligibility,
+  subject: string,
+) {
+  const clock = clocks.get(handle);
+  if (!clock) return;
+  delete clock.observed;
+  delete clock.holder;
+  if (subject === clock.subject) clock.eligibility = eligibility;
+  else delete clock.eligibility;
+}
+
+export function captureSubjectDetailPermissionClock(
+  handle: SubjectDetailPermissionClock,
+  eligibility: ResourceEligibility,
+  context: ResourceEligibilityPrepareContext,
+) {
+  const clock = clocks.get(handle);
+  const { actor, pool, resource, deadline } = context;
+  if (
+    !clock ||
+    clock.eligibility !== eligibility ||
+    context.work ||
+    context.time ||
+    context.action !== 'subject:read' ||
+    resource.id !== clock.subject ||
+    !bound(clock, pool, actor, deadline)
+  )
+    return;
+  return (databaseAt: string, observedAt: number) => {
+    if (clock.eligibility === eligibility && Number.isFinite(Date.parse(databaseAt)))
+      clock.observed = { databaseAt, observedAt, deadline };
+  };
+}
+
+export function withSubjectDetailPermissionClock<T>(handle: SubjectDetailPermissionClock | undefined, run: () => T) {
+  return handle ? readClock.run(handle, run) : run();
+}
+
+function currentSample(observation: Observation | undefined) {
+  if (!observation) return;
+  const now = Date.now();
+  return now >= observation.observedAt && now < observation.deadline ? observation : undefined;
+}
+
+function recorded(sample: Sample | undefined, clock: (() => Date) | undefined) {
+  if (!sample || !clock) return;
+  const configured = clock();
+  if (!Number.isFinite(configured.getTime())) throw new TypeError('Invalid command clock');
+  return { databaseAt: sample.databaseAt, observedAt: sample.observedAt, at: configured.toISOString() };
+}
+
+/** Consume only the observation of this exact holder preparation. */
+export function subjectDetailHolderPermissionTime(
+  context: AccessContext,
+  actor: Actor,
+  resource: Resource,
+  deadline: number,
+  time: (() => Date) | undefined,
+) {
+  const handle = readClock.getStore();
+  const clock = handle && clocks.get(handle);
+  if (
+    !clock?.eligibility ||
+    clock.eligibility !== resource.eligibility ||
+    clock.subject !== resource.id ||
+    !bound(clock, context.pool, actor, deadline)
+  )
+    return;
+  const sample = currentSample(clock.observed);
+  delete clock.observed;
+  if (sample?.deadline !== deadline) return;
+  const result = recorded(sample, time);
+  if (result) clock.holder = sample;
+  return result;
+}
+
+/** An ordinary batch keeps its own TTL and final transaction instant. */
+export function subjectDetailBatchPermissionTime(
+  context: AccessContext,
+  actor: Actor,
+  deadline: number,
+  time: (() => Date) | undefined,
+) {
+  const handle = readClock.getStore();
+  const clock = handle && clocks.get(handle);
+  if (!clock || !bound(clock, context.pool, actor, deadline)) return;
+  const sample = currentSample(clock.holder);
+  delete clock.holder;
+  return recorded(sample, time);
+}

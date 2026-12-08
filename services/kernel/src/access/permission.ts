@@ -1,6 +1,10 @@
 import { globalReadPreparation } from './global-read-preparation.ts';
 import { installAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import {
+  subjectDetailBatchPermissionTime,
+  subjectDetailHolderPermissionTime,
+} from './subject-detail-permission-clock.ts';
+import {
   accessNativeWork,
   accessNativeDeclaration,
   addAccessWork,
@@ -933,8 +937,20 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         !benefit &&
         !verifyFloor &&
         !compiledPermissionChecks.getStore();
+      const holderTime =
+        actor.kind === 'anonymous' &&
+        action === 'subject:read' &&
+        !page &&
+        !shared &&
+        !time &&
+        !attempt &&
+        !context.work &&
+        !compiledPermissionChecks.getStore()
+          ? subjectDetailHolderPermissionTime(context, actor, resource, deadline, config.clock)
+          : undefined;
       const recorded =
         shared?.clock ??
+        holderTime ??
         (selfRead
           ? await readSelfPreparation(source, resource, config.clock)
           : await readPermissionTime(source, config.clock, context.work, inverseAccount));
@@ -1290,11 +1306,27 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
           throw new AccessUnavailableError('overloaded');
         const identity =
           actor.kind === 'account' ? Object.freeze({ ...actor, scopes: Object.freeze([...actor.scopes]) }) : actor;
-        const recorded = await readPermissionTime(
-          source,
-          input.time ? () => new Date(authoritativeTimeValue(input.time!)) : config.clock,
-          context.work,
-        );
+        const anonymousSubjectBatch =
+          identity.kind === 'anonymous' &&
+          !context.work &&
+          !input.time &&
+          !context.time &&
+          !candidate &&
+          !compiledPermissionChecks.getStore() &&
+          !kindOriginalInvocation.getStore() &&
+          admitted.size === 1 &&
+          admitted.has('subject:read') &&
+          (typeActions === undefined || typeActions.get('semantic.subject')?.has('subject:read') === true);
+        const borrowedTime = anonymousSubjectBatch
+          ? subjectDetailBatchPermissionTime(context, identity, deadline, config.clock)
+          : undefined;
+        const recorded =
+          borrowedTime ??
+          (await readPermissionTime(
+            source,
+            input.time ? () => new Date(authoritativeTimeValue(input.time!)) : config.clock,
+            context.work,
+          ));
         if (!recorded?.databaseAt) throw new AccessUnavailableError('overloaded');
         const at = candidate && input.time ? authoritativeTimeValue(input.time) : recorded.at;
         let principalId: string | null = null;
@@ -1780,19 +1812,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
             });
           },
         });
-        if (
-          identity.kind === 'anonymous' &&
-          !context.work &&
-          !input.time &&
-          !context.time &&
-          !candidate &&
-          !compiledPermissionChecks.getStore() &&
-          !kindOriginalInvocation.getStore() &&
-          admitted.size === 1 &&
-          admitted.has('subject:read') &&
-          (typeActions === undefined || typeActions.get('semantic.subject')?.has('subject:read'))
-        )
-          installAnonymousSubjectRead(handle, policyCatalogue, deadline, databaseDeadline);
+        if (anonymousSubjectBatch) installAnonymousSubjectRead(handle, policyCatalogue, deadline, databaseDeadline);
         readEvidence.set(handle, {
           time,
           async gate(client, action, clientAction, resource) {

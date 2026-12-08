@@ -23,6 +23,13 @@ import {
 } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import contextPublicExists from './context-public-exists.sql';
+import {
+  bindSubjectDetailPermissionClock,
+  captureSubjectDetailPermissionClock,
+  withSubjectDetailPermissionClock,
+  type SubjectDetailPermissionClock,
+} from '../access/subject-detail-permission-clock.ts';
+import { memoizedValue } from '../memoized.ts';
 import contextPublicEvidence from './context-public-evidence.sql';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import detailEligibility from './detail-eligibility.sql';
@@ -123,12 +130,37 @@ function measured<C extends object, R>(
 // Deliberately omit the unbounded type and label columns from eligibility IO.
 const publicStateBytes = bytes({ visibility: 'taken_down', security_revision: '9223372036854775807' });
 
+export function subjectDetailEligibilityClockSql() {
+  return memoizedValue(subjectDetailEligibilityClockSql, () => {
+    const visibility = subjectPublicEvidence.sql.trim().replace(/;$/, '');
+    return `WITH observed AS MATERIALIZED (${visibility})
+      SELECT observed.*,clock_timestamp()::text AS "databaseAt" FROM observed`;
+  });
+}
+
 async function publicState(
   client: ResourceEligibilityVerifyContext<unknown>['client'],
   identity: Identity,
   checkout: boolean,
+  captureClock?: (databaseAt: string, observedAt: number) => void,
 ): Promise<{ value: PublicState; usage: AccessWork }> {
-  const row = (await point(client, subjectPublicEvidence, { route: identity.route, subject_id: identity.id })) ?? null;
+  const input = { route: identity.route, subject_id: identity.id };
+  let row: PublicState;
+  if (captureClock) {
+    const observedAt = Date.now();
+    const {
+      rows: [observed],
+    } = await client.query<NonNullable<PublicState> & { databaseAt: string }>({
+      name: 'semantic_detail_eligibility_with_clock_v1',
+      text: subjectDetailEligibilityClockSql(),
+      values: [...subjectPublicEvidence['~standard'].query.encode(input)],
+    });
+    if (observed) {
+      const { databaseAt, ...state } = observed;
+      captureClock(databaseAt, observedAt);
+      row = state;
+    } else row = null;
+  } else row = await point(client, subjectPublicEvidence, input);
   return {
     value: row,
     usage: {
@@ -322,8 +354,12 @@ export async function prepareSubjectDetailCheck(
   resource: Identity,
   planTerms: boolean,
   prepare: (resource: Resource) => Promise<AccessCheck>,
+  clock?: SubjectDetailPermissionClock,
 ): Promise<SubjectDetailCheck> {
-  if (!planTerms) return prepare({ ...resource, eligibility: subjectReadEligibility(resource) });
+  if (!planTerms) {
+    const eligibility = subjectReadEligibility(resource, 'subject:read', undefined, clock);
+    return withSubjectDetailPermissionClock(clock, () => prepare({ ...resource, eligibility }));
+  }
   let termCandidate = false;
   const eligibility = subjectReadEligibility(resource, 'subject:read', (candidate) => {
     termCandidate = candidate;
@@ -353,15 +389,20 @@ export function subjectReadEligibility(
   resource: { route: number; id: string },
   action = 'subject:read',
   observeTermCandidate?: (candidate: boolean) => void,
+  clock?: SubjectDetailPermissionClock,
 ): ResourceEligibility {
   const prepare = measured<Prepare, PublicState>(
     ({ resource }) => pointWork(resource, publicStateBytes, true),
-    ({ pool, resource, deadline, work }) =>
-      withBoundedReadConnection(
+    (context) => {
+      const { pool, resource, deadline, work } = context;
+      return withBoundedReadConnection(
         pool,
         deadline,
         async (client) => {
-          if (!observeTermCandidate || work) return publicState(client, resource, true);
+          if (!observeTermCandidate || work) {
+            const captureClock = clock && captureSubjectDetailPermissionClock(clock, eligibility, context);
+            return publicState(client, resource, true, captureClock);
+          }
           const row = await point(client, detailEligibility, { route: resource.route, subject_id: resource.id });
           observeTermCandidate(row?.no_statements === true);
           const pointUsage = pointWork(resource, bytes(row), true);
@@ -377,7 +418,8 @@ export function subjectReadEligibility(
           };
         },
         eligibilityReadOptions(deadline),
-      ),
+      );
+    },
   );
   const verify = measured<Verify<PublicState>, boolean>(
     ({ resource, evidence }) =>
@@ -402,11 +444,13 @@ export function subjectReadEligibility(
       };
     },
   );
-  return createResourcePublicEligibility({
+  const eligibility = createResourcePublicEligibility({
     resource,
     action,
     work: { prepare: prepare.producer, verify: verify.producer },
     prepare: prepare.run,
     verify: verify.run,
   });
+  if (clock) bindSubjectDetailPermissionClock(clock, eligibility, resource.id);
+  return eligibility;
 }
