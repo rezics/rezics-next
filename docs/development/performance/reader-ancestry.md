@@ -36,6 +36,17 @@ path. The mounted Reader skips a root chapter's call, validates the exact revisi
 its established chapter/neighbor failure order, frozen body selection and terminal release observations. Contents
 continues to use its separate location read.
 
+### Closing publication observations
+
+`79e449e7ac048` starts the retained publication and the active publication
+observations together after content assembly. Each call still runs its own
+native catalogue disclosure. The Reader verifies the exact identities from
+its opening observations and awaits clearance before delivering the page.
+The retained observation keeps failure priority, including a changed
+retained revision when the active read was already denied. This removes
+one sequential HTTP interval while keeping both requests.
+[Reader timing and failure tests](../../../apps/web/tests/hosted-book-navigation-timing.test.ts)
+
 ## Depth and latency checks
 
 - With real mounted Content authority, reuse the hosted chapter fixture to publish a root-only chapter; a 3-Part

@@ -1,12 +1,14 @@
 # Neon audit implementation and qualification
 
-The original audit reviewed `dev@40d15c0ea0adf`. On `codex/rezics-performance`, the C mixed workload
-used `ff1be212dac5c`, the consolidated regression and single-A pair use `f48d60e34dd29`, and the
-focused service-restart checks use `e6de5539c6b96` and the fixture follow-up `8ccc716a2a4ff`.
-The decisions cite installed source and the
-specific evidence still needed. The 100× projection remains an open target.
+The original audit reviewed `dev@40d15c0ea0adf`. The latest single-A
+mixed run, on `77b0409a7d9e4`, scored 75.35 exact Detail reads, 5.65 exact
+two-page Search journeys with linked Detail, and 1.30 durable Creates per
+second. The target remains 750/150/100 on A. Later targeted runs cover
+Discovery metadata and withdrawal, Book opening and List Access, Reader
+transport, and Space visibility.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
-[Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance)
+[Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
+[Latest mixed evidence](#direct-neon-follow-up)
 
 ## Original findings
 
@@ -26,7 +28,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into the existing native Revision Source enrollment exchange. Exact Source and History obligations remain independently accountable. |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
 | P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions, temporal GiST replacement and the 1B/3B/10B multi-shard design still require owner-specific layout and native scale qualification. |
-| P1-4 Web and Reader waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `b008c2b2eb99a` removes the Global Subject subview round trip. A combined Subject BFF and full Search/Reader route, hydration and asset measurements remain open. |
+| P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `b008c2b2eb99a` removes the Global Subject subview round trip. The combined Subject view and Search facets proposals and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
 | P1-5 maintenance and unaudited domains | Incomplete | `07130bf576972` and `e09311e3d5ecc` add the committed Messaging wake and validate its recipients. `f12a46a3f9a3c` and `97f7b3d9c3ba7` close the Library export control. Keep the remaining domain growth and correctness items open against their own contracts. |
 
 Source checks for topology and admission, both publication paths and Reader are in
@@ -44,6 +46,9 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Phase 0 matcher, release, registry, double validation and engine profile | Incomplete | `b069ff8055592`, `1b8da7febb8b8` and the bounded Definition commits cover selected work. The active relation observer already uses the bounded release reader outside a retained snapshot. Empty signed-in follow overlays still prove current account-home authority. `8217fe4e9a49c` reuses confirmed analyzer fingerprints across matching index incarnations. Stock ranked Book serving omits the engine profile at its admitted bounded window. Other profiled captures use iterator counts as execution evidence. The general 2–3 engine-call budget remains open. |
 | M15 and M16 document table and History body ceilings | Implemented | `6a9bc19d85ab0` enforces table-map budgets at the document boundary. `a87f9e34be746` charges History revision payload bytes before hydration. These are bounded-input guards with separate owner receipts. |
 | Phase 1 statement lifetime and read custody | Incomplete | Bounded native statement lifetime and warm exchange landed in `ed67d4187ff03`, `75ddca3938f37` and `33a90df20c762`. The global timeout-only replacement, blanket prepared-statement conversion and one-transaction targets still lack representative evidence. |
+| Q07 append-only prepared Search output | Implemented for new builds | `5a916e4d1e97e` stores bounded raw and output segments under the exact build generation. `3ecdad5e7dc97` retains Book relevance results with the terminal append. The native test exercises 100, 500 and 1,000 rows, interruption and deep indexed windows. Earlier inline builds use their original reader. |
+| Q30 exact quantity ranges | Incomplete | `22d22885bc3ff` keeps evidence for non-round-trippable and non-point amounts unproven in both polarities. Its precision test covers a native amount that aliases the binary value 1 and verifies the projected candidate document. A mounted decimal-oracle candidate and final response comparison remains open. |
+| Q31 bounded text and prefix | Implemented | `66a9584af4271` preserves a third result for incomplete text and prefix, including under Boolean negation, and passes unresolved candidates to the caller. The existing native case exercises cap-plus-one current text under index lag through Search, continuation and Suggest. A pinned receipt for that specific case remains open in this audit. [Native case](../../../services/kernel/test/search/current-text-coverage-native.test.ts) |
 | Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
 | Q2 universal stateless cursors and zero WAL | Declined | Exact retirement, lost replies, selected population and continued current disclosure require recoverable witness state. The selected bound-preserving Home and Search mechanisms are `2b1dfc0af0663`, `ac5cd68345fca` and `11af549861a45`. |
 | Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. The full external Search cut still needs source, disclosure and physical generation witnesses. A single cross-owner PostgreSQL snapshot cannot establish the current OpenSearch cut on its own. |
@@ -54,7 +59,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Additional checkpoint shortcut suggested by WAL attribution | Declined | The durable zero checkpoint pins original payloads against cleanup. The native retention test demonstrates that inserting the pin prevents the same cleanup previously allowed. A candidate can batch admission of already-ready homes, commit all pins, then re-read the input before applying it. |
 | Q4 ETag/body cache, Phase 3.2 partition/temporal redesign and Phase 3.3 larger OpenSearch layouts | Incomplete | A body cache must prove current disclosure before returning bytes or 304. Shard layout, physical routing, ranking equivalence and hot-row widths still need matched scale evidence. |
 | Phase 3 Fact indexes, HOT updates and full-text mapping | Incomplete | The three proved redundant indexes were removed. Remaining index removals need plans for current and historical readers. Moving indexed revision counters requires tracing native freshness checks. Flattening nested terms changes match scope unless the replacement preserves per-value identity and phrase semantics. |
-| Parallel track and the eight uncovered domains | Incomplete | Reader, Messaging, Library export and Global Context increments are listed above. Economy, Geo, Messaging, Footprint, Incentive, Achievement, Launcher and Zones still need a combined three-scale audit. Q30, Q31 and R09 are outside the verified receipts here. |
+| Parallel track and the eight uncovered domains | Incomplete | Reader, Messaging, Library export and Global Context increments are listed above. Economy, Geo, Messaging, Footprint, Incentive, Achievement, Launcher and Zones still need a combined three-scale audit. R09 requires a mounted provider-fake reconciliation receipt with adverse evidence and duplicate, reordered and lost events. |
 
 Neon's nine rejected experiments remain outside the rollout. The retained decisions cover the strategy rewrite,
 larger buffers alone, prepared statements without round-trip savings, a two-partition split, lane-only widening,
@@ -3773,3 +3778,72 @@ and the mounted native fixture. Single-A mixed throughput for this
 combined source remains open.
 [Mounted Book and admission results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-opening-56b8cc49bff0-a,c.log) ·
 [Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-opening-56b8cc49bff0-a,c.jsonl)
+
+### Reader and Community round trips
+
+`79e449e7ac048` overlaps the two native Reader closure observations.
+They start after the chapter or contents assembly and retain individual
+authority, exact publication comparisons and the established failure
+precedence. The frontend tests hold the retained response while confirming
+that the active request is already in flight and the page remains pending.
+[Reader transport decision](reader-ancestry.md#closing-publication-observations)
+
+```sh
+cd apps/web
+bun run test tests/hosted-book-navigation-timing.test.ts tests/hosted-book-reader.test.tsx
+bun run test tests/hosted-book-reader.test.tsx --test-name-pattern 'a direct exact chapter explicitly reveals|Book reading display remains usable'
+```
+
+The fixed-source Web batch on B, `mxehq8dm-df037603` at
+`93071330e5730`, passed 64 cases including all eight timing cases.
+Two Reader view cases read the DOM while it still showed the opening
+state. The run exited 1 after 1,517 assertions. An earlier attempt
+staged from the moving branch and lost revision custody. The two
+fixed-source commands each use a detached checkout with the pinned Bun
+installation. `d7eb8ac93b6f7` waits for the rendered chapter in the
+two affected tests. B `mxehypz5-4aca42d9` passed those two cases with 17
+assertions on that revision. The 64 passing cases use the first receipt
+and identical product source. The focused run took 1.77 seconds in Bun.
+The host pressure gate accounted for 152 seconds of preparation, and
+the Web runner started the shared dev server once.
+[Fixed-source Web batch](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-reader-93071330e573.log) ·
+[Focused Web rerun](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-reader-d7eb8ac93b6f.log)
+
+`641503697b1fb` combines the Space opening head, carried Realm slot and
+container binding in one statement. Full Space metadata is read only at
+the closing cut. The carried Realm keeps its own current Access and ban
+checks between the two Space checks. Closing retains its Space authority,
+head and lifecycle comparisons and compares the exact Realm binding. This
+keeps the current payload even when an account erasure redacts a revision
+without changing its revision ID.
+[Space read](../../../services/kernel/src/community/space-read.ts) ·
+[Native redaction statement](../../../services/kernel/src/community/account-erasure-revisions-space.sql)
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-space-opening.sh 641503697b1fb68a5140a1bd9f05aaddc9eee839 a,c
+bash .temp/neon-performance-audit/neon-direct-batch/run-space-http-only.sh 93071330e573076bcaa059b07399941e92f87b24 a,c
+```
+
+The first run on A, `mxehgzq1-11e1263d`, passed the mounted Realm
+visibility case with 47 assertions. The Space HTTP fixture stopped
+during mounting because it had no dedicated receipt key ring.
+`93071330e5730` supplies the shared test key ring and leaves the Space
+implementation identical. The focused rerun on C, `mxehp29c-5997eeb9`,
+passed all three Space HTTP cases and 87 assertions. Its anonymous
+request observed one combined opening and one full Space row read.
+The runner enabled PostgreSQL fsync, synchronous commit and full-page
+writes. The wrapper reused the SQL analysis cache and the Realm case's
+existing receipt. It selected C when A's host-pressure gate paused.
+[A Realm result and Space setup failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/space-opening-641503697b1f-a,c.log) ·
+[C Space result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/space-opening-93071330e573-a,c.log) ·
+[C native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/space-opening-93071330e573-a,c.jsonl)
+
+Web display Definitions already use a bounded digest cache. Ordinary
+Book Search can start its native request before presentation
+Definitions. General Web facets use the result's current applicability
+and their refusal can invalidate the visit. A combined Search response
+can remove the second admission and HTTP interval while retaining that
+dependency. Mixed Kernel capacity remains tracked in the single-A
+receipt.
+[Display Definitions owner](../../../apps/web/src/subject/definitions.ts) ·
+[Search facet dependency](../../../apps/web/src/search/search-application.ts)
