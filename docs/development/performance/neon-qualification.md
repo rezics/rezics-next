@@ -5283,10 +5283,12 @@ In 24 local samples per arm, median WAL between the native Source
 allocation and label close was 11,632 bytes on the control and
 11,420 on the candidate, 1.82% less. Samples ran in one disposable
 database over fresh homes. This comparison scopes the measured
-savings to the native portion of Book birth. Mounted HTTP acceptance
-is running on the candidate. The earlier A mix qualifies its own
-source only. The missing indexed-read and durable-commit controls
-use the separate private PostgreSQL fixture on A.
+savings to the native portion of Book birth. B `mxev5tff-fd4c49cf`
+passed 79 mounted HTTP assertions at `dc91cab5c9b62`. It observed
+one home write on each exact single-label case, four on the
+multilingual control, and stable counters on replay. The earlier A
+mix qualifies its own source only. The indexed-read and durable-commit
+controls use the separate private PostgreSQL fixture on A.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-deferred-home/run-local.sh
@@ -5298,6 +5300,7 @@ bash .temp/neon-performance-audit/neon-direct-batch/a-database-controls/run-a.sh
 [Counter, rollback and WAL result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-deferred-home/native-commit-and-wal.log) ·
 [Native Book lock probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-deferred-home/native-lock.log) ·
 [Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-deferred-home/native-mounted.log) ·
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-deferred-home/native-mounted.jsonl) ·
 [A database controls](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/a-database-controls/native-a.log)
 
 ### Isolated A PostgreSQL controls
@@ -5322,7 +5325,50 @@ The control recorded zero skipped requests, failures and retries
 in all four windows. It passed the 2,000 indexed reads/s and
 500 durable commits/s floors for this physical setup. Mixed API
 capacity and large-data placement still require their own evidence.
-The host returned exit zero and began transferring the detailed logs.
+The host returned exit zero and the raw reports and compressed logs
+are present in the evidence directory.
+
+The host reported one nominal 1-TiB data device. At 10 billion
+logical records, the nominal ceiling is 110 bytes per record
+before filesystem use, WAL, either search projection, and free
+space for maintenance and rebuilds. The control table alone
+occupied 189.75 bytes per row at one million rows. This compares a
+specific synthetic table with the device ceiling. The actual large
+scenario still needs a declared object mix and measured physical
+footprint for its own rows, indexes and projections before placement.
 
 [A command output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/a-database-controls/native-a.log) ·
-[A terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/a-database-controls/native-a.jsonl)
+[A terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/a-database-controls/native-a.jsonl) ·
+[Returned settings and results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/a-database-controls/artifacts/summary.json)
+
+### Read published Book card closing inputs together
+
+`68554f3bdea60` joins the covered Book Summary and List input
+reads on the existing repeatable-read FINAL client when both use
+the prepared anonymous Access path. Each reader still checks its own
+IDs and visibility. List checks its own stored security floors,
+guarded home and directory evidence, and current facts.
+Summary checks its edition and lookahead. The List read accepts
+the prefetched row only for its own prepared input, client and
+database deadline. The existing independent readers handle other
+card shapes and oversized packets.
+
+Disposable PostgreSQL 19 checked the real compiled opening,
+guarded and stale-guard input packets. Each combined packet matched
+the two separate packets, including the absent embedded Access
+observation for a stale guard. All three cases sent one statement
+instead of two. In four alternating 100-iteration windows the
+local median changed from 97.73 ms to 43.42 ms. This measures only
+the paired native reads in the same transaction. Mounted exact
+first pages, retained continuations and physical replacement still
+need their current receipt. The mounted test requires one joined
+statement and forces a changed List floor after the actual
+withdrawal case to verify recovery before disclosure.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/run-local.sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/run-mounted.sh 68554f3bdea60
+```
+
+[Native query comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/native-query-comparison.log) ·
+[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/native-mounted.log)
