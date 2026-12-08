@@ -14,6 +14,35 @@ import realmSpace from './realm-space.sql';
 import bindingRead from './container-lifecycle-binding.sql';
 import eligibilityRead from './space-eligibility-read.sql';
 
+function useSpaceOpeningOperands(query: { sql: string; params: readonly string[] }, operands: Record<string, string>) {
+  return query.sql
+    .trim()
+    .replace(/;$/, '')
+    .replace(/\$(\d+)\b/g, (_, index: string) => {
+      const operand = operands[query.params[Number(index) - 1]!];
+      if (operand === undefined) throw new TypeError('Unknown Space opening operand');
+      return operand;
+    });
+}
+
+const openingOperands = { route: '$1', id: '$2', at: '$3' };
+const spaceOpening = `WITH admitted_space AS MATERIALIZED (
+  ${useSpaceOpeningOperands(eligibilityRead, openingOperands)}
+)
+SELECT admitted_space.*, slot.realm_id, row_to_json(binding) AS binding
+FROM admitted_space
+LEFT JOIN LATERAL (
+  ${useSpaceOpeningOperands(realmSpace, { ...openingOperands, space: '$2' })}
+) slot ON true
+LEFT JOIN LATERAL (
+  ${useSpaceOpeningOperands(bindingRead, { ...openingOperands, id: 'slot.realm_id', subject: 'NULL' })}
+) binding ON slot.realm_id IS NOT NULL`;
+
+type SpaceOpening = NonNullable<Awaited<ReturnType<typeof eligibilityRead.run>>> & {
+  realm_id: string | null;
+  binding: Awaited<ReturnType<typeof bindingRead.run>>;
+};
+
 /** One routed point read joining only the current exact revision. No authorization is implied. */
 export async function readSpace(
   client: AccessClient,
@@ -58,19 +87,22 @@ export async function readSpaceForViewer(
     context.deadline,
     async (client) => {
       if (check && !(await check(client))) return null;
-      const space = await readSpace(client, spaceId, time);
-      if (!space) return null;
-      const slot = await realmSpace.run(client, { route, space: spaceId, at: time });
-      const realmId = slot?.realm_id ?? null;
-      const binding = realmId ? await bindingRead.run(client, { route, id: realmId, at: time, subject: null }) : null;
-      return { space, realmId, binding };
+      return (
+        (
+          await client.query<SpaceOpening>({
+            name: 'community_space_opening_v1',
+            text: spaceOpening,
+            values: [route, spaceId, time],
+          })
+        ).rows[0] ?? null
+      );
     },
     { isUncertainSettledQueryError: () => true },
   );
   if (!current) return null;
   // Release the Space connection before Access prepares separately anchored evidence.
   // In particular, a pool of one must never need a nested checkout.
-  const realm = current.realmId ? await readRealm(deps, actor, current.realmId, context) : null;
+  const realm = current.realm_id ? await readRealm(deps, actor, current.realm_id, context) : null;
   return withBoundedReadConnection(
     deps.pool,
     context.deadline,
@@ -79,8 +111,8 @@ export async function readSpaceForViewer(
       const final = await readSpace(client, spaceId, time);
       if (
         !final ||
-        final.headRevisionId !== current.space.headRevisionId ||
-        final.lifecycleVersion !== current.space.lifecycleVersion
+        final.headRevisionId !== current.head_revision_id ||
+        final.lifecycleVersion !== current.lifecycle_version
       )
         return null;
       const binding = realm

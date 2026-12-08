@@ -241,7 +241,10 @@ test.serial('anonymous reads a Space and cannot create or update one', async () 
     expect(read.value).toEqual({ space, community: null });
     expect(read.response.headers.get('etag')).toBe(JSON.stringify(head));
     expect(read.response.headers.get(SESSION_HEADER)).toBeNull();
-    expect(trace.records.filter(({ statement }) => statement === spaceRead['~standard'].query.text)).toHaveLength(2);
+    expect(
+      trace.records.filter(({ statement }) => statement.startsWith('WITH admitted_space AS MATERIALIZED')),
+    ).toHaveLength(1);
+    expect(trace.records.filter(({ statement }) => statement === spaceRead['~standard'].query.text)).toHaveLength(1);
   } finally {
     await trace.close();
   }
