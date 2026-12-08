@@ -2462,3 +2462,93 @@ between the holder and final reads.
 [Physical A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/anonymous-detail-access/remote-a.jsonl) ·
 [Local lifetime probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/anonymous-detail-access/check-owner-clock.sh) ·
 [A cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/anonymous-detail-access/cleanup.json)
+
+### Anonymous Detail preparation uses one native holder clock
+
+`2f37f4eb0ed4c` projects the database wall time from the existing mounted anonymous Global Detail
+eligibility point. Access consumes that observation for the exact original's prepared holder check.
+The request's ordinary anonymous Summary batch can consume the same calibration once while it is
+live. Each preparation keeps its own real-time evidence deadline. The holder takes the configured
+policy instant at final verification and still checks the current security revision. The batch takes
+its decision instant on its own native transaction.
+
+The clock lives with one original HTTP read. A changed eligibility capability or a different subject
+invalidates a sample. The Link recovery path prepares the holder again and obtains a fresh sample.
+An expired holder sample falls back to the ordinary database clock read. Account, metered, explicit
+and generic gate preparation use their existing authority.
+
+The local binding probe verified exact actor and pool ownership, invalidation during re-preparation,
+one-time batch reuse and reset when a redirect changes the original binding.
+
+A run `mxe1vlyi-a9d73d2c` passed the three selected native cases at `2f37f4eb0ed4c`, with
+262 assertions. The mounted published Book, including its representative-edition case, preserved
+response parity and the native withdrawal checks. The grouped Detail fixture used a configured
+policy time distinct from PostgreSQL wall time. Both originals retained that policy instant on
+their final holder formulas and used independent clocked eligibility reads. The published path
+used one clocked eligibility statement and zero standalone Access preparation clock queries.
+It recorded 23 SQL submissions, following 25 for the same published fixture in the previous
+qualification. The wrapper exited 1 on the cycle in TypeScript's eligibility type inference.
+`fa047634c7951` declares the capability type explicitly.
+
+[Local clock probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/check-clock-binding.sh)
+· [Scoped A run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/native-a.log)
+· [Scoped run cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/cleanup.json)
+
+### Reusing evidence for the cold Subject publisher
+
+The previous matched fixture took 304.8 seconds from writer registration until both publishers
+covered the seed. The timed offer took 20 seconds. With stock Subject subscription and ACK protocol
+zero, the seed observations show pass one, an unfenced pass two, and a fenced pass three. Discovery
+served generation one before Subject finished. The newer runner observed the same Subject pass
+sequence and completed both publications after 289.2 seconds. The latest observations report at least
+93 raw Subjects, even though the fixture has
+24 selected Books, because the raw count is capped at 93.
+
+The existing held-subscription test establishes one physical pass for 33 Books. The current sparse
+proof's raw-key budget is at most 92. A follow-up cold comparison needs the full mixed fixture's
+writer identities along with the Books. Test the held protocol on the same seed and record which
+bounded proof certifies every raw partition and physical candidate. For a dense cut, carry an
+ordered, independently charged cursor under the current writer fence. Include interruption and
+exact resume before using that proof to remove a whole-generation recheck on the ordinary path.
+[Cold held-subscription control](../../../services/kernel/test/search/held-subscription-fixture-native.test.ts)
+· [Sparse proof budget](../../../services/kernel/src/search/generation-publication.ts#L2256)
+
+### Single-A mixed run after the combined Detail changes
+
+Run `mxe21x8h-aaf2f0cb` pinned `fa047634c7951` and passed the scoped type repair before starting
+the mixed workload in the same allocation. The earlier runner overlay, fixture, issuer and driver
+hashes all match. This run used new accounts and Book IDs with the same fixture shape. One ordinary
+CLI listener kept 32 normal permits, 32 waiting positions, 40 data connections and two funded
+returns. PostgreSQL reported `fsync`, `synchronous_commit` and `full_page_writes` on. The seed became
+visible in both corpora and the unloaded exact reference passed after one temporary readiness refusal.
+The native harness passed 84 assertions.
+
+| Operation | Offered/s | Previous correct within window/s | Current correct within window/s | Failed | Late correct | Unissued |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 67.30 | 81.70 | 13,333 | 33 | 0 |
+| Two exact Search pages and linked Detail | 150 | 0.10 | 0.10 | 2,979 | 19 | 0 |
+| Unique durable Create | 100 | 1.15 | 1.25 | 1,973 | 2 | 0 |
+
+All 20,000 planned arrivals were sent and settled. The on-time fractions are below 95 percent in
+all three lanes, so none has a finite scheduled-arrival p95 or p99. Among successes, the HTTP p95s
+were 589.7 ms for Detail, 2,499.0 ms for complete Search, and 1,847.3 ms for Create. The earlier values
+were 759.1, 2,812.8 and 1,811.5 ms. Detail goodput rose 21.4 percent in the combined comparison.
+The measurements describe the installed combination of the reference, Access formula and clock changes.
+
+Search got 160 exact first pages and 119 exact continuations, up from 126 and 79. Normal entry
+refused 2,708 Search first pages because the queue was full. At the observed first-page completion
+count, even perfect downstream completion would cap timely Search at 8.00 journeys/s. Normal entry
+also refused 98 of the 119 linked Details. Two complete journeys met the cutoff, as in the previous run.
+Mean listener sessions idle in a PostgreSQL transaction fell from 17.78 to 16.87.
+
+Both corpora held all 27 durable births and both publisher checkpoints covered them after
+observation. Replay returned the original HTTP 201 bytes. Discovery had zero pending positions
+before the offer, at client drain and after observation. Subject had zero, one, and zero at those
+same cuts. Its oldest pending position at drain was 29.37 ms. The throughput gate remains open
+because the three current rates fall below 750, 150 and 100.
+
+[Matched run command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/run-mixed-a.sh) ·
+[Verified input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/mixed-input-match.log) ·
+[Native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/mixed-native-a.log) ·
+[Scored outcomes and publication queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/mixed-grade.json) ·
+[Physical run cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/mixed-cleanup.json)
