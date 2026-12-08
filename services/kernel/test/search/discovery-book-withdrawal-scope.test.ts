@@ -2066,7 +2066,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
           target,
           registry: { entries: [{ owner: 'semantic', kind: 'schema:Book' }] } as unknown as DiscoveryRegistry,
           capture: decode<DiscoveryConsumerCaptureInput>(capture),
-          meaning: definition.meaning as PublicFilterProjectionMeaning,
+          meaning: definition.meaning as unknown as PublicFilterProjectionMeaning,
           read: (statement, values) => q(statement.text, ...values),
           remainingInputs,
           scoped,
@@ -2125,7 +2125,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       const outsideIntent = {
         deleted: false,
         repair: false,
-        bookRankFilter: { keywords: [unrelatedTag], wordCount: [150, 300] },
+        bookRankFilter: { keywords: [unrelatedTag], wordCount: [150, 300] as const },
       };
       const outsideBook = newId(route);
       const outsideKey = { id: outsideBook, route, kind: 'schema:Book' };
