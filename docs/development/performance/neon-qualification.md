@@ -5759,6 +5759,16 @@ related Subjects and sources still own those decisions. The
 candidate targets one SQL submission per eligible original,
 including singleton and grouped holders.
 
+C `mxf0df5i-658c6bb4` at `478707e074af2` passed four cases
+and 176 assertions with zero reruns. The SQL trace observed the
+same native holder snapshot and one fewer dedicated permission
+submission per eligible original. The mounted cases exercised
+singleton and grouped replies, a signed read, later withdrawal,
+and a held imported Source withdrawal. The runtime command took
+487.28 seconds, including 356.80 seconds in SQL analysis. Scoped
+formatting and lint passed locally. The full workspace compiler
+was outside this tests-only check.
+
 The paired A comparison uses the same available seed and reference
 across `4e65b7ef4feed` and `478707e074af2`. Gate the offer on
 mounted correctness, then price exact Detail gain, all-route
@@ -5770,4 +5780,7 @@ actual whole-route effect.
 [Historical standalone and mixed workload distinctions](#historical-detail-and-mixed-baselines) ·
 [Prior shared buffer comparison](capacity.md) ·
 [Latest stock activity samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-pit-open-parking/paired-a/artifacts/control/activity.json) ·
+[Mounted Detail command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/run-mounted.sh) ·
+[Mounted Detail output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/native-mounted.log) ·
+[C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/native-mounted.jsonl) ·
 [Matched A runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/run-a.sh)
