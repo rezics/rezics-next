@@ -1,7 +1,6 @@
 import { decidePolicy, type PolicyCatalogue } from '@rezics/access';
 import type { AccessClient, ReadDecisions } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { deadlineClient } from './deadline.ts';
 import { AccessUnavailableError, requireAccessDeadline } from './unavailable.ts';
 
 export type AnonymousSubjectReadObservation = Readonly<{
@@ -74,7 +73,8 @@ export function installAnonymousSubjectRead(
   let byVisibility: Readonly<{ visible: boolean; hidden: boolean }> | undefined;
   installed.set(handle, {
     async read(client, load, close) {
-      const { row, observation } = await load(deadlineClient(client, deadline), databaseDeadline);
+      // The owner retains the caller's read lifetime even if this packet cannot use Access.
+      const { row, observation } = await load(client, databaseDeadline);
       if (!observation) return close(row);
       const observed = new Set(observation.ids);
       let usable = true;
