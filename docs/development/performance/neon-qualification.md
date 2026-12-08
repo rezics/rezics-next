@@ -29,13 +29,13 @@ native Book identity check.
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
 | P0-6 revision-lane and freshness collisions | Incomplete | The lane-only expansion and detached freshness write experiments regressed matched mixed throughput. Ready dispatch, matched publication and WAL attribution are recorded in `bb565b71a9f10`, `d63b5587d860d` and `6e9192359e522`. Qualification needs fewer occupied commits and correct advancement in both owners. |
 | P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Revision `e4fecf0cd9044` adopts one immutable signed window for overlapping exact Book queries. Revisions `8b2361f566bd4` and `83307c5bc1a4d` reuse the paid native rank and release its physical PIT before independent continuations. Ordinary stock first-page grouping and the remaining stateful retirement paths still need qualification. [Signed windows](#overlapping-complete-book-rank-windows) · [Ordinary stock ranks](#ordinary-book-rank-retention) |
-| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. `95a73d37fa9c8` saves one indexed identity setup submission. `4ea92efdca689` combines the ordinary mixed Discovery release and allocation lookup. `4f029ad842332` combines initial keyword scope and reserved Book dispatch. `4e8e0b28d7c7d` reuses the original owner proof inside named START. |
+| P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. `95a73d37fa9c8` saves one indexed identity setup submission. `4ea92efdca689` combines the ordinary mixed Discovery release and allocation lookup. `4f029ad842332` combines initial keyword scope and reserved Book dispatch. `4e8e0b28d7c7d` reuses the original owner proof inside named START. `68554f3bdea60` combines the Book card Summary and List inputs on the retained FINAL snapshot. The mounted Book regression passed on rerun. [Closing inputs](#read-published-book-card-closing-inputs-together) |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. `64d028fd6c2d5` applies the singleton keyword proof to stock PIT ranks and reaches each sparse fixture pair in one first-page DFS window. The general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. `edb8ac1c404e2` counts the same native validation bytes without re-encoding. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. [Native meter](#native-validation-byte-accounting) |
 | P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. `6aef64da5ecba` releases Discovery relay grants during reverse-credit reads. The durable-ready switch and birth-only lookup bypass are declined. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
-| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. `75864dd7f4171` removes one Source allocation submission on the ordinary single-label path. [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
+| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. `0588ff6e91d80` combines the insert and shared hold inside the locator trigger. `774aede0d5a7a` creates the Subject and first revision together. `165b7e422b6c0` coalesces authority writes for the same home and transaction. `75864dd7f4171` removes one Source allocation submission on the ordinary single-label path. `dc91cab5c9b62` consolidates four Book home writes into one on the exact initial label path. [Book counters](#apply-exact-book-counters-once-at-initial-label-close) · [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
-| P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions, temporal GiST replacement and the 1B/3B/10B multi-shard design still require owner-specific layout and native scale qualification. |
+| P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions and temporal GiST replacement still require owner-specific layout and native scale qualification. On A, required fixed-width values alone rule out 10B Books with their original Source sets on the current device. The 1B/3B and mixed-object placements remain open. [Book storage floor](#book-storage-floor-on-a) |
 | P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `b008c2b2eb99a` removes the Global Subject subview round trip. The combined Subject view and Search facets proposals and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
 | P1-5 maintenance and unaudited domains | Incomplete | `07130bf576972` and `e09311e3d5ecc` add the committed Messaging wake and validate its recipients. `f12a46a3f9a3c` and `97f7b3d9c3ba7` close the Library export control. Keep the remaining domain growth and correctness items open against their own contracts. |
 
@@ -59,7 +59,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Q31 bounded text and prefix | Implemented | `66a9584af4271` preserves a third result for incomplete text and prefix, including under Boolean negation, and passes unresolved candidates to the caller. The existing native case exercises cap-plus-one current text under index lag through Search, continuation and Suggest. A pinned receipt for that specific case remains open in this audit. [Native case](../../../services/kernel/test/search/current-text-coverage-native.test.ts) |
 | Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
 | Q2 universal stateless cursors and zero WAL | Declined | Exact retirement, lost replies, selected population and continued current disclosure require recoverable witness state. The selected bound-preserving Home and Search mechanisms are `2b1dfc0af0663`, `ac5cd68345fca` and `11af549861a45`. |
-| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. `3d5225df5e12b` and `b136d7f37fc49` reduce the direct retained opening from three native exchanges to one. The mixed comparison declined shared FINAL after no shared closes committed. External Search still needs the native Source, disclosure and physical generation witnesses. [Retained opening](#native-opening-for-retained-book-ranks) · [Shared FINAL comparison](#retained-book-opening-and-final-mixed-comparison) |
+| Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. `3d5225df5e12b` and `b136d7f37fc49` reduce the direct retained opening from three native exchanges to one. The mixed comparison declined shared FINAL after no shared closes committed. `68554f3bdea60` combines two covered FINAL inputs while keeping independent live evidence. External Search still needs the native Source, disclosure and physical generation witnesses. [Closing inputs](#read-published-book-card-closing-inputs-together) · [Retained opening](#native-opening-for-retained-book-ranks) · [Shared FINAL comparison](#retained-book-opening-and-final-mixed-comparison) |
 | Phase 2 transaction-only erasure pointer and local rate bucket | Declined | Immutable Source and each recoverable artifact/role must remain discoverable. Speculative replica credits can strand unused quota, and charging within a rolled-back command changes the accepted-attempt budget. Exact duplicate capture removal and birth name changes are installed. |
 | Phase 2 asynchronous Context, effect receipts and Auth consent | Implemented | `1eacbebb65240` moves Context repair to its native worker, `be443686df82d` batches Source roles, and `c983f9575c006` groups contiguous receipt-only admissions. The current Auth consent worker advances a bounded account/client page. Higher fanout and release qualification remain distinct gates. |
 | Phase 2 fused Create and cross-home transport | Incomplete | `792d39f9bee81` runs the ordinary single-label Source membership, Fact, subject count, initial Page and Source seal in one native exchange when the Page closes immediately. Current authority, the real receipt and outbox fence, deferred validation and durable commit retain their boundaries. Shared bulk can keep separate, ordered per-home checkpoint acknowledgements. A claim that a Book has never been cited needs authoritative current credit evidence before skipping the reverse lookup. |
@@ -5359,16 +5359,72 @@ the two separate packets, including the absent embedded Access
 observation for a stale guard. All three cases sent one statement
 instead of two. In four alternating 100-iteration windows the
 local median changed from 97.73 ms to 43.42 ms. This measures only
-the paired native reads in the same transaction. Mounted exact
-first pages, retained continuations and physical replacement still
-need their current receipt. The mounted test requires one joined
-statement and forces a changed List floor after the actual
-withdrawal case to verify recovery before disclosure.
+the paired native reads in the same transaction.
+
+Mounted B `mxevlpi4-a5af046f` used `68554f3bdea60` with durable
+settings and both ordinary publishers. Its first attempt reached
+252 assertions, then refused the pre-withdrawal first page with a
+409 after the Subject home position changed during the request.
+The runner's isolated retry passed all 407 assertions and returned
+exit zero. It covered exact first pages, retained continuations,
+durable creation and replay, both publication paths, physical
+Discovery replacement and current withdrawal. The warm first page
+executed one joined statement. A deliberately changed List floor
+after the real withdrawal forced stock recovery and returned the
+exact remaining IDs.
+
+The paired A diagnostic compares `dc91cab5c9b62` with
+`68554f3bdea60` on one listener. It clones a single seed for the
+two arms, keeps the 32-permit and 40-connection bounds, and offers
+750 Detail, 150 Search journeys and 100 durable Create requests
+per second for 20 seconds per arm. The control runs first. Both
+arms retain the same durability and publisher configuration.
+Compare complete correct operations and Search permit time,
+including the closing segment, before attributing a throughput
+gain to the joined read. Both terminal grades are pending.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/run-local.sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/run-mounted.sh 68554f3bdea60
+bash .temp/neon-performance-audit/neon-direct-batch/book-card-close-paired/run-a.sh dc91cab5c9b62 68554f3bdea60
 ```
 
 [Native query comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/native-query-comparison.log) ·
-[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/native-mounted.log)
+[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/native-mounted.log) ·
+[B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-card-close-inputs/native-mounted.jsonl) ·
+[Paired A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-card-close-paired/pair-a.log)
+
+### Book storage floor on A
+
+Neon's all-Book sensitivity case uses one ordinary authored
+single-label Book per logical record. Retain the Subject, its first
+revision and its original sealed Source set for every Book. The
+placement assumes both Subject and Discovery projections on A.
+In disposable PostgreSQL 19 at `68554f3bdea60`, the installed
+catalog shows 57, 48 and 37 bytes of mandatory fixed-width
+attributes in those three rows respectively. The bound counts
+one row of each per Book. The other stored rows and values,
+heap metadata, PostgreSQL indexes, both Search projections,
+WAL and rebuild headroom all add space.
+
+| Books | Lower bound | Nominal 1 TiB device |
+| ---: | ---: | --- |
+| 1 billion | 132.25 GiB | Footprint still open |
+| 3 billion | 396.74 GiB | Footprint still open |
+| 10 billion | 1,322.48 GiB | Cannot fit |
+
+The 10B Book scenario exceeds the device before sizing the
+working set or peak physical footprint. Decline qualification on
+the current layout and host. Native partitioning changes routing
+and maintenance but leaves this fixed-width payload floor.
+Reopen this scenario with larger placement or a representation
+that changes the per-Book floor while preserving original history,
+Source provenance, withdrawal and both indexes. A mixed-object
+scenario needs its own pinned object mix and footprint.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-scale-floor/run-local.sh
+```
+
+[Catalog calculation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scale-floor/catalog.sql) ·
+[Native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scale-floor/floor.log)
