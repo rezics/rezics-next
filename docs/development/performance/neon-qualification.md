@@ -5850,3 +5850,56 @@ physical index contents and empty publication queues before either arm.
 [Matched inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/paired-inputs.sha256) ·
 [Trace overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/common-tracked-overlay.diff) ·
 [Harness archive](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-identity-access/paired-a/untracked-harness.tar.gz)
+
+### Native Book candidate Access at the ranked identity cut
+
+The stock path opens a bounded current identity read after receiving the
+ranked originals. The earlier sequence observed the same candidates on
+a separate floor snapshot, checked the floor against the current
+identity, and sent a separate anonymous permission statement. Revision
+`127fc40682331` uses the existing native Access decision on the current
+identity snapshot for a direct single Book window with a verified base
+release. PostgreSQL observes the active Global owner, installed meaning,
+current Subject visibility, current privacy head and the evidence budget
+on that cut. The previously prepared native Access formula consumes the
+observed IDs. Terms and keyword inputs belong to the same identity
+checkout. The continuation still owns its native rank, Source and
+withdrawal checks. Merged identity windows, retained projection work and
+other Access implementations continue through their original bound path.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-native-candidate-access/run-mounted.sh 127fc40682331
+```
+
+The native fixture compares the direct and ordinary identity paths,
+checks that the direct path sends one indexed snapshot setup, and
+requires exact candidate rows and selected terms. The mounted Book
+fixture covers ordered first pages, continuations, linked Detail,
+withdrawal, replacement, Create replay and both physical publishers.
+The runner uses the existing durability overlay and pins the candidate.
+
+Current scalar and keyword evidence still closes with the native exact
+rank and current Source. The opening read projects terms before the
+service selects the consumed prefix. FINAL reopens the same candidate
+content and revalidates the prefix before committing the durable window.
+In a prior mounted test there were six candidate-content statements for
+three exact first pages. The latest A control spent 316.34 permit-ms per
+exact first page between presentation and FINAL. That interval contains
+other work, including rank, transport and card checks. The opening
+candidate read also occurs before the query marker.
+
+To combine the post-ranking work, start the existing native FINAL role
+after the physical check and supply its exact client to the candidate
+read. Select the visible prefix, lookahead and cards on that client.
+Then write the existing completion, seal and Source proof in order.
+The current-text matcher can require OpenSearch analysis for either a
+query literal or a newly observed value. A combined cut needs exact
+completed tokens from the same incarnation before using its candidate
+observations, with the existing independent path on a miss. The
+complete-path comparison should show one candidate-content execution
+per qualifying page and include warm and cold text, withdrawal after
+ranking, and continuation custody. Measure the fraction that qualifies
+and permit cost before a further mixed capacity run.
+
+[Earlier paired SQL counts](#shared-retained-rank-final) ·
+[Runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-candidate-access/run-mounted.sh)
