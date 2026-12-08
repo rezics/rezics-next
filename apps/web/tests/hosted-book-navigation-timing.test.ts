@@ -82,7 +82,7 @@ test('an aborted visit never renders a chapter after neighbor reads', async () =
 });
 
 test.each(['contents', 'chapter'] as const)(
-  '%s overlaps initial publication reads but fences downstream content until both succeed',
+  '%s overlaps opening and closing publication reads and waits for both before disclosure',
   async (kind) => {
     const book = createIllustrativeHostedBook('moved');
     const { api } = await book.ready;
@@ -90,6 +90,9 @@ test.each(['contents', 'chapter'] as const)(
     const started: Array<string | null> = [];
     const frozenStarted = Promise.withResolvers<void>();
     const allowFrozen = Promise.withResolvers<void>();
+    const closingStarted = Promise.withResolvers<void>();
+    const allowClosing = Promise.withResolvers<void>();
+    let finished = false;
     let contentReads = 0;
     const pending = readHostedBook(
       {
@@ -99,6 +102,10 @@ test.each(['contents', 'chapter'] as const)(
           if (started.length === 1) {
             frozenStarted.resolve();
             await allowFrozen.promise;
+          }
+          if (started.length === 3) {
+            closingStarted.resolve();
+            await allowClosing.promise;
           }
           return api.catalogue(id, query);
         },
@@ -122,11 +129,21 @@ test.each(['contents', 'chapter'] as const)(
       { address, locale: 'en', limit: 40, ancestorLimit: 24 },
       'Native book',
       new AbortController().signal,
-    );
+    ).finally(() => {
+      finished = true;
+    });
     await frozenStarted.promise;
     const inFlight = [...started];
     const contentWhileWaiting = contentReads;
     allowFrozen.resolve();
+    await closingStarted.promise;
+    try {
+      expect(started).toEqual([ids.release, null, ids.release, null]);
+      expect(contentReads).toBe(1);
+      expect(finished).toBe(false);
+    } finally {
+      allowClosing.resolve();
+    }
     const result = await pending;
     expect(inFlight).toEqual([ids.release, null]);
     expect(contentWhileWaiting).toBe(0);
@@ -135,6 +152,36 @@ test.each(['contents', 'chapter'] as const)(
     expect(started).toEqual([ids.release, null, ids.release, null]);
   },
 );
+
+test('a retained revision change keeps precedence over the concurrent current denial', async () => {
+  const book = createIllustrativeHostedBook('moved');
+  const { api } = await book.ready;
+  const releaseRetained = Promise.withResolvers<void>();
+  const retainedStarted = Promise.withResolvers<void>();
+  let reads = 0;
+  const pending = readHostedBook(
+    {
+      ...api,
+      async catalogue(id, query) {
+        if (++reads <= 2) return api.catalogue(id, query);
+        if (!query.revisionId) return { state: 'denied' };
+        retainedStarted.resolve();
+        await releaseRetained.promise;
+        return api.catalogue(id, { kind: 'publication' });
+      },
+    },
+    { address: book.contents(), locale: 'en', limit: 40, ancestorLimit: 24 },
+    'Native book',
+    new AbortController().signal,
+  );
+  await retainedStarted.promise;
+  try {
+    expect(reads).toBe(4);
+  } finally {
+    releaseRetained.resolve();
+  }
+  expect(await pending).toEqual({ state: 'changed' });
+});
 
 test('initial frozen denial takes precedence over an earlier failure of the concurrent current read', async () => {
   const book = createIllustrativeHostedBook('moved');

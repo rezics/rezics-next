@@ -466,11 +466,21 @@ export async function readHostedBook(
         },
       };
     }
-    // Each operation carries native admission. Reobserve both release access and current context before disclosure.
-    const retained = await read(() => api.catalogue(publication.id, selectedQuery));
-    if (!sameRevision(retained, frozen)) return { state: 'changed' };
-    const latest = await read(() => api.catalogue(publication.id, { kind: 'publication' }));
-    if (!sameRevision(latest, now)) return { state: 'changed' };
+    // Both native admissions run after content assembly. Keep the retained
+    // release's failure precedence and close the two exact revision cuts.
+    const confirm = async (observed: Promise<HostedRevision>, expected: HostedRevision) => {
+      if (!sameRevision(await observed, expected)) throw new FailedRead({ state: 'changed' });
+    };
+    await parallelInOrder(
+      confirm(
+        read(() => api.catalogue(publication.id, selectedQuery)),
+        frozen,
+      ),
+      confirm(
+        read(() => api.catalogue(publication.id, { kind: 'publication' })),
+        now,
+      ),
+    );
     live();
     return result.state === 'ready' && bookPageMatches(request, result.page) ? result : { state: 'unavailable' };
   } catch (error) {
