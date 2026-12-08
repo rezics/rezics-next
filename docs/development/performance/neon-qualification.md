@@ -5145,3 +5145,35 @@ mounted regression or a capacity claim.
 
 [Probe command source](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-compile-polarity/compare.ts) ·
 [Probe result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-compile-polarity/comparison.log)
+
+### Combine the Book label's visibility and canonical home counts
+
+`ddb21fb86c9bc` gives the initial native label body one way to
+fold the visible increment into the canonical label trigger's
+existing home update. It applies when that trigger verifies the
+exact born Subject, first revision, current erasure Source and
+seeded name. It still advances the native identity witnesses and
+requeues Subject Page bootstrap when a home first becomes visible.
+If the exact name proof fails, the existing independent increments
+still apply. The Subject insertion and identity mapping keep their
+own current home writes.
+
+The PostgreSQL 19 probe measured two label-phase home writes before
+the migration and one after for an exact initial label. Both advanced
+the canonical generation by two and visible count by one. A changed
+name used two writes in both cases and produced the actual label.
+Both arms advanced a completed Subject Page bootstrap to its next
+pending revision on first visibility. The installed functions matched
+the schema dump. The mounted fixture measures the entire Create
+transaction and its unchanged counters on replay. The bulk error
+fixture now injects an error at the actual native Subject write
+and uses its own receipt key. The two fixtures share one mounted
+batch. The ongoing A mix predates this change.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-partition-counters/run-local.sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-partition-counters/run-mounted.sh ddb21fb86c9bc
+```
+
+[PostgreSQL comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-local-bootstrap.log) ·
+[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-partition-counters/native-mounted.log)
