@@ -1240,7 +1240,10 @@ function restoreDefinition(
   };
 }
 const handoffServingPit = readFileSync(new URL('./public-filter-source-handoff-pit.sql', import.meta.url), 'utf8');
-const mixedReconciliation = readFileSync(new URL('./public-filter-mixed-reconcile.sql-fragment', import.meta.url), 'utf8');
+const mixedReconciliation = readFileSync(
+  new URL('./public-filter-mixed-reconcile.sql-fragment', import.meta.url),
+  'utf8',
+);
 const mixedPendingOriginal = readFileSync(
   new URL('./public-filter-mixed-pending-original.sql-fragment', import.meta.url),
   'utf8',
@@ -3633,17 +3636,18 @@ export function createNativePublicFilterSourceBinding(
       const target = { ...request.target };
       const prepareOpen = request.prepareOpen;
       const attempt = randomUUID();
-      const opened = await run(context, (cost) =>
-        withBoundedCommandConnection(
+      const opened = await run(context, (cost) => {
+        const dependencies = ports.search.deriveDependencyKeys(meaning, capture);
+        const keys = [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort();
+        const bytes = encode(capture);
+        const encodedDependencies = JSON.stringify(dependencies);
+        return withBoundedCommandConnection(
           pool,
           context.deadline,
           async (db) => {
             // Each native statement gets a fresh publication snapshot. A result
             // from the attachment alone cannot grant physical PIT dispatch.
             await db.query('BEGIN ISOLATION LEVEL READ COMMITTED');
-            const dependencies = ports.search.deriveDependencyKeys(meaning, capture);
-            const keys = [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort();
-            const bytes = encode(capture);
             const attached = await db.query<
               CutWitness &
                 DefinitionRow & {
@@ -3663,7 +3667,7 @@ export function createNativePublicFilterSourceBinding(
                 routeDigest,
                 meaning.digest,
                 bytes,
-                JSON.stringify(dependencies),
+                encodedDependencies,
                 keys,
                 attempt,
                 context.deadline,
@@ -3753,8 +3757,8 @@ export function createNativePublicFilterSourceBinding(
             return { ...result, cost, rankedOpen: { ...rankedOpen, cost: rankCost } };
           },
           { isUncertainSettledQueryError: () => true },
-        ),
-      );
+        );
+      });
       if (opened.status === 'begun')
         for (const key of Object.keys(opened.cost) as (keyof BindingCost)[])
           opened.cost[key] -= opened.rankedOpen.cost[key];
