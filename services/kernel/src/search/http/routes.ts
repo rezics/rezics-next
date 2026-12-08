@@ -34,6 +34,7 @@ import { t } from 'elysia';
 import type { Static } from 'typebox';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
+import { BOOK_DETAIL_ADMISSION_HEADER, issueBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { customMethod } from '../../http/custom-method.ts';
 import { noteKernelSearchMode } from '../../telemetry.ts';
 import { ProblemError } from '../../http/problem-error.ts';
@@ -665,6 +666,13 @@ export function searchRoutes<App>(
           );
           if (rankRequest && continuedRank && page.next === continuedRank && bookDisclosure.state === 'confirmed')
             bookRankContinuations.issue(admission, rankRequest, continuedRank);
+          if (rankRequest && body.cursor && bookDisclosure.state === 'confirmed' && 'hits' in page) {
+            const originals = page.hits.flatMap(({ key }) =>
+              key.owner === 'semantic' && key.kind === 'schema:Book' ? [key.id] : [],
+            );
+            const credit = issueBookDetailAdmission(admission, body.cursor, originals);
+            if (credit) set.headers[BOOK_DETAIL_ADMISSION_HEADER] = credit;
+          }
           return {
             ...page,
             ...(emptyRecovery ? { emptyRecovery } : {}),

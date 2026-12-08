@@ -5,6 +5,7 @@ import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bookPopulationGenericPlans } from '../../src/semantic/public-filter-coverage-population.ts';
+import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/book-detail-admission.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
 import * as discoveryFilter from '../../src/search/discovery-filter.ts';
@@ -399,6 +400,34 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(ordinaryLast.body.hits).toEqual(first.hits.slice(1));
     expect(ordinaryLast.body.next).toBeNull();
     await Promise.all(ordinary);
+    const credit = ordinaryLast.response.headers.get(BOOK_DETAIL_ADMISSION_HEADER);
+    expect(credit).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const linkedBook = ordinaryLast.body.hits![0]!.key.id;
+    const readDetail = (id: string, admissionCredit?: string) =>
+      fetch(new URL('/v1/subjects/' + id, origin), {
+        ...(admissionCredit && { headers: { [BOOK_DETAIL_ADMISSION_HEADER]: admissionCredit } }),
+      });
+    const detailBlock = blockAtPit();
+    const detailHolder = send(10);
+    const detailCompetitors: ReturnType<typeof send>[] = [];
+    let linked: Promise<Response>;
+    try {
+      await reach(detailBlock.reached, 'The ordinary search did not hold the only permit for linked Detail', 2_000);
+      detailCompetitors.push(...[11, 12, 13, 14].map((limit) => send(limit)));
+      await Bun.sleep(75);
+      expect((await readDetail(linkedBook)).status).toBe(503);
+      expect((await readDetail(first.hits[0]!.key.id, credit!)).status).toBe(503);
+      linked = readDetail(linkedBook, credit!);
+      expect((await Promise.race(detailCompetitors)).response.status).toBe(503);
+      expect((await readDetail(linkedBook, credit!)).status).toBe(503);
+    } finally {
+      detailBlock.release();
+    }
+    expect((await detailHolder).response.status).toBe(200);
+    const linkedDetail = await linked;
+    expect(linkedDetail.status).toBe(200);
+    expect((await linkedDetail.json()).subject).toMatchObject({ id: linkedBook, type: 'schema:Book' });
+    await Promise.all(detailCompetitors);
     await until('The complete Book rank kept its physical PIT', 30_000, async () => {
       const { rows } = await fixture.inspect<{ released: boolean }>(
         `SELECT count(*) FILTER (WHERE state='owned')=0 AND count(*) FILTER (WHERE state='released')>0 AS released

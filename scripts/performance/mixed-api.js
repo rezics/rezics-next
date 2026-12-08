@@ -480,7 +480,11 @@ function readBookJourney(row, steps) {
   if (!second.found) return second;
   const id = second.body.hits[0].key.id;
   const start = Date.now();
-  const response = request('subject.read', `/v1/subjects/${id}`, 'GET');
+  const args = requestArgs('subject.read', `/v1/subjects/${id}`, 'GET');
+  const admissionHeader = 'X-Rezics-Book-Detail-Admission';
+  const credit = second.response.headers[admissionHeader];
+  if (credit) args[3].headers[admissionHeader] = credit;
+  const response = http.request(...args);
   const body = value(response);
   const detail = body?.subject;
   const found =

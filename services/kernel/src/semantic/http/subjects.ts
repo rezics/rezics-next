@@ -1,4 +1,5 @@
 import { requireLiveJob } from '../../http/admission.ts';
+import { BOOK_DETAIL_ADMISSION_HEADER, claimBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { parseSelectedSynopsis } from '../selected-synopsis.ts';
 import {
@@ -1370,6 +1371,18 @@ function subjectRoutes(
         const requestAccess = access();
         const observeMissingCheckpoint =
           request.headers.get('x-rezics-walk-subject-read') === 'source-scheme' && isImportCatalogueWalk();
+        const ordinary =
+          actor.kind === 'anonymous' &&
+          (query.context === undefined || query.context === GLOBAL_CONTEXT) &&
+          !request.headers.has(SESSION_HEADER) &&
+          !query.includeViewerActions &&
+          !query.includeDocuments &&
+          !selectedSynopsis &&
+          !reviewIdentity &&
+          !observeMissingCheckpoint &&
+          !readsPrivateStatements();
+        let followUp =
+          ordinary && claimBookDetailAdmission(admission, request.headers.get(BOOK_DETAIL_ADMISSION_HEADER), params.id);
         const readDetail = (onNativeStart?: () => void) => {
           const permissionClock =
             actor.kind === 'anonymous' && (query.context ?? GLOBAL_CONTEXT) === GLOBAL_CONTEXT
@@ -1435,11 +1448,19 @@ function subjectRoutes(
                 return preparedSummaryBatch;
               },
             },
-            runNative: (read) =>
-              admission.run('normal', job, (permit) => {
-                onNativeStart?.();
-                return read(permit);
-              }),
+            runNative: (read) => {
+              const stage = followUp ? 'continuation' : 'entry';
+              followUp = false;
+              return admission.run(
+                'normal',
+                job,
+                (permit) => {
+                  onNativeStart?.();
+                  return read(permit);
+                },
+                stage,
+              );
+            },
             readAs: (read) => readStatementAs(pool, access(), actor, job.deadline, read),
             seen: [...session.components],
             observeMissingCheckpoint,
@@ -1450,20 +1471,16 @@ function subjectRoutes(
             ...(bindings ? { viewerActionBindings: bindings } : {}),
           });
         };
-        const share =
-          pendingDetails &&
-          actor.kind === 'anonymous' &&
-          (query.context === undefined || query.context === GLOBAL_CONTEXT) &&
-          !request.headers.has(SESSION_HEADER) &&
-          !query.includeViewerActions &&
-          !query.includeDocuments &&
-          !selectedSynopsis &&
-          !reviewIdentity &&
-          !observeMissingCheckpoint &&
-          !readsPrivateStatements();
-        const result = share
-          ? await pendingDetails.read(requestAccess, JSON.stringify([params.id, languages]), admission, job, readDetail)
-          : await readDetail();
+        const result =
+          pendingDetails && ordinary
+            ? await pendingDetails.read(
+                requestAccess,
+                JSON.stringify([params.id, languages]),
+                admission,
+                job,
+                readDetail,
+              )
+            : await readDetail();
         if (result.kind === 'not-found') throw new ProblemError('not_found');
         if (result.kind === 'redirect') {
           set.status = 308;

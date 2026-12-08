@@ -2309,6 +2309,12 @@ ordinary starts separate preferred starts. A missing credit follows ordinary adm
 current native Source, Access and disclosure checks. [Admission scheduler](../http/admission.ts) ·
 [Continuation binding](http/stock-book-rank-openings.ts)
 
+A confirmed anonymous Book continuation can return `X-Rezics-Book-Detail-Admission`.
+Forward it on an ordinary anonymous Global Detail read of a Book from that page. The credit
+can fund one read, uses the same listener's preferred continuation queue, and expires after
+one normal request deadline. Detail performs its ordinary live authority, Source, and
+disclosure checks after scheduling. [Credit binding](../http/book-detail-admission.ts)
+
 The pinned Search image packages the [Book rank receiver](../../db/search/opensearch/book-rank-receiver).
 It registers its native interfaces only when the engine process receives distinct 32-byte hex keys in
 `REZICS_BOOK_RANK_REQUEST_KEY` and `REZICS_BOOK_RANK_RECEIPT_KEY`. A new engine process creates a new
