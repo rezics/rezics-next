@@ -1473,7 +1473,8 @@ export function createSearchWriterGuard(options: {
       for (const key of Object.keys(cost) as (keyof SearchPublicFilterCost)[]) cost[key] += completion.cost[key];
       publicationDeadline(context);
       if (completion.status !== 'complete') {
-        if (allowProgress && job.subscription_protocol === 1 && completion.status === 'pending' && completion.advanced)
+        // Both Subject protocols can commit part of the original Source settlement after writer drain.
+        if (allowProgress && job.family === 'subjects' && completion.status === 'pending' && completion.advanced)
           return settlingPublication;
         if ('reason' in completion && completion.reason === 'deadline') throw new PublicationPending('deadline');
         if (completion.status === 'unavailable')
