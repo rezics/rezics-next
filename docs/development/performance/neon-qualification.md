@@ -2236,3 +2236,70 @@ Book reference closes. This keeps cold setup, accepted work and load failure att
 [Mixed score](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/grade.json) ·
 [Detail batch counters](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/primary-grade.json) ·
 [Early harness stop and cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/scored-stopped-cleanup.json)
+
+### Fewer exchanges at the Book closing snapshot
+
+The previous lease trace found 110 of 121 joined idle-in-transaction samples before the client received
+ReadyForQuery. Source inspection found the relevant OpenSearch checks and card recovery outside the closing
+transaction. Reducing dependent native submissions targets an observed source of occupancy. Moving the
+closing Access check before the engine read would admit stale exposure or Subject authority.
+
+`b5174b702622c` reads the authoritative time, the Global home and both temporal exposure groups in one
+statement on the closing client. It lends the returned time to the original current Subject Access check
+and releases it when that callback settles. The configured clock and transaction-clock fallback retain
+their prior meaning. A move or a missing Global home still prevents disclosure. This removes one acknowledged
+exchange from the mounted anonymous Book close, including retained pages.
+
+`f3e9ef667cebc` supplies the exact sealed Definitions digest and activation head to native Book presentation.
+Keyword and content checks can use that observation for up to two fewer pointer reads on the same SQL snapshot.
+An unbound or replaced Book publication supplies no activation. The positive seal still requires the current
+head as well as the digest, so reactivating the same definition body cannot qualify stale evidence. The
+mounted Search, Source and Book visibility checks keep their existing closing order.
+
+The source-bound A batch `mxdyssx6-8d0e8e24` at `b5174b702622c` passed the seal test, including
+same-digest reactivation. The mounted journey returned exact first pages, grouped originals and retained
+continuations. Its final result was unavailable after the SSH stream disconnected. The native terminal receipt
+reported exit 1 and reconciliation verified resource cleanup. The test batch also exposed fixture typing issues
+and a missing-partition stub that still returned zero rows. Revisions `542b98ce11b06` and `d91d996bba471`
+repair the fixtures. No selected production source had a compiler error in the A batch. C runs
+`mxdyy64c-0eeaf58a` and `mxdzafxq-e24bb0e2` both reached their lifetime limit after starting the test database
+and before the selected gate case. The second run used tests-only mode. Cleanup was verified for both.
+The gate case moved to A and passed 16 assertions at `d91d996bba471` in `mxdzlxmr-4d50ec1f`. It covers the
+configured instant, the transaction clock, empty and moved partitions, group order and release of the time
+after the callback. The valid seal result is reused. The 750/150/100 capacity result still belongs to
+`9a1140b1900cb`.
+
+The shorter A batch `mxdz7tsd-5a33107e` at `d91d996bba471` passed the mounted Book journey, the precise
+exposure and Access callback, and the imported-source Detail withdrawal, with 657 assertions in three files.
+The journey covered grouped first pages, retained continuations after PIT release, both publication owners,
+a Discovery rebuild, durable Create replay and recovery after an exact withdrawal. One Create reached an exact
+ranked page 505.72 ms after acknowledgement with no restarts. Anonymous withdrawal convergence
+observed one fail-closed restart before the surviving results returned. A separate interrupted Subject publisher
+check still uses its earlier revision-qualified receipt.
+
+For the 10 successful mounted requests with a single ordered set of capture, query, presentation and final
+markers, median allocation-to-capture was 72.53 ms and presentation-to-final was 71.26 ms. The three
+matching requests without a capture marker spent a median 40.50 ms from presentation to final. These are
+stage timings of the native fixture. They identify capture and closure as available work and leave timed
+capacity and any isolated before/after latency comparison open.
+
+`e0a6add4905ba` derives and encodes the named Book request's dependency keys and capture before checking
+out the connection. The Source attachment and the fresh rank admission still use their original read-committed
+transaction and exact inputs before permitting PIT dispatch. Formatting, lint and diff checks pass. This
+change follows the pinned mounted run and will enter the next combined candidate check.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --bind-source --estimate-ms 170000 --max-ms 650000 . -- \
+  env KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/access/gates/group-snapshot.test.ts -- \
+  --test-name-pattern '^the Global partition witness and ordered temporal openings share the same native read$'
+```
+
+[Consolidated native command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/run-a.sh) ·
+[Consolidated A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/native-a.log) ·
+[A terminal reconciliation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/a-settlement.json) ·
+[C check timeout](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/gate-compiler-timeout.log) ·
+[C tests-only timeout](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/gate-tests-only-timeout.log) ·
+[Exposure fixture follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/gate-native.log) ·
+[Mounted A follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/serving-native-a.log) ·
+[Returned native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/serving-kernel.log)
