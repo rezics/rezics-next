@@ -4544,3 +4544,22 @@ on the previous measured pin.
 [Durable overlay inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-final-keyword/durable-input.sha256) ·
 [Mounted log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-final-keyword/durable-fixed.log) ·
 [Mounted receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/retained-final-keyword/durable-fixed.jsonl)
+
+The next A diagnostic `mxep5p9w-c054e303` pinned `4db3a759f4b4b`
+with both ordinary publishers and durable PostgreSQL. A private
+overlay would log opening and closing owner coordinates only on a
+refusal and read the bounded outbox interval on the failing snapshot.
+It would also send one diagnostic fresh request in the same setup
+after a 409 while preserving the first request's assertion. The run
+passed all 370 assertions on its first attempt. None of those
+diagnostic branches fired. The fresh post-withdrawal single page,
+editor page and full size-one sequence each returned the exact
+survivors. The stale pre-withdrawal cursor was still refused. Full
+publication convergence took three attempts without a restart.
+No production proof or fixture acceptance changed. The earlier two
+refusals remain evidence of intermittent current-home movement, with
+the individual outbox event still unknown.
+
+[Diagnostic patch and input hash](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-home-advance/probe.patch) ·
+[A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-home-advance/native-a.log) ·
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-home-advance/native-a.jsonl)
