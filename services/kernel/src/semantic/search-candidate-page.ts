@@ -41,7 +41,7 @@ import {
   SEMANTIC_LOCATOR_ADVANCED,
   SEMANTIC_LOCATOR_SCHEDULED,
 } from './erasure-locator-receipt.ts';
-import { withoutFencedEntries } from './fences.ts';
+import { fencedIds, withoutFencedEntries, type CandidateSource } from './fences.ts';
 import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
 import type { PublicFilterBookKeyword } from './public-filter-source-contract.ts';
 import { ownsNativeBookKeywordReader, relationSource } from './search-relations.ts';
@@ -348,6 +348,9 @@ async function readCandidateContent(
   } = {},
 ): Promise<boolean> {
   const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
+  // Keep the bounded packet within one ordinary provenance batch even if every
+  // requested Subject has the maximum number of selected candidates.
+  const withProvenance = routeKey !== undefined && headers.length * (statementLimit - 1) <= 256;
   const packet =
     one || properties === bookFilterProperties
       ? await nativeSourceQuery(
@@ -358,6 +361,7 @@ async function readCandidateContent(
             term_limit: termLimit,
             properties: [...properties],
             property_limit: statementLimit,
+            with_provenance: withProvenance,
           },
           { name: 'semantic_search_candidate_content_v1' },
         )
@@ -404,7 +408,18 @@ async function readCandidateContent(
   const visible: typeof selected = [];
   for (let offset = 0; offset < selected.length; offset += 256) {
     const batch = selected.slice(offset, offset + 256);
-    visible.push(...(routeKey ? await withoutFencedEntries(client, routeKey, batch) : batch));
+    if (!routeKey) visible.push(...batch);
+    else if (packet && withProvenance) {
+      const gone = await fencedIds(
+        client,
+        routeKey,
+        batch.map((entry) => {
+          if (!('candidate_source' in entry)) throw new Error('Incomplete Subject candidate provenance');
+          return { id: entry.candidate_id, source: entry.candidate_source as CandidateSource | null };
+        }),
+      );
+      visible.push(...batch.filter(({ candidate_id }) => !gone.has(candidate_id)));
+    } else visible.push(...(await withoutFencedEntries(client, routeKey, batch)));
   }
   // The active pointer already proves this immutable base on the same snapshot.
   const digests = [...new Set(visible.map(({ release }) => release))].filter((digest) => digest !== active?.digest);

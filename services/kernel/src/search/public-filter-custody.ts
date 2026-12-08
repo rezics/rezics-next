@@ -64,6 +64,7 @@ import { compileFilter } from './filter.ts';
 import { compileText } from './text.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
 import { bookTargetBinding } from './book-page-controls.ts';
+import { stockBookRankReferenceClose } from './stock-book-rank-window.ts';
 import { publicFilterRoleClient } from './public-filter-coverage-page.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
 import {
@@ -3291,10 +3292,15 @@ export function createPublicFilterCustody(
         true,
       );
     },
-    releaseBookReference(use, client, context) {
+    releaseBookReference(use, client, context, stockRank) {
       const observation = use.observation;
       return run(context, async (meter) => {
-        if ((await deleteReference(client, meter, use)).rowCount !== 1) throw new Failure('observation_lost');
+        let result: QueryResult;
+        if (stockRank) {
+          const { values, ...statement } = stockBookRankReferenceClose(stockRank, use, context.deadline);
+          result = await sql(client, meter, statement, values, { points: 1, keys: 3, writes: 1 });
+        } else result = await deleteReference(client, meter, use);
+        if (result.rowCount !== 1) throw new Failure('observation_lost');
         return {
           status: 'released' as const,
           cost: meter,

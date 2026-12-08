@@ -413,6 +413,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     // Both borrowers check their own durable member and current cut at FINAL.
     expect(queries('stock_book_rank_window_v2')).toHaveLength(1);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(2);
+    expect(queries('stock_book_rank_retain_and_release_v1')).toHaveLength(1);
     expect(plannedOpenings()).toHaveLength(2);
     sql.mockClear();
     const [ordinarySplit, peerSplit, lastSplit] = opened.map(({ response, body, detail }) => {

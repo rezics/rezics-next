@@ -16,6 +16,7 @@ import type {
 } from '../semantic/index.ts';
 import type { OpenSearch } from './opensearch.ts';
 import type { BookPitAdoptionBinding, RankedBookPitOwner } from '../semantic/source-binding-port.ts';
+import type { StockBookRankRetention } from './stock-book-rank-window.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type { PublicFilterSourceBinding, NativeSourceRepairLocator, PublicSourceRepair } from '../semantic/index.ts';
 import type {
@@ -346,6 +347,7 @@ export interface PublicFilterCustody {
     use: CustodyUse,
     client: PoolClient,
     context: PublicFilterConsumerContext,
+    stockRank?: StockBookRankRetention,
   ): Promise<
     | Readonly<{
         status: 'released';

@@ -5,6 +5,7 @@ import type { DiscoveryEngineHit } from './discovery.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
 import { BOOK_RANK_WINDOW_LIMIT, isBookHit } from './book-rank-window.ts';
 import type { BookKeywordPruning } from './book-keyword-pruning.ts';
+import type { CustodyUse } from './public-filter-custody-contract.ts';
 
 export type StockBookRankExpiry = Readonly<{
   registration: string;
@@ -70,21 +71,28 @@ function coordinates(cursor: StockBookRankLocator, capture: string, deadline: nu
   ] as const;
 }
 
-export async function retainStockBookRankWindow(
-  client: Pick<PoolClient, 'query'>,
-  prefix: string,
-  cursor: BookRankWindowCursor,
-  capture: string,
+export type StockBookRankRetention = Readonly<{ prefix: string; cursor: BookRankWindowCursor; capture: string }>;
+
+export function stockBookRankReferenceClose(
+  { prefix, cursor, capture }: StockBookRankRetention,
+  use: CustodyUse,
   deadline: number,
-): Promise<boolean> {
+) {
   const values = coordinates(cursor, capture, deadline);
-  const result = await client.query(
-    `WITH admitted AS MATERIALIZED (
+  return {
+    name: 'stock_book_rank_retain_and_release_v1',
+    text: `WITH admitted AS MATERIALIZED (
        SELECT o.partition_no,o.observation,t.incarnation,e.id::uuid AS execution
        ${firstStockRank}
+       AND o.observation=$14
+     ), released AS (
+       DELETE FROM search.public_filter_reference ref USING admitted a
+       WHERE (ref.partition_no,ref.observation,ref.token)=(a.partition_no,a.observation,$15)
+       RETURNING ref.partition_no,ref.observation
      ), marked AS (
        UPDATE search.public_filter_observation target SET stock_rank_execution=a.execution
-       FROM admitted a WHERE (target.partition_no,target.observation)=(a.partition_no,a.observation)
+       FROM admitted a JOIN released r USING (partition_no,observation)
+       WHERE (target.partition_no,target.observation)=(a.partition_no,a.observation)
          AND target.state='open' AND target.queried=$2
          AND (target.stock_rank_execution IS NULL OR target.stock_rank_execution=a.execution)
        RETURNING target.partition_no,target.observation,target.registration,target.expires_at,a.incarnation,a.execution
@@ -96,9 +104,16 @@ export async function retainStockBookRankWindow(
      FROM marked o
      ON CONFLICT (partition_no,prefix,kind,(locator ->> 'key')) DO UPDATE SET id=stored.id
        WHERE stored.locator=EXCLUDED.locator RETURNING id`,
-    [...values, `close:${prefix}`, randomUUID(), observationHash(values[1]), Number.MAX_SAFE_INTEGER],
-  );
-  return result.rowCount === 1;
+    values: [
+      ...values,
+      `close:${prefix}`,
+      randomUUID(),
+      observationHash(values[1]),
+      Number.MAX_SAFE_INTEGER,
+      use.observation,
+      use.token,
+    ],
+  };
 }
 
 type StockRankRow = {

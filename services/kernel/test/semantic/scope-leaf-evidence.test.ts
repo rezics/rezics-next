@@ -7,6 +7,10 @@ import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { changeStatementDisclosure, readStatementAs } from '../../src/semantic/statement-disclosure.ts';
 import type { FactClause } from '../../src/search/disclosure/check.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
+import { searchCandidatePage } from '../../src/semantic/search-candidate-page.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
+import candidateContent from '../../src/semantic/search-candidate-content.sql';
+import candidateProvenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { capture, costOf, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import {
@@ -365,6 +369,30 @@ test('current normalized range unit and same-statement qualifier evidence uses t
 test('native imported source fences invalidate leaf progress and a final recorded witness without a relay', async () => {
   const book = await f.baseline();
   const read = await leafReader();
+  const page = searchCandidatePage(db.pool, routeKey, async () => {
+    throw new Error('Book candidate selection needed repair');
+  });
+  const candidateLanguages = async () => {
+    let packets = 0;
+    let standaloneProvenance = 0;
+    const result = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _values, dispatch) {
+          if (sql === candidateContent.sql) packets++;
+          if (sql === candidateProvenance.sql) standaloneProvenance++;
+          return dispatch();
+        },
+      },
+      () => page.readBookFilterCandidates([book], deadline()),
+    );
+    expect(packets).toBe(1);
+    expect(standaloneProvenance).toBe(0);
+    const subject = result?.get(partitionOf(routeOf(book)!))?.subjects[0];
+    expect(subject?.id).toBe(book);
+    return subject!.statements.filter(({ property }) => property === 'schema:inLanguage').map(({ value }) => value);
+  };
+  expect(await candidateLanguages()).toEqual(['ja']);
   const source = {
     source: 'openlibrary',
     external_id: randomUUID(),
@@ -410,6 +438,7 @@ test('native imported source fences invalidate leaf progress and a final recorde
   await f.adopt(book, 'schema:inLanguage', [candidate], Number(row.rows[0].head));
   const before = current(await read(db.pool, f.request(book, languageLeaf), f.options()));
   expect(before.facts[0]!.statement.value).toBe('en');
+  expect(await candidateLanguages()).toEqual(['en']);
   await takedownSourceFence(
     { clock: () => new Date(), pool: db.pool, access: f.access, routeKey },
     f.editor,
@@ -426,6 +455,7 @@ test('native imported source fences invalidate leaf progress and a final recorde
     { ...f.request(book, languageLeaf), revalidate: before.facts[0]!.witness },
     f.options(),
   );
+  expect(await candidateLanguages()).toEqual([]);
   expect(final.state !== 'current' || final.facts.length === 0).toBe(true);
   expect(JSON.stringify(final)).not.toContain(source.external_id);
   const oldProgress: LeafProgress = { basis: before.basis, phase: 'selection', valueOrdinal: 0, after: '0' };

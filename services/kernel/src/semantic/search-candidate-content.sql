@@ -17,7 +17,7 @@ terms AS MATERIALIZED (
   SELECT id FROM terms GROUP BY id HAVING count(*) >= (SELECT term_limit FROM limits)
 ), eligible AS MATERIALIZED (
   SELECT wanted.* FROM wanted WHERE NOT EXISTS (SELECT FROM overflow)
-), selected_rows AS (
+), selected_rows AS MATERIALIZED (
   SELECT selected.*
   FROM eligible wanted
   CROSS JOIN LATERAL (
@@ -50,19 +50,26 @@ terms AS MATERIALIZED (
       ))
   )
   OR selected.candidate_count >= (SELECT candidate_limit FROM limits)
+), provenance_needed AS (
+  SELECT :with_provenance::boolean AND NOT EXISTS (
+    SELECT FROM selected_rows WHERE candidate_count >= (SELECT candidate_limit FROM limits)
+  ) AS within_bound
 )
 SELECT stream, subject_id, kind, language, operation, body, route, slot_id, candidate_id,
-       property, ordinal, rank, release, candidate_count
+       property, ordinal, rank, release, candidate_count, candidate_source
 FROM (
   SELECT 0 AS stream, id::text AS subject_id, kind, language, operation, body,
          NULL::integer AS route, slot_id::text AS slot_id, NULL::text AS candidate_id,
          NULL::text AS property, NULL::integer AS ordinal, NULL::text AS rank,
-         NULL::text AS release, NULL::bigint AS candidate_count,
+         NULL::text AS release, NULL::bigint AS candidate_count, NULL::jsonb AS candidate_source,
          id AS subject_order, slot_id AS slot_order, log_seq
   FROM terms
   UNION ALL
   SELECT 1, subject_id::text, NULL, NULL, NULL, body, route, slot_id::text, candidate_id::text,
-         property, ordinal, rank, release, candidate_count, subject_id, slot_id, NULL
+         property, ordinal, rank, release, candidate_count,
+         CASE WHEN (SELECT within_bound FROM provenance_needed) THEN (
+           SELECT p.source FROM semantic.selected_candidate_provenance(route, subject_id, candidate_id, slot_id) p
+         ) END, subject_id, slot_id, NULL
   FROM selected_rows
 ) packet
 ORDER BY stream, route, subject_order, property COLLATE "C", ordinal, slot_order, log_seq;

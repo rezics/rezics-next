@@ -13,9 +13,9 @@ import { BOOK_RANK_WINDOW_LIMIT } from './book-rank-window.ts';
 import { pruneBookKeywordCandidates, type BookKeywordPruning } from './book-keyword-pruning.ts';
 import { prepareDirectIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
 import {
-  retainStockBookRankWindow,
   STOCK_BOOK_RANK_GROUP_LIMIT,
   type StockBookRankMember,
+  type StockBookRankRetention,
 } from './stock-book-rank-window.ts';
 import {
   DISCOVERY_BOOK_RANK_CLAIM_KEYS,
@@ -6661,23 +6661,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
+            let stockRank: StockBookRankRetention | undefined;
             if (page.stockRank) {
               if (!bookScope || !cursorUse || !page.roleClient || !page.bookRankRequestCapture)
                 throw new ConsumerFailure('observation_lost');
               reservePageWork(page, { points: 8, keys: 17, writes: 1 });
-              if (
-                !(await retainStockBookRankWindow(
-                  page.m.observeClient(page.roleClient),
-                  bookScope.prefix,
-                  page.stockRank,
-                  page.bookRankRequestCapture,
-                  context.deadline,
-                ))
-              )
-                throw new ConsumerFailure('observation_lost');
+              stockRank = { prefix: bookScope.prefix, cursor: page.stockRank, capture: page.bookRankRequestCapture };
             }
             if (cursorUse && page.roleClient) {
-              const released = await custody.releaseBookReference(cursorUse, page.roleClient, context);
+              const released = await custody.releaseBookReference(cursorUse, page.roleClient, context, stockRank);
               if (released.status !== 'released') throw new ConsumerFailure('observation_lost');
               cursorRelease = released;
             } else if (fenceUse && page.roleClient) {
