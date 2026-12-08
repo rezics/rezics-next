@@ -4095,6 +4095,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             meaning,
             capture: canonical,
             target: config.discoveryTarget,
+            openingInputLimit: m.inputLimit - m.cost.inputKeys,
             prepareOpen(registration, bootstrap, attachedInputKeys) {
               const remaining = m.inputLimit - m.cost.inputKeys - attachedInputKeys;
               if (remaining < DISCOVERY_BOOK_RANK_CLAIM_KEYS) return { reason: 'source_pending' };

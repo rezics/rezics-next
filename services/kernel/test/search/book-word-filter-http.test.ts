@@ -58,6 +58,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const queryNative = Client.prototype.query;
   const sql = spyOn(Client.prototype, 'query');
   const openingQuery = 'semantic_privacy_discovery_named_opening_start_v3';
+  const namedAttachment = 'semantic_attach_named_book_request_v1';
+  const rankedAttachment = 'semantic_attach_open_ranked_discovery_book_request_v1';
   const plannedOpenings = () =>
     sql.mock.calls.filter(([query]: readonly unknown[]) => {
       return (
@@ -74,6 +76,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let commitClient: Client | undefined;
   let unconfirmedObservation: string | undefined;
   let lostCommit = false;
+  let loseRankGrant = false;
+  let lostRankGrant: string | undefined;
+  let staleRankParent = false;
   let changedKeyword: string | undefined;
   let changedContentFingerprint = false;
   let changedContentReads = 0;
@@ -85,7 +90,25 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const isKeywordClosing = (name?: string) => name === keywordClosingPacket || name === keywordClosingWithContent;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
+    if (staleRankParent && typeof query === 'object' && query.name === rankedAttachment) {
+      staleRankParent = false;
+      const values = [...(query.values ?? [])];
+      const expected: unknown = values[11];
+      if (!Array.isArray(expected)) throw new Error('Missing cached Book parent tuple');
+      values[11] = [...expected.slice(0, 2), '00000000-0000-0000-0000-000000000000', ...expected.slice(3)];
+      args[0] = { ...query, values };
+    }
     const result = Reflect.apply(queryNative, this, args);
+    if (loseRankGrant && typeof query === 'object' && query.name === rankedAttachment) {
+      return Promise.resolve(result).then((reply) => {
+        const attempt = query.values?.[9];
+        if (typeof attempt !== 'string' || typeof reply.rows[0]?.rank_consumer !== 'string')
+          throw new Error('Missing committed native rank grant');
+        loseRankGrant = false;
+        lostRankGrant = attempt;
+        throw Object.assign(new Error('Lost named Book rank grant response'), { code: 'ECONNRESET' });
+      });
+    }
     const openedKeywords = typeof query === 'object' && query.name === keywordDispatch ? query.values?.[10] : undefined;
     if (changedKeyword && Array.isArray(openedKeywords) && openedKeywords[0] === changedKeyword) keywordObservations++;
     const packetKeywords = typeof query === 'object' ? query.values?.at(-4) : undefined;
@@ -410,12 +433,19 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
+    const firstWarmQuery = sql.mock.calls.length;
     changedContentFingerprint = true;
     const closingFallback = page(await send(10), predecessor.generation);
     changedContentFingerprint = false;
     exactHits(closingFallback.hits, ordered);
     expect(closingFallback.next).toBeNull();
     expect(changedContentReads).toBe(2);
+    const warmNames = sql.mock.calls.slice(firstWarmQuery).map(([query]: readonly unknown[]) => {
+      return query && typeof query === 'object' && 'name' in query ? query.name : undefined;
+    });
+    expect(warmNames.filter((name) => name === rankedAttachment)).toHaveLength(1);
+    expect(warmNames).not.toContain(namedAttachment);
+    expect(warmNames).not.toContain('semantic_open_scoped_book_pit_claim_v3');
     changedKeyword = tag.id;
     const changedScope = await send(1);
     changedKeyword = undefined;
@@ -566,10 +596,44 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     exactHits(editorPage.hits, ordered);
     expect(editorPage.next).toBeNull();
     expect(plannedOpenings()).toHaveLength(1);
+    expect(queries(rankedAttachment)).toHaveLength(1);
+    expect(queries(namedAttachment)).toHaveLength(0);
     const split = page(await send(1, undefined, 'editor'), predecessor.generation);
     expect(split.hits).toEqual(editorPage.hits.slice(0, 1));
     expect(split.next).toEqual(expect.any(String));
     await assertLiveRankCut(authoredFilter);
+    const undispatched = blockAtPit();
+    let dispatched = false;
+    void undispatched.reached.then(
+      () => {
+        dispatched = true;
+        undispatched.release();
+      },
+      () => {},
+    );
+    try {
+      loseRankGrant = true;
+      const ungranted = await send(10, undefined, 'editor');
+      expect(lostRankGrant).toEqual(expect.any(String));
+      expect(ungranted.response.status).toBe(503);
+      expect(dispatched).toBe(false);
+    } finally {
+      undispatched.release();
+    }
+    const abandoned = await fixture.inspect<{ state: string; claimed: boolean }>(
+      `SELECT b.state, EXISTS(SELECT FROM search.public_filter_pit_claim c
+         WHERE (c.partition_no,c.bootstrap)=(b.partition_no,b.bootstrap)) AS claimed
+       FROM semantic.public_filter_bootstrap b WHERE (b.partition_no,b.bootstrap)=(0,$1::uuid)`,
+      [lostRankGrant],
+    );
+    expect(abandoned.rows).toEqual([{ state: 'aborted', claimed: false }]);
+    sql.mockClear();
+    staleRankParent = true;
+    const reopened = page(await send(10, undefined, 'editor'), predecessor.generation);
+    exactHits(reopened.hits, ordered);
+    expect(queries(rankedAttachment)).toHaveLength(1);
+    expect(queries(namedAttachment)).toHaveLength(1);
+    expect(queries('semantic_open_scoped_book_pit_claim_v3')).toHaveLength(1);
     loseOpeningCommit = true;
     const unacknowledged = await send(10, undefined, 'editor');
     expect(lostCommit).toBe(true);
