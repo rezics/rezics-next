@@ -2293,9 +2293,11 @@ reservation until it starts its own page read or leaves the group.
 Once the admitted group closes enrollment, it reads the current public Search gates once for its live members.
 Each member prepares and evaluates its own opening Access decision within its request lifetime. The opener commits its
 roster in the native work record before dispatch. An enrolled reader proves its original roster entry and
-exact retained execution before reading from the first ordinal. Each reader performs its own current Source,
-Access and disclosure FINAL and encodes its own cursor position. The original execution owns expiry, and the
-close worker can release its physical PIT before those cursors finish. A request arriving after the group has
+exact retained execution before disclosing its first page. A borrower that finishes a stable native read can
+lend its opening proof to already enrolled peers in that group. An exact memo hit keeps the remaining lifetime
+of the original rank. Each reader still reads its own identity evidence and proves its roster entry, current
+rank, Source, Access and disclosure at FINAL. It encodes its own cursor position. The original execution
+owns expiry, and the close worker can release its physical PIT before those cursors finish. A request arriving after the group has
 entered native work joins a fresh opening. [HTTP admission](http/stock-book-rank-openings.ts) ·
 [Native rank custody](stock-book-rank-window.ts)
 

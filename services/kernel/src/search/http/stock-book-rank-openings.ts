@@ -91,12 +91,13 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
         // Establish the planned roster before opening the rank. Each follower checks
         // its own current access when it actually reads, including on fallback.
         const followers = group.members.slice(leader.index + 1).filter((member) => !member.settled);
+        const borrowers = followers.map((member) => member.rankMember);
 
         let rank: StockBookRankLocator | undefined;
         const opening: StockBookRankOpening | undefined = followers.length
           ? {
               kind: 'open',
-              members: followers.map((member) => member.rankMember),
+              members: borrowers,
               retained(value) {
                 rank = value;
               },
@@ -121,7 +122,12 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
           member.release?.();
           let preparedToRead = false;
           try {
-            const borrowed: StockBookRankOpening = { kind: 'borrow', rank, member: member.rankMember };
+            const borrowed: StockBookRankOpening = {
+              kind: 'borrow',
+              rank,
+              member: member.rankMember,
+              group: borrowers,
+            };
             member.answer.resolve(
               await admission.runNormalMember(permit, member.job, async () => {
                 const prepared = await member.prepare(permit, groupsOpened);

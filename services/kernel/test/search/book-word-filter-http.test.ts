@@ -53,6 +53,7 @@ async function reach(reached: Promise<void>, label: string, budgetMs: number): P
 test('ordinary Book filter HTTP serves exact pages and current details across a Discovery rebuild', async () => {
   const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
   const compiler = spyOn(discoveryFilter, 'compileDiscoveryConsumerCapture');
+  const sql = spyOn(Client.prototype, 'query');
   const parentCompilations = () =>
     compiler.mock.calls.filter(
       ([capture, , registry]) =>
@@ -277,18 +278,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       JSON.stringify({ view, visible, expected: ids.length, elapsedMs: publicationMs }),
     );
     compiler.mockClear();
-    const sql = spyOn(Client.prototype, 'query');
-    let initial: Awaited<ReturnType<typeof send>>;
-    let queries: (string | undefined)[];
-    try {
-      initial = await send(10);
-      queries = sql.mock.calls.map(([query]: readonly unknown[]) => {
-        if (typeof query === 'string') return query;
-        if (query && typeof query === 'object' && 'text' in query && typeof query.text === 'string') return query.text;
-      });
-    } finally {
-      sql.mockRestore();
-    }
+    const firstQuery = sql.mock.calls.length;
+    const initial = await send(10);
+    const firstQueries = sql.mock.calls.slice(firstQuery).map(([query]: readonly unknown[]) => {
+      if (typeof query === 'string') return query;
+      if (query && typeof query === 'object' && 'text' in query && typeof query.text === 'string') return query.text;
+    });
     if (!view || initial.response.status !== 200 || visible !== ids.length) {
       try {
         await diagnosePublication('first-request');
@@ -318,8 +313,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     };
     const first = page(initial, predecessor.generation);
     const setup = `BEGIN ISOLATION LEVEL REPEATABLE READ; ${bookPopulationGenericPlans}`;
-    expect(queries.filter((query) => query === setup)).toHaveLength(1);
-    expect(queries).not.toContain(bookPopulationGenericPlans);
+    expect(firstQueries.filter((query) => query === setup)).toHaveLength(1);
+    expect(firstQueries).not.toContain(bookPopulationGenericPlans);
     expect(parentCompilations()).toBeGreaterThan(0);
     exactHits(first.hits, ordered);
     expect(visible).toBe(ids.length);
@@ -333,31 +328,30 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       });
     const busy = blockAtPit();
     compiler.mockClear();
-    const openingQueries = spyOn(Client.prototype, 'query');
-    let opened: Awaited<ReturnType<typeof send>>[];
+    sql.mockClear();
+    const blocker = send(10);
+    let openings: Promise<Awaited<ReturnType<typeof send>>[]>;
     try {
-      const blocker = send(10);
-      let openings: Promise<Awaited<ReturnType<typeof send>>[]>;
-      try {
-        await reach(busy.reached, 'The ordinary search did not occupy the normal permit', 2_000);
-        expect(parentCompilations()).toBe(0);
-        openings = Promise.all([send(1), send(1)]);
-        await Bun.sleep(75);
-      } finally {
-        busy.release();
-      }
-      expect((await blocker).response.status).toBe(200);
-      opened = await openings;
-      const exposureOpenings = openingQueries.mock.calls.filter(
-        ([query]: readonly unknown[]) =>
-          query && typeof query === 'object' && 'name' in query && query.name === 'access_opening_admission_v1',
-      );
-      // One read for the active blocker and one for both queued first pages.
-      expect(exposureOpenings).toHaveLength(2);
+      await reach(busy.reached, 'The ordinary search did not occupy the normal permit', 2_000);
+      expect(parentCompilations()).toBe(0);
+      openings = Promise.all([send(1), send(1), send(1)]);
+      await Bun.sleep(75);
     } finally {
-      openingQueries.mockRestore();
+      busy.release();
     }
-    const [ordinarySplit, peerSplit] = opened.map(({ response, body, detail }) => {
+    expect((await blocker).response.status).toBe(200);
+    const opened = await openings;
+    const queries = (name: string) =>
+      sql.mock.calls.filter(
+        ([query]: readonly unknown[]) => query && typeof query === 'object' && 'name' in query && query.name === name,
+      );
+    // One public gate read for the blocker and one for the admitted group.
+    expect(queries('access_opening_admission_v1')).toHaveLength(2);
+    // Both borrowers check their own durable member and current cut at FINAL.
+    expect(queries('stock_book_rank_window_v2')).toHaveLength(1);
+    expect(queries('stock_book_rank_window_final_v2')).toHaveLength(2);
+    sql.mockClear();
+    const [ordinarySplit, peerSplit, lastSplit] = opened.map(({ response, body, detail }) => {
       expect(response.status, detail).toBe(200);
       expect(body.bookDisclosureChecked).toBe(true);
       expect(body.hits).toEqual(first.hits.slice(0, 1));
@@ -382,7 +376,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         )
       ).rows;
     const paid = await retainedRank();
-    expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1, members: 1 }]);
+    expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1, members: 2 }]);
     const crowded = blockAtPit();
     const active = send(10);
     const ordinary: Promise<Awaited<ReturnType<typeof send>>>[] = [];
@@ -419,6 +413,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const fromAnotherReader = page(await send(1, ordinarySplit!.next!), predecessor.generation);
     expect(fromAnotherReader.hits).toEqual(ordinaryLast.body.hits!);
     expect(fromAnotherReader.next).toBeNull();
+    const fromLastReader = page(await send(1, lastSplit!.next!), predecessor.generation);
+    expect(fromLastReader.hits).toEqual(ordinaryLast.body.hits!);
+    expect(fromLastReader.next).toBeNull();
     expect(await retainedRank()).toEqual(paid);
     const editorPage = page(await send(10, undefined, 'editor'), predecessor.generation);
     exactHits(editorPage.hits, ordered);
@@ -746,6 +743,10 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     for (const { label, restarts } of publicationRestarts) expect(restarts, label).toBeLessThanOrEqual(1);
   } finally {
     compiler.mockRestore();
-    await fixture.close();
+    try {
+      await fixture.close();
+    } finally {
+      sql.mockRestore();
+    }
   }
 }, 1_200_000);

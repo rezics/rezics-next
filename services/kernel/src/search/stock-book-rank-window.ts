@@ -19,6 +19,7 @@ export type StockBookRankLocator = Omit<BookRankWindowCursor, 'consumed'>;
 export type StockBookRankBorrow = Readonly<{
   rank: StockBookRankLocator;
   member: StockBookRankMember;
+  group: readonly StockBookRankMember[];
 }>;
 
 export type StockBookRankOpening =
@@ -103,6 +104,7 @@ type StockRankRow = {
   payload: string;
   count: number;
   registration: string;
+  expiresAt: string;
   erasureRevision: string;
   writerRevision: string;
   originalCut: Readonly<Record<string, unknown>>;
@@ -118,7 +120,8 @@ const readRank = `WITH retained AS (
         THEN field->1->1 ELSE '[]'::jsonb END) AS members(member)
       WHERE member=$13::jsonb))
 )
-  SELECT retained.payload,retained.count,retained.registration,retained.original AS "originalCut",
+  SELECT retained.payload,retained.count,retained.registration,retained.expires_at::text AS "expiresAt",
+    retained.original AS "originalCut",
     a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",
     CASE WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb
       THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8)

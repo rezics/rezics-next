@@ -42,7 +42,11 @@ import { decode, encode, tree } from './public-filter-codec.ts';
 import { matchesSourceAnchorPosition, validateRequestSourceAnchors } from './request-source-snapshot.ts';
 import type { BookSourcePosition } from './source.ts';
 import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
-import { readStockBookRankWindow, stockBookRankWindowCurrent } from './stock-book-rank-window.ts';
+import {
+  readStockBookRankWindow,
+  stockBookRankWindowCurrent,
+  type StockBookRankMember,
+} from './stock-book-rank-window.ts';
 
 export const readBookRankParentSql = `WITH shape AS MATERIALIZED (
   SELECT domain,rank_predicate FROM semantic.discovery_book_view_shape($7,true)
@@ -111,6 +115,25 @@ type PendingRankGroup = {
   opening: number;
   dispatch?: { binding: string; result: Promise<SignedRankResult | undefined> };
 };
+type BookRankParent = {
+  parent: string;
+  identity: string;
+  registration: string;
+  definition: string;
+  consumer: string;
+  domain: string;
+  predicate: string;
+};
+type StockRankOpening = {
+  binding: BookRankParent;
+  coverageArgs: (string | string[])[];
+  basis: string;
+  stock: NonNullable<Awaited<ReturnType<typeof readStockBookRankWindow>>>;
+  hits: readonly DiscoveryEngineHit[];
+  saved?: never;
+  fresh?: never;
+  rank?: never;
+};
 const BOOK_RANK_REFUSAL_ENTRIES = 128;
 const BOOK_RANK_REFUSAL_MS = 5_000;
 const BOOK_RANK_PENDING_GROUPS = 32;
@@ -148,6 +171,7 @@ export function createBookRankWindowReader(
   const derive = createSearchSourceBindingAdapter().deriveDependencyKeys;
   const refusals = new Map<string, number>();
   const pendingRanks = new Map<string, PendingRankGroup>();
+  const stockOpenings = new WeakMap<readonly StockBookRankMember[], { key: string; opening: StockRankOpening }>();
   function enroll(key: string) {
     let group = pendingRanks.get(key);
     if (!group) {
@@ -258,13 +282,39 @@ export function createBookRankWindowReader(
     )
       return;
 
+    // Only live first-page borrowers in this closed HTTP group can reuse a
+    // stable opening. Cursor resumes and late visitors open independently.
+    const groupedBorrower =
+      stockFirst &&
+      stockFirst.member.deadline === deadline &&
+      stockFirst.group.length > 1 &&
+      stockFirst.group.includes(stockFirst.member)
+        ? stockFirst
+        : undefined;
+    const openingKey =
+      groupedBorrower &&
+      JSON.stringify([
+        targetArgs,
+        meaning.head,
+        requestCapture,
+        encode(groupedBorrower.rank.queried),
+        groupedBorrower.rank.execution,
+      ]);
+    const previousOpening = groupedBorrower && stockOpenings.get(groupedBorrower.group);
+    const sharedOpening =
+      previousOpening &&
+      previousOpening.key === openingKey &&
+      Number(previousOpening.opening.stock.row.expiresAt) > Math.ceil(deadline)
+        ? previousOpening.opening
+        : undefined;
+
     // Only visits already opening this query can share its signed scorer. The
     // hint enrolls candidates; the exact live grant and Source parent qualify use.
     const cohort =
       !retained && rankGrantHint
         ? enroll(JSON.stringify([keyForReader(rankGrantHint), meaning.digest, meaning.head, requestCapture]))
         : undefined;
-    const opened = await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
+    async function loadOpening(client: PoolClient) {
       const stock = stockRead
         ? await readStockBookRankWindow(client, target.prefix, stockRead, requestCapture, deadline)
         : undefined;
@@ -292,7 +342,7 @@ export function createBookRankWindowReader(
               limit: BOOK_RANK_WINDOW_LIMIT,
               index_uuid: target.uuid,
               reader: fresh.reader,
-              rank: pruneBookKeywordCandidates(compiled.query, keyword),
+              rank: pruneBookKeywordCandidates(compiled.query, requestedKeyword),
             },
           },
           ...(compiled.matchEvidence && { highlight: compiled.matchEvidence.highlight }),
@@ -325,15 +375,7 @@ export function createBookRankWindowReader(
       ];
       const {
         rows: [binding],
-      } = await client.query<{
-        parent: string;
-        identity: string;
-        registration: string;
-        definition: string;
-        consumer: string;
-        domain: string;
-        predicate: string;
-      }>({
+      } = await client.query<BookRankParent>({
         name: 'book_rank_first_parent_v2',
         text: readBookRankParentSql,
         values: [...targetArgs, requestCapture, ...coverageArgs, meaning.head],
@@ -343,7 +385,7 @@ export function createBookRankWindowReader(
         return;
       }
       const predicate = JSON.parse(binding.predicate) as { keywords: string[] };
-      if (predicate.keywords.length !== 1 || predicate.keywords[0] !== keyword) return;
+      if (predicate.keywords.length !== 1 || predicate.keywords[0] !== requestedKeyword) return;
       if (retained && (saved || stock)) {
         if (
           binding.registration !== (saved?.registration ?? stock?.row.registration) ||
@@ -357,7 +399,14 @@ export function createBookRankWindowReader(
       if (!fresh || !rank || binding.registration !== fresh.registration || binding.definition !== fresh.definition)
         return;
       return { binding, coverageArgs, basis, fresh, rank };
-    }).finally(() => cohort?.leave());
+    }
+    if (sharedOpening) {
+      signal?.throwIfAborted();
+      if (deadline <= Date.now()) throw new ProblemError('deadline_exceeded');
+    }
+    const opened =
+      sharedOpening ??
+      (await withBoundedReadOnlyTransaction(pool, deadline, loadOpening).finally(() => cohort?.leave()));
     if (!opened) return;
     const { binding, coverageArgs, basis, fresh, rank, saved, stock } = opened;
     const consumer = decode<PublicFilterConsumer>(binding.consumer);
@@ -646,6 +695,12 @@ export function createBookRankWindowReader(
           }
           if (staleCard) throw staleCard;
         });
+        if (groupedBorrower && openingKey && !sharedOpening && stock && stableCut && opened.hits) {
+          stockOpenings.set(groupedBorrower.group, {
+            key: openingKey,
+            opening: { binding, coverageArgs, basis, stock, hits: opened.hits },
+          });
+        }
         if (!retainsRank) return;
         const window = receipt?.retained;
         if (!window || !fresh || !receipt) throw new ProblemError('search_restart_required');
