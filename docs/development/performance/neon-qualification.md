@@ -6029,3 +6029,39 @@ the aggregate mix and large-data gates open.
 [A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/pair-a.jsonl) ·
 [Trace overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/common-tracked-overlay.diff) ·
 [Harness archive](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/untracked-harness.tar.gz)
+
+### Named Book Source attachment and rank grant
+
+Allocation through query occupied 68.75 of 150.31 traced permit-seconds
+in the last A candidate. That interval includes OpenSearch and other
+native work. On the ordinary named opening, PostgreSQL previously
+received BEGIN, Source attachment, rank grant, and COMMIT as four
+submissions. The application needed the attachment row to encode the
+original claim work.
+
+Revision `9ba6c52495bed` retains the last verified parent tuple per
+native Source. The next matching physical target can use that tuple to
+encode work for a new original request. The new native command attaches
+the exact current request and compares the complete parent tuple. A
+different parent rolls back that attempted attachment and selects the
+ordinary opening. The following volatile function statement takes a
+fresh read-committed snapshot to acquire the grant. A pending rank can
+still retry the same durable claim. The request still needs a confirmed
+command and validated receipt before physical PIT dispatch. Losing the
+command receipt runs the existing cleanup for a never-dispatched claim.
+
+This change removes three dependent SQL submissions on the warm named
+path. It retains the post-PIT identity check, durable retention and
+reservation, live dispatch proof, actual ranking and FINAL checks. The
+same helper can serve repeated and distinct predicates on the current
+parent because the native command still proves each current predicate.
+Both A arms install the additive schema routine. The control source
+continues through the original calls on that schema.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/run-mounted.sh 9ba6c52495bed
+bash .temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/run-a.sh 9e52bfe535895 9ba6c52495bed
+```
+
+[Mounted runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/run-mounted.sh) ·
+[Paired A inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/paired-inputs.sha256)
