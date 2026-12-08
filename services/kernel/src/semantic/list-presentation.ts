@@ -10,6 +10,11 @@ import type { Release } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import { accessRoot } from '../access/derived-access.ts';
+import {
+  anonymousSubjectRead,
+  type AnonymousSubjectDecision,
+  type AnonymousSubjectReadObservation,
+} from '../access/anonymous-subject-read.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
@@ -156,16 +161,27 @@ function withListPresentationRead<T>(deadline: number, read: () => Promise<T>): 
 async function snapshot<T>(
   deps: Dependencies,
   homes: number[],
-  work: (client: AccessClient, partitions: ReadonlyMap<number, ListHome>) => Promise<T>,
+  work: (
+    client: AccessClient,
+    partitions: ReadonlyMap<number, ListHome>,
+    decide?: AnonymousSubjectDecision,
+  ) => Promise<T>,
   readHomes: HomeReader = readPartitions,
   existing?: AccessClient,
+  readInputs?: (
+    client: AccessClient,
+    close: (rows: readonly ListHome[], decide?: AnonymousSubjectDecision) => Promise<T>,
+  ) => Promise<T>,
 ) {
   const observe = async (client: AccessClient) => {
-    const partitions = new Map((await readHomes(client, homes)).map((row) => [row.partitionNo, row]));
-    if (homes.some((home) => partitions.get(home)?.writeState !== 'active')) unready();
-    const value = await work(client, partitions);
-    requireAccessDeadline(deps.deadline);
-    return value;
+    const close = async (rows: readonly ListHome[], decide?: AnonymousSubjectDecision) => {
+      const partitions = new Map(rows.map((row) => [row.partitionNo, row]));
+      if (homes.some((home) => partitions.get(home)?.writeState !== 'active')) unready();
+      const value = await work(client, partitions, decide);
+      requireAccessDeadline(deps.deadline);
+      return value;
+    };
+    return readInputs ? readInputs(client, close) : close(await readHomes(client, homes));
   };
   return existing ? observe(existing) : withBoundedReadOnlyTransaction(deps.pool, deps.deadline, observe, readOptions);
 }
@@ -261,7 +277,12 @@ async function observeSubjects(
       homes: number[],
       routes: number[],
       ids: string[],
-    ) => Promise<{ homes: readonly ListHome[]; headers: Header[] | undefined }>;
+      databaseDeadline?: string,
+    ) => Promise<{
+      homes: readonly ListHome[];
+      headers: Header[] | undefined;
+      observation?: AnonymousSubjectReadObservation;
+    }>;
     beforeHeaders?: (client: AccessClient) => Promise<void>;
     afterAdmission?: (
       client: AccessClient,
@@ -310,10 +331,11 @@ async function observeSubjects(
       }
     let pageHeaders: Header[] | undefined;
     const readInput = options.readInput;
+    const native = prepared && options.native && readInput && anonymousSubjectRead(prepared.decisions);
     const observed = await snapshot(
       deps,
       homes,
-      async (client, partitions) => {
+      async (client, partitions, decide) => {
         if (options.beforeHeaders) await options.beforeHeaders(client);
         const rows =
           pageHeaders ??
@@ -327,8 +349,17 @@ async function observeSubjects(
         const revisions = new Map(
           rows.filter((row) => row.visibility === 'visible').map((row) => [row.id, row.security]),
         );
+        const embedded =
+          decide && prepared && revisions.size
+            ? decide(
+                list,
+                new Set(
+                  [...revisions].filter(([id, revision]) => prepared.floors.get(id) === revision).map(([id]) => id),
+                ),
+              )
+            : undefined;
         const allowed =
-          prepared && revisions.size
+          !embedded && prepared && revisions.size
             ? await prepared.decisions.decide(client, {
                 action: 'subject:read',
                 resourceType: 'semantic.subject',
@@ -344,9 +375,11 @@ async function observeSubjects(
           if (row?.visibility !== 'visible') continue;
           const readable = options.summaryOpening
             ? options.summaryOpening.allowed.has(id)
-            : allowed
-              ? allowed[id]?.allowed
-              : await checks.get(id)!(client);
+            : embedded
+              ? embedded.get(id) === true
+              : allowed
+                ? allowed[id]?.allowed
+                : await checks.get(id)!(client);
           if (!readable) continue;
           if (row.revision === null || row.release === null) unready();
           visible.set(id, { header: row, slotInputs: [], selected: [], basis: [], withheld: [] });
@@ -589,6 +622,20 @@ async function observeSubjects(
           }
         : options.readHomes,
       options.summaryOpening?.client ?? options.native?.client,
+      native && readInput
+        ? (client, close) =>
+            native.read(
+              client,
+              async (bounded, databaseDeadline) => {
+                const { observation, ...row } = await readInput(bounded, homes, routes, list, databaseDeadline);
+                return { row, ...(observation && { observation }) };
+              },
+              async (row, decide) => {
+                pageHeaders = row.headers;
+                return close(row.homes, decide);
+              },
+            )
+        : undefined,
     );
     for (const id of list) results.set(id, observed.get(id) ?? null);
   }
@@ -1348,10 +1395,10 @@ export function openPublishedBookListPage(
               },
             }),
             native: { ...prepared, client },
-            async readInput(native, homes, routes, ids) {
+            async readInput(native, homes, routes, ids, databaseDeadline) {
               const page = mappingGuard
-                ? await readGuardedListInput(native, homes, routes, ids, mappingGuard)
-                : await readOpeningListInput(native, homes, routes, ids);
+                ? await readGuardedListInput(native, homes, routes, ids, mappingGuard, databaseDeadline)
+                : await readOpeningListInput(native, homes, routes, ids, databaseDeadline);
               if (page.lineage !== lineage) throw changed;
               confirmedOriginalMappings = page.same;
               return page;

@@ -346,6 +346,18 @@ const probeRowsForHome = () =>
     .replace(/;$/, '')
     .replace(/\$(\d+)/g, (_, index: string) => nativeProbeParameters[Number(index) - 1]!);
 
+function bookKeywordParameters(requests: RelationRequest[]) {
+  const values: unknown[] = [...readCursors['~standard'].query.encode({ partition_no: null, requests })];
+  return {
+    values,
+    append(statement: string, parameters: readonly unknown[]) {
+      const offset = values.length;
+      values.push(...parameters);
+      return statement.replace(/\$(\d+)/g, (_, index: string) => `$${offset + Number(index)}`);
+    },
+  };
+}
+
 async function readBookKeywordOpeningPacket(
   phase: BookKeywordSnapshot,
   pages: readonly RoutedRequests[],
@@ -359,12 +371,7 @@ async function readBookKeywordOpeningPacket(
   )
     return;
   const tag = [{ id: keyword, route }];
-  const values: unknown[] = [...readCursors['~standard'].query.encode({ partition_no: null, requests })];
-  const append = (statement: string, parameters: readonly unknown[]) => {
-    const offset = values.length;
-    values.push(...parameters);
-    return statement.replace(/\$(\d+)/g, (_, index: string) => `$${offset + Number(index)}`);
-  };
+  const { values, append } = bookKeywordParameters(requests);
   const tagOperands = relationHeaderOperands(tag);
   const tagHeaders = append(relationHeadersOnSnapshot(tagOperands.length + 1), [...tagOperands, [partitionOf(route)]]);
   const identity = prepareDirectIdentitySubjectScope(keyword);
@@ -1309,11 +1316,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
   }
 
   type RelationCut = NonNullable<Awaited<ReturnType<typeof prepareMatch>>>;
+  type BookKeywordCut = NonNullable<RelationCut['bookKeywordCut']>;
 
-  async function readBookKeywordClosingRows(
-    phase: BookKeywordSnapshot,
-    cuts: readonly NonNullable<RelationCut['bookKeywordCut']>[],
-  ) {
+  async function readBookKeywordClosingRows(phase: BookKeywordSnapshot, cuts: readonly BookKeywordCut[]) {
     const closingRows: NonNullable<BookKeywordSnapshot['closingRows']> = { cursors: new Map(), selections: new Map() };
     const absencePages = cuts.filter(({ absences }) => absences.length);
     if (absencePages.length > 1) {
@@ -1329,6 +1334,106 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       if (selected) closingRows.selections.set(cursors, selected);
     }
     phase.closingRows = closingRows;
+  }
+
+  async function readBookKeywordClosingPacket(
+    phase: BookKeywordSnapshot,
+    ids: ReadonlySet<string>,
+    group: readonly BookKeywordCut[],
+    keyword: string,
+  ): Promise<{ currentOwners: boolean } | undefined> {
+    const subjects = [...ids].flatMap((id) => {
+      const route = routeOf(id);
+      return route === null ? [] : [{ id, route }];
+    });
+    const homes = [...new Set(subjects.map(({ route }) => partitionOf(route)))];
+    const requests = group.flatMap(({ absences }) => absences);
+    const selections = group.flatMap(({ partition, cursors }) =>
+      cursors.length
+        ? [
+            {
+              partition_no: partition,
+              requests: cursors,
+              property_limit: selectionLimit(cursors.length),
+            },
+          ]
+        : [],
+    );
+    if (
+      subjects.length > BOOK_KEYWORD_HEADER_PREFETCH ||
+      new Set(group.map(({ partition }) => partition)).size !== group.length ||
+      requests.some(({ value }) => value !== keyword) ||
+      selections.reduce((sum, { requests, property_limit }) => sum + requests.length * property_limit, 0) > 4096
+    )
+      return;
+    const { values, append } = bookKeywordParameters(requests);
+    const headerOperands = relationHeaderOperands(subjects);
+    const headers = append(relationHeadersOnSnapshot(headerOperands.length + 1), [...headerOperands, homes]);
+    const expected = append('$1::jsonb', [
+      JSON.stringify(group.map(({ partition, ownerEpoch }) => ({ partition_no: partition, epoch: ownerEpoch }))),
+    ]);
+    const selectionInputs = append('$1::jsonb', [JSON.stringify(selections)]);
+    const identity = prepareDirectIdentitySubjectScope(keyword);
+    const tagIdentity = append(identity.text, identity.values);
+    const cursors = readCursors.sql
+      .trim()
+      .replace(/;$/, '')
+      .replace(/\$2\b/g, () => "CASE WHEN (SELECT current FROM gate) THEN $2::jsonb ELSE '[]'::jsonb END");
+    const {
+      rows: [packet],
+    } = await phase.tx.query<{
+      headers: RelationHeaderRows;
+      current_owners: boolean;
+      cursors: RelationCursorRow[];
+      selections: SelectedStatement[];
+      identity: Parameters<typeof identity.decode>[0] | null;
+    }>({
+      name: 'semantic_search_book_keyword_closing_packet_v1',
+      text: `/* semantic:book-keyword:closing-packet */
+        WITH headers AS MATERIALIZED (${headers}), owners AS MATERIALIZED (
+          SELECT owner.* FROM headers CROSS JOIN LATERAL jsonb_to_recordset(headers.owners)
+            AS owner("partitionNo" integer,"writeState" text,"movedTo" text,epoch integer)
+        ), gate AS MATERIALIZED (
+          SELECT NOT EXISTS (
+            SELECT FROM jsonb_to_recordset(${expected}) AS expected(partition_no integer,epoch integer)
+            WHERE NOT EXISTS (
+              SELECT FROM owners WHERE owners."partitionNo"=expected.partition_no
+                AND owners."writeState"='active' AND owners."movedTo" IS NULL AND owners.epoch=expected.epoch
+            )
+          ) AS current
+        ), cursors AS MATERIALIZED (
+          ${cursors}
+        ), selected AS (
+          SELECT witness.* FROM jsonb_to_recordset(
+            CASE WHEN (SELECT current FROM gate) THEN ${selectionInputs} ELSE '[]'::jsonb END
+          )
+            AS prefetch(partition_no integer,requests jsonb,property_limit integer)
+          CROSS JOIN LATERAL (${probeRowsForHome()}) witness
+        )
+        SELECT (SELECT to_jsonb(h) FROM headers h) AS headers,
+          (SELECT current FROM gate) AS current_owners,
+          coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM cursors c),'[]'::jsonb) AS cursors,
+          coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.property,s.slot_id,s.candidate_id) FROM selected s),'[]'::jsonb) AS selections,
+          CASE WHEN EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent)
+            THEN (SELECT row_to_json(scope) FROM (${tagIdentity}) scope) END AS identity`,
+      values,
+    });
+    if (!packet?.headers || packet.cursors.length !== (packet.current_owners ? requests.length : 0))
+      throw new Error('Incomplete native Book keyword closing packet');
+    cacheRelationHeaders(phase, subjects, packet.headers);
+    if (!packet.current_owners) return { currentOwners: false };
+    const selectedByHome = rowsByHome(packet.selections);
+    const absencesByHome = rowsByHome(packet.cursors);
+    phase.closingRows = {
+      cursors: new Map(group.map(({ partition, absences }) => [absences, absencesByHome.get(partition) ?? []])),
+      selections: new Map(group.map(({ partition, cursors }) => [cursors, selectedByHome.get(partition) ?? []])),
+    };
+    if (packet.identity) {
+      const scope = identity.decode(packet.identity);
+      if (scope.state === 'ready' && scope.terminal === keyword && scope.count === 1)
+        phase.keywordBases.set(keyword, scope.basis);
+    }
+    return { currentOwners: true };
   }
 
   async function revalidateBookKeywordCuts(
@@ -1369,9 +1474,18 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           }
         const combined = anchors && new Set([...subjects, ...anchors.originals]);
         const share = combined && combined.size <= BOOK_KEYWORD_HEADER_PREFETCH;
-        await readBookKeywordHeaders(phase, [...(share ? combined : subjects)], finalClient !== undefined);
+        const requested = share ? combined : subjects;
+        const keyword = cuts[0]?.input[0]?.value;
+        const packet =
+          finalClient !== undefined &&
+          keyword !== undefined &&
+          cuts.every(({ input }) => input.every(({ value }) => value === keyword)) &&
+          (await readBookKeywordClosingPacket(phase, requested, group, keyword));
+        if (!packet) await readBookKeywordHeaders(phase, [...requested], finalClient !== undefined);
         if (anchors) await anchors.verify(share ? stableBookKeywordAnchors(phase, anchors) : undefined);
+        if (packet && !packet.currentOwners) return false;
         if (
+          !packet &&
           group.length > 1 &&
           new Set(group.map(({ partition }) => partition)).size === group.length &&
           group.every(({ partition, ownerEpoch }) => {

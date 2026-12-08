@@ -245,6 +245,9 @@ test('native Book card delivery warms locale changes and statement visibility be
       expect(snapshots).toHaveLength(1);
       expect(snapshots[0]?.parameters[2]).toEqual(originals);
       expect(snapshots[0]?.parameters[3]).toBe(editionBook);
+      expect(
+        closingTrace.records.filter(({ statement }) => statement.includes('AS observation FROM input')),
+      ).toHaveLength(1);
       closingFormulas = formulas(closingTrace.records);
     } finally {
       await closingTrace.close();
@@ -268,10 +271,31 @@ test('native Book card delivery warms locale changes and statement visibility be
     try {
       const current = await stock!.prepare(lookahead);
       expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
-      expect(formulas(stockTrace.records)).toBe(closingFormulas + 1);
+      expect(formulas(stockTrace.records)).toBe(closingFormulas + 2);
     } finally {
       await stockTrace.close();
     }
+    const closeChangedList = await ordered!.prepare(lookahead);
+    let changedListRevision = false;
+    const listMatches = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _operands, dispatch) {
+          if (!sql.includes('AS observation FROM input')) return dispatch();
+          return dispatch().then((result) => {
+            const { rows } = result as { rows: { headers: { id: string; security: string }[] }[] };
+            const header = rows[0]?.headers.find(({ id }) => id === retained);
+            if (!header) throw new Error('Missing original in the closed List packet');
+            header.security = (BigInt(header.security) + 1n).toString();
+            changedListRevision = true;
+            return result;
+          });
+        },
+      },
+      () => withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, closeChangedList),
+    );
+    expect(changedListRevision).toBe(true);
+    expect(listMatches).toBe(false);
     const membershipTrace = observeSql(fixture.pool);
     try {
       expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, membership)).toBe(true);

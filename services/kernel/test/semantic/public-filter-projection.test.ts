@@ -536,6 +536,7 @@ test('a shared Book keyword opening removes the provisional match read and still
         subjectBatches: 0,
         ownerBatches: 0,
         closingHeaders: 0,
+        closingPackets: 0,
         openingPackets: 0,
         tag: 0,
         routedTag: 0,
@@ -578,6 +579,7 @@ test('a shared Book keyword opening removes the provisional match read and still
               }
             }
             if (sql.startsWith('/* semantic:book-keyword:opening-packet */')) reads.openingPackets++;
+            if (sql.startsWith('/* semantic:book-keyword:closing-packet */')) reads.closingPackets++;
             if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
             if (sql === readSelectedProbes['~standard'].query.text) {
               reads.selected++;
@@ -588,7 +590,7 @@ test('a shared Book keyword opening removes the provisional match read and still
               reads.cursors++;
               if (values[0] === null) reads.cursorBatches++;
             }
-            const directScope = sql.startsWith('WITH mapping AS MATERIALIZED (') && sql.includes('AS direct_scope');
+            const directScope = sql.includes('AS direct_scope');
             if (sql.includes('FROM semantic.identity_epoch_group g') && sql.includes('g.observed_count::text')) {
               reads.keywordBases++;
               if (!directScope) reads.standaloneKeywordBases++;
@@ -752,17 +754,24 @@ test('a shared Book keyword opening removes the provisional match read and still
       withBoundedReadOnlyTransaction(f.db.pool, deadline, (client) => page.revalidateOnSnapshot!(client));
     const sameSnapshot = await observe(() => verifyOnSnapshot(combinedPage));
     expect(sameSnapshot.result).toBe(true);
-    expect(sameSnapshot.reads.tag).toBe(1);
-    expect(sameSnapshot.reads.routedTag).toBe(1);
-    expect(sameSnapshot.reads.closingHeaders).toBe(1);
+    expect(sameSnapshot.reads.closingPackets).toBe(1);
+    expect(sameSnapshot.reads.tag).toBe(0);
+    expect(sameSnapshot.reads.closingHeaders).toBe(0);
     expect(sameSnapshot.reads.subjects).toBe(0);
     expect(sameSnapshot.reads.ownerBatches).toBe(0);
-    expect(sameSnapshot.reads.selectedBatches).toBe(1);
-    expect(sameSnapshot.reads.cursorBatches).toBe(1);
-    expect(sameSnapshot.reads.keywordMappingPage).toBe(1);
+    expect(sameSnapshot.reads.selected).toBe(0);
+    expect(sameSnapshot.reads.cursors).toBe(0);
     expect(sameSnapshot.reads.keywordBases).toBe(1);
     expect(sameSnapshot.reads.standaloneKeywordBases).toBe(0);
     expect(sameSnapshot.reads.mappingSources).toBe(0);
+
+    const positive = take(await openTerms(100_000, [first]), [first])!;
+    expect(positive.matches).toEqual([true]);
+    const positiveClose = await observe(() => verifyOnSnapshot(positive));
+    expect(positiveClose.result).toBe(true);
+    expect(positiveClose.reads.closingPackets).toBe(1);
+    expect(positiveClose.reads.selected).toBe(0);
+    expect(positiveClose.reads.subjects).toBe(0);
 
     const borrowed = await observe(() =>
       withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
@@ -818,7 +827,8 @@ test('a shared Book keyword opening removes the provisional match read and still
       }),
     );
     expect(sharedAnchors.result).toBe(true);
-    expect(sharedAnchors.reads.closingHeaders).toBe(1);
+    expect(sharedAnchors.reads.closingPackets).toBe(1);
+    expect(sharedAnchors.reads.closingHeaders).toBe(0);
 
     const filteredHome = partitionOf(routeOf(filtered)!);
     const stalePositions = new Map(positions);
@@ -936,8 +946,11 @@ test('a shared Book keyword opening removes the provisional match read and still
          ON CONFLICT (route,candidate_id) DO UPDATE SET disclosed=EXCLUDED.disclosed`,
         [routeOf(second), second, candidate, tag, property, current],
       );
+    const positiveSecond = take(await openTerms(100_000, [second]), [second])!;
+    expect(positiveSecond.matches).toEqual([true]);
     await disclose(false);
     expect(await retained.revalidate()).toBe(false);
+    expect(await verifyOnSnapshot(positiveSecond)).toBe(false);
     const withheld = await observe(async () => (await prepare([first, second], true)).matches);
     expect(withheld.result).toEqual([true, 'not_proven']);
     expect(withheld.reads.progress).toBe(1);
