@@ -61,7 +61,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Phase 1 statement lifetime and read custody | Incomplete | Bounded native statement lifetime and warm exchange landed in `ed67d4187ff03`, `75ddca3938f37` and `33a90df20c762`. The global timeout-only replacement, blanket prepared-statement conversion and one-transaction targets still lack representative evidence. |
 | Q07 append-only prepared Search output | Implemented for new builds | `5a916e4d1e97e` stores bounded raw and output segments under the exact build generation. `3ecdad5e7dc97` retains Book relevance results with the terminal append. The native test exercises 100, 500 and 1,000 rows, interruption and deep indexed windows. Earlier inline builds use their original reader. |
 | Q30 exact quantity ranges | Incomplete | `22d22885bc3ff` keeps evidence for non-round-trippable and non-point amounts unproven in both polarities. Its precision test covers a native amount that aliases the binary value 1 and verifies the projected candidate document. A mounted decimal-oracle candidate and final response comparison remains open. |
-| Q31 bounded text and prefix | Implemented | `66a9584af4271` preserves a third result for incomplete text and prefix, including under Boolean negation, and passes unresolved candidates to the caller. The existing native case exercises cap-plus-one current text under index lag through Search, continuation and Suggest. A pinned receipt for that specific case remains open in this audit. [Native case](../../../services/kernel/test/search/current-text-coverage-native.test.ts) |
+| Q31 bounded text and prefix | Implemented | `66a9584af4271` preserves a third result for incomplete text and prefix, including under Boolean negation, and passes unresolved candidates to the caller. The existing native case exercises cap-plus-one current text under index lag through Search, continuation and Suggest. B `mxf5p3zm-56338b5e` passed it and the mounted analyzer-reuse control at `3104c97297510`. [Native receipt](#post-ranking-work-on-the-ordinary-book-path) [Native case](../../../services/kernel/test/search/current-text-coverage-native.test.ts) |
 | Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
 | Q2 universal stateless cursors and zero WAL | Declined | Exact retirement, lost replies, selected population and continued current disclosure require recoverable witness state. The selected bound-preserving Home and Search mechanisms are `2b1dfc0af0663`, `ac5cd68345fca` and `11af549861a45`. |
 | Q3 reuse one snapshot or closing evidence | Incomplete | Owner-local reuse and current withdrawal proofs landed. `e7741f8399a19` closes published List Access with its recorded floor, and `56b8cc49bff0f` reduces the distinct Book opening preparation from three native exchanges to one. `e90e2e517c3bf` puts the stock keyword identity check into its native candidate close where the exact scope is covered. `3d5225df5e12b` and `b136d7f37fc49` reduce the direct retained opening from three native exchanges to one. The mixed comparison declined shared FINAL after no shared closes committed. The two-input FINAL join in `68554f3bdea60` passed focused correctness. `f611172c48bbb` withdrew it after matched A. `127fc40682331` observes current Book candidate Access on the identity cut with one fewer read transaction. `9e52bfe535895` combines current candidate content with the keyword closing packet for eligible Books. Matched A improved exact Search goodput from 5.05 to 7.30/s. The warm named Source attachment and rank-grant merge passed native correctness. Matched A measured lower goodput and `7fb42bb039c34` withdrew it. The complete post-ranking read cut still needs the native Source, disclosure and physical generation witnesses. [Named opening decision](#matched-a-decision-for-the-named-book-opening) · [Matched Book result](#matched-a-result-for-the-book-content-closing-packet) · [Native candidate Access](#native-book-candidate-access-at-the-ranked-identity-cut) · [Closing inputs](#read-published-book-card-closing-inputs-together) · [Retained opening](#native-opening-for-retained-book-ranks) · [Shared FINAL comparison](#retained-book-opening-and-final-mixed-comparison) |
@@ -6146,3 +6146,97 @@ of `9e52bfe535895`. The mixed and 1B/3B/10B capacity gates remain open.
 [A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/pair-a.jsonl) ·
 [Trace overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/common-tracked-overlay.diff) ·
 [Harness archive](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/untracked-harness.tar.gz)
+
+### Post-ranking work on the ordinary Book path
+
+The prior matched A control traced 56.34 of 142.61 permit-seconds
+between presentation and successful FINAL. At the same observed
+work and page yield, removing the whole interval would leave about
+403 permit-ms per exact first page. At 150 Search journeys/s the
+32-permit pool has at most 213 permit-ms per journey before Detail,
+Create, linked Detail and continuation work. A candidate for the
+one-snapshot proposal needs to remove earlier work as well as
+retaining authorization, Source and rank proofs.
+
+B `mxf5p3zm-56338b5e` pinned `3104c97297510` and passed both
+cases in `current-text-coverage-native.test.ts` with 1,208
+assertions. The mounted Catalogue case reused verified public
+analysis. The cap-plus-one case preserved incomplete-text evidence
+through Search, continuation and prefix. The Book diagnostic
+recorded exact cold and warm first pages. An extra Boolean query
+took generic Discovery and returned an empty page. Its imposed
+Book fixture oracle failed after 51 assertions, before continuation.
+Use the two matching first-page traces for the Book comparison.
+
+| B Book slice | Cold first page | Warm first page |
+| --- | ---: | ---: |
+| Request elapsed | 465.31 ms | 130.75 ms |
+| Query to presentation | 35.83 ms | 4.68 ms |
+| Presentation through FINAL | 142.05 ms | 29.85 ms |
+| Native SQL elapsed in that closing window | 97.50 ms | 20.90 ms |
+| Pool wait in that closing window | 0.15 ms | 0.10 ms |
+| Native SQL submissions in that closing window | 19 | 19 |
+| Whole keyword and content closing statement | 21.13 ms | 2.22 ms |
+| Named Source FINAL statement | 36.21 ms | 6.85 ms |
+
+The warm page still made one analysis request for the query literal.
+It took 2.28 ms outside the native transaction. The candidate-content
+scan is only part of the keyword and content statement. The same
+closing snapshot covers original anchors and current keyword scope.
+An early snapshot would have to use completed analysis and preserve
+the fallback for newly selected labels and missed literals. The
+retained execution seal also has to precede the Source FINAL read
+within that transaction. A candidate needs to remove a material
+part of the closing work while keeping engine calls outside the
+open transaction.
+
+B `mxf623tn-16402b41` at `9dd06ad60c6c0` removed the unrelated
+Boolean probe and passed the full default-layout Book journey with
+408 assertions. It reached native withdrawal, exact continuation,
+durable replay and publication replacement. Its warm first page
+and continuation each needed one external query-literal analysis
+outside every observed SQL transaction. The corresponding closing
+windows had 19 and 16 native SQL submissions. Their checkout wait
+was 0.09 and 0.08 ms. The combined keyword and content statement
+cost 14.75 and 5.74 ms respectively, and the first page's named Source
+FINAL cost 24.02 ms. These individual mounted observations establish
+the command order. Per-producer attribution of the 56.34
+permit-seconds under mixed load remains open.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
+bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/run-b.sh 9dd06ad60c6c0
+```
+
+[Native text receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/native.log#L333) ·
+[First-page timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/partial-grade.txt) ·
+[Book regression and continuation receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/native.log#L465) ·
+[Corrected timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/grade.txt)
+
+### Primary shard layout for both Search families
+
+Revision `9dd06ad60c6c0` applies the configurable primary shard
+count to new Subject and Discovery generations, including Subject
+preparation and rebuild allocation. The rebuild command checks the
+native count on the exact physical result before reporting success.
+The optional single-primary rank receiver is unavailable for a
+multi-shard deployment. The ordinary physical routing uses the
+existing document ID for writes, reads and erasure.
+
+In B `mxf623tn-16402b41` all four configuration and worker allocation
+controls passed. The two-shard native fixture hit its original
+15-second Catalogue convergence window before waiting for either
+physical publication. It left both physical publication and
+pagination unverified. Revision `c64b951521211` first waits for the
+two aliases to expose the exact Books and checks the count, then
+requests the original exact HTTP continuation. The targeted B
+command selects only that outstanding case.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/shard-only/run-b.sh c64b951521211
+```
+
+[Generation layout contract](../../../services/kernel/src/search/README.md#generation-discovery-and-bootstrap) ·
+[Configuration and worker allocation receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/native.log#L313) ·
+[OpenSearch index settings](https://docs.opensearch.org/latest/install-and-configure/configuring-opensearch/index-settings/) ·
+[OpenSearch default routing](https://docs.opensearch.org/latest/field-types/metadata-fields/routing/)
