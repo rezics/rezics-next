@@ -2552,3 +2552,104 @@ because the three current rates fall below 750, 150 and 100.
 [Native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/mixed-native-a.log) ·
 [Scored outcomes and publication queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/mixed-grade.json) ·
 [Physical run cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/mixed-cleanup.json)
+
+### Book Search admission decision
+
+The latest 20-second A run offered 3,000 complete Search journeys. The shared normal entry queue
+refused 2,708 first pages (90.3%). Only 160 first pages were exact, including drain, and none was
+exact within 200 ms of its scheduled arrival. Of those 160 continuations, four were refused at
+entry, 33 needed a restart, four were not ready, and 119 were exact. The ordinary linked Detail
+route entered the shared queue again and refused 98 of those 119. Twenty-one journeys were exact
+through drain, with two finishing in the window. Perfect continuation and Detail delivery
+would still yield at most eight complete journeys per second at the observed first-page count.
+
+The durable rank group pays for a shared engine rank. It still reserves a normal waiting position
+for each follower. At the grant, the group stops enrolling, but followers keep their positions
+until their own reads start or settle. One permit then runs each member's opening authorization,
+page and current disclosure serially. In a previous mounted queued pair that shared a rank,
+elapsed times were 514.24 and 636.26 ms. The latest mixed driver used one canonical Search
+case. Its drain records 92 retained rank opens and 271 enrolled originals. Filling all 92 groups
+to eight would cover only 736 originals, or 36.8/s at the same group count, even with perfect
+delivery. [Scheduler and follower charge](../../../services/kernel/src/search/http/stock-book-rank-openings.ts) ·
+[Previous mounted pair](#queued-first-pages-of-an-ordinary-book-rank) ·
+[Latest scored stages and rank counts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-preparation-clock/mixed-grade.json)
+
+Change the unit of native work. An eligible anonymous same-rank group should use one bounded
+dispatch with common native reads for its opening and closing phases. Reuse the existing
+set-oriented Book Source identity and population operations where they accept independent child
+roles. Read shared current gate and owner evidence only after enrollment closes, then verify each
+member's Access and exact Source bindings at its own output boundary. Persist each member's
+cursor and settlement against its own identity and deadline. A member whose evidence diverges
+can use the ordinary path in its remaining budget. Admit late or unrelated queries independently.
+Keep separate bounds for waiting group dispatches and live member work and release a queue
+position when its work begins. Count timeout, cancellation and fallback against those bounds.
+
+Give an eligible already-started journey a bounded opportunity to finish its linked Detail
+after first-page processing improves. A candidate credit must be short lived and single use,
+bind to the exact selected Book and confirmed continuation, and apply only to scheduling the
+ordinary authorized Detail read. Keep the total 32 permits and 40 pool sessions fixed for the
+comparison. A wider queue or first-page priority alone can change who waits without reducing
+the work held by an admitted request. The earlier queue rotation reduced mixed goodput. [Existing continuation credit](../../../services/kernel/src/search/http/stock-book-rank-openings.ts) ·
+[Owner operations available for composition](../../../services/kernel/src/search/composed-book-reads.ts)
+
+Use one warm mounted comparison with the existing serial implementation as control. Exercise
+one, four and eight identical enrolled requests, an independent late request and distinct query,
+and a withdrawal before FINAL. Check the complete pages and linked Details, both continuations
+independently, and the current result after withdrawal. Record per-member normal queue time,
+total queue-slot-ms, permit-ms per exact completion, native SQL exchanges and exact first-page
+latency from arrival. Keep the candidate only if it reduces actual work per exact completion
+and increases timely first-page delivery under the same bound. A larger acceptance run must then
+show higher complete Search throughput without reducing Detail or durable Create, with the same
+schedule and both publishers and durability enabled. Count failed work as part of permit demand.
+Keep a distinct-query workload to measure the path when matching originals are scarce.
+The total normal permit budget remains 32,000 permit-ms/s across all three routes. [Mixed permit budget](capacity.md#why-the-later-full-mixed-window-refused-work)
+
+### Historical Detail and mixed baselines
+
+The November 30 standalone candidate `ee93e0da191` averaged 741.85 exact Details/s at 750
+offered/s across two local four-process windows. The same candidate delivered 794.4 exact
+Details/s at 800 offered/s in a separate window with 170.9 ms scheduled-arrival p95. The
+standalone fixture had 72 recurring works and made no competing Search or Create requests.
+[Standalone raw-ledger comparison](public-detail-batching.md#complete-public-detail-under-sustained-arrivals)
+
+The earlier four-listener A runs scored 85.15 timely Search replies/s at 150 offered/s and
+79.65 timely durable Create replies/s at 100 offered/s in separate route-only windows. Search
+used the archived grader. The Create run left 851 of 1,648 births unsettled in the active
+Discovery generation at its observation and the visibility probe timed out. These are useful
+historical route results with their own publication and scoring boundaries. [Standalone Search](single-a-executable-model.md#which-changes-could-close-the-mixed-throughput-gap) ·
+[Standalone Create](transactions-and-web.md#book-create-with-and-without-the-ordinary-worker-on-a)
+
+The earlier one-listener A arm on `c2ae14ae709e3` used the 750/150/100 scheduled mix and
+scored 109.65 exact Detail, zero timely Search journeys and 1.30 durable Create/s. The latest
+mixed Detail score of 81.70/s is 25.5% below that measured baseline, although it recovered from
+67.30/s in the immediately preceding run. Timely Search moved from zero to 0.10/s and Create
+fell from 1.30 to 1.25/s relative to the older A result. The intervening fixtures and revisions
+do not isolate the source of the Detail loss. Subsequent capacity decisions should retain the
+current exact 24-Book workload and compare both revisions on an equivalent restore if the earlier
+listener and reference overlay can be reproduced unchanged. The older published-reader 81.95/s
+figure at 1,000 offered/s is the aggregate of 77.80 Detail, 3.10 Search and 1.05 Create/s under
+its own checks. [Earlier one-listener A arm](#completed-comparison-on-a) ·
+[Published reader and its route scores](capacity.md#final-published-reader-on-registered-a)
+
+### Stable Book closing setup check
+
+A run `mxe2qo3p-87151122` pinned `e2ef52c207365`. The mounted exact Book pages and current
+Detail across rebuild and withdrawal passed, including the assertion that the warm closing
+transaction combined its two setup commands. The exact linked-transaction population test also
+passed at runtime. The combined check exited 1 on fixture typing. The follow-up adjusts the
+mock query and discriminated START/FINAL test inputs. The native receipt measures correctness
+and a removed database exchange. Mixed Search capacity for this change is open.
+
+```sh
+bash .temp/neon-performance-audit/book-final-plan-setup/run-a.sh e2ef52c20736563608d0e55e77c86807de519822
+cd services/kernel
+../../node_modules/.bin/tsc -p tsconfig.json --noEmit --pretty false
+```
+
+The local compiler reported no errors in the two repaired test files. Its full-project result
+still reported missing generated SQL types and other project diagnostics. The native runtime
+receipts remain pinned to the original revision, with no repeated mixed run.
+[Run command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-final-plan-setup/run-a.sh) ·
+[Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-final-plan-setup/native-a.log#L1498) ·
+[Local compiler output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-final-plan-setup/local-typecheck-followup.log) ·
+[Verified remote cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-final-plan-setup/cleanup.json)

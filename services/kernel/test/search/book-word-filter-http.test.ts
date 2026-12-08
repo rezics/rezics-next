@@ -282,13 +282,10 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     let queries: (string | undefined)[];
     try {
       initial = await send(10);
-      queries = sql.mock.calls.map(([query]) =>
-        typeof query === 'string'
-          ? query
-          : query && typeof query === 'object' && 'text' in query
-            ? query.text
-            : undefined,
-      );
+      queries = sql.mock.calls.map(([query]: readonly unknown[]) => {
+        if (typeof query === 'string') return query;
+        if (query && typeof query === 'object' && 'text' in query && typeof query.text === 'string') return query.text;
+      });
     } finally {
       sql.mockRestore();
     }

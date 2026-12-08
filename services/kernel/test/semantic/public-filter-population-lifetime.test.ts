@@ -237,6 +237,7 @@ test('each physical target keeps its native family predicate in the prepared pop
 test('only the sealed Book page and exact linked transaction can omit the current rank read', async () => {
   const fixture = populationFixture({ representation: 'discovery-v1', after: null });
   const original = fixture.request(Date.now() + 1000);
+  assert(original.start !== null);
   const request = {
     ...original,
     queried: {
@@ -244,6 +245,12 @@ test('only the sealed Book page and exact linked transaction can omit the curren
       snapshot: { ...original.queried.snapshot, kind: 'pit' as const, pit: 'retained-pit' },
       consumer: { ...original.queried.consumer, physicalTarget: 'test-discovery-g1' },
     },
+  };
+  const opening: PopulationRequest = {
+    kind: 'population',
+    context: request.context,
+    queried: request.queried,
+    start: null,
   };
   const seen: { backend: string; query: NativeQuery }[] = [];
   let withWithdrawal = false;
@@ -303,10 +310,10 @@ test('only the sealed Book page and exact linked transaction can omit the curren
     samePool,
     owned,
     async () => {
-      const clean = await read({ ...request, start: null, execution: undefined });
+      const clean = await read(opening);
       assert.equal(clean.status, 'observed');
       withWithdrawal = true;
-      const withdrawn = await read({ ...request, start: null, execution: undefined });
+      const withdrawn = await read(opening);
       assert.equal(withdrawn.status, 'observed');
       await usingSeal(async () => {
         // An equivalent cursor/reconstructed start retains the full fallback. Only the
@@ -379,7 +386,7 @@ test('only the sealed Book page and exact linked transaction can omit the curren
     owned,
     async () => {
       withWithdrawal = false;
-      const clean = await read({ ...request, start: null, execution: undefined });
+      const clean = await read(opening);
       assert.equal(clean.status, 'observed');
       assert.equal(publicFilterRoleGenericPlans(request.context, samePool, other), false);
       await usingSeal(async () => {
