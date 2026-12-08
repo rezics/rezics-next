@@ -3561,8 +3561,8 @@ publication on fenced pass four with `sparse_cut=false`. It took
 393.50 seconds from publisher boot. The two previous A stock arms with
 the same Book and writer cardinalities took 269.68 and 257.89 seconds
 from publisher boot. These are separate restored databases with different
-seed fingerprints. The direct result establishes that the held protocol
-does not eliminate the full pass on this fixture. Keep stock protocol
+seed fingerprints. The held protocol still needs a full pass on this
+fixture. Keep stock protocol
 defaults and the existing bounded sparse path. This run stopped before
 offering traffic.
 [Passing A log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-qualified-a.log) ·
@@ -3600,8 +3600,8 @@ under the shared waiting budget. The small native admission control shows
 that preserving every queued bearer with a full shared budget would
 prevent native work from joining even when verifiers have filled the
 queue. A separate bearer waiting budget is a policy choice with an
-independent saturation acceptance requirement. This mechanism does not
-admit the anonymous first-page Book traffic that dominates the recorded
+independent saturation acceptance requirement. Anonymous first-page Book
+traffic enters the Normal lane directly and dominates the recorded
 Search refusals.
 [Native admission contract and benchmark](capacity.md#admission-queue-work) ·
 [Lane saturation cases](../../../services/kernel/test/admission.test.ts#L277) ·
@@ -3620,3 +3620,44 @@ bash .temp/neon-performance-audit/neon-direct-batch/mixed/run-a.sh 77b0409a7d9e4
 ```
 
 [Matched input verification](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed/mixed-input-match.log)
+
+A `mxef387o-5db2b1ba` exited 0 with 92 assertions. One listener ran with
+32 normal permits, 40 data connections, PostgreSQL fsync, synchronous
+commit, full-page writes and both ordinary publishers. All 20,000
+scheduled originals were issued and settled during the test. Timely
+correct rates count only outcomes at the planned window cutoff.
+
+| Operation | Offered/s | Previous correct/s | Current correct/s | Failed | Late correct | Unissued | Successful HTTP p95, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 70.30 | 75.35 | 13,461 | 32 | 0 | 676.30 |
+| Exact two-page Book Search and linked Detail | 150 | 3.70 | 5.65 | 2,870 | 17 | 0 | 2,758.55 |
+| Durable Book Create | 100 | 1.20 | 1.30 | 1,969 | 5 | 0 | 1,912.00 |
+
+Scheduled-arrival p95 and p99 are unavailable for all three operations
+because fewer than 95 percent completed correctly by cutoff. Aggregate
+timely throughput rose from 75.20 to 82.30/s in this comparison. The eight
+runner inputs match. The restored arms generated different identities,
+and this single comparison grades the combined revision.
+
+Search returned 184 exact first pages, 133 continuations and 130 linked
+Details through drain. Initial normal queue capacity refused 2,695 of
+3,000 first pages, following 2,721 in the prior receipt. The best possible
+rate after those refusals alone is 15.25 complete journeys/s. The next
+original Neon lever is to consolidate first-page candidate, permission
+and Summary work that can share the same verified cut under Normal
+admission. The last disclosure and physical generation check still
+decide if the combined cut can be served. Use held work per first page
+and entry refusals to grade that change before the next full offer.
+
+Both publication queues had zero pending positions and no oldest
+pending item before offer, at client drain and after observation. The
+physical Subject and Discovery indexes contained all 31 acknowledged
+Creates, of which 26 completed by cutoff. The original HTTP 201 replay
+matched exactly. All 100 tracked stock ranks had retired their physical
+PITs by drain. Stock cold publication covered the 24-Book seed in
+272.90 seconds from publisher boot on this run. The three mixed floors,
+the independent cold latency target and large-data qualification remain
+open.
+[A result and queue snapshots](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed/mixed-grade.json) ·
+[Native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed/mixed-native-a.log) ·
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed/mixed-remote-a.jsonl)
