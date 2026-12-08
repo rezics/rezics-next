@@ -76,6 +76,7 @@ import {
   readGenerationPublicationCustody,
   readWithPublicationWriterRepair,
 } from './public-filter-custody.ts';
+import { treeByteLength } from './public-filter-codec.ts';
 import {
   classifyGenerationCoverage,
   decodeGenerationPublicationQueried,
