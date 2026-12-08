@@ -85,17 +85,29 @@ test('separate current-text requests reuse only verified analysis of the exact i
   });
   const query = parseText('"Rust book"');
   const cold = open('catalogue', 'first');
+  expect(cold.matcher.prepareTextQuery(query).matchesCached([book])).toBeUndefined();
+  expect(calls).toHaveLength(0);
   expect(await cold.matcher.matchesText(book, query)).toBe(true);
   expect(await open('catalogue', 'first').matcher.matchesText(book, query)).toBe(true);
   expect(calls.length).toBe(2);
 
   cold.retain();
   const warm = open('catalogue', 'first');
+  const cached = warm.matcher.prepareTextQuery(query);
+  expect(cached.matchesCached([book])).toEqual([true]);
+  expect(cached.matchesCached([{ ...book, labels: [{ language: 'en', value: 'Changed title' }] }])).toBeUndefined();
+  expect(cached.matchesCached([{ ...book, visibility: 'hidden' }])).toBeUndefined();
+  expect(open('catalogue', 'replacement').matcher.prepareTextQuery(query).matchesCached([book])).toBeUndefined();
+  expect(calls).toHaveLength(2);
   expect(await warm.matcher.matchesText(book, query)).toBe(true);
   expect(calls.length).toBe(2);
   expect(await warm.matcher.matchesText(book, parseText('"book Rust"'))).toBe(false);
   expect(calls.at(-1)?.text).toEqual(['book Rust']);
-  expect(await warm.matcher.matchesText(book, parseText('rust'))).toBe(true);
+  const literal = parseText('rust');
+  const requestText = warm.matcher.prepareTextQuery(literal);
+  expect(requestText.matchesCached([book])).toBeUndefined();
+  expect(await requestText.matches([book])).toEqual([true]);
+  expect(requestText.matchesCached([book])).toEqual([true]);
   expect(calls.at(-1)?.text).toEqual(['rust']);
   expect(await warm.matcher.matchesPrefix(book, 'Rust')).toBe(true);
   expect(calls.at(-1)).toEqual({
@@ -105,7 +117,9 @@ test('separate current-text requests reuse only verified analysis of the exact i
   });
 
   warm.retain();
-  expect(await open('catalogue', 'first').matcher.matchesText(book, parseText('rust'))).toBe(true);
+  const laterText = open('catalogue', 'first').matcher.prepareTextQuery(literal);
+  expect(laterText.matchesCached([book])).toBeUndefined();
+  expect(await laterText.matches([book])).toEqual([true]);
   expect(calls.at(-1)?.text).toEqual(['rust']);
   expect(await open('catalogue', 'first').matcher.matchesPrefix(book, 'Rust')).toBe(true);
   expect(calls.at(-1)?.analyzer).toBe(NAME_PREFIX_ANALYZER);
@@ -147,6 +161,8 @@ test('an aborted pending analysis leaves another request and its retained tokens
   const first = open(100);
   const pending = first.matcher.matchesText(book, query);
   await started;
+  expect(first.matcher.prepareTextQuery(query).matchesCached([book])).toBeUndefined();
+  expect(calls).toBe(1);
   const second = open(10_000);
   expect(await second.matcher.matchesText(book, query)).toBe(true);
   second.retain();
