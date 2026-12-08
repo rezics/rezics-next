@@ -174,9 +174,14 @@ test('mixed postings bind every examined row to START and yield to retained cust
     expect(continued).toBeDefined();
     expect(await continued!.execute({})).toBeUndefined();
 
-    const mixedPit = await search.request<{ pit_id: string }>('POST', '/' + target + '/_search/point_in_time', undefined, {
-      query: { keep_alive: '30s', allow_partial_pit_creation: false },
-    });
+    const mixedPit = await search.request<{ pit_id: string }>(
+      'POST',
+      '/' + target + '/_search/point_in_time',
+      undefined,
+      {
+        query: { keep_alive: '30s', allow_partial_pit_creation: false },
+      },
+    );
     let retainedPit = mixedPit.body.pit_id;
     try {
       const page = { size: 1, sort: 'relevance' as const, query: evidence.query, filter: both.filter!, boost: query };
@@ -188,7 +193,12 @@ test('mixed postings bind every examined row to START and yield to retained cust
         after: first.candidates[0]!.sort,
       });
       retainedPit = second.pit;
-      expect(first.candidates.concat(second.candidates).map(({ key }) => [key.kind, key.id]).sort()).toEqual([
+      expect(
+        first.candidates
+          .concat(second.candidates)
+          .map(({ key }) => [key.kind, key.id])
+          .sort(),
+      ).toEqual([
         ['schema:Book', book],
         ['schema:BookSeries', series],
       ]);
@@ -236,7 +246,7 @@ test('mixed postings bind every examined row to START and yield to retained cust
 
     await search.request('PUT', '/' + target + '/_mapping', {
       properties: {
-        search_text: { type: 'text', index_options: 'offsets', analyzer: 'cjk_bigram_v2', search_analyzer: 'standard' },
+        search_text: { type: 'text', analyzer: 'cjk_bigram_v2', search_analyzer: 'standard' },
       },
     });
     expect(await prepareTerminalDiscoveryWindow(search, scope, plan, registry, deadline)).toBeUndefined();

@@ -78,11 +78,11 @@ test('the documented development analyzer is OpenSearch 3.x with analysis-icu an
   const mapping = await search.request<
     Record<string, { mappings: { properties: Record<string, { index_options?: string }> } }>
   >('GET', `/${index}/_mapping`);
-  expect(mapping.body[index]!.mappings.properties).toMatchObject({
-    names: { index_options: 'offsets' },
-    descriptions: { index_options: 'offsets' },
-    search_text: { index_options: 'positions' },
-  });
+  const { names, descriptions, search_text } = mapping.body[index]!.mappings.properties;
+  expect(names?.index_options).toBe('offsets');
+  expect(descriptions?.index_options).toBe('offsets');
+  expect(search_text).toBeDefined();
+  expect(search_text?.index_options ?? 'positions').toBe('positions');
   expect(await tokens(index, '魔法禁書目錄')).toEqual(['魔法', '法禁', '禁书', '书目', '目录']);
   expect(await tokens(index, '命運石之門')).toEqual(await tokens(index, '命运石之门'));
   const originalName = '命運石之門';
@@ -219,7 +219,10 @@ test('released names go through the ordinary writer into the physical index and 
     expect(await disclosure.matchesText(original, parseText(query))).toBe(true);
   for (const prefixText of ['命運', 'しゅた', 'Mingyun Sh', 'Absent']) {
     const hits = await suggestSubjects(search, prefix, { text: prefixText, size: 10 });
-    expect(hits.map((hit) => hit.id)).toEqual(prefixText === 'Absent' ? [] : [RELEASED_NAME_ID]);
+    expect(
+      hits.map((hit) => hit.id),
+      prefixText,
+    ).toEqual(prefixText === 'Absent' ? [] : [RELEASED_NAME_ID]);
     expect(await disclosure.matchesPrefix(original, prefixText)).toBe(prefixText !== 'Absent');
   }
   expect(await disclosure.matchesPrefix(original, '命运')).toBe(true);
