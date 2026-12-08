@@ -30,7 +30,6 @@ export async function initializeRevisionAuthorship(
   if (route === null || !Number.isSafeInteger(input.revision) || input.revision < 1)
     throw new TypeError('Invalid semantic revision authorship input');
   const command = currentCommand(tx);
-  const transactionId = command.transactionId;
   const creator = command.basis?.actorAccountId;
   if (command.authorization?.mode !== 'execute' || creator == null || routeOf(creator) === null)
     throw new TypeError('Revision authorship requires an account-authored command');
@@ -41,23 +40,8 @@ export async function initializeRevisionAuthorship(
   const declaredSubject = input.revision === 1 && creationDeclares(tx, subject);
   if (!declaredRevision) throw new TypeError('Revision authorship resource was not declared');
 
-  if (!(await enrollRevisionErasureSource(tx, route, input.subject, input.revision)))
+  if (!(await enrollRevisionErasureSource(tx, route, input.subject, input.revision, declaredSubject)))
     throw new TypeError('Original native revision is missing from the current command body');
   await initializeResourceGrants(tx, { resource: anchor, type: 'semantic.revision', creator });
-
-  if (declaredSubject) {
-    const created = await tx.query<{ valid: boolean }>(
-      `SELECT EXISTS (
-         SELECT 1 FROM semantic.subject s
-         JOIN semantic.revision r
-           ON r.route = s.route AND r.subject_id = s.subject_id AND r.revision = 1
-          AND r.recorded_transaction_id = s.recorded_transaction_id
-         WHERE s.route = $1::integer AND s.subject_id = $2::uuid AND r.kind='create'
-           AND s.recorded_transaction_id=$3::uuid
-       ) AS valid`,
-      [route, input.subject, transactionId],
-    );
-    if (created.rows[0]?.valid !== true) throw new TypeError('Native subject creation basis is invalid');
-    await initializeResourceGrants(tx, { resource: subject, type: 'semantic.subject', creator });
-  }
+  if (declaredSubject) await initializeResourceGrants(tx, { resource: subject, type: 'semantic.subject', creator });
 }

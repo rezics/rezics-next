@@ -43,27 +43,40 @@ export async function enrollRevisionErasureSource(
   route: number,
   subject: string,
   revision: number,
+  requireSubjectBirth: boolean,
 ): Promise<boolean> {
   const { partition, transactionId, basis } = currentCommand(tx);
   if (!basis?.actorAccountId) throw new TypeError('Revision Source enrollment requires an account writer');
-  const original = await tx.query({
-    name: 'semantic_enroll_revision_source_v1',
+  // A declared Subject birth and its original revision must come from the
+  // same command. Check both before enrolling the original Source.
+  const {
+    rows: [original],
+  } = await tx.query<{ birth_valid: boolean }>({
+    name: 'semantic_enroll_revision_source_v2',
     text: `WITH original AS MATERIALIZED (
-      SELECT recorded_transaction_id FROM semantic.revision
-      WHERE route=$3::integer AND subject_id=$4::uuid AND revision=$5::integer AND recorded_transaction_id=$2::uuid
-        AND kind IN ('create','propose','terms')
+      SELECT r.recorded_transaction_id,
+        CASE WHEN $7::boolean THEN r.revision=1 AND r.kind='create' AND EXISTS (
+          SELECT 1 FROM semantic.subject s
+          WHERE (s.route,s.subject_id,s.recorded_transaction_id)=(r.route,r.subject_id,r.recorded_transaction_id)
+        ) ELSE true END AS birth_valid
+      FROM semantic.revision r
+      WHERE (r.route,r.subject_id,r.revision,r.recorded_transaction_id)=($3::integer,$4::uuid,$5::integer,$2::uuid)
+        AND r.kind IN ('create','propose','terms')
     ), origin AS MATERIALIZED (
       SELECT set_config('semantic.erasure_native_transaction',recorded_transaction_id::text,true) FROM original
+      WHERE birth_valid
     ), producer AS (
       ${sourceRoleInsert}
       SELECT $1::integer,$2::uuid,$6::uuid,'operator' FROM origin ON CONFLICT DO NOTHING
     ), fence AS (
       ${sourceCommitInsert} AND EXISTS (SELECT FROM origin) ON CONFLICT DO NOTHING
     )
-    SELECT recorded_transaction_id FROM original`,
-    values: [partition, transactionId, route, subject, revision, basis.actorAccountId],
+    SELECT birth_valid FROM original`,
+    values: [partition, transactionId, route, subject, revision, basis.actorAccountId, requireSubjectBirth],
   });
-  return original.rows.length === 1;
+  if (!original) return false;
+  if (original.birth_valid !== true) throw new TypeError('Native subject creation basis is invalid');
+  return true;
 }
 
 export type SemanticCopyRole = { account_id: string; role: string };
