@@ -3,21 +3,24 @@ import { expect, spyOn, test } from 'bun:test';
 import type { Pool } from 'pg';
 import { createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
 import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import * as discovery from '../../src/search/account-discovery.ts';
 import { readSearchConfig } from '../../src/search/config.ts';
 import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
 import { DISCOVERY_LIVE_GENERATIONS_SQL } from '../../src/search/generations.ts';
 import {
   discoveryAlias,
+  discoveryIndexName,
   readIndexPrimaryShards,
   subjectAlias,
   subjectIndexDefinition,
+  subjectIndexName,
 } from '../../src/search/indices.ts';
 import { createOpenSearch, OpenSearchError } from '../../src/search/opensearch.ts';
 import { createSearchWorkModule } from '../../src/search/work.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
-import { createReleasedDiscoveryFixture } from '../support/released-discovery.ts';
+import { createReleasedDiscoveryFixture, discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 
 const requestKey = 'Ab'.repeat(32);
@@ -211,3 +214,149 @@ test('two primary shards publish the native Subject and Discovery generations', 
     await fixture.close();
   }
 }, 300_000);
+
+test('Search rebuild switches both families to two primary shards and preserves current Book disclosure', async () => {
+  const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native', searchWorker: 'owned-child' });
+  try {
+    const native = fixture.search!;
+    const prefix = native.indexPrefix;
+    const engine = createOpenSearch(process.env.OPENSEARCH_URL!);
+    await fixture.setup.openFeatures(['search', 'search_advanced']);
+    const tag = await fixture.createSubject('skos:Concept', 'Shard migration Books');
+    const text = 'shardmigrationbook';
+    const statements = {
+      'schema:keywords': [discoveryStatement('schema:keywords', tag.id)],
+      'schema:wordCount': [discoveryStatement('schema:wordCount', { amount: '+100000', unit: '1' })],
+    };
+    const books = [
+      await fixture.createSubject('schema:Book', text, statements),
+      await fixture.createSubject('schema:Book', text, statements),
+    ];
+    const ids = books.map(({ id }) => id).sort();
+    const query = {
+      representation: 'discovery-v1',
+      text,
+      filter: {
+        and: [
+          { type: { in: ['schema:Book'] } },
+          { statement: { property: 'schema:keywords', in: [tag.id] } },
+          { statement: { property: 'schema:wordCount', range: { gte: 100_000, unit: '1' } } },
+        ],
+      },
+      limit: 1,
+    };
+    async function send(cursor?: string, limit = 1) {
+      const response = await fetch(new URL('/v1/subjects:search', origin), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...query, limit, ...(cursor === undefined ? {} : { cursor }) }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const body = (await response.json()) as {
+        hits?: { key: { id: string } }[];
+        next?: string | null;
+        bookDisclosureChecked?: true;
+        code?: string;
+      };
+      return { status: response.status, body };
+    }
+    async function firstPage(expected: string[], limit = 1) {
+      const deadline = Date.now() + 90_000;
+      do {
+        const { status, body } = await send(undefined, limit);
+        if (status === 200) {
+          expect(body.bookDisclosureChecked).toBe(true);
+          expect(body.hits?.map(({ key }) => key.id)).toEqual(expected);
+          return body;
+        }
+        expect([
+          [503, 'index_not_ready'],
+          [409, 'search_restart_required'],
+        ]).toContainEqual([status, body.code]);
+        await Bun.sleep(250);
+      } while (Date.now() < deadline);
+      throw new Error('Current Book Search did not settle');
+    }
+    async function observeAliases(subject: number, discovery: number, shards: number, expected: string[], waitMs = 0) {
+      const deadline = Date.now() + waitMs;
+      for (const [alias, physical] of [
+        [subjectAlias(prefix), subjectIndexName(prefix, subject)],
+        [discoveryAlias(prefix), discoveryIndexName(prefix, discovery)],
+      ]) {
+        let covered = false;
+        do {
+          try {
+            const { body } = await engine.request<{
+              _shards: { total: number; failed: number };
+              hits: { hits: { _index: string; _source: { id: string } }[] };
+            }>('POST', `/${alias}/_search`, { size: ids.length, query: { terms: { id: ids } } });
+            const matches = body.hits.hits.map(({ _source }) => _source.id).sort();
+            if (matches.join() === expected.join() && body.hits.hits.every(({ _index }) => _index === physical)) {
+              expect(body._shards).toMatchObject({ total: shards, failed: 0 });
+              covered = true;
+              break;
+            }
+          } catch (error) {
+            if (!(error instanceof OpenSearchError) || error.status !== 404) throw error;
+          }
+          if (Date.now() < deadline) await Bun.sleep(250);
+        } while (Date.now() < deadline);
+        if (!covered) throw new Error('Expected exact current originals on ' + alias);
+        expect(await readIndexPrimaryShards(engine, physical)).toBe(shards);
+      }
+    }
+    await observeAliases(1, 1, 1, ids, 150_000);
+    // The worker and HTTP server apply the target configuration while the old copies still serve.
+    await native.restart(2);
+    const origin = await native.startDefaultSearchServer(() => {});
+    const old = await firstPage(ids.slice(0, 1));
+    expect(typeof old.next).toBe('string');
+    console.info('Search shard cutover source verified');
+
+    const rebuilt = await native.rebuildFromCommand();
+    expect(rebuilt).toEqual({ previous: 1, generation: 2, discovery: { previous: 1, generation: 2 } });
+    await observeAliases(rebuilt.generation, rebuilt.discovery.generation, 2, ids);
+    console.info('Search shard cutover successors verified');
+    const oldCursor = await send(old.next!);
+    expect([oldCursor.status, oldCursor.body.code]).toEqual([409, 'search_restart_required']);
+    expect(oldCursor.body.hits).toBeUndefined();
+    const first = await firstPage(ids.slice(0, 1));
+    expect(typeof first.next).toBe('string');
+    const second = await send(first.next!);
+    expect(second.status).toBe(200);
+    expect(second.body.bookDisclosureChecked).toBe(true);
+    expect(second.body.hits?.map(({ key }) => key.id)).toEqual(ids.slice(1));
+    expect(second.body.next).toBeNull();
+
+    await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
+    await native.backgroundWork('paused');
+    try {
+      await fixture.renewCredential('editor', 60_000);
+      const hidden = await fixture.request(
+        'editor',
+        'POST',
+        '/v1/subjects/' + ids[0] + ':hide',
+        { reason: 'Shard replacement withdrawal control' },
+        discoveryKey(),
+      );
+      expect(hidden.status).toBe(200);
+      await observeAliases(rebuilt.generation, rebuilt.discovery.generation, 2, ids);
+      const current = await send(undefined, 10);
+      if (current.status === 200) expect(current.body.hits?.map(({ key }) => key.id)).toEqual(ids.slice(1));
+      else {
+        expect([
+          [503, 'index_not_ready'],
+          [409, 'search_restart_required'],
+        ]).toContainEqual([current.status, current.body.code]);
+        expect(current.body.hits).toBeUndefined();
+      }
+    } finally {
+      await native.backgroundWork('running');
+    }
+    const settled = await firstPage(ids.slice(1), 10);
+    expect(settled.next).toBeNull();
+    await observeAliases(rebuilt.generation, rebuilt.discovery.generation, 2, ids.slice(1), 30_000);
+  } finally {
+    await fixture.close();
+  }
+}, 620_000);

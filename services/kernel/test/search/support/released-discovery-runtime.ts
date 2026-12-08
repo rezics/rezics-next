@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { observeComposedReads, observeEngineRequest } from './composed-page-cost.ts';
 import type { Pool } from 'pg';
 import type { Access } from '../../../src/request/access.ts';
@@ -60,6 +61,7 @@ export type ReleasedNativeBoundRequest = Awaited<ReturnType<DefaultPublicFilterR
 export type ReleasedNativeRepairJob = Parameters<DefaultPublicFilterRuntime['repair']>[0];
 /** Explicit pool instrumentation requires the actual parent-process SDK and pool identities. */
 export type ReleasedDiscoveryWorkerKind = SearchWorkerKind;
+type RebuiltGeneration = { generation: number; previous: number | null };
 export type ReleasedTransportBarrier = Readonly<{
   /** Resolves only when real I/O reaches the selected transport boundary. */
   reached: Promise<void>;
@@ -81,6 +83,7 @@ export interface ReleasedDiscoveryRuntime extends ReleasedNativeConsumers {
   pauseAfterSubjectReplay(published: { generation: number; uuid: string }, deadline: number): Promise<void>;
   converge(subjects: readonly CreatedSubject[]): Promise<void>;
   rebuild(): Promise<{ generation: number; previous: number | null }>;
+  rebuildFromCommand(): Promise<RebuiltGeneration & { discovery: RebuiltGeneration }>;
   /** Run the ordinary HTTP composition against this fixture's worker and Search transport. */
   startDefaultSearchServer(
     observeServing: (observation: DiscoveryServingObservation) => void,
@@ -96,7 +99,7 @@ export interface ReleasedDiscoveryRuntime extends ReleasedNativeConsumers {
   readPreparation(id: string): Promise<PreparationRecord | null>;
   workerStats(): Promise<WorkerStats>;
   crash(): Promise<{ code: number | null; signal: string | null }>;
-  restart(): Promise<WorkerStats>;
+  restart(primaryShards?: number): Promise<WorkerStats>;
 }
 
 /** Internal shared-fixture handoff; Access is supplied once by the installed Kernel. */
@@ -249,13 +252,17 @@ export function releasedDiscoveryRuntime(
       ownership.requireOwnedChild();
       return operation(() => workerOperation(() => worker!.crash()));
     },
-    async restart() {
+    async restart(primaryShards?: number) {
       ownership.requireOwnedChild();
       const initialInstant = frozenInstant;
       return operation(() =>
         workerOperation(async () => {
+          if (primaryShards !== undefined && worker && !worker.exited) await worker.close();
           if (!worker?.exited) throw new Error('Restart requires confirmed actual worker exit');
-          // Reuse the original environment, database, prefix and durable preparations verbatim.
+          if (primaryShards !== undefined) {
+            if (!env) throw new Error('Owned worker environment is unavailable');
+            env = { ...env, KERNEL_SEARCH_PRIMARY_SHARDS: primaryShards.toString() };
+          }
           return startOwnedWorker(initialInstant);
         }),
       );
@@ -348,6 +355,32 @@ export function releasedDiscoveryRuntime(
       operation(() =>
         workerOperation(() => workerRequest<Awaited<ReturnType<ReleasedDiscoveryRuntime['rebuild']>>>('rebuild')),
       ),
+    rebuildFromCommand: () =>
+      operation(async () => {
+        if (!env) throw new Error('Released discovery command environment is unavailable');
+        const child = Bun.spawn(
+          [process.execPath, fileURLToPath(new URL('../../../scripts/search.ts', import.meta.url)), 'rebuild'],
+          {
+            cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+            env,
+            stdout: 'pipe',
+            stderr: 'pipe',
+            signal: AbortSignal.timeout(330_000),
+          },
+        );
+        const [status, output, diagnostics] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ]);
+        if (status !== 0) {
+          const errorClass = diagnostics.match(/(?:^|\n)([A-Za-z]*Error):/)?.[1] ?? 'unknown';
+          throw new Error(`Search rebuild command exited ${status} (${errorClass})`);
+        }
+        const line = output.trim().split('\n').at(-1);
+        if (!line) throw new Error('Search rebuild command returned no generation receipt');
+        return JSON.parse(line) as RebuiltGeneration & { discovery: RebuiltGeneration };
+      }),
     startDefaultSearchServer: (observeDiscoveryServing, limits) =>
       operation(async () => {
         if (!env || defaultServer) throw new Error('Default Search server is unavailable or already started');
