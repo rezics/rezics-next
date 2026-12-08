@@ -812,7 +812,7 @@ import {
 } from './account-discovery.ts';
 import { readCandidateAccounts } from './discovery-current.ts';
 import { readOwnerCandidates, type DiscoveryOwnerCandidate } from './disclosure/owner-current.ts';
-import { discoveryDocumentId, hasDiscoveryDocumentFormat } from './discovery-documents.ts';
+import { discoveryDocumentId } from './discovery-documents.ts';
 import { discoveryAliasMatches, discoveryConsumer } from './generations.ts';
 import { subjectConsumer } from './runner.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
@@ -2174,35 +2174,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (!config.registry) throw new ConsumerFailure('dependency_unavailable');
     const match = /^(.*)discovery-g([1-9][0-9]*)$/.exec(target);
     if (!match) throw new ConsumerFailure('dependency_unavailable');
+    const [, prefix, generation] = match;
     const row = (
       await m.sql<{ kinds: string[]; index_uuid: string | null; incarnation: string }>(
         `SELECT kinds,index_uuid,incarnation::text FROM search.discovery_generation
        WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND
          (state IN ('ready','active','retiring') OR ($3 AND state IN ('populating','replaying','reconciling')))`,
-        [match[1], match[2], Boolean(config.discoveryPreparation)],
+        [prefix, generation, Boolean(config.discoveryPreparation)],
       )
     ).rows[0];
     if (!row?.index_uuid || !matchesDiscoveryKinds(row.kinds)) throw new ConsumerFailure('dependency_unavailable');
-    const mapping = await m.native.request<unknown>('GET', `/${target}/_mapping`);
-    const settings = await m.native.request<unknown>('GET', `/${target}/_settings`, undefined, {
-      query: INDEX_UUID_QUERY,
-    });
     if (
-      mapping.status !== 200 ||
-      !record(mapping.body) ||
-      Object.keys(mapping.body).length !== 1 ||
-      !record(mapping.body[target]) ||
-      !record(mapping.body[target].mappings) ||
-      !record(mapping.body[target].mappings._meta) ||
-      !hasDiscoveryDocumentFormat(mapping.body[target].mappings) ||
-      mapping.body[target].mappings._meta.incarnation !== row.incarnation ||
-      settings.status !== 200 ||
-      !record(settings.body) ||
-      Object.keys(settings.body).length !== 1 ||
-      !record(settings.body[target]) ||
-      !record(settings.body[target].settings) ||
-      !record(settings.body[target].settings.index) ||
-      settings.body[target].settings.index.uuid !== row.index_uuid
+      !(await discoveryPhysicalTargetMatches(
+        m.native,
+        { prefix: prefix!, generation: Number(generation), uuid: row.index_uuid, incarnation: row.incarnation },
+        'canonical',
+      ))
     )
       throw new ConsumerFailure('incarnation_changed');
   }
