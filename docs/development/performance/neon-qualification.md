@@ -2303,3 +2303,63 @@ bun scripts/remote-check.ts --allowed-hosts a --bind-source --estimate-ms 170000
 [Exposure fixture follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/gate-native.log) ·
 [Mounted A follow-up](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/serving-native-a.log) ·
 [Returned native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-round-trips/serving-kernel.log)
+
+### Named Book capture reuses one verified parent definition
+
+`2e713e4c9b039` keeps one immutable, verified Book population definition per Source binding. A request
+first obtains a fresh native attachment. Reuse requires the returned definition, owner epoch, Source configuration,
+verified release object, capture bytes, dependency keys and registered bytes to agree. A changed value takes the
+full decode, compile and binding verification path. The visitor's exact capture, current rank admission,
+PIT custody, and publication and disclosure checks still run for each request. The expected change is one
+fewer parent compilation on a warm capture, with the publication proof and SQL exchanges unchanged.
+
+A run `mxdzwyyo-10d8ea43` passed the mounted Book case at `2e713e4c9b039` with 331 assertions. Its
+first visitor compiled the parent definition. The subsequent fresh request reached the PIT dispatch barrier
+with zero parent compilations. The same case exercised grouped first pages, retained continuations, release
+replacement, durable Create replay and withdrawal on the two publication paths. The separate timed A run
+uses this exact revision with the earlier fixed-arrival workload and grader.
+
+The related round-trip opportunity is to submit first-window PLAN then current START through one native
+routine with two sequential commands on the same read-committed client. The routine would retain the original
+result checks and separate logical charges. RESERVE consumes START's validated result and dynamic charge.
+After retention commits, dispatch still needs the exact live page, lease, current publication and engine fence.
+Testing the combined routine requires a withdrawal committed between retention and START, a pre-commit rollback,
+and a lost commit reply. Compare time from allocation to engine dispatch as well as the full request time.
+
+[Focused mounted A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-capture-definition/run-a.sh) ·
+[Mounted A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-capture-definition/native-a.log) ·
+[Single-A mixed command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-capture-mixed/run-a.sh)
+
+### Single-A mixed run after the Book capture and closing changes
+
+Run `mxe03hch-17750be7` at `2e713e4c9b039` verified both seed publications and matched its unloaded exact Book
+reference before the timed offer. The prior `9a1140b1900cb` receipt and this candidate share the runner overlay,
+issuer and fixture hashes. Each run generated its own actors, Book IDs and exact reference. One listener ran
+with 32 normal permits, 40 data connections and 32 waiting positions. PostgreSQL durability and both publication
+owners stayed enabled. The candidate dispatched all 20,000 scheduled arrivals and recorded zero unfinished
+requests. The native fixture passed 82 assertions.
+
+| Operation | Offered/s | Previous correct within window/s | Candidate correct within window/s | Candidate failed | Candidate late correct | Candidate unissued |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 62.90 | 67.30 | 13,620 | 34 | 0 |
+| Two exact Search pages and linked Detail | 150 | 0.00 | 0.10 | 2,983 | 15 | 0 |
+| Unique durable Create | 100 | 1.05 | 1.15 | 1,974 | 3 | 0 |
+
+The scheduled-arrival p95 is unavailable for each operation because the fraction of correct completions fell
+below 95 percent in the scoring window. Latency p95 over successful arrivals was 759.1 ms for Detail,
+2,812.8 ms for Search, and 1,811.5 ms for Create. The candidate served 126 exact first pages and 79 exact
+continuations, compared with 66 and 41 in the previous run. Of the 79 candidate continuations, 62 linked
+Details were refused at normal entry when the queue was full. The first-page queue-full refusals fell from
+2,763 to 2,735. Two complete Search journeys met the cutoff.
+
+Discovery and Subject each had zero pending positions and no oldest pending age before the offer, at client
+drain and after observation. Each physical index held all 26 durable births, including the 23 acknowledged
+within the window. Create replay returned the exact original response. The queues describe the admitted
+writes in this run. The aggregate observation leaves the throughput target and the isolated effect of each source
+change open. Even if every one of the 126 exact first pages had completed a correct journey inside the scoring
+window, the result would have been 6.30 Search journeys/s. Initial admission and occupied work bound that tier
+before continuation and linked Detail costs enter the calculation.
+
+[Mixed native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-capture-mixed/observed-native-a.log) ·
+[Matching benchmark input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-capture-mixed/observed-input.sha256) ·
+[Scored outcomes and both publication queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-capture-mixed/grade.json)
