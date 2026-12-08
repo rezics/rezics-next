@@ -2650,6 +2650,46 @@ and pins the same application revision. [Combined A command](/home/edge/projects
 [Mixed A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-mix/run-a.sh) ·
 [Matching mixed inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-mix/mixed-input-match.log)
 
+#### Matched mixed result and follower budget decision
+
+A run `mxe3sq4b-12b6b60a` measured `a42c672600397` against the retained
+`fa047634c7951` result. Both used the same issuer/input fingerprints and 24-Book fixture
+shape with fresh identities, 20 seconds of fixed arrivals, one listener, 32 normal permits
+and 40 data sessions. Both publishers ran with PostgreSQL durability enabled. The candidate
+passed the exact reference and 70 native assertions. All 20,000 scheduled requests were
+issued and settled.
+
+| Operation | Offered/s | Control correct/s | Candidate correct/s | Candidate failed | Late correct | Unissued |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 81.70 | 55.85 | 13,838 | 45 | 0 |
+| Complete exact Search journey | 150 | 0.10 | 0 | 2,979 | 21 | 0 |
+| Durable Create | 100 | 1.25 | 0.90 | 1,980 | 2 | 0 |
+
+No route had a finite p95 from planned arrivals. Successful-only p95 for Detail, Search
+and Create was 949.95, 2,565 and 1,598.7 ms. The 20 durable Books reached both physical indexes,
+and replay returned the same HTTP 201 bytes. Both publisher queues had zero pending positions
+before offer, at client drain and after observation. With both queues empty, oldest pending
+age was unavailable.
+
+First-page queue-full refusals fell from 2,708 to 2,524. First-page deadline failures rose
+from 87 to 202. Exact first pages and continuations fell from 160 and 119 to 131 and 86.
+None of the 3,000 first pages met the 200 ms budget in either run. Both runs completed
+21 exact journeys through drain, with all 21 late in the candidate. The candidate retained
+122 groups enrolling 408 originals. Thirty-five groups enrolled eight originals, compared
+with zero in the control. These drain counts show the changed enrollment shape. They do
+not attribute the full throughput loss to a single code change.
+
+Restore the normal waiting charge for each follower. The native regression demonstrated
+one fewer retained opening for the three-original case, while admitting substantially larger
+groups did not improve overall completion. Keep the shared gate and retained opening under
+the preceding admission bound. The restored scheduler passed all 13 local admission-yield
+and stock grouping cases. The restored combination has no new mixed score. Future group
+admission changes should first price the independent FINAL and presentation work for four
+and eight originals, then verify a timely journey gain without displacing Detail and
+durable Create. [Actual mixed grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-mix/mixed-grade.json) ·
+[Native mixed log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-mix/mixed-native-a.log) ·
+[Verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-group-stock-mix/mixed-cleanup.json)
+
 ### Historical Detail and mixed baselines
 
 The November 30 standalone candidate `ee93e0da191` averaged 741.85 exact Details/s at 750

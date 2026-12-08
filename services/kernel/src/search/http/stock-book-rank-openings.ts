@@ -162,7 +162,7 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
     const queue = queues.get(admission) ?? new Map<string, Group>();
     queues.set(admission, queue);
     const waiting = queue.get(key);
-    const release = waiting ? admission.reserveGroupedFollower(job) : undefined;
+    const release = waiting ? admission.reserveNormalFollower(job) : undefined;
     if (waiting && !release) return individually(admission, job, opening);
 
     const group = waiting ?? { members: [] };

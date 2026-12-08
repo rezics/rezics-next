@@ -2287,9 +2287,9 @@ Once Book moves, a continuation from the predecessor requires restart. [Discover
 [Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261201235220_discovery_book_view_admission.sql)
 
 Identical anonymous first pages queued before normal native entry can share an ordinary complete Book rank.
-The group queues one native dispatch. Its enrolled followers have a separate listener bound equal to the smaller
-of the normal and shared waiting limits and a per-group cap of eight originals. Each follower holds that
-reservation until it starts its own page read or leaves the group.
+The group queues one native dispatch. Its enrolled followers reserve positions under the normal and shared
+waiting limits, with a per-group cap of eight originals. Each follower holds that reservation until it starts
+its own page read or leaves the group.
 Once the admitted group closes enrollment, it reads the current public Search gates once for its live members.
 Each member prepares and evaluates its own opening Access decision within its request lifetime. The opener commits its
 roster in the native work record before dispatch. An enrolled reader proves its original roster entry and

@@ -65,7 +65,6 @@ export class Admission {
   private ordinaryStarts = CONTINUATION_INTERVAL - 1;
   private queued = 0;
   private normalFollowersWaiting = 0;
-  private groupedFollowersWaiting = 0;
   private readonly normalJobs = new WeakMap<AdmissionYield, HeldNormalJob>();
   private reservedNormalReturns = 0;
 
@@ -132,20 +131,6 @@ export class Admission {
       held = false;
       this.normalFollowersWaiting--;
       this.queued--;
-    };
-  }
-
-  /** Bound members of native groups separately from jobs that need a queue grant. */
-  reserveGroupedFollower(context: JobContext): (() => void) | undefined {
-    requireLiveJob(context);
-    const limit = Math.min(this.limits.queue, this.limits.normalQueue ?? this.limits.queue);
-    if (this.groupedFollowersWaiting >= limit) return;
-    this.groupedFollowersWaiting++;
-    let held = true;
-    return () => {
-      if (!held) return;
-      held = false;
-      this.groupedFollowersWaiting--;
     };
   }
 

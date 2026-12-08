@@ -111,8 +111,8 @@ test('a missing shared Book rank sends the follower to ordinary admission with o
   expect(admission.waiting).toBe(0);
 });
 
-test('a queued Book dispatch has bounded followers and shares one opening with its live readers', async () => {
-  const admission = new Admission({ permits: 1, reserved: 1, queue: 2, normalQueue: 2 });
+test('a queued Book dispatch shares one opening with its live readers within the normal queue bound', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 4, normalQueue: 4 });
   const deadline = Date.now() + 5_000;
   const unblock = await holdNormalPermit(admission, { deadline });
   const observed = Promise.withResolvers<number>();
@@ -150,7 +150,7 @@ test('a queued Book dispatch has bounded followers and shares one opening with i
     request('cancelled', deadline - 500, abort.signal),
     request('peer', deadline),
   ]);
-  expect(admission.waiting).toBe(2);
+  expect(admission.waiting).toBe(4);
   await expect(request('over limit', deadline)).rejects.toMatchObject({
     admission: { lane: 'normal', stage: 'entry', reason: 'lane_queue_full' },
   });
