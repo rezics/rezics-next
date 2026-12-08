@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { proposeStatement } from '../../src/semantic/candidates.ts';
 import { batchCommand } from '../../src/semantic/bulk.ts';
 import { takedownSourceFence } from '../../src/content/source-fence-command.ts';
-import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { changeStatementDisclosure, readStatementAs } from '../../src/semantic/statement-disclosure.ts';
 import type { FactClause } from '../../src/search/disclosure/check.ts';
+import type { IndexedSubject } from '../../src/search/source.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { searchCandidatePage } from '../../src/semantic/search-candidate-page.ts';
 import { withQueryAccounting } from '../../src/database/pool.ts';
@@ -367,41 +367,7 @@ test('current normalized range unit and same-statement qualifier evidence uses t
   expect(evaluate({ not: { and: [timeFilter, wrongQualifier] } }, [time, quantity])).toBe(true);
 }, 120_000);
 
-test('native imported source fences invalidate leaf progress and a final recorded witness without a relay', async () => {
-  const book = await f.baseline();
-  const read = await leafReader();
-  const readCurrent = async (request: Parameters<typeof read>[1]) => {
-    const nativeT = await mintReadTime(db.pool);
-    try {
-      return await read(db.pool, request, { ...f.options(), nativeT });
-    } finally {
-      releaseOperationalTime(nativeT);
-    }
-  };
-  const page = searchCandidatePage(db.pool, routeKey, async () => {
-    throw new Error('Book candidate selection needed repair');
-  });
-  const candidateLanguages = async () => {
-    let packets = 0;
-    let standaloneProvenance = 0;
-    const result = await withQueryAccounting(
-      {
-        connection: (dispatch) => dispatch(),
-        query(sql, _values, dispatch) {
-          if (sql === candidateContent.sql) packets++;
-          if (sql === candidateProvenance.sql) standaloneProvenance++;
-          return dispatch();
-        },
-      },
-      () => page.readBookFilterCandidates([book], deadline()),
-    );
-    expect(packets).toBe(1);
-    expect(standaloneProvenance).toBe(0);
-    const subject = result?.get(partitionOf(routeOf(book)!))?.subjects[0];
-    expect(subject?.id).toBe(book);
-    return subject!.statements.filter(({ property }) => property === 'schema:inLanguage').map(({ value }) => value);
-  };
-  expect(await candidateLanguages()).toEqual(['ja']);
+async function adoptImportedLanguage(book: string) {
   const source = {
     source: 'openlibrary',
     external_id: randomUUID(),
@@ -445,9 +411,10 @@ test('native imported source fences invalidate leaf progress and a final recorde
     book,
   ]);
   await f.adopt(book, 'schema:inLanguage', [candidate], Number(row.rows[0].head));
-  const before = current(await readCurrent(f.request(book, languageLeaf)));
-  expect(before.facts[0]!.statement.value).toBe('en');
-  expect(await candidateLanguages()).toEqual(['en']);
+  return source;
+}
+
+async function fenceImportedLanguage(source: Awaited<ReturnType<typeof adoptImportedLanguage>>) {
   await takedownSourceFence(
     { clock: () => new Date(), pool: db.pool, access: f.access, routeKey },
     f.editor,
@@ -459,12 +426,61 @@ test('native imported source fences invalidate leaf progress and a final recorde
     },
     { idempotencyKey: randomUUID(), deadline: deadline(), requestId: randomUUID() },
   );
-  const final = await readCurrent({ ...f.request(book, languageLeaf), revalidate: before.facts[0]!.witness });
-  expect(await candidateLanguages()).toEqual([]);
+}
+
+test('native imported source fences invalidate leaf progress and a final recorded witness without a relay', async () => {
+  const book = await f.baseline();
+  const read = await leafReader();
+  const source = await adoptImportedLanguage(book);
+  const before = current(await read(db.pool, f.request(book, languageLeaf), f.options()));
+  expect(before.facts[0]!.statement.value).toBe('en');
+  await fenceImportedLanguage(source);
+  const final = await read(
+    db.pool,
+    { ...f.request(book, languageLeaf), revalidate: before.facts[0]!.witness },
+    f.options(),
+  );
   expect(final.state !== 'current' || final.facts.length === 0).toBe(true);
   expect(JSON.stringify(final)).not.toContain(source.external_id);
   const oldProgress: LeafProgress = { basis: before.basis, phase: 'selection', valueOrdinal: 0, after: '0' };
-  expect((await readCurrent(f.request(book, languageLeaf, oldProgress))).state).toBe('basis_changed');
+  expect((await read(db.pool, f.request(book, languageLeaf, oldProgress), f.options())).state).toBe('basis_changed');
+}, 120_000);
+
+test('Book candidate content reads compact and imported provenance before applying current source fences', async () => {
+  const book = await f.baseline();
+  const partition = partitionOf(routeOf(book)!);
+  const page = searchCandidatePage(db.pool, routeKey, async () => {
+    throw new Error('Book candidate selection needed repair');
+  });
+  const language = (subject: IndexedSubject) =>
+    subject.statements.filter(({ property }) => property === 'schema:inLanguage').map(({ value }) => value);
+  const expectLanguages = async (expected: readonly string[]) => {
+    let packets = 0;
+    let standaloneProvenance = 0;
+    const result = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _values, dispatch) {
+          if (sql === candidateContent.sql) packets++;
+          if (sql === candidateProvenance.sql) standaloneProvenance++;
+          return dispatch();
+        },
+      },
+      () => page.readBookFilterCandidates([book], deadline()),
+    );
+    expect(packets).toBe(1);
+    expect(standaloneProvenance).toBe(0);
+    const subject = result?.get(partition)?.subjects[0];
+    expect(subject?.id).toBe(book);
+    expect(language(subject!)).toEqual(expected);
+    const ordinary = (await subjectSource(db.pool, routeKey).read(partition, [book])).subjects[0]!;
+    expect(language(ordinary)).toEqual(expected);
+  };
+  await expectLanguages(['ja']);
+  const source = await adoptImportedLanguage(book);
+  await expectLanguages(['en']);
+  await fenceImportedLanguage(source);
+  await expectLanguages([]);
 }, 120_000);
 
 test('public consent and terminal retraction cannot disclose a private body through internal leaf keys', async () => {
