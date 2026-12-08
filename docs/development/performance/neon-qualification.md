@@ -3095,3 +3095,65 @@ bash .temp/neon-performance-audit/book-native-plan-start-mix/run-a.sh 64d028fd6c
 [Primary holder timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/mixed-primary-grade.json) ·
 [Matched inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/mixed-input-match.log) ·
 [Verified A cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-native-plan-start-mix/mixed-cleanup.json)
+
+### Book keyword Source opening packet
+
+The first-page trace attributed 96 unnamed exchanges to the interval after candidate
+content and before commit across 16 distinct originals. Their summed time was 114.58 ms,
+or 7.16 ms per original. This interval accounts for about 5.6% of the measured normal
+permit time. Sharing the whole interval would still leave the bulk of the first-page cost.
+
+`9782e67c90676` reuses the active Book home observations from the identity and Access
+statement on the same repeatable-read client. The native keyword opening packet submits
+the cursor and last-key reads, their bounded selected-statement seeks, and the requested
+tag's owner and header together. A certified absence can use the packet's direct
+singleton observation. When that direct proof is unavailable, the existing identity
+reader still owns the decision. Homes retain their existing per-probe limits, and the
+combined path uses at most 4,096 admitted selection rows. The original fallback still
+handles larger requests and unsupported owners. Disclosure still checks imported fences,
+visibility, retractions, retained probe progress, identity changes and the current FINAL.
+[Source keyword packet](../../../services/kernel/src/semantic/search-relations.ts) ·
+[Opening Source identity and content](../../../services/kernel/src/semantic/search-candidate-page.ts)
+
+A run `mxe8piy7-cf6afaed` reached the packet submission assertions and exact opening
+matches. Its unchanged singleton failed the closing comparison, and the mounted
+HTTP case failed to recover the complete page after withdrawal. The embedded
+JSONB object reordered keys before the identity scope was fingerprinted.
+`6c4a368fda1cd` preserves the native identity scope's JSON field order when
+embedding it in the packet. The current owner and disclosure checks still use
+their original closing transactions.
+[Initial native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-keyword-opening-packet/native-a.log#L1985) ·
+[Verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-keyword-opening-packet/cleanup.json)
+
+The combined A recheck `mxe90sx7-a5f13323` pinned
+`6c4a368fda1cd05752d08084c84ab38c87184a21` and exited 0. The mounted Book journey
+passed 366 assertions covering exact pages, linked Detail, rebuild with the
+separate Subject alias published, current withdrawal and durable Create
+replay. After the injected withdrawal, the exact current page returned on
+attempt four through normal publication. The Source projection case passed
+180 assertions. Its mixed opening used one packet and zero standalone
+cursor, selected-statement or target-header submissions. The scalar cutoff
+used zero packets. Closing still checked unchanged and changed evidence.
+The isolated checker used durable PostgreSQL settings and needed no load
+reruns. Scoped quality passed. The full compiler printed diagnostics outside
+the four scoped files. The run was a correctness and SQL-count check.
+
+```sh
+bash .temp/neon-performance-audit/book-keyword-opening-packet/retry/run-a.sh 6c4a368fda1cd05752d08084c84ab38c87184a21
+```
+
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-keyword-opening-packet/retry/native-a.log#L1437) ·
+[Verified A cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-keyword-opening-packet/retry/cleanup.json)
+
+The next capacity checkpoint is held work for one exact ordinary first page,
+its continuation and linked Detail, against the same competing transaction
+load. At the earlier distinct cohort's 128.03 ms per first page, 150 first
+pages/s alone would require 19.2 of the configured 32 normal permits if that
+per-page cost carried over. Continuations and linked Details add demand before
+the other 850 arrivals/s are served. Use permit and checkout time for the
+decision, with exact disclosure and both publication workers active. Compose
+dependent Source and visibility reads within each already authorized snapshot,
+starting with the selected candidate's proposing-or-recording provenance and
+current source fence. Preserve each final check across independently changing
+owner data. A reduction confined to the keyword opening packet cannot
+establish that the mixed capacity gap closed.
