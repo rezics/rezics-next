@@ -25,8 +25,8 @@ native Book identity check.
 | P0-7 WAL during reads | Incomplete | Shared immutable Home ordering and exact retirement landed in `2b1dfc0af0663` and `21bb7620a00ae`. Retained and signed Book row projection landed in `ac5cd68345fca` and `11af549861a45`. Revision `e4fecf0cd9044` adopts one immutable signed window for overlapping exact Book queries. Revisions `8b2361f566bd4` and `83307c5bc1a4d` reuse the paid native rank and release its physical PIT before independent continuations. Ordinary stock first-page grouping and the remaining stateful retirement paths still need qualification. [Signed windows](#overlapping-complete-book-rank-windows) · [Ordinary stock ranks](#ordinary-book-rank-retention) |
 | P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. `64d028fd6c2d5` applies the singleton keyword proof to stock PIT ranks and reaches each sparse fixture pair in one first-page DFS window. The general engine-round target still needs a matched trace. |
-| P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
-| P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. The durable-ready switch is declined for the ordinary performance path. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
+| P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. `edb8ac1c404e2` counts the same native validation bytes without re-encoding. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. [Native meter](#native-validation-byte-accounting) |
+| P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. `6aef64da5ecba` releases Discovery relay grants during reverse-credit reads. The durable-ready switch and birth-only lookup bypass are declined. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
 | P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning when native coordinates are present. `b9020d30920d6` folds the original agent guard into the single-label Book insert. `4f45166d5e980` holds each account seal in one exchange on the ordinary path. [History seal acquisition](#history-seal-acquisition-in-one-native-exchange) |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
 | P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions, temporal GiST replacement and the 1B/3B/10B multi-shard design still require owner-specific layout and native scale qualification. |
@@ -3914,14 +3914,19 @@ checkpoint progress, including interruption and lost acknowledgement.
 [Runner binding](../../../services/kernel/src/search/runner.ts) ·
 [Writer claim and settlement](../../../services/kernel/src/search/writer-guard.ts)
 
-Discovery remains a separate publication owner. A Book's current
-kind and birth event alone cannot establish the absence of credits
-that cite the original or its routed identity. Keep the current
-reverse lookup and the session fence for non-birth writes. Shared
-preparation needs an exact witness for each independently changing
-input. A transport split for edits and deletions needs durable
-ownership of each in-flight effect through erasure, generation
-replacement and unknown replies.
+Discovery remains a separate publication owner. `6aef64da5ecba`
+overlaps the reverse-credit lookup with native key lookup, returns
+the relay grant after the database read drains, and reacquires it
+before using the engine result or advancing the source checkpoint.
+The birth event and current Book kind describe the target. The lookup
+also covers works in other homes, credits that retain an original
+redirected ID, and projections present in the physical generation.
+The current native key lookup covers only the Subject and its own
+copy keys. Keep the reverse lookup until the publication owner has
+an exact absence witness covering those other works. Keep the
+session fence for non-birth writes until a transport split can retain
+durable custody through erasure, generation replacement and unknown
+replies.
 [Reverse-credit evidence](indexing-and-relays.md#sharing-a-fresh-negative-reverse-credit-lookup) ·
 [Discovery writer lease](../../../services/kernel/src/search/account-discovery.ts)
 
@@ -4385,3 +4390,26 @@ count is qualified and mixed throughput remains unmeasured at this pin.
 [C diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-probe-7dc529c00eba-a,c.log) ·
 [Mounted A result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-64e7915a428b-a,c.log) ·
 [A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-64e7915a428b-a,c.jsonl)
+
+### Native validation byte accounting
+
+`edb8ac1c404e2` reuses the exact tagged byte counter for the cold
+Subject publisher's metered current-home comparison. It charges the
+same SQL, parameter and response bytes and avoids allocating the
+tagged tree and its JSON. A 128-home sample charged 38,519 parameter
+and response bytes in both implementations. The median Bun time
+over seven alternating pairs fell from 154.49 to 76.06 microseconds
+per sample. This comparison measures only byte accounting.
+
+C `mxencdua-6455198f` passed 15 tests and 215 assertions on
+`edb8ac1c404e2`, including exact tagged byte parity, generation
+publication and replay of a changed occupied home. Zero reruns.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 250000 --max-ms 720000 . -- \
+  bun run --cwd services/kernel check --tests-only test/search/public-filter-state-bytes.test.ts test/search/generation-publication.test.ts
+```
+
+[Bun timings](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-bun.json) ·
+[Native tests](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-c.log) ·
+[C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-partial-mix/native-meter-c.jsonl)
