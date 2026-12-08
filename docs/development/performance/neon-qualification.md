@@ -6068,11 +6068,16 @@ continuation controls. It also reached the replacement and withdrawal
 checks. The file exited 1 after 379 assertions when the first fresh
 size-one page after withdrawal received `search_restart_required` from
 `subject_home_position_changed`. This refusal has occurred on earlier
-pins. No stale disclosure was accepted in this run. The mounted case
-still owes the complete fresh paginated sequence. The home-position
-diagnostic runs on the same application source. The isolated A pair can
-price the opening change while that separate check runs. Adoption still
-requires matching native correctness and mixed work evidence.
+pins. No stale disclosure was accepted in this run.
+
+B `mxf4l829-2f749000` passed the full mounted sequence at
+`fc9c48cec2852` with 425 assertions, including the exact fresh pages
+after withdrawal. It used the same durable fixture and added diagnostics
+that only run upon a refusal. Neither that refusal nor the diagnostics
+ran, so the cause of the prior intermittent 409 remains unknown. The
+pinned file took 184.79 s and had zero automatic reruns. The separate
+isolated A pair measures the opening change on the original mixed
+workload before the adoption decision.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/schema-qualified/run-mounted.sh fc9c48cec2852
@@ -6082,4 +6087,5 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/pa
 
 [Schema preflight diff](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/schema-dump-delimiters.diff) ·
 [Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/schema-qualified/native-mounted.log#L273) ·
+[Passing mounted receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/home-position/native-mounted.log#L261) ·
 [Paired A inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-named-ranked-opening/paired-a/paired-inputs.sha256)
