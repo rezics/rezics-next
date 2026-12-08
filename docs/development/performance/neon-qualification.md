@@ -13,7 +13,7 @@ specific evidence still needed. The 100× projection remains an open target.
 | Neon item | Status | Installed work or remaining decision |
 | --- | --- | --- |
 | P0-1 HTTP process topology and ingress | Incomplete | `28dcb763e489b` adds an opt-in Linux listener group to the ordinary CLI. Matched A measured 110.95 correct/s with one listener and 77.95 with four at the same configured totals. The four-listener mode remains available for controlled topologies. `4fd49115be701` charges owner body readers to the shared ingress counter. |
-| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. `21f7d9d4f25ba` shares prepared Access inputs between related reads and the published Summary while retaining each live decision. `d5904abdbcc5f` shares queued anonymous Global Detail reads with the same original and language profile. The all-route single-entry and one-checkout targets remain open. |
+| P0-2 repeated Detail admission | Incomplete | `893008175033f` and `e40503be1a70a` share the native permit through Detail authorization and related labels. `1aeb3065c67c7` folds Link suffix evidence into its checkpoint. `7e61ca8aa3165` and `9fdf86a3fe779` batch related points within each existing snapshot and dispatch compiled SQL. `6832a63e2df46` batches opening SQL on the ordinary anonymous Global Detail path. `425d4cbf8572b` reads related labels and summaries under one snapshot and native permit for ordinary Book Detail. `560457a13efeb` reuses the positively covered Link anchor on the holder snapshot. `21f7d9d4f25ba` shares prepared Access inputs between related reads and the published Summary while retaining each live decision. `d5904abdbcc5f` shares queued anonymous Global Detail reads with the same original and language profile. `c8bd1c11567f9` and `465bddc325225` pass mounted single-entry checks for signed-in, anonymous and imported Source Detail. A universal one-checkout path and matched mixed capacity remain open. |
 | P0-3 held permits, bearer and body admission | Incomplete | `9a0729ba29c38` releases Create admission during contention backoff. `74fdc08df10fe` bounds per-lane queue work and `4c6d0269c130f` moves route body budgeting to mount. `4bf28c94931c2` admits Search before platform opening and `7295471e9ff99` shares the Create permit with rate charging. Single A rejected queue rotation and `c5307c6c395ec` restores the shared FIFO. `b3a0212ca4cee` bounds stock rank return admission and removes the repeated queue hop for anonymous Book continuations under backlog. `4b67576960cb1` keeps current owner readiness on the held permit under pressure and uses a member’s funded return for an eligible cohort. `b5b08d66c5967` gives one preferred continuation to each freshly confirmed complete Book rank. `030454f0f33eb` extends the existing allowance to one verified linked Detail and has mounted A coverage. Qualification still needs aggregate body, bearer and data caps across listeners under the combined revision. |
 | P0-4 global standing ballot row | Implemented | `f46805780e1dd` and `424426a9f6437` derive standing ballot authority from the exact initialized Subject. `a3826c63dcb3d` records native savings. Revocation, explicit exceptions and temporal authority remain in the owner. |
 | P0-5 two-lane retry gate | Implemented | `45bff9f53c8eb` and `afa26addee0ac` scope retry admission to the actual home. The ordinary Book gate test covers a held home and the historical stripe. |
@@ -23,8 +23,8 @@ specific evidence still needed. The 100× projection remains an open target.
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. `64d028fd6c2d5` applies the singleton keyword proof to stock PIT ranks and reaches each sparse fixture pair in one first-page DFS window. The general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
 | P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. `e6de5539c6b96` opens fresh preparation gates on a replacement service in the same worker. Durable-ready Subject transport still needs its remaining recovery and load qualification. |
-| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. Exact Source and History obligations remain independently accountable. |
-| P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. The larger C seed still takes minutes to open both aliases. |
+| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into the existing native Revision Source enrollment exchange. Exact Source and History obligations remain independently accountable. |
+| P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
 | P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions, temporal GiST replacement and the 1B/3B/10B multi-shard design still require owner-specific layout and native scale qualification. |
 | P1-4 Web and Reader waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `b008c2b2eb99a` removes the Global Subject subview round trip. A combined Subject BFF and full Search/Reader route, hydration and asset measurements remain open. |
 | P1-5 maintenance and unaudited domains | Incomplete | `07130bf576972` and `e09311e3d5ecc` add the committed Messaging wake and validate its recipients. `f12a46a3f9a3c` and `97f7b3d9c3ba7` close the Library export control. Keep the remaining domain growth and correctness items open against their own contracts. |
@@ -41,7 +41,7 @@ Source checks for topology and admission, both publication paths and Reader are 
 | Original recommendation | Status | Decision and evidence |
 | --- | --- | --- |
 | Phase 0 redundant indexes and strict admission reuse | Implemented | The three indexes were removed and selected Detail admission was shared in `a61a76079d983` and `893008175033f`. Preserve native guards for each admitted statement and erasure effect. |
-| Phase 0 matcher, release, registry, double validation and engine profile | Incomplete | `b069ff8055592`, `1b8da7febb8b8` and the bounded Definition commits cover selected work. The active relation observer already uses the bounded release reader outside a retained snapshot. Empty signed-in follow overlays still prove current account-home authority. A cross-request matcher needs the exact index incarnation and analysis settings. Count metadata reuse and request validation on the active owner path before assigning the 2–3 engine-call budget. |
+| Phase 0 matcher, release, registry, double validation and engine profile | Incomplete | `b069ff8055592`, `1b8da7febb8b8` and the bounded Definition commits cover selected work. The active relation observer already uses the bounded release reader outside a retained snapshot. Empty signed-in follow overlays still prove current account-home authority. `8217fe4e9a49c` reuses confirmed analyzer fingerprints across matching index incarnations. Stock ranked Book serving omits the engine profile at its admitted bounded window. Other profiled captures use iterator counts as execution evidence. The general 2–3 engine-call budget remains open. |
 | M15 and M16 document table and History body ceilings | Implemented | `6a9bc19d85ab0` enforces table-map budgets at the document boundary. `a87f9e34be746` charges History revision payload bytes before hydration. These are bounded-input guards with separate owner receipts. |
 | Phase 1 statement lifetime and read custody | Incomplete | Bounded native statement lifetime and warm exchange landed in `ed67d4187ff03`, `75ddca3938f37` and `33a90df20c762`. The global timeout-only replacement, blanket prepared-statement conversion and one-transaction targets still lack representative evidence. |
 | Q1 derive standing ballot authority locally | Implemented | The policy derives the default from the exact initialized Subject, with explicit changes staying in Access. The native comparison and temporal guard are recorded against P0-4. |
@@ -3542,9 +3542,81 @@ The first P1-2 cold A attempt `mxedqevb-defc81f5` restored the complete
 flag. The restored database had not installed the retention owner.
 Discovery published the seed while the Subject worker reported
 `dependency_unavailable` at preparation. The attempt never enrolled a
-Subject job. It cannot grade the protocol's cold latency. The corrected
-isolated command installs and verifies the current store and retention
-generations on the restored clone before starting its workers. This
-check stops at exact physical publication of both seed sets.
+Subject job. The corrected isolated command installed and verified the
+current store and retention generations on the restored clone before
+starting its workers.
 [First A attempt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-a.log) ·
 [Corrected A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/run-cold-a.sh)
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-cold-a.sh a244afca071411a9566020a4eb5433415acbbd4d
+```
+
+The corrected A run `mxeecr84-90eb3d98` exited 0 with 15 assertions.
+Both aliases opened generation 1 and the native engine queries found all
+24 seeded Books in each physical index. The committed Subject job used
+subscription and acknowledgement protocol 1. It covered 131 raw
+Subjects, exceeded the 92-key sparse budget, and reached physical
+publication on fenced pass four with `sparse_cut=false`. It took
+393.50 seconds from publisher boot. The two previous A stock arms with
+the same Book and writer cardinalities took 269.68 and 257.89 seconds
+from publisher boot. These are separate restored databases with different
+seed fingerprints. The direct result establishes that the held protocol
+does not eliminate the full pass on this fixture. Keep stock protocol
+defaults and the existing bounded sparse path. This run stopped before
+offering traffic.
+[Passing A log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-qualified-a.log) ·
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-qualified-a.jsonl) ·
+[Physical publication](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-qualified-artifacts/candidate/cold.json) ·
+[Stock A publisher timestamps](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-a.log)
+
+Phase 2.1's duplicate Subject and revision check is folded into Revision
+Source enrollment in `77b0409a7d9e4`. For an authored Subject creation,
+the existing native revision lookup also verifies its create kind and
+the Subject's exact originating transaction. The validation gates the
+existing Source producer role and immutable fence inserts. Both
+resource grant initializations still apply through Access. The ordinary
+one-label and multilingual Book paths each save one SQL submission.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-birth-proof.sh 77b0409a7d9e41cc1f1b75423d41d54a461aed7f c
+```
+
+C `mxeezede-af4ff118` passed both selected files with five tests and
+141 assertions. The mounted Book Create fixture verified the one merged
+submission, sealed Source memberships, the 15- and 19-artifact erasure
+inventories, publication state and exact replay. The native Source-set
+cases verified its original command ownership, rollback and copied or
+replayed contributions on the same durable database configuration.
+The changed files passed local formatting and lint. The native run used
+the tests-only entry point.
+[Mounted and native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-77b0409a7d9e-c.log) ·
+[Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-77b0409a7d9e-c.jsonl)
+
+Neon's constant-work admission queue is already installed in
+`74fdc08df10fe`. A queued waiter's cancellation, dispatch and tail
+replacement use linked FIFO endpoints. Keep the existing prioritization
+under the shared waiting budget. The small native admission control shows
+that preserving every queued bearer with a full shared budget would
+prevent native work from joining even when verifiers have filled the
+queue. A separate bearer waiting budget is a policy choice with an
+independent saturation acceptance requirement. This mechanism does not
+admit the anonymous first-page Book traffic that dominates the recorded
+Search refusals.
+[Native admission contract and benchmark](capacity.md#admission-queue-work) ·
+[Lane saturation cases](../../../services/kernel/test/admission.test.ts#L277) ·
+[Matched Search refusal attribution](#single-a-mixed-run-after-the-combined-detail-changes)
+
+The combined single-A checkpoint pins `77b0409a7d9e4`, which includes the
+single Detail permit and folded Create check. The same eight fixture and
+instrumentation inputs from `79889ea72a379` match by SHA-256. Use one
+durable offer with both ordinary publication workers and the stock
+subscription configuration. Current permissions and withdrawal, Book
+birth and Source membership evidence are carried from the mounted
+checks above.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/mixed/run-a.sh 77b0409a7d9e41cc1f1b75423d41d54a461aed7f
+```
+
+[Matched input verification](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed/mixed-input-match.log)
