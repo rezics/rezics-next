@@ -11,6 +11,7 @@ import { logPendingFenceFailure } from '../../src/semantic/http/bulk.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { createRealAccess } from './real-access.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -29,7 +30,11 @@ function failSubjectInsert(client: PoolClient): PoolClient {
   client.query = ((query: QueryConfig | string, ...args: unknown[]) => {
     const text = typeof query === 'string' ? query : query.text;
     const parameters = typeof query === 'string' ? args[0] : query.values;
-    if (text.includes('INSERT INTO semantic.subject') && Array.isArray(parameters) && parameters[2] === failedType)
+    if (
+      text.includes('FROM semantic.create_subject_and_revision(') &&
+      Array.isArray(parameters) &&
+      parameters[2] === failedType
+    )
       throw failedCause;
     return Reflect.apply(original, client, [query, ...args]);
   }) as typeof original;
@@ -42,6 +47,7 @@ const kernel = createKernel({
   pool,
   access: realAccess.access,
   tokens,
+  receiptKeys: testReceiptKeys(),
   routeKey,
   writeRate: realAccess.writeRate,
   requestDeadlineMs: 10_000,
