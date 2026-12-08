@@ -24,6 +24,7 @@ import {
   bookRankStableSeal,
   publicFilterCoverageStart,
   publicFilterRoleClient,
+  publicFilterRoleGenericPlans,
 } from './public-filter-coverage-page.ts';
 import { validateSearchAfter } from './query-payload.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
@@ -157,6 +158,7 @@ export function createSearchSourceBindingAdapter(
     bookRankFinalCuts,
     bookRankStableSeal,
     coverageRoleClient: publicFilterRoleClient,
+    coverageRoleGenericPlans: publicFilterRoleGenericPlans,
     readConsumerCustody: readPublicFilterConsumerCustody,
     readBookRegistrations,
     readGenerationPublicationCustody,

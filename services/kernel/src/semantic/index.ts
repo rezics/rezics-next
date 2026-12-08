@@ -161,6 +161,7 @@ export type {
   PublicSourceRepairPage,
 } from './public-filter-source-binding.ts';
 export { createSubjectSourceKeyPages } from './subject-source-key-pages.ts';
+export { bookPopulationGenericPlans, cleanBookPopulationStart } from './public-filter-coverage-population.ts';
 export type {
   SubjectSourceKeyCursor,
   SubjectSourceKeyPage,

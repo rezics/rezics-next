@@ -12,6 +12,7 @@ import {
   bookRankStableSeal,
   publicFilterCoverageStart,
   publicFilterRoleClient,
+  publicFilterRoleGenericPlans,
   withBookRankStableSeal,
   withPublicFilterCoverageStarts,
   withPublicFilterRoleClient,
@@ -277,6 +278,7 @@ test('only the sealed Book page and exact linked transaction can omit the curren
   const binding = {
     ...search,
     coverageRoleClient: publicFilterRoleClient,
+    coverageRoleGenericPlans: publicFilterRoleGenericPlans,
     coverageStart: () => fixture.startId,
     bookRankStableSeal,
   };
@@ -371,6 +373,26 @@ test('only the sealed Book page and exact linked transaction can omit the curren
     );
     await expectRankRead(() => read());
   });
+  await withPublicFilterRoleClient(
+    request.context,
+    samePool,
+    owned,
+    async () => {
+      withWithdrawal = false;
+      const clean = await read({ ...request, start: null, execution: undefined });
+      assert.equal(clean.status, 'observed');
+      assert.equal(publicFilterRoleGenericPlans(request.context, samePool, other), false);
+      await usingSeal(async () => {
+        const offset = seen.length;
+        await read({ ...request, start: clean.start });
+        assert.equal(seen.length, offset + 1);
+        assert.equal(seen[offset]!.backend, 'owned');
+        assert.match(seen[offset]!.query.text, /pg_current_xact_id_if_assigned\(\)/);
+      });
+    },
+    'REPEATABLE READ',
+    true,
+  );
 });
 
 test('ordinary type page FINAL binds the original receiver homes and charges the examined identities', async () => {

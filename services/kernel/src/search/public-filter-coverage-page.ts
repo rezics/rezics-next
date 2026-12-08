@@ -219,6 +219,7 @@ const roleClients = new WeakMap<
     pool: Pool;
     client: PoolClient;
     isolation: 'READ COMMITTED' | 'REPEATABLE READ';
+    genericPlans?: true;
     stableRank?: { queried: string; execution: string; seal: BookRankStableSeal };
   }
 >();
@@ -271,9 +272,10 @@ export async function withPublicFilterRoleClient<T>(
   client: PoolClient,
   run: () => Promise<T>,
   isolation: 'READ COMMITTED' | 'REPEATABLE READ' = 'READ COMMITTED',
+  genericPlans = false,
 ): Promise<T> {
   if (roleClients.has(context)) throw new TypeError('Concurrent native coverage roles');
-  roleClients.set(context, { pool, client, isolation });
+  roleClients.set(context, { pool, client, isolation, ...(genericPlans && { genericPlans: true }) });
   try {
     return await run();
   } finally {
@@ -288,4 +290,9 @@ export function publicFilterRoleClient(
 ): PoolClient | undefined {
   const lease = roleClients.get(context);
   return lease?.pool === pool && (isolation === undefined || lease.isolation === isolation) ? lease.client : undefined;
+}
+
+export function publicFilterRoleGenericPlans(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient) {
+  const role = roleClients.get(context);
+  return role?.pool === pool && role.client === client && role.genericPlans === true;
 }

@@ -736,6 +736,7 @@ import {
 } from '../database/pool.ts';
 import { withBoundedReadLifetime, type NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
+import { bookPopulationGenericPlans, cleanBookPopulationStart } from '../semantic/index.ts';
 import type {
   PublicFilterCost,
   PrivacyReductionStart,
@@ -1718,20 +1719,45 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     page: Page,
     isolation: 'READ COMMITTED' | 'REPEATABLE READ',
     run: () => Promise<T>,
-    afterCommit?: (client: PoolClient) => Promise<void>,
+    options: {
+      afterCommit?: (client: PoolClient) => Promise<void>;
+      genericPlans?: boolean;
+    } = {},
   ): Promise<T> {
     return withBoundedCommandConnection(
       config.pool,
       page.context.deadline,
       async (client) => {
-        await page.m.sql(`BEGIN ISOLATION LEVEL ${isolation}`, [], true, client);
+        const begin = `BEGIN ISOLATION LEVEL ${isolation}`;
+        if (options.genericPlans) {
+          // Keep both command charges while sending the parameter-free setup together.
+          page.m.fundSql(begin);
+          page.m.fundSql(bookPopulationGenericPlans);
+          const result = await client.query(`${begin}; ${bookPopulationGenericPlans}`);
+          if (
+            !Array.isArray(result) ||
+            result.length !== 2 ||
+            result[0]?.command !== 'BEGIN' ||
+            result[1]?.command !== 'SET'
+          )
+            throw new ConsumerFailure('source_pending');
+          for (const { rows } of result) page.m.cost.bytes += treeByteLength(rows, 'value');
+          page.m.check();
+        } else await page.m.sql(begin, [], true, client);
         // Reserve the boundary before the first role write. The bounded connection
         // rolls back or discards the session on loss of the native result.
         page.m.fundSql('COMMIT', []);
         page.roleClient = client;
         let value: T;
         try {
-          value = await withPublicFilterRoleClient(page.context, config.pool, client, run, isolation);
+          value = await withPublicFilterRoleClient(
+            page.context,
+            config.pool,
+            client,
+            run,
+            isolation,
+            options.genericPlans,
+          );
           const result = await client.query('COMMIT');
           if (result.command !== 'COMMIT') throw new ConsumerFailure('source_pending');
           page.m.cost.bytes += treeByteLength(result.rows, 'value');
@@ -1747,7 +1773,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         } finally {
           delete page.roleClient;
         }
-        if (afterCommit) await afterCommit(client);
+        if (options.afterCommit) await options.afterCommit(client);
         return value;
       },
       { isUncertainSettledQueryError: () => true },
@@ -1828,7 +1854,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         await start();
         return firstWindow.reserve(page.roleClient!);
       },
-      firstWindow.confirm,
+      firstWindow.confirm ? { afterCommit: firstWindow.confirm } : undefined,
     );
   }
   async function startHandedOffPage(
@@ -4886,17 +4912,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 resumed = { execution, encoded, rankedScope: current.rankedBook, use: current.use };
                 return current;
               },
-              async (client) => {
-                delete resumePage.unconfirmedContinuation;
-                if (resumed?.rankedScope)
-                  await confirmBookFirstWindow(
-                    resumed.rankedScope,
-                    resumePage,
-                    q,
-                    resumed.use,
-                    resumed.execution,
-                    client,
-                  );
+              {
+                async afterCommit(client) {
+                  delete resumePage.unconfirmedContinuation;
+                  if (resumed?.rankedScope)
+                    await confirmBookFirstWindow(
+                      resumed.rankedScope,
+                      resumePage,
+                      q,
+                      resumed.use,
+                      resumed.execution,
+                      client,
+                    );
+                },
               },
             )
           : await planWindow(restored);
@@ -6665,8 +6693,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                     written = true;
                     return true;
                   });
-                const result = await commitPageTransaction(page, 'REPEATABLE READ', () =>
-                  sealAndObserve(rank, requireStableRank, checkBookPresentation, write),
+                const genericPlans =
+                  requireStableRank &&
+                  cleanBookPopulationStart(config.pool, encodeNative(page.queried!), page.start) !== undefined;
+                const result = await commitPageTransaction(
+                  page,
+                  'REPEATABLE READ',
+                  () => sealAndObserve(rank, requireStableRank, checkBookPresentation, write),
+                  { genericPlans },
                 );
                 if (written && continuation) completedPage(page, continuation.completion);
                 return result;

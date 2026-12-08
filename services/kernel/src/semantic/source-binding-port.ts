@@ -229,6 +229,7 @@ export type PublicFilterSearchBindingPort = Readonly<{
     isolation?: 'READ COMMITTED' | 'REPEATABLE READ',
   ): PoolClient | undefined;
   coverageStart(context: PublicFilterConsumerContext): string | null;
+  coverageRoleGenericPlans?(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient): boolean;
   bookRankFinalCuts?(
     context: PublicFilterConsumerContext,
     queried: PublicFilterQueriedObservation,

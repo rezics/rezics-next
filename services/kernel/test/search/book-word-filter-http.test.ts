@@ -1,8 +1,10 @@
 import { expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { Client } from 'pg';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { bookPopulationGenericPlans } from '../../src/semantic/public-filter-coverage-population.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
 import * as discoveryFilter from '../../src/search/discovery-filter.ts';
@@ -275,7 +277,21 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       JSON.stringify({ view, visible, expected: ids.length, elapsedMs: publicationMs }),
     );
     compiler.mockClear();
-    const initial = await send(10);
+    const sql = spyOn(Client.prototype, 'query');
+    let initial: Awaited<ReturnType<typeof send>>;
+    let queries: (string | undefined)[];
+    try {
+      initial = await send(10);
+      queries = sql.mock.calls.map(([query]) =>
+        typeof query === 'string'
+          ? query
+          : query && typeof query === 'object' && 'text' in query
+            ? query.text
+            : undefined,
+      );
+    } finally {
+      sql.mockRestore();
+    }
     if (!view || initial.response.status !== 200 || visible !== ids.length) {
       try {
         await diagnosePublication('first-request');
@@ -304,6 +320,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(rows).toEqual([{ tracked: true }]);
     };
     const first = page(initial, predecessor.generation);
+    const setup = `BEGIN ISOLATION LEVEL REPEATABLE READ; ${bookPopulationGenericPlans}`;
+    expect(queries.filter((query) => query === setup)).toHaveLength(1);
+    expect(queries).not.toContain(bookPopulationGenericPlans);
     expect(parentCompilations()).toBeGreaterThan(0);
     exactHits(first.hits, ordered);
     expect(visible).toBe(ids.length);

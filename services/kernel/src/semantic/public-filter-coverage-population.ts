@@ -248,6 +248,12 @@ const cleanDiscoveryStarts = new WeakMap<
   PrivacyReductionStart,
   Readonly<{ pool: Pool; queried: string; named: boolean }>
 >();
+export const bookPopulationGenericPlans = "SET LOCAL plan_cache_mode = 'force_generic_plan'";
+
+export function cleanBookPopulationStart(pool: Pool, queried: string, start: PrivacyReductionStart | null) {
+  const opening = start && cleanDiscoveryStarts.get(start);
+  return opening?.pool === pool && opening.queried === queried ? opening : undefined;
+}
 const handedOffAttachment = `SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
        proof.tag_change_keys,proof.legacy_population_clock
@@ -855,9 +861,9 @@ async function readPopulations(
     if (cleanResume) cleanDiscoveryResumes.delete(requests[0]!.context);
     const stableBook = discovery && member.rank_seal_transaction !== undefined;
     const start = requests[0]!.start;
-    const opening = start && cleanDiscoveryStarts.get(start);
-    const cleanStableBook = stableBook && opening?.pool === pool && opening.queried === member.queried;
-    const namedStableBook = cleanStableBook && opening.named;
+    const opening = stableBook ? cleanBookPopulationStart(pool, member.queried, start) : undefined;
+    const cleanStableBook = opening !== undefined;
+    const namedStableBook = opening?.named === true;
     const role = final ? 'final' : 'start';
     const sql = (
       cleanResume
@@ -925,11 +931,11 @@ async function readPopulations(
         return withBoundedReadConnection(pool, deadline, (client) => client.query<Row>(query), {
           isUncertainSettledQueryError: () => true,
         });
-      if (cleanStableBook) {
+      if (cleanStableBook && !search.coverageRoleGenericPlans?.(requests[0]!.context, pool, joined)) {
         // A clean Book role has the same keyed proof for each retained window.
         // Reuse the named statement's generic plan within the closing transaction.
         const settings = {
-          text: "SET LOCAL plan_cache_mode = 'force_generic_plan'",
+          text: bookPopulationGenericPlans,
           query_timeout: Math.max(1, deadline - Date.now()),
         };
         shared.statements++;
