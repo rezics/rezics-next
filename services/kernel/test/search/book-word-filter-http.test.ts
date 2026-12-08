@@ -76,12 +76,25 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let lostCommit = false;
   let changedKeyword: string | undefined;
   let keywordObservations = 0;
+  let changedListFloor: string | undefined;
+  let listFloorObservations = 0;
+  const joinedBookCard = 'book_summary_and_semantic_list_input_';
   const keywordPoint = 'semantic_identity_subject_scope_point_v1';
   const keywordDispatch = 'search_book_reserved_window_keyword_dispatch_v1';
   const keywordClosingPacket = 'semantic_search_book_keyword_closing_packet_v3';
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
+    if (changedListFloor && typeof query === 'object' && query.name?.startsWith(joinedBookCard)) {
+      const original = changedListFloor;
+      return Promise.resolve(result).then((reply) => {
+        const header = reply.rows[0]?.list_input?.headers?.find((row: { id: string }) => row.id === original);
+        if (!header) throw new Error('Missing the published List security floor in the joined closing packet');
+        header.security = String(BigInt(header.security) + 1n);
+        listFloorObservations++;
+        return reply;
+      });
+    }
     const openedKeywords = typeof query === 'object' && query.name === keywordDispatch ? query.values?.[10] : undefined;
     if (changedKeyword && Array.isArray(openedKeywords) && openedKeywords[0] === changedKeyword) keywordObservations++;
     const packetKeywords = typeof query === 'object' ? query.values?.at(-4) : undefined;
@@ -389,6 +402,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(firstQueryNames.filter((name) => name === keywordDispatch)).toHaveLength(1);
     expect(firstQueryNames).not.toContain(keywordPoint);
     expect(firstQueryNames.filter((name) => name === keywordClosingPacket)).toHaveLength(1);
+    expect(firstQueryNames.filter((name) => typeof name === 'string' && name.startsWith(joinedBookCard))).toHaveLength(
+      1,
+    );
+    expect(firstQueryNames).not.toContain('semantic_book_summary_closing_with_access_v1');
+    expect(firstQueryNames).not.toContain('semantic_list_input_guarded_with_access_v1');
+    expect(firstQueryNames).not.toContain('semantic_list_input_opening_with_access_v1');
     expect(plannedOpenings()).toHaveLength(1);
     expect(firstQueries.some((query) => query?.includes('INSERT INTO search.public_filter_coverage_page'))).toBe(false);
     expect(parentCompilations()).toBeGreaterThan(0);
@@ -862,6 +881,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       }
       throw error;
     }
+    changedListFloor = survivors[0]!;
+    const staleList = await send(10);
+    changedListFloor = undefined;
+    expect(listFloorObservations).toBe(1);
+    expect(staleList.serving).toContainEqual(expect.objectContaining({ result: 'book_cards_recovering' }));
+    exactHits(page(staleList, selected.generation).hits, survivors);
     console.info(
       'Book journey checks passed before response-time grading',
       JSON.stringify({

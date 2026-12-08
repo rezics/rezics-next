@@ -15,6 +15,7 @@ import {
   prepareBookSummaryClosingInputs,
   summaryKeys,
   type BookSummaryClosingObservation,
+  type BookSummaryListInput,
   type BookSummaryPublicationInputs,
 } from './book-summary-publication-inputs.ts';
 import type {
@@ -24,6 +25,7 @@ import type {
 } from './copy-work-reader-port.ts';
 import { prepareSubjectReadDecisions } from './eligibility.ts';
 import { fenceKey } from './fences.ts';
+import type { ObservedBookListInput } from './list-input-page.ts';
 import {
   bookListPublicationView,
   captureBookListPublications,
@@ -280,11 +282,17 @@ async function prepareSummaryClose(
     client: AccessClient,
     observedInputs?: BookSummaryClosingObservation,
     observedDecide?: AnonymousSubjectDecision,
+    list?: BookSummaryListInput,
   ) => {
     requireAccessDeadline(deps.deadline);
     if (lookahead && !readKeys.some(({ id }) => id === lookahead.id)) return lookahead.changed();
     if (observedInputs) return close(client, observedInputs, observedDecide);
-    if (native) return native.read(client, load, (inputs, decide) => close(client, inputs, decide));
+    if (native)
+      return native.read(
+        client,
+        (bounded, deadline) => load(bounded, deadline, list),
+        (inputs, decide) => close(client, inputs, decide),
+      );
     return close(client, (await load(client)).row);
   };
 }
@@ -455,13 +463,25 @@ export function openPublishedBookCards(
       const prepared = prepareSubjectReadDecisions(deps);
       const [summary, facts] = await Promise.allSettled([
         prepareSummaryClose(deps, cards, { lookahead, onStaleCover, prepared }),
-        list.prepare(prepared),
+        list.prepare(prepared, true),
       ]);
       if (summary.status === 'rejected') throw summary.reason;
       if (facts.status === 'rejected') throw facts.reason;
       return async (client: AccessClient) => {
-        const activation = await summary.value(client);
-        return activation ? facts.value(client, activation) : false;
+        let observed: ObservedBookListInput | undefined;
+        const input = facts.value.input;
+        const activation = await summary.value(
+          client,
+          undefined,
+          undefined,
+          input && {
+            input,
+            observe(packet) {
+              observed = packet;
+            },
+          },
+        );
+        return activation ? facts.value(client, activation, observed) : false;
       };
     },
   };
