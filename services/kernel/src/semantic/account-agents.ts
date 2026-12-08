@@ -210,6 +210,7 @@ async function createUnlabeledAgent(
     canonical_book_labels: null,
     check_agent_for_actor: null,
     source: null,
+    source_set_home: null,
   });
   await identityEpochStore().initializeSubject(tx, id);
   await changePartitionSubjectCount.run(tx, { partition_no: partitionOf(route), delta: 1 });

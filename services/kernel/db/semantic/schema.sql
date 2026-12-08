@@ -2954,15 +2954,23 @@ $$;
 
 
 --
--- Name: create_subject_and_revision(integer, uuid, text, uuid, integer, text, jsonb, uuid, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: create_subject_and_revision(integer, uuid, text, uuid, integer, text, jsonb, uuid, jsonb, integer); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.create_subject_and_revision(p_route integer, p_subject uuid, p_type text, p_tx uuid, p_facts integer, p_release text, p_labels jsonb, p_actor uuid, p_source jsonb) RETURNS boolean
+CREATE FUNCTION semantic.create_subject_and_revision(p_route integer, p_subject uuid, p_type text, p_tx uuid, p_facts integer, p_release text, p_labels jsonb, p_actor uuid, p_source jsonb, p_source_home integer, OUT denied boolean, OUT source_revision double precision) RETURNS record
     LANGUAGE plpgsql
     AS $$
 DECLARE
   agent_denied boolean;
 BEGIN
+  IF p_source_home IS NOT NULL THEN
+    IF p_source_home<>p_route/16 THEN
+      RAISE EXCEPTION 'Book source set does not belong to the Subject home' USING ERRCODE='23514';
+    END IF;
+    INSERT INTO semantic.record_source_set(partition_no,transaction_id)
+      VALUES(p_source_home,p_tx) RETURNING revision::double precision INTO source_revision;
+  END IF;
+
   WITH input AS MATERIALIZED (
     SELECT p_route AS route,p_subject AS subject_id,p_type AS type,
       p_tx AS transaction_id,p_facts AS current_facts,
@@ -2986,7 +2994,7 @@ BEGIN
       WHERE input.type='schema:Book' AND jsonb_typeof(l.body)='string'
       ORDER BY l.language COLLATE "C",l.slot_id DESC,l.log_seq DESC LIMIT 1
     ) label ON true
-    WHERE NOT (SELECT denied FROM blocked_agent)
+    WHERE NOT (SELECT blocked_agent.denied FROM blocked_agent)
   ), created AS (
     INSERT INTO semantic.subject
       (route, subject_id, type, recorded_transaction_id, current_facts, current_release, book_birth_lineage, canonical_name)
@@ -3010,14 +3018,15 @@ BEGIN
     FOR UPDATE OF h
     ON CONFLICT (partition_no, subject_id) DO NOTHING
   )
-  SELECT denied INTO STRICT agent_denied FROM blocked_agent;
+  SELECT blocked_agent.denied INTO STRICT agent_denied FROM blocked_agent;
 
   -- Finish Subject and privacy triggers before the initial revision.
   IF NOT agent_denied THEN
     INSERT INTO semantic.revision (route, subject_id, revision, kind, release, recorded_transaction_id, source)
     VALUES (p_route, p_subject, 1, 'create', p_release, p_tx, p_source);
   END IF;
-  RETURN agent_denied;
+  denied:=agent_denied;
+  RETURN;
 END;
 $$;
 

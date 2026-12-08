@@ -95,8 +95,11 @@ test('authored Book birth confirms one native name and captures its full erasure
       const labelCount = Object.keys(labels).length;
       const submissions = trace.records.map(({ statement }) => statement);
       expect(
-        submissions.filter((statement) => statement.includes('SELECT semantic.create_subject_and_revision(')),
+        submissions.filter((statement) => statement.includes('FROM semantic.create_subject_and_revision(')),
       ).toHaveLength(1);
+      expect(
+        submissions.filter((statement) => statement.includes('INSERT INTO semantic.record_source_set(')),
+      ).toHaveLength(labelCount === 1 ? 0 : 1);
       expect(submissions.filter((statement) => statement.startsWith('INSERT INTO semantic.revision ('))).toHaveLength(
         0,
       );

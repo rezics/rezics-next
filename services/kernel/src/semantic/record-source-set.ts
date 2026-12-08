@@ -122,10 +122,14 @@ function termMember(reference: TermReference) {
 }
 
 /** One issuer per original command attempt, before Content/work/history serialization. */
-export async function beginSemanticRecordSourceSet(tx: CommandTransaction): Promise<SemanticRecordSourceSet> {
+export async function beginSemanticRecordSourceSet(
+  tx: CommandTransaction,
+  allocate?: (locator: { partition: number; transaction: string }) => Promise<{ revision: number } | undefined>,
+): Promise<SemanticRecordSourceSet> {
   const command = currentCommand(tx);
   if (commands.has(tx)) throw new TypeError('Repeated Semantic command source set');
-  const row = await begin.run(tx, { partition: command.partition, transaction: command.transactionId });
+  const original = { partition: command.partition, transaction: command.transactionId };
+  const row = allocate ? await allocate(original) : await begin.run(tx, original);
   if (!row) throw new Error('Native Semantic source set allocation unavailable');
   const set = Object.freeze({}) as SemanticRecordSourceSet;
   const state: Building = {

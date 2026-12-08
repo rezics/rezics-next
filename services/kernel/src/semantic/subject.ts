@@ -5,6 +5,7 @@ import {
   collectSemanticRecordFacts,
   sealSemanticRecordSourceSet,
   writeInitialSubjectLabelBody,
+  type SemanticRecordSourceSet,
 } from './record-source-set.ts';
 import {
   finishInitialSubjectPageLabel,
@@ -199,9 +200,6 @@ async function writeSubjectNative(
   ordinaryCreate?: { validated: ReturnType<typeof checkSubjectInput> | undefined },
 ) {
   await admitIdentityTerminalCapture(tx, [options.target.id]);
-  const initialSourceSet = stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
-    ? null
-    : await beginSemanticRecordSourceSet(tx);
   const { route, id: subjectId } = options.target;
   const input = options.item as Record<string, unknown>;
   const authored = options.source === undefined;
@@ -234,6 +232,10 @@ async function writeSubjectNative(
     creationDeclares(tx, options.target)
       ? (currentCommand(tx).basis?.actorAccountId ?? null)
       : null;
+  const initialSourceSet =
+    birthActor === null && !stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
+      ? await beginSemanticRecordSourceSet(tx)
+      : undefined;
   const itemDetails =
     birthActor === null ? await readWriteItemDetails(tx, statementSubjects) : new Map<string, ItemTypeDetails>();
   const privateAccounts = new Map<string, string>();
@@ -266,7 +268,6 @@ async function writeSubjectNative(
   });
   if (targetErrors.length) throw new SubjectInputError(targetErrors);
   const finishFollowsReservation = await reserveSelectedFollowsCreation(tx, options.release, facts, !authored);
-  const sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
   const initializesAuthorship = authored && creationDeclares(tx, revisionResource(subjectId, 1));
   const canonicalBookLabels =
     ordinaryCreate && initializesAuthorship && type === 'schema:Book' && creationDeclares(tx, options.target)
@@ -277,7 +278,7 @@ async function writeSubjectNative(
         )
       : null;
   const baseDigest = options.release.baseDigest ?? options.release.digest;
-  const inserted = await insertSubject.run(tx, {
+  const subjectInput = {
     route,
     subject_id: subjectId,
     type,
@@ -289,8 +290,25 @@ async function writeSubjectNative(
     canonical_book_labels: canonicalBookLabels,
     check_agent_for_actor: birthActor,
     source: options.source ?? accountSource(tx, statementSubjects),
-  });
-  if (inserted?.denied) throw new AccountAgentWriteDeniedError(subjectId);
+  };
+  const createInitialRevision = async (sourceHome: number | null) => {
+    const inserted = await insertSubject.run(tx, { ...subjectInput, source_set_home: sourceHome });
+    if (!inserted) throw new Error('Native Subject birth unavailable');
+    if (inserted.denied) throw new AccountAgentWriteDeniedError(subjectId);
+    return inserted.source_revision;
+  };
+  let sourceSet: SemanticRecordSourceSet;
+  if (birthActor !== null) {
+    // A single label has no relation, content or target write before birth.
+    sourceSet = await beginSemanticRecordSourceSet(tx, async ({ partition, transaction }) => {
+      if (transaction !== transactionId) throw new TypeError('Subject birth source transaction changed');
+      const revision = await createInitialRevision(partition);
+      return revision == null ? undefined : { revision };
+    });
+  } else {
+    sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
+    await createInitialRevision(null);
+  }
   // Historic trusted callbacks carry no creation capability and acquire no author rights.
   if (initializesAuthorship) await initializeRevisionAuthorship(tx, { subject: subjectId, revision: 1 });
   if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
