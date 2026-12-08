@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { createAccess } from '../../src/access/index.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { beginIdentityBirthTransaction } from '../../src/command/gate.ts';
 import { startRelays } from '../../src/events/relays.ts';
@@ -617,7 +618,14 @@ test('public Detail shares one normal permit and one current permission observat
   const admission = new Admission({ permits: 1, reserved: 1, queue: 2 });
   const prepare = spyOn(admission, 'prepare');
   const run = spyOn(admission, 'run');
-  const app = createKernel({ pool, access: realAccess.access, tokens, receiptKeys, routeKey, admission });
+  const app = createKernel({
+    pool,
+    access: (config) => createAccess({ ...config, auth: realAccess.auth }),
+    tokens,
+    receiptKeys,
+    routeKey,
+    admission,
+  });
   const trace = observeSql(pool);
   let signedTrace: { start: number; end: number } | undefined;
   try {
@@ -665,6 +673,7 @@ test('public Detail shares one normal permit and one current permission observat
         );
         expect(labels).toBeGreaterThanOrEqual(0);
         expect(statements[labels]!.statement).toContain('AS "accessObservation"');
+        expect(statements[labels]!.statement).toContain('FROM semantic.fact image');
         expect(summary).toBe(-1);
         expect(body.related[writerId]).toMatchObject({
           types: [...new Set(['schema:Person', ...bundledRelease.types['schema:Person']!.bases])],
