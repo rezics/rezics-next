@@ -1,14 +1,15 @@
 # Neon audit implementation and qualification
 
 The original audit reviewed `dev@40d15c0ea0adf`. The latest single-A
-mixed run, on `77b0409a7d9e4`, scored 75.35 exact Detail reads, 5.65 exact
-two-page Search journeys with linked Detail, and 1.30 durable Creates per
-second. The target remains 750/150/100 on A. Later targeted runs cover
-Discovery metadata and withdrawal, Book opening and List Access, Reader
-transport, and Space visibility.
+mixed run, on `97a42332f8977`, scored 56.60 exact Detail reads, 2.65 exact
+two-page Search journeys with linked Detail, and 0.80 durable Creates per
+second. The preceding comparable run scored 75.35/5.65/1.30. The target
+remains 750/150/100 on A. Targeted checks cover Discovery metadata and
+withdrawal, Book opening and List Access, Reader transport, Space
+visibility and durable History positioning.
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
-[Latest mixed evidence](#direct-neon-follow-up)
+[Latest mixed evidence](#single-a-mix-after-search-opening-and-closing-changes)
 
 ## Original findings
 
@@ -24,8 +25,8 @@ transport, and Space visibility.
 | P0-8 read SQL and verification amplification | Incomplete | `75ddca3938f37` and `33a90df20c762` use one warm Definition exchange where allowed and preserve individually metered admission for repair. `05729db721220`, `1aeb3065c67c7` and `b069ff8055592` reuse Detail and Discovery proofs. `4bf28c94931c2` avoids platform opening SQL for work refused at Search admission. `9d1bb1a717be4` dispatches ordinary platform openings through the compiled query. `6a320aaf481e2` applies the existing bounded Book continuity proof to native fallback candidate reads. `560457a13efeb` saves one Link checkpoint submission on eligible Detail requests. General single-snapshot and O(1) closing-proof claims remain unqualified. `838694888ac3c` reads the current Global release heads in the already authorized Detail snapshot. `486ea2bbfa7ee` and `d9db3a2daeb93` submit named Book PLAN and START in one exchange with separate native command snapshots. |
 | P0-9 relation filtering and engine rounds | Incomplete | `042d3017c4c51` qualifies indexed name order. `e1f09599de0e4` and `1b8da7febb8b8` remove terminal and ranked-row work. The audit's own source review corrects the initial empty-array defect claim because the relation builder later appends disclosed statements. `64d028fd6c2d5` applies the singleton keyword proof to stock PIT ranks and reaches each sparse fixture pair in one first-page DFS window. The general engine-round target still needs a matched trace. |
 | P0-10 application CPU | Incomplete | `11af549861a45` and `ac5cd68345fca` remove unused result projection and `b069ff8055592` shares admission. `f48d60e34dd29` reuses the immutable directory within each native registry. `a3675bb0b4197` and `be09deda15a75` avoid a duplicate owner schema pass and a duplicate wrapper copy of the Discovery request while preserving input ownership at callable boundaries. `6affe90b1515b` reuses the registry across matching openings with fresh owner readiness checks. `8c1b146c4af27` reuses the exact directory digest with matching observed omissions. The proposed CPU target and general byte-forwarding require full Search timing and current disclosure proof. |
-| P0-11 publication parking and empty maintenance | Incomplete | The installed Search worker passes the transport-home budget. Discovery classifies trusted maintenance and closes its exact checkpoint through `indexer.ts`. `bb565b71a9f10` dispatches ready cohorts without dwell, and `069199a1cf923` verifies the two owners through physical replacement. `e6de5539c6b96` opens fresh preparation gates on a replacement service in the same worker. Durable-ready Subject transport still needs its remaining recovery and load qualification. |
-| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into the existing native Revision Source enrollment exchange. Exact Source and History obligations remain independently accountable. |
+| P0-11 publication parking and empty maintenance | Incomplete | `9e4cea089cf62` parks ordinary Subject bulk transport under the installed home bound, and `6f6a83ec958ea` parks exact claimed retries. `4598bf4870391` folds Discovery's trusted writer notices and preserves its checkpoint. `bb565b71a9f10` dispatches ready cohorts without dwell. The durable-ready switch is declined for the ordinary performance path. Independent preparation and the non-birth Discovery write lease remain open. [Transport decision](#subject-ready-custody-and-ordinary-transport) |
+| P1-1 Book write amplification | Incomplete | `d6d0140b77541` and `77532b472e657` seed the final canonical name, retaining required invalidation and erasure captures. `a61a76079d983` removes the three redundant indexes. `ff1be212dac5c` shrinks persisted wake messages. `1c238374854e3` batches initial single-label Subject Page writes, and `792d39f9bee81` places that work in the ordered native label body. `77b0409a7d9e4` folds the declared Subject birth check into its Revision Source enrollment. `688e1ff3831d3` skips empty History positioning after observing that the current command's native source set and copies already have positions. |
 | P1-2 cold publication and sparse cut | Incomplete | `17481685cd043` and `9147dfcc499c4` combine certified empty Discovery steps. The Subject sparse bound supports 33 Books and budgets up to 92 raw keys. `33a90df20c762` repairs the reproduced metered startup failure. A `mxeecr84-90eb3d98` published both seed indexes but the held protocol reached fenced pass four at 131 raw keys. Keep stock defaults for the full fixture. |
 | P1-3 physical scale and schema | Incomplete | Redundant-index removal and routed erasure work landed in `a61a76079d983` and `927a66338af11`. General 64–256 physical partitions, temporal GiST replacement and the 1B/3B/10B multi-shard design still require owner-specific layout and native scale qualification. |
 | P1-4 Web, Reader and Community waterfalls | Incomplete | `5c07b25862c29` uses the installed Hosted Catalogue `partPath` route for exact Reader ancestry. `79e449e7ac048` overlaps the Reader closing requests and `641503697b1fb` combines the native Space opening reads. `b008c2b2eb99a` removes the Global Subject subview round trip. The combined Subject view and Search facets proposals and full route, hydration and asset measurements remain open. [Decisions](#reader-and-community-round-trips) |
@@ -3888,3 +3889,120 @@ the two publication owners active. `70da7c438eee9` narrows a test
 operand in TypeScript and the tested production source is identical.
 [C runtime output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-keyword-close-e90e2e517c3b-a,c.log) ·
 [C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-keyword-close-e90e2e517c3b-a,c.jsonl)
+
+### Subject ready custody and ordinary transport
+
+Ordinary Subject publication already returns its relay grant during
+the bulk wait and keeps the committed dispatch for recovery. The
+optional durable-ready path retains the full action earlier so it can
+prove that the interrupted writer had never sent it. A new claimant
+rechecks the physical target and current Source action before its
+native claim. A changed action cancels the unsent intent. The A
+interruption and terms-revision receipt covers this recovery boundary.
+[Existing A recovery receipts](#subject-recovery-and-worker-restart-on-a) ·
+[Ordinary transport accounting](indexing-and-relays.md#return-the-subject-grant-during-ordinary-bulk-transport)
+
+Keep this option off the ordinary performance path. It repeats Source,
+Listing and normalization work, adds a durable claim and uses separate
+ACK retention and settlement where the stock fresh Book performs both
+in one commit. Each path sends one bulk for an accepted singleton and
+preserves exact ACK custody. Reconsider wider ready admission after a design can take the
+original claim while reusing exact current owner evidence and the
+combined settlement. Grade total occupied grant time and visible
+checkpoint progress, including interruption and lost acknowledgement.
+[Runner binding](../../../services/kernel/src/search/runner.ts) ·
+[Writer claim and settlement](../../../services/kernel/src/search/writer-guard.ts)
+
+Discovery remains a separate publication owner. A Book's current
+kind and birth event alone cannot establish the absence of credits
+that cite the original or its routed identity. Keep the current
+reverse lookup and the session fence for non-birth writes. Shared
+preparation needs an exact witness for each independently changing
+input. A transport split for edits and deletions needs durable
+ownership of each in-flight effect through erasure, generation
+replacement and unknown replies.
+[Reverse-credit evidence](indexing-and-relays.md#sharing-a-fresh-negative-reverse-credit-lookup) ·
+[Discovery writer lease](../../../services/kernel/src/search/account-discovery.ts)
+
+### History positioning after the durable command fence
+
+`688e1ff3831d3` records whether History's actual source-set or copy
+association emitted a row with no position. On the ordinary Book
+path, the receipt and outbox associations already have the native
+position from the command fence. The command can skip the empty
+two-update round trip. A staged Work locator supplies a null position
+before that fence and still triggers both updates in the original
+command. The source-set membership seal, receipt, outbox roles and
+deferred Source checks remain in the durable transaction.
+[History implementation](../../../services/kernel/src/history/adapters/record-source-set.ts)
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-history-position.sh 688e1ff3831d37166181373ad85d9cabefa46015 c
+bash .temp/neon-performance-audit/neon-direct-batch/run-history-position-replay.sh 389481f4cb23be6f59992d0db239a661540b6ed8 c
+```
+
+C `mxej01f4-2948c7ad` passed three History cases with 36 assertions,
+covering the staged Work position, per-event account roles and the
+unsealed-source rollback. The mounted Book deadline case also passed.
+The publication-and-replay case reached its positioned History rows
+and failed an existing SQL assertion for a standalone label
+initializer. The automatic rerun reproduced that assertion.
+`389481f4cb23b` expects the installed fused initial label statement and
+zero standalone initializer or lock calls. C `mxej5zkm-812c4f39` passed
+the corrected case with 14 assertions. The mounted SQL trace found
+zero History positioning statements, and the stored receipt and
+outbox locators carried the exact committed position. The production
+source is identical in the two C runs.
+[First C batch](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/history-position-688e1ff3831d-c.log) ·
+[Focused C rerun](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/history-position-389481f4cb23-c.log)
+
+### Single-A mix after Search opening and closing changes
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/mixed-97a42332f897/run-a.sh 97a42332f8977e292474980e1f52922e1be5616b
+```
+
+A `mxeitt8x-154ab803` exited 0 with 66 assertions. All eight harness
+inputs match `mxef387o-5db2b1ba`. Both runs used one listener, 32
+normal permits, 40 data connections, PostgreSQL fsync, synchronous
+commit, full-page writes and both publication owners. The two
+restored runs generated distinct actor and Subject IDs. The latest
+candidate includes the combined Search opening and keyword closing
+changes, and precedes the History change.
+
+| Original operation | Offered/s | Prior correct/s | Latest correct/s | Latest failed | Late correct | Unissued | Successful HTTP p95, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 75.35 | 56.60 | 13,842 | 26 | 0 | 878.15 |
+| Exact two-page Book Search and linked Detail | 150 | 5.65 | 2.65 | 2,924 | 23 | 0 | 3,099.25 |
+| Durable Book Create | 100 | 1.30 | 0.80 | 1,982 | 2 | 0 | 1,993.15 |
+
+None of the three routes reached the 95 percent timely-correct
+threshold in either run, so their scheduled-arrival p95 and p99
+remain unavailable. All 20,000 scheduled originals were issued and
+settled. Aggregate timely throughput fell from 82.30 to 60.05/s.
+Search's first-page Normal queue-full count rose from 2,695 to 2,746
+of 3,000. It returned 105 exact first pages, 77 exact continuations
+and 76 exact linked Details through drain.
+
+Both owner queues had zero pending positions and no oldest pending
+item before offer, at client drain and after observation. All 18
+acknowledged Creates, including two that completed after cutoff,
+were present in both physical indexes. The original HTTP 201
+replayed exactly. All 75 tracked stock ranks had retired their
+physical PITs at drain. Both indexes covered the 24 seed Books
+266.05 seconds after publisher boot.
+
+The Detail grouping code is identical across the two revisions.
+Inside the offer window, median committed group elapsed time rose
+from 125 to 174 ms at width two, 159 to 238.5 ms at width three, and
+207 to 310 ms at width four. All Detail failures were overloads.
+The longer held work coincides with fewer admissions across the
+shared queue. The regression is measured. Its attribution to a
+Search change or to run conditions remains open. A same-seed A
+comparison should isolate the Search serving changes and measure
+Detail group elapsed time and Search's first-page permit time in
+both arms. The comparison here supports no rollout capacity credit.
+[Identical runner inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-97a42332f897/mixed-input-match.log) ·
+[A grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-97a42332f897/mixed-grade.json) ·
+[A log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-97a42332f897/mixed-native-a.log) ·
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-97a42332f897/mixed-remote-a.jsonl)
