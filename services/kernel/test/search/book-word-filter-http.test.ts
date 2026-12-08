@@ -427,19 +427,17 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     }
     expect((await blocker).response.status).toBe(200);
     const opened = await openings;
-    const queries = (name: string): readonly (readonly unknown[])[] =>
+    const queries = (name: string) =>
       sql.mock.calls.filter(
         ([query]: readonly unknown[]) => query && typeof query === 'object' && 'name' in query && query.name === name,
       );
     // One composed opening for the blocker and one shared gate read for the admitted group.
     expect(queries('semantic_book_search_opening_v1')).toHaveLength(1);
     expect(queries('access_opening_admission_v1')).toHaveLength(1);
-    // Both durable members share one opening and one current rank proof at FINAL.
+    // The borrowers share one native opening and check each durable member and cut at FINAL.
     expect(queries('stock_book_rank_opening_v1')).toHaveLength(1);
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
-    const closeQueries = queries('stock_book_rank_disclosure_v1');
-    expect(closeQueries).toHaveLength(1);
-    expect(JSON.parse((closeQueries[0]![0] as { values: string[] }).values[12]!)).toHaveLength(2);
+    expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(2);
     expect(queries('stock_book_rank_retain_and_release_v1')).toHaveLength(1);
     expect(plannedOpenings()).toHaveLength(2);
     sql.mockClear();

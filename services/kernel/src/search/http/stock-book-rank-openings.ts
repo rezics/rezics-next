@@ -11,7 +11,6 @@ import {
 import { ProblemError } from '../../http/problem-error.ts';
 import {
   STOCK_BOOK_RANK_GROUP_LIMIT,
-  type StockBookRankClose,
   type StockBookRankLocator,
   type StockBookRankMember,
   type StockBookRankOpening,
@@ -54,12 +53,6 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
     release?: () => void;
   };
   type Group = { members: Member[] };
-  type ParkedClose = {
-    member: Member;
-    close: StockBookRankClose;
-    resume: PromiseWithResolvers<boolean>;
-    complete: Promise<Page>;
-  };
   const queues = new WeakMap<Admission, Map<string, Group>>();
 
   const individually = (admission: Admission, job: JobContext, opening: Opening<Prepared, Page>) =>
@@ -67,15 +60,6 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
 
   async function serve(admission: Admission, group: Group, close: () => void) {
     const fallback: Member[] = [];
-    const refuseBorrower = (member: Member, error: unknown, prepared: boolean) => {
-      if (
-        prepared &&
-        error instanceof ProblemError &&
-        ['search_restart_required', 'index_not_ready'].includes(error.code)
-      )
-        fallback.push(member);
-      else member.answer.reject(error);
-    };
     try {
       await admission.run('normal', { deadline: group.members[0]!.job.deadline }, async (permit) => {
         close();
@@ -129,7 +113,6 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
           leader.member.answer.reject(error);
         }
 
-        const parked: ParkedClose[] = [];
         for (const member of followers) {
           if (member.settled) continue;
           if (!rank) {
@@ -138,78 +121,28 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
           }
           member.release?.();
           let preparedToRead = false;
-          let complete: Promise<Page> | undefined;
-          let pending: ParkedClose | undefined;
           try {
-            const reachedClose = Promise.withResolvers<ParkedClose>();
-            const closeTogether = (close: StockBookRankClose) => {
-              // A recovery of this original uses its ordinary independent FINAL.
-              if (pending) return Promise.resolve(false);
-              const resume = Promise.withResolvers<boolean>();
-              pending = {
-                member,
-                close: { ...close, check: AsyncLocalStorage.bind(close.check) },
-                resume,
-                complete: complete!,
-              };
-              reachedClose.resolve(pending);
-              return resume.promise;
-            };
             const borrowed: StockBookRankOpening = {
               kind: 'borrow',
               rank,
               member: member.rankMember,
               group: borrowers,
-              ...(borrowers.length > 1 && { closeTogether }),
             };
-            const result = await admission.runNormalMember(permit, member.job, () => {
-              complete = (async () => {
+            member.answer.resolve(
+              await admission.runNormalMember(permit, member.job, async () => {
                 const prepared = await member.prepare(permit, groupsOpened);
                 preparedToRead = true;
                 return member.read(permit, prepared, borrowed);
-              })();
-              return Promise.race([complete.then((page) => ({ page })), reachedClose.promise]);
-            });
-            if ('page' in result) member.answer.resolve(result.page);
-            else parked.push(result);
+              }),
+            );
           } catch (error) {
-            pending?.resume.reject(error);
-            await complete?.catch(() => {});
-            refuseBorrower(member, error, preparedToRead);
-          }
-        }
-        for (const members of Map.groupBy(parked, ({ close }) => close.opening).values()) {
-          const live = members.filter(
-            ({ member: { job, settled } }) => !settled && !job.signal?.aborted && job.deadline > Date.now(),
-          );
-          let shared = false;
-          if (live.length > 1) {
-            try {
-              await live[0]!.close.run(
-                live.map(({ member }) => member.rankMember),
-                async (client) => {
-                  for (const { member, close } of live)
-                    await admission.runNormalMember(permit, member.job, () => close.check(client));
-                },
-              );
-              shared = true;
-            } catch {
-              // A refused or interrupted shared transaction cannot publish any member.
-              // Each live member can still run its independent FINAL on a fresh snapshot.
-            }
-          }
-          for (const { member, resume, complete } of members) {
-            try {
-              const value = await admission.runNormalMember(permit, member.job, () => {
-                resume.resolve(shared);
-                return complete;
-              });
-              member.answer.resolve(value);
-            } catch (error) {
-              resume.reject(error);
-              await complete.catch(() => {});
-              refuseBorrower(member, error, true);
-            }
+            if (
+              preparedToRead &&
+              error instanceof ProblemError &&
+              ['search_restart_required', 'index_not_ready'].includes(error.code)
+            )
+              fallback.push(member);
+            else member.answer.reject(error);
           }
         }
       });

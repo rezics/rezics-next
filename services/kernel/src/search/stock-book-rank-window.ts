@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { PoolClient } from 'pg';
 import type { BookRankWindowCursor } from './discovery-service.ts';
 import type { DiscoveryEngineHit } from './discovery.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
@@ -18,16 +17,10 @@ export const STOCK_BOOK_RANK_GROUP_LIMIT = 8;
 
 export type StockBookRankMember = Readonly<{ id: string; deadline: number }>;
 export type StockBookRankLocator = Omit<BookRankWindowCursor, 'consumed'>;
-export type StockBookRankClose = Readonly<{
-  opening: object;
-  run(members: readonly StockBookRankMember[], check: (client: PoolClient) => Promise<void>): Promise<void>;
-  check(client: PoolClient): Promise<void>;
-}>;
 export type StockBookRankBorrow = Readonly<{
   rank: StockBookRankLocator;
   member: StockBookRankMember;
   group: readonly StockBookRankMember[];
-  closeTogether?(close: StockBookRankClose): Promise<boolean>;
 }>;
 
 export type StockBookRankOpening =
@@ -136,13 +129,11 @@ type StockRankRow = {
 const readRank = `WITH retained AS (
   SELECT e.consumer_window AS payload,e.page_raw AS count,o.registration,
     o.book_rank_copy_cut AS original,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
-    AND NOT EXISTS (
-      SELECT FROM jsonb_array_elements($13::jsonb) AS requested(member)
-      WHERE NOT EXISTS (
-        SELECT FROM jsonb_array_elements(o.consumer_work::jsonb->1) AS fields(field)
-        CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN field->>0='stockRankMembers'
-          THEN field->1->1 ELSE '[]'::jsonb END) AS members(member)
-        WHERE members.member=requested.member))
+    AND ($13::jsonb IS NULL OR EXISTS (
+      SELECT FROM jsonb_array_elements(o.consumer_work::jsonb->1) AS fields(field)
+      CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN field->>0='stockRankMembers'
+        THEN field->1->1 ELSE '[]'::jsonb END) AS members(member)
+      WHERE member=$13::jsonb))
 )
   SELECT retained.payload,retained.count,retained.registration,retained.expires_at::text AS "expiresAt",
     retained.original AS "originalCut",
@@ -174,7 +165,7 @@ export function prepareStockBookRankWindow(
       `close:${prefix}`,
       observationHash(values[1]),
       false,
-      member ? JSON.stringify([tree(member, 'value')]) : null,
+      member ? JSON.stringify(tree(member, 'value')) : null,
     ],
     decode(row: StockRankRow | undefined) {
       if (!row || ('consumed' in read && (read.consumed < 1 || read.consumed >= row.count))) return;
@@ -211,15 +202,11 @@ export function stockBookRankWindowProof(
   previous: StockRankRow,
   cut: Readonly<Record<string, unknown>>,
   deadline: number,
-  members?: readonly StockBookRankMember[],
 ) {
   const cursor = 'member' in read ? read.rank : read;
   const member = 'member' in read ? read.member : undefined;
   if (member && member.deadline !== deadline) return;
-  const roster = members ?? (member ? [member] : undefined);
-  if (members && (!('member' in read) || !members.length || members.some((entry) => !read.group.includes(entry))))
-    return;
-  const values = coordinates(cursor, capture, Math.max(deadline, ...(roster ?? []).map((entry) => entry.deadline)));
+  const values = coordinates(cursor, capture, deadline);
   return {
     text: `SELECT 1 FROM (${readRank}) stock
        WHERE stock.payload=$14 AND stock."erasureRevision"=$15 AND stock."writerRevision"=$16
@@ -233,7 +220,7 @@ export function stockBookRankWindowProof(
       `close:${prefix}`,
       observationHash(values[1]),
       cut.scope === true,
-      roster ? JSON.stringify(roster.map((entry) => tree(entry, 'value'))) : null,
+      member ? JSON.stringify(tree(member, 'value')) : null,
       previous.payload,
       previous.erasureRevision,
       previous.writerRevision,
