@@ -206,7 +206,7 @@ test('History consumes the actual Semantic one-set building seal locator revisio
     // Re-enrolling the actual staged artifact keeps one copy under the same command.
     await recordCommandRecordSourceSetCopy(tx, { artifactType: 'durable-work/v1', workId }, null);
     const building = await tx.query(
-      `SELECT metadata_state,member_count,snapshot_digest,native_revision FROM core.record_history_source_set
+      `SELECT metadata_state,member_count,snapshot_digest,native_revision,original_position FROM core.record_history_source_set
        WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3`,
       recordSourceSetStorageKey(locator),
     );
@@ -215,6 +215,7 @@ test('History consumes the actual Semantic one-set building seal locator revisio
       member_count: null,
       snapshot_digest: null,
       native_revision: locator.revision,
+      original_position: null,
     });
     // Real membership becomes known after nested work serialization, before native commit.
     await producer.appendSemanticRecordSourceSet(tx, set, { sources: [source], terms: [] });
@@ -227,6 +228,12 @@ test('History consumes the actual Semantic one-set building seal locator revisio
   });
   expect(snapshot?.locator).toEqual(locator);
   expect(snapshot?.members).toBeGreaterThan(0);
+  const original = await f.db.admin.query(
+    `SELECT original_position::text FROM core.record_history_source_set
+     WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3`,
+    recordSourceSetStorageKey(locator),
+  );
+  expect(original.rows).toEqual([{ original_position: String(result.position) }]);
   const copies = await f.db.admin.query(
     `SELECT artifact_type,locator,original_transaction,original_position FROM core.record_history_source_set_copy
      WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3`,

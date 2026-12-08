@@ -463,6 +463,18 @@ test('a fresh Book publishes its first label on its original locked point and re
       change_position: '1',
     });
     expect(created.public_effective_at).toBeInstanceOf(Date);
+    const { rows: history } = await admin.query(
+      `SELECT c.artifact_type, c.original_position::text, r.position::text
+       FROM semantic.subject s
+       JOIN core.receipt r ON (r.partition_no,r.transaction_id)=(s.route/16,s.recorded_transaction_id)
+       JOIN core.record_history_source_set_copy c
+         ON (c.partition_no,c.original_transaction)=(r.partition_no,r.transaction_id)
+       WHERE (s.route,s.subject_id)=($1,$2)`,
+      [routeOf(id), id],
+    );
+    expect(history.map(({ artifact_type }) => artifact_type)).toContain('command-receipt/v1');
+    expect(history.map(({ artifact_type }) => artifact_type)).toContain('outbox-event/v1');
+    expect(history.every(({ original_position, position }) => original_position === position)).toBe(true);
     const replay = await create(book, key);
     expect(replay.response.status).toBe(201);
     expect(replay.body.subject.id).toBe(id);
@@ -474,6 +486,7 @@ test('a fresh Book publishes its first label on its original locked point and re
     expect(subjectReads.filter(({ statement }) => statement === lockPublication['~standard'].query.text)).toHaveLength(
       0,
     );
+    expect(observer.records.some(({ statement }) => statement.startsWith('WITH positioned AS ('))).toBe(false);
   } finally {
     await observer.close();
   }

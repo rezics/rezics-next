@@ -9,7 +9,9 @@ import { type HistoryLocator, type HistoryScope, encodeLocator } from '../contra
 
 export type { SemanticRecordSourceSet } from '../../semantic/record-source-set.ts';
 export const MAX_NATIVE_RECORD_SOURCE_SET_MEMBERS = 512;
-type Declaration = Readonly<{ handle: SemanticRecordSourceSet; locator: SemanticRecordSourceSetLocator }>;
+type Declaration = Readonly<{ handle: SemanticRecordSourceSet; locator: SemanticRecordSourceSetLocator }> & {
+  needsPosition: boolean;
+};
 const sets = new WeakMap<CommandTransaction, Declaration>();
 
 export function validateNativeRecordSourceSetLocator(locator: SemanticRecordSourceSetLocator): void {
@@ -60,7 +62,7 @@ function declaredLocator(tx: CommandTransaction, declaration: Declaration): Sema
 // The real owner validates provenance synchronously, before any nested serialization.
 export function rememberCommandRecordSourceSet(tx: CommandTransaction, sourceSet: SemanticRecordSourceSet): void {
   const locator = commandLocator(tx, sourceSet);
-  sets.set(tx, { handle: sourceSet, locator });
+  sets.set(tx, { handle: sourceSet, locator, needsPosition: false });
 }
 export function hasCommandRecordSourceSet(tx: CommandTransaction): boolean {
   return sets.has(tx);
@@ -166,8 +168,8 @@ async function associateSourceSetCopies(
          AS a("accountRoute" integer,"accountId" uuid,roles integer)
        ORDER BY input.ordinal,a."accountRoute",a."accountId"
      )`;
-  const accepted = await tx.query<{ original_ok: boolean; copy_ok: boolean }>({
-    name: accounts ? 'history_record_scoped_source_set_copies_v1' : 'history_record_source_set_copies_v1',
+  const accepted = await tx.query<{ original_ok: boolean; copy_ok: boolean; needs_position: boolean }>({
+    name: accounts ? 'history_record_scoped_source_set_copies_v2' : 'history_record_source_set_copies_v2',
     text: `WITH inserted AS (
        INSERT INTO core.record_history_source_set
          (source_partition,set_locator,set_revision,original_transaction,original_position,member_count,
@@ -197,7 +199,9 @@ async function associateSourceSetCopies(
      SELECT EXISTS (SELECT 1 FROM eligible) AS original_ok,
        (SELECT count(*) FROM copy WHERE (source_partition,set_locator,set_revision)=($1,$2,$3)
          AND original_transaction=$4 AND producer_version=1
-         AND (original_position IS NULL OR $5::bigint IS NULL OR original_position=$5)) = cardinality($8::text[]) AS copy_ok`,
+         AND (original_position IS NULL OR $5::bigint IS NULL OR original_position=$5)) = cardinality($8::text[]) AS copy_ok,
+       (EXISTS (SELECT 1 FROM original WHERE original_position IS NULL)
+        OR EXISTS (SELECT 1 FROM copy WHERE original_position IS NULL)) AS needs_position`,
     values: [
       ...key,
       set.transactionId,
@@ -211,12 +215,15 @@ async function associateSourceSetCopies(
   });
   if (!accepted.rows[0]?.original_ok) throw new TypeError('Conflicting immutable native record source set');
   if (!accepted.rows[0].copy_ok) throw new TypeError('Conflicting native record source set copy');
+  // An earlier staged copy can still need its position after receipt and outbox enrollment.
+  declaration.needsPosition ||= accepted.rows[0].needs_position;
 }
 
 export async function finalizeCommandRecordSourceSet(tx: CommandTransaction, position: bigint): Promise<void> {
   const declaration = sets.get(tx);
   if (!declaration) return;
   const locator = declaredLocator(tx, declaration);
+  if (!declaration.needsPosition) return;
   // Existing finalization order remains after generated coordinates, before native COMMIT.
   // Locator validation is not a seal or an immutable membership assertion.
   const command = currentCommand(tx);
