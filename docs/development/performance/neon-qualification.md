@@ -5930,3 +5930,41 @@ and permit cost before a further mixed capacity run.
 
 [Earlier paired SQL counts](#shared-retained-rank-final) ·
 [Runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-native-candidate-access/run-mounted.sh)
+
+### Current Book candidate content in the keyword closing packet
+
+`9e52bfe535895` adds the complete bounded term and scalar-selection
+fingerprint to the existing keyword closing statement. The fingerprint
+includes ordering, original IDs, admitted rows and candidate provenance.
+The opening lends it only when every selected statement uses the
+observed base release, none has imported provenance and none needs a
+current agent-erasure read. Exact keyword evidence and original anchors
+still close on the native FINAL transaction. The exact fingerprint
+match on that same client discharges a second content reconstruction.
+Inputs that lack a fingerprint, have extra dependencies, or change
+before FINAL use the existing reconstruction and normalized comparison.
+The current activation, mounted authorization, presentation and cursor
+custody still use their existing live checks.
+
+This combines the closing reads while leaving OpenSearch analysis
+outside PostgreSQL transactions. Both the opening and closing read the
+bounded candidate rows because equal identity and home coordinates can
+still conceal a changed selection. The native closing packet sends
+back the fingerprint instead of all those rows on the common path.
+
+The mounted check uses an exact Book page to qualify the shared packet
+and requires one standalone candidate-content submission. It also
+changes the returned fingerprint to exercise independent current
+content reconstruction, then runs its existing native rank, exact
+continuation, withdrawal, replacement, durable replay and publication
+checks. Compare isolated A only after the native checks qualify. The A
+pair includes both candidate Access changes and counts standalone and
+combined content submissions over the same offered interval.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/run-mounted.sh 9e52bfe535895
+bash .temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/run-a.sh 4e65b7ef4feed 9e52bfe535895
+```
+
+[Mounted runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/run-mounted.sh) ·
+[Paired A inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-closing-packet/paired-a/paired-inputs.sha256)
