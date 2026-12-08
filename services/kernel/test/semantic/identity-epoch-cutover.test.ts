@@ -651,9 +651,27 @@ test('all named and unlabeled person and organization births use their real sour
     ] as const) {
       const agent = await ensureAccountAgent(f.pool, input);
       expect(agent.created).toBe(true);
-      expect(agent.subject.revision).toBe(1);
-      originals.push(agent.subject.id);
-      expect((await ensureAccountAgent(f.pool, input)).subject.id).toBe(agent.subject.id);
+      const id = agent.subject.id;
+      const kinds = input.name === null ? ['create'] : ['create', 'identity'];
+      expect(agent.subject.revision).toBe(kinds.length);
+      const revisions = async () =>
+        (
+          await f.admin.query<{ revision: number; kind: string; recorded_transaction_id: string }>(
+            `SELECT revision,kind,recorded_transaction_id FROM semantic.revision
+             WHERE (route,subject_id)=($1,$2) ORDER BY revision`,
+            [routeOf(id)!, id],
+          )
+        ).rows;
+      const written = await revisions();
+      expect(written.map(({ revision, kind }) => ({ revision, kind }))).toEqual(
+        kinds.map((kind, index) => ({ revision: index + 1, kind })),
+      );
+      expect(new Set(written.map(({ recorded_transaction_id }) => recorded_transaction_id)).size).toBe(1);
+      originals.push(id);
+      const replay = await ensureAccountAgent(f.pool, input);
+      expect(replay.created).toBe(false);
+      expect(replay.subject.id).toBe(id);
+      expect(await revisions()).toEqual(written);
     }
     const store = await nativeEpochStore();
     for (const original of originals)
