@@ -51,8 +51,17 @@ test('the Global partition witness and ordered temporal openings share the same 
         expect(await readExposureGroupsAt(client, groups, time)).toEqual(
           groups.map((group) => ({ group, at, open: false })),
         );
-        const missingPartition = { query: (async () => ({ rows: [] })) as unknown as typeof client.query };
+        // The native clock returns a row even when the partition join is empty.
+        const missingPartition = {
+          query: (async () => ({ rows: [[at, null, null, '{}']] })) as unknown as typeof client.query,
+        };
         await expect(readExposureGroupsAt(missingPartition, groups, time)).rejects.toMatchObject({
+          reason: 'overloaded',
+          partition: 0,
+        });
+        await expect(
+          withCurrentExposureGroups(missingPartition, groups, clock, async () => undefined),
+        ).rejects.toMatchObject({
           reason: 'overloaded',
           partition: 0,
         });
