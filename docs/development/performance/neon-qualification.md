@@ -5299,3 +5299,30 @@ bash .temp/neon-performance-audit/neon-direct-batch/a-database-controls/run-a.sh
 [Native Book lock probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-deferred-home/native-lock.log) ·
 [Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-deferred-home/native-mounted.log) ·
 [A database controls](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/a-database-controls/native-a.log)
+
+### Isolated A PostgreSQL controls
+
+A `mxev15hx-c0288298` used the pinned PostgreSQL 19 image and
+the repository's database capacity control at `75864dd7f4171`.
+The private disk-backed database contained one million indexed
+account rows. The script verified `fsync`, `synchronous_commit`
+and `full_page_writes` before running each operation with
+24 clients, a 4-CPU and 2-GiB container, and 30-second offers.
+Each successful read had one observed index scan, and each
+successful write had one observed updated row.
+
+| Control | Offered/s | Successful/s | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Indexed point reads | 2,200 | 2,195.52 | 0.365 ms | 0.456 ms |
+| Indexed point reads | 16,000 | 15,982.44 | 0.258 ms | 0.338 ms |
+| Durable row commits | 550 | 551.04 | 1.720 ms | 3.032 ms |
+| Durable row commits | 5,500 | 5,499.05 | 1.823 ms | 4.740 ms |
+
+The control recorded zero skipped requests, failures and retries
+in all four windows. It passed the 2,000 indexed reads/s and
+500 durable commits/s floors for this physical setup. Mixed API
+capacity and large-data placement still require their own evidence.
+The host returned exit zero and began transferring the detailed logs.
+
+[A command output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/a-database-controls/native-a.log) ·
+[A terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/a-database-controls/native-a.jsonl)
