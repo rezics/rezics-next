@@ -1984,8 +1984,16 @@ the exact grouped first pages and independent replay after physical PIT deletion
 and the two publication paths, and completed native Create replay and withdrawal recovery. The authored editor
 query reached the exact survivors on its first request in that recovery window.
 
+Revision `f0d681c94e390` starts the opener after its own Access preparation. The bounded roster contains only
+member IDs and deadlines. Each follower prepares its current Access before borrowing the rank. If the opener
+produces no retained rank, the follower prepares once on ordinary admission. The two scheduling assertions fail
+on `9a1140b1900cb` and pass with the candidate. The combined local run passed all 12 scheduling and admission
+tests, including denial before rank access. Native timing and combined acceptance for this revision remain open.
+
 [Scheduler probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/queue-probe.ts) ·
 [Scheduler result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/queue-probe.log) ·
+[Opener scheduling control](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/opening-control.log) ·
+[Opener scheduling candidate](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/opening-candidate.log) ·
 [Mounted A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/run-a.sh) ·
 [Mounted A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/native-a.log) ·
 [Mounted input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/stock-book-first-openings/input.sha256) ·
@@ -2180,3 +2188,51 @@ originals. Single A verified native parity and withdrawal and observed 141 disti
 groups at 750 offered Detail requests/s in the mounted diagnostic. The matched mixed offer
 remains open because the unloaded Search reference did not become ready. [Covered holder
 batch evidence](public-detail-batching.md#covered-holder-batch)
+
+### Source-bound single-A mixed run with the covered holder
+
+A accepted a fresh non-multiplexed SSH session and ran `mxdy3icx-96fb2492` at `9a1140b1900cb`.
+The first diagnostic harness attempt `mxdxzcbz-dcec212a` stopped before its offer because the test-only
+observer was initialized after CLI startup. The replacement initializes it before startup and stops collecting
+reference traces before the offer. Cleanup was verified for the stopped allocation. In the replacement, both
+physical indexes covered the seed and both queues were empty. The Book view reported ready for generation 1.
+An unloaded two-page Book journey and linked Detail matched the frozen reference before any timed traffic.
+This resolves the preflight for this allocation. The earlier cold readiness failure remains unexplained.
+
+The command ran the named mounted check once with one ordinary CLI listener, 24 seed Books, 100 distinct writer
+actors, 32 normal permits, both publication owners and PostgreSQL durability enabled. The 20-second offer
+dispatched all 20,000 scheduled arrivals with zero unfinished or dropped. The fixture passed 81 assertions.
+Performance acceptance remains open. This run used the scheduling code before `f0d681c94e390`.
+
+| Operation | Offered/s | Correct within window/s | Failed | Late correct | Unissued | p95 from planned arrival |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 62.90 | 13,705 | 37 | 0 | Unavailable |
+| Two exact Search pages and linked Detail | 150 | 0.00 | 2,984 | 16 | 0 | Unavailable |
+| Unique durable Create | 100 | 1.05 | 1,976 | 3 | 0 | Unavailable |
+
+Fewer than 95% of scheduled arrivals completed correctly by cutoff in every lane. The p95 values over successful
+responses alone were 849.6 ms, 2,195.5 ms and 1,816.7 ms, respectively. At client drain, Discovery had four
+pending positions in four homes with the oldest aged 57.18 ms. Subject had one pending position aged 12.29 ms.
+Both queues returned to zero with no remaining oldest age in the next 1.68 seconds. Both physical indexes
+held all 24 durable births. The check also verified exact Create replay after drain. The separate replay probe
+under load was refused as overloaded. Current-Access withdrawal and publisher-recovery checks retain the source
+revisions recorded in the earlier mounted receipts and have yet to run on the final combination.
+
+Under load, 2,763 of 3,000 first pages were refused at normal entry because the queue was full. Of 66 exact first
+pages, 41 had an exact second page and 16 finished their linked Detail after cutoff. Twenty-two second pages
+requested a restart. The group trace recorded 294 committed Detail transactions serving 707 grouped holders
+and zero trace overflows. These counters establish path use. The run has no same-window control for the grouping
+change. Across 100 samples the listener averaged 16.17 PostgreSQL sessions idle in a transaction waiting for
+the client and 3.71 active sessions. This points to transaction occupancy and native admission as the next paths
+to attribute. Raising queue length alone leaves the occupied work unchanged.
+
+Reuse this run as the measured reference for the installed source. The next combined candidate check should run
+the targeted mounted correctness cases on one pinned source and use the same offer only after its unloaded exact
+Book reference closes. This keeps cold setup, accepted work and load failure attributable before another full run.
+
+[Exact command and pinned worktree construction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/run-observed-a.sh) ·
+[Input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/observed-input.sha256) ·
+[Native A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/observed-native-a.log) ·
+[Mixed score](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/grade.json) ·
+[Detail batch counters](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/primary-grade.json) ·
+[Early harness stop and cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/distinct-detail-primary/scored-stopped-cleanup.json)
