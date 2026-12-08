@@ -2363,3 +2363,49 @@ before continuation and linked Detail costs enter the calculation.
 [Mixed native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-capture-mixed/observed-native-a.log) ·
 [Matching benchmark input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-capture-mixed/observed-input.sha256) ·
 [Scored outcomes and both publication queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-capture-mixed/grade.json)
+
+### Single-reference Book Detail presentation
+
+The earlier matched timing trace covers 69 exact Details. Its foreign target and related presentation
+snapshots averaged 48.30 and 110.10 connection-ms per completed request, respectively. Those measurements
+precede the latest holder and Summary changes. At the mixed floor, 32 normal permits provide at most
+24.6 permit-ms per HTTP request after counting the two pages and the linked Detail in each Search journey.
+This bound gives priority to removing native operations and checkout time before widening admission.
+
+`2c04cc6f99ec3` reads a singleton Book reference and the current Definitions activation in one statement
+on the existing related presentation snapshot. The direct visible case also applies the transaction-local
+generic-plan setting in that statement. It removes two separate submissions when the release body is warm.
+A redirect still needs a current terminal read and uses the existing planner setup after that read. Immutable
+release bodies retain the existing exact-digest cache and cold load. Labels remain provisional until the
+original and any terminal have their required Access decisions. The earlier foreign-target withdrawal
+check and holder snapshot keep their independent custody.
+
+Run `mxe0x7ad-353dd513` exercised the candidate on A with the durable database overlay. All three
+selected native cases passed, with 144 assertions across full response parity, withdrawal during the
+mounted Detail, imported Source withdrawal, and fresh redirect and label projection. The mounted
+trace found the combined statement on the Summary connection, no standalone activation or planner
+setup within that snapshot, and one current related Access formula. The combined command exited 1
+on two new TypeScript diagnostics for the empty result and a preexisting optional-signal fixture
+diagnostic. `30a1c4506228d` types the empty result and makes the fixture omit an absent signal.
+The receipt's remote cleanup was verified. The native case counts apply to `2c04cc6f99ec3`.
+The follow-up quality run `mxe13cnk-7168f634` at `30a1c4506228d` exited 0 with the four changed
+production files in scope. It found no diagnostics in those files or the adjusted fixture. Compiler
+diagnostics elsewhere in the workspace remain in the log. The follow-up ran zero test cases and reused
+the preceding native behavior receipts. No new capacity score is recorded for this change.
+
+Two further changes target different costs. First, pair the Access-owned anonymous formula with a
+native Summary packet statement where the same snapshot already supplies the exact visible original and
+edition. Eligibility still needs the prepared native capability and the existing evaluator. Bind its
+transaction decision time separately from the database wall-clock deadline, and retain the ordinary
+formula for a custom adapter or a later wait. Second, group ready reads separately at foreign disclosure
+and related presentation. The mixed fixture uses two shared Concept targets; the cheapest discriminator
+is to capture compatibility and readiness at those two owner calls during the next combined load.
+Count feasible same-turn groups and saved submissions before changing the scheduler. Include each
+request's live outcome, queue delay and independent deadline when comparing either change.
+
+[Focused A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/related-book-release/run-a.sh) ·
+[Native A assertions and compiler diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/related-book-release/native-a.log) ·
+[Quality follow-up command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/related-book-release/run-quality-a.sh) ·
+[Quality follow-up result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/related-book-release/quality-a.log) ·
+[Native run cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/related-book-release/cleanup.json) ·
+[Quality run cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/related-book-release/quality-cleanup.json)
