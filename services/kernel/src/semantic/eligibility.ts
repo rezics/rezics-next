@@ -444,7 +444,7 @@ export function subjectReadEligibility(
       };
     },
   );
-  const eligibility = createResourcePublicEligibility({
+  const eligibility: ResourceEligibility = createResourcePublicEligibility({
     resource,
     action,
     work: { prepare: prepare.producer, verify: verify.producer },
