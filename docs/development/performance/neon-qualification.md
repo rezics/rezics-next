@@ -3475,3 +3475,76 @@ repeating the full mixed schedule.
 [Matched grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-comparison.json) ·
 [Native A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-a.log) ·
 [Run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-a.jsonl)
+
+### Direct Neon follow-up
+
+The existing four-listener A result governs the proposed default worker
+increase. With the same aggregate limits, four listeners returned 77.95
+correct operations/s against 110.95 with one listener. Keep the configured
+topology as an opt-in. The stock single-shard query already receives
+OpenSearch's query-then-fetch execution. OpenSearch 3.10.1 rewrites the
+requested search type after resolving one shard group. Changing that
+request flag alone has no scoring-phase benefit on this target.
+[Listener comparison](#matched-cli-listener-comparison) ·
+[OpenSearch search-type selection](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/action/search/TransportSearchAction.java#L1249-L1253)
+
+The proposed empty-follow shortcut would skip a required authenticated
+observation. The existing regression fences the account after the first
+snapshot and requires the empty overlay to report unavailable. Its empty
+path already skips the follow rows, write permissions and database clock
+read. Keep the account-home closure.
+[Native empty follow regression](../../../services/kernel/test/library/follow-discovery.test.ts)
+
+Phase 1.1's timer experiment reused the existing read-lease alarm instead
+of setting the same timeout on each driver query. The localhost
+PostgreSQL 19 control completed four alternating windows of 160 leases
+per arm. Each lease had 16 exact SELECTs plus BEGIN and COMMIT. Timer
+creations fell from 19 per lease to one. Median wall time per window moved
+from 220.05 to 217.33 ms and median measured application CPU from 103.41
+to 105.72 ms. The experiment preserved explicit shorter caller timeouts,
+and all 26 lifetime tests passed. This evidence clears redundant timers
+in the probe and shows no useful CPU gain. The change was withdrawn.
+Existing PostgreSQL-side cancellation and connection retirement remain
+in effect. The native comparison used the same prepared adapter in both
+arms, so it does not price the separate proposed adapter cache.
+[Native timer ledger](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/native-read-lifetime.json) ·
+[Native cancellation decisions](audit-side-effects.md#share-application-alarms-within-the-owning-database-lease)
+
+Phase 0's single Detail admission landed in `c8bd1c11567f9`. The remaining
+paths had returned their Normal permit after the primary read and
+requested another when reading related subjects or rechecking imported
+Source. The page now retains its permit through those original checks.
+Each read still uses its own required snapshot, with current related
+permissions and the last imported-source withdrawal check. On C
+`mxee2f0c-002c4783`, both mounted withdrawal cases passed 95 assertions.
+The separate public Detail fixture reached the new signed-in single-
+admission assertion and then failed an anonymous-only SQL count that
+included the new signed-in trace. Revision `465bddc325225` separates that
+fixture's observations. Its product source is identical.
+[Mounted Detail checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-c8bd1c11567f-c.log#L50)
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-detail.sh c8bd1c11567f93c25348af64f3b8349c21e47660 c
+bash .temp/neon-performance-audit/neon-direct-batch/run-detail-linked.sh 465bddc3252250f17b9efc6e5cbcd644836db447 c
+```
+
+C rerun `mxeefb4s-ab0307bf` exited 0 with 52 assertions. It retested the
+affected case only and reused the two mounted withdrawal passes from the
+same product source. The anonymous and signed-in related Detail and the
+anonymous Detail with imported Source each entered Normal admission once.
+The matched three-route capacity benchmark and universal one-checkout
+target remain open.
+[Passing related Detail run](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-465bddc32522-c.log) ·
+[Passing withdrawal cases](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-c8bd1c11567f-c.log#L54)
+
+The first P1-2 cold A attempt `mxedqevb-defc81f5` restored the complete
+24-Book, 100-writer seed and enabled the worker's held subscription
+flag. The restored database had not installed the retention owner.
+Discovery published the seed while the Subject worker reported
+`dependency_unavailable` at preparation. The attempt never enrolled a
+Subject job. It cannot grade the protocol's cold latency. The corrected
+isolated command installs and verifies the current store and retention
+generations on the restored clone before starting its workers. This
+check stops at exact physical publication of both seed sets.
+[First A attempt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-a.log) ·
+[Corrected A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/run-cold-a.sh)
