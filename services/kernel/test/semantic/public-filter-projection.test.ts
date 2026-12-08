@@ -1144,6 +1144,8 @@ test('native public Subject identity batches retain the same anchors without cre
       },
     ]);
     expect(termsRead.filter((sql) => sql === identityPoints.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql.includes("set_config('enable_seqscan','off',true)"))).toHaveLength(2);
+    expect(termsRead).not.toContain('SET LOCAL enable_seqscan = off');
     expect(termsRead.filter((sql) => sql === bookTerms.sql)).toHaveLength(1);
     expect(termsRead.filter((sql) => sql === bookStatements.sql)).toHaveLength(1);
     expect(termsRead.filter((sql) => sql === releaseBodies.sql)).toHaveLength(0);

@@ -806,29 +806,33 @@ async function startIdentityWindow(
   deadline: number,
   keys?: { id: string; route: number }[],
 ) {
-  return inSnapshot(config.pool, deadline, async (client) => {
-    if (keys) {
-      // Access prepares only after releasing the snapshot of the base release,
-      // its owner, the charged first visibility floors and the native read time.
-      await client.query('SET LOCAL enable_seqscan = off');
-      const points = await nativeSourceQuery(client, readInstalledIdentityFloors, {
-        digest: meaning.digest,
-        routes: keys.map(({ route }) => route),
-        ids: keys.map(({ id }) => id),
-      });
-      if (points.length) {
-        const floors = points.flatMap((row): IdentityFloor[] =>
-          row.id !== null && row.visible !== null && row.revision !== null
-            ? [{ id: row.id, visible: row.visible, revision: row.revision }]
-            : [],
-        );
-        return { time: await mintReadTime(client, config.clock, config.pool), floors };
+  return inSnapshot(
+    config.pool,
+    deadline,
+    async (client) => {
+      if (keys) {
+        // Access prepares after this snapshot releases the base release, owner,
+        // charged first visibility floors and native read time.
+        const points = await nativeSourceQuery(client, readInstalledIdentityFloors, {
+          digest: meaning.digest,
+          routes: keys.map(({ route }) => route),
+          ids: keys.map(({ id }) => id),
+        });
+        if (points.length) {
+          const floors = points.flatMap((row): IdentityFloor[] =>
+            row.id !== null && row.visible !== null && row.revision !== null
+              ? [{ id: row.id, visible: row.visible, revision: row.revision }]
+              : [],
+          );
+          return { time: await mintReadTime(client, config.clock, config.pool), floors };
+        }
       }
-    }
-    return (await storedMeaningRelease(client, meaning.digest))
-      ? { time: await mintReadTime(client, config.clock, config.pool), floors: undefined }
-      : null;
-  });
+      return (await storedMeaningRelease(client, meaning.digest))
+        ? { time: await mintReadTime(client, config.clock, config.pool), floors: undefined }
+        : null;
+    },
+    keys !== undefined,
+  );
 }
 
 /** Prepare before checkout, then verify the exact visibility revision and evaluate native Access at T
