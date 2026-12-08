@@ -13,13 +13,23 @@ import {
 } from '../support/account-identity-publication.ts';
 import { startAccountIdentityPublication } from '../support/identity-work-process.ts';
 import {
+  declareCommandHistory,
   enqueueAgentIdentityReversal,
   enqueueAgentIdentityVerification,
   readAgentIdentitySourceHandoff,
 } from '../../src/history/application/index.ts';
 import { subjectIndexName } from '../../src/search/indices.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
-import { nativeEpochStore, nativeMappingStep, seedLegacyGroup, home, release } from './support/identity-epoch.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
+import { createRealAccess } from './real-access.ts';
+import {
+  nativeEpochStore,
+  nativeMappingStep,
+  seedLegacyGroup,
+  digest,
+  home,
+  release,
+} from './support/identity-epoch.ts';
 import {
   afterSourceRelease,
   allChanges,
@@ -624,16 +634,27 @@ test('same-effect home admission rolls back its caller effect and first absent g
 
 test('all named and unlabeled person and organization births use their real source transaction without Search', async () => {
   await isolatedCutover(async (f) => {
+    configureTestReceiptKeys(f.pool);
+    const accounts = {
+      namedPerson: newId(0xed10),
+      unlabeledPerson: newId(0xed10),
+      namedOrganization: newId(0xed10),
+      unlabeledOrganization: newId(0xed10),
+    };
+    await createRealAccess(f.admin, accounts, []);
     const originals = [];
-    for (const kind of ['person', 'organization'] as const)
-      for (const name of ['Named native agent', null]) {
-        const account = newId(0xed10);
-        const agent = await ensureAccountAgent(f.pool, { account, kind, name });
-        expect(agent.created).toBe(true);
-        expect(agent.subject.revision).toBe(1);
-        originals.push(agent.subject.id);
-        expect((await ensureAccountAgent(f.pool, { account, kind, name })).subject.id).toBe(agent.subject.id);
-      }
+    for (const input of [
+      { account: accounts.namedPerson, kind: 'person', name: 'Named native agent' },
+      { account: accounts.unlabeledPerson, kind: 'person', name: null },
+      { account: accounts.namedOrganization, kind: 'organization', name: 'Named native organization' },
+      { account: accounts.unlabeledOrganization, kind: 'organization', name: null },
+    ] as const) {
+      const agent = await ensureAccountAgent(f.pool, input);
+      expect(agent.created).toBe(true);
+      expect(agent.subject.revision).toBe(1);
+      originals.push(agent.subject.id);
+      expect((await ensureAccountAgent(f.pool, input)).subject.id).toBe(agent.subject.id);
+    }
     const store = await nativeEpochStore();
     for (const original of originals)
       expect(await store.readMapping(f.pool, original)).toMatchObject({
@@ -733,18 +754,21 @@ test('current generation reads stay independent of completed history while deep 
 
 // Further additive schedules use the same native producers and leave all preceding acceptance unchanged.
 import { interruptNativeStatement } from './support/identity-epoch-cutover.ts';
-import { writeSubject } from '../../src/semantic/subject.ts';
+import { CREATE_SUBJECT, writeSubject } from '../../src/semantic/subject.ts';
 
 test('same transaction birth initialization rolls back with the actual source command and retries at revision one', async () => {
   await isolatedCutover(async (f) => {
+    configureTestReceiptKeys(f.pool);
     const original = newId(0x2d10);
     const actor = await f.actor();
+    const key = crypto.randomUUID();
     const rollback = new Error('native birth rollback after revision one');
     const create = async (abort: boolean) =>
       runCommand(
         f.pool,
         {
           partition: home(original),
+          receipt: { kind: CREATE_SUBJECT, actorAccountId: actor.accountId, key, digest: digest(key) },
           basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
           authorization: await f.authorization('subject:create'),
         },
@@ -753,6 +777,10 @@ test('same transaction birth initialization rolls back with the actual source co
             target: { route: 0x2d10, id: original },
             item: { type: 'schema:Person', labels: { en: 'Atomic source birth' } },
             release,
+          });
+          await declareCommandHistory(tx, CREATE_SUBJECT, {
+            response: { artifactType: 'command-receipt/v1', accounts: [] },
+            events: result.events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
           });
           if (abort) throw rollback;
           return result;
@@ -1109,7 +1137,6 @@ test('reclamation refuses active immutable inputs and crash replay reclaims firs
   });
 });
 
-import { createRealAccess } from './real-access.ts';
 import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { ERASURE_PARTICIPANTS, readErasureStatus } from '../../src/access/erasure.ts';
 

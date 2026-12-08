@@ -255,7 +255,7 @@ async function expectAuthorityBump(home: number, mutate: (client: PoolClient) =>
       `SELECT epoch::text FROM core.publication_authority_epoch WHERE home_no=$1`,
       [home],
     );
-    expect(BigInt(after.rows[0]!.epoch)).toBeGreaterThan(BigInt(before.rows[0]!.epoch));
+    expect(BigInt(after.rows[0]!.epoch)).toBe(BigInt(before.rows[0]!.epoch) + 1n);
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);
     client.release();
@@ -940,12 +940,19 @@ test('source, container, earliest erasure, and community lifecycle invalidators 
     );
   });
 
-  const boardHome = partitionOf(routeOf(f.native.board.id)!);
-  await expectAuthorityBump(boardHome, async (client) => {
+  const {
+    rows: [policy],
+  } = await f.native.pool.query<{ board_id: string }>(
+    'SELECT board_id FROM content.thread WHERE (route,thread_id)=($1,$2)',
+    [routeOf(source.threadId), source.threadId],
+  );
+  expect(policy).toBeDefined();
+  const policyRoute = routeOf(policy!.board_id)!;
+  await expectAuthorityBump(partitionOf(policyRoute), async (client) => {
     await client.query(
-      `UPDATE content.board SET security_revision=security_revision+1
+      `UPDATE content.publication_policy SET security_revision=security_revision+1
        WHERE route=$1 AND board_id=$2`,
-      [routeOf(f.native.board.id), f.native.board.id],
+      [policyRoute, policy!.board_id],
     );
   });
 

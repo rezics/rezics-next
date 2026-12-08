@@ -275,8 +275,30 @@ test('ordinary configured server returns current mixed discovery through its def
       }, 'the complete mixed fixture');
     } catch (cause) {
       const counts = Object.fromEntries(stages);
+      const coverage = await pool
+        .query(
+          `SELECT r.state AS registration, g.behind, b.state AS bootstrap, b.coverage_after, b.coverage_sealed,
+                  o.state AS observation, s.ack_after, s.verified_ordinal
+           FROM search.public_filter_registration r
+           LEFT JOIN search.public_filter_coverage_home g
+             ON (g.partition_no,g.registration,g.source_home)=(r.partition_no,r.id,0)
+           LEFT JOIN semantic.public_filter_bootstrap b
+             ON (b.partition_no,b.bootstrap)=(g.partition_no,g.baseline_bootstrap)
+           LEFT JOIN search.public_filter_observation o
+             ON (o.partition_no,o.observation)=(b.partition_no,b.queried)
+           LEFT JOIN LATERAL (
+             SELECT max(ack_after) AS ack_after, max(verified_ordinal)::text AS verified_ordinal
+             FROM semantic.public_filter_repair_step WHERE (partition_no,bootstrap)=(b.partition_no,b.bootstrap)
+           ) s ON true
+           WHERE r.partition_no=0 AND r.physical_target LIKE $1 ORDER BY r.id LIMIT 16`,
+          [`${prefix}discovery-g%`],
+        )
+        .then(
+          ({ rows }) => rows,
+          () => null,
+        );
       throw new Error(
-        `Expected mixed fixtures ${JSON.stringify(expected)} and received ${JSON.stringify(observed)} with serving stages ${JSON.stringify(counts)}`,
+        `Expected mixed fixtures ${JSON.stringify(expected)} and received ${JSON.stringify(observed)} with serving stages ${JSON.stringify(counts)} and native coverage ${JSON.stringify(coverage)}`,
         { cause },
       );
     }
