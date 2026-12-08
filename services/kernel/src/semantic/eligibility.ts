@@ -30,6 +30,7 @@ import contextPublicExists from './context-public-exists.sql';
 import {
   bindSubjectDetailPermissionClock,
   captureSubjectDetailPermissionClock,
+  withSubjectDetailIdentityClock,
   withSubjectDetailPermissionClock,
   type SubjectDetailPermissionClock,
 } from '../access/subject-detail-permission-clock.ts';
@@ -356,7 +357,11 @@ export function authorizeObservedSubjectIdentity(
   authorize: (client: PoolClient) => Promise<boolean>,
 ) {
   if (identity.visibility !== 'visible') return Promise.resolve(false);
-  return identityReads.run({ pool, client, subject, revision: identity.securityRevision }, () => authorize(client));
+  return identityReads.run({ pool, client, subject, revision: identity.securityRevision }, () =>
+    identity.databaseAt && currentReadSnapshot(pool) === client
+      ? withSubjectDetailIdentityClock({ client, subject, databaseAt: identity.databaseAt }, () => authorize(client))
+      : authorize(client),
+  );
 }
 
 /** The detail reader owns this repeatable-read snapshot. Its identity row supplies the
@@ -371,7 +376,7 @@ export async function readAuthorizedSubjectIdentity(
   observeGlobalHeads = false,
 ) {
   const identity = await readSubjectIdentity.run(
-    preparedStatementClient(client, readSubjectIdentity['~standard'].query.text, 'semantic_subject_identity_v3'),
+    preparedStatementClient(client, readSubjectIdentity['~standard'].query.text, 'semantic_subject_identity_v4'),
     {
       route,
       subject_id: subject,

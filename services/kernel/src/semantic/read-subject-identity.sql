@@ -9,6 +9,7 @@ SELECT subject.visibility, subject.security_revision::text AS "securityRevision"
        redirect.target::text AS redirect,
        p.partition_no AS "partitionNo", p.epoch, p.position::text AS position,
        latest.revision, heads.digest AS "globalReleaseDigest", heads.head AS "globalReleaseHead",
+       CASE WHEN input.observe_global_heads THEN clock_timestamp()::text END AS "databaseAt",
        heads.extension_digest AS "globalExtensionDigest", heads.extension_head AS "globalExtensionHead",
        CASE WHEN input.link_consumer <> '' THEN
          EXISTS (

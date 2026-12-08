@@ -74,7 +74,7 @@ async function dispatch(pool: Pool, members: Member[]) {
           };
         });
         const observed = await client.query<SubjectDetailIdentity & { ordinal: number }>({
-          name: 'semantic_detail_primary_identities_v1',
+          name: 'semantic_detail_primary_identities_v2',
           text: identities,
           values: [JSON.stringify(keys)],
         });
