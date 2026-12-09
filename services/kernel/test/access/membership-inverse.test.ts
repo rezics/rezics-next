@@ -195,8 +195,10 @@ test('distinct admissions serialize at 999 and 1000 with combined organization a
   const winner = inputs[result.findIndex((r) => r.status === 'fulfilled')]!;
   const first = await commands.reserve(winner);
   expect(first.replayed).toBe(true);
-  const duplicate = await commands.reserve({ ...winner, key: key() });
-  expect(duplicate.value.reservationId).toBe(first.value.reservationId);
+  // A pending Realm transition owns its operation key until authority settles it.
+  const newOperation = commands.reserve({ ...winner, key: key() });
+  if (winner.principal.kind === 'realm') await expect(newOperation).rejects.toBeInstanceOf(LifecycleDeniedError);
+  else expect((await newOperation).value.reservationId).toBe(first.value.reservationId);
   const failures = await Promise.allSettled(
     inputs.map((input) =>
       commands.reserve({ ...input, principal: { ...input.principal, id: newId(0x7500) }, key: key() }),
@@ -366,7 +368,7 @@ test('malformed, automated, following, incomplete and overflow evidence fail clo
     routeOf(legacy),
     legacy,
   ]);
-  await expect(inverse(legacy)).rejects.toBeInstanceOf(MembershipInverseIncompleteError);
+  await expect(inverse(legacy)).rejects.toBeInstanceOf(MembershipInverseIncompleteError());
   const overflow = await person();
   await seed(overflow, 1001);
   await expect(inverse(overflow)).rejects.toBeInstanceOf(LifecycleDeniedError);
@@ -399,7 +401,7 @@ test('bootstrap verifies one actual authoritative change cursor and remains behi
   const first = await commands.bootstrapStep(input);
   expect(first.value.sourceTransactionId).toBe(transactionId);
   expect(await commands.bootstrapStep(input)).toEqual({ ...first, replayed: true });
-  await expect(inverse(accountId)).rejects.toBeInstanceOf(MembershipInverseIncompleteError);
+  await expect(inverse(accountId)).rejects.toBeInstanceOf(MembershipInverseIncompleteError());
   expect(
     (
       await reader.query('SELECT count(*)::int AS n FROM access.membership_inverse WHERE route=$1 AND account_id=$2', [
