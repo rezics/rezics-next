@@ -8,7 +8,7 @@ import { readAccount } from '../../../src/access/account-data.ts';
 import { createAccess } from '../../../src/access/index.ts';
 import { createGrantCommands } from '../../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
-import { createCommerceCommands } from '../../../src/commerce/commands.ts';
+import { createCommerceCommands, stepCommandKey } from '../../../src/commerce/commands.ts';
 import { createCommerceWork } from '../../../src/commerce/enqueue.ts';
 import { createStripePort } from '../../../src/commerce/stripe.ts';
 import { classifyStripeEvent, verifyStripeEvent } from '../../../src/commerce/webhook.ts';
@@ -453,8 +453,10 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
     async receipts(workflow: string) {
       return (
         await pool.query(
-          'SELECT principal_id, partition_no, idempotency_key, transaction_id FROM core.receipt WHERE command_kind=$1 AND idempotency_key=$2',
-          ['commerce.checkout.apply', `wf:${workflow}:apply`],
+          `SELECT principal_id, partition_no, idempotency_key, transaction_id
+           FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+             AND command_kind='commerce.checkout.apply' AND idempotency_key=$3`,
+          [partitionOf(routeOf(buyer)!), buyer, stepCommandKey(workflow, 'apply')],
         )
       ).rows;
     },
