@@ -457,7 +457,7 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
         testReceiptKeys(),
         kind,
         { kind: 'account', id: buyer },
-        stepCommandKey(workflow, 'apply'),
+        stepCommandKey(`wf:${workflow}`, 'apply'),
       );
       return (
         await pool.query(
