@@ -9085,6 +9085,44 @@ bash .temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/qualify-publ
 [Exact plans and write results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/public-dirty-probe.log) ·
 [Source-set regression](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/public-dirty-source.log)
 
+#### Compare narrow buffers for hot home transaction IDs
+
+The original Core relay and Identity birth readers seek changes
+above the previous snapshot's upper transaction ID and probe
+writers that were still active at that snapshot. In a second
+layout each home keeps the same exact transaction ID in one narrow
+indexed row. The owning update and buffer update use one SQL
+statement and one commit. Core's nonzero-home index uses a stored
+boolean to test the split under a HOT-eligible predicate. The model
+keeps the ordinary cursor and birth revision.
+
+On disposable PostgreSQL 19 with all three durability settings
+enabled, each arm started with 4,096 homes and updated 2,048
+homes per window over two uniform sequences and one 64-home
+hot sequence. The home positions and birth revisions matched.
+The quiet ordered Core suffix and Identity XID point used B-tree
+seeks in both layouts. Across the three windows the Core split
+wrote 5,327,336 WAL bytes against 3,713,984 (+43.44%) and
+Identity wrote 7,554,240 against 5,566,792 (+35.70%). The
+primary tables performed 5,954 and 6,026 HOT updates respectively.
+Their indexed side tables each had 6,144 non-HOT updates. Total
+bytes including both tables and indexes also rose for both
+splits. Individual window ratios varied with the touched homes
+and full-page images.
+
+Keep the owner-row XID indexes. The split adds an indexed row
+update to every covered change and saves no quiet read probe.
+The adopted dirty-queue changes remove genuinely redundant
+index work. This layout probe isolates the exact durable writes
+and has no application, cross-session or mixed throughput claim.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/hot-home-change-split/run.sh
+```
+
+[Exact plans, owner state and WAL](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/hot-home-change-split/probe.log) ·
+[Isolated layouts and update script](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/hot-home-change-split/measure.sql)
+
 ### Warm background refresh control
 
 B `mxfw5hv8-3229f3c2` at `78ff3f6eaa97e` ran the warm refresh
