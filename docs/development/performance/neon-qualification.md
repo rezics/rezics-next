@@ -6725,6 +6725,96 @@ NEON_BEARER_CHECK_HOSTS=c bash .temp/neon-performance-audit/neon-direct-batch/be
 [Isolated account-floor result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/mounted-native-0147de113d4c4309b7174b0d9311636d03759420.log) ·
 [Passing grouped result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/mounted-native-ffaf9581939d77cf2d414ee5992dfe2aeba4648a.log)
 
+#### Close the Discovery wire in one response pass
+
+Revision `5d0d831354219` detaches the page once and checks that
+snapshot against the existing envelope, owner identity and overlay
+rules. The route checks additions it owns and returns a JSON
+response for the admitted full Discovery page. Other response
+representations continue through the route schema. Cursor signing
+retains its own earlier owner admission.
+
+The production-mode probe compares the same plain Book DTO and
+route response schema at 1, 20 and 100 hits. It alternates the
+control, single clone, JSON response and combined variants in one
+process and compares their status, private cache header and exact
+JSON before timing. Adopt the combined candidate if its 20-hit
+median CPU is lower and the mounted ownership, continuation and
+attached Detail-credit cases pass. The small and large page arms
+show sensitivity to page width.
+
+C `mxfh0pv7-103d4ad1` measured the following medians from five
+alternating 500-response windows per arm with the production
+configuration. Every arm emitted the same JSON and private cache
+header. The probe times HTTP dispatch, projection and response body
+consumption for a prepared fixture.
+
+| Book hits | Original CPU µs | New CPU µs | Reduction |
+| ---: | ---: | ---: | ---: |
+| 1 | 68.264 | 23.272 | 65.91% |
+| 20 | 239.566 | 119.218 | 50.24% |
+| 100 | 991.278 | 504.622 | 49.09% |
+
+The owner-family, pre-signing and mounted authorization files
+passed 27 cases and 468 assertions in the same execution.
+The ordinary Book fixture stopped before Search during sign-in
+with HTTP 429 because the command enabled the production Auth
+rate limit. The focused mounted command uses that fixture's
+standard environment and keeps both publication workers enabled.
+
+C `mxfh6ldx-96df3fbc` passed the focused complete Book journey
+at `2a318fd0026b7` with 395 assertions and a 187.728-second
+command. It exercised the actual response adapter, exact pages,
+continuation and linked Detail credit, current withdrawal,
+durable Create and replay, and dual publication through rebuild.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/discovery-wire/run.sh 5d0d831354219
+bash .temp/neon-performance-audit/neon-direct-batch/discovery-wire/mounted-book/run.sh 2a318fd0026b7
+```
+
+[Paired wire CPU](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-wire/paired-cpu.json) ·
+[Production-mode result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-wire/mounted-native-5d0d831354219a05b9d242fd878171284d588f45.log) ·
+[Mounted Book result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-wire/mounted-book/mounted-native-2a318fd0026b7b65a729ac9b1ce7826e2e7b857c.log)
+
+#### Compile the Bearer owner statements
+
+Revision `2a318fd0026b7` uses the existing compiled PostgreSQL
+dispatch for Account and assignment queries. The queries read
+current owner rows with the same operands, codec and work bounds.
+The original Account statement keeps its prepared name. The
+assignment statement receives a stable name for the checked-out
+backend. The grouped Auth fixture records every SQL submission.
+Its acceptance is one exchange for an Account and two for an
+Account plus assignment, including successful warm verification
+and current revocation.
+
+B `mxfh3ll7-4352e7ff` passed all eight accounting cases with
+93 assertions. The direct path used one SQL exchange and the
+delegated path used two. The earlier ordinary adapter observed
+two and three, respectively, on the corresponding cold checks.
+The Auth API file passed seven cases. Its remaining case reached
+an exact single Account read, then expected a number for the
+route operand. The compiled codec sent the exact route as
+PostgreSQL text. Revision `d1aedea4f539b` compares the two encoded
+anchor operands directly. The source is identical across those
+two revisions.
+
+C `mxfhe5zs-e326d5ef` passed the focused anchor case with 12
+assertions on `d1aedea4f539b`. The request kept one anchored read
+while authorizing three actions and retained refusal on a native
+dependency failure. The check reused the other 15 passing cases
+from B. Its command took 69.692 seconds.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/compiled-bearer-read/run.sh 2a318fd0026b7
+NEON_BEARER_CHECK_HOSTS=c bash .temp/neon-performance-audit/neon-direct-batch/compiled-bearer-read/run.sh d1aedea4f539b test/access/authenticate.test.ts -- --test-name-pattern '^authenticated requests read actor state and epoch once on its anchor$'
+```
+
+[Native statement group](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/compiled-bearer-read/mounted-native-2a318fd0026b7b65a729ac9b1ce7826e2e7b857c.log) ·
+[Original cold statement counts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/mounted-native-0147de113d4c4309b7174b0d9311636d03759420.log) ·
+[Focused anchor result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/compiled-bearer-read/mounted-native-d1aedea4f539bc8a64f0416a03b686238e821b90.log)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/run-b.sh 9dd06ad60c6c0

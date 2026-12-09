@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **92 are closed**, with 54 adopted and 38 excluded. The remaining 38 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **93 are closed**, with 55 adopted and 38 excluded. The remaining 37 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -58,7 +58,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Remove avoidable timeout-control exchanges on warm native reads | Adopted | `75ddca3938f37` and `33a90df20c762` use the warm Definition exchange with bounded repair admission. [Read custody](neon-qualification.md#phase-and-contract-decisions) |
 | Substitute a pool timeout for independent per-read deadlines | Excluded | Native controls observed a query finish 1,032 ms into a 600 ms lease after queueing. The bounded warm exchange already combines setup where the shorter deadline and checkout custody are proved. [Native timeout controls](audit-side-effects.md#share-application-alarms-within-the-owning-database-lease) |
 | Share one JavaScript alarm to remove the hot-path timer overhead | Excluded | Alternating native comparison removed 18 alarms per lease and measured no useful CPU gain. [Timer result](neon-qualification.md#direct-neon-follow-up) |
-| Name and compile every remaining hot native statement | Open | Several admitted statements already use compiled dispatch. The blanket proposal needs full representative evidence. |
+| Name and compile every remaining hot native statement | Open | `2a318fd0026b7` removes the extra SQL exchange from the cold Account and delegated Bearer paths. Other hot statements need representative evidence. [Compiled owner reads](neon-qualification.md#compile-the-bearer-owner-statements) |
 | Use universal stateless cursors with zero read-path WAL, Q2 | Excluded | Complete rank retirement, lost replies, disclosure and recoverable effect state require durable witnesses. [Decision](neon-qualification.md#phase-and-contract-decisions) |
 | Reduce retained read-state writes with equivalent owned witnesses | Adopted | `2b1dfc0af0663`, `ac5cd68345fca`, `11af549861a45` and `8b2361f566bd4` retain bounded immutable Home and Book rank reuse. [Ordinary Book ranks](neon-qualification.md#ordinary-book-rank-retention) |
 | Replace recursive custody RPC round trips with the owned canonical copy | Adopted | Current custody consumers use `copyCustodyInput` for the recurring RPCs and preserve validation and input ownership. [Codec](../../../services/kernel/src/search/public-filter-codec.ts) |
@@ -112,7 +112,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Implement a bounded Detail byte cache with an exact current dependency cut, Q4 | Open | Holder versions, absent Source and related current authority must cover bytes and 304. |
 | Use asynchronous invalidation as the only public withdrawal fence | Excluded | Current disclosure precedes any bytes or 304. Asynchronous notice can evict storage but cannot grant use. [Detail invalidation](subject-detail-invalidation.md) |
 | Remove the anonymous causal session envelope | Excluded | Public Detail still owes a causal response envelope, including on an accepted future cache path. [Required effects](audit-side-effects.md#move-read-work-to-the-smallest-provable-boundary) |
-| Remove another general transport validation pass | Open | The owner-local duplicate was removed. The wire boundary still needs production validation evidence. |
+| Remove another general transport validation pass | Adopted | `5d0d831354219` checks the detached Discovery snapshot and serializes it directly. Paired 20-hit wire CPU fell 50.24%, with exact JSON and native pre-signing and mounted behavior retained. [Wire evidence](neon-qualification.md#close-the-discovery-wire-in-one-response-pass) |
 | Move all proposed PostgreSQL owners to local physical partitions | Open | Routed erasure work landed. Placement, existing topology, cross-owner constraints and nonresident I/O remain open. |
 | Use 64 erasure leaves for the current physical placement | Excluded | The native candidate used more storage and returned indexed cursors more slowly. [PostgreSQL decision](neon-qualification.md#postgresql-partitions-and-index-constraints) |
 | Replace the native temporal Access exclusion constraint with an application check | Excluded | The native constraint prevents overlapping intervals across concurrent writes and native replay. [Ownership decision](audit-side-effects.md#preserve-logical-ownership-when-physically-partitioning) |
