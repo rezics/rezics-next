@@ -95,11 +95,6 @@
           "exact": {
             "type": "keyword",
             "normalizer": "name_key"
-          },
-          "typeahead": {
-            "type": "search_as_you_type",
-            "analyzer": "name_prefix",
-            "max_shingle_size": 3
           }
         }
       },
@@ -199,11 +194,6 @@
           "exact": {
             "type": "keyword",
             "normalizer": "name_key"
-          },
-          "typeahead": {
-            "type": "search_as_you_type",
-            "analyzer": "name_prefix",
-            "max_shingle_size": 3
           }
         }
       },
@@ -215,11 +205,6 @@
           "exact": {
             "type": "keyword",
             "normalizer": "name_key"
-          },
-          "typeahead": {
-            "type": "search_as_you_type",
-            "analyzer": "name_prefix",
-            "max_shingle_size": 3
           }
         }
       },
