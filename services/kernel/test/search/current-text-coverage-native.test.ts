@@ -18,6 +18,7 @@ import { subjectPartition } from '../../src/search/source.ts';
 import { terminalProfileQuery } from '../../src/search/terminal-postings.ts';
 import { parseText } from '../../src/search/text.ts';
 import type { HttpResponse, Subject } from '../../../../specs/semantic-driver.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 import { captureForegroundEngineRequests } from './support/composed-page-cost.ts';
 import { readPublicationJobs } from './support/outcome-worker.ts';
 import {
@@ -162,7 +163,7 @@ test('mounted Catalogue reuses current public Book text without another Analyze 
   }
 }, 300_000);
 
-test('mounted terminal Catalogue reuses the opening alias and rejects an alias change before FINAL', async () => {
+test('mounted terminal Catalogue reuses the opening alias and release and rejects an alias change before FINAL', async () => {
   const deadline = Date.now() + 240_000;
   const title = 'catalogueopeningwitness';
   const created = status(
@@ -228,9 +229,16 @@ test('mounted terminal Catalogue reuses the opening alias and rejects an alias c
   expect(first.body.next).toBeNull();
 
   const resolve = `GET /_resolve/index/${prefix}subjects*`;
-  const warm = await captureForegroundEngineRequests(read);
+  const trace = observeSql(pool);
+  const warm = await captureForegroundEngineRequests(read).finally(() => trace.close());
   expect(status(warm.value, 200).body.subjects).toEqual(first.body.subjects);
   expect(warm.value.body.next).toBeNull();
+  // The original request opens and closes its active head. Terminal still owns two full Source observations.
+  const sql = trace.records.map(({ statement }) => statement);
+  expect(
+    sql.filter((statement) => statement.includes('SELECT digest, head\nFROM semantic.definition_activation')),
+  ).toHaveLength(2);
+  expect(sql.filter((statement) => statement.startsWith('/* semantic.terminal-population */'))).toHaveLength(2);
   expect(warm.requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
     resolve,
     `GET /${index}/_mapping`,

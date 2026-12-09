@@ -1,6 +1,6 @@
 import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
-import { takeCatalogueOpening } from './catalogue-opening.ts';
+import { takeCatalogueOpening, type CatalogueOpening } from './catalogue-opening.ts';
 import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
 import { bookRelevanceBound } from './book-relevance-bound.ts';
@@ -279,13 +279,20 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     context: PublicFilterConsumerContext,
     acceptedRelease?: string,
     bookPage?: object,
-    openingGeneration?: number,
+    catalogue?: CatalogueOpening,
   ) {
+    const observed = catalogue?.meaning;
+    // Terminal START proves the same active digest on its published Source. The serving
+    // request separately verifies its original release head before terminal FINAL.
+    const catalogueMeaning =
+      observed && sourcePublication.hasVerifiedReleaseDigest(observed.release, observed.digest) ? observed : undefined;
     const opening =
-      acceptedRelease === undefined ? bookPageRelease(bookPage, config.pool, context.deadline) : undefined;
+      acceptedRelease === undefined
+        ? (catalogueMeaning ?? bookPageRelease(bookPage, config.pool, context.deadline))
+        : undefined;
     const release = opening ?? (await requestMeaning(context, acceptedRelease));
     if (!release) notReady();
-    const active = openingGeneration ?? (await subjectGenerations(requestSearch(context), config.prefix)).active;
+    const active = catalogue?.generation ?? (await subjectGenerations(requestSearch(context), config.prefix)).active;
     if (active === null) notReady();
     return { release, active, target: subjectIndexName(config.prefix, active) };
   }
@@ -570,8 +577,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   ) {
     if (!binding.beginTerminalSubject) return;
     const plan = structuredClone(input);
-    const openingGeneration = takeCatalogueOpening(context, config.search, config.prefix);
-    const { release, active, target } = await openSubjectPublication(context, undefined, undefined, openingGeneration);
+    const opening = takeCatalogueOpening(context, config.pool, config.search, config.prefix);
+    const { release, active, target } = await openSubjectPublication(context, undefined, undefined, opening);
     if (plan.generation !== active) throw new ProblemError('search_restart_required');
     const search = requestSearch(context);
     const window = await prepare(search, config.prefix, target, plan, context.deadline).catch((error: unknown) => {

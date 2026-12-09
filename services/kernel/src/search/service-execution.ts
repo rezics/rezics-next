@@ -1905,7 +1905,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             ? await indexRequest(() =>
                 runtime.readTerminalSubject!(
                   capturePlan,
-                  bookPage ? context : catalogueOpeningContext(deadline, rawClient, prefix, generation),
+                  bookPage
+                    ? context
+                    : catalogueOpeningContext(deadline, pool, rawClient, prefix, {
+                        generation,
+                        meaning: native ?? undefined,
+                      }),
                 ),
               )
             : undefined;
