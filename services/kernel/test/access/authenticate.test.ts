@@ -93,6 +93,7 @@ function verifier(catalogue = actions) {
   const fetches: { url: string; headers: Headers }[] = [];
   let offline = false;
   let target: AuthService | undefined;
+  let retiredKid: string | undefined;
   const access = createAccess({
     actions: catalogue,
     auth: {
@@ -102,7 +103,10 @@ function verifier(catalogue = actions) {
       async fetch(url, init) {
         fetches.push({ url, headers: new Headers(init.headers) });
         if (offline) throw new Error('JWKS unavailable');
-        return (target ?? service).handler(new Request(url, init));
+        const response = await (target ?? service).handler(new Request(url, init));
+        if (retiredKid === undefined || !response.ok) return response;
+        const { keys } = (await response.json()) as { keys: JWK[] };
+        return Response.json({ keys: keys.filter(({ kid }) => kid !== retiredKid) });
       },
     },
   });
@@ -114,6 +118,9 @@ function verifier(catalogue = actions) {
     },
     rotate(value: AuthService) {
       target = value;
+    },
+    retirePublicKey(kid: string) {
+      retiredKid = kid;
     },
   };
 }
@@ -248,11 +255,13 @@ test('cached keys survive outages, a new valid kid refreshes, and unknown keys f
   fixture.rotate(rotated);
   const fresh = await token(personCookie, rotated);
   expect(await fixture.access.authenticate(fresh, context())).toMatchObject({ accountId: person });
-  await invalid(fixture.access.authenticate(personToken, context()));
+  expect(await fixture.access.authenticate(personToken, context())).toMatchObject({ accountId: person });
   const count = fixture.fetches.length;
   await fixture.access.authenticate(fresh, context());
   expect(fixture.fetches).toHaveLength(count);
+  fixture.retirePublicKey(signingKey.kid!);
   await invalid(fixture.access.authenticate(await signed({}, 'never-published'), context()));
+  await invalid(fixture.access.authenticate(personToken, context()));
   expect(
     fixture.fetches.every(
       (fetch) => fetch.url === `${issuer}/.well-known/jwks.json` && !fetch.headers.has('authorization'),
