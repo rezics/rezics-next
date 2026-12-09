@@ -9,13 +9,14 @@ import {
   type DocumentSnapshot,
 } from '@rezics/document';
 import { DocumentBody } from '@rezics/editor/reader';
-import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
-import { type RichTextEditorLabels, type UploadState, type UploadAttachment } from '@rezics/editor';
+import type { RichTextEditorLabels, RichTextEditorProps, UploadState, UploadAttachment } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Spinner } from '@rezics/ui/shadcn/spinner';
 import {
+  lazy,
+  Suspense,
   useContext,
   useEffect,
   useId,
@@ -54,6 +55,20 @@ import {
   useWritingInspection,
 } from './writing-inspection-controls';
 export { ExistingReviewNotice, SignInPrompt } from './write-prompts';
+
+const PreferredRichTextEditor = lazy(() =>
+  import('../editor/preferred-rich-text-editor').then(({ PreferredRichTextEditor }) => ({
+    default: PreferredRichTextEditor,
+  })),
+);
+
+function RichTextEditor({ fallback = null, ...props }: RichTextEditorProps & { fallback?: ReactNode }) {
+  return (
+    <Suspense fallback={fallback}>
+      <PreferredRichTextEditor {...props} />
+    </Suspense>
+  );
+}
 
 type WriteResult<T> = { ok: true; value: T } | WriteFailure;
 
@@ -2234,6 +2249,7 @@ function InlinePostEditorContent({
         <p className="text-sm font-medium">{m.thread_reply_body_label()}</p>
         <RichTextEditor
           key={JSON.stringify([revisionId, editorGeneration])}
+          fallback={<p role="status">{m.curation_loading_editor()}</p>}
           value={body}
           onChange={updateBody}
           onSnapshotPending={snapshotPending}
