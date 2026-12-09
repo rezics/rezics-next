@@ -84,9 +84,9 @@ BEGIN
     sealed_transaction_id=p_tx,sealed_epoch=owner.epoch,sealed_position=owner.position+1
     WHERE partition_no=p_home AND owner_epoch=owner.epoch
       AND NOT EXISTS (SELECT 1 FROM semantic.identity_epoch_dirty
-        WHERE route BETWEEN p_home*16 AND p_home*16+15 AND revision>captured_revision)
+        WHERE route BETWEEN p_home*16 AND p_home*16+15 AND pending)
       AND NOT EXISTS (SELECT 1 FROM semantic.identity_epoch_member_dirty
-        WHERE route BETWEEN p_home*16 AND p_home*16+15 AND revision>captured_revision);
+        WHERE route BETWEEN p_home*16 AND p_home*16+15 AND pending);
   RETURN QUERY SELECT true,FOUND;
 END; $$;
 
@@ -10467,6 +10467,7 @@ CREATE TABLE semantic.identity_epoch_dirty (
     original uuid NOT NULL,
     revision bigint DEFAULT 1 NOT NULL,
     captured_revision bigint DEFAULT 0 NOT NULL,
+    pending boolean GENERATED ALWAYS AS ((revision > captured_revision)) STORED,
     CONSTRAINT identity_epoch_dirty_check CHECK (((revision >= captured_revision) AND (captured_revision >= 0)))
 );
 
@@ -10817,6 +10818,7 @@ CREATE TABLE semantic.identity_epoch_member_dirty (
     original uuid NOT NULL,
     revision bigint DEFAULT 1 NOT NULL,
     captured_revision bigint DEFAULT 0 NOT NULL,
+    pending boolean GENERATED ALWAYS AS ((revision > captured_revision)) STORED,
     CONSTRAINT identity_epoch_member_dirty_check CHECK (((revision >= captured_revision) AND (captured_revision >= 0)))
 );
 
@@ -16979,7 +16981,7 @@ CREATE INDEX identity_epoch_current_original ON semantic.identity_epoch_original
 -- Name: identity_epoch_dirty_pending; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX identity_epoch_dirty_pending ON semantic.identity_epoch_dirty USING btree (route, original) WHERE (revision > captured_revision);
+CREATE INDEX identity_epoch_dirty_pending ON semantic.identity_epoch_dirty USING btree (route, original) WHERE pending;
 
 
 --
@@ -17175,7 +17177,7 @@ CREATE UNIQUE INDEX identity_epoch_mapping_withdrawal_erasure_key ON semantic.id
 -- Name: identity_epoch_member_dirty_pending; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX identity_epoch_member_dirty_pending ON semantic.identity_epoch_member_dirty USING btree (route, terminal, original) WHERE (revision > captured_revision);
+CREATE INDEX identity_epoch_member_dirty_pending ON semantic.identity_epoch_member_dirty USING btree (route, terminal, original) WHERE pending;
 
 
 --

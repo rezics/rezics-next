@@ -9,6 +9,6 @@ LEFT JOIN LATERAL (
   ORDER BY sequence DESC LIMIT 1
 ) r ON true
 WHERE d.route BETWEEN :first_route::integer AND :last_route::integer
-  AND d.revision > d.captured_revision
+  AND d.pending
 ORDER BY d.route,d.original LIMIT 100
 FOR UPDATE OF d;
