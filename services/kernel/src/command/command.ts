@@ -965,16 +965,13 @@ async function executeCommand<T>(
           dispatch?.checkpoint();
           if (dispatch) await dispatch.control('begin', () => client.query('BEGIN ISOLATION LEVEL SERIALIZABLE'));
           else if (coordinatesBirth) {
-            checkBirthReceipt =
-              (await beginIdentityBirthTransaction(client, partition, {
-                deadline,
-                ...(waitForBirth && { prepare: () => withPretransactionReads(pool, client, () => prepare(client)) }),
-              })) === 'receipt';
+            const wait = waitForBirth
+              ? { deadline, prepare: () => withPretransactionReads(pool, client, () => prepare(client)) }
+              : undefined;
+            checkBirthReceipt = (await beginIdentityBirthTransaction(client, partition, wait)) === 'receipt';
           } else await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
           // Literal SQL declarations fund the individual compiled maintenance controls.
-          if (coordinatesBirth) {
-            time ??= await measureCommandPhase('time_mint', () => mintTime(client, options.clock));
-          } else if (!time && ordinary && !commandWork && !compiled) {
+          if (!time && ordinary && !commandWork && !compiled) {
             time = await measureCommandPhase('time_mint', async () => {
               const parameters = { at: configuredTime(options.clock), timeout: `${remaining(deadline)}ms` };
               return retainTime(await initializeTime.run(client, parameters));

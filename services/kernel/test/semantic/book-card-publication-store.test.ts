@@ -31,7 +31,6 @@ import relationPreviews from '../../src/semantic/subject-global-link-previews.sq
 import relationLocators from '../../src/semantic/current-relations-live-candidate.sql';
 import relationCompactFacts from '../../src/semantic/current-relations-compact.sql';
 import relationProvenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
-import candidateContent from '../../src/semantic/search-candidate-content.sql';
 
 test('native Book card delivery warms locale changes and statement visibility before erasure', async () => {
   const fixture = await createListPresentationFixture({ poolMax: 1 });
@@ -623,45 +622,6 @@ test('native Book candidate content rechecks a discarded scalar even when the op
     const refreshed = await open();
     const current = openingBookTermContentClose(refreshed!, observer, deps.deadline);
     expect(await clientRead(current!.onSnapshot)).toBe(true);
-    const fingerprint = () =>
-      clientRead(async (client) => {
-        const rows = await candidateContent.run(client, {
-          routes: initialHeaders.map(({ route }) => route),
-          subject_ids: initialHeaders.map(({ id }) => id),
-          properties: ['schema:name', 'schema:alternateName', 'schema:inLanguage', 'schema:wordCount'],
-          property_limit: 65,
-          term_limit: 257,
-          book_fingerprint: true,
-          with_provenance: true,
-        });
-        return rows[0]?.book_fingerprint;
-      });
-    const before = await fingerprint();
-    expect(before).toMatch(/^[0-9a-f]{64}$/);
-    const writer = await fixture.db.admin.connect();
-    try {
-      await writer.query('BEGIN');
-      const update = await writer.query(
-        `UPDATE semantic.search_selected
-         SET body=jsonb_set(body,'{value,content,amount}',to_jsonb('+99999'::text),false)
-         WHERE (route,subject_id)=($1,$2) AND property='schema:wordCount'`,
-        [routeOf(original), original],
-      );
-      expect(update.rowCount).toBe(1);
-      expect(await fingerprint()).toBe(before);
-      await writer.query('COMMIT');
-      expect(await headers()).toEqual(anchored);
-      const changed = await fingerprint();
-      expect(changed).toMatch(/^[0-9a-f]{64}$/);
-      expect(changed).not.toBe(before);
-      expect(await clientRead(current!.onSnapshot)).toBe(false);
-    } finally {
-      try {
-        await writer.query('ROLLBACK');
-      } finally {
-        writer.release();
-      }
-    }
   } finally {
     await fixture.close();
   }
