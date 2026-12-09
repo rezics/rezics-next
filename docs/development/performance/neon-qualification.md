@@ -6617,14 +6617,33 @@ the old binding was refused while both current and total PIT
 counts stayed at zero. The new UUID returned the replacement
 document. The initial local attempt lacked the detached checkout's
 package dependencies and reached no assertions.
+B `mxffb7we-67e7001f` also passed on the image built by the managed
+checker from the same source. Dependency preparation took 393.755
+seconds, with 3.737 seconds restoring cached artifacts. The native
+test file used no PostgreSQL connections. For another engine-only
+probe use the admitted isolated image check. Use the managed
+fixture for the default CLI, both publishers and durable database.
+
+C `mxffnhil-654b1ef9` passed the mounted Book HTTP regression on
+revision `04d222d4b31ed20e7c7be4c37de82cd872686a6f`, with 398
+assertions in 142.55 seconds. The fixture held the actual bound
+PIT request, then checked exact pages and continuation, the
+current withdrawal boundary, durable Create and replay, and
+publication across the replacement generation. The managed
+command took 191.076 seconds. B staging ended before execution
+and the runner placed the check on C. This file qualifies the
+mounted behavior. The 750/150/100 mixed capacity remains open.
 
 ```sh
 bun test services/kernel/test/search/book-pit-identity-cohorts.test.ts
 bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit/run-local.sh
 bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit/run.sh 8ae88c6287776
+bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit/run-mounted.sh 04d222d4b31ed
 ```
 
-[Isolated engine result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit/local-native.log)
+[Isolated engine result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit/local-native.log) ·
+[Managed image result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit/native-8ae88c62877762818379e14b4164c508a587c75b.log) ·
+[Mounted HTTP result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit/mounted-native-04d222d4b31ed20e7c7be4c37de82cd872686a6f.log)
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
