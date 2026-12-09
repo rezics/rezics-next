@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **103 are closed**, with 63 adopted and 40 excluded. The remaining 27 are open. The 40 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **104 are closed**, with 64 adopted and 40 excluded. The remaining 26 are open. The 40 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -25,7 +25,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Derive the standing ballot role on the exact Subject | Adopted | `f46805780e1dd` and `424426a9f6437` remove the standing shared row and preserve explicit exceptions. [Authority](audit-side-effects.md#derive-the-standing-ballot-role-from-the-exact-resource) |
 | Scope command retries to the actual home | Adopted | `45bff9f53c8eb` and `afa26addee0ac` remove the historical two-striping conflict. [Retry decisions](audit-side-effects.md#admit-retries-on-their-actual-home) |
 | Release the command permit and backend while waiting for Create contention | Adopted | `9a0729ba29c38` restores bounded retry admission. [Retry evidence](audit-side-effects.md#admit-retries-on-their-actual-home) |
-| Make queued Normal admission constant work | Adopted | `74fdc08df10fe` uses linked FIFO endpoints for insertion, cancellation, dispatch and tail replacement. [Admission evidence](neon-qualification.md#direct-neon-follow-up) |
+| Make queued Normal admission constant work | Adopted | `74fdc08df10fe` uses linked FIFO endpoints. `26175e35b69be` releases all waiting charges when the Book roster takes its permit. Matched A raised Search from 6.90 to 9.70/s and aggregate goodput from 86.20 to 106.90/s. [Dispatch evidence](neon-qualification.md#matched-a-result-for-book-dispatch-queue-charges) |
 | Expand or reserve the bearer waiting allowance for the current mix | Excluded | A measured zero bearer-lane refusals. Normal admission refused the measured Create and anonymous Search work. A representative authenticated workload reproducing bearer starvation would reopen the policy. [Observed bottleneck](neon-qualification.md#direct-proposal-decisions-at-the-current-bottleneck) |
 | Rotate the shared Normal queue | Excluded | Matched A rejected rotation and `c5307c6c395ec` restores the shared FIFO. |
 | Park ordinary Subject bulk transport and exact claimed retry I/O | Adopted | `9e4cea089cf62` and `6f6a83ec958ea` use the bounded home transport owner. [Transport evidence](neon-qualification.md#subject-ready-custody-and-ordinary-transport) |
@@ -141,7 +141,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Establish Footprint growth costs | Open | Include external Steam latency and connection lifetime in the owner receipt. |
 | Establish Incentive growth costs | Open | The mounted domain needs a three-scale receipt. |
 | Establish Achievement growth costs | Open | The mounted domain needs a three-scale receipt. |
-| Establish Launcher growth costs | Open | Include mounted launcher reads and recovery. |
+| Establish Launcher growth costs | Adopted | `223d5210ea770` captures mounted browse, prefix continuation and exact release reads across 256, 1,024 and 4,096 unrelated packages and withdrawn releases. The same B run passed signed handoff, publication replay, withdrawal and retained ticket resolution. [Measured growth and recovery](../../research/performance-cost-audit.md#launcher-distribution-growth) |
 | Establish Zones growth costs | Open | B passed resource point and owned-list growth at 64, 512 and 4,096. Mounted membership still needs its three-scale receipt. [Zone evidence](../../research/performance-cost-audit.md#zone-growth-and-prerequisite-checks) |
 | Bound reverse membership inspection, Q01 | Adopted | Native reserve, read, release and bootstrap passed growth controls through 4,096. At the 1,000-member limit a new reservation refused, replay retained the admitted receipt, and incomplete/overflow evidence withheld the inverse. [Inverse receipts](neon-qualification.md#retained-reverse-membership-authority) |
 | Bound Hosted Catalogue whole-tree snapshots, M12 | Adopted | Serial operations passed the 10,000-scale mounted fixture. `baa992ac501f7` repairs the exact destination ancestry proof for a cross-parent move. The 12,001-occurrence move, pinned old order, exact replay, and lost comparison recovery passed at `6f7a9b5e41404`. [Mounted growth](neon-qualification.md#hosted-catalogue-growth-and-cross-parent-moves) |

@@ -561,6 +561,33 @@ Source review on the performance branch at `88515b88f53b9`. These rows identify 
 
 Run existing native fixtures first and add a `checkGrowth` capture at the mounted owner boundary when there is only a component or contract fixture. A common isolated setup can run the compatible selections together. Each operation still needs its own measured result for the agreed growth axes.
 
+### Launcher distribution growth
+
+B `mxfpqh2w-7b48afc3` ran the mounted distribution tests at
+`7c7fbffc7d19f` with growth source from `223d5210ea770`. All
+four cases passed, with 348 assertions. The package axis grew
+visible, same-kind packages outside the selected title prefix.
+Unfiltered browse and both prefix pages retained their expected
+items. The release axis kept the selected live releases fixed
+while growing newer withdrawals in that same package. Both
+release pages and the exact release were stable, and a withdrawn
+release stayed unavailable.
+
+| Axis | Population | Native rows | Blocks | Statements |
+| --- | ---: | ---: | ---: | ---: |
+| Unrelated visible packages | 256 / 1,024 / 4,096 | 69 / 69 / 60 | 9 / 9 / 9 | 3 / 3 / 3 |
+| Newer withdrawals in the selected package | 256 / 1,024 / 4,096 | 36 / 36 / 36 | 19 / 19 / 19 | 4 / 4 / 4 |
+
+The same invocation checked exact publish replay, denial and
+withdrawal. The signed handoff could no longer be issued after
+withdrawal. An already issued ticket still resolved its original
+artifacts before expiry and was refused afterward. A failed
+growth case in another domain did not invalidate this file's
+independent result.
+[Mounted fixture](../../services/kernel/test/launcher/distribution.test.ts) ·
+[Bound B test log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mounted-domain-closeout/mounted-native-7c7fbffc7d19f31d5b35c97a4d12968db42d5aaa.log) ·
+[B source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mounted-domain-closeout/mounted-native-7c7fbffc7d19f31d5b35c97a4d12968db42d5aaa.jsonl)
+
 ### Work enqueue and exact workflow reads
 
 `5759268ea6cd1` removes the superseded Realm leave alias

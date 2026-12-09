@@ -1,14 +1,14 @@
 # Neon audit implementation and qualification
 
-The original audit reviewed `dev@40d15c0ea0adf`. The retained shared
-Book first page at `9fda668d4e9cb` measured 73.60 exact Detail reads,
-8.30 exact two-page Search journeys with linked Detail and 1.30 durable
-Creates per second on single A. The paired control measured
-74.90/6.15/1.20 per second. Both arms used the 750/150/100 scheduled
-mix, durable PostgreSQL and both publishers. The release target remains
-750/150/100 correct per second. The earlier 741.85 Detail/s was
-measured in an isolated Detail fixture with four local listeners.
-[Matched single-A result](#matched-a-result-for-the-shared-book-first-page) ·
+The original audit reviewed `dev@40d15c0ea0adf`. Releasing the
+Book follower waiting charges at dispatch in `26175e35b69be`
+raised timely correct Detail, Search and Create throughput on
+single A from 77.95/6.90/1.35 to 95.50/9.70/1.70 per second.
+Both arms used the 750/150/100 scheduled mix, durable PostgreSQL
+and both publishers. The release target remains 750/150/100
+correct per second. The earlier 741.85 Detail/s was measured
+in an isolated Detail fixture with four local listeners.
+[Matched single-A result](#matched-a-result-for-book-dispatch-queue-charges) ·
 [Historical workload differences](#historical-detail-and-mixed-baselines) ·
 [Proposal decisions and progress](neon-proposals.md) ·
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
@@ -7691,6 +7691,75 @@ total.
 [Native pair log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/pair-a.log) ·
 [Source-bound A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/pair-a.jsonl) ·
 [Per-route, queue-age and permit grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/comparison.json)
+
+#### Matched A result for Book dispatch queue charges
+
+A `mxfpbx39-00c1072f` compared control `c194ce90b336a` with
+`26175e35b69be` on the same restored writer and 24-Book seeds and
+exact response reference. One listener had 32 Normal permits,
+32 queue positions and 40 data connections. Both publishers and
+PostgreSQL fsync, full-page writes and synchronous commit stayed
+on. Each arm scheduled 20,000 originals over 20 seconds.
+The mounted command passed with 189 assertions and no reruns.
+
+| Journey | Offered/s | Timely correct/s control → dispatch | Failed control → dispatch | Late correct control → dispatch | Unissued control → dispatch | Successful HTTP p95 control → dispatch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 77.95 → 95.50 | 13,418 → 13,049 | 23 → 41 | 0 → 0 | 665.9 → 610.0 ms |
+| Two-page Search with linked Detail | 150 | 6.90 → 9.70 | 2,840 → 2,777 | 22 → 29 | 0 → 0 | 2,605.2 → 2,292.4 ms |
+| Durable Create | 100 | 1.35 → 1.70 | 1,970 → 1,963 | 3 → 3 | 0 → 0 | 1,862.3 → 1,844.0 ms |
+| Total | 1,000 | 86.20 → 106.90 | 18,228 → 17,789 | 48 → 73 | 0 → 0 | — |
+
+Every route completed below 95% of planned originals by the
+cutoff. Scheduled-arrival p95 and p99 are therefore unavailable
+in both arms. Unfinished originals were zero. Failures comprised
+18,165 → 17,721 HTTP 503 and 63 → 68 HTTP 409. Exact HTTP 201
+replayed and both physical indexes published all 30 → 37 durable
+Create receipts.
+
+| Owner, both arms | Before offer depth / oldest age | At client drain depth / oldest age | After observation depth / oldest age |
+| --- | --- | --- | --- |
+| Discovery | 0 / no pending item | 0 / no pending item | 0 / no pending item |
+| Subject | 0 / no pending item | 0 / no pending item | 0 / no pending item |
+
+The three observations leave peak in-window queue age
+unmeasured. The first-page Normal entry queue refused
+2,712 → 2,610 of 3,000 first arrivals. Exact first pages
+rose from 248 to 360 through drain. Occupied first-page permit
+time fell from 88.91 to 74.03 seconds, or 358.51 → 205.64 ms
+per exact first page. In the listener-wide entry probe, 15,791
+of 16,052 refusals in the control had already-started follower
+charges still attached. Removing just those charges would make
+each of those instantaneous cap checks fit. With release at
+dispatch, all 15,477 probed refusals occurred without such
+charges. The counter diagnoses the cap check and neither models
+subsequent scheduling nor predicts rescued completions.
+
+Keep the fix. It retains the queue limits, each request's deadline
+and current authority, and independent re-admission on fallback.
+Aggregate goodput rose 24.0% in one fixed-order pair. The native
+journey also recorded 168 → 242 exact second pages and 160 → 223
+linked Details. Continuation queue-full failures increased from
+11 to 38 and linked-Detail queue-full failures from 8 to 19.
+Rank restarts rose from 63 to 68. Only seven of 74 retained opens
+had singleton rosters in the candidate. At the observed per-page
+price, 150 exact first pages per second alone would occupy 30.85
+of the 32 Normal permits. The combined target also needs Search
+continuations, Detail and durable Create. Prioritize lower native
+work before extending Book roster enrollment or moving more
+waiting slots. The combined throughput and latency gates remain open.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-dispatch-queue/paired-a/run-a.sh c194ce90b336a 26175e35b69be
+bun test test/admission-yield.test.ts test/search/stock-book-rank-openings.test.ts
+```
+
+Run the Bun test selection from `services/kernel`. It passed
+15 tests and 85 assertions. The source-bound A command took
+817.78 seconds after transport and preparation. Preparation
+took 462.76 seconds, with 422.62 seconds in host-pressure waits.
+[A log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-queue/paired-a/pair-a.log) ·
+[A source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-queue/paired-a/pair-a.jsonl) ·
+[Exact mixed and permit grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-queue/paired-a/comparison.json)
 
 #### Q30 exact quantity range acceptance
 
