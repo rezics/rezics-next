@@ -627,6 +627,60 @@ bash .temp/neon-performance-audit/neon-direct-batch/messaging-delivery-growth/ru
 [C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/messaging-delivery-growth/mounted-native-6d98e6e437db53a120f716aade42c4ab8c88ae29.jsonl) ·
 [Mounted and poll receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/messaging-commit-wake-final.log)
 
+### Geo scoped native work
+
+The PostGIS probe held one approved current Subject and viewport fixed as
+64, 512 and 4,096 unrelated locations grew outside the viewport.
+The native candidates and cluster operations kept the exact result.
+The probe read the real Geo store and counted foreground
+`pg_stat_statements` submissions, returned rows and buffer visits
+on disposable PostgreSQL 19 with PostGIS 3.7. The stats distinguish
+returned rows from the physical work spent looking for those rows.
+
+| Operation | Control blocks at 64 / 512 / 4,096 | Candidate blocks at 64 / 512 / 4,096 |
+| --- | ---: | ---: |
+| One viewport candidate | 3 / 3 / 3 | 3 / 3 / 3 |
+| Read one exact Subject location | 2 / 21 / 158 | 2 / 3 / 3 |
+| One scoped cluster | 2 / 3 / 3 | 2 / 3 / 3 |
+| One unscoped radius candidate | 136 / 6 / 6 | 136 / 6 / 6 |
+
+`69d4e34c7f148` supplies approved UUIDs as one typed index operand.
+The version pairing still runs for exact versioned scopes.
+`b2981f1026b44` binds the scoped radius to admitted current rows
+before measuring exact spheroidal distance. At 5,001 in-radius
+locations the fixed one-Subject radius used **2,851 → 3 blocks**.
+The versioned hit and wrong-version refusal each also used three
+blocks on the candidate. At 5,000 candidates the unscoped path
+still returned an exact first page and continuation. At 5,001 it
+returned the existing work-budget refusal. That refusal cost
+2,823 candidate buffer visits on the tested fixture. Viewport and
+broad radius behavior on other spatial distributions remain
+dependent on native density and the established work limits.
+
+The final local Geo group passed 17 HTTP and PostGIS tests with
+131 assertions, including replay, retirement, validity boundaries,
+antimeridian, exact geometry, native scoped counts and pagination.
+C `mxflkgs8-a4833a94` ran the mounted Kernel Geo platform
+journey on `b2981f1026b44` with a separate disposable Geo
+database and the ordinary Search publisher. It passed the
+native selection and projection prerequisites, then timed out
+after 30 assertions at the first Search convergence. The
+fixture's normal 15-second search budget started before cold
+publication. `277285cc7f927` tests direct Geo disclosure first
+and separates the initial publication wait before the
+Search-dependent steps.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/geo-native-growth/run.sh \
+  /home/edge/.codex/worktrees/rezics-performance-next/rezics-next --regression
+bash .temp/neon-performance-audit/neon-direct-batch/geo-native-growth/run-mounted.sh b2981f1026b44
+bash .temp/neon-performance-audit/neon-direct-batch/geo-native-growth/run-mounted.sh 277285cc7f927
+```
+
+[Control output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/geo-native-growth/audit-local.log) ·
+[Candidate scale output and native regressions](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/geo-native-growth/audit-local-b2981f1026b44.log) ·
+[First mounted attempt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/geo-native-growth/mounted-native-b2981f1026b44f37cb9ca7a954c2cab02c12fcf5.log)
+
 ### Zone growth and prerequisite checks
 
 B `mxfdwwqh-b11aa9a5` at `495ef9c3e4259` passed the mounted

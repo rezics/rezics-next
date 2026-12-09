@@ -6682,6 +6682,63 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-physical-cohorts/run.sh
 [Freshness and deadline regression](../../../services/kernel/test/search/release-search-mixed-calendar.test.ts) ·
 [Mounted Book regression](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-physical-cohorts/mounted-native-6fc2dac122d784199c8eb2c905da4ef61c1e1184.log)
 
+#### Confirm the live PIT identity inside native open
+
+`6a6af89055831` replaces the ranked CLI PIT opener's separate
+post-open HTTP UUID check with a cluster-manager settings action
+inside the native endpoint. The actual shard UUID is still
+verified during creation. The settings action reads the same
+current UUID as the earlier settings route and keeps its
+metadata block checks. The endpoint returns a usable locator
+after both observations succeed. This reduces the transport
+from two HTTP submissions to one. The native settings work
+and the separate rank and FINAL witnesses remain.
+[Native settings transport](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/action/admin/indices/settings/get/TransportGetSettingsAction.java)
+
+If settings refuse the open, the native endpoint deletes its
+own PIT locator. It confirms discard only after the exact
+deletion succeeds. Kernel then settles the funded claim.
+A lost HTTP response or uncertain deletion keeps that claim
+in custody. The native smoke opened a two-shard PIT, replaced
+the named index, confirmed that the stale UUID opened no
+readers, and then blocked only metadata reads on the current
+index. The latter opened two readers and discarded them both.
+A current UUID opened and queried normally after lifting the
+block. The rebuilt OpenSearch 3.10.1 plugin passed nine
+assertions. The custody/control group passed six cases and 136
+assertions, including unproved dispatch, exact discard, shared
+fallback metadata and per-member deadlines.
+
+`4589fc5d01672` carries the observed live UUID in the success
+receipt. A reply from an older receiver without that proof
+deletes its exact locator and settles the claim. The current
+native smoke passed 11 assertions and the custody/control group
+passed seven cases and 145 assertions. These tests exercise the
+new wire proof independently of the existing mounted journey.
+
+B `mxfl941u-b9a3b2d8` passed the ordinary Book HTTP journey
+on `6a6af890558311d0b0337522cd2970ef9679a4f0` with 395
+assertions and zero reruns. The mounted CLI returned exact
+pages, continuation and linked Detail, proved current
+withdrawal, replayed Create and replaced a physical generation
+with both publishers active. The native command took 171.62 s
+and reused all 2,521 SQL analyses. About 357 seconds of the
+393.72-second dependency phase were host-pressure waits,
+before native command execution. The whole-journey engine
+budget and mixed goodput for this revision remain open.
+
+```sh
+bun test services/kernel/test/search/book-pit-identity-cohorts.test.ts
+bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/run-local.sh 6a6af89055831
+bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/run-local.sh 4589fc5d01672
+bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/run-mounted.sh 6a6af89055831
+```
+
+[Native plugin smoke](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/local-6a6af89055831.log) ·
+[Current native receipt smoke](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/local-4589fc5d01672.log) ·
+[Mounted result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/mounted-native-6a6af890558311d0b0337522cd2970ef9679a4f0.log) ·
+[Source-bound receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/mounted-native-6a6af890558311d0b0337522cd2970ef9679a4f0.jsonl)
+
 #### Reuse Bearer signature verification inside the current key set
 
 Revision `286968559dcef` memoizes a successful JOSE result by a digest of
@@ -7504,6 +7561,43 @@ python3 .temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/paired-
 [Native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/paired-a/pair-a.log) ·
 [Source-bound receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/paired-a/pair-a.jsonl) ·
 [Per-route results, queue depths and permit trace grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/paired-a/comparison.json)
+
+#### Share the complete Book page before individual replies
+
+The A control retained 105 paid rank openings for 359 enrolled
+first-page originals, including 254 follower positions. These
+are roster positions, independent of the number of correct
+responses. The earlier mounted group of three still executed 27
+named candidate, keyword, card, Summary, List and Rating
+submissions across its readers. Building the common packet
+once could remove 18 of these in this fixture. Even pricing the
+Summary, List and Account checks per original leaves 12
+repeated submissions. The earlier shared FINAL joined readers
+after their own body work, removed only three SQL submissions
+in that mounted group and committed no shared close in A.
+[Mounted group grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-shared-final/group-grade.json) ·
+[Earlier matched decision](#retained-book-opening-and-final-mixed-comparison)
+
+Qualify one exact anonymous first-page packet on the paid
+opener's existing named Source FINAL. The roster must close
+before dispatch. Each original needs opening authority and a
+closing Access check on the qualifying current cut, its own
+deadline and its own cursor. Independent scope, an incomplete
+first window or an unproved shared close takes the ordinary
+path. The existing retained rank close is a read-only proof.
+The paid opener must use its writable named Source proof with
+the exact first-window roster and confirmed commit before
+delivering any shared packet.
+
+The smallest capacity discriminator is a fixed mounted width
+one, four and eight comparison with both publishers active.
+Require independent Access and continuation after physical PIT
+release, one common packet, and a 20% reduction in occupied
+permit time per exact page at widths four and eight. A revoked
+member, concurrent withdrawal or generation replacement, and a
+lost FINAL commit response must preserve refusal or recovery.
+A C or B cohort improvement merely qualifies the mechanism.
+The complete scheduled mixed capacity target still needs A.
 
 #### Global sequence coalescing and retained absence
 

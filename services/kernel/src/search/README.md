@@ -2310,6 +2310,13 @@ owns expiry, and the close worker can release its physical PIT before those curs
 entered native work joins a fresh opening. [HTTP admission](http/stock-book-rank-openings.ts) ·
 [Native rank custody](stock-book-rank-window.ts)
 
+The native Book PIT action checks the actual shard UUID during reader creation and reads the current UUID
+through the cluster-manager settings action before returning a usable locator. A failed UUID proof deletes
+that exact PIT. Only a confirmed deletion lets Kernel settle the original claim immediately. Lost responses
+and uncertain deletion stay under the funded claim. Ranking and FINAL still check their own physical and
+owner evidence. [Bound PIT action](../../db/search/opensearch/book-rank-receiver/src/BoundBookPit.java) ·
+[Search custody](public-filter-custody.ts)
+
 A listener gives a recently confirmed complete Book rank one preferred continuation for the same request
 and cursor. The credit expires after one normal request deadline or on use. Preferred continuations share
 the normal permit and queue limits. They can occupy up to one quarter of the waiting positions and can

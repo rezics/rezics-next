@@ -40,7 +40,9 @@ the two longitude spellings of the antimeridian. The validity interval begins at
 `validUntil`. Missing bounds are open.
 
 An exact query admits up to 10,000 scoped Subjects. Public callers must supply current approved
-Subject/version pairs before computing counts or paging the exact cohort. Batch reads admit up to 100
+Subject/version pairs before computing counts or paging the exact cohort. Scoped reads supply the approved
+UUIDs as typed primary-key operands and still match each approved version. A scoped radius materializes
+the selected current locations before computing exact geography distance. Batch reads admit up to 100
 requested Subjects and preserve their order. Internal candidate scans carry a keyset per result. Their generation
 and evaluation timestamp pin the traversal for up to 15 minutes. Resuming or verifying a marker fails
 if the generation changes or a selected validity interval begins or ends between that timestamp and the
