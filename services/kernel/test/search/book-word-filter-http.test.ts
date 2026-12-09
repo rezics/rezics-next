@@ -447,9 +447,22 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       sql.mock.calls.filter(
         ([query]: readonly unknown[]) => query && typeof query === 'object' && 'name' in query && query.name === name,
       );
-    // One composed opening for the blocker and one shared gate read for the admitted group.
-    expect(queries('semantic_book_search_opening_v1')).toHaveLength(1);
-    expect(queries('access_opening_admission_v1')).toHaveLength(1);
+    // The blocker and the admitted group each observe one complete opening.
+    const groupOpenings = queries('semantic_book_search_opening_v1');
+    const namedOpenings = plannedOpenings();
+    expect(groupOpenings).toHaveLength(2);
+    expect(namedOpenings).toHaveLength(2);
+    expect(queries('access_opening_admission_v1')).toHaveLength(0);
+    const preparedFrom = sql.mock.calls.indexOf(groupOpenings[1]!);
+    const preparedThrough = sql.mock.calls.indexOf(namedOpenings[1]!);
+    expect(preparedThrough).toBeGreaterThan(preparedFrom);
+    const preparation = sql.mock.calls.slice(preparedFrom + 1, preparedThrough).map(([query]: readonly unknown[]) => {
+      if (typeof query === 'string') return query;
+      if (query && typeof query === 'object' && 'text' in query)
+        return 'name' in query && query.name ? query.name : query.text;
+    });
+    expect(preparation).not.toContain(contextPublicEvidence.sql);
+    expect(preparation).not.toContain('access_permission_time_v1');
     // The paid opener commits a complete packet for all eight independently admitted originals.
     expect(queries('stock_book_rank_opening_v1')).toHaveLength(0);
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
@@ -466,7 +479,6 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     ).toHaveLength(0);
     expect(queries('stock_book_rank_retain_and_release_v2')).toHaveLength(1);
     expect(queries('access_anonymous_permission_formula_v1').length).toBeGreaterThanOrEqual(8);
-    expect(plannedOpenings()).toHaveLength(2);
     sql.mockClear();
     const [ordinarySplit, peerSplit, lastSplit] = opened.map(({ response, body, detail }) => {
       expect(response.status, detail).toBe(200);

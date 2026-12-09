@@ -44,7 +44,7 @@ import type { createApp } from '../../http/app.ts';
 import { actionCatalogue, requiresNativeAdmission, type AdmissionYield } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
-import { globalReadEligibility, openAnonymousBookSearch } from '../../semantic/eligibility.ts';
+import { globalReadEligibility, observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
 import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
@@ -171,10 +171,17 @@ export function searchRoutes<App>(
   };
   const catalogueResponses = createCatalogueResponseAdapter({ pool, routeKey });
   const { fill } = catalogueResponses;
+  type BookGroupOpening = true | Awaited<ReturnType<typeof observeAnonymousBookSearchOpening>>;
   const bookRankOpenings = createStockBookRankOpenings<
     { needsAdvanced: boolean; check: AccessCheck },
-    DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage
-  >((deadline) => admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), deadline));
+    DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage,
+    BookGroupOpening
+  >(async (deadline) => {
+    const at = clock();
+    if (includeEligibility) return observeAnonymousBookSearchOpening({ pool, deadline }, bookSearchOpeningGroups, at);
+    await admitAnonymousGroups(pool, bookSearchOpeningGroups, at, deadline);
+    return true;
+  });
   const bookRankContinuations = createBookRankContinuations();
 
   const trending = createTrendingSearchesService({ pool, clock });
@@ -580,18 +587,19 @@ export function searchRoutes<App>(
             },
           });
         }
-        async function prepareMixed(permit: AdmissionYield, groupsOpened?: true) {
-          let eligibility: ReturnType<typeof globalReadEligibility> | undefined;
+        async function prepareMixed(permit: AdmissionYield, groupOpening?: BookGroupOpening) {
+          const accessContext = { pool, deadline: job.deadline };
+          let eligibility = typeof groupOpening === 'function' ? groupOpening(actor, accessContext) : undefined;
           const { needsAdvanced } = await admitOpening(
-            groupsOpened,
+            groupOpening ? true : undefined,
             includeEligibility
               ? async () => {
-                  eligibility = await openAnonymousBookSearch(
-                    actor,
-                    { pool, deadline: job.deadline },
+                  const opening = await observeAnonymousBookSearchOpening(
+                    accessContext,
                     bookSearchOpeningGroups,
                     clock(),
                   );
+                  eligibility = opening(actor, accessContext);
                 }
               : undefined,
           );

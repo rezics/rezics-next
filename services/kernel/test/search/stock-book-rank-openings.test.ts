@@ -124,6 +124,7 @@ test('a queued Book dispatch shares one opening with its live readers within the
     openingDeadlines.push(bound);
     observed.resolve(bound);
     await finishOpening.promise;
+    return true;
   });
   const rank = { execution: 'fixture-execution' } as StockBookRankLocator;
   const abort = new AbortController();

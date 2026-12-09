@@ -235,9 +235,8 @@ const bookSearchOpeningSql = `SELECT admission.open, context.kind, clock_timesta
     ${contextPublicEvidence.sql.trim().replace(/;$/, '').replace(/\$1\b/g, '0').replace(/\$2\b/g, '$3')}
   ) context ON admission.open`;
 
-/** Read both opening gates and Global Access preparation on one native statement. */
-export async function openAnonymousBookSearch(
-  actor: Actor,
+/** Observe the native opening inputs once for the anonymous requests already waiting. */
+export async function observeAnonymousBookSearchOpening(
   context: AccessContext,
   groups: readonly ['search', 'search_advanced'],
   at: Date,
@@ -255,13 +254,14 @@ export async function openAnonymousBookSearch(
   });
   if (typeof row?.open !== 'boolean') throw new Error('Exposure catalogue read failed');
   if (!row.open) throw new PlatformClosedError();
-  const eligibility = globalReadEligibility('subject:read');
-  retainGlobalReadPreparation(actor, context, eligibility, row.kind === null ? null : { kind: row.kind }, {
-    at: instant,
-    databaseAt: row.databaseAt,
-    observedAt,
-  });
-  return eligibility;
+  const currentContext = row.kind === null ? null : { kind: row.kind };
+  const clock = { at: instant, databaseAt: row.databaseAt, observedAt };
+  return (actor: Actor, request: AccessContext) => {
+    const eligibility = globalReadEligibility('subject:read');
+    if (request.pool === pool && request.deadline <= deadline)
+      retainGlobalReadPreparation(actor, request, eligibility, currentContext, clock);
+    return eligibility;
+  };
 }
 
 /** Related-read floor for a bounded summary page: visibility alone, one exact subject point each. */

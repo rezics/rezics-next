@@ -19,8 +19,8 @@ import {
   type StockBookRankOpening,
 } from '../stock-book-rank-window.ts';
 
-type Opening<Prepared, Page> = {
-  prepare(permit: AdmissionYield, groupsOpened?: true): Promise<Prepared>;
+type Opening<Prepared, Page, GroupOpening> = {
+  prepare(permit: AdmissionYield, groupOpening?: GroupOpening): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
   share?: Readonly<{
     check(prepared: Prepared, client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
@@ -51,8 +51,10 @@ export function createBookRankContinuations() {
 }
 
 /** Group exact waiting openings before their normal slot starts. Each native role runs in the original request scope. */
-export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadline: number) => Promise<void>) {
-  type Member = Opening<Prepared, Page> & {
+export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>(
+  observeOpening?: (deadline: number) => Promise<GroupOpening>,
+) {
+  type Member = Opening<Prepared, Page, GroupOpening> & {
     job: JobContext;
     rankMember: StockBookRankMember;
     answer: PromiseWithResolvers<Page>;
@@ -62,7 +64,7 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
   type Group = { members: Member[] };
   const queues = new WeakMap<Admission, Map<string, Group>>();
 
-  const individually = (admission: Admission, job: JobContext, opening: Opening<Prepared, Page>) =>
+  const individually = (admission: Admission, job: JobContext, opening: Opening<Prepared, Page, GroupOpening>) =>
     admission.run('normal', job, async (permit) => opening.read(permit, await opening.prepare(permit)));
 
   async function serve(admission: Admission, group: Group, close: () => void) {
@@ -76,19 +78,18 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
         const live = group.members.filter(
           ({ settled, job }) => !settled && !job.signal?.aborted && job.deadline > Date.now(),
         );
-        let groupsOpened: true | undefined;
-        if (openGroups && live.length > 1) {
-          // All borrowers were waiting before this observation. Their individual
-          // Access, deadlines and current disclosure still belong to their requests.
-          await openGroups(Math.max(...live.map(({ job }) => job.deadline)));
-          groupsOpened = true;
-        }
+        // All borrowers were waiting before this observation. Their individual
+        // Access, deadlines and current disclosure still belong to their requests.
+        const groupOpening =
+          observeOpening && live.length > 1
+            ? await observeOpening(Math.max(...live.map(({ job }) => job.deadline)))
+            : undefined;
         let leader: { member: Member; prepared: Prepared; index: number } | undefined;
         for (const [index, member] of group.members.entries()) {
           if (member.settled) continue;
           try {
             const prepared = await admission.runNormalMember(permit, member.job, () =>
-              member.prepare(permit, groupsOpened),
+              member.prepare(permit, groupOpening),
             );
             if (member.settled) continue;
             leader = { member, prepared, index };
@@ -107,7 +108,7 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
             if (!share || member.settled) continue;
             try {
               const prepared = await admission.runNormalMember(permit, member.job, () =>
-                member.prepare(permit, groupsOpened),
+                member.prepare(permit, groupOpening),
               );
               if (member.settled) continue;
               opened.set(member, { prepared });
@@ -184,7 +185,7 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
                   const reply = member.share.reply(primary.page, cursors);
                   if (reply !== undefined) return reply;
                 }
-                const prepared = opened.get(member) ?? { prepared: await member.prepare(permit, groupsOpened) };
+                const prepared = opened.get(member) ?? { prepared: await member.prepare(permit, groupOpening) };
                 preparedToRead = true;
                 return member.read(permit, prepared.prepared, borrowed);
               }),
@@ -210,7 +211,12 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
     }
   }
 
-  return function open(key: string, admission: Admission, job: JobContext, opening: Opening<Prepared, Page>) {
+  return function open(
+    key: string,
+    admission: Admission,
+    job: JobContext,
+    opening: Opening<Prepared, Page, GroupOpening>,
+  ) {
     requireLiveJob(job);
     const queue = queues.get(admission) ?? new Map<string, Group>();
     queues.set(admission, queue);
