@@ -9868,6 +9868,15 @@ including preview use across first and retained Search pages,
 reader refusal and deferred facets. The client declarations
 and OpenAPI document were regenerated.
 
+B `mxg9he4l-ca5f1425` at `75ea387f89330` passed one native
+Chromium case with 20 assertions. The durable fixture verified both
+published aliases, exact native Subject and Discovery results, and the
+direct advanced-facet 403. The existing 307 carried the query to the
+Home header overlay. Chromium rendered both Books there. Its anonymous
+Web path made exactly one `/v1/subjects:search` call and no standalone
+`/v1/subjects:facets` call. This is the Web transport saving. The fixed
+single-A capacity workload has no new measurement from this batch.
+
 ```sh
 REYLO_CONFIG="$PWD/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/analysis-offline/.reylo.yaml" \
   bun test --cwd services/kernel test/search/route-authorization-deadline.test.ts
@@ -9974,6 +9983,12 @@ bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 380000
   test/search/book-word-filter-http.test.ts -- --test-name-pattern '^ordinary Book filter HTTP'
 ```
 
+The final B receipt recorded 2.197 seconds of slot wait and 404.871
+seconds before the command. The command took 200.529 seconds and the
+Worker build took 84.822 seconds. It reused all 2,523 SQL analyses.
+Two SSH interruptions during preparation reattached to the same
+physical run, whose recovered output contained the complete test result.
+
 Bind each live check to its own unchanged verification checkout.
 Keep edits and evidence outside that checkout. Place the next
 independent batch using host pressure, measured preparation,
@@ -9994,6 +10009,8 @@ heavy batch. Check pressure on the target even when its cache is warm.
 [Router checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/router-unit.log) ·
 [A host-runner output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-a-prebuilt.log) ·
 [B publication and redirect result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-b-ready.log) ·
+[B durable Chromium outcome](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-b-overlay.log) ·
+[B physical preparation and completion](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/b-overlay-phase.jsonl) ·
 [C combined diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/c-book-composed.log) ·
 [C durable mixed Search journey](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/c-book-durable.log) ·
 [Database launcher checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/durability-launcher-unit.log)
