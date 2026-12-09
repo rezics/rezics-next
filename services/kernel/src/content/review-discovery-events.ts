@@ -3,6 +3,7 @@ import { Type, type Static } from 'typebox';
 const uuid = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 const position = Type.String({ pattern: '^[1-9][0-9]{0,18}$' });
 export const REVIEW_DISCOVERY_OPENED = 'com.rezics.content.review-discovery.opened.v1';
+// A standalone work cursor notification. Review changes have their own durable envelope.
 export const REVIEW_DISCOVERY_PROGRESS = 'com.rezics.content.review-discovery.progress.v1';
 export const REVIEW_DISCOVERY_CHANGED = 'com.rezics.content.review-discovery.changed.v1';
 const reference = {
@@ -39,3 +40,4 @@ export const REVIEW_DISCOVERY_EVENTS = {
     { additionalProperties: false },
   ),
 } as const;
+export type ReviewDiscoveryProgress = Static<(typeof REVIEW_DISCOVERY_EVENTS)[typeof REVIEW_DISCOVERY_PROGRESS]>;

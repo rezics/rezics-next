@@ -4,6 +4,8 @@ import { parseText } from '@rezics/search-text';
 import { nativePolicyCatalogueForAccess } from '../../src/access/policy-core.ts';
 import anonymousPermissionRead from '../../src/access/permission-check-anonymous.sql';
 import { runCommand } from '../../src/command/command.ts';
+import { REVIEW_DISCOVERY_PROGRESS } from '../../src/content/review-discovery-events.ts';
+import { openReviewDiscoveryWork } from '../../src/content/review-discovery-lifecycle.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import readProjectionSuffix from '../../src/events/read-projection-suffix.sql';
 import { createSemanticLocatorEffect } from '../../src/semantic/account-erasure.ts';
@@ -209,6 +211,41 @@ test('native Book card anchors ignore only complete standalone publication notif
     await notifyDelivery(home, '1');
     const delivered = (await read()).get(home)!;
     expect(delivered).toEqual({ ...continued, position: continued.position + 1n });
+
+    const bookEvents: CloudEvent[] = [];
+    await readBatch(f.db.pool, {
+      partition: home,
+      consumer: 'test_book_anchor_review_progress',
+      async apply(envelopes) {
+        bookEvents.push(...envelopes.flatMap(({ events }) => events));
+      },
+    });
+    const birth = bookEvents.find((event) => event.type === 'com.rezics.subject.created.v1' && event.subject === id);
+    if (!birth) throw new Error('Missing Book birth for Review discovery');
+    const progress = await openReviewDiscoveryWork(f.db.pool, birth);
+    expect(progress).toEqual({ route: home * 16, id: birth.id });
+    const afterReview = (await read()).get(home)!;
+    expect(afterReview).toEqual({ ...delivered, position: delivered.position + 1n });
+    const close = () =>
+      withBoundedReadOnlyTransaction(f.db.pool, readContext().deadline, async (client) =>
+        (await reader.readBookAnchorsOnSnapshot(client, [id], readContext().deadline, before)).get(home),
+      );
+    expect(await close()).toEqual(afterReview);
+    const coordinates = [home, afterReview.position.toString(), REVIEW_DISCOVERY_PROGRESS];
+    const changeRoute = (route: number) =>
+      f.db.admin.query(
+        `UPDATE core.outbox SET data=jsonb_set(data,'{route}',to_jsonb($4::integer))
+         WHERE (partition_no,position,type)=($1,$2,$3) AND event_seq=0 AND event_count=1`,
+        [...coordinates, route],
+      );
+    expect((await changeRoute(((home + 1) % 4096) * 16)).rowCount).toBe(1);
+    try {
+      expect((await read()).get(home)?.bookUnchangedSince).toBeUndefined();
+      expect((await close())?.bookUnchangedSince).toBeUndefined();
+    } finally {
+      expect((await changeRoute(home * 16)).rowCount).toBe(1);
+    }
+
     await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw the Book card' });
     const withdrawn = (await read()).get(home)!;
     expect(withdrawn.position).toBeGreaterThan(continued.position);

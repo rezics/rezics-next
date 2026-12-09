@@ -5,6 +5,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { Static } from 'typebox';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
+import { REVIEW_DISCOVERY_PROGRESS, type ReviewDiscoveryProgress } from '../content/review-discovery-events.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readUnaffectingProjectionSuffixes, type Envelope, type ProjectionSuffix } from '../events/log.ts';
 import { readPartitions } from '../partition/partition.ts';
@@ -154,6 +155,11 @@ async function bookAnchorsUnaffected(
     envelopes.every((envelope) => {
       const { partition, epoch, events } = envelope;
       const [event] = events;
+      if (bookHeaders && events.length === 1 && event?.type === REVIEW_DISCOVERY_PROGRESS) {
+        // Content commits review changes separately from the progress of its work cursor.
+        const { route, id, version } = event.data as ReviewDiscoveryProgress;
+        return route === partition * 16 && id === event.subject && BigInt(version) <= 9223372036854775807n;
+      }
       if (events.length === 1 && event && event.subject === undefined) {
         if (event.type === CANONICAL_GENERATION_CONTINUATION)
           return (event.data as { after: number }).after === partition;
