@@ -6,7 +6,10 @@ import {
   openPublicFilterCoveragePage,
 } from '../../../src/search/public-filter-coverage-page.ts';
 import type { DefaultPublicFilterRuntime } from '../../../src/search/public-runtime.ts';
-import type { PublicFilterConsumerCaptureInput } from '../../../src/search/public-filter-consumer-contract.ts';
+import type {
+  PublicFilterConsumerCaptureInput,
+  PublicFilterConsumerJob,
+} from '../../../src/search/public-filter-consumer-contract.ts';
 import type { OpenSearch } from '../../../src/search/opensearch.ts';
 import { measurePublicFilterIteratorSteps } from '../../../src/search/public-filter-consumer.ts';
 
@@ -39,6 +42,7 @@ type ReadStage = {
   reason?: string;
   sourceReason?: string;
   job?: string;
+  repair?: PublicFilterConsumerJob;
   inputKeys?: number;
   candidates?: number;
   frontierWrites?: number;
@@ -154,7 +158,10 @@ export function observeComposedReads(runtime: DefaultPublicFilterRuntime): Defau
       trace.status = capture.status;
       trace.inputKeys = capture.cost.inputKeys;
       trace.frontierWrites = capture.cost.frontierWrites;
-      if (capture.status === 'preparing') trace.job = capture.repair.job;
+      if (capture.status === 'preparing') {
+        trace.job = capture.repair.job;
+        trace.repair = capture.repair;
+      }
       if ('reason' in capture) trace.reason = capture.reason;
       if ('sourceReason' in capture && capture.sourceReason !== undefined) trace.sourceReason = capture.sourceReason;
       if (capture.status !== 'captured') return bound;

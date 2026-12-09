@@ -4,6 +4,7 @@ import type { FilterDocument } from '@rezics/filter';
 import { compileFilter } from '../../src/search/filter.ts';
 import { subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
+import type { PublicFilterConsumerJob } from '../../src/search/public-filter-consumer-contract.ts';
 import { createReleasedDiscoveryFixture, discoveryStatement } from '../support/released-discovery.ts';
 import { observeComposedWarmup } from './support/composed-page-cost.ts';
 
@@ -55,6 +56,7 @@ test('mounted exact quantities retain candidate recall and lossless response amo
     const ready = async (filter: FilterDocument, discovery: boolean) => {
       const deadline = Date.now() + 35_000;
       const catalogueStages = new Set<string>();
+      let repair: PublicFilterConsumerJob | undefined;
       if (discovery) discoveryStages.clear();
       const body = { text, filter, properties: [property], sort: 'id', limit: 10 };
       async function readDiscovery() {
@@ -69,8 +71,10 @@ test('mounted exact quantities retain candidate recall and lossless response amo
         const { value, stages } = await observeComposedWarmup(() =>
           fixture.request('anonymous', 'POST', '/v1/subjects:search', body),
         );
-        for (const { snapshot, stage, status, reason, sourceReason } of stages)
-          catalogueStages.add(JSON.stringify({ snapshot, stage, status, reason, sourceReason }));
+        for (const { snapshot, stage, status, reason, sourceReason, job, repair: observedRepair } of stages) {
+          catalogueStages.add(JSON.stringify({ snapshot, stage, status, reason, sourceReason, job }));
+          if (observedRepair) repair = observedRepair;
+        }
         return value;
       }
       for (;;) {
@@ -98,7 +102,15 @@ test('mounted exact quantities retain candidate recall and lossless response amo
             })}`,
           );
         }
-        await Bun.sleep(100);
+        if (repair) {
+          // Drive the actual job produced by this HTTP request. The owned publishers and repair worker stay live.
+          const job = repair;
+          repair = undefined;
+          const step = await native.repair(job, { deadline: Math.min(deadline, Date.now() + 10_000) });
+          catalogueStages.add(JSON.stringify({ stage: 'repair', job: job.job, status: step.status }));
+          if (step.status === 'progress' || step.status === 'settled') continue;
+        }
+        await Bun.sleep(250);
       }
     };
     const failures: unknown[] = [];
