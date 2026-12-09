@@ -47,7 +47,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Disable engine profile for bounded stock ranked Book serving | Adopted | The bounded path omits the profile. Other capture kinds still use iterator evidence. [Phase decision](neon-qualification.md#phase-and-contract-decisions) |
 | Replace remaining engine profiles with hit and return counts | Excluded | A bounded list of returned hits can hide arbitrary iterator work. Prepared and retained paths charge the engine iterator measurement. A native equivalent measurement would permit removal. [Native metering](../../../services/kernel/src/search/public-filter-consumer.ts) |
 | Use shard-local scoring for the current single-shard Book rank | Excluded | Exact parity held in the native engine comparison. Alternating timing windows showed no dependable gain. [Engine result](neon-qualification.md#direct-proposal-decisions-at-the-current-bottleneck) |
-| Meet the general two-to-three OpenSearch call budget | Open | Physical UUID and mapping format already share one call. The required post-rank incarnation observation and capture paths still need a complete trace. |
+| Meet the general two-to-three OpenSearch call budget | Open | `8ae88c6287776` moves the first stock Book UUID check into native PIT creation. Post-open identity, canonical rank and other capture paths still contribute to the complete call budget. [Native PIT boundary](neon-qualification.md#bind-the-ranked-pit-inside-the-engine) |
 | Bound document table allocation, M15 | Adopted | `6a9bc19d85ab0` enforces the table-map budget at the input boundary. |
 | Bound hydrated History body bytes, M16 | Adopted | `a87f9e34be746` charges revision payload bytes before hydration. |
 

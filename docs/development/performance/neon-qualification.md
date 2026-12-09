@@ -6581,6 +6581,51 @@ bash .temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/p
 [A command and assertions](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/pair-a.log) ·
 [Matched source and harness hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/paired-inputs.sha256)
 
+#### Bind the ranked PIT inside the engine
+
+The matched control spent 67.29 of 147.97 traced permit-seconds
+from allocation through query. At the observed 214 exact first
+pages, giving it that entire interval for free still leaves 377.00
+permit-ms per exact first page. The 32-permit pool affords at most
+213.33 permit-ms per complete Search journey at 150/s before any
+Detail or Create. Opening savings must combine with closing and
+continuation reductions before another full mixed comparison.
+[Control attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/control-stage-grade.json)
+
+Revision `8ae88c6287776` moves the original opener's first UUID
+check into the native reader creation action. The guard checks the
+expected name and UUID on the actual shard before opening a reader.
+The response checks every local shard in the PIT's native context
+and uses the original locator for exact cleanup on rejection.
+The CLI retains the fresh post-open UUID read and the canonical
+rank and FINAL checks. The locator alone only reveals the shard
+identity after dispatch. A caller-side decoder alone therefore
+cannot provide the required refusal before reader creation.
+[Pinned PIT context encoding](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/action/search/SearchContextId.java#L75-L109) ·
+[Native shard creation](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/action/search/SearchTransportService.java#L619-L639)
+
+The local custody group passed five cases with 134 assertions.
+The bound opener used two engine requests through retention, down
+from three for the isolated ordinary opener. A replacement at the
+post-open check deleted that claim's locator without retaining it.
+The Java extension compiled against the pinned engine libraries.
+An isolated native OpenSearch 3.10.1 smoke used a jar rebuilt from
+the pinned source against the same engine image. It passed seven
+assertions. A two-shard open with the original UUID returned the
+right document. After the same name was allocated to a new UUID,
+the old binding was refused while both current and total PIT
+counts stayed at zero. The new UUID returned the replacement
+document. The initial local attempt lacked the detached checkout's
+package dependencies and reached no assertions.
+
+```sh
+bun test services/kernel/test/search/book-pit-identity-cohorts.test.ts
+bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit/run-local.sh
+bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit/run.sh 8ae88c6287776
+```
+
+[Isolated engine result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit/local-native.log)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/run-b.sh 9dd06ad60c6c0

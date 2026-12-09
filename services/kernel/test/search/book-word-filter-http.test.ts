@@ -199,7 +199,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       const index = discoveryIndexName(prefix, view.generation);
       const physical = await readDiscoveryPhysicalIdentity(engine, index);
       if (physical?.uuid !== view.index_uuid || physical.incarnation !== view.incarnation) return undefined;
-      return { generation: view.generation, index };
+      return { generation: view.generation, index, uuid: view.index_uuid };
     }
     const publicationStart = performance.now();
     let view = await bookView();
@@ -426,7 +426,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       native.barrier({
         phase: 'request',
         method: 'POST',
-        path: `/${predecessor.index}/_search/point_in_time?keep_alive=300000ms&allow_partial_pit_creation=false`,
+        path: `/_rezics_book_pit/${predecessor.index}?index_uuid=${predecessor.uuid}&keep_alive_ms=300000`,
       });
     const busy = blockAtPit();
     compiler.mockClear();
