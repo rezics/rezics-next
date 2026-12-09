@@ -8630,6 +8630,17 @@ needs retractions while compact provenance bounds assertion rows.
 The proposed six-to-eight total still needs a physical layout that
 preserves those bounds.
 
+A single erasure-key-first index could reproduce the exact rows of
+the two Fact erasure lookups after rewriting the home predicate as a
+route range. The earlier change in `0ec3562d80582` deliberately moved
+the unique keys of seven stores to route-first. The matched
+3,600-Book comparison reduced cross-home SSI edges from 42,112 to
+11,512 and raised HTTP 201 throughput from 75.6 to 96.2/s across
+that batch of stores. Exact read-plan parity alone is insufficient
+to restore a globally clustered leading erasure key. Any replacement
+needs the write contention proof at the same home distribution.
+[Prior paired route-first result](/home/edge/projects/rezics/rezics-next/.temp/goal/first-public-root-qualification/book-routed-erasure-242611a3f0e/integration.json:7)
+
 C `mxfwduhn-d35e6a5b` applied the new schema and passed two
 mounted local-publication behavior cases. The separate no-index
 three-scale check reported row medians 2,110, 2,338 and 2,654,
