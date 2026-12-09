@@ -7622,6 +7622,13 @@ fence for every covered graph or credit dependency, or a current
 native check for retained negative results. A single transactional
 global row would add shared write serialization. The existing
 per-home Book write coalescing retains its exact native deltas.
+Exclude the proposed single advance of the current sequence.
+A replacement should first scope the retained negative readers
+to their Concept or Credit owner. At disclosure, they can prove
+absence on their current native cut or compare a dependency
+fence written by the owning transaction. Qualify the replacement
+by binding a negative between the write and commit, then
+confirm that the next reader observes the committed edge.
 [Native concept observation](../../../services/kernel/src/semantic/search-relations.ts#L2074) ·
 [Retained membership check](../../../services/kernel/src/search/concept-browse.ts#L298) ·
 [Current credit qualifier test](../../../services/kernel/test/semantic/credit-search.test.ts#L1050)
