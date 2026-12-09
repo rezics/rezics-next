@@ -15,7 +15,17 @@ import { identityExpired, type IdentityExpiry } from './identity-expiry.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from './unavailable.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createRemoteJWKSet, customFetch, errors, jwtVerify, type FetchImplementation, type JWTPayload } from 'jose';
+import { createHash } from 'node:crypto';
+import {
+  createRemoteJWKSet,
+  customFetch,
+  errors,
+  jwksCache,
+  jwtVerify,
+  type ExportedJWKSCache,
+  type FetchImplementation,
+  type JWTPayload,
+} from 'jose';
 import {
   AuthenticationError,
   type Access,
@@ -69,6 +79,11 @@ const routeOf = (id: string) => Number.parseInt(id.slice(24, 28), 16);
 const invalid = () => new AuthenticationError(401, 'Bearer error="invalid_token"');
 
 const scopePattern = /^[\x21\x23-\x5b\x5d-\x7e]+$/;
+const VERIFIED_TOKEN_LIMIT = 256;
+const VERIFIED_TOKEN_MAX_LENGTH = 4_096;
+const VERIFIED_TOKEN_MAX_AGE_MS = 30_000;
+type VerifiedToken = Awaited<ReturnType<typeof jwtVerify>>;
+type CachedVerification = Readonly<{ result: VerifiedToken; checkedAt: number; validUntil: number }>;
 
 type AuthenticationMetrics = {
   jwksFetches: number;
@@ -216,6 +231,9 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
   const durableScope = Object.freeze({});
   const identities = new WeakMap<AccountActor, Identity>();
   const calls = new AsyncLocalStorage<AuthenticationInvocation>();
+  const keySet: Partial<ExportedJWKSCache> = {};
+  const verifiedTokens = new Map<string, CachedVerification>();
+  let cachedKeySet: ExportedJWKSCache['jwks'] | undefined;
   let verifier:
     | {
         config: AuthenticationConfig;
@@ -231,6 +249,7 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
         cacheMaxAge: AUTHENTICATION_JWKS_LIMITS.cacheMilliseconds,
         cooldownDuration: AUTHENTICATION_JWKS_LIMITS.cooldownMilliseconds,
         timeoutDuration: AUTHENTICATION_JWKS_LIMITS.timeoutMilliseconds,
+        [jwksCache]: keySet as ExportedJWKSCache,
         [customFetch]: async (url, init) => {
           const invocation = calls.getStore();
           if (!invocation) throw invalid();
@@ -288,7 +307,7 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
           const invocation = calls.getStore();
           if (!invocation) throw invalid();
           const wasFresh = keys.fresh;
-          const before = keys.jwks();
+          const before = keySet.jwks;
           const previousKeyCount = before?.keys.length ?? cachedKeyCount;
           const headerKid = args[0]?.kid;
           const matchedCachedKey =
@@ -297,7 +316,7 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
           const setStart = invocation.metrics.fetchedKeyCounts.length;
           const receivedCounts = () => invocation.metrics.fetchedKeyCounts.slice(setStart);
           const fetchCount = () => invocation.metrics.jwksFetches - fetchStart;
-          const currentKeyCount = () => keys.jwks()?.keys.length ?? cachedKeyCount;
+          const currentKeyCount = () => keySet.jwks?.keys.length ?? cachedKeyCount;
           const setCachedCount = (fallback: number) => {
             cachedKeyCount = currentKeyCount() || fallback;
           };
@@ -380,8 +399,24 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       context.signal?.throwIfAborted();
       const { config, keys, meteredKeys } = resolveVerifier();
       const at = new Date();
-      const verify = () =>
-        jwtVerify(token, context.work ? meteredKeys : keys, {
+      const checkedAt = at.getTime();
+      const tokenDigest =
+        token.length <= VERIFIED_TOKEN_MAX_LENGTH
+          ? createHash('sha256').update(token, 'utf16le').digest('base64url')
+          : undefined;
+      let verifiedAgainst: ExportedJWKSCache['jwks'] | undefined;
+      const verify = async () => {
+        const currentKeySet = keys.fresh && !keys.reloading ? keySet.jwks : undefined;
+        if (cachedKeySet !== currentKeySet) {
+          verifiedTokens.clear();
+          cachedKeySet = currentKeySet;
+        }
+        if (tokenDigest !== undefined) {
+          const cached = verifiedTokens.get(tokenDigest);
+          if (cached && checkedAt >= cached.checkedAt && checkedAt < cached.validUntil) return cached.result;
+          verifiedTokens.delete(tokenDigest);
+        }
+        const result = await jwtVerify(token, context.work ? meteredKeys : keys, {
           currentDate: at,
           issuer: config.issuer,
           audience: config.audience,
@@ -389,7 +424,12 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
           typ: 'at+jwt',
           requiredClaims: ['iss', 'aud', 'sub', 'client_id', 'scope', 'authn_epoch', 'iat', 'exp', 'auth_time', 'amr'],
         });
-      let verified: Awaited<ReturnType<typeof jwtVerify>>;
+        // A concurrent reload can replace the exact key set that selected this key.
+        // Only remember results verified throughout one stable, fresh set.
+        if (currentKeySet === keySet.jwks && keys.fresh && !keys.reloading) verifiedAgainst = currentKeySet;
+        return result;
+      };
+      let verified: VerifiedToken;
       if (!context.work) verified = await within(context.deadline, verify);
       else {
         const invocation = calls.getStore();
@@ -468,6 +508,21 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       if (new Date().getTime() >= expires) throw invalid();
       if (account.state === 'suspended') throw new ProblemError('account_suspended');
       context.signal?.throwIfAborted();
+      if (
+        tokenDigest !== undefined &&
+        verifiedAgainst !== undefined &&
+        verifiedAgainst === cachedKeySet &&
+        verifiedAgainst === keySet.jwks &&
+        keys.fresh &&
+        !keys.reloading
+      ) {
+        verifiedTokens.set(tokenDigest, {
+          result: verified,
+          checkedAt,
+          validUntil: Math.min(expires, checkedAt + VERIFIED_TOKEN_MAX_AGE_MS),
+        });
+        if (verifiedTokens.size > VERIFIED_TOKEN_LIMIT) verifiedTokens.delete(verifiedTokens.keys().next().value!);
+      }
       const actor: AccountActor = Object.freeze({
         kind: 'account',
         accountId,

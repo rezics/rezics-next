@@ -234,6 +234,7 @@ test('kernel Access verifies real Auth JWTs from cached public JWKS', async () =
 test('cached keys survive outages, a new valid kid refreshes, and unknown keys fail without introspection', async () => {
   const fixture = verifier();
   await fixture.access.authenticate(personToken, context());
+  await fixture.access.authenticate(personToken, context());
   fixture.outage(true);
   await fixture.access.authenticate(personToken, context());
   expect(fixture.fetches).toHaveLength(1);
@@ -247,6 +248,7 @@ test('cached keys survive outages, a new valid kid refreshes, and unknown keys f
   fixture.rotate(rotated);
   const fresh = await token(personCookie, rotated);
   expect(await fixture.access.authenticate(fresh, context())).toMatchObject({ accountId: person });
+  await invalid(fixture.access.authenticate(personToken, context()));
   const count = fixture.fetches.length;
   await fixture.access.authenticate(fresh, context());
   expect(fixture.fetches).toHaveLength(count);
@@ -513,11 +515,14 @@ test('request deadlines and token expiry bound authentication and prepared autho
   await Bun.sleep(100);
   await expect(check(pool)).rejects.toBeInstanceOf(AccessUnavailableError);
   const exp = Math.floor(Date.now() / 1000) + 1;
-  const expiring = await access.authenticate(await signed({ exp }), context());
+  const expiringToken = await signed({ exp });
+  const expiring = await access.authenticate(expiringToken, context());
+  expect(await access.authenticate(expiringToken, context())).toEqual(expiring);
   const expires = await accessCheck(access, expiring, action, resource, context());
   expect(await expires(pool)).toBe(true);
   await Bun.sleep(exp * 1000 - Date.now() + 10);
   expect(await expires(pool)).toBe(false);
+  await invalid(access.authenticate(expiringToken, context()));
 });
 
 test('construction is lazy, catalogue ownership is local, and known anonymous routes retain resource denials', async () => {
