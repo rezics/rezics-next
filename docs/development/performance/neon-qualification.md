@@ -7266,6 +7266,22 @@ full absolute capacity qualification are still outstanding.
 [Permit attribution](#post-ranking-work-on-the-ordinary-book-path) ·
 [Matched snapshot decision](#matched-a-decision-on-the-book-snapshot-batch)
 
+For the next Q3 cut, keep native candidate membership and skip
+content reconstruction only when the current proof covers exact
+selected and absent inputs. The existing native test changes the
+selected word-count fact while the Subject and home headers stay
+identical. It rules out a fence made from those headers alone.
+Retain the existing content read when the point proof is incomplete.
+The mounted Book test already covers a newly eligible predecessor,
+withdrawal and the retained cursor. Compare native read submissions
+and occupied time on fresh origins there before running another
+mixed pair. The scheduled predicate already uses singleton keyword
+pruning. Broader pruning needs a separate predicate with extra raw
+candidates or engine windows to remove.
+[Candidate close](../../../services/kernel/src/search/discovery-current.ts#L772) ·
+[Same-header word-count test](../../../services/kernel/test/semantic/book-card-publication-store.test.ts#L547) ·
+[Mounted Book oracle](../../../services/kernel/test/search/book-word-filter-http.test.ts#L746)
+
 The native command took 411.98 seconds. Dependency preparation
 took 388.81 seconds, including 316.92 seconds in host-pressure
 waits. The check reused all 2,521 SQL analyses. The invocation
