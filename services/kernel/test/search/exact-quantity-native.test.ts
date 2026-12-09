@@ -9,14 +9,15 @@ import { observeComposedWarmup } from './support/composed-page-cost.ts';
 
 const property = 'schema:duration';
 const unit = 'http://www.wikidata.org/entity/Q11574';
-const points = ['0.99999999999999999', '1', '1.00000000000000001', '2'] as const;
+const points = ['9007199254740995', '9007199254740996', '9007199254740997', '9007199254740998'] as const;
 
 function scaledInteger(amount: string): bigint {
   const [whole, fraction = ''] = amount.split('.');
-  return BigInt(whole! + fraction.padEnd(17, '0'));
+  return BigInt(whole! + fraction.padEnd(1, '0'));
 }
 
 test('mounted exact quantities retain candidate recall and lossless response amounts', async () => {
+  expect(new Set(points.slice(0, 3).map(Number)).size).toBe(1);
   const marker = `quantityoracle${randomUUID()
     .replaceAll('-', '')
     .replace(/[0-9]/g, (digit) => 'ghijklmnop'[Number(digit)]!)}`;
@@ -102,8 +103,8 @@ test('mounted exact quantities retain candidate recall and lossless response amo
     };
     const failures: unknown[] = [];
     for (const [bound, endpoint] of [
-      ['lte', '1'],
-      ['gte', '1.00000000000000001'],
+      ['lte', '9007199254740996'],
+      ['gte', '9007199254740996.5'],
     ] as const) {
       for (const negated of [false, true]) {
         const leaf: FilterDocument = {
