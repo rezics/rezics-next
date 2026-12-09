@@ -9885,7 +9885,25 @@ documents on the same physical index. Credit a new reusable cut only
 after it proves the current scorer and prices the complete journey,
 including misses, current Access, withdrawal and cursor custody.
 
+C `mxga64oi-42e10a96` ran the selected mounted Book journey on
+`607fd0a98d35b` with verified PostgreSQL durability and both
+publication families. The 427 assertions proved that an exact
+continuation executed the revised native FINAL statement. The
+journey also reached linked Detail, replay, rebuild and withdrawal.
+The scoped fixture drives the three distinct refusal outcomes. The
+mounted journey did not provide a mixed-load refusal distribution.
+Preparation took 161.179 seconds, including 116.084 seconds of pressure
+and healthy dwell. The run reused all 2,523 SQL analyses. The full
+command took 366.798 seconds with zero reruns.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 355000 --max-ms 900000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/search/book-word-filter-http.test.ts -- --test-name-pattern '^ordinary Book filter HTTP'
+```
+
 [Focused checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-final-refusals/unit.log) ·
+[C durable continuation and FINAL](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-final-refusals/durable-c.log) ·
 [Matched phase attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/control-stage-grade.json) ·
 [Detached reuse comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-comparison.json) ·
 [Physical scoring counterexample](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/native-final.log)
