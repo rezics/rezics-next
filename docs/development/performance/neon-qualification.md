@@ -4052,6 +4052,53 @@ bun test scripts/check-placement.test.ts
 [Placement checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-root-purchase/placement.log) ·
 [Compiled asset log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-root-purchase/build-vite-entry.log#L2043)
 
+
+B `mxfr8ez1-1d7a496e` ran the production-like Chromium fixture at
+`c697f0cbbb69b`. The isolated test passed one case with 75 assertions
+and six fresh anonymous visits. It prebuilt both environments once
+in 84.33 seconds. Home rendered twelve real Books and the Book
+Library rendered the three expected released type identities. The
+theme control worked on all six visits.
+
+| Page | Visits | JS resources | JS response bodies | JS transferred | Median hydration | Median LCP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Home | 3 | 243 | 1,980,244 B | 2,053,144 B | 11,943 ms | 1,424 ms |
+| Book Library | 3 | 244 | 1,981,031 B | 2,054,231 B | 10,039 ms | 1,096 ms |
+
+The 89,884-byte purchase chunk was absent from all six initial
+loads. It compressed to 27,642 bytes with gzip and 25,571 bytes
+with Brotli quality 5. Both pages missed the 250,000-byte and
+250-ms targets in the uncompressed loopback preview. Deployed
+compressed transfer and deployed latency remain unmeasured.
+The eight largest requests were shared and totaled 994,051 bytes.
+The client and Worker build warning identified three static imports
+of the toast renderer. `90c5136ff15c1` uses the existing provider
+and manager entry directly so the first notification can load the
+renderer on demand. The focused composition case passed with 12
+assertions. Browser saving and the initial notification remain for
+the next combined production-like check. The shared Search shell
+and common startup graph account for the next asset investigation.
+
+B's initial direct wrapper `mxfqwr1a-9389aefb` lacked generated
+locale inputs and stopped in Vite before the browser started.
+The successful trusted check prepared Kernel SQL and Web messages
+and routes before building. Separately `a3a1ed820f859` propagates
+the focused Web selection context into placed stack commands.
+Its local selection guard passed with eight assertions. The prior
+A wrapper stopped before its tests after 469.52 seconds in host
+pressure waits and provided no Web verdict.
+
+```sh
+bun scripts/check-run.ts --hosts <private-B-host-config> \
+  --workspace <detached-candidate> --cwd . \
+  --source-revision c697f0cbbb69b7536eff32e1ff2f1bf54b867bde \
+  --env-file <private-fixture-env> -- \
+  bun apps/web/scripts/check.ts --host tests/native/first-screen-asset-budget.host.test.ts
+bun test --cwd packages/ui --dots tests/toast-composition.test.tsx -t '^one root supplies'
+```
+
+[Browser inputs, commands and measurements](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-assets-final/README.md)
+
 ### Current identity in the Book keyword closing packet
 
 `e90e2e517c3bf` confirms the stock rank's original singleton keyword
@@ -7806,6 +7853,41 @@ cd services/kernel
 bun test --dots test/search/filter.test.ts test/search/current-leaf.test.ts test/search/current-filter-plan.test.ts test/search/tagged-work-query.test.ts
 env OPENSEARCH_URL=http://127.0.0.1:1 bun test --dots test/search/catalogue-publication.test.ts -t '^(?!.*selected public A renders)'
 ```
+
+
+C `mxfro6qm-f8f39d12` at `330689be02077` completed official
+client generation with 1,177 members and 43,437,027 bytes. The
+isolated native oracle established candidate recall for the two
+expected points before the first legacy Catalogue HTTP request
+returned `index_not_ready`. It made four assertions and did not
+reach final Catalogue or Discovery verification. `4e5e05ce2747b`
+records the generated closure and makes the Web Collection member
+validator admit the exact hit amounts it receives. Focused Web
+checks passed three bound-draft cases and one exact display case
+with 29 assertions total. A broader direct Web selection reproduced
+pre-existing selector and layout failures on `c697f0cbbb69b`.
+C `mxfs2xg4-5930b178` at `9cef6ffdaf229` completed fixture
+convergence and matched the expected IDs for the first positive
+range. Its first comparison of the displayed amounts failed. The
+earlier test aborted after that assertion and lost the outcome of
+the other representation. The released Character profile declares
+no Discovery key facts, including height. `d6bd2e2bcac3a` uses the
+released Movie duration, which both surfaces can display, and
+settles each representation for all four positive and negative
+range cases so one failure cannot prevent the remaining verdicts.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/detail-decimal/run.sh 330689be02077 test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
+bun run --cwd services/kernel typecheck --emit-client --generate-only
+bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh 9cef6ffdaf229 test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
+bun test --cwd apps/web --dots tests/condition-range-drafts.test.tsx
+bun test --cwd apps/web --dots tests/type-presentation.test.ts -t '^supplied facts retain'
+```
+
+[Generated types and candidate log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/native-330689be02077097ae8e703a486e397de91134a6.log) ·
+[Source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/native-330689be02077097ae8e703a486e397de91134a6.jsonl) ·
+[Web baseline diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/web-baseline-local.log) ·
+[First final-wire diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/mounted-native-9cef6ffdaf2298103b5ebe127a34a29c4c2cafdc.log)
 
 #### Shared current Book foreign reference
 
