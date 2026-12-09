@@ -4,7 +4,9 @@ import { createOpenSearch, INDEX_UUID_QUERY } from '../../src/search/opensearch.
 import { createReleasedDiscoveryFixture } from '../support/released-discovery.ts';
 
 test('the owned Search worker activates a 131-key cold Subject cut without a second physical pass', async () => {
-  const bookCount = 131;
+  const rawCount = 131;
+  // The owned worker creates nine Person records during its startup.
+  const bookCount = rawCount - 9;
   const fixture = await createReleasedDiscoveryFixture({
     version: 1,
     search: 'native',
@@ -119,6 +121,9 @@ test('the owned Search worker activates a 131-key cold Subject cut without a sec
       query: { ids: { values: ids } },
     });
     expect(authors.body).toMatchObject({ count: bookCount, _shards: { failed: 0 } });
+    expect((await fixture.inspect('SELECT count(*)::integer AS count FROM semantic.subject')).rows).toEqual([
+      { count: rawCount },
+    ]);
     expect(await activated()).toEqual([{ job: original.job, pass: '2', exact_cut: true }]);
   } finally {
     await fixture.close();
