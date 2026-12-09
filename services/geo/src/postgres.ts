@@ -154,11 +154,21 @@ async function features(tx: SQL, query: ValidQuery, asOf: string, scope: Scope |
         ? tx`subject_id > ${after.subjectId}::uuid`
         : tx`(distance, subject_id) > (${after.distance}::float8, ${after.subjectId}::uuid)`;
 
+  const scopedRadius = scope !== null && query.window.kind === 'radius';
+  const admitted = tx`${approved(tx, scope)} AND ${active(tx, asOf)}`;
+  // An exact admitted radius prices only the caller's Subject scope even in a dense cell.
+  const scoped = scopedRadius
+    ? tx`scoped AS MATERIALIZED (
+        SELECT subject_id, version_id, shape, accuracy_meters FROM geo.location WHERE ${admitted}
+      ),`
+    : tx``;
+  const matches = scopedRadius
+    ? tx`FROM scoped AS location WHERE ${predicate}`
+    : tx`FROM geo.location WHERE ${admitted} AND ${predicate}`;
   const rows = await tx<FeatureRow[]>`
-    WITH matched AS (
+    WITH ${scoped} matched AS (
       SELECT subject_id, version_id, shape, accuracy_meters, ${distance} AS distance
-      FROM geo.location
-      WHERE ${approved(tx, scope)} AND ${active(tx, asOf)} AND ${predicate}
+      ${matches}
     ), page AS (
       SELECT * FROM matched WHERE ${seek} ORDER BY distance, subject_id LIMIT ${query.limit + 1}
     )
