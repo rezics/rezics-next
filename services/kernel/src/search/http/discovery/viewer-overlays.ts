@@ -1,5 +1,4 @@
 import { memoizedValue } from '../../../memoized.ts';
-import type { DiscoveryPage } from '../../discovery.ts';
 import { t } from 'elysia';
 import { routeOf } from '../../../route/route.ts';
 import { viewerFactsResponseSchema } from '../../../library/index.ts';
@@ -113,46 +112,4 @@ export function admitSubjectViewerFacts(page: DiscoveryHttpPage) {
     )
       unavailable();
   }
-}
-
-export function snapshotViewerOverlays(page: DiscoveryPage) {
-  const accountFollows: DiscoveryHttpPage['accountFollows'] =
-    page.accountFollows?.state === 'current'
-      ? {
-          ...page.accountFollows,
-          rows: page.accountFollows.rows.map((row) => ({ ...row, actions: { ...row.actions } })),
-        }
-      : page.accountFollows
-        ? { ...page.accountFollows }
-        : undefined;
-  const { viewerFacts: originalViewerFacts, collectionFollows: originalFollows } = page;
-  const collectionFollows: DiscoveryHttpPage['collectionFollows'] =
-    originalFollows?.state === 'current'
-      ? { ...originalFollows, rows: originalFollows.rows.map((row) => ({ ...row, actions: { ...row.actions } })) }
-      : originalFollows
-        ? { ...originalFollows }
-        : undefined;
-  const viewerFacts: DiscoveryHttpPage['viewerFacts'] =
-    originalViewerFacts === undefined || originalViewerFacts === null
-      ? originalViewerFacts
-      : originalViewerFacts.state === 'unavailable'
-        ? { ...originalViewerFacts }
-        : {
-            state: 'current',
-            question: originalViewerFacts.question
-              ? { ...originalViewerFacts.question, scale: { ...originalViewerFacts.question.scale } }
-              : null,
-            rows: originalViewerFacts.rows.map((row) => ({
-              rowKey: row.rowKey,
-              subjectId: row.subjectId,
-              ...(row.resolvedSubjectId ? { resolvedSubjectId: row.resolvedSubjectId } : {}),
-              entry: structuredClone(row.entry),
-              vote: structuredClone(row.vote),
-            })),
-          };
-  return {
-    ...(accountFollows === undefined ? {} : { accountFollows }),
-    ...(viewerFacts === undefined ? {} : { viewerFacts }),
-    ...(collectionFollows === undefined ? {} : { collectionFollows }),
-  };
 }

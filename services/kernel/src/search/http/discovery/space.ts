@@ -58,10 +58,6 @@ export function admitSpaceHit(value: unknown): asserts value is SpaceHit {
   if (matchEvidence.state !== 'unsupported') unavailable();
 }
 
-/** Detach all nested native values; later owner mutation cannot change the admitted response. */
-export function serializeSpaceHit(hit: SpaceHit): SpaceHttpHit {
-  return structuredClone(evidenceOrDefault(hit)) as SpaceHttpHit;
-}
 import type { DiscoveryHttpPage } from './page.ts';
 export function admitSpaceEntries(page: DiscoveryHttpPage) {
   const spaces = page.hits.filter((hit) => hit.summary.kind === 'space');

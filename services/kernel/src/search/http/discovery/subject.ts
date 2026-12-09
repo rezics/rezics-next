@@ -172,8 +172,3 @@ export function admitSubjectHit(value: unknown): asserts value is SubjectHit {
       unavailable();
   }
 }
-
-/** Detach all nested native values; later owner mutation cannot change the admitted response. */
-export function serializeSubjectHit(hit: SubjectHit): SubjectHttpHit {
-  return structuredClone(evidenceOrDefault(hit)) as SubjectHttpHit;
-}

@@ -10,19 +10,18 @@ import type { DiscoveryPage, DiscoveryUnionHit } from '../../discovery.ts';
 import { EmptyRecoverySchema } from '../empty-recovery-schemas.ts';
 import { t } from 'elysia';
 import { Compile } from 'typebox/compile';
-import { closed, continuation, unavailable } from './primitives.ts';
+import { closed, continuation, evidenceOf, unavailable } from './primitives.ts';
 import {
   viewerFacts,
   admitCollectionFollows,
   admitSubjectViewerFacts,
-  snapshotViewerOverlays,
   admitAccountFollows,
 } from './viewer-overlays.ts';
-import { SubjectHitSchema, admitSubjectHit, serializeSubjectHit } from './subject.ts';
-import { AccountHitSchema, admitAccountHit, serializeAccountHit } from './account.ts';
-import { CollectionHitSchema, admitCollectionHit, serializeCollectionHit } from './collection.ts';
-import { ReviewHitSchema, admitReviewHit, serializeReviewHit } from './review.ts';
-import { SpaceHitSchema, admitSpaceHit, serializeSpaceHit, admitSpaceEntries } from './space.ts';
+import { SubjectHitSchema, admitSubjectHit } from './subject.ts';
+import { AccountHitSchema, admitAccountHit } from './account.ts';
+import { CollectionHitSchema, admitCollectionHit } from './collection.ts';
+import { ReviewHitSchema, admitReviewHit } from './review.ts';
+import { SpaceHitSchema, admitSpaceHit, admitSpaceEntries } from './space.ts';
 function count() {
   return memoizedValue(count, () =>
     t.Union([
@@ -170,26 +169,17 @@ export function admitDiscoveryPage(value: unknown): asserts value is DiscoveryPa
   }
 }
 
-/** Close and detach the owner replies after complete page admission. */
+/** Admit and detach the exact data that can cross the Discovery wire. */
 export function discoveryHttpPage(page: DiscoveryPage): DiscoveryHttpPage {
-  admitDiscoveryPage(page);
-  const { hits, viewerFacts, collectionFollows, accountFollows, ...publicPage } = page;
-  return {
-    ...structuredClone(publicPage),
-    hits: page.hits.map((hit): DiscoveryHttpPage['hits'][number] => {
-      switch (hit.summary.kind) {
-        case 'subject':
-          return serializeSubjectHit(hit as Extract<DiscoveryUnionHit, { summary: { kind: 'subject' } }>);
-        case 'account':
-          return serializeAccountHit(hit as Extract<DiscoveryUnionHit, { summary: { kind: 'account' } }>);
-        case 'collection':
-          return serializeCollectionHit(hit as Extract<DiscoveryUnionHit, { summary: { kind: 'collection' } }>);
-        case 'review':
-          return serializeReviewHit(hit as Extract<DiscoveryUnionHit, { summary: { kind: 'review' } }>);
-        case 'space':
-          return serializeSpaceHit(hit as Extract<DiscoveryUnionHit, { summary: { kind: 'space' } }>);
-      }
-    }),
-    ...snapshotViewerOverlays(page),
-  };
+  let wire: DiscoveryPage;
+  try {
+    wire = structuredClone(page);
+  } catch {
+    return unavailable();
+  }
+  admitDiscoveryPage(wire);
+  for (const hit of wire.hits) hit.matchEvidence ??= evidenceOf(hit);
+  for (const key of ['viewerFacts', 'collectionFollows', 'accountFollows'] as const)
+    if (wire[key] === undefined) delete wire[key];
+  return wire as DiscoveryHttpPage;
 }

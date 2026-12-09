@@ -65,8 +65,3 @@ export function admitCollectionHit(value: unknown): asserts value is CollectionH
   }
   if (matchEvidence.state !== 'unsupported') unavailable();
 }
-
-/** Detach all nested native values; later owner mutation cannot change the admitted response. */
-export function serializeCollectionHit(hit: CollectionHit): CollectionHttpHit {
-  return structuredClone(evidenceOrDefault(hit)) as CollectionHttpHit;
-}

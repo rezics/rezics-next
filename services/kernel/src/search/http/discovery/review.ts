@@ -73,8 +73,3 @@ export function admitReviewHit(value: unknown): asserts value is ReviewHit {
     unavailable();
   if (matchEvidence.state !== 'unsupported') unavailable();
 }
-
-/** Detach all nested native values; later owner mutation cannot change the admitted response. */
-export function serializeReviewHit(hit: ReviewHit): ReviewHttpHit {
-  return structuredClone(evidenceOrDefault(hit)) as ReviewHttpHit;
-}

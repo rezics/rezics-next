@@ -9,6 +9,7 @@ import type { DiscoveryPage } from '../../src/search/discovery.ts';
 import { isBookViewRequest } from '../../src/search/discovery-request.ts';
 import { authoritativeTimeValue, type AuthoritativeTime } from '../../src/command/command.ts';
 import { routeOf } from '../../src/route/route.ts';
+import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/book-detail-admission.ts';
 
 function fixture(options: { allowed?: boolean; lateCheckout?: boolean; stalledCheck?: boolean } = {}) {
   let checkouts = 0;
@@ -273,6 +274,8 @@ test('the mounted anonymous Book result closes both gates and current subject ac
         expect(body).not.toHaveProperty('bookDisclosureChecked');
       } else {
         expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toContain('application/json');
+        expect(response.headers.get('cache-control')).toBe('private, no-store');
         expect(body).toMatchObject({ hits: [], next: 'retained' });
         if (completeNativeClose) expect(body).toHaveProperty('bookDisclosureChecked', true);
         else expect(body).not.toHaveProperty('bookDisclosureChecked');
@@ -353,6 +356,16 @@ test('the mounted anonymous Book result closes both gates and current subject ac
   expect(one.status).toBe(200);
   expect(await one.json()).toMatchObject({ hits: [{ key: { id } }], next: null });
   expect(prefixes).toHaveLength(2);
+
+  const [accepted] = hits;
+  hits = [{ ...accepted!, key: { ...accepted!.key, route: routeOf(id)! + 1 } } as DiscoveryPage['hits'][number]];
+  const malformed = await request({ cursor: 'retained', emptyRecovery: false });
+  expect(malformed.status).toBe(500);
+  expect(malformed.headers.has(BOOK_DETAIL_ADMISSION_HEADER)).toBe(false);
+  const refused = await malformed.json();
+  expect(refused).not.toHaveProperty('hits');
+  expect(refused).not.toHaveProperty('next');
+  hits = [accepted!];
 
   revoke = 'subject:read';
   const denied = await request({ emptyRecovery: false });

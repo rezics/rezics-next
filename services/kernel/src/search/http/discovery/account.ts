@@ -62,8 +62,3 @@ export function admitAccountHit(value: unknown): asserts value is AccountHit {
   )
     unavailable();
 }
-
-/** Detach all nested native values; later owner mutation cannot change the admitted response. */
-export function serializeAccountHit(hit: AccountHit): AccountHttpHit {
-  return structuredClone(evidenceOrDefault(hit)) as AccountHttpHit;
-}

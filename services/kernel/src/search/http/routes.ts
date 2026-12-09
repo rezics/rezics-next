@@ -32,6 +32,7 @@ import { activeRelease, createActiveRelationReleaseObserver } from '../../semant
 import type { AccessCheck } from '../../request/access.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
+import { Compile } from 'typebox/compile';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, issueBookDetailAdmission } from '../../http/book-detail-admission.ts';
@@ -130,6 +131,9 @@ function subjectSearchResponse() {
       QueryShareSchema,
     ]),
   );
+}
+function emptyRecoveryCheck() {
+  return memoizedValue(emptyRecoveryCheck, () => Compile(EmptyRecoverySchema));
 }
 
 export function searchRoutes<App>(
@@ -681,6 +685,8 @@ export function searchRoutes<App>(
             { count: page.hits.length, next: page.next, as_of: page.as_of },
             ownerAccess ? { access: ownerAccess, actor, deadline: job.deadline, routeKey } : undefined,
           );
+          if (emptyRecovery !== undefined && !emptyRecoveryCheck().Check(emptyRecovery))
+            throw new ProblemError('index_not_ready');
           if (rankRequest && continuedRank && page.next === continuedRank && bookDisclosure.state === 'confirmed')
             bookRankContinuations.issue(admission, rankRequest, continuedRank);
           if (rankRequest && body.cursor && bookDisclosure.state === 'confirmed' && 'hits' in page) {
@@ -849,7 +855,11 @@ export function searchRoutes<App>(
           projection.viewer = actor.kind === 'account' ? 'signed-in' : 'anonymous';
           return projection;
         }
-        if (body.representation === 'discovery-v1') return mixed(true);
+        if (body.representation === 'discovery-v1') {
+          const page = await mixed(true);
+          if ('hits' in page) return Response.json(page);
+          return page;
+        }
         if (body.representation === 'release-groups-v1') return grouped();
         return catalogue();
       },
