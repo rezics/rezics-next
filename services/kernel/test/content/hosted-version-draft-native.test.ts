@@ -85,9 +85,21 @@ function buildBalancedSequence(
     const left = leftId === null ? null : access.nodeWrites.get(leftId)!;
     const right = rightId === null ? null : access.nodeWrites.get(rightId)!;
     const chapterWeight = chapterIds.has(id) ? 1n : 0n;
+    const value = facts.get(id)!.value;
+    let maximum = { height: value.subtreeHeight, id };
+    for (const child of [left, right]) {
+      if (!child) continue;
+      const height = child.maximumSubtreeHeight!;
+      const occurrenceId = child.maximumSubtreeOccurrenceId!;
+      if (height > maximum.height || (height === maximum.height && occurrenceId < maximum.id))
+        maximum = { height, id: occurrenceId };
+    }
     const node: VersionedOutlineSequenceNode<StoredValue> = {
       id,
-      value: facts.get(id)!.value,
+      value,
+      subtreeHeight: value.subtreeHeight,
+      maximumSubtreeHeight: maximum.height,
+      maximumSubtreeOccurrenceId: maximum.id,
       leftId,
       rightId,
       treeParentId: parentId,
@@ -320,9 +332,9 @@ test('persists a 12,001-occurrence cross-parent move on one snapshot overlay wit
   const firstMoveStart = observer.records.length;
   const replayKey = crypto.randomUUID();
   const moved = await native.call('POST', movePath, input, { key: replayKey });
-  expect(moved.status, JSON.stringify(moved.value)).toBe(200);
-  expect(moved.value).toEqual({ catalogueId, revisionId: expect.any(String) });
   const firstMoveSql = observer.records.slice(firstMoveStart);
+  expect(moved.status, JSON.stringify({ response: moved.value, statements: firstMoveSql.length })).toBe(200);
+  expect(moved.value).toEqual({ catalogueId, revisionId: expect.any(String) });
   const movedRevisionId = moved.value.revisionId as string;
   expect(movedRevisionId).not.toBe(seedRevisionId);
 
