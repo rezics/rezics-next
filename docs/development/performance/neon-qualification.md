@@ -8726,3 +8726,66 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/cur
 
 [A runner and scope](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/README.md) ·
 [Source and input checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/input-match.log)
+
+A `mxfwt922-72017638` passed 94 fixture assertions in one execution.
+The source-bound command took 772.25 seconds on A and 1,221.52 seconds
+end to end. The change to Fact indexes required analysis of 2,523 SQL
+files, which took 342.75 seconds. The 20-second offer used one listener,
+32 Normal permits, a 32-entry Normal queue, 40 data connections, native
+durability and both active publication workers. All 20,000 originals
+were issued and settled. The load generator dropped none.
+
+| Original | Offered/s | Timely correct/s | Failed | Late correct | Unissued | Planned-arrival p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Detail | 750 | 87.45 | 13,212 | 39 | 0 | Unavailable |
+| Complete Search | 150 | 8.85 | 2,796 | 27 | 0 | Unavailable |
+| Durable Create | 100 | 1.30 | 1,968 | 6 | 0 | Unavailable |
+| Total | 1,000 | 97.60 | 17,976 | 72 | 0 | Unavailable |
+
+Every route had fewer than 95% timely correct arrivals. The conditional
+p95 among successful responses was 687.65 ms for Detail, 2,458.85 ms for
+complete Search and 1,953.05 ms for Create. Both indexes held all 32
+acknowledged Creates, including the six late successes. One replay
+returned the exact acknowledged HTTP 201 response.
+
+| Queue sample | Subject positions | Subject oldest (ms) | Discovery positions | Discovery oldest (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Before offer | 0 |  | 0 |  |
+| At client drain | 3 | 87.987 | 8 | 99.512 |
+| After observation | 0 |  | 0 |  |
+
+The queue samples give no peak age during the offer. The diagnostic
+uses a fresh seed with its own exact reference, so a comparison with
+`mxfuv88z-ad61134e` cannot isolate the effect of the rollback or birth
+changes.
+
+The first Search step returned 312 exact pages. The Normal entry queue
+refused 2,659 first pages at its cap and displaced six more. Twenty-three
+first pages returned `index_not_ready`. Of 312 continuations, 220 were
+exact, 33 were refused by the continuation queue, 17 returned
+`index_not_ready`, and 42 returned `search_restart_required`. All 42
+joined a native `rank_stock_final_unproved` observation by request ID.
+Their median response time was 485.5 ms. The current enum identifies the
+composite read-only closing proof. It cannot identify whether stock
+custody, the copy cut, an authority revision, parent coverage or keyword
+identity failed. The final linked Detail returned 204 exact results and
+16 Normal continuation queue refusals.
+
+Recovering all observed FINAL restarts could add at most 2.1 journeys/s
+in this offer. Completing every exact first page would still cap the
+observed offer at 15.6 journeys/s. Prioritize reducing work per exact
+first page before starting another full mixed run. The issuer gives
+each new Book the selected Search keyword and its minimum word count.
+Its distinct title keeps it outside the expected text results, but
+the native registered copy cut proves pending changes by keyword and
+word count. Switching a missing global cut to that proof alone cannot
+authorize those pending births. The previous engine recheck already
+lost throughput in a matched run. Keep the current proof. Investigate
+FINAL with a condition-specific read on the original snapshot before
+changing freshness or disclosure. The original 750/150/100 acceptance
+remains open.
+
+[A command and source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/native-a.jsonl) ·
+[Full grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/grade.json) ·
+[Native 409 attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/continuation-origin.json) ·
+[Matched engine recheck](#matched-a-decision-on-late-cut-recovery)
