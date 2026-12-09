@@ -9923,13 +9923,35 @@ The focused runner now recognizes this native Search fixture
 as owning its Web server. The router check passed seven cases
 and 52 assertions, including its existing shared-server cases.
 
+A `mxg8h165-27e74764` ran the serial phases on `2a8558797c988`.
+The slot wait was 1.751 seconds. Preparation took 468.880 seconds,
+including 423.226 seconds in pressure bands and healthy dwell,
+34.269 verifying source, and 4.754 restoring dependencies. The
+production Worker built in 109.671 seconds before fixture startup.
+The fixture reused all 2,523 SQL analyses. The Worker reached HTTP
+readiness with 3.33 GiB charged to the command cgroup. The full
+run touched its 8 GiB limit with no OOM kill.
+
+The two fixture Creates returned 201. The test then stopped at
+its 30-second Subject projection cutoff with `503 index_not_ready`.
+The Subject generation was reconciled without its fenced publication
+pass and the Subject alias still returned 404. The test never reached
+the facet refusal, Discovery results or SSR request-count assertions.
+`b730587ff20f8` waits for both native aliases within a shared bounded
+fixture phase before the two exact result checks. B started the
+follow-up using the Worker prebuild and its existing SQL snapshot.
+
 Bind each live check to its own unchanged verification checkout.
 Keep edits and evidence outside that checkout. Place the next
 independent batch using host pressure, measured preparation,
 and the cache identity for that batch. A owns the matched mixed
 capacity workload and can take native checks outside a reserved
-measurement window. The Web verification moved to A after B's
-terminal failure. C retained the independent cleanup work.
+measurement window. B takes the compatible Web fixture when ready.
+C takes independent Kernel, database and recovery cases. Group
+checks sharing a fixture under one launch and carry forward valid
+receipts for already verified cases. Look beyond slot acquisition at
+each host's recent preparation receipts before assigning another
+heavy batch. Check pressure on the target even when its cache is warm.
 
 [Cold B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web.log) ·
 [Warm B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-warm.log) ·
