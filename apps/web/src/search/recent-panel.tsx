@@ -24,6 +24,7 @@ const rowClass = cn(
   'h-auto min-h-6 min-w-0 flex-1 justify-start gap-3 whitespace-normal px-2 text-start',
 );
 export function RecentPanel({
+  expanded = true,
   history,
   recent,
   onSelect,
@@ -33,6 +34,7 @@ export function RecentPanel({
   global = true,
   query = '',
 }: {
+  expanded?: boolean;
   language?: string;
   global?: boolean;
   query?: string;
@@ -43,6 +45,7 @@ export function RecentPanel({
   loadRealmDiscovery?: SearchRealmDiscoveryLoader | undefined;
   onQuery?: ((query: string) => void) | undefined;
 }) {
+  const [shown, setShown] = useState(expanded);
   const [all, setAll] = useState(false);
   const entries = history?.entries ?? [];
   const visibleEntries = entries.slice(0, all ? 32 : 5);
@@ -67,6 +70,9 @@ export function RecentPanel({
           : history?.sync === 'pending'
             ? m.header_search_history_pending({}, options)
             : undefined;
+  // Keep rendered discovery through the exit animation. A chunk arriving during dismissal cannot start it.
+  if (expanded && !shown) setShown(true);
+  if (!shown) return null;
   return (
     <div data-search-discovery className="px-2 py-4">
       {recent ?? (

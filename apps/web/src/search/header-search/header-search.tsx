@@ -6,6 +6,8 @@ import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { cn } from '@rezics/ui/utils';
 import { ArrowLeft, ArrowUp, FileText, Search, SlidersHorizontal } from 'lucide-react';
 import {
+  lazy,
+  Suspense,
   useEffect,
   useId,
   useLayoutEffect,
@@ -47,7 +49,7 @@ import {
   loadScopedHeaderSuggestions,
   type HeaderSuggestionLoader,
 } from './suggestions';
-import { RecentPanel, type SearchDiscovery } from '../recent-panel';
+import type { RecentPanel as RecentPanelView, SearchDiscovery } from '../recent-panel';
 import type { SearchRealmDiscoveryLoader } from '../realm-discovery-section';
 import { applyRecentSearch, type RecentEntry, type RecentHistory } from '../recent-history';
 import { nextSuggestion, startTypeahead, validSuggestionText } from '../typeahead';
@@ -68,6 +70,20 @@ import { useSearchOverlayPosition } from './overlay-position';
 
 const compactSearch = '(max-width: 1023px)';
 const retryableSuggestions = ['error', 'unavailable', 'preparing', 'restart'];
+const RecentPanel = lazy<typeof RecentPanelView>(() =>
+  import('../recent-panel').then(
+    ({ RecentPanel }) => ({ default: RecentPanel }),
+    () => ({
+      default: function RecentPanelUnavailable({ expanded, language }) {
+        return expanded ? (
+          <p role="status" className="px-4 py-5 text-sm text-muted-foreground">
+            {m.search_suggestions_unavailable({}, { locale: language as never })}
+          </p>
+        ) : null;
+      },
+    }),
+  ),
+);
 
 function formatSuggestionDate(value: string, precision: 'year' | 'month' | 'day', locale: string): string {
   const [year, month, day] = value.split('-');
@@ -173,12 +189,14 @@ export type HeaderSearchProps = {
   loadScopedSuggestions?: HeaderSuggestionLoader;
   onNavigate?(href: string, scope?: SearchScope): void;
   hostPath?: string;
-  overlay?: {
-    results: ReactNode;
-    historyKey: string;
-    admitReturnComposer?: (composer: HTMLElement) => boolean;
-    dismiss(): void;
-  } | undefined;
+  overlay?:
+    | {
+        results: ReactNode;
+        historyKey: string;
+        admitReturnComposer?: (composer: HTMLElement) => boolean;
+        dismiss(): void;
+      }
+    | undefined;
   /** Resolve a member's list presentation only when supplied by the read. Otherwise use its own type. */
   suggestionRatio?: ((suggestion: SuggestionResult['subjects'][number]) => CoverRatio | undefined) | undefined;
   /** Reserved named empty action slot. No action is rendered. */
@@ -640,17 +658,28 @@ export function HeaderSearchView({
                           className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', resultsOpen && 'max-h-48')}
                         >
                           {!query.trim() && (
-                            <RecentPanel
-                              recent={recent}
-                              language={locale}
-                              query={query}
-                              global={!scope}
-                              history={history}
-                              discovery={discovery}
-                              loadRealmDiscovery={loadRealmDiscovery}
-                              onSelect={onRecent}
-                              onQuery={onQuery}
-                            />
+                            <Suspense
+                              fallback={
+                                expanded ? (
+                                  <p role="status" className="px-4 py-5 text-sm text-muted-foreground">
+                                    {m.header_search_loading({}, messageOptions)}
+                                  </p>
+                                ) : null
+                              }
+                            >
+                              <RecentPanel
+                                expanded={expanded}
+                                recent={recent}
+                                language={locale}
+                                query={query}
+                                global={!scope}
+                                history={history}
+                                discovery={discovery}
+                                loadRealmDiscovery={loadRealmDiscovery}
+                                onSelect={onRecent}
+                                onQuery={onQuery}
+                              />
+                            </Suspense>
                           )}
                           {status && (
                             <p id={`${id}-status`} role="status" className="px-4 py-5 text-sm text-muted-foreground">

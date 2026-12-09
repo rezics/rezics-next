@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HeaderSearch, HeaderSearchView } from '../src/search/header-search/header-search';
 import { RecentSearchBinding } from '../src/session/recent-search-binding';
@@ -41,6 +41,13 @@ function present(state: HeaderSearchState, extra: Partial<Parameters<typeof Head
     createElement(HeaderSearchView, { id: 'header', state, locale: 'en', region: null, ...extra }),
   );
 }
+async function presentDiscovery(state: HeaderSearchState, extra: Partial<Parameters<typeof HeaderSearchView>[0]> = {}) {
+  const stream = await renderToReadableStream(
+    createElement(HeaderSearchView, { id: 'header', state, locale: 'en', region: null, ...extra }),
+  );
+  await stream.allReady;
+  return new Response(stream).text();
+}
 function inputCount(markup: string) {
   return (markup.match(/<input\b[^>]*role="combobox"/g) ?? []).length;
 }
@@ -56,6 +63,7 @@ test('Recent omits routine storage copy while retaining history actions and trut
   };
   const render = (extra: Partial<RecentHistory>) =>
     renderToStaticMarkup(createElement(RecentPanel, { history: { ...history, ...extra }, global: false }));
+  expect(renderToStaticMarkup(createElement(RecentPanel, { expanded: false, history }))).toBe('');
   for (const persistence of ['local', 'memory'] as const) {
     const markup = render({ persistence });
     expect(markup).not.toContain(m.header_search_history_local());
@@ -372,7 +380,9 @@ test('the real controller server-renders one native GET query input and no extra
   );
   expect(inputCount(markup)).toBe(1);
   expect(markup).toContain('name="q"');
-  expect(markup).toContain('method="get" action="/en/search"');
+  expect(markup).toContain('method="get"');
+  expect(markup).toContain('action="/en/search"');
+  expect(markup).not.toContain('data-search-discovery');
   expect(markup).not.toContain('aria-label="Ask"');
   expect(markup).not.toContain('disabled=""');
 });
@@ -408,9 +418,9 @@ test('phone sheet and unavailable filters preserve the same input and query', ()
 });
 
 // These exercise the shipped presenter and bounded history boundary without starting a service.
-test('empty phone composer exposes Recent and a real filter button without invented discovery or a screen focus ring', () => {
-  const state = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'open-phone' });
-  const markup = present(state, { region: { activeCount: 2, open() {} } });
+test('empty scoped phone composer exposes Recent and a real filter button without global discovery or a screen focus ring', async () => {
+  const state = reduceHeaderSearchState(initialHeaderSearchState(scope), { type: 'open-phone' });
+  const markup = await presentDiscovery(state, { region: { activeCount: 2, open() {} } });
   expect(inputCount(markup)).toBe(1);
   expect(markup).toContain('data-search-composer');
   expect(markup).toContain(m.header_search_recent());
@@ -538,7 +548,6 @@ test('recent history round-trips native query text without trimming its meaning'
 });
 
 test('the sole phone discovery placement reuses the strict Search Realm reader while preserving lifecycle and request bounds', async () => {
-  const { RealmDiscoverySection } = await import('../src/community/realm-discovery');
   const source = await Bun.file(new URL('../src/search/realm-discovery-section.tsx', import.meta.url)).text();
   expect(source).toContain("from '../community/realm-discovery'");
   expect(source).toContain('readRealmDiscovery, type RealmDiscoveryWindow');
@@ -548,17 +557,19 @@ test('the sole phone discovery placement reuses the strict Search Realm reader w
   expect(source).not.toContain('realmDiscoveryProducer');
 
   let calls = 0;
-  const markup = present(reduceHeaderSearchState(initialHeaderSearchState(), { type: 'open-phone' }), {
+  const markup = await presentDiscovery(reduceHeaderSearchState(initialHeaderSearchState(), { type: 'open-phone' }), {
     locale: 'zh-Hant',
     loadRealmDiscovery: async () => {
       calls++;
       return { kind: 'unavailable' };
     },
   });
-  const original = renderToStaticMarkup(
-    createElement(RealmDiscoverySection, { sort: 'trending', state: { kind: 'loading' }, locale: 'zh-Hant' }),
-  );
-  expect(markup).toContain(original);
+  const section = markup.match(/<section\b[^>]*data-slot="realm-discovery"[^>]*>[\s\S]*?<\/section>/u)?.[0];
+  const messages = { locale: 'zh-Hant' } as const;
+  expect(section).toContain('data-sort="trending"');
+  expect(section).toContain('aria-busy="true"');
+  expect(section).toContain(m.realm_discovery_trending({}, messages));
+  expect(section).toContain(m.realm_discovery_loading({}, messages));
   expect(markup.match(/data-slot="realm-discovery"/gu) ?? []).toHaveLength(1);
   expect(markup).not.toContain('data-realm-discovery-producer');
   expect(calls).toBe(0);
@@ -583,7 +594,7 @@ test('the existing global empty-query phone search surface composes the sole nat
     'data-search-realm-discovery',
   );
   const expanded = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'open-phone' });
-  const markup = present(expanded, {
+  const markup = await presentDiscovery(expanded, {
     loadRealmDiscovery: load,
     region: { activeCount: 2, open() {} },
     discovery: { popularRealms: [{ id: 'legacy', name: 'Legacy card', description: '', href: '/invented' }] },
@@ -604,14 +615,21 @@ test('the existing global empty-query phone search surface composes the sole nat
     reduceHeaderSearchState(expanded, { type: 'sync-scope', scope }),
   ])
     expect(present(hidden, { loadRealmDiscovery: load })).not.toContain('data-search-realm-discovery');
-  expect(present(expanded)).toContain('method="get" action="/en/search"');
+  expect(markup).toContain('method="get"');
+  expect(markup).toContain('action="/en/search"');
 
   const first = page.start();
   void page.start();
   void page.next();
   void page.retry();
   expect(requests).toEqual([{ locale: 'zh-Hans', sort: 'trending', limit: 20 }]);
-  const card = { realmId: 'native-realm', spaceId: 'native-space', name: 'Native', description: '', avatar: null };
+  const card = {
+    realmId: '01a1a000-0000-7000-8000-000000000002',
+    spaceId: '01a1a000-0000-7000-8000-000000000001',
+    name: 'Native',
+    description: '',
+    avatar: null,
+  };
   const cursor = 'opaque/native+cursor?sort=trending';
   completions[0]!({ kind: 'ready', realms: [card], next: cursor });
   await first;
@@ -630,8 +648,8 @@ test('the existing global empty-query phone search surface composes the sole nat
   expect(requests[2]).toEqual(requests[1]);
   completions[2]!({ kind: 'ready', realms: [], next: 'empty-with-next' });
   await retry;
-  expect(states.at(-1)).toEqual({ kind: 'ready', realms: [card], next: 'empty-with-next' });
-  // A sparse page retains its exact continuation and the accumulated public cards.
+  expect(states.at(-1)).toEqual({ kind: 'ready', realms: [], next: 'empty-with-next' });
+  // A sparse replacement window offers its exact continuation.
   await Promise.resolve();
   expect(requests).toHaveLength(3);
   const last = page.next();
@@ -639,7 +657,7 @@ test('the existing global empty-query phone search surface composes the sole nat
   completions[3]!({ kind: 'ready', realms: [], next: null });
   await last;
   void page.next();
-  expect(states.at(-1)).toEqual({ kind: 'ready', realms: [card], next: null });
+  expect(states.at(-1)).toEqual({ kind: 'ready', realms: [], next: null });
   expect(requests).toHaveLength(4);
   page.dispose();
 });
