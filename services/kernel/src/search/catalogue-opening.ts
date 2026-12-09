@@ -6,6 +6,7 @@ import type { PublicFilterConsumerContext } from './public-filter-consumer-contr
 export type CatalogueOpening = Readonly<{
   generation: number;
   meaning?: Readonly<{ digest: string; release: FilterRelease }> | undefined;
+  admitSortFormat?: () => void;
 }>;
 
 const openings = new WeakMap<

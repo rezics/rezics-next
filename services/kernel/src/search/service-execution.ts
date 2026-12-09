@@ -1467,11 +1467,24 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         admitted && containsCalendarRange(admitted)
           ? await indexRequest(() => readSubjectCalendarQueryFormat(client, prefix, generation))
           : undefined;
-      const readFormat = () => indexRequest(() => readSubjectSortFormat(client, prefix, generation));
-      const format = formats
-        ? formats.sortFormat
-        : await (bookPage ? (bookPage.sortFormat ??= readFormat()) : readFormat());
-      if (format !== SUBJECT_SORT_FORMAT) throw indexNotReady();
+      const canReadTerminal =
+        !geo &&
+        !request.cursor &&
+        !readContext?.savedCollection &&
+        !preparedScope &&
+        !rating &&
+        text &&
+        sort === 'relevance';
+      const shareTerminalMapping = canReadTerminal && publicFilters && !bookPage && !formats;
+      let sortFormatAdmitted = false;
+      const assertSortFormat = async () => {
+        const readFormat = () => indexRequest(() => readSubjectSortFormat(client, prefix, generation));
+        const format = formats
+          ? formats.sortFormat
+          : await (bookPage ? (bookPage.sortFormat ??= readFormat()) : readFormat());
+        if (format !== SUBJECT_SORT_FORMAT) throw indexNotReady();
+      };
+      if (!shareTerminalMapping) await assertSortFormat();
       const calendarFormat = formats?.calendarFormat ?? null;
 
       const compiledText = text ? compileText(text, { field: 'search_text', prefix: 't' }) : undefined;
@@ -1893,15 +1906,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (rankedCursor && rank?.state !== 'ready') throw new ProblemError('search_restart_required');
         const rankPage = rank?.state === 'ready' ? rank : undefined;
         const terminal =
-          !rankPage &&
-          !geo &&
-          !request.cursor &&
-          !readContext?.savedCollection &&
-          !preparedScope &&
-          !rating &&
-          text &&
-          sort === 'relevance' &&
-          runtime?.readTerminalSubject
+          !rankPage && canReadTerminal && runtime?.readTerminalSubject
             ? await indexRequest(() =>
                 runtime.readTerminalSubject!(
                   capturePlan,
@@ -1910,10 +1915,16 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                     : catalogueOpeningContext(deadline, pool, rawClient, prefix, {
                         generation,
                         meaning: native ?? undefined,
+                        ...(shareTerminalMapping && {
+                          admitSortFormat: () => {
+                            sortFormatAdmitted = true;
+                          },
+                        }),
                       }),
                 ),
               )
             : undefined;
+        if (shareTerminalMapping && !sortFormatAdmitted) await assertSortFormat();
         if (terminal && text) retainedText = currentTextForIncarnation(physicalTarget, terminal.incarnation);
         const terminalCandidates = terminal ? await checkCandidates(terminal.hits) : undefined;
         if (runtime && !rankPage && !terminal) {

@@ -235,25 +235,24 @@ test('mounted terminal Catalogue reuses the opening alias and release and reject
   let mappingStart: number | undefined;
   let terminalStart: number | undefined;
   const warm = await captureForegroundEngineRequests(read, ({ path }) => {
-    if (path === `/${index}/_mapping`) mappingStart ??= trace.records.length;
+    if (path === `/${index}`) mappingStart ??= trace.records.length;
     if (path === `/${index}/_stats/docs,refresh`) terminalStart ??= trace.records.length;
   }).finally(() => trace.close());
   expect(status(warm.value, 200).body.subjects).toEqual(first.body.subjects);
   expect(warm.value.body.next).toBeNull();
-  assert(mappingStart !== undefined && terminalStart !== undefined && mappingStart <= terminalStart);
+  assert(mappingStart !== undefined && terminalStart !== undefined && terminalStart <= mappingStart);
   const sql = trace.records.map(({ statement }) => statement);
   const releaseRead = (statement: string) =>
     statement.includes('SELECT digest, head\nFROM semantic.definition_activation');
   // Other stages read Definitions for their own decisions. The terminal opening reuses this request's body.
-  expect(sql.slice(0, mappingStart).some(releaseRead)).toBe(true);
-  expect(sql.slice(mappingStart, terminalStart).some(releaseRead)).toBe(false);
-  expect(sql.slice(terminalStart).some(releaseRead)).toBe(true);
+  expect(sql.slice(0, terminalStart).some(releaseRead)).toBe(true);
+  expect(sql.slice(terminalStart, mappingStart).some(releaseRead)).toBe(false);
+  expect(sql.slice(mappingStart).some(releaseRead)).toBe(true);
   expect(sql.filter((statement) => statement.startsWith('/* semantic.terminal-population */'))).toHaveLength(2);
   expect(warm.requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
     resolve,
-    `GET /${index}/_mapping`,
     `GET /${index}/_stats/docs,refresh`,
-    `GET /${index}/_mapping/field/search_text`,
+    `GET /${index}`,
     `POST /${index}/_mtermvectors`,
     `POST /${index}/_search`,
     `GET /${index}/_stats/docs,refresh`,

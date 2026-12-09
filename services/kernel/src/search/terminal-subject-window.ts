@@ -4,6 +4,7 @@ import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-
 import type { OpenSearch } from './opensearch.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { prepareTerminalPostings, terminalMatchedHit, terminalProfileQuery } from './terminal-postings.ts';
+import { readSubjectTerminalTextMapping } from './indices.ts';
 import { compileText } from './text.ts';
 import { compileMatchEvidence, readSubjectMatchEvidencePage } from './match-evidence.ts';
 import { assertCompleteSearch } from './complete-search.ts';
@@ -60,6 +61,7 @@ export async function prepareTerminalSubjectWindow(
   target: string,
   input: PublicFilterConsumerCaptureInput,
   deadline: number,
+  admitSortFormat?: () => void,
 ) {
   const capture = structuredClone(input);
   const slots = capture.pageSize;
@@ -76,7 +78,19 @@ export async function prepareTerminalSubjectWindow(
   )
     return;
   const domain = terminalSubjectCandidateLimit(slots);
-  const posting = await prepareTerminalPostings(search, target, capture.text, domain, deadline);
+  const posting = await prepareTerminalPostings(
+    search,
+    target,
+    capture.text,
+    domain,
+    deadline,
+    admitSortFormat &&
+      (async (engine, index, work, opening) => {
+        const field = await readSubjectTerminalTextMapping(engine, index, opening.uuid, work);
+        admitSortFormat();
+        return field;
+      }),
+  );
   if (!posting) return;
 
   const text = compileText(capture.text, { field: 'search_text', prefix: 't' });

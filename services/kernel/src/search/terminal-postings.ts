@@ -182,7 +182,12 @@ export async function prepareTerminalPostings(
   ast: TextNode,
   slots: number,
   deadline: number,
-  readField = readPhysicalTextField,
+  readField: (
+    search: OpenSearch,
+    target: string,
+    work: SearchRequestWork,
+    opening: PhysicalPrimary,
+  ) => Promise<unknown> = readPhysicalTextField,
 ): Promise<TerminalPostings | undefined> {
   const operands = mandatoryOperands(ast).slice(0, 8);
   if (!operands.length) return;
@@ -199,7 +204,7 @@ export async function prepareTerminalPostings(
   const reader = await readTerminalReader(search, target, work());
   if (!reader) return;
   const opening = reader.primary;
-  const field = await readField(search, target, work());
+  const field = await readField(search, target, work(), opening);
   if (
     typeof field !== 'object' ||
     field === null ||

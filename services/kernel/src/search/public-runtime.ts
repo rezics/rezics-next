@@ -570,6 +570,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       target: string,
       plan: Input,
       deadline: number,
+      admitSortFormat?: () => void,
     ) => Promise<
       | { incarnation: string; execute(start: object): Promise<{ hits: readonly Hit[]; receipt: object } | undefined> }
       | undefined
@@ -582,10 +583,12 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     const { release, active, target } = await openSubjectPublication(context, undefined, undefined, opening);
     if (plan.generation !== active) throw new ProblemError('search_restart_required');
     const search = requestSearch(context);
-    const window = await prepare(search, config.prefix, target, plan, context.deadline).catch((error: unknown) => {
-      if (error instanceof OpenSearchError && [400, 403, 404].includes(error.status)) return undefined;
-      throw error;
-    });
+    const window = await prepare(search, config.prefix, target, plan, context.deadline, opening?.admitSortFormat).catch(
+      (error: unknown) => {
+        if (error instanceof OpenSearchError && [400, 403, 404].includes(error.status)) return undefined;
+        throw error;
+      },
+    );
     if (!window) return;
     const start = await binding.beginTerminalSubject(
       {

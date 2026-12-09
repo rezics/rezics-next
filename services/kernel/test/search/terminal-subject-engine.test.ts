@@ -36,6 +36,25 @@ test('a single ranked reader survives concurrent refresh, binds every examined r
       pageSize: 2,
       generation: 1,
     };
+    let vectors = 0;
+    const moved: OpenSearch = {
+      ...native,
+      async request<T>(...args: Parameters<OpenSearch['request']>) {
+        const answer = await native.request<T>(...args);
+        if (args[1] === `/${target}/_mtermvectors`) vectors++;
+        if (args[0] === 'GET' && args[1] === `/${target}`) {
+          const body = answer.body as Record<string, { settings: { index: { uuid: string } } }>;
+          body[target]!.settings.index.uuid = 'different-physical-allocation';
+        }
+        return answer;
+      },
+    };
+    await expect(
+      prepareTerminalSubjectWindow(moved, prefix, target, plan, Date.now() + 5_000, () => {
+        throw new Error('The replacement mapping qualified the opened reader');
+      }),
+    ).rejects.toThrow('Terminal Subject mapping changed physical allocation');
+    expect(vectors).toBe(0);
     let ranked = 0;
 
     const changing: OpenSearch = {
@@ -53,7 +72,11 @@ test('a single ranked reader survives concurrent refresh, binds every examined r
         return answer;
       },
     };
-    const candidate = await prepareTerminalSubjectWindow(changing, prefix, target, plan, Date.now() + 20_000);
+    let mappingAdmitted = false;
+    const candidate = await prepareTerminalSubjectWindow(changing, prefix, target, plan, Date.now() + 20_000, () => {
+      mappingAdmitted = true;
+    });
+    expect(mappingAdmitted).toBe(true);
     expect(candidate).toBeDefined();
     const start = {};
     const measured = await candidate!.execute(start);

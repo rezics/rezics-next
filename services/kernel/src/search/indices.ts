@@ -452,7 +452,20 @@ type SubjectMappingObservation = {
   matchAtoms: boolean;
   activatedAt: string | null;
   ratingCompatible: boolean;
+  searchTextMapping: unknown;
 };
+
+function subjectIndexEntry(response: { status: number; body: unknown }, index: string) {
+  if (
+    !record(response) ||
+    response.status !== 200 ||
+    !record(response.body) ||
+    Object.keys(response.body).length !== 1 ||
+    !record(response.body[index])
+  )
+    throw new SearchUnavailableError('Subject generation mapping is missing or malformed');
+  return response.body[index];
+}
 
 export async function readSubjectMapping(
   search: OpenSearch,
@@ -470,14 +483,12 @@ export async function readSubjectMapping(
     throw error;
   }
 
+  return decodeSubjectMapping(subjectIndexEntry(response, index).mappings, mode);
+}
+
+function decodeSubjectMapping(mappings: unknown, mode: 'current' | 'historical'): SubjectMappingObservation {
   const unavailable = () => new SearchUnavailableError('Subject generation mapping is missing or malformed');
-  if (!record(response) || response.status !== 200 || !record(response.body)) throw unavailable();
-  const names = Object.keys(response.body);
-  if (names.length !== 1 || names[0] !== index) throw unavailable();
-  const indexMapping = response.body[index];
-  if (!record(indexMapping) || !record(indexMapping.mappings) || !record(indexMapping.mappings.properties))
-    throw unavailable();
-  const mappings = indexMapping.mappings;
+  if (!record(mappings) || !record(mappings.properties)) throw unavailable();
   let metadata: Record<string, unknown> = {};
   if (Object.hasOwn(mappings, '_meta')) {
     if (!record(mappings._meta)) throw unavailable();
@@ -520,7 +531,31 @@ export async function readSubjectMapping(
     activatedAt,
     ratingCompatible:
       compatible(properties.rating_score, 'double') && compatible(properties.rating_prior_epoch, 'long'),
+    searchTextMapping: properties.search_text,
   };
+}
+
+/** Admit the ordinary Catalogue format and its analyzer on the terminal reader's physical allocation. */
+export async function readSubjectTerminalTextMapping(
+  search: OpenSearch,
+  index: string,
+  uuid: string,
+  work: SearchRequestWork,
+): Promise<unknown> {
+  const entry = subjectIndexEntry(
+    await search.request('GET', `/${index}`, undefined, {
+      query: { filter_path: '*.settings.index.uuid,*.mappings,error,status' },
+      work,
+    }),
+    index,
+  );
+  const settings = record(entry.settings) ? entry.settings.index : undefined;
+  if (!record(settings) || settings.uuid !== uuid)
+    throw new SearchUnavailableError('Terminal Subject mapping changed physical allocation');
+  const mapping = decodeSubjectMapping(entry.mappings, 'current');
+  if (mapping.sortFormat !== SUBJECT_SORT_FORMAT)
+    throw new SearchUnavailableError('Subject generation requires the current sort format');
+  return mapping.searchTextMapping;
 }
 
 /** An interrupted rebuild can reuse its checkpoints only for this physical writer format. */
