@@ -9554,3 +9554,69 @@ preparation.
 
 [Pair source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/d546e55ccf6149b5a071ec65685a4ace126f2a33-paired/native-a.jsonl) ·
 [Exact pair, return timing and queue cuts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/d546e55ccf6149b5a071ec65685a4ace126f2a33-paired/comparison.json)
+
+### Current composed single-A result
+
+A `mxg3osmd-c9e1f96a` tested `8413080026903` in isolation. Its
+one CLI listener used 32 Normal permits, 32 queue entries, 40
+data connections, durable PostgreSQL and both publication workers.
+This pin includes composed same-key Detail sharing, the terminal
+Catalogue mapping change and the Identity Epoch pending index.
+The later unused public-dirty index removal has its own native
+qualification. The A fixture used the existing arrival schedule
+and canonical grader with a freshly generated seed, actor/Detail
+roster and exact result reference.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/current-composed-a/run-a.sh 8413080026903 --run-a
+```
+
+All 20,000 originals were issued and settled. The fixture passed
+80 expectations with zero reruns. Capacity missed each target.
+
+| Original | Offered/s | Timely correct/s | Failed | Late correct | Unissued | Successful HTTP p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 111.00 | 12,736 | 44 | 0 | 828.0 ms |
+| Search through linked Detail | 150 | 3.70 | 2,907 | 19 | 0 | 3,166.2 ms |
+| Durable Create | 100 | 1.10 | 1,975 | 3 | 0 | 1,950.2 ms |
+
+Every route completed fewer than 95% correctly within the offer,
+so planned-arrival p95 and p99 have no finite score. Subject and
+Discovery each held all 25 acknowledged Creates. Exact replay
+returned the original 201. Both queues had zero pending positions
+and no oldest pending age before offer, at client drain and after
+observation. These cuts leave the peak in-window backlog unmeasured.
+
+Normal entry rejected 2,732 Search first pages at its cap. The
+exact first, continuation and linked Detail counts were 166, 101
+and 93. All 44 continuation restarts joined the composite stock
+rank FINAL refusal, with a 586 ms median second request and a
+median zero-millisecond client gap. That branch still needs its
+individual rank, keyword and parent outcomes distinguished before
+changing the proof. Recovering every observed restart would add
+at most 2.20 complete journeys/s in this offer.
+
+The 171 first-page permit intervals held 677.03 ms per exact
+first page through drain, with zero trace overflow. At 150 first
+pages/s that cost alone implies 101.55 Normal permits. The
+current 32-permit pool allows 213.33 ms per first page even if
+every permit serves first pages. Reducing the measured work by
+at least 68.49% would clear only that initial bound. The next
+serving comparison needs a reduction in the native ranked opening
+and FINAL work large enough to change this bound. The reconstructed
+seed and reference support current acceptance and leave the effect
+size of individual commits to the matched local receipts.
+
+The host prepared for 400.06 seconds, with 360.53 seconds in
+pressure bands and dwell. The command took 914.95 seconds and
+analyzed all 2,523 SQL inputs in 387.56 seconds after the schema
+change. Both physical generations were ready 327.78 seconds after
+the listener started. Subject still reached fenced pass three.
+Reserve the next full A run for a combined change with a priced
+gain through complete journeys. The separate large-data and cold
+acceptance gates remain open.
+
+[Source and command receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/native-a.jsonl) ·
+[Exact aggregate grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/grade.json) ·
+[Native boot and workload](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/native-a.log) ·
+[Continuation origin joins](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/continuation-origin.json)
