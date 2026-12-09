@@ -4,7 +4,11 @@ import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { parseText } from '@rezics/search-text';
 import type { Access, AccountActor } from '../../src/request/access.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { currentDiscoveryCandidates, currentDiscoveryPrimaryCandidates } from '../../src/search/discovery-current.ts';
+import {
+  currentDiscoveryCandidates,
+  currentDiscoveryPrimaryCandidates,
+  type SubjectHomePositionObservation,
+} from '../../src/search/discovery-current.ts';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
@@ -1082,6 +1086,7 @@ test('published Book cards retain only an epoch-bound proof of an unrelated home
   const initialBookTerms = new Map([[partition, { partition, position: 3n, epoch: 1, subjects: [live] }]]);
   const candidate = hit(1);
   let final: SubjectAnchorSnapshot = { partition, position: 3n, epoch: 1, subjects: [live] };
+  const refusedHomes: SubjectHomePositionObservation[] = [];
   owner.source.read = unused;
   owner.source.readAnchors = async (ids, _deadline, original) => {
     expect(ids).toEqual([live.id]);
@@ -1095,6 +1100,9 @@ test('published Book cards retain only an epoch-bound proof of an unrelated home
       textQuery: parseText('Public'),
       currentTextProjection: 'terms',
       currentTextMatches: async (subject) => subject.labels.some(({ value }) => value.includes('Public')),
+      observeSubjectRefusal(reason, home) {
+        if (reason === 'subject_home_position_changed' && home) refusedHomes.push(home);
+      },
     });
   const stable = await read();
   expect([...stable.keys()]).toEqual([candidate]);
@@ -1106,6 +1114,12 @@ test('published Book cards retain only an epoch-bound proof of an unrelated home
   await expect(read()).rejects.toMatchObject({ code: 'search_restart_required' });
   final = { ...final, epoch: 1, subjects: [{ ...live, visibility: 'hidden', securityRevision: 2 }] };
   await expect(read()).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(refusedHomes).toEqual(
+    [
+      { epoch: 1, position: '4', bookUnchangedSince: '2' },
+      { epoch: 2, position: '4', bookUnchangedSince: '3' },
+    ].map((closing) => ({ partition, openingPosition: '3', original: { epoch: 1, position: '3' }, closing })),
+  );
 });
 
 test.each(['full snapshot', 'candidate terms'] as const)(

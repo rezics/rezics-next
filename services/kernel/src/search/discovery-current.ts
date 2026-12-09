@@ -408,6 +408,13 @@ export type DiscoverySubjectRefusal =
   | 'subject_anchor_changed'
   | 'subject_values_changed';
 
+export type SubjectHomePositionObservation = Readonly<{
+  partition: number;
+  openingPosition: string;
+  original?: Readonly<{ epoch: number; position: string }>;
+  closing: Readonly<{ epoch?: number; position: string; bookUnchangedSince?: string }>;
+}>;
+
 /** Membership/summary checking only. Whole-query exclusion/order safety must bracket this operation
  * through the canonical native Source and consumer; returned candidates alone never certify a page.
  */
@@ -435,7 +442,7 @@ type CurrentCandidateContext = DiscoveryReadContext & {
   }>;
   retainBookCandidateClose?(check: BookPageDisclosureCheck): void;
   currentBookTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
-  observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
+  observeSubjectRefusal?(reason: DiscoverySubjectRefusal, home?: SubjectHomePositionObservation): void;
 };
 
 type CurrentCandidateInput<Candidate extends DiscoveryCandidate | DiscoveryEngineHit> = Readonly<{
@@ -731,8 +738,20 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
             : await readSubjectHome(source, partition, ids);
           const baseline = snapshots.get(partition)!;
-          if (!matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, bookPositions.get(partition))) {
-            context.observeSubjectRefusal?.('subject_home_position_changed');
+          const original = bookPositions.get(partition);
+          if (!matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, original)) {
+            context.observeSubjectRefusal?.('subject_home_position_changed', {
+              partition,
+              openingPosition: baseline.position.toString(),
+              ...(original && { original: { epoch: original.epoch, position: original.position.toString() } }),
+              closing: {
+                position: position.toString(),
+                ...(anchors?.epoch !== undefined && { epoch: anchors.epoch }),
+                ...(anchors?.bookUnchangedSince !== undefined && {
+                  bookUnchangedSince: anchors.bookUnchangedSince.toString(),
+                }),
+              },
+            });
             throw new SearchOperationError('search_restart_required');
           }
           const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));

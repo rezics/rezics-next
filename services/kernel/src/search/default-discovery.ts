@@ -52,7 +52,7 @@ import {
   type RetainedDiscoveryRead,
   type RetainedDiscoverySearch,
 } from './discovery-service.ts';
-import type { DiscoverySubjectRefusal } from './discovery-current.ts';
+import type { DiscoverySubjectRefusal, SubjectHomePositionObservation } from './discovery-current.ts';
 import {
   openPreparedBookCardPage,
   type BookCardPublicationReader,
@@ -116,6 +116,7 @@ export type DiscoveryServingObservation = Readonly<{
   witness?: PublicFilterCaptureWitness | undefined;
   homeCost?: ReturnType<ReturnType<typeof createHomeOrderBudget>['observedCost']>;
   remainingAtStartMs?: number;
+  subjectHome?: SubjectHomePositionObservation;
   stage: 'allocation' | 'capture' | 'query' | 'current' | 'presentation' | 'repair' | 'capability' | 'final';
   result:
     | 'no_active_generation'
@@ -842,7 +843,16 @@ export function createDefaultDiscoverySearch(
           },
         }),
         currentTextProjection: 'terms',
-        ...(book && config.observeServing && { observeSubjectRefusal: (reason) => observe('current', reason) }),
+        ...(book &&
+          config.observeServing && {
+            observeSubjectRefusal: (reason, subjectHome) =>
+              config.observeServing?.({
+                generation,
+                stage: 'current',
+                result: reason,
+                ...(subjectHome && { subjectHome }),
+              }),
+          }),
         async prepare(job) {
           // Enqueue on the existing durable default-worker path. No executor is launched by a request.
           work ??= createWorkClient(config.pool.options.connectionString ?? '', config.pool);

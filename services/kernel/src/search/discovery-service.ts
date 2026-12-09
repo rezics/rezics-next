@@ -26,6 +26,7 @@ import {
   currentDiscoveryPrimaryCandidates,
   type BookPageSummaryReader,
   type DiscoverySubjectRefusal,
+  type SubjectHomePositionObservation,
 } from './discovery-current.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { admitDiscoveryPage } from './discovery-http.ts';
@@ -212,7 +213,7 @@ type DiscoveryConfiguration = {
   ): Promise<ConceptFilterExecution | undefined>;
   /** The installed text matcher only consumes public names, aliases and descriptions. */
   currentTextProjection?: 'terms';
-  observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
+  observeSubjectRefusal?(reason: DiscoverySubjectRefusal, home?: SubjectHomePositionObservation): void;
   currentTextMatches?: (
     physicalTarget: string,
     subject: IndexedSubject,
