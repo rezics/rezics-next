@@ -1,18 +1,25 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import assert from 'node:assert/strict';
 import type { Pool } from 'pg';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withBoundedReadConnection } from '../../src/database/pool.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { checkHits } from '../../src/search/disclosure/check.ts';
 import { createCurrentTextMatcher, CURRENT_TEXT_LIMITS } from '../../src/search/disclosure/current-text.ts';
 import { analyzeInstalledMany, requireDevelopmentAnalyzer } from '../../src/search/engine-analysis.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
-import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
+import {
+  createSubjectIndex,
+  readSubjectIndexUuid,
+  subjectAlias,
+  subjectGenerations,
+  subjectIndexName,
+} from '../../src/search/indices.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { terminalProfileQuery } from '../../src/search/terminal-postings.ts';
 import { parseText } from '../../src/search/text.ts';
 import type { HttpResponse, Subject } from '../../../../specs/semantic-driver.ts';
 import { captureForegroundEngineRequests } from './support/composed-page-cost.ts';
+import { readPublicationJobs } from './support/outcome-worker.ts';
 import {
   createReleasedDiscoveryFixture,
   discoveryKey,
@@ -67,8 +74,11 @@ function status(response: HttpResponse, expected: number) {
   expect(response.status, JSON.stringify(response.body)).toBe(expected);
   return response;
 }
-async function ready(body: unknown, expectedIds?: readonly string[]): Promise<HttpResponse> {
-  const deadline = Date.now() + (expectedIds ? 240_000 : 60_000);
+async function ready(
+  body: unknown,
+  expectedIds?: readonly string[],
+  deadline = Date.now() + (expectedIds ? 240_000 : 60_000),
+): Promise<HttpResponse> {
   for (;;) {
     const response = await fixture.request('anonymous', 'POST', '/v1/subjects:search', body);
     if (response.status === 200) {
@@ -153,6 +163,7 @@ test('mounted Catalogue reuses current public Book text without another Analyze 
 }, 300_000);
 
 test('mounted terminal Catalogue reuses the opening alias and rejects an alias change before FINAL', async () => {
+  const deadline = Date.now() + 240_000;
   const title = 'catalogueopeningwitness';
   const created = status(
     await fixture.request(
@@ -164,15 +175,56 @@ test('mounted terminal Catalogue reuses the opening alias and rejects an alias c
     ),
     201,
   ).body.subject as Subject;
-  await fixture.catchUp([{ id: created.id, release: created.release, revision: created.revision }]);
   const query = { text: title, sort: 'relevance', limit: 1, languages: ['en'] };
   const read = () => fixture.request('anonymous', 'POST', '/v1/subjects:search', query);
   const prefix = fixture.search!.indexPrefix;
-  const { active, generations } = await subjectGenerations(search, prefix);
-  assert(active !== null);
-  const index = subjectIndexName(prefix, active);
+  // Wait for the ordinary worker's sealed publication and this exact indexed Subject before trying the terminal query.
+  async function publishedSubject() {
+    let last: unknown;
+    while (Date.now() < deadline) {
+      const jobs = await withBoundedReadConnection(pool, deadline, (client) => readPublicationJobs(client, prefix));
+      const subjects = jobs.filter(({ family }) => family === 'subjects');
+      last = subjects.map(({ generation, phase, home, source_sealed }) => ({ generation, phase, home, source_sealed }));
+      const job = subjects.find(
+        (entry) =>
+          entry.phase === 'active' &&
+          entry.meaning_digest === fixture.release.digest &&
+          entry.fenced_pass &&
+          !entry.fenced &&
+          entry.source_sealed &&
+          entry.source_ack_after === 4096,
+      );
+      if (job) {
+        const { active, generations } = await subjectGenerations(search, prefix);
+        if (
+          active !== null &&
+          job.generation === String(active) &&
+          job.physical_target === subjectIndexName(prefix, active)
+        ) {
+          const index = job.physical_target;
+          const [uuid, count] = await Promise.all([
+            readSubjectIndexUuid(search, prefix, active),
+            search.request<{ count: number; _shards: { failed: number } }>('POST', `/${index}/_count`, {
+              query: { ids: { values: [created.id] } },
+            }),
+          ]);
+          last = { active, uuid, expectedUuid: job.native_incarnation, count: count.body.count };
+          if (
+            uuid === job.native_incarnation &&
+            count.status === 200 &&
+            count.body._shards.failed === 0 &&
+            count.body.count === 1
+          )
+            return { index, generations };
+        } else last = { active, publishedGeneration: job.generation, target: job.physical_target };
+      }
+      await Bun.sleep(Math.min(250, Math.max(0, deadline - Date.now())));
+    }
+    throw new Error(`Terminal Catalogue publication did not settle: ${JSON.stringify(last)}`);
+  }
+  const { index, generations } = await publishedSubject();
   expect((await search.request('POST', `/${index}/_flush`)).status).toBe(200);
-  const first = await ready(query, [created.id]);
+  const first = await ready(query, [created.id], deadline);
   expect(first.body.next).toBeNull();
 
   const resolve = `GET /_resolve/index/${prefix}subjects*`;
