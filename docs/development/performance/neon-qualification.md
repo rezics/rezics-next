@@ -9085,15 +9085,19 @@ graph and route checks above.
 | Home | 2,057,523 → 1,962,488 B | 2,035,388 B | 11,533 ms | 1,480 ms |
 | Book Library | 2,057,860 → 1,962,826 B | 2,036,026 B | 9,584 ms | 1,132 ms |
 
-The combined revision transferred approximately 95 kB less encoded
-JavaScript on each route in the same uncompressed desktop preview.
-The source revisions differ beyond the Inbox and Settings split.
-Both routes exceeded the 250 kB and 250 ms budgets on all three
-visits. The 327 kB client entry alone exceeds the byte budget under
-this transport, and both routes requested it. Keep the verified
-splits. A further cold browser comparison needs a material change
-to the shared client entry and initial route graph. Report asset
-and hydration results independently of functional browser success.
+The retained timing entries contain approximately 95 kB less encoded
+JavaScript on each route. Treat these byte totals as partial. The
+browser harness used the default Resource Timing buffer and retained
+243 or 244 JavaScript entries per visit. A loopback Chromium check
+executed 300 distinct scripts and recorded only 250 timing entries
+with an overflow event. Setting the buffer to 4,096 before navigation
+recorded all 300. The functional assertions and identified resource
+bytes still apply. The 327 kB client entry alone exceeds the 250 kB
+target, and all visits exceeded the 250 ms hydration target. A new
+comparison needs overflow-free resource timings and a byte census
+cross-checked against completed script requests.
+
+[Resource Timing control](/home/edge/projects/rezics/rezics-next/.temp/neon-first-screen-remaining/.temp/first-screen-attribution/resource-buffer-smoke.json)
 
 The host command took 600.49 seconds, including 85.84 seconds for
 the Worker build and 514.52 for the host suite. Its browser test
