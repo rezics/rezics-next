@@ -70,6 +70,9 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
     try {
       await admission.run('normal', { deadline: group.members[0]!.job.deadline }, async (permit) => {
         close();
+        // This permit now owns the sealed roster. A member that needs an
+        // independent retry must acquire its own queue position again.
+        for (const member of group.members) member.release?.();
         const live = group.members.filter(
           ({ settled, job }) => !settled && !job.signal?.aborted && job.deadline > Date.now(),
         );
@@ -149,7 +152,6 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
           : undefined;
         try {
           const { member, prepared } = leader;
-          member.release?.();
           const page = await admission.runNormalMember(permit, member.job, () =>
             member.read(permit, prepared, opening),
           );
@@ -165,7 +167,6 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
             fallback.push(member);
             continue;
           }
-          member.release?.();
           let preparedToRead = false;
           try {
             const borrowed: StockBookRankOpening = {
@@ -204,7 +205,6 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
     } finally {
       close();
       for (const member of fallback) {
-        member.release?.();
         if (!member.settled) member.answer.resolve(individually(admission, member.job, member));
       }
     }

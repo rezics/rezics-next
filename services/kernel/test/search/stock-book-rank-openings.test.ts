@@ -159,10 +159,20 @@ test('a queued Book dispatch shares one opening with its live readers within the
   await unblock();
   try {
     expect(await observed.promise).toBe(deadline);
+    expect(admission.waitingNormal).toBe(1);
+    const competing = [
+      admission.run('normal', { deadline }, async () => 'new ordinary'),
+      admission.run('normal', { deadline }, async () => 'new ordinary'),
+    ];
     abort.abort(new Error('Cancelled while the shared opening read was active'));
     const late = request('late', deadline);
+    expect(admission.waitingNormal).toBe(4);
+    await expect(admission.run('normal', { deadline }, async () => {})).rejects.toMatchObject({
+      admission: { lane: 'normal', stage: 'entry', reason: 'lane_queue_full' },
+    });
     finishOpening.resolve();
     expect(await late).toBe('late');
+    expect(await Promise.all(competing)).toEqual(['new ordinary', 'new ordinary']);
   } finally {
     finishOpening.resolve();
   }
