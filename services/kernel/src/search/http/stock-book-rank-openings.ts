@@ -79,8 +79,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
         const live = group.members.filter(
           ({ settled, job }) => !settled && !job.signal?.aborted && job.deadline > Date.now(),
         );
-        // Only the dispatched members can use this opening observation. A
-        // request admitted during preparation starts its own current observation.
+        // Only requests already present at dispatch can use this opening cut.
         const groupOpening =
           observeOpening && live.length > 1
             ? await observeOpening(Math.max(...live.map(({ job }) => job.deadline)))
@@ -107,12 +106,26 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
         const opened = new Map<Member, { prepared: Prepared }>();
         const peers: StockBookPagePeer[] = [];
         if (leader.member.share) {
+          const late = followers.filter(
+            ({ beforeDispatch, share, settled, job }) =>
+              !beforeDispatch && share && !settled && !job.signal?.aborted && job.deadline > Date.now(),
+          );
+          let lateOpening: GroupOpening | undefined;
+          if (observeOpening && late.length > 1) {
+            try {
+              // The roster is sealed. Every late member predates this observation.
+              lateOpening = await observeOpening(Math.max(...late.map(({ job }) => job.deadline)));
+            } catch {
+              // A late observation cannot settle the already prepared leader.
+              // Late members take their ordinary individual preparation below.
+            }
+          }
           for (const member of followers) {
             const share = member.share;
             if (!share || member.settled) continue;
             try {
               const prepared = await admission.runNormalMember(permit, member.job, () =>
-                member.prepare(permit, member.beforeDispatch ? groupOpening : undefined),
+                member.prepare(permit, member.beforeDispatch ? groupOpening : lateOpening),
               );
               if (member.settled) continue;
               opened.set(member, { prepared });

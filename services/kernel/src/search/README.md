@@ -2300,8 +2300,9 @@ Followers waiting for that permit reserve positions under the normal and shared 
 those reservations and funds a group of up to eight originals. During the leader's preparation the running group
 can admit the same exact query within that bound. Admission after dispatch uses the active group's available
 member slots. The Normal waiting queue retains its existing limits.
-The group reads the current public Search gates once for requests present at dispatch. Later members make their
-own opening observation. Each member prepares and evaluates its own Access decision within its request lifetime.
+The group reads the current public Search gates once for requests present at dispatch. Later peers can share a fresh
+observation after enrollment seals. An unavailable shared observation falls back to each late peer's opening.
+Each member prepares and evaluates its own Access decision within its request lifetime.
 The group seals enrollment before executing its rank. The opener commits its roster in the native work record
 before dispatch. An enrolled reader proves its original roster entry and
 exact retained execution before disclosing its first page. A borrower that finishes a stable native read can

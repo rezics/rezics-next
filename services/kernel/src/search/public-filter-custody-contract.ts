@@ -342,20 +342,17 @@ export interface PublicFilterCustody {
     use: CustodyUse,
     context: PublicFilterConsumerContext,
   ): Promise<Readonly<{ status: 'released'; cost: CustodyCost }> | CustodyFailure>;
-  /** Release the request reference inside FINAL and notify local closers after commit. */
+  /** Release the request reference inside FINAL. */
   releaseBookReference(
     use: CustodyUse,
     client: PoolClient,
     context: PublicFilterConsumerContext,
     stockRank?: StockBookRankRetention,
-  ): Promise<
-    | Readonly<{
-        status: 'released';
-        cost: CustodyCost;
-        notifyAfterCommit(): Promise<Readonly<{ status: 'released'; cost: CustodyCost }> | CustodyFailure>;
-      }>
-    | CustodyFailure
-  >;
+  ): Promise<Readonly<{ status: 'released'; cost: CustodyCost }> | CustodyFailure>;
+  notifyBookReferenceReleased(
+    use: CustodyUse,
+    context: PublicFilterConsumerContext,
+  ): Promise<Readonly<{ status: 'released'; cost: CustodyCost }> | CustodyFailure>;
   /** Retain the actual query response locator under the existing active use, including malformed results. */
   retainPit(
     request: Readonly<{ use: CustodyUse; queried: PublicFilterQueriedObservation; pit: string }>,

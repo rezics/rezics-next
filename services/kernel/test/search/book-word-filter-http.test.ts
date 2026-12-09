@@ -74,6 +74,10 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let commitClient: Client | undefined;
   let unconfirmedObservation: string | undefined;
   let lostCommit = false;
+  let loseFinalCommit = false;
+  let finalCommitClient: Client | undefined;
+  let lostFinalCommit = false;
+  const retainedFinal = 'semantic_privacy_discovery_named_book_retained_final_v1';
   let changedKeyword: string | undefined;
   let changedContentFingerprint = false;
   let changedContentReads = 0;
@@ -136,6 +140,21 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       return Promise.resolve(result).then(() => {
         lostCommit = true;
         throw Object.assign(new Error('Lost first-window COMMIT acknowledgement'), { code: 'ECONNRESET' });
+      });
+    }
+    if (loseFinalCommit && typeof query === 'object' && query.name === retainedFinal)
+      return Promise.resolve(result).then((reply) => {
+        if (reply.rows[0]?.stock_retained === true) {
+          loseFinalCommit = false;
+          finalCommitClient = this;
+        }
+        return reply;
+      });
+    if (finalCommitClient === this && (typeof query === 'string' ? query : query.text) === 'COMMIT') {
+      finalCommitClient = undefined;
+      return Promise.resolve(result).then(() => {
+        lostFinalCommit = true;
+        throw Object.assign(new Error('Lost retained FINAL COMMIT acknowledgement'), { code: 'ECONNRESET' });
       });
     }
     return result;
@@ -448,17 +467,17 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     try {
       await reach(busy.reached, 'The ordinary search did not occupy the normal permit', 2_000);
       expect(parentCompilations()).toBe(0);
-      waiting = Promise.all(Array.from({ length: 7 }, () => send(1)));
+      waiting = Promise.all(Array.from({ length: 5 }, () => send(1)));
       await Bun.sleep(75);
       pauseOpening = pause;
     } finally {
       busy.release();
     }
-    let late: ReturnType<typeof send>;
+    let late: Promise<Awaited<ReturnType<typeof send>>[]>;
     try {
       expect((await blocker).response.status).toBe(200);
       await reach(pause.reached.promise, 'The waiting Book group did not start its shared opening', 2_000);
-      late = send(1);
+      late = Promise.all(Array.from({ length: 3 }, () => send(1)));
       await Bun.sleep(75);
     } finally {
       pause.released.resolve();
@@ -468,7 +487,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       sql.mock.calls.filter(
         ([query]: readonly unknown[]) => query && typeof query === 'object' && 'name' in query && query.name === name,
       );
-    // The blocker, waiting group and late member each make one opening observation.
+    // The blocker, waiting group and late members each make one opening observation.
     const groupOpenings = queries(sharedOpeningRead);
     const namedOpenings = plannedOpenings();
     expect(groupOpenings).toHaveLength(3);
@@ -500,7 +519,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
           query.values.at(-1) === null,
       ),
     ).toHaveLength(0);
-    expect(queries('stock_book_rank_retain_and_release_v2')).toHaveLength(1);
+    expect(queries(retainedFinal)).toHaveLength(1);
+    expect(queries('stock_book_rank_retain_and_release_v2')).toHaveLength(0);
     expect(queries('access_anonymous_permission_formula_v1').length).toBeGreaterThanOrEqual(8);
     sql.mockClear();
     const [ordinarySplit, peerSplit, lastSplit] = opened.map(({ response, body, detail }) => {
@@ -598,6 +618,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(fromLastReader.hits).toEqual(ordinaryLast.body.hits!);
     expect(fromLastReader.next).toBeNull();
     expect(await retainedRank()).toEqual(paid);
+    loseFinalCommit = true;
+    const unknownFinal = await send(1);
+    expect(lostFinalCommit).toBe(true);
+    expect(unknownFinal.response.status).toBe(503);
+    expect(unknownFinal.body.hits).toBeUndefined();
+    expect(unknownFinal.body.next).toBeUndefined();
     sql.mockClear();
     const editorPage = page(await send(10, undefined, 'editor'), predecessor.generation);
     exactHits(editorPage.hits, ordered);

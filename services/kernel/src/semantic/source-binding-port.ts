@@ -59,6 +59,11 @@ export type BookRankStableSeal = Readonly<{
   page: string;
   transaction: string;
   cut: BookRankCopyCuts['original'];
+  retention?: Readonly<{
+    /** Search-owned retention for this exact seal. Extend only the named Source FINAL. */
+    statement(final: string, values: readonly unknown[]): { text: string; values: unknown[] };
+    confirm(): void;
+  }>;
 }>;
 /** Bounds one call to Search's native managed Book cut reader. */
 export const DISCOVERY_BOOK_RANK_CUT_KEYS = 9;

@@ -18,6 +18,7 @@ import type {
   PrivacyReductionStart,
 } from './public-filter-source-contract.ts';
 import type {
+  BookRankStableSeal,
   PublicFilterAccessBindingPort,
   PublicFilterConsumerContext,
   PublicFilterSearchBindingPort,
@@ -404,6 +405,7 @@ type Row = PopulationBinding & {
   inserted_start: string | null;
   started_page: string | null;
   finished_page: string | null;
+  stock_retained?: boolean;
   heads: Head[];
   own_homes: number;
   own_book_baseline_lookup: boolean;
@@ -752,6 +754,7 @@ async function readPopulations(
     const admitted = requests.map((request) => structuredClone(request));
     const joined =
       handedOff?.client ?? (publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool));
+    let rankRetention: BookRankStableSeal['retention'];
     const members = admitted.map((request, slot) => {
       const q = request.queried;
       if (
@@ -797,6 +800,7 @@ async function readPopulations(
           ? search.bookRankStableSeal?.(requests[slot]!.context, pool, joined, q, request.execution)
           : undefined;
       const stable = seal?.page === start ? seal : undefined;
+      if (stable) rankRetention = stable.retention;
       return {
         slot,
         observation: q.snapshot.observation,
@@ -902,9 +906,12 @@ async function readPopulations(
         ? [cleanResume.plan?.reference ?? null, cleanResume.plan?.ceiling ?? null, cleanResume.plan?.work ?? null]
         : []),
     ];
+    const retention = namedStableBook ? rankRetention : undefined;
+    const composed = retention?.statement(sql, values);
     const shared = costs[0]!;
     shared.statements++;
-    shared.bytes = Buffer.byteLength(sql) + search.encodedStateByteLength(values);
+    if (composed) shared.resultWrites++;
+    shared.bytes = Buffer.byteLength(composed?.text ?? sql) + search.encodedStateByteLength(composed?.values ?? values);
     dispatched = true;
     const query = {
       name: cleanResume
@@ -921,13 +928,15 @@ async function readPopulations(
               ? stableBook
                 ? cleanStableBook
                   ? namedStableBook
-                    ? 'semantic_privacy_discovery_named_book_final_v4'
+                    ? composed
+                      ? 'semantic_privacy_discovery_named_book_retained_final_v1'
+                      : 'semantic_privacy_discovery_named_book_final_v4'
                     : 'semantic_privacy_discovery_clean_book_final_v1'
                   : 'semantic_privacy_discovery_stable_book_final_v2'
                 : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
               : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
-      text: sql,
-      values,
+      text: composed?.text ?? sql,
+      values: composed?.values ?? values,
       query_timeout: Math.max(1, deadline - Date.now()),
     };
     // A linked role stays on its native transaction. Other roles read current owner state.
@@ -974,6 +983,11 @@ async function readPopulations(
         publication,
         !!handedOff,
       );
+      if (retention) {
+        if (observed.status !== 'observed' || row.stock_retained !== true || row.finished_page !== member.start_id)
+          return { status: 'unready' as const, reason: 'metadata_missing' as const, cost: costs[slot]! };
+        retention.confirm();
+      }
       if (
         observed.status === 'observed' &&
         !final &&

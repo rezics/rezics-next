@@ -294,6 +294,59 @@ test('one confirmed Book packet lends separate cursors only to live peers with c
   expect(admission.running.normal).toBe(0);
 });
 
+test('an unavailable shared late opening leaves its members on their individual Access path', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
+  const job = { deadline: Date.now() + 5_000 };
+  const started = Promise.withResolvers<void>();
+  const prepared = Promise.withResolvers<void>();
+  const rank = { execution: 'fixture-execution' } as StockBookRankLocator;
+  let sharedReads = 0;
+  const open = createStockBookRankOpenings<string, string>(async () => {
+    sharedReads++;
+    throw new ProblemError('index_not_ready');
+  });
+  const share = {
+    async check() {
+      return true;
+    },
+    reply() {
+      return undefined;
+    },
+  };
+  const first = open('same Book query', admission, job, {
+    async prepare() {
+      started.resolve();
+      await prepared.promise;
+      return 'opener';
+    },
+    async read(_permit, value, stock) {
+      if (stock?.kind !== 'open') throw new Error('The exact roster was lost');
+      expect(stock.members).toHaveLength(2);
+      stock.retained(rank);
+      return value;
+    },
+    share,
+  });
+  await started.promise;
+  const late = (value: string) =>
+    open('same Book query', admission, job, {
+      async prepare(_permit, opening) {
+        expect(opening).toBeUndefined();
+        return value;
+      },
+      async read(_permit, result, stock) {
+        expect(stock?.kind).toBe('borrow');
+        return result;
+      },
+      share,
+    });
+  const answers = Promise.all([first, late('late-one'), late('late-two')]);
+  prepared.resolve();
+  expect(await answers).toEqual(['opener', 'late-one', 'late-two']);
+  expect(sharedReads).toBe(1);
+  expect(admission.waiting).toBe(0);
+});
+
 test('an unacknowledged Book FINAL sends its peer through independent admission', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
   const job = { deadline: Date.now() + 5_000 };

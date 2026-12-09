@@ -94,6 +94,85 @@ export type StockBookRankRetention = Readonly<{
   members?: readonly StockBookRankMember[];
 }>;
 
+/** Native Source already resolved the exact owner rows and marked the page finished.
+ * Keep the stock-specific eligibility and custody checks on those same rows. */
+export function stockBookRankFinalRetention(stock: StockBookRankRetention, use: CustodyUse) {
+  const { cursor, prefix, capture, members } = stock;
+  const queried = encode(cursor.queried);
+  let retained = false;
+  return {
+    get retained() {
+      return retained;
+    },
+    confirm() {
+      retained = true;
+    },
+    statement(final: string, sourceValues: readonly unknown[]) {
+      const values: unknown[] = [...sourceValues];
+      const parameter = (value: unknown) => `$${values.push(value)}`;
+      const reference = parameter(use.token);
+      const observation = parameter(use.observation);
+      const execution = parameter(cursor.execution);
+      const requestCapture = parameter(capture);
+      const definition = parameter(cursor.queried.consumer.readDefinition);
+      const roster = parameter(members === undefined ? null : JSON.stringify(tree(members, 'value')));
+      const closePrefix = parameter(`close:${prefix}`);
+      const closeId = parameter(randomUUID());
+      const closeKey = parameter(observationHash(queried));
+      const expires = parameter(Number.MAX_SAFE_INTEGER);
+      const projection = '    pg.charged AS page_charged';
+      const result = '\nSELECT b.*,EXISTS(SELECT 1 FROM pending)';
+      if (final.split(projection).length !== 2 || final.split(result).length !== 2)
+        throw new TypeError('Named Source FINAL has no stock retention boundary');
+      const text = final
+        .replace(
+          projection,
+          `    o.expires_at AS stock_expires_at,
+    (o.observation=${observation}::text AND i.execution_id=${execution}::text
+     AND o.expires_at>i.deadline AND o.prepared_build IS NULL
+     AND o.book_rank_copy_cut IS NOT NULL AND o.consumer_bootstrap=o.observation AND o.consumer_work IS NOT NULL
+     AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL AND b.publication_job IS NULL
+     AND b.book_request_capture=${requestCapture}::text AND b.read_definition::text=${definition}::text
+     AND f.token=${reference}::uuid AND pg.boundary IS NULL AND pg.rounds=1 AND pg.pending IS NULL
+     AND e.page_ordinal=1 AND e.page_parent IS NULL AND e.page_consumed=0
+     AND e.page_status='complete' AND e.page_engine_started AND e.consumer_window IS NOT NULL
+     AND e.page_raw BETWEEN 2 AND ${BOOK_RANK_WINDOW_LIMIT} AND pg.tail_consumed BETWEEN 1 AND e.page_raw-1
+     AND (${roster}::jsonb IS NULL OR EXISTS (
+       SELECT FROM jsonb_array_elements(o.consumer_work::jsonb->1) AS fields(field)
+       WHERE field->>0='stockRankMembers' AND field->1=${roster}::jsonb))) IS TRUE AS stock_ready,
+${projection}`,
+        )
+        .replace(
+          result,
+          `, stock_released AS (
+      DELETE FROM search.public_filter_reference ref USING finished_page f,checked b
+      WHERE b.page_id=f.id AND b.stock_ready
+        AND (ref.partition_no,ref.observation,ref.token)=(b.partition_no,b.observation,${reference}::uuid)
+      RETURNING ref.partition_no,ref.observation
+    ), stock_marked AS (
+      UPDATE search.public_filter_observation o SET stock_rank_execution=b.execution_id::uuid
+      FROM checked b JOIN stock_released r USING (partition_no,observation)
+      WHERE (o.partition_no,o.observation)=(b.partition_no,b.observation) AND o.state='open' AND o.queried=b.queried
+        AND (o.stock_rank_execution IS NULL OR o.stock_rank_execution=b.execution_id::uuid)
+      RETURNING o.partition_no,o.observation,o.registration,b.stock_expires_at,b.incarnation,b.execution_id
+    ), stock_retained AS (
+      INSERT INTO search.public_preparation AS stored
+        (partition_no,prefix,id,kind,locator,due_at,expires_at)
+      SELECT o.partition_no,${closePrefix}::text,${closeId}::uuid,'close',jsonb_build_object('kind','close','key',${closeKey}::text,
+        'observation',o.observation,'stockWindow',jsonb_build_object('registration',o.registration,
+        'incarnation',o.incarnation,'execution',o.execution_id,'expiresAt',o.stock_expires_at)),
+        floor(extract(epoch FROM clock_timestamp())*1000)::bigint,${expires}::bigint
+      FROM stock_marked o
+      ON CONFLICT (partition_no,prefix,kind,(locator ->> 'key')) DO UPDATE SET id=stored.id
+        WHERE stored.locator=EXCLUDED.locator RETURNING id
+    )
+SELECT b.*,(SELECT count(*) FROM stock_retained)=1 AS stock_retained,EXISTS(SELECT 1 FROM pending)`,
+        );
+      return { text, values };
+    },
+  };
+}
+
 export function stockBookRankReferenceClose(
   { prefix, cursor, capture, members }: StockBookRankRetention,
   use: CustodyUse,

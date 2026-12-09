@@ -14,6 +14,7 @@ import { pruneBookKeywordCandidates, type BookKeywordPruning } from './book-keyw
 import { prepareDirectIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
 import {
   STOCK_BOOK_RANK_GROUP_LIMIT,
+  stockBookRankFinalRetention,
   type StockBookRankMember,
   type StockBookRankRetention,
 } from './stock-book-rank-window.ts';
@@ -6488,6 +6489,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           let cursorRelease:
             | Extract<Awaited<ReturnType<typeof custody.releaseBookReference>>, { status: 'released' }>
             | undefined;
+          let cursorReleasedInSource = false;
           let closeFenceCost: CustodyCost | undefined;
           let closeFenced = false;
           let closeLease: Page['bookCloseLease'];
@@ -6686,6 +6688,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               }
             }
             await verifyKeyword();
+            let stockRank: StockBookRankRetention | undefined;
+            if (page.stockRank) {
+              if (!bookScope || !cursorUse || !page.roleClient || !page.bookRankRequestCapture)
+                throw new ConsumerFailure('observation_lost');
+              reservePageWork(page, { points: 8, keys: 17 + (shared ? shared.members.length : 0), writes: 1 });
+              stockRank = {
+                prefix: bookScope.prefix,
+                cursor: page.stockRank,
+                capture: page.bookRankRequestCapture,
+                ...(shared ? { members: shared.members } : {}),
+              };
+            }
+            const inlineRetention =
+              requireStableRank && stockRank && cursorUse
+                ? stockBookRankFinalRetention(stockRank, cursorUse)
+                : undefined;
             const readFinal = () => observe(page.queried!, page.start, execution, page.m, context, page);
             const scopedFinal =
               rank?.status === 'disjoint' ? rank.cuts.current.scope === true : page.bookRankCut === 'scoped';
@@ -6706,6 +6724,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                     page: sealed.id,
                     transaction: sealed.rank_seal_transaction!,
                     cut: sealed.rank_seal_cut!,
+                    ...(inlineRetention ? { retention: inlineRetention } : {}),
                   },
                   readFinal,
                 )
@@ -6714,22 +6733,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
-            let stockRank: StockBookRankRetention | undefined;
-            if (page.stockRank) {
-              if (!bookScope || !cursorUse || !page.roleClient || !page.bookRankRequestCapture)
-                throw new ConsumerFailure('observation_lost');
-              reservePageWork(page, { points: 8, keys: 17 + (shared ? shared.members.length : 0), writes: 1 });
-              stockRank = {
-                prefix: bookScope.prefix,
-                cursor: page.stockRank,
-                capture: page.bookRankRequestCapture,
-                ...(shared ? { members: shared.members } : {}),
-              };
-            }
             if (cursorUse && page.roleClient) {
-              const released = await custody.releaseBookReference(cursorUse, page.roleClient, context, stockRank);
-              if (released.status !== 'released') throw new ConsumerFailure('observation_lost');
-              cursorRelease = released;
+              if (inlineRetention?.retained) cursorReleasedInSource = true;
+              else {
+                const released = await custody.releaseBookReference(cursorUse, page.roleClient, context, stockRank);
+                if (released.status !== 'released') throw new ConsumerFailure('observation_lost');
+                cursorRelease = released;
+              }
             } else if (fenceUse && page.roleClient) {
               // The application proved exhaustion and exposed no hit cursor.
               // Keep native deletion behind commit and the outer capability check.
@@ -6873,11 +6883,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               await sealAndObserve(rank);
             });
           }
-          if (cursorRelease) {
+          if (cursorUse && (cursorRelease || cursorReleasedInSource)) {
             // A lost commit acknowledgement keeps the request reference in local custody for disposal.
             page.use = null;
-            page.m.add(cursorRelease.cost);
-            const notified = page.m.take(await cursorRelease.notifyAfterCommit());
+            if (cursorRelease) page.m.add(cursorRelease.cost);
+            const notified = page.m.take(await custody.notifyBookReferenceReleased(cursorUse, context));
             if (notified.status !== 'released')
               throw new ConsumerFailure(notified.reason === 'deadline' ? 'deadline' : 'source_pending');
           }

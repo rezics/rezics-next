@@ -3308,7 +3308,6 @@ export function createPublicFilterCustody(
       );
     },
     releaseBookReference(use, client, context, stockRank) {
-      const observation = use.observation;
       return run(context, async (meter) => {
         let result: QueryResult;
         if (stockRank) {
@@ -3316,20 +3315,18 @@ export function createPublicFilterCustody(
           result = await sql(client, meter, statement, values, { points: 1, keys: 3, writes: 1 });
         } else result = await deleteReference(client, meter, use);
         if (result.rowCount !== 1) throw new Failure('observation_lost');
-        return {
-          status: 'released' as const,
-          cost: meter,
-          notifyAfterCommit: () =>
-            run(
-              context,
-              async (signal) => {
-                await wakeDrainedReference(observation, signal);
-                return { status: 'released' as const, cost: signal };
-              },
-              true,
-            ),
-        };
+        return { status: 'released' as const, cost: meter };
       });
+    },
+    notifyBookReferenceReleased(use, context) {
+      return run(
+        context,
+        async (meter) => {
+          await wakeDrainedReference(use.observation, meter);
+          return { status: 'released' as const, cost: meter };
+        },
+        true,
+      );
     },
     retainPit(request, context) {
       const input = copyCustodyInput(request);
