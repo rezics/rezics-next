@@ -1130,9 +1130,8 @@ export type SearchWriterPublicationGuard = SearchWriterGuard &
     adoptPublication(
       fence: SearchWriterPublicationFence,
       context: PublicFilterConsumerContext,
-      continueSettlement?: boolean,
     ): Promise<
-      | { status: 'held' | 'settling'; fence: SearchWriterPublicationFence; cost: SearchPublicFilterCost }
+      | { status: 'held'; fence: SearchWriterPublicationFence; cost: SearchPublicFilterCost }
       | PublicFilterConsumerUnavailable
     >;
     releasePublication(
@@ -1474,8 +1473,7 @@ export function createSearchWriterGuard(options: {
       for (const key of Object.keys(cost) as (keyof SearchPublicFilterCost)[]) cost[key] += completion.cost[key];
       publicationDeadline(context);
       if (completion.status !== 'complete') {
-        // Both Subject protocols can commit part of the original Source settlement after writer drain.
-        if (allowProgress && job.family === 'subjects' && completion.status === 'pending' && completion.advanced)
+        if (allowProgress && job.subscription_protocol === 1 && completion.status === 'pending' && completion.advanced)
           return settlingPublication;
         if ('reason' in completion && completion.reason === 'deadline') throw new PublicationPending('deadline');
         if (completion.status === 'unavailable')
@@ -1872,11 +1870,11 @@ export function createSearchWriterGuard(options: {
         };
       });
     },
-    adoptPublication(value, context, continueSettlement = false) {
+    adoptPublication(value, context) {
       const input = structuredClone(value);
       return publicationCall(context, async (cost, context) => {
-        const publication = await confirmDrainedPublication(input, context, cost, continueSettlement);
-        if (publication === settlingPublication) return { status: 'settling' as const, fence: input, cost };
+        const publication = await confirmDrainedPublication(input, context, cost);
+        if (publication === settlingPublication) return pendingPublication();
         const result = { status: 'held' as const, fence: input, cost };
         if (publication) heldPublicationSources.set(result, publication);
         return result;

@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **89 are closed**, with 52 adopted and 37 excluded. Of the remaining 41, 40 are open and one is in native verification. The 37 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **90 are closed**, with 52 adopted and 38 excluded. The remaining 40 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -101,7 +101,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Reduce repeat empty-generation work via certified coverage | Adopted | `17481685cd043` and `9147dfcc499c4` share exact certified empty Discovery turns. [Coverage contract](audit-side-effects.md#replace-empty-generation-work-with-certified-coverage) |
 | Replace all per-home cold initialization with one generation watermark | Open | Five native producers still require absent-key, replay and withdrawal proof. Subject and Discovery stock timings remain above the target. |
 | Increase the ordinary Subject sparse-cut ceiling through equivalent proof | Open | At 131 raw Subjects the installed held proof exceeded 92 keys. A larger bound must fund actual native input and witness work. |
-| Keep the stock Subject writer fence across committed Source progress | Verifying | `e420141a71c8b` addresses the reproduced first-pass restart. The stock candidate and fence replay cases are running together. [Root cause](neon-qualification.md#direct-neon-follow-up) |
+| Eliminate the tested stock Subject restart by retaining the fence while Source progresses | Excluded | `88515b88f53b9` accepted native progress during the first drain and held scan. The original Source later returned a real binding mismatch and required another pass. The candidate failed the two-pass criterion and the branch restores the control. [Cold decision](neon-qualification.md#direct-neon-follow-up) |
 | Eliminate the general second cold pass through proven incremental catch-up | Open | The stock fix removes an additional restart. The normal fenced reconciliation still needs current physical evidence. |
 
 ## Phase 3 and parallel work
@@ -142,7 +142,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Establish Incentive growth costs | Open | The mounted domain needs a three-scale receipt. |
 | Establish Achievement growth costs | Open | The mounted domain needs a three-scale receipt. |
 | Establish Launcher growth costs | Open | Include mounted launcher reads and recovery. |
-| Establish Zones growth costs | Open | The mounted domain needs a three-scale receipt. |
+| Establish Zones growth costs | Open | The existing point and membership growth cases are ready to reuse. The mounted domain needs receipts at that scope. [Eight-domain cost inventory](../../research/performance-cost-audit.md#eight-mounted-domains-from-the-neon-audit) |
 | Bound reverse membership inspection, Q01 | Open | The membership owner needs a retained current-authority growth receipt. |
 | Bound Hosted Catalogue whole-tree snapshots, M12 | Open | Reader `partPath` is independently qualified. Remaining tree operations need their own scale evidence. |
 | Exercise adverse Commerce provider reconciliation, R09 | Open | Mount the provider fake and verify wrong, duplicate, reordered and lost evidence, recovery and concurrency. |

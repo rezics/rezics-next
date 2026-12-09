@@ -3676,6 +3676,39 @@ complete Source. A pending result without progress still refuses
 the offer.
 [First restart and Source result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/artifacts-4503a586b7d1da173f427832f4d1686b6b5c4438-forwarded-v2/candidate/stock-cold-worker.log)
 
+B `mxfcx64j-d641717d` at `e420141a71c8b` kept the first drain's
+fence and reached fenced pass two. Source then committed another
+partial settlement during the held Subject scan at home 2,931.
+The hold recheck used the older strict result mapping and restarted.
+The two focused fence-replay cases passed with 103 assertions in
+the same invocation. Revision `88515b88f53b9` carries the native
+settling disposition through the stock held scan, validation and
+pre-switch intent. It yields before advancing the physical frontier.
+Confirmation of an exposed alias still requires complete Source.
+[Held scan refusal and replay results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/native-e420141a71c8b7408fd22052d96ffd93bebd12bf-qualified.log)
+
+B `mxfdcgxj-30ad9c03` reached both progress paths at `88515b88f53b9`.
+The Subject resumed its original fence on committed Source progress
+after drain and during the fenced scan. The Source then returned
+`binding_mismatch` with no progress during pass two at home 1,101.
+The job restarted and entered fenced pass four. The agreed two-pass
+result was already impossible, so the isolated check was stopped
+before another complete scan. The final dual publication and replay
+assertions on this revision were unreached. Withdraw the combined
+candidate and keep the tested stock Kernel. The durable observation
+separates an unnecessary restart on progress from a binding change
+that still requires replay. This evidence closes the candidate
+decision and leaves the larger P1-2 cold population work open.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/run.sh 4503a586b7d1d --forward-trace
+bash .temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/run.sh e420141a71c8b --qualify-drain
+bash .temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/run.sh 88515b88f53b9 --qualify-drain
+```
+
+[Candidate decision trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/native-88515b88f53b990b9f02c5340f9813ab742fafd6-qualified.log) ·
+[Bound execution receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/native-88515b88f53b990b9f02c5340f9813ab742fafd6-qualified.jsonl)
+
 Phase 2.1's duplicate Subject and revision check is folded into Revision
 Source enrollment in `77b0409a7d9e4`. For an authored Subject creation,
 the existing native revision lookup also verifies its create kind and
