@@ -19,8 +19,8 @@ import {
   type StockBookRankOpening,
 } from '../stock-book-rank-window.ts';
 
-type Opening<Prepared, Page> = {
-  prepare(permit: AdmissionYield, groupsOpened?: true): Promise<Prepared>;
+type Opening<Prepared, Page, GroupOpening> = {
+  prepare(permit: AdmissionYield, groupsOpened?: GroupOpening | true): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
   share?: Readonly<{
     check(prepared: Prepared, client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
@@ -51,8 +51,10 @@ export function createBookRankContinuations() {
 }
 
 /** Group exact waiting openings before their normal slot starts. Each native role runs in the original request scope. */
-export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadline: number) => Promise<void>) {
-  type Member = Opening<Prepared, Page> & {
+export function createStockBookRankOpenings<Prepared, Page, GroupOpening = never>(
+  openGroups?: (deadline: number) => Promise<GroupOpening | void>,
+) {
+  type Member = Opening<Prepared, Page, GroupOpening> & {
     job: JobContext;
     rankMember: StockBookRankMember;
     answer: PromiseWithResolvers<Page>;
@@ -62,7 +64,7 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
   type Group = { members: Member[] };
   const queues = new WeakMap<Admission, Map<string, Group>>();
 
-  const individually = (admission: Admission, job: JobContext, opening: Opening<Prepared, Page>) =>
+  const individually = (admission: Admission, job: JobContext, opening: Opening<Prepared, Page, GroupOpening>) =>
     admission.run('normal', job, async (permit) => opening.read(permit, await opening.prepare(permit)));
 
   async function serve(admission: Admission, group: Group, close: () => void) {
@@ -76,12 +78,11 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
         const live = group.members.filter(
           ({ settled, job }) => !settled && !job.signal?.aborted && job.deadline > Date.now(),
         );
-        let groupsOpened: true | undefined;
+        let groupsOpened: GroupOpening | true | undefined;
         if (openGroups && live.length > 1) {
           // All borrowers were waiting before this observation. Their individual
           // Access, deadlines and current disclosure still belong to their requests.
-          await openGroups(Math.max(...live.map(({ job }) => job.deadline)));
-          groupsOpened = true;
+          groupsOpened = (await openGroups(Math.max(...live.map(({ job }) => job.deadline)))) ?? true;
         }
         let leader: { member: Member; prepared: Prepared; index: number } | undefined;
         for (const [index, member] of group.members.entries()) {
@@ -210,7 +211,12 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
     }
   }
 
-  return function open(key: string, admission: Admission, job: JobContext, opening: Opening<Prepared, Page>) {
+  return function open(
+    key: string,
+    admission: Admission,
+    job: JobContext,
+    opening: Opening<Prepared, Page, GroupOpening>,
+  ) {
     requireLiveJob(job);
     const queue = queues.get(admission) ?? new Map<string, Group>();
     queues.set(admission, queue);

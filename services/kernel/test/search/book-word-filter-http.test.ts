@@ -447,9 +447,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       sql.mock.calls.filter(
         ([query]: readonly unknown[]) => query && typeof query === 'object' && 'name' in query && query.name === name,
       );
-    // One composed opening for the blocker and one shared gate read for the admitted group.
-    expect(queries('semantic_book_search_opening_v1')).toHaveLength(1);
-    expect(queries('access_opening_admission_v1')).toHaveLength(1);
+    // One composed opening for the blocker and one for the admitted group.
+    expect(queries('semantic_book_search_opening_v1')).toHaveLength(2);
+    expect(queries('access_opening_admission_v1')).toHaveLength(0);
+    expect(queries('semantic_book_group_global_current_v1')).toHaveLength(1);
+    expect(queries('access_permission_time_v1').length).toBeLessThanOrEqual(2);
     // The paid opener commits a complete packet for all eight independently admitted originals.
     expect(queries('stock_book_rank_opening_v1')).toHaveLength(0);
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
