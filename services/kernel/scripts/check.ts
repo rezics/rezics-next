@@ -1305,17 +1305,37 @@ async function main(): Promise<void> {
 
   // Remote hosts are shared: only this run's explicit cleanup may remove their containers.
   if (process.env.KERNEL_CHECK_SKIP_STALE_CLEANUP !== '1' && !process.env.KERNEL_CHECK_ON_REMOTE) cleanupStale();
+  const durableDatabase = process.env.KERNEL_CHECK_DURABLE_DATABASE === '1';
   let url = '';
   let env: NodeJS.ProcessEnv = process.env;
   await withCommandPhase('database-image', async () => {
     process.stdout.write(`Kernel check database owner ${ownerProcessIdentity()}\n`);
     container = startPostgresContainer(docker, {
+      durable: durableDatabase,
       attemptNonces: currentCheckNonces,
       ...(process.env.REZICS_CHECK_RUN === undefined ? {} : { runId: process.env.REZICS_CHECK_RUN }),
     });
     process.stdout.write(`Kernel check database container=${container}\n`);
     postgresListen = await resolvePostgresListenUrl(container, Number(pid));
     process.stdout.write(`Kernel check database ready: container=${container}\n`);
+    if (durableDatabase) {
+      const recorded = docker([
+        'exec',
+        container,
+        'psql',
+        '-XAt',
+        '-U',
+        'rezics',
+        '-d',
+        'rezics',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        "SELECT current_setting('fsync'), current_setting('synchronous_commit'), current_setting('full_page_writes')",
+      ]).trim();
+      if (recorded !== 'on|on|on') throw new Error(`Kernel check database durability is incomplete (${recorded})`);
+      process.stdout.write('Kernel check database durability: fsync=on synchronous_commit=on full_page_writes=on\n');
+    }
     url = postgresListen.url;
     process.env.KERNEL_DATABASE_CONTAINER = container;
     env = { ...process.env, DATABASE_URL: url, KERNEL_DATABASE_CONTAINER: container };
