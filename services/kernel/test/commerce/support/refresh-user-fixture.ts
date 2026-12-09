@@ -21,7 +21,7 @@ import { createAuthDatabase } from '../../support/auth-database.ts';
 import { dropTestDatabase } from '../../support/drop-test-database.ts';
 import { trustedAccessPorts } from '../../support/trusted-access.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
-import { grantAccountActions, grantNativeCreationAuthority } from '../../content/support/native-board-host.ts';
+import { grantNativeCreationAuthority } from '../../content/support/native-board-host.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import { startFakeStripe } from './fake-stripe.ts';
 import { until } from './work-fixture.ts';
@@ -245,9 +245,6 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
     return response.json();
   }
   const { space } = await create<{ space: { spaceId: string } }>('/v1/spaces', { title: 'Refresh fixture space' });
-  await grantAccountActions(app, grantor, { route: routeOf(space.spaceId)!, id: space.spaceId }, seller, [
-    'space:manage',
-  ]);
   const { realm } = await create<{ realm: { realmId: string } }>('/v1/realms', {
     spaceId: space.spaceId,
     title: 'Refresh fixture Realm',
@@ -282,7 +279,6 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
       Bun.randomUUIDv7(),
     )
   ).value;
-  await grantAccountActions(app, grantor, { route: routeOf(offer.id)!, id: offer.id }, buyer, ['order:create']);
   let child: ReturnType<typeof Bun.spawn> | undefined;
   let diagnostics = '';
   const notices: Notice[] = [];
