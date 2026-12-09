@@ -199,11 +199,21 @@ async function writeBook(tx: Query, book: SpotBook): Promise<void> {
   );
 }
 
-async function updateOrder(tx: Query, bookId: string, order: SpotOrder): Promise<void> {
-  await tx.query(
-    `UPDATE economy.spot_order SET remaining_lots = $4, status = $5 WHERE book_id = $1 AND instrument_id = $2 AND order_id = $3`,
-    [bookId, order.instrumentId, order.orderId, order.remainingLots.toString(), order.status],
+async function updateOrders(tx: Query, instrument: SpotInstrument, orders: readonly SpotOrder[]): Promise<void> {
+  const updated = await tx.query(
+    `UPDATE economy.spot_order AS resting
+     SET remaining_lots = changed.remaining_lots, status = changed.status
+     FROM unnest($3::text[], $4::bigint[], $5::text[]) AS changed(order_id, remaining_lots, status)
+     WHERE (resting.book_id, resting.instrument_id, resting.order_id) = ($1, $2, changed.order_id)`,
+    [
+      instrument.ledgerBookId,
+      instrument.id,
+      orders.map((order) => order.orderId),
+      orders.map((order) => order.remainingLots.toString()),
+      orders.map((order) => order.status),
+    ],
   );
+  if (updated.rowCount !== orders.length) throw new Error('The locked spot instrument lost an order');
 }
 
 async function insertFill(tx: Query, fill: SpotFill): Promise<void> {
@@ -654,8 +664,7 @@ export function createSpotStore(database: EconomyDatabase, bookId: string) {
             const released = await releaseFunds(ledger, release);
             if (released.kind !== 'ok') return released;
           }
-          await updateOrder(tx, bookId, order);
-          for (const maker of result.value.makers) await updateOrder(tx, bookId, maker);
+          await updateOrders(tx, next.instrument, [order, ...result.value.makers]);
           for (const fill of fills) await insertFill(tx, fill);
           await writeBook(tx, next);
           const receipt = {
@@ -691,7 +700,7 @@ export function createSpotStore(database: EconomyDatabase, bookId: string) {
         return save(tx, async () => {
           const released = await releaseFunds(ledgerOn(tx), cancelled.value.release);
           if (released.kind !== 'ok') return released;
-          await updateOrder(tx, bookId, cancelled.value.order);
+          await updateOrders(tx, book.instrument, [cancelled.value.order]);
           await writeBook(tx, cancelled.value.book);
           return ok(receipt);
         });

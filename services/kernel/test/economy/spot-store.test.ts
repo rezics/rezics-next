@@ -5,6 +5,8 @@ import type { EconomyResult } from '../../src/economy/contract.ts';
 import type { SpotInstrument, SpotOrderRequest } from '../../src/economy/exchange/order-book.ts';
 import { createEconomyLedger, type EconomyDatabase } from '../../src/economy/ledger.ts';
 import { createSpotStore } from '../../src/economy/storage/spot-store.ts';
+import { assertGrowth, type GrowthSample } from '../support/growth-bound.ts';
+import { measure, openGrowthDatabase } from '../support/growth.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -15,17 +17,18 @@ function value<T>(result: { kind: 'ok'; value: T } | { kind: string }): T {
   return result.value;
 }
 
-async function connected<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    return await work(client);
-  } finally {
-    client.release();
+async function fixture(databasePool = pool) {
+  async function connected<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await databasePool.connect();
+    try {
+      return await work(client);
+    } finally {
+      client.release();
+    }
   }
-}
 
-async function fixture() {
   let statementToInterrupt: string | null = null;
+  let orderUpdates = 0;
   const database: EconomyDatabase = {
     transaction<T>(work: (tx: Pick<PoolClient, 'query'>) => Promise<EconomyResult<T>>) {
       return connected(async (client) => {
@@ -34,6 +37,7 @@ async function fixture() {
           const query = ((statement: string, parameters?: unknown[]) => {
             if (statementToInterrupt && statement.includes(statementToInterrupt))
               throw new Error('abandoned transaction');
+            if (statement.startsWith('UPDATE economy.spot_order ')) orderUpdates++;
             return client.query(statement, parameters);
           }) as PoolClient['query'];
           const result = await work({ query });
@@ -100,6 +104,7 @@ async function fixture() {
     match,
     rest,
     balance,
+    orderUpdates: () => orderUpdates,
     interrupt(statement: string | null) {
       statementToInterrupt = statement;
     },
@@ -221,17 +226,122 @@ test('interruption rolls back reserve, matching allocations and paired settlemen
 });
 
 test('a native FIFO prefix persists the continuation and fill discovery stays bounded', async () => {
-  const { store, terms, buyer, makerA, request, match, rest } = await fixture();
+  const { store, terms, buyer, makerA, request, match, rest, orderUpdates } = await fixture();
   for (let index = 0; index < 34; index++) await rest(request(`ask-${index}`, makerA, 'sell', 90n, 1n));
   value(await store.place(terms.id, request('bid', buyer, 'buy', 90n, 34n)));
+  const before = orderUpdates();
   const first = await match();
   expect(first).toMatchObject({ status: 'matching', orderId: 'bid' });
   expect(first.fillIds.length).toBe(32);
+  expect(orderUpdates()).toBe(before + 1);
+  expect(value(await store.readQuote(terms.id)).asks).toEqual([{ price: '90', remainingLots: '2' }]);
   expect(value(await store.readyMatches())).toEqual([{ instrumentId: terms.id, revision: first.revision }]);
   expect(await store.place(terms.id, request('new', makerA, 'sell', 80n, 1n))).toEqual({ kind: 'book_busy' });
   const next = await match();
   expect(next.status).toBe('filled');
   expect(next.fillIds.length).toBe(2);
+  expect(orderUpdates()).toBe(before + 2);
+  expect(value(await store.readQuote(terms.id)).asks).toEqual([]);
   expect(value(await store.readyMatches())).toEqual([]);
   expect(value(await store.readyFills()).length).toBe(32);
 });
+
+test('native matching and contended replay stay bounded as unrelated instruments and old orders grow', async () => {
+  const db = await openGrowthDatabase();
+  try {
+    const dbPool = db.openPool({ application_name: 'spot-match-growth' });
+    const { bookId, store, terms, buyer, makerA, request, rest } = await fixture(dbPool);
+    // Published historical sequences precede every live order in the measured instrument.
+    await db.admin.query('UPDATE economy.spot_instrument SET revision=10000 WHERE (book_id,instrument_id)=($1,$2)', [
+      bookId,
+      terms.id,
+    ]);
+    const prepare = async (key: string) => {
+      await rest(request(`ask-${key}`, makerA, 'sell', 90n, 1n));
+      value(await store.place(terms.id, request(`bid-${key}`, buyer, 'buy', 90n, 1n)));
+      return value(await store.readBook(terms.id)).revision;
+    };
+    const ordinary: GrowthSample[] = [];
+    const contended: GrowthSample[] = [];
+    let previous = 0;
+    for (const scale of [64, 512, 4096]) {
+      // Populate unrelated index ranges and the target's closed history. Only the
+      // foreground orders are matched, with real allocation and receipt effects.
+      await db.admin.query(
+        `WITH noise AS (
+           INSERT INTO economy.spot_instrument
+             (book_id,instrument_id,policy_version,base_asset_id,quote_asset_id,base_units_per_lot,
+              quote_units_per_price_tick,maker_fee_bps,taker_fee_bps,fee_account_id,revision)
+           SELECT book_id,'noise-'||n,policy_version,base_asset_id,quote_asset_id,base_units_per_lot,
+                  quote_units_per_price_tick,maker_fee_bps,taker_fee_bps,fee_account_id,1
+           FROM economy.spot_instrument CROSS JOIN generate_series($3::int,$4::int) n
+           WHERE (book_id,instrument_id)=($1,$2)
+           RETURNING instrument_id
+         )
+         INSERT INTO economy.spot_order
+           (book_id,instrument_id,order_id,account_id,sequence,side,price,lots,remaining_lots,status,
+            reservation_id,reserved_units_per_lot)
+         SELECT $1,instrument_id,'ask',$5::uuid,1,'sell',80,1,1,'resting',gen_random_uuid(),2 FROM noise
+         UNION ALL
+         SELECT $1,$2,'past-'||n,$5::uuid,n,'sell',80,1,1,'cancelled',gen_random_uuid(),2
+         FROM generate_series($3::int,$4::int) n`,
+        [bookId, terms.id, previous + 1, scale, makerA],
+      );
+      previous = scale;
+      await db.admin.query('ANALYZE economy.spot_instrument');
+      await db.admin.query('ANALYZE economy.spot_order');
+
+      const revision = await prepare(`ordinary-${scale}`);
+      const direct = await measure(db, () => store.match(terms.id, revision));
+      expect(value(direct.value)).toMatchObject({ status: 'filled', orderId: `bid-ordinary-${scale}` });
+      expect(value(direct.value).fillIds).toHaveLength(1);
+      ordinary.push({ scale, cost: direct.cost });
+
+      const retryRevision = await prepare(`retry-${scale}`);
+      const blocker = await db.admin.connect();
+      try {
+        await blocker.query('BEGIN');
+        await blocker.query('SELECT 1 FROM economy.spot_instrument WHERE (book_id,instrument_id)=($1,$2) FOR UPDATE', [
+          bookId,
+          terms.id,
+        ]);
+        const racing = measure(db, () =>
+          Promise.all([store.match(terms.id, retryRevision), store.match(terms.id, retryRevision)]),
+        );
+        let waiting = 0;
+        const until = Date.now() + 10_000;
+        try {
+          while (waiting < 2 && Date.now() < until) {
+            const result = await db.admin.query<{ waiting: number }>(
+              `SELECT count(*)::int AS waiting FROM pg_stat_activity
+               WHERE datname=current_database() AND application_name='spot-match-growth' AND wait_event_type='Lock'`,
+            );
+            waiting = result.rows[0]!.waiting;
+            if (waiting < 2) await Bun.sleep(5);
+          }
+        } finally {
+          await blocker.query('ROLLBACK');
+        }
+        const retried = await racing;
+        expect(waiting).toBe(2);
+        const [first, second] = retried.value.map(value);
+        expect(first).toEqual(second);
+        expect(first).toMatchObject({ status: 'filled', orderId: `bid-retry-${scale}` });
+        expect(first?.fillIds).toHaveLength(1);
+        expect(value(await store.readBook(terms.id)).revision).toBe(retryRevision + 1n);
+        contended.push({ scale, cost: retried.cost });
+      } finally {
+        blocker.release();
+      }
+    }
+    for (const samples of [ordinary, contended]) {
+      expect(samples.map(({ scale }) => scale)).toEqual([64, 512, 4096]);
+      assertGrowth(samples, { rows: 'constant', blocks: 'logarithmic', statements: 'constant' });
+    }
+    const report = (samples: GrowthSample[]) =>
+      samples.map(({ scale, cost: { rows, blocks, statements } }) => ({ scale, rows, blocks, statements }));
+    console.info('Spot match growth', JSON.stringify({ ordinary: report(ordinary), contended: report(contended) }));
+  } finally {
+    await db.close();
+  }
+}, 90_000);
