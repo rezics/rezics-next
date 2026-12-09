@@ -192,7 +192,10 @@ test('retiring a Book request reference on FINAL leaves its cursor and sibling r
     const released = await custody.releaseBookReference(use, client, f.context);
     if (released.status !== 'released') throw new Error(released.reason);
     await client.query('COMMIT');
-    expect(await released.notifyAfterCommit()).toMatchObject({ status: 'released', cost: { statements: 0 } });
+    expect(await custody.notifyBookReferenceReleased(use, f.context)).toMatchObject({
+      status: 'released',
+      cost: { statements: 0 },
+    });
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -225,7 +228,7 @@ test('retiring a Book request reference on FINAL leaves its cursor and sibling r
     if (released.status !== 'released') throw new Error(released.reason);
     expect((await references()).length).toBe(1);
     await retiring.query('COMMIT');
-    expect(await released.notifyAfterCommit()).toMatchObject({ status: 'released' });
+    expect(await custody.notifyBookReferenceReleased(sibling, f.context)).toMatchObject({ status: 'released' });
   } catch (error) {
     await retiring.query('ROLLBACK');
     throw error;
