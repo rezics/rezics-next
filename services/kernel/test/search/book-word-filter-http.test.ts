@@ -466,6 +466,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
           query.values.at(-1) === null,
       ),
     ).toHaveLength(0);
+    expect(queries('search_page_completeStableStockBookFirstWindow_1_v1')).toHaveLength(1);
     expect(queries('stock_book_rank_retain_and_release_v2')).toHaveLength(1);
     expect(queries('access_anonymous_permission_formula_v1').length).toBeGreaterThanOrEqual(8);
     expect(plannedOpenings()).toHaveLength(2);
