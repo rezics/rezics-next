@@ -7354,3 +7354,46 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-content-basis/run.sh 6f
 [Initial harness failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/paired-component.log) ·
 [Mounted regression log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-6f7dbeec6a7c8b19371a77f3d694d9b659c01036.log) ·
 [Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-6f7dbeec6a7c8b19371a77f3d694d9b659c01036.jsonl)
+
+#### Encode the complete Book candidate proof directly
+
+Revision `79290c68bfad3` keeps the same current content fields,
+ordered selection, eligibility rules and SHA-256 comparison as
+the restored control. Opening and FINAL now hash PostgreSQL's
+binary record encoding. Each row frames its field types,
+lengths and nulls. The statement retains the source body and
+provenance in the fingerprint and avoids reconstructing a JSON
+object for each row. The fingerprint remains request-local.
+This change needs no new database column or writer effect.
+
+On the same 24-Book component fixture, the nine alternating
+pairs of 40-operation windows returned equal candidate content
+and confirmed each arm's opening proof on its closing read.
+The combined median was 1.400 ms, down 32.6% from 2.077 ms.
+Opening was 1.102 → 0.764 ms and closing was 0.971 → 0.638 ms.
+The individual paired reductions ranged from 29.3% to 33.4%.
+These measurements price the two PostgreSQL statements on the
+same snapshot. Mixed admission capacity remains unmeasured for
+this revision.
+
+C `mxfjm0w9-922cc749` passed both selected regressions with
+441 assertions and zero reruns. The retained Book and rebuild
+case reached exact pages, continuation, linked Detail,
+withdrawal, Create replay and both publication lanes. The
+native same-key case proved the full packet fingerprint stays
+equal while a word-count update is uncommitted and changes
+after commit with identical Subject and home headers. The
+current content check refused the stale opening. This command
+took 230.08 seconds. It reanalyzed one SQL file and reused the
+other 2,520 analyses because the schema stayed unchanged.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-content-basis/run-local-binary-proof.sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-content-basis/run.sh 79290c68bfad3 \
+  test/semantic/book-card-publication-store.test.ts test/search/book-word-filter-http.test.ts -- \
+  --test-name-pattern '^(native Book candidate content rechecks a discarded scalar even when the opening anchors stay current|ordinary Book filter HTTP serves exact pages and current details across a Discovery rebuild)$'
+```
+
+[Paired binary encoding measurement](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/paired-binary-proof.json) ·
+[Mounted binary proof log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-79290c68bfad3c8cad2a505c9d692c05c4e2b2da.log) ·
+[Native binary proof receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-79290c68bfad3c8cad2a505c9d692c05c4e2b2da.jsonl)
