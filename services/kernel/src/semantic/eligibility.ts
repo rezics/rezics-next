@@ -241,11 +241,9 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
         action === 'subject:read' &&
         !work
       ) {
-        shared.current ??= point(
-          preparedStatementClient(client, contextPublicExists.sql, 'semantic_book_group_global_current_v1'),
-          contextPublicExists,
-          input,
-        ).then((row) => row !== null);
+        shared.current ??= nativeSourceQuery(client, contextPublicExists, input, {
+          name: 'semantic_book_group_global_current_v1',
+        }).then((row) => row !== null);
         return { value: await shared.current, usage: EMPTY_ACCESS_WORK };
       }
       const row = await point(client, contextPublicExists, input);
