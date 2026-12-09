@@ -9120,6 +9120,10 @@ A `mxgi2won-113a2fff` built a frozen diagnostic overlay at
 1,998 client chunks and passed three artifact assertions. It ran no
 browser, database-backed Web fixture or capacity load. Six retained
 B chunks matched both filename and decoded byte count on each route.
+The entry has 241 direct static imports. Its full static closure
+contains 865 chunks and 4,781,306 raw bytes. The reconciled browser
+measurement will establish how many of those bytes transfer before
+hydration.
 
 The shared production client reaches the 195,553-byte ProseMirror
 chunk through the Subject Page Summary and document snapshot modules.
