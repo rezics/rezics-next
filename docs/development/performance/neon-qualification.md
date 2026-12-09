@@ -6645,6 +6645,86 @@ bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit/run-mounted.s
 [Managed image result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit/native-8ae88c62877762818379e14b4164c508a587c75b.log) ·
 [Mounted HTTP result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit/mounted-native-04d222d4b31ed20e7c7be4c37de82cd872686a6f.log)
 
+#### Share fresh ranked Book metadata reads
+
+Revision `6fc2dac122d78` lets concurrently eligible Book pages share
+one physical read of the same index name, UUID and allocation on the
+same OpenSearch transport. Rank and FINAL form separate groups.
+Membership closes before dispatch, so a late request must establish
+its own fresh observation. The consumer charges each page its full
+logical metadata read and keeps its own native leases and FINAL.
+When the shared deadline expires, a still-live member can read again
+under its own deadline.
+
+The loopback test exercised two simultaneous FINAL members, an
+in-flight replacement and a late FINAL member. The three FINAL
+members used two GETs and the late member rejected the new UUID.
+It also exercised a distinct canonical read, a replacement before
+dispatch, and a short deadline followed by a successful independent
+read by the live member. The local group passed five cases and 71
+assertions. This measures the physical request count for the
+overlap control. The general per-journey two-to-three-call budget
+and mixed-host goodput remain open.
+
+C `mxfge2h1-82dab7a5` passed the full mounted Book HTTP regression
+with 398 assertions at `6fc2dac122d78`. The durable fixture exercised
+the actual CLI, exact pages and continuation, withdrawal, replacement
+publication and Create replay. The command took 180.957 seconds.
+
+```sh
+bun test services/kernel/test/search/release-search-mixed-calendar.test.ts
+bash .temp/neon-performance-audit/neon-direct-batch/book-physical-cohorts/run.sh 6fc2dac122d78
+```
+
+[Rank and FINAL transport](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[Freshness and deadline regression](../../../services/kernel/test/search/release-search-mixed-calendar.test.ts) ·
+[Mounted Book regression](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-physical-cohorts/mounted-native-6fc2dac122d784199c8eb2c905da4ef61c1e1184.log)
+
+#### Reuse Bearer signature verification inside the current key set
+
+Revision `286968559dcef` memoizes a successful JOSE result by a digest of
+the exact eligible token for up to 30 seconds and within its expiry.
+The per-authenticator cache has 256 entries and caps eligible input at
+4,096 code units. JOSE owns the actual JWKS snapshot. Reuse requires a
+stable fresh snapshot and is suspended during a key-set reload. Each
+Bearer still reads current account state and epoch, and delegated
+Bearers read the current assignment. A new AccountActor follows
+the current native authorization reads.
+
+B `mxfga333-3de412e2` reached the warm-key savings and revocation
+assertions, then the fixture tried to restore the previous
+authentication floor and affected later cases. Auth rotation was
+already publishing the previous key in its retiring slot. The test
+incorrectly expected immediate removal at rotation. Revision
+`0147de113d4c4` moved the floor control to a disposable actor.
+C `mxfghirs-40728cfa` passed the warm and revoked-account case with
+cleanup. The total statement count exceeded the expectation in two
+existing accounting cases. Revision `ffaf9581939d7` measures the anchored owner reads
+and exercises both the retiring-key overlap and a refreshed public
+key set after removal.
+
+C `mxfgm4mm-31573ca8` passed both mounted authentication files
+at `ffaf9581939d7`, with 16 cases and 335 assertions. Repeated
+verification of the same signed token removed one key selection
+and still paid the current account read. Increasing the
+authentication floor caused immediate 401 on that warmed token.
+The group also covered delegation, active and retiring key
+overlap, retirement on JWKS refresh, token expiry and deadlines.
+The command took 68.537 seconds. A representative mixed-workload
+throughput measurement remains open.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/run.sh 286968559dcef
+bash .temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/run.sh 0147de113d4c4 test/access/authentication-work.test.ts
+NEON_BEARER_CHECK_HOSTS=c bash .temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/run.sh ffaf9581939d7
+```
+
+[Access work contract](../../../services/kernel/src/access/authentication-work.md) ·
+[Pinned JOSE key-set publication](https://github.com/panva/jose/blob/v6.2.19/src/jwks/remote.ts) ·
+[Initial grouped result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/mounted-native-286968559dcefdad5e061c264f7e55464661e48c.log) ·
+[Isolated account-floor result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/mounted-native-0147de113d4c4309b7174b0d9311636d03759420.log) ·
+[Passing grouped result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/mounted-native-ffaf9581939d77cf2d414ee5992dfe2aeba4648a.log)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/run-b.sh 9dd06ad60c6c0

@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **91 are closed**, with 53 adopted and 38 excluded. The remaining 39 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **92 are closed**, with 54 adopted and 38 excluded. The remaining 38 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -47,7 +47,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Disable engine profile for bounded stock ranked Book serving | Adopted | The bounded path omits the profile. Other capture kinds still use iterator evidence. [Phase decision](neon-qualification.md#phase-and-contract-decisions) |
 | Replace remaining engine profiles with hit and return counts | Excluded | A bounded list of returned hits can hide arbitrary iterator work. Prepared and retained paths charge the engine iterator measurement. A native equivalent measurement would permit removal. [Native metering](../../../services/kernel/src/search/public-filter-consumer.ts) |
 | Use shard-local scoring for the current single-shard Book rank | Excluded | Exact parity held in the native engine comparison. Alternating timing windows showed no dependable gain. [Engine result](neon-qualification.md#direct-proposal-decisions-at-the-current-bottleneck) |
-| Meet the general two-to-three OpenSearch call budget | Open | `8ae88c6287776` moves the first stock Book UUID check into native PIT creation. Post-open identity, canonical rank and other capture paths still contribute to the complete call budget. [Native PIT boundary](neon-qualification.md#bind-the-ranked-pit-inside-the-engine) |
+| Meet the general two-to-three OpenSearch call budget | Open | `8ae88c6287776` moves the first stock Book UUID check into native PIT creation. `6fc2dac122d78` shares simultaneous rank and FINAL reads within their respective phases. The complete per-journey limit remains open. [Book metadata reads](neon-qualification.md#share-fresh-ranked-book-metadata-reads) |
 | Bound document table allocation, M15 | Adopted | `6a9bc19d85ab0` enforces the table-map budget at the input boundary. |
 | Bound hydrated History body bytes, M16 | Adopted | `a87f9e34be746` charges revision payload bytes before hydration. |
 
@@ -70,8 +70,8 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Adopt one common post-rank snapshot for first and retained Book pages | Excluded | Matched A cut presentation work and lowered aggregate timely goodput by 10.77%. `4503a586b7d1d` restores the control. [Matched result](neon-qualification.md#matched-a-decision-on-the-book-snapshot-batch) |
 | Reuse Book candidate Access and the keyword closing projection | Adopted | Matched A improved exact Search goodput from 5.05 to 7.30/s. [Accepted result](neon-qualification.md#matched-a-result-for-the-book-content-closing-packet) |
 | Replace general independent owner checks with a constant-size version fence | Open | Current dependency coverage and withdrawal remain required for non-Book shapes and incomplete indexed inputs. |
-| Cache feature gates, active Definition heads, alias metadata and freshness with exact invalidation | Open | Installed caches cover selected verified identities. The general hot control-plane cache still needs a native expiry and revocation proof. |
-| Share verified ES256 results or Rating question reads across requests | Open | The proposed authentication cache needs its current revocation proof and a representative authenticated control. |
+| Cache feature gates, active Definition heads, alias metadata, Rating questions and freshness with exact invalidation | Open | Installed caches cover selected verified identities. The broader control-plane cache still needs owner-specific expiry and revocation proof. |
+| Share verified ES256 results across requests | Adopted | `286968559dcef` reuses a successful verification within one fresh key set. C proved the saved key selection alongside current account revocation, delegation, retirement and token expiry. [Bearer evidence](neon-qualification.md#reuse-bearer-signature-verification-inside-the-current-key-set) |
 
 ## Phase 2
 
