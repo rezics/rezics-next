@@ -326,10 +326,11 @@ test('private revoked deleted and withheld sources reveal no Zone data or counts
     const z = await f.zone([source.id]);
     const issued = await f.page(z.id, null, 1);
     expect(issued.next).not.toBeNull();
-    let current = source;
-    if (mutation === 'private' || mutation === 'revoked') current = await f.visibility(source, 'private');
+    const observed = await f.json<{ collection: Collection }>(await f.request('GET', `/v1/collections/${source.id}`));
+    let current = observed.collection;
+    if (mutation === 'private' || mutation === 'revoked') current = await f.visibility(current, 'private');
     if (mutation === 'deleted') {
-      expect((await f.request('DELETE', `/v1/collections/${source.id}?revision=${source.revision}`)).status).toBe(204);
+      expect((await f.request('DELETE', `/v1/collections/${source.id}?revision=${current.revision}`)).status).toBe(204);
     }
     if (mutation === 'withheld') for (const id of ids) await f.suppress(id);
     expect(await f.all(z.id, issued.next)).toEqual([]);
