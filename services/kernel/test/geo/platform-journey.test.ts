@@ -247,7 +247,6 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
         () => core.readMany({ subjectIds: ids }),
         ({ locations }) => locations.length === ids.length,
       );
-      await native.control.converge([tokyo, hachioji, dome]);
       await fixtures.grantAccount(reader, ['gate:geo_read']);
 
       const batch = success(await geoBatchGet(geography, { subjectIds: ids }), 200);
@@ -284,6 +283,10 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
         2,
       );
       expect(clustered.next).toBeNull();
+
+      // The direct Geo checks use the selected PostGIS locations. The following
+      // searches and Zone pages also need the first physical Search publication.
+      await native.control.converge([tokyo, hachioji, dome], Date.now() + 240_000);
 
       async function createZone(configuration: typeof cityZone | typeof venueZone) {
         const created = status<{ zone: { id: string; revision: string } }>(
@@ -500,5 +503,5 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
       }
     }
   },
-  180_000,
+  330_000,
 );

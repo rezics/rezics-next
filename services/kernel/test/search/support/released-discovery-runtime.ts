@@ -81,7 +81,7 @@ export interface ReleasedDiscoveryRuntime extends ReleasedNativeConsumers {
   indexing(state: 'paused' | 'running'): Promise<void>;
   backgroundWork(state: 'paused' | 'running'): Promise<void>;
   pauseAfterSubjectReplay(published: { generation: number; uuid: string }, deadline: number): Promise<void>;
-  converge(subjects: readonly CreatedSubject[]): Promise<void>;
+  converge(subjects: readonly CreatedSubject[], coldPublicationDeadline?: number): Promise<void>;
   rebuild(): Promise<{ generation: number; previous: number | null }>;
   rebuildFromCommand(): Promise<RebuiltGeneration & { discovery: RebuiltGeneration }>;
   /** Run the ordinary HTTP composition against this fixture's worker and Search transport. */
@@ -324,14 +324,14 @@ export function releasedDiscoveryRuntime(
         }),
       );
     },
-    converge: (subjects) =>
+    converge: (subjects, coldPublicationDeadline) =>
       operation(async () => {
         for (const subject of subjects) {
           const read = await request!(`/v1/subjects/${subject.id}`);
           if (read.status !== 200) throw new Error(`Read convergence witness: ${JSON.stringify(read.body)}`);
           const label = (read.body.subject as { labels: Record<string, string> }).labels.en;
           if (!label) throw new Error(`Convergence witness ${subject.id} has no English label`);
-          const deadline = Date.now() + 15_000;
+          const deadline = coldPublicationDeadline ?? Date.now() + 15_000;
           let last: unknown;
           for (;;) {
             const result = await request!('/v1/subjects:search', { text: JSON.stringify(label), limit: 100 });
@@ -347,7 +347,9 @@ export function releasedDiscoveryRuntime(
             }
             if (Date.now() >= deadline)
               throw new Error(`Search did not converge for ${subject.id}: ${JSON.stringify(last)}`);
-            await Bun.sleep(25);
+            await Bun.sleep(
+              Math.min(coldPublicationDeadline === undefined ? 25 : 250, Math.max(0, deadline - Date.now())),
+            );
           }
         }
       }),
