@@ -333,7 +333,7 @@ test('private revoked deleted and withheld sources reveal no Zone data or counts
       expect((await f.request('DELETE', `/v1/collections/${source.id}?revision=${current.revision}`)).status).toBe(204);
     }
     if (mutation === 'withheld') for (const id of ids) await f.suppress(id);
-    expect(await f.all(z.id, issued.next)).toEqual([]);
+    expect(await f.all(z.id, issued.next, 1)).toEqual([]);
     const mounts = await f.json<{ collections: Collection[] }>(
       await f.request('GET', `/v1/zones/${z.id}/collections`, undefined, true),
     );
