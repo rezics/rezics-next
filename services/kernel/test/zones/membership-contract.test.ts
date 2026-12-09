@@ -111,7 +111,14 @@ export async function membershipFixture() {
   }
   async function json<T>(response: Response, status = 200): Promise<T> {
     // Do not turn an unavailable route or failed authorization into a cost sample.
-    expect(response.status).toBe(status);
+    if (response.status !== status) {
+      const problem: unknown = await response
+        .clone()
+        .json()
+        .catch(() => null);
+      const code = problem && typeof problem === 'object' && 'code' in problem ? problem.code : undefined;
+      expect(response.status, typeof code === 'string' ? code : response.statusText).toBe(status);
+    }
     return response.json() as Promise<T>;
   }
   await json(await request('POST', '/v1/platform/exposure/collections:open'));

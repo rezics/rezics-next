@@ -574,12 +574,27 @@ it had never composed Library. The fixture now uses the existing
 `testKernel` runtime so the real Library and Access ports are
 installed together. The 403 and 500 rounds reached no growth samples.
 
+B `mxfem8yz-8e4daa96` at `9cdb093dbb9d5` reached the first mounted
+page with Library composed. The page returned 503 and the check
+stopped before measurements. Its assertion recorded the status
+without the problem code. The fixture now retains that code on
+failure. The Collection reader requires a published canonical
+Source for the current fence. The next mounted attempt needs the
+real Collection Source worker and a current readiness assertion
+before it grows the fixture. Test Kernel composition itself
+installs the reader without advancing that worker. Keep this
+membership decision open.
+[Current Source reader](../../services/kernel/src/library/collection-source.ts) ·
+[Canonical Source worker](../../services/kernel/src/library/collection-source-work.ts)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run.sh 495ef9c3e4259
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-repaired.sh 739be91f0aacb
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-gated.sh 739be91f0aacb
+bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-composed.sh 9cdb093dbb9d5
 ```
 
 [Resource receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-495ef9c3e4259742bf51598cd9e7f76e6779563f.log#L573) ·
 [Mounted fixture refusal](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-repaired-739be91f0aacbcb72fe23c9bbb29486a151ab6da.log) ·
-[Library composition failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-gated-739be91f0aacbcb72fe23c9bbb29486a151ab6da.log#L46)
+[Library composition failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-gated-739be91f0aacbcb72fe23c9bbb29486a151ab6da.log#L46) ·
+[Composed mounted check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-composed-9cdb093dbb9d5674ca811397172f3d1a9537c378.log#L58)
