@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **85 are closed**, with 52 adopted and 33 excluded. Of the remaining 45, 44 are open and one is in native verification. The 33 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **89 are closed**, with 52 adopted and 37 excluded. Of the remaining 41, 40 are open and one is in native verification. The 37 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -26,7 +26,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Scope command retries to the actual home | Adopted | `45bff9f53c8eb` and `afa26addee0ac` remove the historical two-striping conflict. [Retry decisions](audit-side-effects.md#admit-retries-on-their-actual-home) |
 | Release the command permit and backend while waiting for Create contention | Adopted | `9a0729ba29c38` restores bounded retry admission. [Retry evidence](audit-side-effects.md#admit-retries-on-their-actual-home) |
 | Make queued Normal admission constant work | Adopted | `74fdc08df10fe` uses linked FIFO endpoints for insertion, cancellation, dispatch and tail replacement. [Admission evidence](neon-qualification.md#direct-neon-follow-up) |
-| Expand or reserve the bearer waiting allowance | Open | A measured zero bearer-lane refusals in the relevant mixed control. A bearer-saturated workload must price any new policy. [Observed bottleneck](neon-qualification.md#direct-proposal-decisions-at-the-current-bottleneck) |
+| Expand or reserve the bearer waiting allowance for the current mix | Excluded | A measured zero bearer-lane refusals. Normal admission refused the measured Create and anonymous Search work. A representative authenticated workload reproducing bearer starvation would reopen the policy. [Observed bottleneck](neon-qualification.md#direct-proposal-decisions-at-the-current-bottleneck) |
 | Rotate the shared Normal queue | Excluded | Matched A rejected rotation and `c5307c6c395ec` restores the shared FIFO. |
 | Park ordinary Subject bulk transport and exact claimed retry I/O | Adopted | `9e4cea089cf62` and `6f6a83ec958ea` use the bounded home transport owner. [Transport evidence](neon-qualification.md#subject-ready-custody-and-ordinary-transport) |
 | Enable the standalone durable-ready transport switch | Excluded | The installed transport retains independently verified result order and checkpoints. The switch did not qualify. [Transport decision](neon-qualification.md#subject-ready-custody-and-ordinary-transport) |
@@ -45,7 +45,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Remove the exact JSON check before framework coercion | Excluded | That check preserves error pointers and rejects malformed bodies before authentication. [Phase decision](neon-qualification.md#phase-and-contract-decisions) |
 | Use an exact membership-only count input for `kindCountLeaf` | Open | Hydration supplies owner-specific absence or refusal after predicate matching. A cheaper owner membership proof needs to cover it. |
 | Disable engine profile for bounded stock ranked Book serving | Adopted | The bounded path omits the profile. Other capture kinds still use iterator evidence. [Phase decision](neon-qualification.md#phase-and-contract-decisions) |
-| Remove engine profiles across all other captures | Open | Iterator evidence needs an equivalent native accounting operand for general execution. |
+| Replace remaining engine profiles with hit and return counts | Excluded | A bounded list of returned hits can hide arbitrary iterator work. Prepared and retained paths charge the engine iterator measurement. A native equivalent measurement would permit removal. [Native metering](../../../services/kernel/src/search/public-filter-consumer.ts) |
 | Use shard-local scoring for the current single-shard Book rank | Excluded | Exact parity held in the native engine comparison. Alternating timing windows showed no dependable gain. [Engine result](neon-qualification.md#direct-proposal-decisions-at-the-current-bottleneck) |
 | Meet the general two-to-three OpenSearch call budget | Open | Physical UUID and mapping format already share one call. The required post-rank incarnation observation and capture paths still need a complete trace. |
 | Bound document table allocation, M15 | Adopted | `6a9bc19d85ab0` enforces the table-map budget at the input boundary. |
@@ -56,7 +56,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Proposal | Decision | Branch evidence or remaining work |
 | --- | --- | --- |
 | Remove avoidable timeout-control exchanges on warm native reads | Adopted | `75ddca3938f37` and `33a90df20c762` use the warm Definition exchange with bounded repair admission. [Read custody](neon-qualification.md#phase-and-contract-decisions) |
-| Substitute a pool timeout for every per-read deadline | Open | The selected paths still retain shorter request deadlines and native retirement. General replacement needs equivalent cancellation under queueing, expiry and lost replies. |
+| Substitute a pool timeout for independent per-read deadlines | Excluded | Native controls observed a query finish 1,032 ms into a 600 ms lease after queueing. The bounded warm exchange already combines setup where the shorter deadline and checkout custody are proved. [Native timeout controls](audit-side-effects.md#share-application-alarms-within-the-owning-database-lease) |
 | Share one JavaScript alarm to remove the hot-path timer overhead | Excluded | Alternating native comparison removed 18 alarms per lease and measured no useful CPU gain. [Timer result](neon-qualification.md#direct-neon-follow-up) |
 | Name and compile every remaining hot native statement | Open | Several admitted statements already use compiled dispatch. The blanket proposal needs full representative evidence. |
 | Use universal stateless cursors with zero read-path WAL, Q2 | Excluded | Complete rank retirement, lost replies, disclosure and recoverable effect state require durable witnesses. [Decision](neon-qualification.md#phase-and-contract-decisions) |
@@ -128,7 +128,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Replace Reader ancestor traversal with `partPath` | Adopted | `5c07b25862c29` uses the installed exact Hosted Catalogue route. [Reader evidence](neon-qualification.md#reader-and-community-round-trips) |
 | Start both Reader closing checks together | Adopted | `79e449e7ac048` preserves both native authority results and their failure order. [Reader evidence](neon-qualification.md#reader-and-community-round-trips) |
 | Compose the anonymous Global Subject subview and Book frame | Adopted | `13dfce6160353` uses one Web server function and two native page reads for the tested Global Book case. [Subview evidence](neon-qualification.md#anonymous-global-subject-subview) |
-| Allow retained public subview results to satisfy a new visit within a fixed TTL | Open | Cache reuse needs current profile, viewer scope, withdrawal and canonical-address evidence. |
+| Allow a fixed subview TTL with client invalidation to satisfy a new visit | Excluded | A separate writer can change the current profile, withdraw data or move the canonical address before the reader receives an invalidation. The visit contract requires a fresh current read. Native version-proved cache reuse remains open in Q4. [Visit lifetime](../../subject-pages.md#views) |
 | Cache validated Web Definitions by active release and digest | Adopted | The current Web display cache bounds the active pointer and retains validated immutable release bodies. [Web decision](neon-qualification.md#reader-and-community-round-trips) |
 | Fetch Search facets unconditionally in parallel | Excluded | The current Search result decides applicable operands and a native facet refusal can invalidate that visit. [Facet dependency](neon-qualification.md#reader-and-community-round-trips) |
 | Return applicable facets in the same Search response | Open | The merged read must retain native applicability, scope and refusal semantics. |
