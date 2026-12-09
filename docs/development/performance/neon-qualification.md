@@ -7857,6 +7857,11 @@ older result produces no receipt or effect. This qualifies the
 selected mounted adverse outcomes. The older direct
 `checkout-refresh-admission` fixture still stops at
 Subject-only offer setup and was outside the focused reruns.
+For the final fixture corrections, dependency preparation on
+B took 391.41 seconds under host pressure. The comparable
+source-bound C preparations took 44.29 and 45.68 seconds.
+Pin the isolated follow-up to the healthy host and rerun the
+affected cases. A remains the home for mixed capacity evidence.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/r09-m12/run-c.sh 77f924232ae8f \
