@@ -6815,6 +6815,43 @@ NEON_BEARER_CHECK_HOSTS=c bash .temp/neon-performance-audit/neon-direct-batch/co
 [Original cold statement counts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bearer-verified-cache/mounted-native-0147de113d4c4309b7174b0d9311636d03759420.log) ·
 [Focused anchor result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/compiled-bearer-read/mounted-native-d1aedea4f539bc8a64f0416a03b686238e821b90.log)
 
+#### Share the imported Detail checkout across its closing cuts
+
+Revision `b1f28b2f40fa4` moves ordinary anonymous Global Detail
+SourceRecord hydration to the closing lease. The metadata
+transaction commits before the independent holder and Source
+fence transaction begins. A withdrawal committed during a paused
+metadata read is visible to the second snapshot. One backend lease
+supplies both snapshots and each retains its bounded setup. The
+eligibility excludes caller causal components, review, a selected
+synopsis, documents, viewer actions and checkpoint diagnostics.
+
+Revision `e7be277afd8b9` also uses the revision release already
+proved on the holder snapshot when a plain Context selects the
+exact stored digest. A newly composed Context digest still has its
+independent registration observation. The release stamp is a
+dependency of the related projection. The Source metadata and final
+holder checks remain insufficient for the general byte cache.
+
+The late independent-lease case passed locally with four assertions.
+C run `mxfhq5y5-ed3cee9e` passed all five selected cases with 180
+assertions in one invocation. The group verified metadata insertion
+at the same body ETag, an unrelated withdrawal, committed withdrawal
+between the two snapshots, the same checked-out backend without a
+second pool acquisition, a direct no-Source Detail and Context-specific
+release selection. The native command took 127.45 seconds.
+
+```sh
+bun test services/kernel/test/database-bounded-read-lifetime.test.ts \
+  --test-name-pattern '^a late independent read lease releases before any child transaction starts$'
+bash .temp/neon-performance-audit/neon-direct-batch/detail-source-lease/run.sh e7be277afd8b9 \
+  test/semantic/subject-detail-source-withdrawal.test.ts test/semantic/custom-relation-types.test.ts \
+  test/semantic/subjects-http.test.ts -- --test-name-pattern "^(mounted anonymous Detail rechecks the exact imported support before disclosure|mounted Detail loads only the uncovered statement revision alongside its observed term support|a Context without an extension reads the active release unchanged|a Context's custom relation type pages, filters and counts like a bundled relation|public Detail shares one normal permit and one current permission observation for its related labels)$"
+```
+
+[Mounted native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-source-lease/mounted-native-e7be277afd8b9b4931cf79fb87d878fb93af370b.log) ·
+[Mounted native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-source-lease/mounted-native-e7be277afd8b9b4931cf79fb87d878fb93af370b.jsonl)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/run-b.sh 3104c97297510
 bash .temp/neon-performance-audit/neon-direct-batch/book-post-rank-cut/qualified/run-b.sh 9dd06ad60c6c0

@@ -2288,6 +2288,11 @@ preparation point on a released connection, then the holder identity, batched So
 reads in the final transaction. Detail without admitted imported support skips the guard. The mounted regression
 (`mxc6uiiv-9899a3e7`, 61 assertions) holds native SourceRecord hydration across a committed takedown and preserves
 byte-identical responses across an unrelated takedown.
+
+Ordinary anonymous Global Detail hydrates metadata and checks the final holder and Source fence under one
+connection lease. Metadata commits before the final snapshot opens, so a withdrawal committed during hydration
+is visible to that final snapshot. A plain Context can reuse the exact stored revision release proved by its
+holder snapshot. A Context that composes a different release digest requires a separate registration observation.
 [Mounted withdrawal case](../../test/semantic/subject-detail-source-withdrawal.test.ts)
 
 ### Forward relation page
