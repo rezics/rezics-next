@@ -587,7 +587,8 @@ function QualifierRangeFields({
                 label={label}
                 value={qualifier.range[bound]}
                 onValue={(value) => {
-                  const { gte, lte } = { ...qualifier.range, [bound]: value };
+                  const gte = bound === 'gte' ? value : qualifier.range.gte;
+                  const lte = bound === 'lte' ? value : qualifier.range.lte;
                   onChange({
                     property: qualifier.property,
                     range: quantityRange(
@@ -1222,7 +1223,8 @@ function NodeEditor({
                             value={range[bound]}
                             onValue={(value) => {
                               if (definition?.datatype === 'quantity') {
-                                const { gte, lte } = { ...range, [bound]: value };
+                                const gte = bound === 'gte' ? value : range.gte;
+                                const lte = bound === 'lte' ? value : range.lte;
                                 replaceStatement({
                                   range: quantityRange(property!, range.unit ?? '', gte?.toString(), lte?.toString()),
                                 });

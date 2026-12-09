@@ -5,6 +5,7 @@ import { compileFilter } from '../../src/search/filter.ts';
 import { subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { createReleasedDiscoveryFixture, discoveryStatement } from '../support/released-discovery.ts';
+import { observeComposedWarmup } from './support/composed-page-cost.ts';
 
 const property = 'schema:height';
 const unit = 'http://www.wikidata.org/entity/Q11573';
@@ -16,10 +17,18 @@ function scaledInteger(amount: string): bigint {
 }
 
 test('mounted exact quantities retain candidate recall and lossless response amounts', async () => {
-  const marker = `quantityoracle${randomUUID().replaceAll('-', '')}`;
+  const marker = `quantityoracle${randomUUID()
+    .replaceAll('-', '')
+    .replace(/[0-9]/g, (digit) => 'ghijklmnop'[Number(digit)]!)}`;
+  const text = JSON.stringify(marker);
   const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native', searchWorker: 'owned-child' });
   try {
     await fixture.setup.openFeatures(['search', 'search_advanced']);
+    const native = fixture.search!;
+    const discoveryStages = new Set<string>();
+    const origin = await native.startDefaultSearchServer(({ stage, result, generation, generationState }) => {
+      discoveryStages.add(JSON.stringify({ stage, result, generation, generationState }));
+    });
     const created = [];
     for (const amount of points) {
       created.push(
@@ -29,7 +38,6 @@ test('mounted exact quantities retain candidate recall and lossless response amo
       );
     }
     const search = createOpenSearch(process.env.OPENSEARCH_URL!);
-    const native = fixture.search!;
     const prefix = native.indexPrefix;
     try {
       await native.converge(created, Date.now() + 240_000);
@@ -45,15 +53,50 @@ test('mounted exact quantities retain candidate recall and lossless response amo
 
     const ready = async (filter: FilterDocument, discovery: boolean) => {
       const deadline = Date.now() + 35_000;
-      for (;;) {
-        const response = await fixture.request('anonymous', 'POST', '/v1/subjects:search', {
-          text: marker,
-          filter,
-          properties: [property],
-          limit: 10,
-          ...(discovery && { representation: 'discovery-v1' }),
+      const catalogueStages = new Set<string>();
+      if (discovery) discoveryStages.clear();
+      const body = { text, filter, properties: [property], sort: 'id', limit: 10 };
+      async function readDiscovery() {
+        const result = await fetch(new URL('/v1/subjects:search', origin), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, representation: 'discovery-v1' }),
         });
-        if (response.status !== 503 || Date.now() >= deadline) return response;
+        return { status: result.status, body: (await result.json()) as Record<string, unknown> };
+      }
+      async function readCatalogue() {
+        const { value, stages } = await observeComposedWarmup(() =>
+          fixture.request('anonymous', 'POST', '/v1/subjects:search', body),
+        );
+        for (const { snapshot, stage, status, reason, sourceReason } of stages)
+          catalogueStages.add(JSON.stringify({ snapshot, stage, status, reason, sourceReason }));
+        return value;
+      }
+      for (;;) {
+        const response = await (discovery ? readDiscovery() : readCatalogue());
+        if (response.status === 200) return response;
+        const preparing =
+          response.status === 503 && ['index_not_ready', 'semantic_not_ready'].includes(String(response.body.code));
+        if (!preparing || Date.now() >= deadline) {
+          const controls = discovery
+            ? undefined
+            : await Promise.all(
+                [undefined, { statement: { property, range: { unit, gte: 0 } } }].map(async (control) => {
+                  const { value, stages } = await observeComposedWarmup(() =>
+                    fixture.request('anonymous', 'POST', '/v1/subjects:search', { ...body, filter: control }),
+                  );
+                  return { status: value.status, code: value.body.code, stages };
+                }),
+              );
+          throw new Error(
+            `Exact quantity ${discovery ? 'Discovery' : 'Catalogue'} read failed: ${JSON.stringify({
+              status: response.status,
+              body: response.body,
+              stages: [...(discovery ? discoveryStages : catalogueStages)].map((value) => JSON.parse(value)),
+              controls,
+            })}`,
+          );
+        }
         await Bun.sleep(100);
       }
     };
@@ -84,17 +127,29 @@ test('mounted exact quantities retain candidate recall and lossless response amo
         const indexed = new Set(candidates.body.hits.hits.map(({ _id }) => _id));
         expect(candidates.status).toBe(200);
         for (const id of expected.keys()) expect(indexed.has(id)).toBe(true);
-        for (const discovery of [false, true]) {
-          const response = await ready(filter, discovery);
+        const responses = await Promise.allSettled([ready(filter, false), ready(filter, true)]);
+        const failures = [];
+        for (const [offset, result] of responses.entries()) {
+          if (result.status === 'rejected') {
+            failures.push(result.reason);
+            continue;
+          }
+          const response = result.value;
           expect(response.status, JSON.stringify(response.body)).toBe(200);
-          const hits = (discovery ? response.body.hits : response.body.subjects) as {
-            id: string;
-            facts?: Record<string, unknown>;
-          }[];
+          type Facts = { facts?: Record<string, unknown> };
+          const hits =
+            offset === 0
+              ? (response.body.subjects as ({ id: string } & Facts)[])
+              : (response.body.hits as ({ key: { id: string } } & Facts)[]).map(({ key, facts }) => ({
+                  id: key.id,
+                  facts,
+                }));
           expect(hits.map(({ id }) => id).sort()).toEqual([...expected.keys()].sort());
           for (const hit of hits)
             expect(hit.facts?.[property]).toEqual([{ kind: 'quantity', amount: expected.get(hit.id), unit }]);
         }
+        if (failures.length)
+          throw new AggregateError(failures, `Exact quantity range ${negated ? 'NOT ' : ''}${bound} ${endpoint}`);
       }
     }
   } finally {

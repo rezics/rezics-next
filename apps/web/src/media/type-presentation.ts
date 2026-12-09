@@ -62,10 +62,14 @@ export function listKeyFacts(
         const amount = canonicalQuantityDecimal(value.amount);
         if (amount !== undefined) {
           const precision = amount.split('.')[1]?.length ?? 0;
-          const text =
-            precision > 100
-              ? amount
-              : new Intl.NumberFormat(locale, { maximumFractionDigits: precision }).format(amount);
+          let text = amount;
+          if (precision <= 100) {
+            // Intl accepts exact decimal strings. Older compiler libraries list only number and bigint.
+            const format = new Intl.NumberFormat(locale, { maximumFractionDigits: precision }).format as (
+              value: string | number | bigint,
+            ) => string;
+            text = format(amount);
+          }
           formatted = { text: `${text}${value.unit ? ` ${value.unit}` : ''}` };
         }
       } else if (value.kind === 'code') formatted = { text: value.value };
