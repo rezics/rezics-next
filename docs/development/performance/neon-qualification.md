@@ -7276,17 +7276,20 @@ bash .temp/neon-performance-audit/neon-direct-batch/discovery-suggestion-mapping
 ### Current membership for Discovery kind counts
 
 A stable positive Account Source row still refuses missing,
-foreign, changed or malformed hydration. The pinned admission
-assertions reached those cases. A count witness taken before that
-boundary would incorrectly expose a positive kind count where the
-current count lane withholds it. Person and Character relation
-context may also restart the page, and the metadata owner rechecks
-its row after dependent reads. The routed Subject Summary
-authorization is a candidate boundary for a positional
-member, absent or refusal proof. Preserve native Summary
-preparation outcomes, relation restarts and the final owner reads
-before replacing full hydration, with the ordinary path for owners
-without a proven shortcut.
+foreign, changed or malformed hydration. The seven Account admission
+assertions passed at `1995b3629215` in a wider invocation with three
+separate observation-custody failures. The counterexample test is
+unchanged on the current branch. The count lane already emits the
+pair after current admission. Taking the count directly from native
+candidate IDs would expose a positive kind count where the current
+lane withholds it. Decline that universal substitution. Person and
+Character relation context may also restart the page, and the metadata
+owner rechecks its row after dependent reads. The routed Subject
+Summary authorization is a candidate for an owner projection with
+member, absent and refusal outcomes. An implementation can avoid
+building presentation when it preserves native Summary readiness,
+relation restarts and the final owner reads. Keep the admitted
+hydration path for other owners.
 [Account regression](../../../services/kernel/test/search/discovery-current-account-admission.test.ts#L211) ·
 [Reached assertion](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/before-neon-evidence/handoffs/common-book-filter-2026-12-02/independent-cutover/book-discovery-mocked-1995b3629215.log#L9) ·
 [Current count path](../../../services/kernel/src/search/discovery-service.ts#L1152) ·
@@ -8685,6 +8688,53 @@ Both installed defaults remain 100 ms.
 [B run log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/native-b.log) ·
 [100 ms control](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/workspace-78ff3f6eaa97/.temp/refresh-cadence/refresh-0/result.json) ·
 [Prepared drain correction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/opening-drain/README.md)
+
+### Warm background refresh comparison
+
+B `mxfxdu15-7f392fd8` completed the corrected test in one execution
+at `78ff3f6eaa97e` with the pinned fixture overlay. The four cells
+reused a single activation, in 100/250/250/100 ms order. Each cell
+began with both publication queues drained, issued all 64 arrivals
+at 8/s and returned all 64 durable acknowledgements in its offer.
+Both workers published every exact winner and advanced their own
+checkpoints. The checkpoint reset revision stayed at 1804. Both
+queues returned to zero in every cell. There were zero unknown
+oldest ages, unissued arrivals, late successes or failures.
+
+| Interval and order | Publisher | Refreshes through client drain | Refresh counter time (ms) | Observed ACK-to-winner p95 (ms) | Max sampled offer queue positions | Max sampled oldest age (ms) | Client drain positions / oldest (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 100 ms, first | Subject | 59 | 524 | 292 | 18 | 244.463 | 0 / none |
+| 100 ms, first | Discovery | 67 | 576 | 223 | 25 | 258.876 | 1 / 26.117 |
+| 250 ms, first | Subject | 30 | 258 | 410 | 23 | 339.852 | 12 / 169.273 |
+| 250 ms, first | Discovery | 69 | 586 | 217 | 16 | 154.904 | 11 / 56.518 |
+| 250 ms, second | Subject | 30 | 249 | 421 | 28 | 436.309 | 12 / 269.290 |
+| 250 ms, second | Discovery | 66 | 530 | 239 | 18 | 173.538 | 6 / 65.638 |
+| 100 ms, return | Subject | 60 | 505 | 321 | 21 | 243.882 | 11 / 49.250 |
+| 100 ms, return | Discovery | 78 | 558 | 233 | 15 | 189.238 | 19 / 96.008 |
+
+The observed time is from durable acknowledgement to the first poll
+that found the exact final physical version. It bounds first
+visibility from above. Each cell used a growing shared warm fixture,
+with the return control bracketing both candidates. At 250 ms Subject
+performed about half as many refreshes and its visibility p95 and
+oldest pending age both rose. Discovery's explicit pacing stayed in
+use and its refresh count and time overlapped the controls. Decline
+changing both production defaults. The alternative is an
+owner-specific cadence or refresh barrier in the shared transport
+proposal, where saved refresh work can pay for its visibility cost.
+This experiment covers the warm Create component at 8/s. It gives
+no measurement of a longer interval under the representative mixed
+offer, cold preparation or crash recovery.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b --bind-source --estimate-ms 620000 --max-ms 1350000 \
+  --returns .temp/refresh-cadence . -- env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check --tests-only test/search/refresh-cadence-probe.test.ts
+```
+
+[Exact fixture and inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/opening-drain/inputs-b.log) ·
+[B source and command receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/opening-drain/native-b.jsonl) ·
+[All four cells](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/opening-drain/workspace-78ff3f6eaa97/.temp/refresh-cadence/refresh-results.json)
 
 ### Release shared ingress reservations after disconnect
 
