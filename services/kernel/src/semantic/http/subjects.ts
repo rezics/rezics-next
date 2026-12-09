@@ -1457,12 +1457,7 @@ function subjectRoutes(
                 job,
                 (permit) => {
                   onNativeStart?.();
-                  return read(
-                    permit,
-                    ordinary && stage === 'entry'
-                      ? (wait) => (admission.waitingNormal ? permit(wait, { reserveReturn: true }) : wait())
-                      : undefined,
-                  );
+                  return read(permit);
                 },
                 stage,
               );

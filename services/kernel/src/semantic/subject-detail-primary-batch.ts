@@ -51,9 +51,8 @@ async function dispatch(pool: Pool, members: Member[]) {
   waiting.delete(pool);
   const ready = members.filter((member) => member.deadline > Date.now());
   for (const member of members) if (!ready.includes(member)) member.fallback();
-  // The first member funds the shared snapshot until it settles.
-  if (ready.length < 2 || ready[0] !== members[0]) {
-    for (const member of ready) member.fallback();
+  if (ready.length < 2) {
+    ready[0]?.fallback();
     return;
   }
   try {
@@ -135,7 +134,6 @@ export function readCoveredSubjectPrimary<T>(
   deadline: number,
   authorize: (client: PoolClient) => Promise<boolean>,
   read: (client: PoolClient, identity: SubjectDetailIdentity, rows: SubjectReadRow[]) => Promise<T>,
-  waitForPrimary?: <Value>(wait: () => Promise<Value>) => Promise<Value>,
 ): Promise<T | null | undefined> | undefined {
   if (currentReadSnapshot(pool) || hasQueryAccounting(pool)) return;
   const result = Promise.withResolvers<T | null | undefined>();
@@ -157,12 +155,7 @@ export function readCoveredSubjectPrimary<T>(
     waiting.set(pool, group);
     setImmediate(dispatch, pool, group);
   }
-  const members = group;
-  const join = () => {
-    if (waiting.get(pool) !== members) return Promise.resolve(undefined);
-    members.push(member);
-    if (members.length === width) void dispatch(pool, members);
-    return result.promise;
-  };
-  return waitForPrimary && members.length ? waitForPrimary(join) : join();
+  group.push(member);
+  if (group.length === width) void dispatch(pool, group);
+  return result.promise;
 }

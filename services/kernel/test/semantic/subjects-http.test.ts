@@ -4,7 +4,6 @@ import pg from 'pg';
 import { createAccess } from '../../src/access/index.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { beginIdentityBirthTransaction } from '../../src/command/gate.ts';
-import { composeSubjectReadingApplication } from '../../src/composition/semantic.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -849,15 +848,12 @@ test('distinct ready Details share holder reads and independently disclose their
   } while (partitionOf(routeOf(book)!) === partitionOf(routeOf(peer)!));
   for (const id of [book, peer]) await catchUpLinks(id);
   const policyTime = '2030-01-01T12:00:00.000Z';
-  const admission = new Admission({ permits: 2, reserved: 1, queue: 4, normalQueue: 4 });
   const app = createKernel({
     pool,
     access: realAccess.access,
     tokens,
     receiptKeys,
     routeKey,
-    admission,
-    subjectReading: composeSubjectReadingApplication(),
     clock: () => new Date(policyTime),
   });
   const read = (id: string) => app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
@@ -878,10 +874,8 @@ test('distinct ready Details share holder reads and independently disclose their
       const time = subjectDetailEligibilityClockSql();
       const first = trace.hold({ statement: time }, 'after');
       const second = trace.hold({ statement: time, occurrence: 2 }, 'after');
-      const holderRead = trace.hold({ statement: subjectDetailHolderBatchSql }, 'after');
+      const holderRead = afterHolder && trace.hold({ statement: subjectDetailHolderBatchSql }, 'after');
       const replies = ids.map(read);
-      let queued: Promise<void> | undefined;
-      let began = false;
       async function reach(gate: Promise<unknown>, failure: string) {
         await Promise.race([
           gate,
@@ -892,18 +886,13 @@ test('distinct ready Details share holder reads and independently disclose their
       }
       try {
         await reach(Promise.all([first.entered, second.entered]), 'Detail completed before both originals were ready');
-        queued = admission.run('normal', { deadline: Date.now() + 5_000 }, () => {
-          began = true;
-        });
-        void queued.catch(() => {});
-        expect(admission.waitingNormal).toBe(1);
         first.release();
         second.release();
-        await reach(holderRead.entered, 'Detail completed before the shared holder query');
-        expect(began).toBe(true);
-        expect(admission.running.normal).toBe(1);
-        await afterHolder?.();
-        holderRead.release();
+        if (holderRead) {
+          await reach(holderRead.entered, 'Detail completed before the shared holder query');
+          await afterHolder!();
+          holderRead.release();
+        }
         const values = await Promise.all(replies.map(async (reply) => response(await reply)));
         const executed = trace.records.slice(start);
         expect(executed.filter(({ statement }) => statement === permissionTime['~standard'].query.text)).toHaveLength(
@@ -933,8 +922,8 @@ test('distinct ready Details share holder reads and independently disclose their
       } finally {
         first.release();
         second.release();
-        holderRead.release();
-        await Promise.allSettled([...replies, queued]);
+        holderRead?.release();
+        await Promise.allSettled(replies);
       }
     }
     expect(await pair([book, peer])).toEqual([expectedBook, expectedPeer]);
