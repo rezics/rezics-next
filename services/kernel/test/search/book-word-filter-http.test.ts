@@ -88,9 +88,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const keywordClosingWithContent = 'semantic_search_book_keyword_closing_packet_with_content_v1';
   const isKeywordClosing = (name?: string) => name === keywordClosingPacket || name === keywordClosingWithContent;
   const sharedOpeningRead = 'semantic_book_search_opening_v1';
+  const bookGlobalAccess = 'semantic_book_global_access_v1';
+  let refuseBookGlobal: 'deadline' | 'context' | undefined;
   let pauseOpening: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
+    if (refuseBookGlobal && typeof query === 'object' && query.name === bookGlobalAccess && query.values) {
+      const values = [...query.values];
+      if (refuseBookGlobal === 'deadline') values[2] = '2000-01-01T00:00:00Z';
+      else values[1] = '00000000-0000-8000-8000-000000000001';
+      refuseBookGlobal = undefined;
+      return Reflect.apply(queryNative, this, [{ ...query, values }, ...args.slice(1)]);
+    }
     const result = Reflect.apply(queryNative, this, args);
     if (pauseOpening && typeof query === 'object' && query.name === sharedOpeningRead) {
       const pause = pauseOpening;
@@ -421,7 +430,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     };
     const first = page(initial, predecessor.generation);
     const openedAt = firstQueryNames.indexOf(sharedOpeningRead);
-    const authorizedAt = firstQueryNames.indexOf('access_anonymous_permission_formula_v1');
+    const authorizedAt = firstQueryNames.indexOf(bookGlobalAccess);
     expect(openedAt).toBeGreaterThanOrEqual(0);
     expect(authorizedAt).toBeGreaterThan(openedAt);
     expect(firstQueryNames.slice(openedAt + 1, authorizedAt)).not.toContain('access_permission_time_v1');
@@ -440,6 +449,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
+    for (const refusal of ['deadline', 'context'] as const) {
+      refuseBookGlobal = refusal;
+      const denied = await send(10);
+      expect(refuseBookGlobal).toBeUndefined();
+      expect(denied.response.status).toBe(403);
+      expect(denied.body.hits).toBeUndefined();
+      expect(denied.body.next).toBeUndefined();
+    }
+
     changedContentFingerprint = true;
     const closingFallback = page(await send(10), predecessor.generation);
     changedContentFingerprint = false;
@@ -533,7 +551,16 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       }),
     ).toBe(false);
     expect(queries('stock_book_rank_retain_and_release_v2')).toHaveLength(0);
-    expect(queries('access_anonymous_permission_formula_v1').length).toBeGreaterThanOrEqual(8);
+    const closingAt = sql.mock.calls.indexOf(queries('access_open_groups_at_partition_v2').at(-1)!);
+    const sealedAt = sql.mock.calls.indexOf(retainedSeal[0]!);
+    expect(closingAt).toBeGreaterThan(preparedThrough);
+    expect(sealedAt).toBeGreaterThan(closingAt);
+    const nameOf = ([query]: readonly unknown[]) =>
+      typeof query === 'object' && query && 'name' in query ? query.name : undefined;
+    const closing = sql.mock.calls.slice(closingAt + 1, sealedAt).map(nameOf);
+    expect(preparation.filter((name) => name === bookGlobalAccess)).toHaveLength(8);
+    expect(closing.filter((name) => name === bookGlobalAccess)).toHaveLength(8);
+    expect(closing).not.toContain('access_anonymous_permission_formula_v1');
     sql.mockClear();
     const [ordinarySplit, peerSplit, lastSplit] = opened.map(({ response, body, detail }) => {
       expect(response.status, detail).toBe(200);

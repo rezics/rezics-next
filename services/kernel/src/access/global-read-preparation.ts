@@ -1,4 +1,4 @@
-import type { Access, AccessContext, Actor, Resource } from '../request/access.ts';
+import type { Access, AccessClient, AccessContext, Actor, Resource } from '../request/access.ts';
 import { ACCESS_EVIDENCE_TTL_MS, accessEvidenceDeadline } from './evidence-deadline.ts';
 import type { ResourceEligibility } from './eligibility.ts';
 
@@ -16,6 +16,18 @@ type Page = {
 };
 const pages = new WeakMap<ResourceEligibility, Page>();
 const preparations = new WeakMap<AccessContext['pool'], Inputs>();
+
+type BookGlobalRead = (client: AccessClient, deadline: string) => Promise<Readonly<{ active: boolean; live: boolean }>>;
+const bookGlobalReads = new WeakMap<ResourceEligibility, BookGlobalRead>();
+
+/** The Semantic owner supplies only its current Global Context and the evaluator's native deadline. */
+export function installBookGlobalRead(eligibility: ResourceEligibility, read: BookGlobalRead): void {
+  bookGlobalReads.set(eligibility, read);
+}
+
+export function bookGlobalRead(eligibility: ResourceEligibility | undefined): BookGlobalRead | undefined {
+  return eligibility && bookGlobalReads.get(eligibility);
+}
 
 /** These two distinct capabilities may share only their preparatory native inputs. */
 export function pairGlobalReadPreparation(

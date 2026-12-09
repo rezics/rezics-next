@@ -2,7 +2,11 @@ import { withCompiledPermissionChecks } from '../access/permission.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentReadSnapshot } from './read.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
-import { globalReadPreparation, retainGlobalReadPreparation } from '../access/global-read-preparation.ts';
+import {
+  globalReadPreparation,
+  installBookGlobalRead,
+  retainGlobalReadPreparation,
+} from '../access/global-read-preparation.ts';
 import { PlatformClosedError } from '../access/gates/admission.ts';
 import openingAdmission from '../access/gates/opening-admission.sql';
 import { withManagementReadConnection } from '../access/management-read-connection.ts';
@@ -20,6 +24,7 @@ import {
   prepareReadDecisions,
   type Access,
   type AccessCheck,
+  type AccessClient,
   type AccessContext,
   type Actor,
   type ReadDecisionEligibility,
@@ -235,6 +240,22 @@ const bookSearchOpeningSql = `SELECT admission.open, context.kind, clock_timesta
     ${contextPublicEvidence.sql.trim().replace(/;$/, '').replace(/\$1\b/g, '0').replace(/\$2\b/g, '$3')}
   ) context ON admission.open`;
 
+const bookGlobalReadSql = `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS active,
+  clock_timestamp() < $3::timestamptz AS live`;
+
+async function readBookGlobalContextDeadline(client: AccessClient, databaseDeadline: string) {
+  const {
+    rows: [observed],
+  } = await client.query<{ active: boolean; live: boolean }>({
+    name: 'semantic_book_global_access_v1',
+    text: bookGlobalReadSql,
+    values: [0, GLOBAL_CONTEXT, databaseDeadline],
+  });
+  if (typeof observed?.active !== 'boolean' || typeof observed.live !== 'boolean')
+    throw new Error('Book Global Context observation is invalid');
+  return observed;
+}
+
 /** Observe the native opening inputs once for the anonymous requests already waiting. */
 export async function observeAnonymousBookSearchOpening(
   context: AccessContext,
@@ -258,8 +279,10 @@ export async function observeAnonymousBookSearchOpening(
   const clock = { at: instant, databaseAt: row.databaseAt, observedAt };
   return (actor: Actor, request: AccessContext) => {
     const eligibility = globalReadEligibility('subject:read');
-    if (request.pool === pool && request.deadline <= deadline)
+    if (request.pool === pool && request.deadline <= deadline) {
       retainGlobalReadPreparation(actor, request, eligibility, currentContext, clock);
+      if (actor.kind === 'anonymous') installBookGlobalRead(eligibility, readBookGlobalContextDeadline);
+    }
     return eligibility;
   };
 }

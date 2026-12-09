@@ -1,4 +1,4 @@
-import { globalReadPreparation } from './global-read-preparation.ts';
+import { bookGlobalRead, globalReadPreparation } from './global-read-preparation.ts';
 import { installAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import {
   subjectDetailBatchPermissionTime,
@@ -572,19 +572,6 @@ async function checkPreparedPermission(
     requireAccessDeadline(facts.deadline);
     if (!at || (facts.buyerEvidence && !validBuyerEvidence(facts.buyerEvidence, time)))
       return { allowed: false, explicit: false };
-    const domainEligible = facts.verifyFloor ? await facts.verifyFloor(client, at, time, facts.work) : false;
-    requireAccessDeadline(facts.deadline);
-    const floor = facts.admitsAnonymous && domainEligible;
-    // Scope caps only the independent authenticated grant branch. Other token
-    // scopes neither supply the requested scope nor poison a verified public floor.
-    if (!floor && (facts.anonymous || !facts.scope) && action !== 'collection:read') {
-      // A domain may deny from its own evidence without reading the resource client.
-      // A normal allowed read observes that client in the final formula.
-      if (facts.anonymous && kernelTime !== undefined) await readPermissionTime(client, () => new Date(kernelTime));
-      return { allowed: false, explicit: false };
-    }
-    requireAccessDeadline(facts.deadline);
-    if (facts.binding !== bind(actor, action, resource, page)) return { allowed: false, explicit: false };
     const stillValid = () => {
       requireAccessDeadline(facts.deadline);
       return (
@@ -598,6 +585,42 @@ async function checkPreparedPermission(
         )
       );
     };
+    const bookRead =
+      facts.anonymous &&
+      facts.verifyFloor &&
+      facts.principalId === null &&
+      facts.assignmentRequestId === null &&
+      facts.roles.length === 0 &&
+      !facts.ownAccount &&
+      !facts.buyerEvidence &&
+      !facts.work &&
+      !page &&
+      !includeExplicit &&
+      !compiledPermissionChecks.getStore() &&
+      action === 'subject:read' &&
+      isPlatformResource(resource)
+        ? bookGlobalRead(facts.capability)
+        : undefined;
+    if (bookRead) {
+      // The anonymous platform formula has no principal, assignment, policy profile or grant operands.
+      // Its ordinary decision is the current public floor and this evidence's database deadline.
+      const { active, live } = await bookRead(client, facts.databaseDeadline);
+      if (!stillValid() || !active || !facts.admitsAnonymous) return { allowed: false, explicit: false };
+      return { allowed: live, explicit: false, decisions: Object.freeze({ [resource.id]: live }) };
+    }
+    const domainEligible = facts.verifyFloor ? await facts.verifyFloor(client, at, time, facts.work) : false;
+    requireAccessDeadline(facts.deadline);
+    const floor = facts.admitsAnonymous && domainEligible;
+    // Scope caps only the independent authenticated grant branch. Other token
+    // scopes neither supply the requested scope nor poison a verified public floor.
+    if (!floor && (facts.anonymous || !facts.scope) && action !== 'collection:read') {
+      // A domain may deny from its own evidence without reading the resource client.
+      // A normal allowed read observes that client in the final formula.
+      if (facts.anonymous && kernelTime !== undefined) await readPermissionTime(client, () => new Date(kernelTime));
+      return { allowed: false, explicit: false };
+    }
+    requireAccessDeadline(facts.deadline);
+    if (facts.binding !== bind(actor, action, resource, page)) return { allowed: false, explicit: false };
     if (!stillValid()) return { allowed: false, explicit: false };
     const ids = page?.ids ?? [resource.id];
     const policyResourceType = pointCheckPolicyResourceType(facts.policyCatalogue, action, resource, page);
