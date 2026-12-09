@@ -3867,9 +3867,12 @@ two runs have independent seed identities.
 All 20,000 originals were issued and settled. There were 17,433 HTTP 503s
 and 59 HTTP 409s. Aggregate timely throughput fell from 141.20 to 120.90/s.
 Primary Detail dispatch samples within the offer fell from 1,049 to 898,
-with summed ready readers falling from 1,460 to 1,298. Fewer ready Detail
-reads received work. The two independent runs leave the cause of that
-loss unisolated.
+with summed ready readers falling from 1,460 to 1,298. Joining each failed
+standalone Detail original to its native request ID accounts for all
+12,292 and 12,722 failures at Normal entry. Queue-full refusals rose from
+12,042 to 12,477, while displacements fell from 250 to 245. The two
+independently seeded runs identify the loss boundary. The cost and timing
+that filled the queue still require a matched comparison.
 
 Search received 389 exact first pages, 240 exact continuations and 203 exact
 linked Details through drain. Before the first page, the Normal entry queue
@@ -3879,6 +3882,19 @@ from 91.588 to 71.743 permit-seconds, while exact first pages rose from 380 to
 389. The number of observed intervals fell from 149 to 107. Their median grew
 from 796.55 to 907.58 ms. The continued entry overload and simultaneous
 Detail loss leave capacity unqualified.
+
+The anonymous stock rank group still performs a bounded connection check
+for each prepared original before ranking and individually verifies ready
+members in the final group. The combined Global Context statement already
+reduces each eligible decision to the current public floor and that
+original's database deadline. The next Search admission comparison should
+test one native verification packet per sealed peer roster, with a distinct
+deadline result for each original. Keep the leader's opening refusal, the
+pre-rank permission boundary for peers, final current permission, individual
+cursor authority and all readiness fallbacks. First verify one packet against
+current Context withdrawal, expired members, independent continuation and
+linked Detail. Require fewer held permit-ms per exact journey before a
+broader A run. Queue rotation has already been tested and withdrawn.
 
 Twenty queue observations covered the offer. Discovery and Subject peaked
 at four and ten pending positions, respectively, and both reached an oldest
@@ -9264,6 +9280,40 @@ bash .temp/neon-performance-audit/neon-direct-batch/fact-statement-index-order/r
 [Paired native plans](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-index-order/plans.jsonl) ·
 [Plan comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-index-order/summary.json)
 
+#### Keep the single cold statement-fold seek
+
+The documented remaining Fact count is 15. One candidate replaced
+`search_fact_rebuild` with a pair of bounded current-index seeks over
+descriptive and relation Facts. A validated `relation => kind='statement'`
+constraint underpinned the relation arm. Existing create, edit, expansion,
+and retention writers preserve that invariant. The isolated PostgreSQL 19
+guard refused a relation label.
+
+The full-row variant returned the same results for all 11 cursors over
+45,649 Facts, including a 4,096-term gap, retraction, expansion, terminal
+state, and a term-only subject. The generic plan used two candidate seeks.
+It increased hit buffers from four to seven and miss buffers from three
+to five. A key-only variant followed the two seeks with a primary-key
+lookup, raising hit buffers to ten or eleven. Its synthetic
+2,800-statement batch reduced WAL bytes by about 6.7%, with sequential
+erasure keys offset by one between arms. That corpus does not represent
+ordinary labelled Create, which writes no statement, or ready Catalogue,
+which makes no cold fold call.
+
+Keep the existing one-seek cold fold. The bounded split is a measurable
+write-versus-rebuild tradeoff. Its additional cold probes cost more on
+every tested seek and no mounted benefit offsets them. A replacement
+would need a matched statement-heavy write workload and an equivalent
+or cheaper cold fold at growth.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/fact-raw-rebuild-split/run.sh d45ae6dc7902b full-row
+```
+
+[Matched plans and guard](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-raw-rebuild-split/full-row.log) ·
+[Exact cursor outcomes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-raw-rebuild-split/full-row-parity.csv) ·
+[Key-only comparison and WAL](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-raw-rebuild-split/probe.log)
+
 #### Retain Context custody through directory repair
 
 `9e353cb9379fd` gives the nonempty home acknowledgement and the
@@ -10526,6 +10576,23 @@ bun apps/web/scripts/focused.ts -- bun test apps/web/tests/native/search-stack.h
 [Generated client output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/client.log)
 
 #### Place native checks by readiness and reusable inputs
+
+For the next Detail increment, one frozen B batch combines distinct-key
+holder reads, queued same-key reads, current Related and Source withdrawal,
+and redirects with causal anchors. The unchanged durable Create, Search
+continuation, and dual-publication recovery assertions retain their prior
+receipts. Select the next host with the native placement probe, which
+evaluates and advances the recovery gate. A read-only pressure snapshot can
+show a stale pause even after its healthy dwell has elapsed. The first
+probe reached all three hosts and admitted A. B had entered recovery
+during its already acquired run and C had started its healthy dwell.
+
+Hold A for a decisive composed capacity comparison. The latest A run
+spent 409.126 seconds in pressure and recovery waits despite a 4.609-second
+dependency restore and a warm SQL analysis. Repeating a cold fixture and
+that preparation for an isolated request-path change would answer less
+than a single scoped native batch. Share the expensive setup across the
+next compatible source increment and keep unrelated verification separate.
 
 B run `mxg6u4u9-8830c37c` took about 403 seconds to start its
 command. It analyzed all 2,523 SQL inputs, then reached the

@@ -151,6 +151,17 @@ When A has no scheduled capacity run, it can take an independent native batch. C
 recent time to command start and exact cache availability before placement. Pin the best eligible host with
 `--allowed-hosts` when those observations favor it. A list of equally eligible hosts lets the runner rank
 them by available slots and memory, without weighting recent preparation time.
+For a pre-dispatch comparison, use the runner's placement probe across the configured hosts.
+It refreshes the pressure recovery state without starting a check or transferring source.
+
+```sh
+bun -e 'import { answeringHosts, readHosts } from "./scripts/remote-check.ts"; console.log((await answeringHosts(readHosts(process.env.KERNEL_CHECK_REMOTE!))).map(({ name }) => name).join(","))'
+```
+
+The probe reports eligible hosts in placement order. The check still acquires its own slot.
+When reusing a receipt, compare the candidate's affected executable inputs before scheduling
+another cold preparation. Use the interval between placement and command start for independent
+source or evidence work.
 
 Follow the existing physical attempt through transport interruptions. The runner can rehome a staged check
 before slot acquisition. After acquisition, if preparation stalls, compare its reported phase and elapsed
