@@ -3690,6 +3690,24 @@ separates an unnecessary restart on progress from a binding change
 that still requires replay. This evidence closes the candidate
 decision and leaves the larger P1-2 cold population work open.
 
+The stock Subject scanner already seeks the next occupied home during
+enumeration. The remaining duplicated traversal begins after writer
+drain. A retained first-pass proof would need the exhausted physical
+PIT, the observed Source owner vector and the exact generation UUID,
+bound by a matching all-searchable-copy checkpoint on both sides of
+the PIT. Reopen that checkpoint and the retained Source binding after
+drain. Only an exactly explained changed-home delta can reuse the
+unchanged physical complement. A stock seed with a stable checkpoint
+would establish the quiet case. A new eligible key behind the first
+cursor and a withdrawn winner can preserve the physical count. A
+restart after the retained cut must still prove the current winners
+or return to the stock paged pass. This addresses the measured fenced
+enumeration rather than simply retaining a fence across a changed
+Source binding. The comparison has no new mounted proof yet.
+
+[All-copy checkpoint](../../../services/kernel/src/search/public-filter-repair-checkpoint.ts) ·
+[Stock writer-drain transition](../../../services/kernel/src/search/generation-publication.ts)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/run.sh 4503a586b7d1d --forward-trace
 bash .temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/run.sh e420141a71c8b --qualify-drain
@@ -9113,6 +9131,31 @@ long-run memory and pre-parser buffering remain open. The publishers
 were outside this ingress fixture.
 
 [Driver, commands and shared-port receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/shared-port-ordinary/final-receipt.md)
+
+#### Declared-body buffering control
+
+A local control at `d2d1fb1fc95bf` compared the owned-body reader
+with copying declared-length chunks into a preallocated owned
+buffer as they arrive. Four complete 24 MiB bodies used the actual
+reader and identical wire counts and SHA-256 outputs in all six
+isolated Bun processes. Median peak RSS was 281.59 MiB on stock
+and 279.13 MiB on the candidate, with overlapping ranges. Median
+read plus completion time was 106.2 and 113.9 ms respectively.
+The candidate moved copy work ahead of EOF and did not establish
+a lower memory peak or faster complete reads. Both variants still
+need bounded accounting in the mounted application.
+
+The running Bun loopback server's ordinary request body did not
+offer a caller-supplied-buffer reader. The same request could read
+its exact body through the default reader. This rules out that
+replacement in the measured runtime. Keep the existing reader
+and shared-port evidence. The probe is local to parser retention
+and gives no pre-parser socket-memory or long-run listener credit.
+The broader body suite did not reach its tests without the migrated
+database fixture. The standalone bodyless route checks passed.
+
+[Complete-body probe and hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/body-owned-buffer/replay.jsonl) ·
+[Measured candidate](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/body-owned-buffer/candidate.diff)
 
 ### Current single-listener A diagnostic
 
