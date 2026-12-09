@@ -587,11 +587,24 @@ membership decision open.
 [Current Source reader](../../services/kernel/src/library/collection-source.ts) ·
 [Canonical Source worker](../../services/kernel/src/library/collection-source-work.ts)
 
+B `mxfi21uv-eedcffc5` at `1f215f43d2da4` published the canonical
+Collection Source through the real worker and issued the first
+mounted page with a successor. The privacy case then received
+HTTP 409 on its first Collection mutation. Membership inserts
+advance the Collection revision, and the fixture supplied the
+creation revision. Revision `67e254015ad2c` obtains the current
+revision through the owner API before changing visibility or
+deleting the Collection. The next shared invocation records each
+growth case independently of the privacy case.
+[Source readiness and stale revision receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-composed-1f215f43d2da4cdc154eade4f603fc380120f62e.log)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run.sh 495ef9c3e4259
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-repaired.sh 739be91f0aacb
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-gated.sh 739be91f0aacb
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-composed.sh 9cdb093dbb9d5
+bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-composed.sh 1f215f43d2da4
+bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-source-ready.sh 67e254015ad2c
 ```
 
 [Resource receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-495ef9c3e4259742bf51598cd9e7f76e6779563f.log#L573) ·

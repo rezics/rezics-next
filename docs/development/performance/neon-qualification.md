@@ -17,13 +17,15 @@ The combined Book snapshot candidate raised timely correct Search
 from 6.00 to 6.60/s and lowered Detail from 82.25 to 72.05/s.
 Total goodput fell from 89.60 to 79.95/s. The branch restores the
 control Kernel and retains the receipts. Durable replay and both
-publishers passed in both arms. The mixed capacity target remains open.
-The target remains 750 exact Detail reads, 150 exact two-page Search
+publishers passed in both arms. The combined branch at
+`e7be277afd8b9` measured 76.60/7.65/1.40 timely correct/s in
+the latest single-A run. Both publishers drained the 32 committed
+Creates. The mixed capacity target remains 750 exact Detail reads, 150 exact two-page Search
 journeys with linked Detail, and 100 durable Creates per second.
 Targeted checks cover Discovery withdrawal, Book opening and List Access,
 Reader transport, Space visibility, durable History positioning, and the
 native Book identity check.
-[Current-branch single-A result](#current-branch-single-a-mixed-check) ·
+[Current-branch single-A result](#single-a-mixed-result-at-e7be277afd8b9) ·
 [Proposal decisions and progress](neon-proposals.md) ·
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
@@ -6409,7 +6411,7 @@ and the retained seal before Source FINAL. A complete mounted
 comparison should show one candidate-content projection per
 qualifying page and measure occupied time at that boundary.
 This increment establishes the engine-free text boundary. The
-mixed result at `694f958fc210f` remains the current capacity evidence.
+mixed result at `694f958fc210f` provides the preceding capacity baseline.
 [Current text owner](../../../services/kernel/src/search/disclosure/current-text.ts)
 
 B `mxf939n4-904da348` ran the current-text cases and the ordinary
@@ -7187,3 +7189,94 @@ bash .temp/neon-performance-audit/neon-direct-batch/current-single-a/run-a.sh 69
 [Mixed grade and queue ages](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-single-a/grade.json) ·
 [Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-single-a/native-a.jsonl) ·
 [Assertions and timing log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-single-a/native-a.log)
+
+### Combined Detail, Discovery wire and Bearer qualification
+
+| Contract | Selected evidence |
+| --- | --- |
+| Exact Search first page, continuation and linked Detail | C `2a318fd0026b7` mounted the Book CLI and passed 395 assertions covering exact order, current withdrawal, durable replay and both indexes through rebuild. [Search run](#close-the-discovery-wire-in-one-response-pass) |
+| Discovery response shape | C `5d0d831354219` passed 27 owner, pre-signing and mounted authorization cases with 468 assertions. Its Book case stopped at the production Auth rate limit. The focused Book run used the fixture's standard environment. [Native transport receipts](#close-the-discovery-wire-in-one-response-pass) |
+| Current Detail disclosure and release | C `e7be277afd8b9` passed 180 assertions in five mounted cases. [Detail run](#share-the-imported-detail-checkout-across-its-closing-cuts) |
+| Bearer, grant and current Account authority | The grouped B run and focused C run covered invalidation, delegated authority, native refusal, and one anchor read. [Bearer runs](#compile-the-bearer-owner-statements) |
+| Recovery of publication work | Reuse the retained Subject interruption, lost acknowledgement and restart checks and the latest mounted Book Discovery replacement. [Subject recovery](#subject-recovery-and-worker-restart-on-a) · [Discovery replacement](#close-the-discovery-wire-in-one-response-pass) |
+
+The two Detail changes in the current pin do not change the durable
+Create command, publication recovery or Search custody. Each retained
+receipt keeps its original revision and coverage. The current-pin
+combined acceptance uses the existing mixed fixture with durable Create
+and replay, exact journeys and both publishers active.
+
+#### Single-A mixed result at `e7be277afd8b9`
+
+Isolated run `mxfhux5d-5713ce58` passed the native fixture with
+94 assertions and zero reruns. It issued all 20,000 planned
+operations and settled every operation. The 20-second window used
+one CLI listener, 40 data connections and 32 normal permits with
+32 waiting positions. PostgreSQL used fsync, synchronous commit
+and full-page writes. Both publishers were active. No production
+traffic or data participated.
+
+| Journey | Offered/s | Timely correct/s | Failed | Late correct | Unissued | Planned-arrival p95 | Successful HTTP p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| Exact Detail | 750 | 76.60 | 13,428 | 40 | 0 | Unavailable | 605.00 ms |
+| Exact two-page Search and linked Detail | 150 | 7.65 | 2,834 | 13 | 0 | Unavailable | 2,682.25 ms |
+| Durable Create | 100 | 1.40 | 1,968 | 4 | 0 | Unavailable | 1,951.05 ms |
+
+Fewer than 95% of planned arrivals were timely and correct in
+each journey, so p95 and p99 from planned arrivals are unavailable.
+Failures comprised 18,189 HTTP 503 and 41 HTTP 409 responses.
+The normal entry queue was full for 2,662 of 3,000 first-page
+Search requests (88.73%). The run matched 224 first pages,
+171 continuations and 166 attached Details to the reference.
+Continuation failures included 41 restarts, nine not-ready
+responses and three overloads. Five attached Details encountered
+continuation admission overload.
+
+| Publication owner | Before offer depth / oldest age | At client drain depth / oldest age | After observation depth / oldest age |
+| --- | --- | --- | --- |
+| Discovery | 0 / no pending item | 0 / no pending item | 0 / no pending item |
+| Subject | 0 / no pending item | 0 / no pending item | 0 / no pending item |
+
+The native fixture found 32 durable Create receipts and 32
+corresponding documents in each physical index. A duplicate Create
+returned the exact original HTTP 201. The sampled depths give no
+peak queue bound between samples or at the target Create rate.
+
+The previous single-A pin `694f958fc210f` used identical harness
+hashes, offer rates, limits and durability overlay. Its timely
+rates were 68.50, 5.05 and 1.10 RPS. The new run returned 85.65
+total timely operations/s, up from 74.65. Both runs used 24 Detail
+originals but generated different rosters, reference digests and
+writer identities. This comparison describes the two observations.
+It leaves change-level attribution open. The historical 741.85
+exact Detail/s came from a Detail-only four-listener run with
+no concurrent Search or Create. [Historical workload boundaries](#historical-detail-and-mixed-baselines)
+
+The current capacity gate is open. Reducing occupied first-page
+work is the highest-leverage Search change under this mix. Previous
+matched traces charged most permit time to admitted native reads,
+including work on successful pages. With 32 shared permits, 150
+Search journeys/s would have at most 213 permit-ms per journey if
+that route were alone. A change needs to reduce the native proof
+and presentation work while retaining current authorization,
+Source and rank. The earlier single-snapshot implementation
+passed correctness and lost 10.77% mixed goodput, so this result
+does not reopen that implementation. A same-seed comparison and
+full absolute capacity qualification are still outstanding.
+[Permit attribution](#post-ranking-work-on-the-ordinary-book-path) ·
+[Matched snapshot decision](#matched-a-decision-on-the-book-snapshot-batch)
+
+The native command took 411.98 seconds. Dependency preparation
+took 388.81 seconds, including 316.92 seconds in host-pressure
+waits. The check reused all 2,521 SQL analyses. The invocation
+selected native tests. It reused mounted recovery and rebuild
+evidence without injecting those failures into the measured window.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/detail-source-lease/single-a/run.sh e7be277afd8b9
+```
+
+[Mixed grade and queue ages](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-source-lease/single-a/grade.json) ·
+[Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-source-lease/single-a/native-a.jsonl) ·
+[Assertions and timing log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-source-lease/single-a/native-a.log) ·
+[Harness input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-source-lease/single-a/input.sha256)
