@@ -6715,6 +6715,9 @@ deletes its exact locator and settles the claim. The current
 native smoke passed 11 assertions and the custody/control group
 passed seven cases and 145 assertions. These tests exercise the
 new wire proof independently of the existing mounted journey.
+`05683c49c9c1b` uses the settings route's strict open-index
+policy. The current native plugin smoke passed the same 11
+assertions on this pin.
 
 B `mxfl941u-b9a3b2d8` passed the ordinary Book HTTP journey
 on `6a6af890558311d0b0337522cd2970ef9679a4f0` with 395
@@ -6731,11 +6734,13 @@ budget and mixed goodput for this revision remain open.
 bun test services/kernel/test/search/book-pit-identity-cohorts.test.ts
 bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/run-local.sh 6a6af89055831
 bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/run-local.sh 4589fc5d01672
+bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/run-local.sh 05683c49c9c1b
 bash .temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/run-mounted.sh 6a6af89055831
 ```
 
 [Native plugin smoke](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/local-6a6af89055831.log) ·
 [Current native receipt smoke](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/local-4589fc5d01672.log) ·
+[Native open-index policy smoke](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/local-05683c49c9c1b.log) ·
 [Mounted result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/mounted-native-6a6af890558311d0b0337522cd2970ef9679a4f0.log) ·
 [Source-bound receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/bound-book-pit-live/mounted-native-6a6af890558311d0b0337522cd2970ef9679a4f0.jsonl)
 
