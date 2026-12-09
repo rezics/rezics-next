@@ -80,10 +80,13 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
   };
   expect((await f.call(author, 'POST', '/v1/roleGrants', newRole)).status).toBe(201);
   expect((await f.call(author, 'POST', '/v1/roleGrants:revoke', originalRole)).status).toBe(200);
-  const transferredBefore = await f.db.admin.query('SELECT * FROM semantic.context WHERE route=$1 AND context_id=$2', [
-    routeOf(transferredId),
-    transferredId,
-  ]);
+  // Directory acknowledgement can advance while the retained Context payload stays intact.
+  const retainedContext = () =>
+    f.db.admin.query(
+      "SELECT to_jsonb(c)-'directory_pending' AS context FROM semantic.context c WHERE route=$1 AND context_id=$2",
+      [routeOf(transferredId), transferredId],
+    );
+  const transferredBefore = await retainedContext();
   const unlisted = await f.call(author, 'POST', '/v1/zones', createBody());
   expect(unlisted.status, JSON.stringify(unlisted.body)).toBe(201);
   const published = await f.call(
@@ -428,14 +431,7 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
     ).toEqual(before.rows);
     expect((await f.call(undefined, 'GET', `/v1/subjects/${subject}`)).status).toBe(200);
     expect((await f.call(undefined, 'GET', `/v1/contexts/${transferredId}`)).status).toBe(200);
-    expect(
-      (
-        await f.db.admin.query('SELECT * FROM semantic.context WHERE route=$1 AND context_id=$2', [
-          routeOf(transferredId),
-          transferredId,
-        ])
-      ).rows,
-    ).toEqual(transferredBefore.rows);
+    expect((await retainedContext()).rows).toEqual(transferredBefore.rows);
     const status = await f.status(author.accountId);
     expect(status?.participants.semantic).toEqual({
       outcome: 'pending',
