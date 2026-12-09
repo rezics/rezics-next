@@ -9709,9 +9709,12 @@ one restart. The fourth poll returned the exact expanded page
 after 1,388.80 ms. The preceding control returned one such 409
 and recovered after 955.17 ms. The same two-restart failure
 predates this batch. The receipts do not identify the advancing
-command. The next comparison needs the opening and closing
-Source epoch and position and the existing continuity result for
-the refused home. Keep the exact check and the restart limit.
+command. `fa348c3730bf6` adds the opening position, the original
+and closing Source epochs and positions, and the continuity result
+to the existing refusal trace. The exact check and restart limit
+still apply. The focused disclosure suite passed 17 cases and
+1,927 assertions. Its controls distinguished a moved epoch from a
+same-epoch advance with incomplete continuity evidence.
 [Earlier publication refusal](#work-inside-an-admitted-book-search) ·
 [Anchor and publication evidence](serving-design-derivation.md#the-discovery-refresh-boundary)
 
@@ -9729,8 +9732,11 @@ single-A throughput measurement.
 bun test --cwd services/kernel test/search/stock-book-rank-openings.test.ts test/admission-yield.test.ts
 bash .temp/neon-performance-audit/neon-direct-batch/book-fused-final/run.sh 5b23fe4ca3d61
 bash .temp/neon-performance-audit/neon-direct-batch/book-fused-final/custody-run.sh c8af1c9eeeeb0
+REYLO_CONFIG="$PWD/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/analysis-offline/.reylo.yaml" \
+  bun test --cwd services/kernel test/search/query-privacy-current-disclosure.test.ts
 ```
 
 [Mounted result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/tests.log) ·
 [Custody result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/custody-tests.log) ·
-[Compiler diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/typecheck-final.log)
+[Compiler diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/typecheck-final.log) ·
+[Source position results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/source-position-tests.log)
