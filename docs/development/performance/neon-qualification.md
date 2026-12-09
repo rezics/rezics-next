@@ -7903,11 +7903,13 @@ C `mxfsvgpc-d29e5bda` at `c198c27d4aae0` passed the combined
 mounted case with 45 assertions and zero reruns. The fixture used
 the real preparation job carried by each Catalogue refusal and
 advanced it through the installed native repair operation while
-both publishing workers continued. All four candidate checks and
-all eight Catalogue and Discovery responses matched the independent
-oracle, including the fractional boundary and the three distinct
-amounts that round to the same double. The native command took
-331.46 seconds after dependency preparation. This qualifies the
+both publishing workers continued. The candidate checks retained
+every required identity for all four predicates. All eight
+Catalogue and Discovery responses matched the independent oracle,
+including the fractional boundary and the three distinct amounts
+that round to the same double. The remote run used 331.46 seconds,
+including 42.45 seconds of dependency preparation and a 247.25-second
+test process. This qualifies the
 exact request, conservative candidate recall, current comparison
 and lossless HTTP response. It establishes correctness after
 native preparation. Ordinary preparation latency, generic index
@@ -7967,8 +7969,9 @@ A `mxfrqfoz-6f27cccf` compared `c697f0cbbb69b` with
 32 queue positions, 40 data connections and both publishers.
 PostgreSQL fsync, full-page writes and synchronous commit stayed
 on. The command passed with 169 assertions and zero file reruns.
-Dependency preparation took 460.55 seconds and the native command
-took 1,214.17 seconds. Each arm issued and settled all 20,000
+The remote run used 1,214.17 seconds, including 460.55 seconds
+of dependency preparation and a 713.81-second test process.
+Each arm issued and settled all 20,000
 scheduled originals with zero unissued or unfinished.
 
 | Journey | Offered/s | Timely correct/s control → candidate | Failed | Late correct | Successful HTTP p95 |
