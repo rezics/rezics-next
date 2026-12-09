@@ -26,7 +26,7 @@ test('Context directory resumes across bounded owner batches and conceals a chan
       const query =
         typeof input === 'string'
           ? { text: input, values: positional ?? [] }
-          : (input as { text?: string; values?: unknown[]; rowMode?: 'array' });
+          : (input as { text?: string; values?: unknown[]; name?: string; rowMode?: 'array' });
       const sql = query.text ?? '';
       const values = query.values ?? positional ?? [];
       let rows: Record<string, unknown>[] = [];
@@ -38,13 +38,14 @@ test('Context directory resumes across bounded owner batches and conceals a chan
       } else if (sql.includes('UNION ALL') && sql.includes('context_directory_home')) {
         rows = [];
       } else if (sql.includes('search_key') && sql.includes('FROM semantic.context_directory_entry')) {
+        expect(query).toMatchObject({ name: 'semantic_context_directory_raw_v1', rowMode: 'array' });
         const after = String(values[1]);
         rawAfter.push(after);
         rows = contexts
           .filter((context) => context.id > after)
           .slice(0, 100)
           .map((context) => ({ id: context.id, key: '', language: '', version: '1', source_epoch: 1 }));
-      } else if (sql.includes('FROM access.resource_role_grant')) {
+      } else if (sql.includes('SELECT resource_id::text AS id,subject_id::text AS account')) {
         const ids = values[1] as string[];
         const grants = ids
           .flatMap((id) => (ownerRows.get(id) ?? []).map((account) => ({ id, account })))

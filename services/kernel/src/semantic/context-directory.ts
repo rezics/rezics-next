@@ -1,6 +1,7 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createHash } from 'node:crypto';
 import { noEffect, runCommand } from '../command/command.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
@@ -111,15 +112,27 @@ export function createContextDirectory(dependencies: {
         if (pending.rowCount) throw new ContextDirectoryPreparingError();
         const state = input.deleted ? 'deleted' : 'active';
         const rows = query
-          ? await prefixCandidates.run(tx, {
-              state,
-              prefix: query,
-              prefix_end: prefixEnd(query),
-              after_key: after[0]!,
-              after_id: after[1]!,
-              after_language: after[2]!,
-            })
-          : await rawCandidates.run(tx, { state, after_id: after[1]! });
+          ? await nativeSourceQuery(
+              tx,
+              prefixCandidates,
+              {
+                state,
+                prefix: query,
+                prefix_end: prefixEnd(query),
+                after_key: after[0]!,
+                after_id: after[1]!,
+                after_language: after[2]!,
+              },
+              'compiled',
+              'semantic_context_directory_prefix_v1',
+            )
+          : await nativeSourceQuery(
+              tx,
+              rawCandidates,
+              { state, after_id: after[1]! },
+              'compiled',
+              'semantic_context_directory_raw_v1',
+            );
         return { rows, epoch: owner.epoch };
       });
       const authorized = await authorizedContextMetadata(
