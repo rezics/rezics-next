@@ -53,6 +53,7 @@ import {
   type RetainedDiscoverySearch,
 } from './discovery-service.ts';
 import type { DiscoverySubjectRefusal, SubjectHomePositionObservation } from './discovery-current.ts';
+import type { BookRankDisclosureRefusal } from './book-rank-window-reader.ts';
 import {
   openPreparedBookCardPage,
   type BookCardPublicationReader,
@@ -136,6 +137,7 @@ export type DiscoveryServingObservation = Readonly<{
     | 'finished'
     | ProblemError['code']
     | DiscoverySubjectRefusal
+    | BookRankDisclosureRefusal
     | PublicFilterConsumerUnavailable['reason'];
 }>;
 
@@ -163,6 +165,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       signal?: AbortSignal;
       resume?: BookRankWindowCursor;
       stockFirst?: StockBookRankBorrow;
+      observeRefusal?(reason: BookRankDisclosureRefusal): void;
     }>,
   ): Promise<RankedBookWindow | undefined>;
   observeServing?(observation: DiscoveryServingObservation): void;
@@ -981,6 +984,7 @@ export function createDefaultDiscoverySearch(
                   }),
                 ...(resume && { resume }),
                 ...(context.bookStockRank?.kind === 'borrow' && { stockFirst: context.bookStockRank }),
+                ...(config.observeServing && { observeRefusal: (reason) => observe('final', reason) }),
               });
               if (!result) return;
               observe('query', 'queried');

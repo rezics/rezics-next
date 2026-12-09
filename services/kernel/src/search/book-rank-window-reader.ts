@@ -100,7 +100,12 @@ SELECT current_setting('transaction_read_only')='on' AS read_only, (SELECT count
   ) AS covered
 FROM parent`;
 
-type BookRankCoverage = { covered: boolean; read_only: boolean; examined: number };
+type BookRankCoverage = { covered: boolean | null; read_only: boolean | null; examined: number | null };
+
+export type BookRankDisclosureRefusal =
+  | 'book_rank_window_unproved'
+  | 'book_rank_parent_unproved'
+  | 'book_rank_keyword_changed';
 
 function coveredBookRank(proof: BookRankCoverage | undefined, originals: number) {
   return proof?.covered === true && proof.read_only === true && proof.examined === originals;
@@ -144,7 +149,7 @@ async function closeStockBookRank(
   basis: string,
   parentValues: unknown[],
   originals: number,
-) {
+): Promise<BookRankDisclosureRefusal | undefined> {
   const identity = prepareDirectIdentitySubjectScope(keyword);
   const values: unknown[] = [...rank.values];
   // Both fragments are fixed owner statements. Only their positional bindings
@@ -153,17 +158,24 @@ async function closeStockBookRank(
   const parentSql = appendBookStatement(values, closeBookRankParentSql, parentValues);
   const {
     rows: [row],
-  } = await client.query<BookRankCoverage & { keyword: Parameters<typeof identity.decode>[0] }>({
+  } = await client.query<
+    BookRankCoverage & { rank_current: boolean; keyword: Parameters<typeof identity.decode>[0] | null }
+  >({
     name: 'stock_book_rank_disclosure_v1',
     text: `WITH current_rank AS MATERIALIZED (${rank.text})
-      SELECT coverage.*, (SELECT row_to_json(evidence) FROM (${identitySql}) evidence) AS keyword
-      FROM (${parentSql}) coverage
-      WHERE (SELECT count(*) FROM current_rank)=1`,
+      SELECT rank.rank_current, coverage.*,
+        CASE WHEN coverage.covered AND coverage.read_only THEN
+          (SELECT row_to_json(evidence) FROM (${identitySql}) evidence)
+        END AS keyword
+      FROM (SELECT count(*)=1 AS rank_current FROM current_rank) rank
+      LEFT JOIN LATERAL (SELECT * FROM (${parentSql}) parent WHERE rank.rank_current) coverage ON true`,
     values,
   });
-  if (!row?.keyword || !coveredBookRank(row, originals)) return false;
-  const scope = identity.decode(row.keyword);
-  return scope.state === 'ready' && scope.terminal === keyword && scope.basis === basis && scope.count === 1;
+  if (!row?.rank_current) return 'book_rank_window_unproved';
+  if (!coveredBookRank(row, originals)) return 'book_rank_parent_unproved';
+  const scope = row.keyword ? identity.decode(row.keyword) : undefined;
+  if (scope?.state !== 'ready' || scope.terminal !== keyword || scope.basis !== basis || scope.count !== 1)
+    return 'book_rank_keyword_changed';
 }
 
 type BookRankHitBody = Readonly<{
@@ -289,6 +301,7 @@ export function createBookRankWindowReader(
     signal,
     resume,
     stockFirst,
+    observeRefusal,
   }) => {
     if (resume && stockFirst) return;
     const retained = resume ?? stockFirst?.rank;
@@ -703,8 +716,13 @@ export function createBookRankWindowReader(
               confirmedCut,
               deadline,
             );
-            if (!rank || !(await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)))
+            const refusal = rank
+              ? await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)
+              : 'book_rank_window_unproved';
+            if (refusal) {
+              observeRefusal?.(refusal);
               throw new ProblemError('search_restart_required');
+            }
           } else {
             const rankCurrent = resume
               ? saved &&

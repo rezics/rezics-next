@@ -617,6 +617,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const fromLastReader = page(await send(1, lastSplit!.next!), predecessor.generation);
     expect(fromLastReader.hits).toEqual(ordinaryLast.body.hits!);
     expect(fromLastReader.next).toBeNull();
+    expect(queries('stock_book_rank_disclosure_v1').length).toBeGreaterThan(0);
     expect(await retainedRank()).toEqual(paid);
     loseFinalCommit = true;
     const unknownFinal = await send(1);

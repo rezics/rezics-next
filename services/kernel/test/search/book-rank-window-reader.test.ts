@@ -115,6 +115,7 @@ function fixture(nativeReply?: (index: string) => unknown) {
   let keywordCount = 1;
   let savedWindow = false;
   let stockWindowCurrent = true;
+  let stockParentCurrent = true;
   let includeDirectOpeningScope = true;
   const stockOpenings: string[] = [];
   const stockClosures: number[] = [];
@@ -220,9 +221,15 @@ function fixture(nativeReply?: (index: string) => unknown) {
             const examined = JSON.parse(query.values?.at(-3) as string).length;
             stockClosures.push(examined);
             return {
-              rows: stockWindowCurrent
-                ? [{ covered: true, read_only: true, examined, keyword: keywordIdentityRows(keywordCount)[0] }]
-                : [],
+              rows: [
+                {
+                  rank_current: stockWindowCurrent,
+                  covered: stockParentCurrent,
+                  read_only: true,
+                  examined,
+                  keyword: stockWindowCurrent && stockParentCurrent ? keywordIdentityRows(keywordCount)[0] : null,
+                },
+              ],
             };
           }
           if (query.name === 'book_rank_first_final_v2') {
@@ -346,6 +353,9 @@ function fixture(nativeReply?: (index: string) => unknown) {
     },
     expireStockWindow() {
       stockWindowCurrent = false;
+    },
+    changeStockParent() {
+      stockParentCurrent = false;
     },
     plan,
     target,
@@ -550,10 +560,16 @@ test('a keyword alias published after a retained Book rank opens prevents FINAL 
   ).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
-test.each(['keyword alias', 'expired rank'])('a stock Book FINAL with a %s withholds disclosure', async (change) => {
+test.each([
+  ['addKeywordAlias', 'book_rank_keyword_changed'],
+  ['expireStockWindow', 'book_rank_window_unproved'],
+  ['changeStockParent', 'book_rank_parent_unproved'],
+] as const)('a stock Book FINAL after %s withholds disclosure and reports %s', async (change, reason) => {
   const f = fixture();
   const resume = f.stockContinuation();
-  const opened = (await f.visit({ resume }))!;
+  const refused: string[] = [];
+  const observeRefusal = (refusal: string) => refused.push(refusal);
+  const opened = (await f.visit({ resume, observeRefusal }))!;
   const disclose: Parameters<typeof opened.finish>[0] = async (tx, confirm, _activation, keyword) => {
     expect(keyword?.keyword).toBe(SEARCH_GLOBAL_CONTEXT.id);
     if (!keyword || !('current' in keyword)) throw new Error('Missing current stock keyword proof');
@@ -565,15 +581,16 @@ test.each(['keyword alias', 'expired rank'])('a stock Book FINAL with a %s withh
     );
   };
   await opened.finish(disclose);
+  expect(refused).toEqual([]);
   expect(f.stockClosures).toEqual([2]);
   expect(f.stockOpenings).toEqual(['stock_book_rank_opening_v1']);
 
   f.omitDirectOpeningScope();
-  const pending = (await f.visit({ resume }))!;
+  const pending = (await f.visit({ resume, observeRefusal }))!;
   expect(f.stockOpenings.slice(1)).toEqual(['stock_book_rank_opening_v1', 'semantic_identity_subject_scope_point_v1']);
-  if (change === 'keyword alias') f.addKeywordAlias();
-  else f.expireStockWindow();
+  f[change]();
   await expect(pending.finish(unused)).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(refused).toEqual([reason]);
   expect(f.stockClosures).toEqual([2, 2]);
   expect(f.activeCheckouts()).toBe(0);
 });
