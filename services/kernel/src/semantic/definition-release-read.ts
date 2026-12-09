@@ -278,8 +278,12 @@ export function contextRoute(context: string): number | null {
   return context === GLOBAL_CONTEXT ? 0 : routeOf(context);
 }
 
-async function loadExtension(db: Db, route: number, context: string, digest: string): Promise<Extension | null> {
-  const row = await read.run(db, { route, context_id: context, digest });
+async function loadExtension(db: Db, route: number, context: string, digest: string, mode?: 'native') {
+  const input = { route, context_id: context, digest };
+  const row =
+    mode === 'native'
+      ? await nativeSourceQuery(db, read, input, 'compiled', 'semantic_context_extension_body_v1')
+      : await read.run(db, input);
   if (!row) return null;
   const extension = row.body as Extension;
   if (extensionDigest(extension) !== digest) throw new Error('Stored definition extension digest mismatch');
@@ -306,25 +310,30 @@ export async function activeExtension(
   const route = contextRoute(context);
   if (route === null) throw new ProblemError('not_found');
   return definitionRead(db, async (client) => {
-    if (context !== GLOBAL_CONTEXT && !(await readCommunity.run(client, { route, context_id: context })))
+    if (context === GLOBAL_CONTEXT) return readStoredActiveExtension(client, route, context);
+    const input = { route, context_id: context };
+    if (
+      !(await nativeSourceQuery(client, readCommunity, input, 'compiled', 'semantic_context_community_v1')) ||
+      !(await nativeSourceQuery(client, readContextOwner, input, 'compiled', 'semantic_context_current_owner_v1'))
+    )
       throw new ProblemError('not_found');
-    if (context !== GLOBAL_CONTEXT && !(await readContextOwner.run(client, { route, context_id: context })))
-      throw new ProblemError('not_found');
-    return storedActiveExtension(client, route, context);
+    return readStoredActiveExtension(client, route, context, 'native');
   });
 }
 
 /** Retained definition meaning/birth evidence, never current Context read eligibility. */
 export async function storedActiveExtension(db: Db, route: number, context: string) {
-  return definitionRead(db, async (client) => {
-    const active = await pointer.run(client, { route, context_id: context });
-    // A table function types its columns as nullable; the statement returns no row when there is no head.
-    if (!active || active.digest === null || active.head === null) return null;
-    const { digest, head } = active;
-    const extension = extensions.get(digest) ?? (await loadExtension(client, route, context, digest));
-    if (!extension) throw new Error('Active definition extension is missing');
-    return { digest, head, extension };
-  });
+  return definitionRead(db, (client) => readStoredActiveExtension(client, route, context));
+}
+
+async function readStoredActiveExtension(db: Db, route: number, context: string, mode?: 'native') {
+  const active = await pointer.run(db, { route, context_id: context });
+  // A table function types its columns as nullable; the statement returns no row when there is no head.
+  if (!active || active.digest === null || active.head === null) return null;
+  const { digest, head } = active;
+  const extension = extensions.get(digest) ?? (await loadExtension(db, route, context, digest, mode));
+  if (!extension) throw new Error('Active definition extension is missing');
+  return { digest, head, extension };
 }
 
 function compositionKey(parent: string, extension: string): string {
@@ -460,7 +469,8 @@ export function readSubjectRevisionReleases(
   return definitionRead(db, async (client) => {
     const global =
       includeActive && context === GLOBAL_CONTEXT ? await readGlobalParts(client, true, observedGlobalHeads) : null;
-    const active = global?.active ?? (includeActive && context !== GLOBAL_CONTEXT ? await activeRelease(client) : null);
+    const active =
+      global?.active ?? (includeActive && context !== GLOBAL_CONTEXT ? await activeRelease(client, 'native') : null);
     const base = active?.digest === digest ? baseLayer(digest, active.release) : await readReleaseLayer(client, digest);
     if (!base) throw new Error('Subject revision release is missing');
     if (!global) return { active, layer: await layeredRelease(client, base, context) };
@@ -496,7 +506,7 @@ export async function effectiveRelease(
     return result && { head: result.active.head, ...result.global };
   }
   const resolve = async (db: Db) => {
-    const active = await activeRelease(db, undefined, deadline);
+    const active = await activeRelease(db, 'native', deadline);
     if (!active) return null;
     const layer = await layeredRelease(db, active, context, persist, deadline);
     return { head: active.head, ...layer };

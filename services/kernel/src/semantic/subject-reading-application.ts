@@ -26,7 +26,7 @@ import { accessRoot } from '../access/derived-access.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionReadClient, partitionReadClients, withBoundedIndependentReads } from '../database/pool.ts';
-import { preparedStatementClient } from '../database/native-source-query.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartitions, readPartition } from '../partition/partition.ts';
 import {
@@ -488,7 +488,6 @@ async function readSummaryInputRows(
   },
 ) {
   const proofKeys = labelLanguages === undefined && !displayFallback ? summaryLanguageProofKeys(languages) : [];
-  const query = proofKeys.length ? readRequestedLanguageSummaries : readSummaries;
   // A requested-language singleton can find its representative slots in the
   // same snapshot as their selected facts. Publication callers still retain the slots.
   const inlineRepresentatives = slots === undefined && subjects.length === 1 && proofKeys.length > 0;
@@ -498,7 +497,6 @@ async function readSummaryInputRows(
   const name = inlineRepresentatives
     ? 'semantic_single_summary_language_editions_v1'
     : summaryStatementName(subjects.length, proofKeys.length > 0, Boolean(selectedSlots?.size), dateTypes.length > 0);
-  const transport = name ? preparedStatementClient(client, query['~standard'].query.text, name) : client;
   const input = {
     context_id: GLOBAL_SUBJECT_CONTEXT,
     subjects: subjects.map((key) => ({
@@ -512,13 +510,25 @@ async function readSummaryInputRows(
   };
   const found = (
     proofKeys.length
-      ? await readRequestedLanguageSummaries.run(transport, { ...input, requested_language_keys: proofKeys })
-      : await readSummaries.run(transport, {
-          ...input,
-          bounded_labels: labelLanguages !== undefined,
-          label_languages: [...(labelLanguages ?? [])],
-          display_fallback: displayFallback,
-        })
+      ? await nativeSourceQuery(
+          client,
+          readRequestedLanguageSummaries,
+          { ...input, requested_language_keys: proofKeys },
+          'compiled',
+          name,
+        )
+      : await nativeSourceQuery(
+          client,
+          readSummaries,
+          {
+            ...input,
+            bounded_labels: labelLanguages !== undefined,
+            label_languages: [...(labelLanguages ?? [])],
+            display_fallback: displayFallback,
+          },
+          'compiled',
+          name,
+        )
   ) as Row[];
   return new Map(found.map((row) => [row.id, row]));
 }
@@ -1798,12 +1808,9 @@ async function readSubjectNative(
         const rows =
           holderRows ??
           listed(
-            (await readSubjectStatement.run(
-              preparedStatementClient(
-                client,
-                readSubjectStatement['~standard'].query.text,
-                'semantic_subject_detail_v6',
-              ),
+            (await nativeSourceQuery(
+              client,
+              readSubjectStatement,
               {
                 route,
                 subject_id: subjectId,
@@ -1811,6 +1818,8 @@ async function readSubjectNative(
                 public_detail: summaries.anonymousDetail === true && !terminal,
                 include_term_sources: summaries.reuseSnapshotEvidence === true && !terminal,
               },
+              'compiled',
+              'semantic_subject_detail_v6',
             )) as SubjectReadRow[] | SubjectReadRow | null,
           );
         if (!rows.length) {

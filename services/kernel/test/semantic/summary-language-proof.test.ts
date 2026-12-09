@@ -33,14 +33,40 @@ test('requested-language SQL preserves the ordinary fallback, addressed Subjects
     expect(start).toBeGreaterThanOrEqual(0);
     const end = after === undefined ? sql.length : sql.indexOf(after, start + first.length);
     expect(end).toBeGreaterThan(start);
-    return sql.slice(start, end).trim().split('\n').map((line) => line.trim());
+    return sql
+      .slice(start, end)
+      .trim()
+      .split('\n')
+      .map((line) => line.trim());
   }
   const original = 'WITH language_slot AS MATERIALIZED (';
-  expect(region(narrow, original, ')\n       END AS original')).toEqual(region(stock, original, ') AS original ON true'));
+  expect(region(narrow, original, ')\n       END AS original')).toEqual(
+    region(stock, original, ') AS original ON true'),
+  );
   const from = 'FROM jsonb_to_recordset(:subjects';
   expect(region(narrow, from, 'LEFT JOIN LATERAL')).toEqual(region(stock, from, 'LEFT JOIN LATERAL'));
   const choices = "SELECT jsonb_agg(jsonb_build_object('property', slots.property";
-  expect(region(narrow, choices)).toEqual(region(stock, choices));
+  const savedSlots = 'FROM jsonb_to_recordset(requested.representatives)';
+  const endSlots = ') AS slots(property, slot, ordinal)';
+  expect(region(narrow, choices, savedSlots)).toEqual(region(stock, choices, savedSlots));
+  expect(region(narrow, savedSlots, endSlots)).toEqual([
+    ...region(stock, savedSlots, endSlots),
+    'UNION ALL',
+    "SELECT 'rezics:representativeEdition', ordered.slot_id,",
+    'row_number() OVER (ORDER BY ordered.order_key, ordered.target_subject_id, ordered.statement_id)::integer',
+    'FROM (',
+    'SELECT slot_id, order_key, target_subject_id, statement_id',
+    'FROM semantic.outbound_link',
+    'WHERE requested.representatives IS NULL',
+    'AND route = requested.route AND subject_id = requested.id',
+    "AND context_id = input.context_id AND property = 'rezics:representativeEdition'",
+    "AND filter_value = '00000000-0000-0000-0000-000000000000'::uuid AND present",
+    'AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16',
+    'ORDER BY order_key, target_subject_id, statement_id',
+    'LIMIT 12',
+    ') AS ordered',
+  ]);
+  expect(region(narrow, endSlots)).toEqual(region(stock, endSlots));
   const labels = 'FROM semantic.current_label_fact AS label';
   expect(region(narrow, labels, ') AS labels ON true')).toEqual(region(stock, labels, 'AND (NOT :bounded_labels'));
 });

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { PassThrough } from 'node:stream';
 import pg, { type PoolClient, type QueryConfig } from 'pg';
-import { preparedStatementClient } from '../../src/database/native-source-query.ts';
+import { nativeSourceQuery } from '../../src/database/native-source-query.ts';
 import { nativeRouting } from '../../src/semantic/adapters/routing.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from '../../src/semantic/contract/subject-values.ts';
 import { statementSlotId } from '../../src/semantic/core/item-projection.ts';
@@ -20,20 +20,18 @@ test('summary plan names distinguish singleton, measured requested-language batc
   expect(summaryStatementName(0, true, false, false)).toBeUndefined();
 });
 
-test('pg parses the named display batch once and binds the current request on each execution', () => {
+test('pg parses the named display batch once and binds the current request on each execution', async () => {
   const stream = new PassThrough();
   const messages: Buffer[] = [];
   stream.on('data', (bytes: Buffer) => messages.push(Buffer.from(bytes)));
   const connection = new pg.Connection({ stream: () => stream });
   const client = {
-    query(config: QueryConfig) {
+    async query(config: QueryConfig) {
       new pg.Query(config).submit(connection);
+      return { rows: [] };
     },
   } as unknown as Pick<PoolClient, 'query'>;
-  const statement = requestedLanguage['~standard'].query;
-  const { text } = statement;
   const name = summaryStatementName(2, true, false, false)!;
-  const named = preparedStatementClient(client, text, name);
   const routing = nativeRouting();
   function bind(ids: string[], languages: string[]) {
     const subjects = ids.map((id) => {
@@ -48,33 +46,36 @@ test('pg parses the named display batch once and binds the current request on ea
         representatives: [],
       };
     });
-    const values = statement.encode({
-      context_id: GLOBAL_SUBJECT_CONTEXT,
-      subjects,
-      requested_language_keys: languages,
-      publication_date_types: [],
-    });
-    named.query({ text, values: [...values] });
+    return nativeSourceQuery(
+      client,
+      requestedLanguage,
+      {
+        context_id: GLOBAL_SUBJECT_CONTEXT,
+        subjects,
+        requested_language_keys: languages,
+        publication_date_types: [],
+      },
+      'compiled',
+      name,
+    );
   }
   const first = '01a2030e-8f4c-7592-bd6e-c91211bbf4f5';
   const second = '01a20315-32e2-779d-92d4-52108c63ee1d';
-  bind([first, '01a20314-c3fd-7556-81b8-ad16714c17a6'], ['zh-Hant', 'en']);
-  bind([second, '01a20318-bf89-74c3-8a92-2d362b2e29cb'], ['fr']);
-  named.query({ name: 'other_query', text: 'SELECT $1::integer', values: [7] });
+  expect(await bind([first, '01a20314-c3fd-7556-81b8-ad16714c17a6'], ['zh-Hant', 'en'])).toEqual([]);
+  expect(await bind([second, '01a20318-bf89-74c3-8a92-2d362b2e29cb'], ['fr'])).toEqual([]);
   const frames = (kind: string) => messages.filter((m) => m[0] === kind.charCodeAt(0));
-  expect(frames('P')).toHaveLength(2);
+  expect(frames('P')).toHaveLength(1);
   expect(
     frames('P')[0]!
       .subarray(5, 6 + name.length)
       .toString(),
   ).toBe(name + '\0');
-  expect(frames('P')[1]!.subarray(5, 17).toString()).toBe('other_query\0');
-  expect(frames('B')).toHaveLength(3);
+  expect(frames('B')).toHaveLength(2);
   const [firstBind, secondBind] = frames('B');
   expect(firstBind!.includes(Buffer.from(first))).toBe(true);
   expect(secondBind!.includes(Buffer.from(first))).toBe(false);
   expect(secondBind!.includes(Buffer.from(second))).toBe(true);
   expect(secondBind!.includes(Buffer.from('{"fr"}'))).toBe(true);
-  expect(frames('E')).toHaveLength(3);
+  expect(frames('E')).toHaveLength(2);
   stream.destroy();
 });
