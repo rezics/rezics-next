@@ -8868,8 +8868,38 @@ end-of-source witness before the Account cursor advances. A
 cheaper traversal must retain those witnesses and prove its
 contiguous checkpoint across a lost result and a late locator.
 
+`c36bf4d9c7720` enlarged only the final crash-boundary wait to price
+that full traversal. The isolated worker reached all four boundaries
+and later reports showed the committed Account cursor at 4096, 4,096
+complete native homes and a live pending workflow. The fixture then
+timed out waiting for the DBOS workflow to finish with `SUCCESS`.
+The owner contract keeps that workflow live while receiving custody
+is pending. Its current result type only admits a pending observation.
+`20f78c10645b1` therefore waits for a successful recorded custody
+invocation with a pending result, then checks that the same work ID
+remains pending and that native local reads are idle. The payload,
+late-locator, surviving-owner and no-ACK assertions still run after
+that observation.
+
+The revised fixture hit all four boundaries and passed its native
+owner, relay and payload checks until the retained Context field
+comparison. The only difference was the technical `directory_pending`
+flag advancing from true to false. `9156a2938d80d` compares the
+retained Context fields apart from that flag. On the same stopped
+fixture database, the saved before-state matched all retained fields
+and the flag had been acknowledged. The native participant was still
+pending with no completion timestamp. Calling the real local step
+returned an idle result and the same Account cursor. The last
+durable custody step had reason `source-progress`. These checks reuse
+the original native crash and payload observations. The entire edited
+test file has no new single-invocation pass.
+
 [Focused custody result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/focused/custody.log) ·
 [Worker recovery and timeout](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/cleanup.log) ·
+[Last-home recovery with the former workflow expectation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/final-owner-sweep/cleanup.log) ·
+[Pending owner and retained rows](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/pending-owner-step/cleanup.log) ·
+[Same-database terminal verification](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/pending-owner-step/terminal-replay.log) ·
+[Pending custody contract](../../../services/kernel/src/semantic/account-erasure-contract.md#pending-custody-and-launch-coverage) ·
 [Migration, durability and exact commands](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/run.sh)
 
 ### Warm background refresh control
@@ -9176,3 +9206,93 @@ pool. This is a capacity screen at the observed work distribution.
 [First-page permit trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/artifacts/candidate/search-permits.json) ·
 [Native 409 attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/continuation-origin.json) ·
 [Matched engine recheck](#matched-a-decision-on-late-cut-recovery)
+
+#### Fund an owned Detail snapshot while its peers wait
+
+The same A receipt recorded 458 committed Detail primary cohorts
+overlapping the offer, including 1,134 holders. Their clipped
+elapsed time totals 69.693 seconds. Weighting each interval by its
+holder count gives 182.366 permit-seconds, of which 112.673 are
+beyond one holder per shared snapshot. With the existing two
+reserved return positions, integrating the clipped overlapping
+follower count gives an optimistic ceiling of 38.837 seconds of
+potential savings during that offer. This calculation keeps the
+recorded roster and service times fixed. It gives no credit for
+the cost of returning to admission and establishes no throughput
+gain.
+
+The native search opening presents another candidate. An older
+mounted width-eight trace attributed 17.12 ms of 141.08 held ms
+to PIT retention, Source PLAN/START and first-window reservation
+inside the same transaction. Even eliminating all three at those
+observed prices could remove only 12.1%. A combined statement
+would retain their actual native work and the fresh post-commit
+dispatch. The same trace assigns a smaller span to independent
+member Access preparation. These controls prioritize the measured
+shared-pool opportunity. Book Search still needs lower first-page
+work per exact result.
+
+`7705fa9f20b9e` keeps the first member admitted for the entire
+shared Detail transaction. An eligible follower gives up its
+permit only with an available, funded return position and work
+waiting in Normal admission. The native snapshot still retains
+per-original permissions, scoped holders, deadlines, and result
+delivery after settlement. Each follower reacquires before an
+independent read or fallback. If the first member expires before
+dispatch, the affected phase restarts independently. The existing
+one-shot linked Detail continuation keeps its own admission path.
+
+The isolated PostgreSQL 19 run passed three mounted cases and
+127 assertions with fsync, synchronous commit and full-page writes.
+Two distinct admitted Detail originals used one holder snapshot.
+An unrelated queued job completed while that snapshot was still
+held and only one Normal permit remained active. Current withdrawal,
+exact bodies and session anchors, plus ordinary single-entry and
+same-key sharing, passed in the same run. The local run establishes
+handoff and access behavior. The A composition must price actual
+released time, return failures and all three complete journeys.
+
+[Replayed overlap calculation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/replay-overlap.py) ·
+[Overlap result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/overlap.json) ·
+[Local mounted result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/subjects-http.log) ·
+[Local command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/run-local.sh) ·
+[Single-A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/run-a.sh)
+
+The single A attempt at `7705fa9f20b9e` issued all 20,000 scheduled
+originals and returned 95.90 exact Detail, 11.70 complete Search
+and 1.20 durable Create/s within the cutoff. Respectively 13,046,
+2,747 and 1,969 failed, with zero unissued. Planned-arrival p95
+had no finite score in each lane. Both native indexes physically
+held all 31 durable Creates. Exact Create replay returned 201.
+Both publication queues were empty at the three measured cuts.
+The independently reseeded native actor, Detail and ordered
+reference digests differ from the previous A run.
+
+The candidate's disposition depends on an important negative
+control. The listener recorded zero funded Detail primary returns
+and no observer overflow, despite 507 committed primary cohorts
+starting within the offer. The production CLI injects the composed
+Subject reading owner. The route's pre-existing same-key sharing
+guard only admits its lazy default reader. Using that guard for
+the new primary-snapshot hook kept the hook inactive in the
+ordinary CLI. The apparent throughput change gives it no credit.
+`d546e55ccf614` removes that accidental dependency from the new
+hook and mounts the composed reader in the targeted regression.
+It leaves the older same-key sharing guard in its own scope.
+
+The composed-reader regression passed 35 assertions, including the
+queued unrelated operation and current withdrawal with the same
+injected reading owner used by the CLI. The next A run uses one
+restored seed for both arms, the same version and the same serving
+source. A private test overlay disables only the new route hook
+in the control. This leaves the exact rank and Detail reference,
+actor and source identities, durability settings, dual publishers
+and 750/150/100 arrivals matched within the pair. The trace prices
+actual reserved time and failed returns. Qualification requires
+a real funded return under pressure and joint correct goodput.
+
+[A proof and grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/7705fa9f20b9e5e2a220f20bb49f08cb27818fe5/grade.json) ·
+[Unpaired source and observer comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/7705fa9f20b9e5e2a220f20bb49f08cb27818fe5/comparison.json) ·
+[Composed-reader regression](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/composed/subjects-http.log) ·
+[Matched A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/run-paired-a.sh) ·
+[Path exercised by the actual CLI](/home/edge/.codex/worktrees/rezics-performance-next/rezics-next/services/kernel/src/server.ts:447)
