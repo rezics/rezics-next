@@ -8369,6 +8369,60 @@ bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 245000
 [C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/birth-c.log) ·
 [C source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/birth-c.jsonl)
 
+#### Matched A result and serving decision
+
+A `mxfuv88z-ad61134e` passed 157 harness assertions with zero
+reruns. It used one ordinary CLI listener, 32 Normal permits, a
+32-entry queue and 40 database connections. Both 20-second arms
+issued all 20,000 scheduled originals. PostgreSQL had fsync,
+synchronous commit and full-page writes enabled. Both publishing
+workers stayed active.
+
+| Original | Offered/s | Timely correct/s | Failed | Late correct | Unissued |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Detail | 750 | 74.65 → 84.75 | 13,469 → 13,258 | 38 → 47 | 0 → 0 |
+| Complete Search | 150 | 5.65 → 1.70 | 2,862 → 2,952 | 25 → 14 | 0 → 0 |
+| Durable Create | 100 | 1.05 → 0.90 | 1,977 → 1,978 | 2 → 4 | 0 → 0 |
+| Total | 1,000 | 81.35 → 87.35 | 18,308 → 18,188 | 65 → 65 | 0 → 0 |
+
+Each route fell below the required 95% timely correct share, so
+p95 and p99 from planned arrival are unavailable. Successful HTTP
+p95 changed from 886.5 to 805.9 ms for Detail, 2,864.2 to 2,516.2 ms
+for the Search journey, and 1,722.0 to 1,640.0 ms for Create.
+Each owner had zero pending positions before the offer, at client
+drain and after observation. Both oldest-pending ages were absent at
+these samples. Each index physically contained all 23 control and
+22 candidate acknowledged Creates, and both exact HTTP 201 replays
+matched. Peak in-window queue age remains unmeasured.
+
+First-page queue-cap refusals rose from 2,739 to 2,789. Exact first
+pages fell from 211 to 148. The exact continuation share fell from
+145 of 211 to 50 of 148, with restarts increasing from 43 to 72.
+First-page permit occupancy through client drain divided by exact
+first pages increased from 355.32 to 549.16 ms. The offer-window
+median held interval fell from 1,004.86 to 777.44 ms while total
+occupied time was close, at 74,419.16 and 74,198.53 ms. More turns
+and shorter individual intervals produced fewer correct replies.
+The candidate also recorded seven preparing responses before the
+reference completed. These observations identify losses at both
+entry and continuation. Individual attribution remains open across
+the changed Search paths and the difference in publication readiness.
+
+`81143155438a7` restores the six touched Search and Access source
+files and the mounted Search assertions to the measured control.
+The focused C cohort receipt still proves its SQL work reduction.
+Withdraw the combined route candidate because complete Search lost
+69.9% of timely goodput in A. Book birth keeps its independently
+verified one-submission grant operation. Create goodput attribution
+remains open because the paired candidate also changed Search. The
+ordinary terminal Catalogue work and imported Detail were outside
+the paired serving delta and have separate receipts. A mixed
+capacity score for the final composition remains open.
+
+[A source and command receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/paired-a/pair-a.jsonl) ·
+[Graded comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/paired-a/comparison.json) ·
+[Raw stage and publisher records](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/paired-a/artifacts/stages.jsonl)
+
 ### Catalogue opening and Subject key pages
 
 `49973878a0c6b` reuses the strict opening alias observation within the
@@ -8376,10 +8430,15 @@ ordinary terminal Catalogue request. The one-use context verifies the
 OpenSearch client, Subject prefix and live deadline. The service still
 reads the fresh FINAL alias after hydration, checks the physical UUID
 and completes the original Source receipt. The new foreground census
-has a nine-request assertion, including one profiled rank, and an
+checks nine requests, including one profiled rank, and forces an
 alias move after the rank response. C `mxfvabyo-1286eb19` reached
 the fixture's 15-second readiness timeout before either assertion.
 The automatic retry in isolation stopped at the same readiness check.
+`4b2b79c09a4b9` waits for the worker's sealed Source publication and
+verifies the exact live index and authored document before warming the
+same size-one query. The focused rerun on C `mxfvlknz-020bc12e` at
+`f7443b1f4c333` passed 14 assertions. It observed nine foreground
+requests and returned HTTP 409 without subjects after the alias moved.
 Reaching the two-to-three budget further requires a combined
 native rank exchange with the estimator, evidence and postflight proof,
 and compatible opening and closing physical metadata observations.
@@ -8399,6 +8458,8 @@ first complete physical cut, then proving only changed homes and the
 physical complement under the same drained fence and Source ownership.
 
 [Catalogue native census](../../../services/kernel/test/search/current-text-coverage-native.test.ts) ·
+[C census and alias movement result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/catalogue-c.log) ·
+[C source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/catalogue-c.jsonl) ·
 [Subject key page owner](../../../services/kernel/src/semantic/subject-source-key-pages.ts)
 
 ### Imported Book Detail Source closure
