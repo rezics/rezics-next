@@ -16,7 +16,11 @@ import { withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { recordLateErasureItem, resolveLateErasureItem } from '../access/erasure.ts';
 import { minimizeAccountErasureZone } from '../zones/account-erasure-zone.ts';
-import { SEMANTIC_ERASURE_STORES, SEMANTIC_RECEIVING_ERASURE_STORES } from './account-erasure-stores.ts';
+import {
+  FACT_ERASURE_KEY_SQL,
+  SEMANTIC_ERASURE_STORES,
+  SEMANTIC_RECEIVING_ERASURE_STORES,
+} from './account-erasure-stores.ts';
 import {
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
@@ -49,8 +53,6 @@ const allowedStores = new Set<string>([
   'zone',
   'write_basis',
 ]);
-// The home equality uses the existing index. The raw route range also allows partition pruning.
-const factErasureKey = 'route >= $1 * 16 AND route < ($1 + 1) * 16 AND route / 16 = $1 AND erasure_key = $2';
 export const SEMANTIC_ERASURE_LIMITS = Object.freeze({
   rawKeys: 100,
   bytes: 65536,
@@ -374,13 +376,13 @@ async function minimizePayload(
   } else if (store === 'fact') {
     // Historical values are removed; a private latest slot keeps an empty retract marker so older values cannot reappear.
     const removed = await tx.query(
-      `DELETE FROM semantic.fact f WHERE ${factErasureKey} AND EXISTS
+      `DELETE FROM semantic.fact f WHERE ${FACT_ERASURE_KEY_SQL} AND EXISTS
       (SELECT 1 FROM semantic.fact newer WHERE newer.route=f.route AND newer.subject_id=f.subject_id AND newer.slot_id=f.slot_id AND newer.log_seq>f.log_seq)`,
       [partition, key],
     );
     const retracted = await tx.query(
       `WITH changed AS (
-      UPDATE semantic.fact f SET body='{}',operation='retract',release=NULL WHERE ${factErasureKey} AND f.operation='assert' AND (
+      UPDATE semantic.fact f SET body='{}',operation='retract',release=NULL WHERE ${FACT_ERASURE_KEY_SQL} AND f.operation='assert' AND (
        NOT EXISTS(SELECT 1 FROM semantic.subject s WHERE s.route=f.route AND s.subject_id=f.subject_id AND s.visibility='visible')
        OR EXISTS(SELECT 1 FROM semantic.statement_disclosure d WHERE d.route=f.route AND d.subject_id=f.subject_id AND d.candidate_id=f.statement_id AND NOT d.disclosed)
        OR EXISTS(SELECT 1 FROM semantic.retraction r WHERE r.route=f.route AND r.subject_id=f.subject_id AND r.candidate_id=f.statement_id)
@@ -606,7 +608,7 @@ async function minimize(
     partitioned || store === 'write_basis' || store === 'record_source_set_member'
       ? 'partition_no=$1'
       : `${store === 'release_composite' ? 'extension_route' : 'route'} BETWEEN $1*16 AND $1*16+15`;
-  const nativeKey = store === 'fact' ? factErasureKey : `${nativeHome} AND ${keyColumn}=$2`;
+  const nativeKey = store === 'fact' ? FACT_ERASURE_KEY_SQL : `${nativeHome} AND ${keyColumn}=$2`;
   const exists = async () =>
     (await tx.query(`SELECT 1 FROM ${table} WHERE ${nativeKey}`, [partition, key])).rowCount === 1;
   const nativePresent = await exists();

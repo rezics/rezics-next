@@ -1,3 +1,7 @@
+/** Bind the Fact erasure index and retain the raw route range for physical pruning. */
+export const FACT_ERASURE_KEY_SQL =
+  'route >= $1 * 16 AND route < ($1 + 1) * 16 AND route / 16 = $1 AND erasure_key = $2';
+
 /** Physical producer inventory. Native roles are captured at source commit, before effect delivery. */
 export const SEMANTIC_ERASURE_STORES = [
   'release_composite',

@@ -16843,17 +16843,10 @@ CREATE INDEX fact_current_relation_key_seek ON semantic.fact USING btree (route,
 
 
 --
--- Name: fact_erasure_home_lookup; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX fact_erasure_home_lookup ON semantic.fact USING btree (((route / 16)), erasure_key);
-
-
---
 -- Name: fact_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE UNIQUE INDEX fact_erasure_key ON semantic.fact USING btree (route, erasure_key);
+CREATE UNIQUE INDEX fact_erasure_key ON semantic.fact USING btree (((route / 16)), erasure_key, route);
 
 
 --

@@ -12,7 +12,11 @@ import {
 import { withReadTransaction } from './read.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityJobPartition, type IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
-import { SEMANTIC_ERASURE_STORES, SEMANTIC_RECEIVING_ERASURE_STORES } from './account-erasure-stores.ts';
+import {
+  FACT_ERASURE_KEY_SQL,
+  SEMANTIC_ERASURE_STORES,
+  SEMANTIC_RECEIVING_ERASURE_STORES,
+} from './account-erasure-stores.ts';
 export { SEMANTIC_RECEIVING_ERASURE_STORES } from './account-erasure-stores.ts';
 
 const sourceRoleInsert = 'INSERT INTO semantic.erasure_source_role(partition_no,transaction_id,account_id,role)';
@@ -233,13 +237,10 @@ async function sourceVersion(tx: CommandTransaction, store: string, key: string)
   const home = partitioned
     ? 'partition_no=$1'
     : `${store === 'release_composite' ? 'extension_route' : 'route'} BETWEEN $1*16 AND $1*16+15`;
+  const where = store === 'fact' ? FACT_ERASURE_KEY_SQL : `${home} AND ${keyColumn}=$2`;
   return (
-    (
-      await tx.query<{ version: string }>(
-        `SELECT xmin::text AS version FROM ${table} WHERE ${home} AND ${keyColumn}=$2`,
-        [partition, key],
-      )
-    ).rows[0]?.version ?? null
+    (await tx.query<{ version: string }>(`SELECT xmin::text AS version FROM ${table} WHERE ${where}`, [partition, key]))
+      .rows[0]?.version ?? null
   );
 }
 
