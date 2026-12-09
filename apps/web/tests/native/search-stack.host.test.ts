@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { Pool } from 'pg';
+import { chromium } from 'playwright';
 import { buildSearchImage, cgroupArgs, waitForSearch } from '../../../../services/kernel/scripts/search.ts';
 import { discoveryAlias, subjectAlias } from '../../../../services/kernel/src/search/indices.ts';
 import type { DiscoveryHttpPage } from '../../../../services/kernel/src/search/http/discovery/page.ts';
@@ -68,6 +70,46 @@ async function readMixedDiscovery(stack: NativeWebStack, text: string, ids: read
   throw new Error(`Native mixed Discovery did not serve the created Books: ${observation}`);
 }
 
+async function verifyWebSearchOverlay(stack: NativeWebStack, query: string, ids: readonly string[]) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 840 } });
+    page.setDefaultTimeout(30_000);
+    const search = `q=${encodeURIComponent(query)}`;
+    const response = await page.goto(`${stack.web}/en/search?${search}`, { waitUntil: 'domcontentloaded' });
+    expect(response?.status()).toBe(200);
+    const redirected = await response?.request().redirectedFrom()?.response();
+    expect(redirected?.status()).toBe(307);
+    expect(new URL(page.url()).hash).toBe(`#search?${search}`);
+    const results = page.locator('[data-search-overlay-results]');
+    await Promise.all(
+      ['A', 'B'].map((name) => results.getByText(`${name} ${query}`, { exact: true }).first().waitFor()),
+    );
+    expect(await results.locator('[data-search-recovery]').count()).toBe(0);
+    const rendered = await results.innerHTML();
+    for (const id of ids) expect(rendered).toContain(id);
+    const requests = (await stack.sampleKernelRequests()).filter(({ fixtureRequest }) => !fixtureRequest);
+    expect(requests.filter(({ url }) => url === '/v1/subjects:search')).toEqual([
+      expect.objectContaining({ responseStatus: 200, authorization: null }),
+    ]);
+    expect(requests.some(({ url }) => url === '/v1/subjects:facets')).toBe(false);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function verifyDatabaseDurability(databaseUrl: string) {
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 1_000 });
+  try {
+    const { rows } = await pool.query(`SELECT current_setting('fsync') AS fsync,
+      current_setting('synchronous_commit') AS synchronous_commit,
+      current_setting('full_page_writes') AS full_page_writes`);
+    expect(rows).toEqual([{ fsync: 'on', synchronous_commit: 'on', full_page_writes: 'on' }]);
+  } finally {
+    await pool.end();
+  }
+}
+
 async function verifyNativeSearch() {
   const priorUrl = process.env.OPENSEARCH_URL;
   let owned: string | undefined;
@@ -100,6 +142,7 @@ async function verifyNativeSearch() {
       await waitForSearch(process.env.OPENSEARCH_URL, owned);
     }
     stack = await startNativeWebStack({ mixedDiscovery: true });
+    await verifyDatabaseDurability(stack.databaseUrl);
     const marker = `nativewebsearch${randomUUID().replaceAll('-', '').replace(/[0-9]/g, 'a')}`;
     const ids: string[] = [];
     for (const name of ['A', 'B']) {
@@ -166,22 +209,7 @@ async function verifyNativeSearch() {
       expect(summary.kind).toBe('subject');
     }
     expect(mixed.next).toBeNull();
-    const page = await stack.request(`/en/search?q=${encodeURIComponent(marker)}`);
-    expect(page.status).toBe(200);
-    const html = await page.text();
-    await stack.refreshKernelRequests();
-    const webSearch = stack.kernelRequests().filter(({ fixtureRequest }) => !fixtureRequest);
-    expect(webSearch.filter(({ url }) => url === '/v1/subjects:search')).toEqual([
-      expect.objectContaining({ responseStatus: 200, authorization: null }),
-    ]);
-    expect(webSearch.some(({ url }) => url === '/v1/subjects:facets')).toBe(false);
-    const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1];
-    expect(main).toBeDefined();
-    const rendered = main!.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-    expect(rendered.match(/data-search-recovery="([^"]*)"/)?.[1]).toBeUndefined();
-    for (const subjectId of ids) expect(rendered).toContain(subjectId);
-    const text = rendered.replace(/<[^>]+>/g, '');
-    for (const name of ['A', 'B']) expect(text).toContain(`${name} ${marker}`);
+    await verifyWebSearchOverlay(stack, marker, ids);
     console.log(
       'native-web-search-demo',
       JSON.stringify({
@@ -189,7 +217,7 @@ async function verifyNativeSearch() {
         subjects: ids,
         status: 200,
         advancedFacets: advanced.status,
-        renderedPage: page.status,
+        webOverlay: 'ready',
       }),
     );
   } finally {
@@ -206,5 +234,6 @@ async function verifyNativeSearch() {
 const timeout =
   (process.env.NATIVE_WEB_BUNDLED_CLIENT === '1' ? bundledWebFixtureTimeoutMs + 120_000 : 360_000) +
   publicationWaitMs +
-  2 * projectionWaitMs;
+  2 * projectionWaitMs +
+  60_000;
 test('native web stack default search returns its API-created matching books', verifyNativeSearch, timeout);

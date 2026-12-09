@@ -859,6 +859,7 @@ async function startStack(): Promise<
     takeKernelRequestChanges(): KernelRequestChange[];
   }
 > {
+  const mixedDiscovery = process.env.NATIVE_WEB_MIXED_DISCOVERY === '1';
   let kernelServer: ReturnType<typeof Bun.serve> | undefined;
   let authServer: ReturnType<typeof Bun.serve> | undefined;
   const activeKernelRequests = new Set<Promise<Response>>();
@@ -1054,6 +1055,7 @@ async function startStack(): Promise<
       postgresSocketDirectory = ownedPostgresIsolated() ? await createOwnedPostgresSocketDirectory() : undefined;
       if (hosted && postgresSocketDirectory) process.send?.({ postgresSocketDirectory } satisfies HostReply);
       postgresContainer = startPostgresContainer(undefined, {
+        durable: mixedDiscovery,
         attemptNonces: new OwnedPostgresAttempts(postgresAttemptsDirectory),
         ...(postgresSocketDirectory ? { socketDirectory: postgresSocketDirectory } : {}),
         ...(process.env.REZICS_CHECK_RUN ? { runId: process.env.REZICS_CHECK_RUN } : {}),
@@ -1300,7 +1302,6 @@ async function startStack(): Promise<
     const { createSearchService } = await import('../../../../services/kernel/src/search/service.ts');
     const { subjectSource } = await import('../../../../services/kernel/src/semantic/search-source.ts');
     if (searchConfig) search = createOpenSearch(searchConfig.url);
-    const mixedDiscovery = process.env.NATIVE_WEB_MIXED_DISCOVERY === '1';
     if (mixedDiscovery && !search) throw new Error('Native mixed Discovery requires OPENSEARCH_URL');
     const discoveryModules = mixedDiscovery
       ? await Promise.all([

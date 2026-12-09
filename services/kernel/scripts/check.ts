@@ -984,6 +984,8 @@ export function formatConnectionRunSummary(
 }
 
 export type PostgresContainerOptions = {
+  /** Keep PostgreSQL durability enabled for physical publication and replay checks. */
+  durable?: boolean;
   /** Host directory bind-mounted so callers in a private network namespace can use the Unix socket. */
   socketDirectory?: string;
   /** Labels this start's container so a failed `docker run` can reap it; a fresh nonce by default. */
@@ -1009,6 +1011,7 @@ export function startPostgresContainer(
   options: PostgresContainerOptions = {},
 ): string {
   const nonce = options.nonce ?? newCompilerNonce(Number(pid));
+  const durability = options.durable ? 'on' : 'off';
   const socketDirectory = options.socketDirectory;
   const socketMount = socketDirectory ? postgresSocketMount(socketDirectory) : [];
   const network = socketDirectory ? [] : dockerNetworkArgs();
@@ -1055,11 +1058,11 @@ export function startPostgresContainer(
         'POSTGRES_DB=rezics',
         POSTGRES_IMAGE,
         '-c',
-        'fsync=off',
+        `fsync=${durability}`,
         '-c',
-        'synchronous_commit=off',
+        `synchronous_commit=${durability}`,
         '-c',
-        'full_page_writes=off',
+        `full_page_writes=${durability}`,
         '-c',
         'shared_buffers=32MB',
         '-c',
