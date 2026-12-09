@@ -9928,6 +9928,53 @@ REYLO_CONFIG="$PWD/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-ho
 [Compiler diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/typecheck-final.log) ·
 [Source position results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/source-position-tests.log)
 
+### Lock the retained Book observation inside first-window completion
+
+`c48eb4f17724c` moves the stock rank's original observation lock into
+the existing stable window completion on the exact current client.
+The named statement locks the exact open observation with
+`FOR NO KEY UPDATE` before qualifying and locking the page. It requires
+the original query value and an unclaimed stock rank. If the observation
+guard refuses, it returns the original `observation_lost` outcome before
+the child transition. The moved-rank and already-completed paths keep
+their separate guard.
+
+The page meter charges the original lock and completion points in the
+same call. Current Access, target generation, Source FINAL, retained
+cursor enrollment and commit acknowledgement keep their ordering.
+The change removes one database submission for a qualifying stable stock
+retention. It leaves whole-route hold time and mixed throughput to the
+matched workload.
+
+C `mxgcw1kx-407ed80e` passed both selected cases with zero reruns.
+The mounted HTTP case passed 430 assertions. Its eight admitted
+originals used one retained window completion, one named Source FINAL
+and zero separate observation locks, and received independent cursors.
+The same case reached exact continuation, linked Detail, withdrawal
+and publication replacement. The injected lost FINAL acknowledgement
+returned 503 with no hits or cursor. The separate native withdrawal case proved that
+an occupied stock observation left the reserved page untouched.
+PostgreSQL reported `fsync`, `synchronous_commit` and
+`full_page_writes` on, with both publishers active in the mounted case.
+
+Host placement took 0.434 seconds of slot wait and 46.261 seconds
+of preparation, including 7.746 seconds for dependency restoration.
+C reused all 2,523 SQL analyses and completed the grouped command in
+374.546 seconds. Scoped lint and format passed. The workspace-wide
+lint command reported diagnostics outside the changed files. This
+run supplies no new matched-A capacity result.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 440000 --max-ms 1050000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/search/discovery-book-withdrawal-scope.test.ts test/search/book-word-filter-http.test.ts -- --test-name-pattern \
+  '^ordinary Book filter HTTP|^attaches an exact settled Book withdrawal'
+```
+
+[Stable window statement](../../../services/kernel/src/search/book-page-controls.ts) ·
+[C mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-retained-window-lock/c-native.log) ·
+[C source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-retained-window-lock/c-receipt.jsonl)
+
 ### Review publication work does not change Book anchors
 
 The instrumented mounted run at `aea717c94bf41` passed all
