@@ -72,6 +72,7 @@ export function ingressBodyRefusal(request: Request): ProblemError | undefined {
 }
 
 export function releaseIngressBody(request: Request): void {
+  bodies.delete(request);
   const entry = ingress.get(request);
   if (!entry) return;
   if (entry.reserved !== undefined) entry.budget.release(entry.reserved);

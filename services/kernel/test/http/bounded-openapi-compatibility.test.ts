@@ -445,6 +445,7 @@ test('public custom-method rewriting preserves raw ownership, abort and transpor
   let reads = 0;
   let peerRequest: Request | undefined;
   let handledRequest: Request | undefined;
+  let ownedBytes: Uint8Array | undefined;
   const rawDetail = { ...detail, 'x-body-mode': 'raw' };
   const app = createApp({
     pool,
@@ -454,7 +455,8 @@ test('public custom-method rewriting preserves raw ownership, abort and transpor
     },
   }).post('/raw-rewrite/$inspect', { detail: rawDetail }, ({ body, request }) => {
     handledRequest = request;
-    expect(body).toBe(bodyBytes(request));
+    ownedBytes = bodyBytes(request);
+    expect(body).toBe(ownedBytes);
     expect(bodyWireBytes(request)).toBe(chunk.byteLength);
     return [...(body as Uint8Array)];
   });
@@ -482,7 +484,9 @@ test('public custom-method rewriting preserves raw ownership, abort and transpor
   expect(request.url).toBe('http://kernel.test/raw-rewrite:inspect?probe=1');
   expect(handledRequest!.url).toBe('http://kernel.test/raw-rewrite/$inspect?probe=1');
   chunk.fill(0);
-  expect([...bodyBytes(handledRequest!)!]).toEqual([255, 0, 123]);
+  expect([...ownedBytes!]).toEqual([255, 0, 123]);
+  expect(bodyBytes(handledRequest!)).toBeUndefined();
+  expect(bodyWireBytes(handledRequest!)).toBeUndefined();
   abort.abort();
   expect(handledRequest!.signal.aborted).toBe(true);
 });
