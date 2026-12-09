@@ -8377,8 +8377,10 @@ OpenSearch client, Subject prefix and live deadline. The service still
 reads the fresh FINAL alias after hydration, checks the physical UUID
 and completes the original Source receipt. The new foreground census
 has a nine-request assertion, including one profiled rank, and an
-alias move after the rank response. The assertion is pending mounted
-execution. Reaching the two-to-three budget further requires a combined
+alias move after the rank response. C `mxfvabyo-1286eb19` reached
+the fixture's 15-second readiness timeout before either assertion.
+The automatic retry in isolation stopped at the same readiness check.
+Reaching the two-to-three budget further requires a combined
 native rank exchange with the estimator, evidence and postflight proof,
 and compatible opening and closing physical metadata observations.
 
@@ -8389,9 +8391,79 @@ raw key bound, hidden rows and unresolved identity handling still apply.
 A private PostgreSQL plan for the empty page observed one partition
 index seek, one bounded Subject seek and zero lateral lookups. This
 removes one initial submission per successful raw enumeration page.
+The two-case native regression passed 64 expectations on a migrated
+loopback PostgreSQL 19 instance, including hidden raw keys, exact
+pagination, unresolved identity and owner movement.
 Eliminating a duplicate cold pass still depends on persisting the
 first complete physical cut, then proving only changed homes and the
 physical complement under the same drained fence and Source ownership.
 
 [Catalogue native census](../../../services/kernel/test/search/current-text-coverage-native.test.ts) ·
 [Subject key page owner](../../../services/kernel/src/semantic/subject-source-key-pages.ts)
+
+### Imported Book Detail Source closure
+
+`79f735d584b3` reads each addressed Source home and up to 100 distinct
+Content fence tuples in one native statement on the existing final
+repeatable-read snapshot. The exact keyed result covers a tuple with
+no fence. An unavailable or moved home returns the ordinary retryable
+failure. The metadata commit, live holder authorization, subsequent
+snapshot and lease ownership keep their existing order. Wider requests
+and other profiles still use the installed owner and fence reads.
+
+Local native PostgreSQL checks compared active absent and duplicate
+tuples, exact withdrawal versus adjacent fields and another home, and
+moved and missing owners. A separate writer committed a withdrawal
+and a different home move while the metadata snapshot remained open.
+A fresh snapshot on the same reader connection detected both. The
+mounted fixture also asserts the submission count and forces each
+change before final disclosure. The A comparison uses authored,
+source-free Books and does not price this imported branch.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 350000 --max-ms 900000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=2 bun run --cwd services/kernel check --tests-only \
+  test/semantic/book-canonical-birth.test.ts test/search/current-text-coverage-native.test.ts \
+  test/semantic/subject-source-key-pages.test.ts test/semantic/subject-detail-source-withdrawal.test.ts -- \
+  --test-name-pattern '^(authored Book birth|mounted terminal Catalogue reuses|rebuild-only Source key pages|key pages expose|mounted anonymous Detail rechecks|mounted Detail loads)'
+```
+
+C `mxfvabyo-1286eb19` at `79f735d584b3` passed five cases
+with 284 assertions across the corrected birth test, Subject key pages,
+and Detail Source closure. The Detail cases verified one final owner
+and fence submission and retained current refusal after withdrawal or
+owner movement. The Catalogue readiness failure accounted for the
+nonzero exit. Keep the passing source-bound receipts for these files.
+
+[Content owner statement](../../../services/kernel/src/content/read-active-source-fence-keys.sql) ·
+[Grouped C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/owner-packets-c.log) ·
+[Grouped C source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/owner-packets-c.jsonl)
+
+### Compiled Inbox and Settings edges
+
+B built `a653af15a6161` through the production Worker prebuild and
+passed the static entry inspection. The retained Inbox page marker
+`data-inbox-rows` appeared in `inbox-DGm7cg9I.js`, outside the
+transitive static imports of `index-79mGHsVD.js`. The earlier browser
+receipt included a 109,461-byte Inbox chunk in the initial Home and
+Library fetches. The new build's static closure contains 904 chunks
+with 7,340,620 raw bytes or 2,711,984 bytes summed over individually
+gzipped files. Actual transfer and hydration need browser observations
+for the combined source. The graph inspection took 0.28 seconds after
+the 82.68-second prebuild.
+
+The generated client tree still references an inline Settings loader
+with blocking stale reload. The loader now imports the native Settings
+read after private session admission in `58e16f3e8eadb`. The already split component
+imports its own page directly. The scoped client startup suite passed
+all three cases, including checks for the blocking mode, the dynamic
+action dependency and the separate view.
+
+```sh
+cd apps/web
+bun test tests/client-startup-config.test.ts
+```
+
+[B compiled graph](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/static-b-a653af15a6161e5153ef5eb8d76779cb624e73e2.log) ·
+[Graph probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/first-screen-static-graph.host.test.ts) ·
+[Settings route](../../../apps/web/src/routes/settings.tsx)
