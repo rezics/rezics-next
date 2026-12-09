@@ -213,6 +213,12 @@ function prefixEnd(prefix: string): string {
 }
 
 export const CONTEXT_DIRECTORY_CHANGED = 'com.rezics.semantic.context-directory.changed.v1';
+const directoryBasis = {
+  actorAccountId: '00000000-0000-8000-8000-000000000001',
+  clientId: 'internal-semantic-context-directory',
+  requestedBy: null,
+};
+
 type SourceContext = {
   route: number;
   id: string;
@@ -310,7 +316,7 @@ export async function stepContextDirectory(
       row.roles = row.roles.filter((role) => !fenced.has(role.account_id));
     }
   }
-  const options = { partition: 0, clientId: 'internal-semantic-context-directory', clock };
+  const options = { partition: 0, clientId: directoryBasis.clientId, clock };
   await runSemanticCopyCommand(pool, options, async (tx, transactionId) => {
     for (const row of source.rows) {
       const old = (
@@ -355,25 +361,23 @@ export async function stepContextDirectory(
     }
     return { value: null, events: [{ type: CONTEXT_DIRECTORY_CHANGED, data: {} }] };
   });
+  // A nonempty page can acquire retained custody between capture and acknowledgement.
+  const ackOptions = { partition: home, clock, ...(source.rows.length && { basis: directoryBasis }) };
   return (
-    await runCommand(pool, { partition: home, clock }, async (tx) => {
+    await runCommand(pool, ackOptions, async (tx) => {
       const owner = await readPartition(tx, home);
       if (!owner || owner.writeState !== 'active' || owner.epoch !== source.epoch)
         throw new ContextDirectoryPreparingError();
       for (const row of source.rows) {
         const disposition = await port.readSourceDisposition(tx, 'context', row.erasure_key);
-        await tx.query(
-          'UPDATE semantic.context SET directory_pending=false WHERE route=$1 AND context_id=$2 AND security_revision=$3',
+        // A newer Source version stays pending even if another receiver acknowledged it first.
+        const changed = await tx.query(
+          `UPDATE semantic.context SET directory_pending=(security_revision<>$3)
+           WHERE route=$1 AND context_id=$2 AND directory_pending IS DISTINCT FROM (security_revision<>$3)`,
           [row.route, row.id, row.version],
         );
-        // Updating only the technical pending flag must carry forward an already proven native minimization.
-        if (disposition === 'retained-nonpersonal')
+        if (changed.rowCount && disposition === 'retained-nonpersonal')
           port.recordSourceDisposition(tx, 'context', row.erasure_key, disposition);
-        // A concurrent newer Source write must remain preparing even if a different receiver already acknowledged it.
-        await tx.query(
-          'UPDATE semantic.context SET directory_pending=true WHERE route=$1 AND context_id=$2 AND security_revision<>$3',
-          [row.route, row.id, row.version],
-        );
       }
       let done = source.afterRoute === home * 16 + 16;
       let afterRoute = source.afterRoute;
@@ -521,7 +525,7 @@ async function nextDirectoryHome(
   if (repair) {
     const route = routeOf(repair.id)!;
     const home = partitionOf(route);
-    await runCommand(pool, { partition: home, clock }, async (tx) => {
+    await runCommand(pool, { partition: home, clock, basis: directoryBasis }, async (tx) => {
       const native = (
         await tx.query<{ erasure_key: string }>(
           'SELECT erasure_key::text FROM semantic.context WHERE route=$1 AND context_id=$2',
@@ -530,11 +534,11 @@ async function nextDirectoryHome(
       ).rows[0];
       if (!native) throw new ContextDirectoryPreparingError();
       const disposition = await port.readSourceDisposition(tx, 'context', native.erasure_key);
-      await tx.query('UPDATE semantic.context SET directory_pending=true WHERE route=$1 AND context_id=$2', [
-        route,
-        repair.id,
-      ]);
-      if (disposition === 'retained-nonpersonal')
+      const changed = await tx.query(
+        'UPDATE semantic.context SET directory_pending=true WHERE route=$1 AND context_id=$2 AND NOT directory_pending',
+        [route, repair.id],
+      );
+      if (changed.rowCount && disposition === 'retained-nonpersonal')
         port.recordSourceDisposition(tx, 'context', native.erasure_key, disposition);
       return { value: null, events: [{ type: CONTEXT_DIRECTORY_CHANGED, data: {} }] };
     });

@@ -6,6 +6,11 @@ import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { readContextRoleProvenance, type ContextRoleProvenance } from '../../src/access/shared-history-context.ts';
 import { runCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import {
+  CONTEXT_DIRECTORY_CHANGED,
+  populateContextDirectory,
+  stepContextDirectory,
+} from '../../src/semantic/context-directory.ts';
 import { enrollContextRoleProvenance } from '../../src/semantic/context-role-provenance.ts';
 import {
   beginSemanticErasure,
@@ -371,6 +376,20 @@ test('late native Context generations reopen local obligations and the existing 
   };
   expect((await f.call(creator, 'POST', '/v1/roleGrants', grant)).status).toBe(201);
   await enroll(resource, owner.accountId);
+  const home = partitionOf(resource.route);
+  for (let step = 0; step < 3; step++) {
+    if (await stepContextDirectory(single, home)) break;
+  }
+  const copy = await f.db.admin.query<{ epoch: number; position: string }>(
+    `SELECT DISTINCT b.epoch,b.position::text
+     FROM semantic.context_directory_entry e
+     JOIN semantic.erasure_copy_role r ON r.partition_no=0 AND r.store='context_directory_entry'
+       AND r.record_key=e.erasure_key AND r.account_id=$2
+     JOIN editorial.write_basis b ON b.partition_no=0 AND b.transaction_id=e.recorded_transaction_id
+     WHERE e.route=0 AND e.context_id=$1`,
+    [resource.id, owner.accountId],
+  );
+  expect(copy.rows).toHaveLength(1);
   await f.tombstone(owner);
   await beginSemanticErasure(single, owner.accountId);
   const initial = await enroll(resource, owner.accountId);
@@ -391,6 +410,40 @@ test('late native Context generations reopen local obligations and the existing 
       )
     ).rows[0]!.state,
   ).toBe('minimized');
+  const receiving = copy.rows[0]!;
+  await relay({ ...initial, partition: 0, epoch: receiving.epoch, position: BigInt(receiving.position) });
+  const pendingCopies = () =>
+    f.db.admin.query(
+      `SELECT 1 FROM semantic.context_directory_entry
+       WHERE route=0 AND context_id=$1 AND refresh_pending`,
+      [resource.id],
+    );
+  expect((await pendingCopies()).rowCount).toBeGreaterThan(0);
+  await populateContextDirectory(single, undefined, 1);
+  expect((await pendingCopies()).rowCount).toBe(0);
+  const rebuilt = await f.db.admin.query(
+    `SELECT e.search_key,r.account_id::text
+     FROM semantic.context_directory_entry e
+     JOIN semantic.erasure_copy_role r ON r.partition_no=0 AND r.store='context_directory_entry'
+       AND r.record_key=e.erasure_key
+     WHERE e.route=0 AND e.context_id=$1 AND e.language='en'`,
+    [resource.id],
+  );
+  expect(rebuilt.rows).toEqual([{ search_key: 'historical owners', account_id: creator.accountId }]);
+  const custody = await f.db.admin.query(
+    `SELECT c.directory_pending,d.disposition,b.client_id
+     FROM semantic.context c
+     JOIN semantic.erasure_source_disposition d ON d.partition_no=$3 AND d.store='context'
+       AND d.record_key=c.erasure_key AND d.native_xmin=c.xmin::text
+     JOIN semantic.erasure_source_commit s USING(partition_no,transaction_id)
+     JOIN editorial.write_basis b USING(partition_no,transaction_id,epoch,position)
+     JOIN core.outbox o USING(partition_no,epoch,position)
+     WHERE c.route=$1 AND c.context_id=$2 AND o.type=$4 AND d.xmin=s.xmin AND d.xmin=b.xmin AND d.xmin=o.xmin`,
+    [resource.route, resource.id, home, CONTEXT_DIRECTORY_CHANGED],
+  );
+  expect(custody.rows).toEqual([
+    { directory_pending: false, disposition: 'retained-nonpersonal', client_id: 'internal-semantic-context-directory' },
+  ]);
   expect((await f.call(creator, 'POST', '/v1/roleGrants:revoke', grant)).status).toBe(200);
   const late = await enroll(resource, owner.accountId);
   const next = (
