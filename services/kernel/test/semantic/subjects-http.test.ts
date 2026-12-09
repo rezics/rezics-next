@@ -930,9 +930,11 @@ test('distinct ready Details share holder reads and independently disclose their
           expect(keys.map(({ subject_id }) => subject_id).sort()).toEqual([...ids].sort());
           expect(keys.map(({ ordinal }) => ordinal)).toEqual([0, 1]);
         }
-        for (const sql of [readScalarHeads.sql, readCompactScalars.sql]) {
+        for (const query of [readScalarHeads, readCompactScalars]) {
           const queries = executed.filter(
-            ({ statement, connectionId }) => statement === sql && connectionId === holder[0]!.connectionId,
+            ({ statement, connectionId }) =>
+              connectionId === holder[0]!.connectionId &&
+              (statement === query['~standard'].query.text || statement === query.sql),
           );
           expect(queries).toHaveLength(1);
           const keys = JSON.parse(String(queries[0]!.parameters[0])) as { subject_id: string }[];
