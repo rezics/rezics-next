@@ -13,9 +13,9 @@ import { newId } from '../../src/route/route.ts';
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 
-function listener(plan: Omit<HttpListener, 'port'>, env: NodeJS.ProcessEnv) {
+function listener(plan: Omit<HttpListener, 'port'>, env: NodeJS.ProcessEnv, port = 0) {
   const worker = new Worker(new URL('../../src/http/listener-worker.ts', import.meta.url), {
-    workerData: { ...plan, port: 0 },
+    workerData: { ...plan, port },
     env,
   });
   const ready = Promise.withResolvers<URL>();
@@ -68,9 +68,35 @@ function openBody(origin: URL, path: string, bytes: number) {
   return socket;
 }
 
-test.skipIf(process.platform !== 'linux')(
-  'mounted listener workers share body capacity while native bearer verification is saturated',
-  async () => {
+const bodyPadding = Buffer.alloc(256 * 1024, ' ');
+
+async function finishBody(socket: Socket, bytes: number) {
+  const reply = Promise.withResolvers<number>();
+  let header = '';
+  const receive = (chunk: Buffer) => {
+    header += chunk.toString('latin1');
+    const line = header.indexOf('\r\n');
+    if (line === -1) return;
+    socket.off('data', receive);
+    reply.resolve(Number(header.slice(0, line).split(' ')[1]));
+  };
+  socket.on('data', receive);
+  socket.once('close', () => reply.resolve(0));
+  for (let remaining = bytes - 2; remaining > 0;) {
+    const chunk = bodyPadding.subarray(0, Math.min(remaining, bodyPadding.length));
+    await new Promise<void>((resolve, reject) => socket.write(chunk, (error) => (error ? reject(error) : resolve())));
+    remaining -= chunk.length;
+  }
+  socket.write('}');
+  return reply.promise;
+}
+
+test.skipIf(process.platform !== 'linux').each([
+  ['mounted listener workers share body capacity while native bearer verification is saturated', false],
+  ['mounted shared-port listeners drain repeated parser and bearer saturation', true],
+] as const)(
+  '%s',
+  async (_name, sharedPort) => {
     const settings = { permits: 5, connections: 7, reserved: 3, bearer: 3 };
     const plan = planHttpListeners({ KERNEL_HTTP_WORKERS: '2' }, settings);
     const reserved = new Int32Array(plan[0]!.ingressBody.shared);
@@ -103,10 +129,10 @@ test.skipIf(process.platform !== 'linux')(
     const reportPath = '/v1/reports';
     const recoveryPath = '/v1/libraryArchiveCollectionRecoveries';
     const missingSubject = `${subjectPath}/${newId(0x42)}`;
-    const start = (index: number) => {
+    const start = (index: number, port = 0) => {
       const database = new URL(databaseUrl);
       database.searchParams.set('application_name', `listener-capacity-${index}`);
-      const running = listener(plan[index]!, { ...env, DATABASE_URL: database.href });
+      const running = listener(plan[index]!, { ...env, DATABASE_URL: database.href }, port);
       listeners.push(running);
       return running.ready;
     };
@@ -131,21 +157,22 @@ test.skipIf(process.platform !== 'linux')(
       (
         await observer.query<{ application_name: string; count: number }>(
           `
-        SELECT application_name, count(*)::int AS count
-        FROM pg_stat_activity
-        WHERE datname = current_database()
-          AND application_name IN ('listener-capacity-0', 'listener-capacity-1')
-          AND (NOT $1 OR cardinality(pg_blocking_pids(pid)) > 0)
-        GROUP BY application_name
-        ORDER BY application_name
-      `,
+      SELECT application_name, count(*)::int AS count
+      FROM pg_stat_activity
+      WHERE datname = current_database()
+        AND application_name IN ('listener-capacity-0', 'listener-capacity-1')
+        AND (NOT $1 OR cardinality(pg_blocking_pids(pid)) > 0)
+      GROUP BY application_name
+      ORDER BY application_name
+    `,
           [blocked],
         )
       ).rows.map(({ count }) => count);
 
     try {
-      // Separate loopback ports assign requests deterministically to the real worker entrypoints.
-      const origins = [await start(0), await start(1)] as const;
+      const first = await start(0);
+      const origins = [first, await start(1, sharedPort ? Number(first.port) : 0)] as const;
+      expect(origins[0].port === origins[1].port).toBe(sharedPort);
       expect(await workerSessions()).toEqual([6, 4]);
       const issued = Math.floor(Date.now() / 1_000);
       const token = await new SignJWT({
@@ -162,9 +189,12 @@ test.skipIf(process.platform !== 'linux')(
         .setIssuedAt(issued)
         .setExpirationTime(issued + 120)
         .sign(signing.privateKey);
-      const authorization = { authorization: `Bearer ${token}` };
+      const authorization = { authorization: `Bearer ${token}`, ...(sharedPort && { connection: 'close' }) };
       const verify = async (origin: URL) => {
-        const response = await fetch(new URL(missingSubject, origin), { headers: authorization, signal: abort.signal });
+        const response = await fetch(new URL(missingSubject, origin), {
+          headers: authorization,
+          signal: abort.signal,
+        });
         await response.arrayBuffer();
         return response.status;
       };
@@ -174,6 +204,80 @@ test.skipIf(process.platform !== 'linux')(
       const largest = Math.ceil(LIBRARY_ARCHIVE_LIMITS().uploadBytes / 3) * 4 + 128;
       const slots = settings.permits + ADMISSION_LIMITS.queue;
       const capacity = slots * DEFAULT_BODY_LIMIT + 2 * largest;
+      if (sharedPort) {
+        const admitted = settings.bearer + ADMISSION_LIMITS.queue;
+        const offered = 3 * admitted;
+        const measurements: { beforeBytes: number; peakBytes: number; drainedBytes: number }[] = [];
+        for (let round = 0; round < 3; round++) {
+          const beforeBytes = process.memoryUsage.rss();
+          let peakBytes = beforeBytes;
+          const sampleRss = () => (peakBytes = Math.max(peakBytes, process.memoryUsage.rss()));
+          const sampler = setInterval(sampleRss, 30);
+          try {
+            const wave = [
+              ...Array.from({ length: slots }, () => ({ path: subjectPath, bytes: DEFAULT_BODY_LIMIT })),
+              { path: recoveryPath, bytes: largest },
+              { path: recoveryPath, bytes: largest },
+            ].map(({ path, bytes }) => ({ socket: hold(first, path, bytes), bytes }));
+            await waitForBytes(reserved, capacity);
+            const lock = await observer.connect();
+            let settled: Promise<number[]>;
+            let refusals = 0;
+            try {
+              await lock.query('BEGIN');
+              await lock.query('LOCK TABLE access.account IN ACCESS EXCLUSIVE MODE');
+              const full = Promise.withResolvers<void>();
+              const requests = Array.from({ length: offered }, () =>
+                verify(first).then((status) => {
+                  if (status === 503 && ++refusals === offered - admitted) full.resolve();
+                  return status;
+                }),
+              );
+              bearerRequests.push(...requests);
+              settled = Promise.all(requests);
+              void settled.catch(() => {});
+              const timeout = setTimeout(
+                () => full.reject(new Error(`Shared-port bearer wave observed ${refusals} early refusals`)),
+                1_400,
+              );
+              try {
+                await full.promise;
+              } finally {
+                clearTimeout(timeout);
+              }
+              const health = await fetch(new URL('/health', first), { signal: AbortSignal.timeout(1_000) });
+              expect([health.status, await health.json()]).toEqual([200, { status: 'ok' }]);
+              await expectRefusal(first, reportPath);
+              expect(await workerSessions(true)).toEqual(plan.map(({ limits }) => limits.bearer));
+              expect(Atomics.load(reserved, 0)).toBe(capacity);
+              expect(refusals).toBe(offered - admitted);
+            } finally {
+              try {
+                await lock.query('ROLLBACK');
+              } finally {
+                lock.release();
+              }
+            }
+            const statuses = await settled;
+            expect(statuses.filter((status) => status === 503)).toHaveLength(offered - admitted);
+            expect(statuses.filter((status) => status === 401)).toHaveLength(admitted);
+            expect(await Promise.all(wave.map(({ socket, bytes }) => finishBody(socket, bytes)))).toEqual(
+              wave.map(() => 400),
+            );
+            await waitForBytes(reserved, 0);
+            sampleRss();
+            measurements.push({ beforeBytes, peakBytes, drainedBytes: process.memoryUsage.rss() });
+          } finally {
+            clearInterval(sampler);
+          }
+        }
+        console.info(
+          'Shared-port parser and bearer waves',
+          JSON.stringify({ capacity, offered, admitted, measurements }),
+        );
+        expect(await workerSessions()).toEqual([6, 4]);
+        return;
+      }
       const handoffBytes = 128;
       for (const origin of origins) hold(origin, recoveryPath, largest);
       hold(origins[0], `${missingSubject}:hide`, DEFAULT_BODY_LIMIT);
