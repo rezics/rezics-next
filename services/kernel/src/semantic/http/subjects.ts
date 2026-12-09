@@ -20,7 +20,7 @@ import {
   StatementDisclosureNotFoundError,
 } from '../statement-disclosure.ts';
 import type { SubjectReadingApplication, SubjectSummaryBatchAuthorizer } from '../subject-reading-application.ts';
-import { nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
+import { isInstalledSubjectReadingApplication, nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
 import { PendingSubjectDetails } from './pending-subject-details.ts';
 import { summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
@@ -758,7 +758,7 @@ function subjectRoutes(
   { pool, routeKey, tokens, access, clock, viewerActionBindings, reading }: SubjectRouteDependencies,
 ) {
   const subjectReading = reading ?? nativeSubjectReadingApplication();
-  const pendingDetails = reading === undefined ? new PendingSubjectDetails() : undefined;
+  const pendingDetails = isInstalledSubjectReadingApplication(subjectReading) ? new PendingSubjectDetails() : undefined;
 
   function contributionAuthorization(
     actor: AccountActor,
@@ -1473,7 +1473,7 @@ function subjectRoutes(
           });
         };
         const result =
-          pendingDetails && ordinary
+          pendingDetails && ordinary && !followUp
             ? await pendingDetails.read(
                 requestAccess,
                 JSON.stringify([params.id, languages]),

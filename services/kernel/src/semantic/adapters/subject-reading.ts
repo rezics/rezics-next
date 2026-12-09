@@ -100,6 +100,10 @@ export function createNativeSubjectReadingPort(): SubjectReadingPorts {
 
 let installedApplication: SubjectReadingApplication | undefined;
 
+export function isInstalledSubjectReadingApplication(application: SubjectReadingApplication): boolean {
+  return application === installedApplication;
+}
+
 /** Install the process's native reading application once for compatibility clients and composed hosts. */
 export function installNativeSubjectReadingApplication(
   create: () => SubjectReadingApplication,

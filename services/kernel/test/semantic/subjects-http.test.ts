@@ -4,6 +4,7 @@ import pg from 'pg';
 import { createAccess } from '../../src/access/index.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { beginIdentityBirthTransaction } from '../../src/command/gate.ts';
+import { composeSubjectReadingApplication } from '../../src/composition/semantic.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -948,7 +949,15 @@ test('queued anonymous Detail shares one read while later arrivals observe a com
   const id = book.body.subject.id as string;
   await catchUpLinks(id);
   const admission = new Admission({ permits: 1, reserved: 1, queue: 2, normalQueue: 2 });
-  const app = createKernel({ pool, access: realAccess.access, tokens, receiptKeys, routeKey, admission });
+  const app = createKernel({
+    pool,
+    access: realAccess.access,
+    tokens,
+    receiptKeys,
+    routeKey,
+    admission,
+    subjectReading: composeSubjectReadingApplication(),
+  });
   const trace = observeSql(pool);
   const identity = readSubjectIdentity['~standard'].query.text;
   const afterIdentity = trace.hold({ statement: identity }, 'after');
