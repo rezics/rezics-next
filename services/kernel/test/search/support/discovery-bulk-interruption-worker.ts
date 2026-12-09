@@ -1,3 +1,4 @@
+import { installNativeHistoryPreload } from '../../../src/composition/preload.ts';
 import { createPool } from '../../../src/database/pool.ts';
 import { withScheduledRelay } from '../../../src/events/scheduled-checkpoints.ts';
 import { subjectListingSource } from '../../../src/library/listing-counts.ts';
@@ -12,6 +13,7 @@ const { DATABASE_URL, OPENSEARCH_URL } = process.env;
 if (!DATABASE_URL || !OPENSEARCH_URL || !mode || !prefix || !consumer || partitions.length !== 2)
   throw new Error('Missing isolated Discovery fixture inputs');
 
+installNativeHistoryPreload();
 const pool = createPool(DATABASE_URL);
 try {
   const homes = partitions.map(Number);
