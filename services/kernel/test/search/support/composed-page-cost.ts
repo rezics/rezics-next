@@ -33,6 +33,14 @@ type PageSample = {
 
 const measured = new AsyncLocalStorage<PageSample>();
 
+type EngineRequest = { method: Parameters<OpenSearch['request']>[0]; path: string; profile?: true };
+const foregroundEngineRequests = new AsyncLocalStorage<EngineRequest[]>();
+
+export async function captureForegroundEngineRequests<T>(read: () => Promise<T>) {
+  const requests: EngineRequest[] = [];
+  return { value: await foregroundEngineRequests.run(requests, read), requests };
+}
+
 type ReadStage = {
   filter: PublicFilterConsumerCaptureInput['filterDocument'];
   slots: number;
@@ -71,9 +79,14 @@ export async function captureComposedPage<T>(read: () => Promise<T>) {
 
 /** Observe only the foreground HTTP call and its children, including engine work outside the consumer meter. */
 export async function observeEngineRequest<T>(client: OpenSearch, ...args: Parameters<OpenSearch['request']>) {
+  const [method, path, body, options] = args;
+  foregroundEngineRequests.getStore()?.push({
+    method,
+    path,
+    ...(typeof body === 'object' && body !== null && 'profile' in body && body.profile === true && { profile: true }),
+  });
   const sample = measured.getStore();
   if (!sample) return client.request<T>(...args);
-  const [method, path, body, options] = args;
   const search = /\/_search(?:\/template)?$/.test(path);
   // OpenSearch settles the serialized input first, then actual response bytes before JSON decoding.
   // Keep the caller's existing allowance and deadline. The transport's own hard cap applies in both cases.

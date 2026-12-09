@@ -7,10 +7,12 @@ import { checkHits } from '../../src/search/disclosure/check.ts';
 import { createCurrentTextMatcher, CURRENT_TEXT_LIMITS } from '../../src/search/disclosure/current-text.ts';
 import { analyzeInstalledMany, requireDevelopmentAnalyzer } from '../../src/search/engine-analysis.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
-import { subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
+import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { subjectPartition } from '../../src/search/source.ts';
+import { terminalProfileQuery } from '../../src/search/terminal-postings.ts';
 import { parseText } from '../../src/search/text.ts';
 import type { HttpResponse, Subject } from '../../../../specs/semantic-driver.ts';
+import { captureForegroundEngineRequests } from './support/composed-page-cost.ts';
 import {
   createReleasedDiscoveryFixture,
   discoveryKey,
@@ -147,6 +149,88 @@ test('mounted Catalogue reuses current public Book text without another Analyze 
   } finally {
     repeatGate.release();
     await repeat;
+  }
+}, 300_000);
+
+test('mounted terminal Catalogue reuses the opening alias and rejects an alias change before FINAL', async () => {
+  const title = 'catalogueopeningwitness';
+  const created = status(
+    await fixture.request(
+      'editor',
+      'POST',
+      '/v1/subjects',
+      { type: 'schema:Book', labels: { en: title } },
+      discoveryKey(),
+    ),
+    201,
+  ).body.subject as Subject;
+  await fixture.catchUp([{ id: created.id, release: created.release, revision: created.revision }]);
+  const query = { text: title, sort: 'relevance', limit: 1, languages: ['en'] };
+  const read = () => fixture.request('anonymous', 'POST', '/v1/subjects:search', query);
+  const prefix = fixture.search!.indexPrefix;
+  const { active, generations } = await subjectGenerations(search, prefix);
+  assert(active !== null);
+  const index = subjectIndexName(prefix, active);
+  expect((await search.request('POST', `/${index}/_flush`)).status).toBe(200);
+  const first = await ready(query, [created.id]);
+  expect(first.body.next).toBeNull();
+
+  const resolve = `GET /_resolve/index/${prefix}subjects*`;
+  const warm = await captureForegroundEngineRequests(read);
+  expect(status(warm.value, 200).body.subjects).toEqual(first.body.subjects);
+  expect(warm.value.body.next).toBeNull();
+  expect(warm.requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    resolve,
+    `GET /${index}/_mapping`,
+    `GET /${index}/_stats/docs,refresh`,
+    `GET /${index}/_mapping/field/search_text`,
+    `POST /${index}/_mtermvectors`,
+    `POST /${index}/_search`,
+    `GET /${index}/_stats/docs,refresh`,
+    resolve,
+    `GET /${index}/_settings`,
+  ]);
+  expect(warm.requests.filter(({ profile }) => profile)).toEqual([
+    { method: 'POST', path: `/${index}/_search`, profile: true },
+  ]);
+
+  const replacement = Math.max(...generations) + 1;
+  const alternate = subjectIndexName(prefix, replacement);
+  const alias = subjectAlias(prefix);
+  await createSubjectIndex(search, prefix, replacement);
+  const switchAlias = (from: string, to: string) =>
+    search.request('POST', '/_aliases', {
+      actions: [{ remove: { index: from, alias } }, { add: { index: to, alias } }],
+    });
+  const params = new URLSearchParams({
+    allow_partial_search_results: String(terminalProfileQuery.allow_partial_search_results),
+    filter_path: terminalProfileQuery.filter_path,
+  });
+  let switched = false;
+  const gate = fixture.search!.barrier({ phase: 'response', method: 'POST', path: `/${index}/_search?${params}` });
+  const response = captureForegroundEngineRequests(read);
+  try {
+    await Promise.race([
+      gate.reached,
+      response.then(() => {
+        throw new Error('Catalogue did not reach the terminal rank');
+      }),
+    ]);
+    switched = (await switchAlias(index, alternate)).status === 200;
+    expect(switched).toBe(true);
+    gate.release();
+    const stale = await response;
+    expect(status(stale.value, 409).body.code).toBe('search_restart_required');
+    expect(stale.value.body).not.toHaveProperty('subjects');
+    expect(stale.requests.at(-1)).toEqual({ method: 'GET', path: `/_resolve/index/${prefix}subjects*` });
+  } finally {
+    gate.release();
+    await response.catch(() => {});
+    try {
+      if (switched) expect((await switchAlias(alternate, index)).status).toBe(200);
+    } finally {
+      await search.request('DELETE', `/${alternate}`);
+    }
   }
 }, 300_000);
 

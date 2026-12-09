@@ -111,6 +111,7 @@ import { publicCatalogueKindCounts } from './kind-count-proof.ts';
 import { collectUsefulPage } from './useful-page.ts';
 import { finishPublicFilterPit } from './public-filter-consumer.ts';
 import { readPublicSearchPage } from './public-runtime.ts';
+import { catalogueOpeningContext } from './catalogue-opening.ts';
 import type { PublicFilterConsumerOperations, PublicFilterConsumerCapture } from './public-filter-consumer-contract.ts';
 import type { SearchHit as NativeSearchHit } from './query.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
@@ -1901,7 +1902,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           text &&
           sort === 'relevance' &&
           runtime?.readTerminalSubject
-            ? await indexRequest(() => runtime.readTerminalSubject!(capturePlan, context))
+            ? await indexRequest(() =>
+                runtime.readTerminalSubject!(
+                  capturePlan,
+                  bookPage ? context : catalogueOpeningContext(deadline, rawClient, prefix, generation),
+                ),
+              )
             : undefined;
         if (terminal && text) retainedText = currentTextForIncarnation(physicalTarget, terminal.incarnation);
         const terminalCandidates = terminal ? await checkCandidates(terminal.hits) : undefined;
