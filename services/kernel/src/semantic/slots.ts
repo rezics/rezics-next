@@ -276,6 +276,8 @@ export async function slotView(
   return disclosedSlotView(tx, subject, property, context, defaults, slot, head);
 }
 
+type PropertySlotViews = Map<string, Awaited<ReturnType<typeof slotView>>>;
+
 /** All declared scalar slots share one indexed head read on the same subject snapshot. */
 export async function propertySlotViews(
   tx: CommandTransaction,
@@ -288,7 +290,7 @@ export async function propertySlotViews(
     const [views] = await globalPropertySlotViews(tx, [{ subject, properties }]);
     return views!;
   }
-  const views = new Map<string, Awaited<ReturnType<typeof slotView>>>();
+  const views: PropertySlotViews = new Map();
   if (!properties.length) return views;
   const slots = properties.map((property) => ({ property, slot: slotId(subject, property) }));
   const rows = await readSlotOperations.run(tx, {
@@ -308,7 +310,10 @@ export async function propertySlotViews(
 
 type PropertySlots = { subject: string; properties: readonly string[] };
 
-async function globalPropertySlotViews(tx: CommandTransaction, groups: readonly PropertySlots[]) {
+async function globalPropertySlotViews(
+  tx: CommandTransaction,
+  groups: readonly PropertySlots[],
+): Promise<PropertySlotViews[]> {
   const display = await globalSlotFactsBatch(
     tx,
     groups.flatMap(({ subject, properties }) => properties.map((property) => ({ subject, property }))),
@@ -320,10 +325,7 @@ async function globalPropertySlotViews(tx: CommandTransaction, groups: readonly 
   );
 }
 
-export type GlobalPropertySlotReader = (
-  subject: string,
-  properties: readonly string[],
-) => Promise<Map<string, { facts: FactRow[]; resolution?: 'unresolved' | 'suppressed' }>>;
+export type GlobalPropertySlotReader = (subject: string, properties: readonly string[]) => Promise<PropertySlotViews>;
 
 /** Combine only ready scalar reads inside one already authorized holder snapshot. */
 export function batchGlobalPropertySlotViews(tx: CommandTransaction, width: number): GlobalPropertySlotReader {
