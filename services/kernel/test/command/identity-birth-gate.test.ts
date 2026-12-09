@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
 import { randomInt } from 'node:crypto';
 import { beginIdentityBirthTransaction } from '../../src/command/gate.ts';
 import {
@@ -15,7 +15,7 @@ if (!url) throw new Error('DATABASE_URL must name the test database');
 const pool = createPool(url);
 afterAll(() => pool.end());
 
-test('a different home sharing the birth shard starts its serializable snapshot after the first commit', async () => {
+test('birth setup batches the lock transfer and timeouts after acquiring the exact home', async () => {
   const first = await pool.connect();
   const second = await pool.connect();
   const observer = await pool.connect();
@@ -23,15 +23,33 @@ test('a different home sharing the birth shard starts its serializable snapshot 
   let waiting: ReturnType<typeof beginIdentityBirthTransaction> | undefined;
   try {
     const deadline = Date.now() + 10_000;
+    const begin = async (client: typeof first) => {
+      const query = spyOn(client, 'query');
+      try {
+        const mode = await beginIdentityBirthTransaction(client, home, { deadline });
+        return { mode, submissions: query.mock.calls.map(([sql]) => sql) };
+      } finally {
+        query.mockRestore();
+      }
+    };
     const secondPid = (await second.query('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
-    expect(await beginIdentityBirthTransaction(first, home)).toBe('writer');
+    const writer = await begin(first);
+    expect(writer.mode).toBe('writer');
+    expect(writer.submissions).toHaveLength(2);
+    expect(writer.submissions[0]).toContain('pg_try_advisory_lock(');
+    expect(writer.submissions[1]).toContain('BEGIN ISOLATION LEVEL SERIALIZABLE; SELECT pg_advisory_unlock(');
+    expect(writer.submissions[1]).toContain('pg_advisory_xact_lock(');
+    expect(writer.submissions[1]).toContain("SET LOCAL lock_timeout = '200ms'; SET LOCAL statement_timeout =");
     const { xid, pid } = (await first.query('SELECT pg_current_xact_id()::text AS xid, pg_backend_pid() AS pid'))
       .rows[0]!;
-    waiting = beginIdentityBirthTransaction(second, home + 64, { deadline, prepare: async () => {} });
-    // The independent shard retains its own writer even while these two homes contend.
-    expect(await beginIdentityBirthTransaction(observer, home + 1)).toBe('writer');
+    waiting = beginIdentityBirthTransaction(second, home, { deadline, prepare: async () => {} });
+    expect(await beginIdentityBirthTransaction(observer, home + 64)).toBe('writer');
     await observer.query('ROLLBACK');
-    expect(await beginIdentityBirthTransaction(observer, home + 128)).toBe('receipt');
+    const receipt = await begin(observer);
+    expect(receipt.mode).toBe('receipt');
+    expect(receipt.submissions).toHaveLength(2);
+    expect(receipt.submissions[1]).toContain("BEGIN ISOLATION LEVEL SERIALIZABLE; SET LOCAL lock_timeout = '200ms'");
+    expect(receipt.submissions[1]).not.toContain('pg_advisory_xact_lock(');
     await observer.query('ROLLBACK');
     let blocked = false;
     while (!blocked && Date.now() < deadline) {
@@ -45,6 +63,15 @@ test('a different home sharing the birth shard starts its serializable snapshot 
     expect((await second.query('SHOW transaction_isolation')).rows[0]).toEqual({
       transaction_isolation: 'serializable',
     });
+    const timeout = (
+      await second.query<{ lock: string; statement_ms: number }>(
+        `SELECT current_setting('lock_timeout') AS lock,
+                (EXTRACT(EPOCH FROM current_setting('statement_timeout')::interval) * 1000)::int AS statement_ms`,
+      )
+    ).rows[0]!;
+    expect(timeout.lock).toBe('200ms');
+    expect(timeout.statement_ms).toBeGreaterThan(0);
+    expect(timeout.statement_ms).toBeLessThanOrEqual(10_000);
     expect(
       (await second.query('SELECT pg_visible_in_snapshot($1::xid8, pg_current_snapshot()) AS visible', [xid])).rows[0],
     ).toEqual({ visible: true });

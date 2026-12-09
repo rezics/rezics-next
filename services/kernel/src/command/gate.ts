@@ -70,34 +70,57 @@ const IDENTITY_BIRTH_LOCK = 0x525a4160;
 export async function beginIdentityBirthTransaction(
   client: PoolClient,
   home: number,
-  wait?: { deadline: number; prepare: () => Promise<void> },
+  options?: { deadline: number; prepare?: () => Promise<void> },
 ): Promise<'writer' | 'receipt'> {
+  if (!Number.isInteger(home) || home < 0 || home > 4095) throw new RangeError('Invalid identity birth home');
+  if (options && !Number.isSafeInteger(options.deadline)) throw new TypeError('Invalid identity birth deadline');
   const key = [IDENTITY_BIRTH_LOCK, home];
+  async function begin(transfer: boolean) {
+    const statements = ['BEGIN ISOLATION LEVEL SERIALIZABLE'];
+    const expected = ['BEGIN'];
+    if (transfer) {
+      // The session already owns this exact lock. Acquire transaction custody
+      // before releasing session custody on the same connection.
+      statements.push(
+        `SELECT pg_advisory_unlock(${IDENTITY_BIRTH_LOCK}, ${home}) AS released
+         FROM pg_advisory_xact_lock(${IDENTITY_BIRTH_LOCK}, ${home})`,
+      );
+      expected.push('SELECT');
+    }
+    if (options) {
+      const timeout = Math.min(2_147_483_647, Math.max(1, options.deadline - Date.now()));
+      statements.push("SET LOCAL lock_timeout = '200ms'", `SET LOCAL statement_timeout = '${timeout}ms'`);
+      expected.push('SET', 'SET');
+    }
+    const reply = await client.query<{ released: boolean }>(statements.join('; '));
+    const results = Array.isArray(reply) ? reply : [reply];
+    if (
+      results.length !== expected.length ||
+      results.some((result, index) => result.command !== expected[index]) ||
+      (transfer && results[1]?.rows[0]?.released !== true)
+    )
+      throw new Error('Unconfirmed identity birth transaction setup');
+  }
+
   let preparing = false;
   try {
-    if (wait) {
+    if (options?.prepare) {
       await client.query(
         `SELECT pg_advisory_lock($1::integer, $2::integer)
          FROM set_config('lock_timeout', $3::text, true)`,
-        [...key, `${Math.max(1, wait.deadline - Date.now())}ms`],
+        [...key, `${Math.min(2_147_483_647, Math.max(1, options.deadline - Date.now()))}ms`],
       );
       preparing = true;
-      await wait.prepare();
+      await options.prepare();
       preparing = false;
     } else {
       const attempt = await client.query('SELECT pg_try_advisory_lock($1::integer, $2::integer) AS acquired', key);
       if (!attempt.rows[0]?.acquired) {
-        await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+        await begin(false);
         return 'receipt';
       }
     }
-    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-    const transfer = await client.query<{ released: boolean }>(
-      `SELECT pg_advisory_unlock($1::integer, $2::integer) AS released
-       FROM pg_advisory_xact_lock($1::integer, $2::integer)`,
-      key,
-    );
-    if (!transfer.rows[0]?.released) throw new Error('Missing identity birth session lock');
+    await begin(true);
     return 'writer';
   } catch (error) {
     let released = false;
