@@ -4108,8 +4108,11 @@ chunk stayed out of all initial loads. On Home, opening the empty
 search field loaded Recent while the input kept focus. Escape
 closed the panel and preserved the Home URL. All six visits had
 zero page errors or failed requests. The browser command passed
-one case with 87 assertions. First-notification behavior remains
-covered by the existing composition tests at the source boundary.
+one case with 87 assertions. The focused source test checked
+provider composition. The browser fixture did not trigger a
+notification. The six selected header presenter and five isolated
+session tests passed. The wider local presenter selection reported
+35 passes and seven failures reproduced at `217137df7c9f7`.
 
 | Page | Median JS bodies, earlier → current | Median JS transfer | Median hydration | Median LCP |
 | --- | ---: | ---: | ---: | ---: |
@@ -4120,9 +4123,13 @@ The shared `shell-search` client module fell from about 62.60 to
 51.45 kB. Total initial bodies increased by about 77 kB on both
 routes. The two source revisions differ in other Web code, so this
 measures the combined graph and leaves the net price of either
-split unisolated. Prioritize accounting for the common initial
-requests. Both routes still miss the 250,000-byte and 250-ms
-budgets in this uncompressed desktop preview.
+split unisolated. The current pages requested a 109,461-byte Inbox
+chunk. `a653af15a6161` confines the Inbox page and response policy
+to their route imports and keeps the common unread badge and
+session bindings on the existing feature entry. The focused Inbox
+selection passed 11 cases and 56 assertions. The resulting bundle
+remains unmeasured. Both routes still miss the 250,000-byte and
+250-ms budgets in this uncompressed desktop preview.
 
 The remote run took 1,062.04 seconds, including 392.81 seconds of
 dependency preparation and an 87.13-second production build. The
@@ -4132,6 +4139,7 @@ used the fixed overlay and source revision below.
 
 ```sh
 bash .temp/neon-performance-audit/first-screen-engagement/run.sh 930e4d73a5b01
+bun test --cwd apps/web --dots tests/inbox-shell-port.test.ts tests/inbox-read.test.ts
 ```
 
 [Six cold visits and the engagement check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/browser-b-930e4d73a5b01edb79161930071c9c4697be0347.log) ·
@@ -4996,6 +5004,21 @@ commit in the older trace. Both figures are observed SQL wall time.
 This comparison shows work removal and leaves the latency and
 mixed-capacity effect for a matched run.
 
+C `mxfu90qk-f461b79f` at `8c6b088917110` passed the mounted
+journey with 421 assertions and zero reruns. The recorded
+paid cohort served eight exact first pages in 141.08 occupied
+permit-ms with 70 SQL submissions. The previous cohort used 94
+statements in 181.56 ms at its own pinned revision. The current
+trace records one composed opening, no preparation clock call
+before named attachment, one shared native Global visibility
+read, eight individual opening formulas, one stock seal and one
+rank retain-and-release statement. It retains independent member
+FINAL checks. Separate cursors, linked Detail, current withdrawal,
+Discovery replacement and durable replay all passed. The remote
+run used 410.32 seconds with a 311.23-second test process. This
+confirms the direct work removal and correctness for the covered
+cohort. The separately timed magnitude remains a C observation.
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 5c3a63ff51afb c all
 bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 67da54fc95b88 c mounted
@@ -5003,7 +5026,9 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 8c6
 ```
 
 [Prior cohort grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/cohort.json) ·
-[Grouped trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-5c3a63ff51af-c.log)
+[Grouped trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-5c3a63ff51af-c.log) ·
+[Passing mounted trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-8c6b08891711-c.log) ·
+[Passing source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-8c6b08891711-c.jsonl)
 
 ### Recheck a settled Book cut within the retained request
 
