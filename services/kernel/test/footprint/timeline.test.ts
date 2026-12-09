@@ -4,7 +4,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { createSteamPlaytimeLookup } from '../../src/footprint/steam.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createProfileEntryFixture, type NativeProfileFixture } from '../library/support/profile-entry-fixture.ts';
-import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { checkGrowth, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
 
 const path = '/v1/footprints';
 const scopes = [
@@ -103,10 +103,13 @@ test('Steam preview, publication and replay stay bounded across unrelated timeli
   const route = routeOf(accountId)!;
   const input = { targetId, steamId: '76561198000000000', appId: '123' };
   const providerPath = '/v1/footprintProviderTotals';
+  await settle(growth, { analyze: true });
   const report = await checkGrowth(growth, {
     name: 'Footprint mounted Steam preview publication and replay',
     scales: [256, 1024, 4096],
     repetitions: 3,
+    captureMode: 'cost-folded',
+    warmupSettlementOnly: true,
     bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
     seededRelations: ['footprint.entry', 'footprint.timeline', 'footprint.total'],
     async grow(db, scale, previous) {
@@ -128,12 +131,15 @@ test('Steam preview, publication and replay stay bounded across unrelated timeli
       expect(providerCalls - calls).toBe(1);
     },
   });
-  console.info('Footprint mounted growth', report.samples.map(({ scale, cost }) => ({
-    scale,
-    rows: cost.rows,
-    blocks: cost.blocks,
-    statements: cost.statements,
-  })));
+  console.info(
+    'Footprint mounted growth',
+    report.samples.map(({ scale, cost }) => ({
+      scale,
+      rows: cost.rows,
+      blocks: cost.blocks,
+      statements: cost.statements,
+    })),
+  );
 }, 120_000);
 
 test('the released book, media and software Subjects use the same timeline and optional progress link', async () => {

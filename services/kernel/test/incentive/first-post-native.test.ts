@@ -36,7 +36,7 @@ import { findFirstPostXpGrant, readContributionTrack } from '../../src/progressi
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { nativeOperator } from '../content/support/native-system.ts';
 import { postPublicationFixture, publicationType } from '../content/support/post-publication-fixture.ts';
-import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { checkGrowth, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
@@ -447,6 +447,8 @@ test('a public opening earns three exact owner results and recovery records only
     });
 
     growth = await openGrowthDatabase(pool.options.connectionString!);
+    // Record initial estimates for the fixed Content and Economy relations before scoped growth.
+    await settle(growth, { analyze: true });
     const recovering = coordinator(false, growth.pool);
     const otherAuthor = system.actors.other.actor.accountId;
     const postRoute = routeOf(laterOpening.id)!;

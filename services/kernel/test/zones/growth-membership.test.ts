@@ -26,6 +26,8 @@ for (const axis of ['unrelated subjects', 'Collection degree', 'Zone populations
       scales: [64, 512, 4096],
       warmups: 1,
       repetitions: 3,
+      captureMode: 'cost-folded',
+      warmupSettlementOnly: true,
       bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
       async grow(_db, scale, previous) {
         for (let n = previous; n < scale; n++) {
@@ -59,6 +61,16 @@ for (const axis of ['unrelated subjects', 'Collection degree', 'Zone populations
       expect(sample.cost.rows).toBeLessThanOrEqual(MAX_SQL_ROWS);
       expect(sample.cost.statements).toBeLessThanOrEqual(MAX_STATEMENTS);
     }
+    console.info(
+      'Zone mounted membership growth',
+      axis,
+      report.samples.map(({ scale, cost }) => ({
+        scale,
+        rows: cost.rows,
+        blocks: cost.blocks,
+        statements: cost.statements,
+      })),
+    );
   }, 600_000);
 }
 

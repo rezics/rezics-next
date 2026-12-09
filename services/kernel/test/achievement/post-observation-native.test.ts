@@ -14,7 +14,7 @@ import { realmAwareContentAccess } from '../../src/http/kernel.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { nativeOperator } from '../content/support/native-system.ts';
 import { postPublicationFixture, publicationType } from '../content/support/post-publication-fixture.ts';
-import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { checkGrowth, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
 async function publication(pool: Pool, postId: string): Promise<CloudEvent> {
@@ -188,6 +188,8 @@ test('a member shows an approved-post badge until a supporting contribution is w
     expect(selected).toEqual({ ...earned, rows: [{ ...earned.rows[0], profile: true, inbox: true }] });
 
     growth = await openGrowthDatabase(pool.options.connectionString!);
+    // The clone also supplies the unchanged Access and Content relations used by mounted reads.
+    await settle(growth, { analyze: true });
     const kernel = system.createKernelForPool(growth.pool);
     const bounds = { rows: 'constant', blocks: 'logarithmic', statements: 'constant' } as const;
     const unrelated = await checkGrowth(growth, {
