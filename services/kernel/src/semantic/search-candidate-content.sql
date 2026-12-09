@@ -69,9 +69,11 @@ terms AS MATERIALIZED (
          ) END, subject_id, slot_id, NULL
   FROM selected_rows
 ), fingerprint AS MATERIALIZED (
-  SELECT encode(sha256(convert_to(jsonb_agg(to_jsonb(packet) ORDER BY
+  -- The PostgreSQL record format frames every field, including nulls and
+  -- JSON bodies. Opening and FINAL encode the same ordered packet.
+  SELECT encode(sha256(string_agg(record_send(packet), ''::bytea ORDER BY
     stream, route, subject_order, property COLLATE "C", ordinal, slot_order, log_seq, candidate_id
-  )::text, 'UTF8')), 'hex') AS book_fingerprint
+  )), 'hex') AS book_fingerprint
   FROM packet WHERE :book_fingerprint::boolean
 )
 SELECT stream, subject_id, kind, language, operation, body, route, slot_id, candidate_id,
