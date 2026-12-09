@@ -537,7 +537,7 @@ Source review on the performance branch at `88515b88f53b9`. These rows identify 
 
 | Domain and operation | Source work and remaining cost | Existing fixture and growth input |
 | --- | --- | --- |
-| Economy spot order match and settlement | The matcher admits up to 33 maker rows, 32 fills and 16 price levels per turn. That bound covers the in-memory transition. Charge the price-ordered native lookup, original transactional lock, settlement writes and outbox for every committed fill. | [Native spot store](../../services/kernel/test/economy/spot-store.test.ts) and [settlement](../../services/kernel/test/economy/spot-settlement.test.ts). Hold the qualifying maker window fixed while growing unrelated instruments and old orders. Measure separately when concurrent takers reach the same best price. |
+| Economy spot order match and settlement | The matcher admits up to 33 maker rows, 32 fills and 16 price levels per turn. The store holds its exact instrument lock and batches the matched order updates. Native settlement retains paired posting and durable effect receipts. | [Measured matching growth](#economy-spot-matching-growth) · [Native spot store](../../services/kernel/test/economy/spot-store.test.ts) · [Settlement](../../services/kernel/test/economy/spot-settlement.test.ts) |
 | Geo features, batch read and aggregate query | The mounted reader bounds input IDs and raw candidate pages. Each admitted candidate page can pay projection, disclosure and final proof work. A projection page bound gives no bound on the spatial query's discarded candidates or index blocks. | [Spatial HTTP journey](../../services/kernel/test/geo/spatial-journey.test.ts) and [native store](../../services/kernel/test/geo/spatial-store.test.ts). Hold the box and qualifying features fixed while increasing unrelated rows. Add a skewed dense cell to price raw rejected features and the fail-closed ceiling. |
 | Messaging delivery wait and wake | The poll performs up to two reads under one deadline. Defaults cap waiting at 64 per instance and four per Account, with an 850 ms idle fallback. A committed wake can release the wait earlier. Charge delivery projection, exact cursor and fallback read together. | [Delivery owner](../../services/kernel/src/messaging/README.md). Grow unrelated inbox histories with one fixed receiving page. Separately measure a lost wake, per-Account wait saturation and delivery after a committed event. |
 | Footprint Steam lookup through publication | Each lookup uses one filtered Steam request with a timeout of at most five seconds and a 16 KiB response cap. This caps the external adapter. The mounted action still owes owner admission, native write and replay work. | [Steam fixture](../../services/kernel/test/footprint/steam.test.ts) and [timeline](../../services/kernel/test/footprint/timeline.test.ts). Keep the same fake provider payload and inject delay while unrelated Entries grow. Observe external calls and database checkout occupancy independently. |
@@ -547,6 +547,46 @@ Source review on the performance branch at `88515b88f53b9`. These rows identify 
 | Zones resource metadata, owned lists and mounted membership | Native point and owned-list controls cover fixed selected results. The mounted union adds Collection work, retained state, exact ordered pages and current owner disclosure. Price operand fan-out and final proof separately from point metadata. | [Resource growth](../../services/kernel/test/zones/resource-growth.test.ts) and [membership growth](../../services/kernel/test/zones/growth-membership.test.ts) already declare 64/512/4,096 scales. Reuse them for the named operations and extend evidence to the still-open mounted page and privacy paths. |
 
 Run existing native fixtures first and add a `checkGrowth` capture at the mounted owner boundary when there is only a component or contract fixture. A common isolated setup can run the compatible selections together. Each operation still needs its own measured result for the agreed growth axes.
+
+### Economy spot matching growth
+
+Revision `4faf100a0f93c` writes the taker and matched maker
+orders in one bounded UPDATE under the existing instrument lock.
+The 32-fill FIFO fixture records one order submission where the
+former loop made 33. It verifies the exact two-lot depth on the
+retained continuation and the empty level after the second turn.
+The native price-level triggers, wallet allocations, individual
+fill scheduling times and durable match receipt still apply.
+
+C `mxfkb57t-d36ac9bf` grew both unrelated instruments and the
+target instrument's closed order history at 64, 512 and 4,096.
+Each measured turn kept one funded maker and one qualifying taker.
+The contended turn waited for two real PostgreSQL lock waiters,
+then returned the exact same match receipt to both requests and
+advanced the instrument once.
+
+| Unrelated instruments and closed orders per axis | Match rows / blocks / statements | Match with a contending replay rows / blocks / statements |
+| ---: | ---: | ---: |
+| 64 | 657 / 241 / 28 | 734 / 132 / 30 |
+| 512 | 18 / 243 / 28 | 22 / 135 / 30 |
+| 4,096 | 22 / 130 / 28 | 26 / 138 / 30 |
+
+The shared harness accepted constant row and statement growth and
+logarithmic block growth over these inputs. The first scale examined
+more rows than the larger scales. The table measures the named
+matching operations, including allocations and the receipt.
+Settlement correctness passed in the same invocation. Its
+independent growth remains outside the matching table. Both files
+passed six cases with 211 assertions and no reruns. The command took
+68.07 seconds and reused its SQL analysis.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/economy-match-growth/run.sh 4faf100a0f93c \
+  test/economy/spot-store.test.ts test/economy/spot-settlement.test.ts
+```
+
+[Native growth and settlement log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/economy-match-growth/mounted-native-4faf100a0f93c7184ec996645ca258c7655afd02.log) ·
+[Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/economy-match-growth/mounted-native-4faf100a0f93c7184ec996645ca258c7655afd02.jsonl)
 
 ### Zone growth and prerequisite checks
 

@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **94 are closed**, with 56 adopted and 38 excluded. The remaining 36 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **95 are closed**, with 57 adopted and 38 excluded. The remaining 35 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -135,7 +135,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Combine the duplicate native Space opening reads | Adopted | `641503697b1fb` closes on the carried Realm binding and current Space lifecycle. [Mounted Space evidence](neon-qualification.md#reader-and-community-round-trips) |
 | Split route feature graphs from root assets and qualify the first-screen budget | Open | `739be91f0aacb` defers the purchase component graph to the Subject slot. C emitted a separate 27.64 kB gzip client chunk. The complete first-screen transfer and hydration budgets still need a browser receipt. [Asset evidence](neon-qualification.md#subject-purchase-assets) |
 | Wake Messaging from its committed owner effect | Adopted | `07130bf576972` and `e09311e3d5ecc` preserve recipient validation and committed wake. |
-| Establish Economy matching growth costs | Open | The native order path needs a three-scale audit including contention. |
+| Establish Economy matching growth costs | Adopted | `4faf100a0f93c` batches order updates. C measured constant statements across 64, 512 and 4,096 unrelated instruments and closed orders, including real contention and exact replay. [Matching growth](../../research/performance-cost-audit.md#economy-spot-matching-growth) |
 | Establish Geo query growth costs | Open | The mounted spatial operations need an audited three-scale input. |
 | Establish Messaging growth costs | Open | The committed wake passes its control; installed messaging fan-out needs a scale audit. |
 | Establish Footprint growth costs | Open | Include external Steam latency and connection lifetime in the owner receipt. |
