@@ -3,6 +3,7 @@ import { createPool, withConnection } from '../../src/database/pool.ts';
 import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import {
   createLifecycleInternals,
   createLifecycleCommands,
@@ -14,6 +15,7 @@ import type { AccountActor } from '../../src/request/access.ts';
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(url);
+configureTestReceiptKeys(pool);
 const reader = createPool(url);
 afterAll(async () => {
   await pool.end();
