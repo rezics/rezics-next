@@ -1251,6 +1251,7 @@ export async function placeKernelCheck(
   const forwardedEnv: string[] = [];
   const skipCleanup = env.KERNEL_CHECK_SKIP_STALE_CLEANUP === '1';
   if (skipCleanup) forwardedEnv.push('KERNEL_CHECK_SKIP_STALE_CLEANUP=1');
+  if (env.KERNEL_CHECK_DURABLE_DATABASE === '1') forwardedEnv.push('KERNEL_CHECK_DURABLE_DATABASE=1');
   if (env.KERNEL_CHECK_CONCURRENCY) {
     if (skipCleanup) forwardedEnv.push('env');
     forwardedEnv.push(`KERNEL_CHECK_CONCURRENCY=${env.KERNEL_CHECK_CONCURRENCY}`);

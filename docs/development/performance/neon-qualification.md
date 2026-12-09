@@ -9941,6 +9941,29 @@ the facet refusal, Discovery results or SSR request-count assertions.
 fixture phase before the two exact result checks. B started the
 follow-up using the Worker prebuild and its existing SQL snapshot.
 
+B `mxg90dwz-5561ea00` took 348.045 seconds to prepare, with
+312.444 in host pressure and dwell and 3.777 in dependency restore.
+It built the Worker in 85.683 seconds, reused all 2,523 SQL analyses,
+and reached both native aliases, both exact Book results, the native
+advanced-facet 403 and the mixed result assertions. The old Web
+expectation stopped at assertion 12. `/en/search` returned the
+installed 307 redirect to the Home header overlay. The request-count
+assertions were unreachable through the old server-rendered page.
+`75ea387f89330` exercises that redirect and the overlay in the repo's
+native Chromium fixture and reads the actual PostgreSQL durability
+settings before writing. The previous Web runs used the check template
+with all three durability settings off.
+
+C `mxg99arn-37a288ca` passed 429 assertions in one selected native
+Book test at `1654e6bee7315`. It covered exact first and retained
+pages, linked Detail, Create and replay, generation rebuild and current
+withdrawal. The command took 187.618 seconds after preparation of
+91.838 seconds. This diagnostic used the fast check template. The
+durable pass uses the same selected test and cached SQL analysis,
+with `KERNEL_CHECK_DURABLE_DATABASE=1` and explicit verification of
+all three settings. Current Web overlay and native journey runs can
+proceed independently on B and C.
+
 Bind each live check to its own unchanged verification checkout.
 Keep edits and evidence outside that checkout. Place the next
 independent batch using host pressure, measured preparation,
@@ -9959,4 +9982,6 @@ heavy batch. Check pressure on the target even when its cache is warm.
 [Verified C-to-A cache transfer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/exact-analysis-transfer.jsonl) ·
 [A focused-runner output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-a.log) ·
 [Router checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/router-unit.log) ·
-[A host-runner output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-a-prebuilt.log)
+[A host-runner output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-a-prebuilt.log) ·
+[B publication and redirect result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-b-ready.log) ·
+[C combined diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/c-book-composed.log)

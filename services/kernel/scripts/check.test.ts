@@ -222,23 +222,29 @@ test('schema diagnostics bound large changes and preserve failure when writing d
   }
 });
 
-test('the check database logs each error with its SQLSTATE', () => {
+function observePostgresStart(options?: Parameters<typeof startPostgresContainer>[1]) {
   const calls: string[][] = [];
-  const container = startPostgresContainer((args) => (calls.push(args), 'postgres-container'));
-  const args = calls[0]!;
+  const container = startPostgresContainer((args) => {
+    calls.push(args);
+    return args[0] === 'volume' ? args.at(-1)! : 'postgres-container';
+  }, options);
+  return { container, args: calls.find(([command]) => command === 'run')! };
+}
+
+test('the check database logs each error with its SQLSTATE', () => {
+  const { container, args } = observePostgresStart();
   const prefix = args.indexOf('log_line_prefix=%m [%p] [%e] ');
 
   expect(container).toBe('postgres-container');
   expect(prefix).toBeGreaterThan(0);
   expect(args[prefix - 1]).toBe('-c');
+  expect(args).toContain('fsync=off');
 });
 
 test('an isolated walk bind-mounts a unix socket directory instead of publishing a host port', () => {
   const socketDirectory = mkdtempSync(join(tmpdir(), 'kernel-pg-socket-'));
   try {
-    const calls: string[][] = [];
-    startPostgresContainer((args) => (calls.push(args), 'postgres-container'), { socketDirectory });
-    const args = calls[0]!;
+    const { args } = observePostgresStart({ socketDirectory, durable: true });
     expect(args).toContain('-v');
     expect(args).toContain(`${socketDirectory}:/rezics-pg-socket:z`);
     expect(args).toContain('PGHOST=/rezics-pg-socket');
@@ -246,6 +252,9 @@ test('an isolated walk bind-mounts a unix socket directory instead of publishing
     expect(args).toContain(`unix_socket_directories=${isolatedPostgresUnixSockets}`);
     expect(args).not.toContain('127.0.0.1::5432');
     expect(args.some((argument) => argument.startsWith('ns:') || argument.startsWith('port='))).toBe(false);
+    expect(args).toContain('fsync=on');
+    expect(args).toContain('synchronous_commit=on');
+    expect(args).toContain('full_page_writes=on');
     expect(() => startPostgresContainer((next) => next.join(' '), { socketDirectory: 'relative-socket' })).toThrow(
       'Disposable PostgreSQL socket directory must be an absolute path',
     );
