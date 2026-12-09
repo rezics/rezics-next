@@ -9109,6 +9109,45 @@ bash .temp/neon-performance-audit/first-screen-engagement/run.sh 9637af9446b2e
 
 [B source, startup and six browser samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/browser-b-9637af9446b2ef3916f2267ed8b2c2fc75fc841a.log)
 
+#### Attribute the common document and validation bundles
+
+A `mxgi2won-113a2fff` built a frozen diagnostic overlay at
+`d45ae6dc7902b`. The probe exported ownership and static edges for
+1,998 client chunks and passed three artifact assertions. It ran no
+browser, database-backed Web fixture or capacity load. Six retained
+B chunks matched both filename and decoded byte count on each route.
+
+The shared production client reaches the 195,553-byte ProseMirror
+chunk through the Subject Page Summary and document snapshot modules.
+It also reaches the 111,823-byte Tiptap chunk through a document route
+and its renderer. Both appeared in the retained Home and Book Library
+samples. Removing one import still leaves the other route into the
+document graph. The 104,417-byte Elysia chunk has a separate static
+path through the media Kernel client. Preserve real document rendering
+and validation at their feature boundaries while cutting initial asset
+reachability. The next browser pair should run only after a material
+compiled reduction on both routes.
+
+C `mxghstcc-46ff83fc` reached the production build but lacked generated
+Paraglide inputs in the direct remote command. The prepared A invocation
+generated messages and routes before building. A spent 401.097 seconds
+in pressure waits and 4.132 seconds restoring its dependency artifact.
+The production build took 92.14 seconds and the physical run peaked
+at 8,036 MiB. Keep the production prebuild separate from the running
+browser stack inside the same allocation to bound peak memory.
+
+```sh
+bun scripts/check-run.ts --hosts "$hosts_file" --workspace "$candidate" --cwd . \
+  --source-revision "$revision" --env-file "$env_file" \
+  --returns .temp/first-screen-attribution.json.gz -- \
+  bun apps/web/scripts/check.ts --host tests/native/first-screen-attribution.host.test.ts
+```
+
+[A prepared result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-ownership/a-prepared.log) ·
+[C direct build result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-ownership/c-native.log) ·
+[Exact correlated chunk ownership](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-ownership/attributed-chunks.txt) ·
+[Ownership graph](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-ownership/first-screen-attribution.json.gz)
+
 ### Restored stock Book route and continuation evidence
 
 C `mxfw34qi-fc25ebab` at `b0cb289c9001e` passed the mounted
