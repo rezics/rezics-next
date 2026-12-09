@@ -3832,8 +3832,19 @@ intent revalidation case. Preserve that receipt and diagnose the
 took 387.354 seconds and reused all 2,523 SQL analyses. The scoped
 local replay and pin suite passed seven cases and 292 assertions.
 
+A separate disposable local run observed 131 authored Books before
+starting background work and 140 raw Subjects at reconciliation.
+The owned worker had added nine visible People during startup.
+The tentative opening admits at most 137 raw keys on a fresh meter,
+so the larger case requires paged reconciliation. The local run
+reached that native fallback and expired before alias acceptance.
+`a53a66f3f979c` matches the original A workload's 131 raw keys with
+122 authored Books and nine native People. The fixture asserts the
+actual raw inventory, the physical winners and the retained cut.
+
 [B durable fixture and retained Source check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/native.log) ·
-[Local pin and replay checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/replay-local.log)
+[Local pin and replay checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/replay-local.log) ·
+[Native fixture population and fallback](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/local-population.log)
 
 Phase 2.1's duplicate Subject and revision check is folded into Revision
 Source enrollment in `77b0409a7d9e4`. For an authored Subject creation,
