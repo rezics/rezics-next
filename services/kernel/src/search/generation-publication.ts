@@ -23,6 +23,7 @@ import {
   readSparseSubjectCut,
   type SparseSubjectCut,
 } from './generation-publication-sparse.ts';
+import { readRepairWinnerCheckpointDigest } from './public-filter-repair-checkpoint.ts';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { releaseDigest } from '@rezics/definitions';
@@ -231,6 +232,11 @@ class WriterProofHomeAdvanced extends Pending {
 }
 class ChangedSparseCut extends Pending {
   constructor(readonly cut: SparseSubjectCut) {
+    super('source_pending');
+  }
+}
+class ChangedSubjectEngineCut extends Pending {
+  constructor() {
     super('source_pending');
   }
 }
@@ -1102,9 +1108,13 @@ export function createSearchGenerationPublication(
     if (retained && !sameGenerationPublicationPin(retained, pin)) throw new Pending('source_pending');
     if (!retained) persistPin(job, pin);
     if (job.subject_fenced_cut) {
-      const current = await sparseCut(job, client, context, meter, subjectCutLimit(cost(), true));
-      if (!current || current === 'dense') throw new Pending('source_pending');
-      if (!current.digest.equals(job.subject_fenced_cut)) throw new ChangedSparseCut(current);
+      if (job.subscription_protocol === 0) {
+        if (!(await matchesSubjectEngineCut(job, context, meter))) throw new ChangedSubjectEngineCut();
+      } else {
+        const current = await sparseCut(job, client, context, meter, subjectCutLimit(cost(), true));
+        if (!current || current === 'dense') throw new Pending('source_pending');
+        if (!current.digest.equals(job.subject_fenced_cut)) throw new ChangedSparseCut(current);
+      }
     }
     return pin.queried;
   }
@@ -1165,9 +1175,10 @@ export function createSearchGenerationPublication(
     return false;
   }
   async function save(client: PoolClient, job: Job, meter: Meter) {
-    // A stale publication or a released/replaced writer must never commit a sparse frontier.
+    // A first-pass engine cut is provisional until the exact writer is drained.
+    // After adoption, a stale or replaced writer cannot advance its retained frontier.
     const gate =
-      job.subject_fenced_cut && job.fence
+      job.subject_fenced_cut && job.fenced_pass && job.fence
         ? ` AND EXISTS (
          SELECT FROM search.identity_writer_gate g JOIN core.partition p ON p.partition_no=0
            AND p.write_state='active' AND p.epoch=g.owner_epoch
@@ -1699,7 +1710,22 @@ export function createSearchGenerationPublication(
     if (witnessed !== next_home - job.home - 1) throw new Pending('source_pending');
     return next_home;
   }
+  async function restartFencedSubjectScan(job: Job, client: PoolClient, meter: Meter) {
+    job.subject_fenced_cut = null;
+    job.pass = (BigInt(job.pass) + 1n).toString();
+    job.phase = 'subject';
+    job.home = 0;
+    job.after_route = null;
+    job.after_id = null;
+    await save(client, job, meter);
+  }
+
   async function rewindSubjectHome(job: Job, home: number, client: PoolClient, meter: Meter) {
+    // Rewinding a home during inherited validation invalidates the shortcut.
+    // Revisit Source from home zero so any unchanged-home engine loss is also found.
+    if (job.subscription_protocol === 0 && job.fenced_pass && job.subject_fenced_cut)
+      return restartFencedSubjectScan(job, client, meter);
+    if (job.subscription_protocol === 0) job.subject_fenced_cut = null;
     if (job.phase === 'validate') {
       // Keep the witness until replay starts so a lost checkpoint can retry validation.
       // Older workers ignore previous_uuid during reconciliation and replace it before alias intent.
@@ -2015,6 +2041,31 @@ export function createSearchGenerationPublication(
           work: validationWork(context, meter),
         }),
     };
+  }
+
+  async function subjectEngineCut(job: Job, context: PublicFilterConsumerContext, meter: Meter) {
+    check(context);
+    if (meter.inputKeys + SUBJECT_CUT_AUTHORITY_INPUTS > PUBLIC_FILTER_PREPARATION_INPUT_LIMIT) return null;
+    meter.inputKeys += SUBJECT_CUT_AUTHORITY_INPUTS;
+    meter.dependencyPoints += SUBJECT_CUT_AUTHORITY_INPUTS;
+    try {
+      const digest = await readRepairWinnerCheckpointDigest(
+        validationSearch(context, meter),
+        job.physical_target,
+        job.consumer.incarnation,
+      );
+      return Buffer.from(digest, 'hex');
+    } catch (error) {
+      if (error instanceof SearchUnavailableError || error instanceof OpenSearchError) return null;
+      throw error;
+    }
+  }
+
+  async function matchesSubjectEngineCut(job: Job, context: PublicFilterConsumerContext, meter: Meter) {
+    const expected = job.subject_fenced_cut;
+    if (!expected) return false;
+    const actual = await subjectEngineCut(job, context, meter);
+    return actual !== null && expected.equals(actual);
   }
 
   async function refreshChangedSubjectHome(
@@ -2385,6 +2436,7 @@ export function createSearchGenerationPublication(
     meter: Meter,
     batchValidation = false,
     enrollment?: SubjectEnrollmentFrontier,
+    coldTarget = false,
   ) {
     if (job.phase === 'active') return;
     if (job.fenced_pass) await held(job, context, meter);
@@ -2543,7 +2595,11 @@ export function createSearchGenerationPublication(
         break;
       }
     } else if (job.phase === 'engine') {
+      const retainStockCut =
+        coldTarget && job.family === 'subjects' && job.subscription_protocol === 0 && !job.fenced_pass;
       if (!job.pit) {
+        // Sample before refresh so the opened PIT cannot miss a write included in the cut.
+        if (retainStockCut) job.subject_fenced_cut = await subjectEngineCut(job, context, meter);
         const refreshed = await engine(context, meter, 'POST', `/${job.physical_target}/_refresh`);
         validateRefreshResponse(refreshed.status, refreshed.body);
         const opened = await engine<{
@@ -2603,6 +2659,7 @@ export function createSearchGenerationPublication(
             // An expired enumeration PIT restarts this finite pass, never skips to its old frontier.
             job.pit = null;
             job.engine_after = null;
+            if (retainStockCut) job.subject_fenced_cut = null;
             await save(client, job, meter);
             throw new Pending('observation_lost');
           }
@@ -2719,6 +2776,8 @@ export function createSearchGenerationPublication(
       }
       job.engine_after = page.after ?? null;
       if (page.after === undefined) {
+        if (retainStockCut && job.subject_fenced_cut && !(await matchesSubjectEngineCut(job, context, meter)))
+          job.subject_fenced_cut = null;
         await discardPit(job, context, meter);
         job.phase = 'validate';
         job.home = 0;
@@ -3054,7 +3113,7 @@ export function createSearchGenerationPublication(
           context,
           meter,
           phase,
-          async (job, client, _current, capture, enrolled, additionalEnrollmentCosts) => {
+          async (job, client, current, capture, enrolled, additionalEnrollmentCosts) => {
             if (enrolled === true)
               return {
                 status: 'progress' as const,
@@ -3069,7 +3128,7 @@ export function createSearchGenerationPublication(
             let sourceAdvanced = false;
             try {
               try {
-                await advance(job, client, context, meter, batchValidation);
+                await advance(job, client, context, meter, batchValidation, undefined, current === null);
               } catch (error) {
                 if (!mayEnroll || !(error instanceof Pending) || error.reason !== 'source_pending') throw error;
                 waiting = error;
@@ -3216,6 +3275,22 @@ export function createSearchGenerationPublication(
               // retains one inconclusive sparse comparison for a fresh activation turn.
               const retryingSparse = job.home === 0;
               if (!retryingSparse) bookPreparationTiming?.mark('writerDrain');
+              if (
+                source &&
+                job.family === 'subjects' &&
+                job.subscription_protocol === 0 &&
+                current === null &&
+                (await matchesSubjectEngineCut(job, context, meter))
+              ) {
+                // The exhausted PIT still covers every physical winner. Reopen all
+                // original home witnesses on the drained fence, including home zero
+                // which the fence commands themselves may have advanced.
+                job.fenced_pass = true;
+                job.phase = 'validate';
+                job.home = 0;
+                await save(client, job, meter);
+                return preparing('step', true);
+              }
               let proofCost = meter;
               let cut: Buffer | null = null;
               if (source && !registry && job.subscription_protocol === 1 && current === null) {
@@ -3352,6 +3427,12 @@ export function createSearchGenerationPublication(
             await save(client, job, meter);
             return { status: 'activated' as const, consumer: job.consumer, cost: meter };
           } catch (error) {
+            if (error instanceof ChangedSubjectEngineCut && (await aliasTarget(job, context, meter)) === null) {
+              // The prior proof expired while the alias was absent. Keep the
+              // drained writer and run the ordinary fenced reconciliation.
+              await restartFencedSubjectScan(job, client, meter);
+              return preparing('step', true);
+            }
             if (
               error instanceof Pending &&
               ['source_pending', 'routing_incomplete', 'incarnation_changed'].includes(error.reason) &&
