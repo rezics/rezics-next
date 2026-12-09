@@ -360,7 +360,10 @@ export function createHostedVersionDraftMoveNativeAdapter(): HostedVersionDraftM
         }
       }
       const sourceAncestors = sourcePath.map((parent) => ancestorFact(descriptor.revisionId, parent));
-      const destinationAncestors = destinationPath.map((parent) => ancestorFact(descriptor.revisionId, parent));
+      // The moved occurrence's new ancestor chain starts at the selected parent.
+      const destinationAncestors = destinationParent
+        ? [destinationParent, ...destinationPath].map((parent) => ancestorFact(descriptor.revisionId, parent))
+        : [];
 
       if (source.value.chapterCount !== 0n) {
         if (snapshot.chapterRootId === null) {
