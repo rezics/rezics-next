@@ -372,28 +372,25 @@ export function createSubjectSourceKeyPages(pool: Pool, routing: Uint8Array, acc
             access.authorize(client, actor, 'subject:read', resource, evidence, await mintReadTime(client)),
           );
           if (!allowed) return unavailable('metadata_missing');
-          const snapshot = await withReadTransaction(pool, async (client) => {
+          const rows = await withReadTransaction(pool, async (client) => {
             requireAccessDeadline(deadline);
-            cost.dependencyPoints++;
-            const owner = await ownerStatement.run(client, { partition_no: partition });
-            if (!owner || owner.write_state !== 'active') return { owner, rows: [] };
             // Reserve the admitted bound before I/O, so cancellation cannot report free raw work.
             cost.inputKeys = inputLimit;
             cost.candidates = inputLimit;
-            cost.dependencyPoints += inputLimit * 5 + 1;
-            const rows = await pageStatement.run(client, {
+            cost.dependencyPoints += inputLimit * 5 + 2;
+            return pageStatement.run(client, {
               partition_no: partition,
               after_route: after?.route ?? partition * 16,
               after_id: after?.id ?? '00000000-0000-0000-0000-000000000000',
               input_limit: inputLimit,
             });
-            cost.inputKeys = rows.length;
-            cost.candidates = rows.length;
-            // Successful reads settle to all actual fetched rows, including rejects and unused suffixes.
-            cost.dependencyPoints -= (inputLimit - rows.length) * 5;
-            return { owner, rows };
           });
-          const { owner, rows } = snapshot;
+          const owner = rows[0];
+          // The left join retains the owner even on an empty page. Only raw Subject rows consume keys.
+          const rawKeys = owner?.id == null ? 0 : rows.length;
+          cost.inputKeys = rawKeys;
+          cost.candidates = rawKeys;
+          cost.dependencyPoints -= (inputLimit - rawKeys) * 5 + Number(owner?.write_state !== 'active');
           if (!owner) return unavailable('missing_owner');
           if (owner.write_state === 'moved') return unavailable('moved');
           if (owner.write_state !== 'active' || owner.position === null || owner.epoch <= 0)
@@ -413,6 +410,7 @@ export function createSubjectSourceKeyPages(pool: Pool, routing: Uint8Array, acc
           const ids: string[] = [];
           let cursor = after;
           for (const row of rows) {
+            if (row.id === null || row.route === null) continue;
             if (row.visibility === 'visible' && row.redirect === null && !row.identity_ready) {
               // Do not lose an already accepted prefix: deliver it before surfacing the unknown key.
               if (cursor !== after) {
@@ -426,7 +424,7 @@ export function createSubjectSourceKeyPages(pool: Pool, routing: Uint8Array, acc
           }
           // An exactly full page never claims completeness. Its next read pays for the empty seek.
           cost.outputSlots = ids.length;
-          return { status: 'eligible', ...base, ids, after: cursor, complete: rows.length < inputLimit };
+          return { status: 'eligible', ...base, ids, after: cursor, complete: rawKeys < inputLimit };
         });
       } catch (error) {
         const reason = classifyUnavailability(error);

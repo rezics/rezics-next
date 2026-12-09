@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createSubjectSourceKeyPages } from '../../src/semantic/subject-source-key-pages.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { capture } from '../support/growth.ts';
 import { fixture, readContext } from './support/public-filter-source.ts';
 
 test('rebuild-only Source key pages exactly enumerate eligible native population within256 raw keys', async () => {
@@ -45,11 +46,18 @@ test('rebuild-only Source key pages exactly enumerate eligible native population
       expect(actual).not.toContain(hidden);
       // An empty suffix is actual native coverage, with its retained owner metadata.
       const last = raw.at(-1)!;
-      const empty = await pages.read(
-        { partition, after: { route: last.route, id: last.id }, inputLimit: 256 },
-        readContext(),
+      const empty = await capture(f.db, () =>
+        pages.read({ partition, after: { route: last.route, id: last.id }, inputLimit: 256 }, readContext()),
       );
-      expect(empty).toMatchObject({ status: 'eligible', ids: [], complete: true, cost: { inputKeys: 0 } });
+      expect(empty.value).toMatchObject({ status: 'eligible', ids: [], complete: true, cost: { inputKeys: 0 } });
+      const statements = empty.capture.statements;
+      const page = statements.findIndex((sql) => sql.includes('FROM semantic.search_subject s'));
+      const ownerReads = statements.flatMap((sql, index) =>
+        /^SELECT epoch, position::text AS position, write_state\s+FROM core\.partition/i.test(sql) ? [index] : [],
+      );
+      expect(page).toBeGreaterThanOrEqual(0);
+      expect(ownerReads).toHaveLength(1);
+      expect(ownerReads[0]!).toBeGreaterThan(page);
     }
   } finally {
     await f.close();
