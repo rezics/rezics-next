@@ -531,6 +531,19 @@ the existing parser; no duplicate citation reader is used. These cases are decla
 Native measurements, including nested effects, remain open until the original integrated-dev selections execute on
 this source revision; source mapping does not certify growth acceptance.
 
+## Current Command and Events reconciliation
+
+At `7c7fbffc7d19f`, the historical Command and Events gaps named
+below already have owner Cost rows and production-path growth
+fixtures. Reuse those fixtures for current native qualification.
+The historical inventory and its original counts stay intact.
+
+| Historical gap | Current source and evidence |
+| --- | --- |
+| No-effect command | The Kernel Cost row and `growth-command-wait.test.ts` cover the admitted receipt and receipt-free fence. The test compares exact outcomes over partition and receipt history. [Kernel owner](../../services/kernel/README.md#cost) · [Native fixture](../../services/kernel/test/growth-command-wait.test.ts) |
+| Write wait | The same fixture captures the actual fenced probes, release, and deadline refusal. The cost row prices one poll and accounts for total work over the admitted deadline. A source-bound receipt for the current command remains open. [Kernel owner](../../services/kernel/README.md#cost) · [Native fixture](../../services/kernel/test/growth-command-wait.test.ts) |
+| Released projection batch | The Events Cost row names `growth-projection.test.ts`. It exercises `projectBatch` through successful advance, empty, locked checkpoint and lost compare-and-set. The archived fixture and relay continuation check passed together with 394 assertions. The active relay has changed since that run, so a current receipt must bind the active producer. [Events owner](../../services/kernel/src/events/README.md#cost) · [Native fixture](../../services/kernel/test/growth-projection.test.ts) · [Archived checks](/home/edge/projects/rezics/rezics-next/.temp/latency-goal/validated-native-scheduled-skips-growth.log) |
+
 ## Eight mounted domains from the Neon audit
 
 Source review on the performance branch at `88515b88f53b9`. These rows identify the first owned operation to measure for each new domain and the relevant fixture. Preserve authorization, effect receipts, timeouts and current reads in the captured workload. A source ceiling limits the stated part of the operation. The proposed three-scale runs must measure the remainder.

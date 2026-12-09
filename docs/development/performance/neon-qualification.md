@@ -1,35 +1,19 @@
 # Neon audit implementation and qualification
 
-The original audit reviewed `dev@40d15c0ea0adf`. The accepted mixed
-comparison measured 78.35/5.05/1.50 timely correct Detail, Search and
-Create originals per second in control and 76.05/7.30/1.30 with native
-Book candidate Access and the combined closing packet. Search goodput
-rose 44.55%, traced permit work per exact first page fell 14.30% and
-total goodput moved from 84.90 to 84.65/s. The pair verified durable
-creates, replay and both physical publications. The branch retains the
-two Search changes and records the Detail and Create tradeoffs. The
-latest single-A pair tested combining the warm Book Source attachment
-and rank grant. Total goodput fell from 87.15 to 78.45/s. Revision
-`7fb42bb039c34` withdraws that candidate, leaving the Kernel tree
-identical to the tested baseline `9e52bfe535895`.
-The latest matched single-A run used `694f958fc210f` as control.
-The combined Book snapshot candidate raised timely correct Search
-from 6.00 to 6.60/s and lowered Detail from 82.25 to 72.05/s.
-Total goodput fell from 89.60 to 79.95/s. The branch restores the
-control Kernel and retains the receipts. Durable replay and both
-publishers passed in both arms. The combined branch at
-`e7be277afd8b9` measured 76.60/7.65/1.40 timely correct/s in
-the latest single-A run. Both publishers drained the 32 committed
-Creates. The mixed capacity target remains 750 exact Detail reads, 150 exact two-page Search
-journeys with linked Detail, and 100 durable Creates per second.
-Targeted checks cover Discovery withdrawal, Book opening and List Access,
-Reader transport, Space visibility, durable History positioning, and the
-native Book identity check.
-[Current-branch single-A result](#single-a-mixed-result-at-e7be277afd8b9) ·
+The original audit reviewed `dev@40d15c0ea0adf`. The retained shared
+Book first page at `9fda668d4e9cb` measured 73.60 exact Detail reads,
+8.30 exact two-page Search journeys with linked Detail and 1.30 durable
+Creates per second on single A. The paired control measured
+74.90/6.15/1.20 per second. Both arms used the 750/150/100 scheduled
+mix, durable PostgreSQL and both publishers. The release target remains
+750/150/100 correct per second. The earlier 741.85 Detail/s was
+measured in an isolated Detail fixture with four local listeners.
+[Matched single-A result](#matched-a-result-for-the-shared-book-first-page) ·
+[Historical workload differences](#historical-detail-and-mixed-baselines) ·
 [Proposal decisions and progress](neon-proposals.md) ·
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
-[Latest matched decision](#matched-a-decision-on-the-book-snapshot-batch) · [Accepted mixed evidence](#matched-a-result-for-the-book-content-closing-packet) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
+[Earlier Book snapshot decision](#matched-a-decision-on-the-book-snapshot-batch) · [Accepted mixed evidence](#matched-a-result-for-the-book-content-closing-packet) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
 [Earlier late-cut decision](#matched-a-decision-on-late-cut-recovery) ·
 [Earlier mixed timing diagnostic](#a-mixed-diagnostic-on-the-combined-start-and-source-birth)
 
@@ -7159,6 +7143,10 @@ tables. It leaves vacuum concurrency, colder data and physical
 qualification at 1B, 3B and 10B open. The separately measured
 1,411.89 GiB floor for 1B authored Books already exceeds A's
 1 TiB budget. Partitioning these inventories retains every row.
+Reject the blanket relocation for this release on the same
+evidence. Evaluate physical partitions separately for each owner
+once a held native cursor, vacuum interference, or cold block
+budget exposes a cost the new layout can remove.
 [PostgreSQL partition pruning and maintenance](https://www.postgresql.org/docs/current/ddl-partitioning.html) ·
 [Book storage floor](#book-storage-floor-on-a)
 
@@ -7703,6 +7691,38 @@ total.
 [Native pair log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/pair-a.log) ·
 [Source-bound A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/pair-a.jsonl) ·
 [Per-route, queue-age and permit grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/comparison.json)
+
+#### Q30 exact quantity range acceptance
+
+The existing precision, Boolean plan and native quantity validation
+files passed 51 tests at `223d5210ea770`. The retained projection
+keeps unrepresentable point quantities unknown in current comparison
+and excludes them from the numeric index. Native admission still
+retains the original decimal text. The Search request and numeric
+response use JavaScript numbers, so distinct decimal operands can
+become the same value before planning and the response cannot
+carry both values losslessly.
+
+Use a bounded decimal operand from request validation through cursor
+identity, native same-statement comparison and the response. Keep
+non-point bounds unknown under both polarities. Any narrowed
+index candidate read needs an exact decimal representation or a
+conservative candidate superset for each polarity. A complement of
+a rounded positive range cannot establish recall for the negative
+predicate. Retain the admitted amount and unit and prove each stage
+against the same fixture before selecting a new physical format.
+
+The mounted comparison remains unrun. Use `schema:height` with the
+released unit and native points immediately below and above 1 that
+round to the same double. Grade candidate identities and final HTTP
+identities and values independently, including the negated range.
+[Existing precision tests](../../../services/kernel/test/search/release-search-precision.test.ts) ·
+[Owner range contract](../../filtered-lists.md) ·
+[Qualification requirement](../../research/universal-scalability-follow-up.md)
+
+```sh
+bun test services/kernel/test/search/release-search-precision.test.ts services/kernel/test/search/current-filter-plan.test.ts packages/definitions/test/released-word-count.test.ts
+```
 
 #### Global sequence coalescing and retained absence
 
