@@ -4408,9 +4408,8 @@ four files in one durable native allocation. The scheduler test kept two origina
 checkpoints behind a held shared reply while another consumer used the returned
 grant. Only the acknowledged original advanced after release. The same allocation
 exercised late arrivals, refused or malformed bulk replies, physical replacement
-and deferred refresh settlement. A killed Discovery process after physical apply
-and before acknowledgement still requires a dedicated control. The receipt
-establishes release of a grant during the held reply.
+and deferred refresh settlement. The receipt establishes release of a grant
+during the held reply.
 [C native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-bulk-peer-grant/c-native.log) ·
 [C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-bulk-peer-grant/c-receipt.jsonl)
 
@@ -4422,6 +4421,35 @@ bun run --cwd services/kernel check --tests-only \
 test/relays-order.test.ts test/search/discovery-book-dispatch.test.ts \
 test/search/discovery-book-birth-cohort.test.ts test/search/discovery-projection-custody.test.ts -- \
 --test-name-pattern '^a Discovery bulk waiting peer|^freeze four|^the ready turn|^exact successes, native conflicts|^lost, misplaced|^a replaced physical Book index|^deferred Book birth refresh'
+```
+
+### Recover grouped Discovery writes after process loss
+
+C `mxgevypm-93372a16` passed 29 assertions on `7eba3ae02981a`.
+Two signed Book creations supplied distinct original homes. A fixture aligned
+their preparations on the same ready turn and let the native Discovery indexer
+send one physical bulk. After OpenSearch applied both items, the fixture held the
+reply outside the indexer. Both original copy attempts were still pending and
+neither checkpoint had advanced. The original process received SIGKILL. A fresh
+process read and replayed each original. Both copies settled, both checkpoints
+covered their birth positions, and each physical document and Create receipt
+matched its pre-interruption identity and content.
+
+The first B run `mxgenq1s-217c4750` ended before the fault boundary due to missing
+Search port composition in the fixture process. The corrected worker installs
+the usual native bindings. The focused case uses the real indexer, durable
+PostgreSQL and OpenSearch. It coordinates readiness in the test and covers the
+single-copy Book cohort. Ordinary non-birth writes and releasing physical
+custody during transport still require a stronger proof across erasure and
+generation retirement.
+[C native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-bulk-interruption/c-native.log) · [C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-bulk-interruption/c-receipt.jsonl) ·
+[B fixture failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-bulk-interruption/b-native.log)
+
+```sh
+REMOTE_CHECK_RECEIPT_FD=3 REMOTE_CHECK_RECEIPT_NONCE=neon-discovery-bulk-interruption-c \
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 260000 --max-ms 750000 . -- \
+env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+bun run --cwd services/kernel check --tests-only test/search/discovery-bulk-interruption.test.ts
 ```
 
 ### History positioning after the durable command fence

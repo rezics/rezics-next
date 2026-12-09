@@ -733,8 +733,8 @@ this comparison does not qualify sustained mixed throughput.
 [Held sibling regression](../../../services/kernel/test/search/discovery-book-dispatch.test.ts)
 
 A ready peer can return its ordinary relay grant while waiting for its own result from the
-shared physical bulk. The first ready home still owns the dispatch grant. Every home keeps
-its PostgreSQL custody through the bulk and a parked peer reacquires its ordinary grant
+shared physical bulk. The first ready home still owns the dispatch grant. The group keeps
+the PostgreSQL session and all home locks, and a parked peer reacquires its ordinary grant
 before interpreting the reply or attempting settlement. The existing bounded refresh wait
 retains its separate admission. An ambiguous or failed effect leaves its original
 checkpoint pending for replay.
@@ -743,7 +743,12 @@ The native check held the one group reply with two original homes active. An ind
 consumer advanced through the returned grant while both original checkpoints stayed put.
 The acknowledged home then advanced and the refused peer stayed pending. Native projection
 custody and dispatch controls ran in the same preparation.
-[Peer grant receipt](neon-qualification.md#return-a-peer-grant-during-grouped-discovery-bulk)
+A separate two-home Book check killed the indexer process after OpenSearch applied the
+group and before it returned the reply to Discovery. Both original copies and checkpoints
+stayed pending until replacement replay settled each original without changing the physical
+documents or Create identities.
+[Peer grant receipt](neon-qualification.md#return-a-peer-grant-during-grouped-discovery-bulk) ·
+[Process interruption receipt](neon-qualification.md#recover-grouped-discovery-writes-after-process-loss)
 [Visibility control](../../../services/kernel/test/search/discovery-projection-custody.test.ts) ·
 [Relay admission control](../../../services/kernel/test/relays-order.test.ts)
 
