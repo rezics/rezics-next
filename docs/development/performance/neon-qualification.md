@@ -8322,3 +8322,76 @@ bash .temp/neon-performance-audit/neon-direct-batch/r09-m12/run-c.sh d3f0f4d58e4
 
 [Provider and commit-loss log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/mounted-native-77f924232ae8ffb874389eb1d368ceff7e5465ec.log) ·
 [Reordered-evidence log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/mounted-native-d3f0f4d58e488c7d3b66bddf46df8354fd555db1.log)
+
+### Paired Book Search and Create
+
+The A comparison binds control `217137df7c9f7` and candidate
+`bc1340dc8c9c8` to the prior exact frozen Book schedule and Detail probe.
+Both arms include the previously verified related Detail read. The candidate
+adds the proven cohort Search opening and FINAL work removal and one native
+grant submission for Book birth. The common observation overlay, changed
+serving files and reversible arm switch are fingerprinted before dispatch.
+The harness qualifies each original from scheduled arrival and observes
+durable replay, physical Subject and Discovery documents and each owner's
+queue at the same boundaries in both arms.
+
+`bc1340dc8c9c8` checks both new-resource capabilities in the committing
+transaction. The Revision grant feeds the Subject initializer. Completion
+requires the exact expected role set for each resource, including the native
+standing ballot interval. Terms and the other Subject creation paths retain
+their existing single-resource statement. A PostgreSQL rollback comparison
+matched initializations, provenance, roles and virtual ballot keys. A
+whole-Create limit of two submissions still needs an ordered native
+operation spanning current Global authority, the busy-home receipt branch,
+persisted outbox coordinates and the existing commit acknowledgement.
+
+C `mxfuvp24-764a79d4` at `bc1340dc8c9c8` passed eight selected cases
+with 517 assertions. These include initial ballot erasure and mutation,
+the exact Book journey and dual publishing, and six mounted HTTP Create
+cases. The separate birth submission assertion stopped after a successful
+201 because it compared raw SQL with the commented wire text.
+`b33af74d2eaf9` uses the actual Reylo wire text and fixes the associated
+test type error. The C command exited 1 and also reported unrelated
+repository-wide type errors. Reuse the passing file receipts and rerun
+only the corrected birth case within the next mounted batch.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/paired-a/run-a.sh bc1340dc8c9c8
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 245000 --max-ms 900000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check \
+  test/semantic/book-canonical-birth.test.ts test/access/initial-subject-ballot-role.test.ts \
+  test/semantic/subjects-http.test.ts test/search/book-word-filter-http.test.ts -- \
+  --test-name-pattern '^(authored Book birth|initial ballot authority survives|a Book create replays|a committed Book create replays|a queued creation checks|a fresh Book|a Book create and its replay|ordinary Book filter HTTP)'
+```
+
+[A inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/paired-a/paired-inputs.sha256) ·
+[A execution log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/paired-a/pair-a.log) ·
+[C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/birth-c.log) ·
+[C source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-search-create-pair/birth-c.jsonl)
+
+### Catalogue opening and Subject key pages
+
+`49973878a0c6b` reuses the strict opening alias observation within the
+ordinary terminal Catalogue request. The one-use context verifies the
+OpenSearch client, Subject prefix and live deadline. The service still
+reads the fresh FINAL alias after hydration, checks the physical UUID
+and completes the original Source receipt. The new foreground census
+has a nine-request assertion, including one profiled rank, and an
+alias move after the rank response. The assertion is pending mounted
+execution. Reaching the two-to-three budget further requires a combined
+native rank exchange with the estimator, evidence and postflight proof,
+and compatible opening and closing physical metadata observations.
+
+`71cb9d4d01356` reads the opening active home and bounded raw Subject
+key page in one native statement, including an explicit owner-only row
+for an empty active home. The existing independent closing observation,
+raw key bound, hidden rows and unresolved identity handling still apply.
+A private PostgreSQL plan for the empty page observed one partition
+index seek, one bounded Subject seek and zero lateral lookups. This
+removes one initial submission per successful raw enumeration page.
+Eliminating a duplicate cold pass still depends on persisting the
+first complete physical cut, then proving only changed homes and the
+physical complement under the same drained fence and Source ownership.
+
+[Catalogue native census](../../../services/kernel/test/search/current-text-coverage-native.test.ts) ·
+[Subject key page owner](../../../services/kernel/src/semantic/subject-source-key-pages.ts)
