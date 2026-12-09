@@ -12,6 +12,9 @@ import { createRealAccess } from './real-access.ts';
 import { openIsolatedGrowthDatabase } from '../support/isolated-growth-database.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 
+const birthGrantSql = initializeSubjectBirth['~standard'].query.text;
+const resourceGrantSql = initializeResource['~standard'].query.text;
+
 test('authored Book birth confirms one native name and captures its full erasure inventory without a Subject update', async () => {
   const fixture = await openIsolatedGrowthDatabase();
   const { pool, admin } = fixture.database;
@@ -109,8 +112,8 @@ test('authored Book birth confirms one native name and captures its full erasure
       const revision = revisionResource(id, 1);
       const labelCount = Object.keys(labels).length;
       const submissions = trace.records.map(({ statement }) => statement);
-      expect(submissions.filter((statement) => statement === initializeSubjectBirth.sql)).toHaveLength(1);
-      expect(submissions.filter((statement) => statement === initializeResource.sql)).toHaveLength(0);
+      expect(submissions.filter((statement) => statement === birthGrantSql)).toHaveLength(1);
+      expect(submissions.filter((statement) => statement === resourceGrantSql)).toHaveLength(0);
       expect(
         submissions.filter((statement) => statement.includes('FROM semantic.create_subject_and_revision(')),
       ).toHaveLength(1);
@@ -261,9 +264,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       const replay = await request('POST', '/v1/subjects', input, idempotency).finally(() => replayTrace.close());
       expect(await accepted(replay, 201)).toEqual(body);
       expect(
-        replayTrace.records.filter(({ statement }) =>
-          [initializeSubjectBirth.sql, initializeResource.sql].includes(statement),
-        ),
+        replayTrace.records.filter(({ statement }) => statement === birthGrantSql || statement === resourceGrantSql),
       ).toHaveLength(0);
       expect(await state()).toEqual(before);
 
@@ -277,8 +278,8 @@ test('authored Book birth confirms one native name and captures its full erasure
       ).finally(() => editTrace.close());
       await accepted(edit, 200);
       expect(editTrace.records.filter(({ statement }) => statement.includes(revisionDeclarationRead))).toHaveLength(1);
-      expect(editTrace.records.filter(({ statement }) => statement === initializeResource.sql)).toHaveLength(1);
-      expect(editTrace.records.filter(({ statement }) => statement === initializeSubjectBirth.sql)).toHaveLength(0);
+      expect(editTrace.records.filter(({ statement }) => statement === resourceGrantSql)).toHaveLength(1);
+      expect(editTrace.records.filter(({ statement }) => statement === birthGrantSql)).toHaveLength(0);
       const edited = await state();
       expect(edited.name).toBe('Edited');
       expect(edited.updates).toBeGreaterThan(0);
