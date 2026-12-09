@@ -8,10 +8,10 @@ Both arms used the 750/150/100 scheduled mix, durable PostgreSQL
 and both publishers. The release target remains 750/150/100
 correct per second. The earlier 741.85 Detail/s was measured
 in an isolated Detail fixture with four local listeners.
-The composed A run at `e279c5b6abd66` returned
-132.55/7.25/1.40 timely correct originals per second under the same
-scheduled workload and measured both publisher queues during the offer.
-[Current single-A result](#single-a-mixed-result-with-publisher-queue-samples) ·
+The composed A run at `60784750c85a7` returned
+111.85/8.00/1.05 timely correct originals per second. Its original
+stock Subject job reused the exhausted engine scan in fenced pass two.
+[Current single-A result](#mixed-qualification-with-the-retained-stock-engine-cut) ·
 [Matched single-A result](#matched-a-result-for-book-dispatch-queue-charges) ·
 [Historical workload differences](#historical-detail-and-mixed-baselines) ·
 [Proposal decisions and progress](neon-proposals.md) ·
@@ -3840,6 +3840,66 @@ test/search/generation-publication-replay.test.ts -- --test-name-pattern \
 [B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-engine-cut/b-native.log) ·
 [B source and phase receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-engine-cut/b-native.jsonl) ·
 [Combined single-A candidate command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/run-a.sh)
+
+#### Mixed qualification with the retained stock engine cut
+
+A `mxggr9os-c8196db9` tested `60784750c85a7` on one listener with the
+same 750/150/100 arrival schedule for 20 seconds, connection and admission
+caps, and PostgreSQL durability as the preceding composed measurement.
+Both runs built fresh isolated databases and independently verified their
+exact Book reference. This revision includes the combined Book Global
+permission read and stock cut reuse.
+
+From publisher boot until both indexes covered the seed took 233.202 seconds,
+compared with 259.289 seconds in `e279c5b6abd66`. The original stock Subject
+job still restarted after its first drain. It published in fenced pass two
+with the retained first engine cut. The preceding run used a fresh fenced
+physical scan in pass three. A sampled Source prefix contained at least 93
+raw Subject keys. The full cold interval also includes Discovery and the
+two runs have independent seed identities.
+
+| Operation | Offered/s | Prior timely correct/s | Current timely correct/s | Failed | Late correct | Unissued | Planned-arrival p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Exact Detail | 750 | 132.55 | 111.85 | 12,722 | 41 | 0 | Fewer than 95% correct by cutoff |
+| Exact two-page Search and linked Detail | 150 | 7.25 | 8.00 | 2,797 | 43 | 0 | Fewer than 95% correct by cutoff |
+| Durable Create | 100 | 1.40 | 1.05 | 1,973 | 6 | 0 | Fewer than 95% correct by cutoff |
+
+All 20,000 originals were issued and settled. There were 17,433 HTTP 503s
+and 59 HTTP 409s. Aggregate timely throughput fell from 141.20 to 120.90/s.
+Primary Detail dispatch samples within the offer fell from 1,049 to 898,
+with summed ready readers falling from 1,460 to 1,298. Fewer ready Detail
+reads received work. The two independent runs leave the cause of that
+loss unisolated.
+
+Search received 389 exact first pages, 240 exact continuations and 203 exact
+linked Details through drain. Before the first page, the Normal entry queue
+refused 2,553 originals, displaced 32 and expired six. Twenty further
+originals returned `index_not_ready`. Observed first-page permit overlap fell
+from 91.588 to 71.743 permit-seconds, while exact first pages rose from 380 to
+389. The number of observed intervals fell from 149 to 107. Their median grew
+from 796.55 to 907.58 ms. The continued entry overload and simultaneous
+Detail loss leave capacity unqualified.
+
+Twenty queue observations covered the offer. Discovery and Subject peaked
+at four and ten pending positions, respectively, and both reached an oldest
+observed pending age of 724.6 ms. Both queues were empty at client drain.
+All 27 durable Creates reached both indexes and the original replay matched.
+These queue values apply to the admitted Create rate.
+
+A passed 111 assertions with zero reruns. Preparation took 456.566 seconds,
+including 409.126 seconds of host pressure and healthy dwell. The dependency
+restore took 4.609 seconds and SQL analysis reused all 2,523 files in
+0.112 seconds. Native execution took 424.499 seconds.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/run-a.sh 60784750c85a7 --run-a
+```
+
+[A grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/60784750c85a757be25e9a950944764f9a9df05d/grade.json) ·
+[Stock activation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/60784750c85a757be25e9a950944764f9a9df05d/artifacts/candidate/stock-subject-publication.json) ·
+[Publisher samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/60784750c85a757be25e9a950944764f9a9df05d/artifacts/candidate/owner-queue-during-offer.json) ·
+[Source and phase receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/60784750c85a757be25e9a950944764f9a9df05d/native-a.jsonl) ·
+[Previous A grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth-retry/e279c5b6abd664098885bc30714218e0cdf909e4/grade.json)
 
 #### Verify a sparse cold cut through the retained publication intent
 
