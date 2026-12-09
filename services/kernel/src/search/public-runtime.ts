@@ -281,7 +281,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     bookPage?: object,
     catalogue?: CatalogueOpening,
   ) {
-    const observed = catalogue?.meaning;
+    const observed = catalogue?.meaning as Pick<ActiveRelease, 'digest' | 'release'> | undefined;
+    // Definitions verifies the body by reference and digest before we use its full release type.
     // Terminal START proves the same active digest on its published Source. The serving
     // request separately verifies its original release head before terminal FINAL.
     const catalogueMeaning =

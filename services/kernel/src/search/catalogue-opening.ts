@@ -1,11 +1,11 @@
-import type { Release } from '@rezics/definitions';
+import type { FilterRelease } from '@rezics/filter';
 import type { Pool } from 'pg';
 import type { OpenSearch } from './opensearch.ts';
 import type { PublicFilterConsumerContext } from './public-filter-consumer-contract.ts';
 
 export type CatalogueOpening = Readonly<{
   generation: number;
-  meaning?: Readonly<{ digest: string; release: Release }> | undefined;
+  meaning?: Readonly<{ digest: string; release: FilterRelease }> | undefined;
 }>;
 
 const openings = new WeakMap<
