@@ -1,5 +1,7 @@
 import { createFileRoute, useRouterState } from '@tanstack/react-router';
-import { createInboxShellPort, InboxPageView, InboxShellProvider, setInboxResponsePolicy } from '../inbox';
+import { createInboxShellPort, InboxShellProvider } from '../inbox';
+import { InboxPageView } from '../inbox/inbox-page';
+import { setInboxResponsePolicy } from '../inbox/inbox-read';
 import { InboxAchievementNotices } from '../features/achievement-live/projections';
 import { inboxContent } from '../inbox/adapters/presentation';
 import { inboxPageSearch } from '../inbox/inbox-decode';

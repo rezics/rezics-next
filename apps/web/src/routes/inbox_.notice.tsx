@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { inboxContent } from '../inbox/adapters/presentation';
-import { InboxShellProvider, createInboxShellPort, setInboxResponsePolicy } from '../inbox';
+import { InboxShellProvider, createInboxShellPort } from '../inbox';
+import { setInboxResponsePolicy } from '../inbox/inbox-read';
 import { InboxNoticeDetailPage } from '../inbox/inbox-notice-detail-page';
 import { detailNoticeId, inboxPageSearch } from '../inbox/inbox-decode';
 import { m } from '../paraglide/messages.js';
