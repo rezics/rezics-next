@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **115 are closed**, with 71 adopted and 44 excluded. The remaining 15 are open. The exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **116 are closed**, with 71 adopted and 45 excluded. The remaining 14 are open. The exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -47,7 +47,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Disable engine profile for bounded stock ranked Book serving | Adopted | The bounded path omits the profile. Other capture kinds still use iterator evidence. [Phase decision](neon-qualification.md#phase-and-contract-decisions) |
 | Replace remaining engine profiles with hit and return counts | Excluded | A bounded list of returned hits can hide arbitrary iterator work. Prepared and retained paths charge the engine iterator measurement. A native equivalent measurement would permit removal. [Native metering](../../../services/kernel/src/search/public-filter-consumer.ts) |
 | Use shard-local scoring for the current single-shard Book rank | Excluded | Exact parity held in the native engine comparison. Alternating timing windows showed no dependable gain. [Engine result](neon-qualification.md#direct-proposal-decisions-at-the-current-bottleneck) |
-| Meet the two-to-three OpenSearch call budget on the ordinary one-hit Catalogue request | Open | `49973878a0c6b` reuses the strict alias observation. `8bc8a3d23fea4` combines the sort and analyzer mappings under the reader's native UUID. The mounted census recorded eight requests and preserved refusal on index replacement and alias movement. The estimator and rank transport still need a native combined proof. [Current batch](neon-qualification.md#catalogue-opening-and-subject-key-pages) |
+| Meet the ordinary one-hit Catalogue two-to-three call budget by caching per-request metadata | Excluded | `49973878a0c6b` and `8bc8a3d23fea4` preserve the verified savings. The eight-call native census still has six distinct exchanges even if mapping and settings reads are free. Reaching the budget requires an engine-side operation that preserves the native work witness and current Source boundaries. [Measured census and lower bound](neon-qualification.md#catalogue-opening-and-subject-key-pages) |
 | Bound document table allocation, M15 | Adopted | `6a9bc19d85ab0` enforces the table-map budget at the input boundary. |
 | Bound hydrated History body bytes, M16 | Adopted | `a87f9e34be746` charges revision payload bytes before hydration. |
 

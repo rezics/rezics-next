@@ -8616,12 +8616,21 @@ bash .temp/neon-performance-audit/neon-direct-batch/catalogue-terminal-mapping/r
 [Tested source](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-terminal-mapping/source.txt) ·
 [Compiler output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-terminal-mapping/typecheck.log)
 
-The proof has three externally separated exchanges. Opening checks
+The proof has three stages around Semantic Source work and hydration. Opening checks
 the strict Subject generation inventory and the native reader, then
 the Semantic Source START precedes ranking. Ranking needs the exact
 estimator, ranked evidence and reader postflight. After hydration,
 FINAL requires a fresh strict inventory and UUID before the Semantic
-Source FINAL. A bounded engine-side transport could group the existing
+Source FINAL. Even if both mapping and settings reads are free, the
+mounted eight-call path still needs six exchanges with the installed
+APIs. These are the opening and closing inventory reads, the reader
+stats before and after the rank, the term-vector estimate and the
+rank itself. The two inventory reads enclose hydration and catch the
+mounted alias movement. The two stats reads enclose the ranked reader
+and detect its refresh or ownership change. The estimate selects the
+actual mandatory anchor before the rank. Per-request metadata caching
+cannot give the two-to-three call budget proposed by Neon. A bounded
+engine-side transport could group the existing
 native actions into those three exchanges. That would save transport
 waits while retaining the native work. A guarded reader could also
 remove duplicate counting if its iterator and provenance bounds match
@@ -9847,6 +9856,39 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/
 [Exact refused outbox interval](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/anchor-suffix.jsonl) ·
 [Focused native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/review-tests.log) ·
 [Initial fixture timeout](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/review-timeout.log)
+
+### Distinguish the retained Book rank FINAL refusals
+
+The composed A receipt at `8413080026903` attributed all 44
+continuation restarts to one stock rank FINAL outcome. The two
+requests had a median client gap of zero milliseconds. At most
+2.20 complete journeys/s could have been recovered in that offer
+even if every observed restart had succeeded.
+
+`607fd0a98d35b` reports the first unproved rank window, parent
+coverage or keyword identity through the existing Discovery serving
+observer. It still runs one named SQL submission with the same
+read-only snapshot and rejects before disclosure if any proof fails.
+It checks the keyword only when the rank and read-only coverage are
+available. The focused suite passed 15 cases with 112 assertions,
+including the three independent refusals and unchanged successful use.
+
+The earlier matched A control priced allocation through rank at
+314.45 permit-ms per exact first page and presentation through FINAL
+at 257.76. Removing both would leave 119.24. At that control's
+yield, a replacement would have to remove about 83.56% of those two
+phases together to reach 213.33 ms per first page before pricing the
+rest of the mixed workload. The detached reuse trial qualified only
+7 of 36 native reader comparisons and disclosed 3 replies. The saved
+native counterexample reversed two Books by refreshing only ineligible
+documents on the same physical index. Credit a new reusable cut only
+after it proves the current scorer and prices the complete journey,
+including misses, current Access, withdrawal and cursor custody.
+
+[Focused checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-final-refusals/unit.log) ·
+[Matched phase attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-book-shared-snapshot/paired-a/control-stage-grade.json) ·
+[Detached reuse comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/pair-comparison.json) ·
+[Physical scoring counterexample](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/book-pit-reader/native-final.log)
 
 ### Carry applicable facet previews in the Search response
 
