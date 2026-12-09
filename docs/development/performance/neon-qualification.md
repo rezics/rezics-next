@@ -8585,6 +8585,15 @@ bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 300000
 [C combined census and Fact checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/catalogue-fact-c.log) ·
 [C combined source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/catalogue-fact-c.jsonl)
 
+The combined run at `fb49ff23e3187` reached the exact Catalogue
+reply. Counting all standalone Definition reads returned four
+because other phases also read the active pointer. `3bc9d061037ec`
+observes the precise terminal opening between the request's mapping
+read and terminal reader stats. It still checks earlier and later
+release observations, both native Source observations, the exact
+engine request census and alias movement.
+[C terminal opening check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/catalogue-boundary-c.log)
+
 ### Remove the broader descriptive Fact index
 
 `fb49ff23e3187` drops `semantic.fact_publication_descriptive`.
@@ -8614,6 +8623,83 @@ needs retractions while compact provenance bounds assertion rows.
 The proposed six-to-eight total still needs a physical layout that
 preserves those bounds.
 
+C `mxfwduhn-d35e6a5b` applied the new schema and passed two
+mounted local-publication behavior cases. The separate no-index
+three-scale check reported row medians 2,110, 2,338 and 2,654,
+with its largest growing statement attributed to a sequential
+scan of `editorial.write_basis` during COMMIT. That growth
+requirement remains open on the integrated candidate. A retained
+pre-removal run has the same 208-row increase per scale in that
+COMMIT attribution. Its nested native plan identifies deferred
+erasure provenance and native-basis validation as the observed
+Editorial readers. The integrated run has no immediate-parent
+comparison.
+[Pre-removal growth result](/home/edge/projects/rezics/rezics-next/.temp/latency-goal/subject-repair-slot-read/qualified/baseline-subject-page-local-publication.log:30) ·
+[Deferred trigger plans](/home/edge/projects/rezics/rezics-next/.temp/latency-goal/publication-deferred-cost/installed-subject-page-local-publication.log:33)
+
 [Paired native plans and WAL](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-index-cut/probe.log) ·
 [Exact result parity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-index-cut/parity.log) ·
 [Probe command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-index-cut/run.sh)
+
+### Warm background refresh control
+
+B `mxfw5hv8-3229f3c2` at `78ff3f6eaa97e` ran the warm refresh
+overlay after one isolated activation. The 100 ms control completed
+all 64 distinct durable Books at 8/s. Both publishers settled the
+current physical winner and their own checkpoint for every birth.
+
+| Owner | Observed p95 from acknowledgement to exact winner | Max observed pending positions during the offer | Max observed oldest pending age during the offer | Pending positions at client drain | Pending after settlement |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Subject | 327 ms | 22 | 278 ms | 6 | 0 |
+| Discovery | 223 ms | 25 | 220 ms | 3 | 0 |
+
+The first 250 ms cell stopped at its opening queue assertion before
+issuing the load. Its owner readiness was observed after inter-cell
+actor preparation. The 100 ms control remains valid for its own
+scope. The comparison still needs independently drained opening
+queues in the candidate cells. Both installed defaults remain 100 ms.
+
+[Warm probe and command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/README.md) ·
+[B run log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/native-b.log) ·
+[100 ms control](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/workspace-78ff3f6eaa97/.temp/refresh-cadence/refresh-0/result.json)
+
+### Release shared ingress reservations after disconnect
+
+The native listener control filled the shared parser account, then
+disconnected clients before their bodies ended. The ordinary readers
+left 133,868,336 bytes charged after two seconds. Elysia's post-parse
+abort branch returned without scheduling its after-response hook.
+`d27796226da45` releases the aborted request's reservation at the
+existing outer mounted handler boundary after the handler settles.
+The normal after-response hook still owns the ordinary outcome.
+
+Five focused native tests passed with 143 assertions on the tracked
+PostgreSQL 19 schema. Two actual listener isolates shared a
+133,868,464-byte body budget and returned to zero after disconnect,
+including a rewritten custom route. The fixture observed
+two-plus-one concurrent native bearer reads, two full-queue refusals,
+35 expected 401 replies after releasing the lock and six-plus-four
+data sessions returning to zero. A wider body suite's optional absent
+body case also fails on the unchanged control. Shared-port sustained
+load, pre-parser memory and group RSS remain separate qualification.
+
+[Verified command and evidence](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/mounted-listener-capacity/final-receipt.md)
+
+### Current single-listener A diagnostic
+
+The single-arm runner binds `3bc9d061037ec` with the restored
+stock Search, the native ingress cleanup and Fact index change.
+It keeps the verified fixture recipe for 20,000 scheduled originals,
+native durability, both publishers and the canonical grader.
+It generates an exact reference for its own isolated seed before the
+offer. The test-only continuation labels join the client request
+IDs after settlement. The grade prices the current source and the
+origin labels identify refusal branches. This is a single-arm
+diagnostic with a fresh seed.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/run-a.sh 3bc9d061037ec --run-a
+```
+
+[A runner and scope](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/README.md) ·
+[Source and input checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/input-match.log)
