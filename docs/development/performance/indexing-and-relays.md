@@ -732,9 +732,18 @@ this comparison does not qualify sustained mixed throughput.
 [Ready dispatch](../../../services/kernel/src/search/discovery-book-dispatch.ts) ·
 [Held sibling regression](../../../services/kernel/test/search/discovery-book-dispatch.test.ts)
 
-Only this refresh wait has its own bounded relay admission. Normal source reads, bulk
-writes and settlements retain the ordinary limit. A failed or ambiguous effect leaves
-the checkpoint behind the original work so the normal retry can finish it.
+A ready peer can return its ordinary relay grant while waiting for its own result from the
+shared physical bulk. The first ready home still owns the dispatch grant. Every home keeps
+its PostgreSQL custody through the bulk and a parked peer reacquires its ordinary grant
+before interpreting the reply or attempting settlement. The existing bounded refresh wait
+retains its separate admission. An ambiguous or failed effect leaves its original
+checkpoint pending for replay.
+
+The native check held the one group reply with two original homes active. An independent
+consumer advanced through the returned grant while both original checkpoints stayed put.
+The acknowledged home then advanced and the refused peer stayed pending. Native projection
+custody and dispatch controls ran in the same preparation.
+[Peer grant receipt](neon-qualification.md#return-a-peer-grant-during-grouped-discovery-bulk)
 [Visibility control](../../../services/kernel/test/search/discovery-projection-custody.test.ts) ·
 [Relay admission control](../../../services/kernel/test/relays-order.test.ts)
 

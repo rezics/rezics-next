@@ -4395,6 +4395,35 @@ replies.
 [Reverse-credit evidence](indexing-and-relays.md#sharing-a-fresh-negative-reverse-credit-lookup) ·
 [Discovery writer lease](../../../services/kernel/src/search/account-discovery.ts)
 
+### Return a peer grant during grouped Discovery bulk
+
+`e279c5b6abd66` lets a ready Discovery peer return its ordinary scheduler grant
+while awaiting its individual acknowledgement from the shared native bulk. The
+original dispatcher continues to send under its own grant. Each home retains the
+session and original copy custody and a parked peer must reacquire its grant before
+using the result. The group width and ready-turn boundary are unchanged.
+
+C `mxge8227-3e76b91e` passed eight selected cases and 49 assertions across
+four files in one durable native allocation. The scheduler test kept two original
+checkpoints behind a held shared reply while another consumer used the returned
+grant. Only the acknowledged original advanced after release. The same allocation
+exercised late arrivals, refused or malformed bulk replies, physical replacement
+and deferred refresh settlement. A killed Discovery process after physical apply
+and before acknowledgement still requires a dedicated control. The receipt
+establishes release of a grant during the held reply.
+[C native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-bulk-peer-grant/c-native.log) ·
+[C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-bulk-peer-grant/c-receipt.jsonl)
+
+```sh
+REMOTE_CHECK_RECEIPT_FD=3 REMOTE_CHECK_RECEIPT_NONCE=neon-discovery-bulk-peer-grant-c \
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 300000 --max-ms 900000 . -- \
+env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+bun run --cwd services/kernel check --tests-only \
+test/relays-order.test.ts test/search/discovery-book-dispatch.test.ts \
+test/search/discovery-book-birth-cohort.test.ts test/search/discovery-projection-custody.test.ts -- \
+--test-name-pattern '^a Discovery bulk waiting peer|^freeze four|^the ready turn|^exact successes, native conflicts|^lost, misplaced|^a replaced physical Book index|^deferred Book birth refresh'
+```
+
 ### History positioning after the durable command fence
 
 `688e1ff3831d3` records whether History's actual source-set or copy
