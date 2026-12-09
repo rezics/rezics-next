@@ -451,7 +451,13 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('semantic_book_search_opening_v1')).toHaveLength(2);
     expect(queries('access_opening_admission_v1')).toHaveLength(0);
     expect(queries('semantic_book_group_global_current_v1')).toHaveLength(1);
-    expect(queries('access_permission_time_v1').length).toBeLessThanOrEqual(2);
+    const namedCalls = sql.mock.calls.flatMap(([query]: readonly unknown[]) =>
+      query && typeof query === 'object' && 'name' in query && typeof query.name === 'string' ? [query.name] : [],
+    );
+    const groupOpening = namedCalls.lastIndexOf('semantic_book_search_opening_v1');
+    const groupAttachment = namedCalls.indexOf('semantic_privacy_discovery_named_opening_start_v3', groupOpening + 1);
+    expect(groupAttachment).toBeGreaterThan(groupOpening);
+    expect(namedCalls.slice(groupOpening + 1, groupAttachment)).not.toContain('access_permission_time_v1');
     // The paid opener commits a complete packet for all eight independently admitted originals.
     expect(queries('stock_book_rank_opening_v1')).toHaveLength(0);
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
