@@ -16,7 +16,7 @@ import { EconomyAccountMenuLink } from '../economy/account-menu-link';
 import { subjectHref } from '../subject/subject-href';
 import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Toaster } from '@rezics/ui/shadcn/toast';
+import { Toaster } from '@rezics/ui/toaster';
 import { Menu } from '@rezics/ui/menu';
 import {
   Sidebar,

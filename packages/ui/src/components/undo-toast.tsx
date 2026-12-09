@@ -1,4 +1,4 @@
-import { toast } from '../shadcn/toast.tsx';
+import { toast } from './toaster.tsx';
 
 export const undoToastLabels = { undo: 'Undo' };
 const id = 'rezics-undo';

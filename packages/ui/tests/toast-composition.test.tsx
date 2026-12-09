@@ -2,7 +2,10 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Toaster, createToastManager, useToastManager } from '../src/shadcn/toast';
+import { Toast } from '@base-ui/react/toast';
+import { Toaster } from '../src/components/toaster';
+
+const { createToastManager, useToastManager } = Toast;
 
 test('one root supplies the default or explicit manager to descendant regions; distinct managers stay isolated', () => {
   const first = createToastManager();

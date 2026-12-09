@@ -22,7 +22,7 @@ import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { ArrowUpRightIcon, EllipsisIcon, LockKeyholeIcon, TagIcon } from 'lucide-react';
 import { undoToast as UndoToast } from '@rezics/ui/undo-toast';
-import { toast } from '@rezics/ui/shadcn/toast';
+import { toast } from '@rezics/ui/toaster';
 import type { manageLabel } from './labels-actions';
 import type { LabelInput, LabelsPage, LabelFeedback, LabelResult } from './labels-read';
 import { shelfHref } from './shelf-params';
