@@ -3796,6 +3796,51 @@ bash .temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/run.sh 88
 [Candidate decision trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/native-88515b88f53b990b9f02c5340f9813ab742fafd6-qualified.log) ·
 [Bound execution receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/native-88515b88f53b990b9f02c5340f9813ab742fafd6-qualified.jsonl)
 
+#### Reuse the stock Subject engine scan under a drained fence
+
+`60784750c85a7` captures an all-copy checkpoint before refreshing and
+opening the stock Subject inventory PIT for an unpublished alias. The
+exhausted PIT only supplies a reusable physical cut when its closing
+checkpoint matches. The drained writer reopens the original native Source
+pin and repeats the physical comparison before adopting that cut. The job
+reopens its original witnesses in the existing paged home validation. An
+advanced home needs its complete current Source and settled physical proof.
+The original generation, durable intent and its recovery each still check
+the held writer, retained Source and exact physical checkpoint.
+
+A changed physical checkpoint or a home that needs a rewind returns to
+the ordinary full fenced scan. A change after alias exposure uses the
+existing rollback authority. Native generation and erasure custody continue
+to delimit the supported writers. An all-copy checkpoint can certify an
+unchanged physical complement. Accounting for general physical changes
+during incremental catch-up still requires a native witness that locates
+every changed engine effect and its owning home.
+
+B `mxggenfl-801d38c9` passed two stock publication cases and three
+selected replay controls on the same durable allocation. In the quiet
+case the original fenced job activated with its retained engine cut and
+the two published indexes contained the original Books. In the other case,
+a temporary engine insert and delete advanced the physical checkpoint after
+the retained proof reached its intent. The final document set and original
+Source stayed the same. The original job discarded the cut, recorded a
+later pass, and activated the same native UUID. The test also waited for
+both publication owners to cover the seed. The five cases passed 133
+assertions with zero reruns. Preparation took 184.661 seconds and the
+native command took 248.976 seconds.
+
+```sh
+REMOTE_CHECK_RECEIPT_FD=3 REMOTE_CHECK_RECEIPT_NONCE=neon-stock-engine-cut-b \
+bun scripts/remote-check.ts --allowed-hosts b --bind-source --estimate-ms 660000 --max-ms 1180000 . -- \
+env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+bun run --cwd services/kernel check --tests-only test/search/stock-subject-engine-cut.test.ts \
+test/search/generation-publication-replay.test.ts -- --test-name-pattern \
+'^stock Subject publication|^Subject publication replay|^a superseded Subject publication|^an unfinished Subject'
+```
+
+[B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-engine-cut/b-native.log) ·
+[B source and phase receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-engine-cut/b-native.jsonl) ·
+[Combined single-A candidate command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/run-a.sh)
+
 #### Verify a sparse cold cut through the retained publication intent
 
 `9ae42e9bb49d` retains the initial held cut on the existing cold
