@@ -3,6 +3,7 @@ import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { throwAccessUnavailable } from './unavailable.ts';
 import { accessNativeWork, type AccessWorkAccounting } from './work.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import readStatement from './delegation-read.sql';
 
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
@@ -40,7 +41,9 @@ export async function readAssignment(
       actor_id: assignedActorId,
       at: clock().toISOString(),
     };
-    const row = await accessNativeWork(work, 'assignment', input, {}, () => readStatement.run(client, input));
+    const row = await accessNativeWork(work, 'assignment', input, {}, () =>
+      nativeSourceQuery(client, readStatement, input, 'compiled', 'access_principal_assignment_v1'),
+    );
     if (!row) return { kind: 'unresolved' };
     return { kind: 'resolved', ...reference, assignedActorId, valid: row.valid };
   } catch (error) {

@@ -1,4 +1,4 @@
-import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { Pool, PoolClient } from 'pg';
 import { partitionOf, routeOf } from '../route/route.ts';
 import agentPagesPage from './agent-pages-page.sql';
@@ -101,7 +101,7 @@ export async function readAccount(
 ): Promise<Account | null> {
   const input = { route, account_id: accountId };
   const row = await accessNativeWork(work, 'account-state', input, { targets: 1 }, () =>
-    accountRead.run(preparedStatementClient(client, accountRead['~standard'].query.text, 'access_account_v1'), input),
+    nativeSourceQuery(client, accountRead, input, 'compiled', 'access_account_v1'),
   );
   if (!row) return null;
   return { ...row, minimumAuthnEpoch: BigInt(row.minimumAuthnEpoch) };

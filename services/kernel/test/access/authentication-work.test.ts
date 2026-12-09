@@ -36,8 +36,7 @@ function observeActor(...args: Parameters<typeof actorOf>) {
     {
       connection: (dispatch) => dispatch(),
       query: (sql, _operands, dispatch) => {
-        if (sql.includes('FROM access.account') || sql.includes('FROM access.principal_assignment'))
-          statements.push(sql);
+        statements.push(sql);
         return dispatch();
       },
     },
