@@ -60,8 +60,10 @@ beforeAll(async () => {
     version: 1,
     search: 'native',
     kernelPool(url) {
-      pool = createPool(url);
-      return pool;
+      const database = createPool(url);
+      // The fixture then creates the instrumented publisher pool. Trace the initial serving pool.
+      pool ??= database;
+      return database;
     },
   });
   await fixture.setup.openFeatures(['search', 'search_advanced']);
