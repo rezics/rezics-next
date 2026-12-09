@@ -8,10 +8,10 @@ Both arms used the 750/150/100 scheduled mix, durable PostgreSQL
 and both publishers. The release target remains 750/150/100
 correct per second. The earlier 741.85 Detail/s was measured
 in an isolated Detail fixture with four local listeners.
-The current single-arm A diagnostic at `3bc9d061037ec` returned
-87.45/8.85/1.30 timely correct originals per second under that
+The latest composed A run at `8413080026903` returned
+111.00/3.70/1.10 timely correct originals per second under that
 mix, using a fresh isolated seed and the canonical grader.
-[Current single-A result](#current-single-listener-a-diagnostic) ·
+[Current single-A result](#current-composed-single-a-result) ·
 [Matched single-A result](#matched-a-result-for-book-dispatch-queue-charges) ·
 [Historical workload differences](#historical-detail-and-mixed-baselines) ·
 [Proposal decisions and progress](neon-proposals.md) ·
@@ -9677,3 +9677,60 @@ python3 .temp/neon-performance-audit/neon-direct-batch/paid-book-opening/price.p
 [Fixed-opening replay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/paid-book-opening/price.json) ·
 [Mounted Book command and result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/paid-book-opening/tests.log) ·
 [Reader refresh counterexample](#current-reader-proof-for-a-detached-book-rank)
+
+### Share late Book preparation and retain cursors in Source FINAL
+
+`5b23fe4ca3d61` makes one fresh opening observation for two
+or more late members of the same paid Book roster. Each member
+still prepares its own Access and closes against its original
+deadline. If the shared observation is unavailable, those
+members prepare individually. The named stable Book Source FINAL
+uses its existing exact page and child bindings to release the
+request reference and retain the cursor locator inside the same
+transaction. The earlier seal and the commit acknowledgement
+remain independent. An unconfirmed commit cannot send a page
+or a cursor.
+
+The scheduler and permit suite passed 16 cases and 104 assertions.
+The mounted durable PostgreSQL 19 and OpenSearch run exercised
+five waiting and three late originals. It observed one shared
+late read, one named retained FINAL and zero separate retention
+submissions for that cohort. All eight exact first pages received
+distinct cursors, and exact continuation, linked Detail, durable
+Create replay, rebuild and withdrawal were reached. The injected
+lost FINAL commit acknowledgement returned 503 without hits or a
+cursor. The earlier lost opening acknowledgement case also passed.
+
+The mounted command exited 1 after 430 assertions. During the
+positive publication transition, two fresh exhausted searches
+returned 409 at `subject_home_position_changed`, before FINAL
+and outside the cursor retention path. The existing limit is
+one restart. The fourth poll returned the exact expanded page
+after 1,388.80 ms. The preceding control returned one such 409
+and recovered after 955.17 ms. The same two-restart failure
+predates this batch. The receipts do not identify the advancing
+command. The next comparison needs the opening and closing
+Source epoch and position and the existing continuity result for
+the refused home. Keep the exact check and the restart limit.
+[Earlier publication refusal](#work-inside-an-admitted-book-search) ·
+[Anchor and publication evidence](serving-design-derivation.md#the-discovery-refresh-boundary)
+
+`c8af1c9eeeeb0` updates the direct custody regression to exercise
+the shared postcommit notification. Its isolated PostgreSQL
+run passed six cases and 143 assertions, including rollback,
+sibling references, waiter wakeup and restart recovery. The
+direct compiler command retained the same 461 diagnostics as the
+earlier Catalogue baseline, with no new diagnostic after the
+test call sites were updated. The Book change removes one SQL
+exchange per qualifying retained opening. This batch adds no
+single-A throughput measurement.
+
+```sh
+bun test --cwd services/kernel test/search/stock-book-rank-openings.test.ts test/admission-yield.test.ts
+bash .temp/neon-performance-audit/neon-direct-batch/book-fused-final/run.sh 5b23fe4ca3d61
+bash .temp/neon-performance-audit/neon-direct-batch/book-fused-final/custody-run.sh c8af1c9eeeeb0
+```
+
+[Mounted result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/tests.log) ·
+[Custody result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/custody-tests.log) ·
+[Compiler diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/typecheck-final.log)
