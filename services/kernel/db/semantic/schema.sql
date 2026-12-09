@@ -17370,13 +17370,6 @@ CREATE INDEX identity_home_birth_transaction ON semantic.identity_home USING btr
 
 
 --
--- Name: identity_public_dirty_revision; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX identity_public_dirty_revision ON semantic.identity_public_dirty USING btree (partition_no, revision, original);
-
-
---
 -- Name: identity_public_output_original_order; Type: INDEX; Schema: semantic; Owner: -
 --
 
