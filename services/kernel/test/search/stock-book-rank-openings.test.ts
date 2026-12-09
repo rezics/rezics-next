@@ -264,3 +264,49 @@ test('one confirmed Book packet lends separate cursors only to live peers with c
   ]);
   expect(admission.running.normal).toBe(0);
 });
+
+test('an unacknowledged Book FINAL sends its peer through independent admission', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
+  const job = { deadline: Date.now() + 5_000 };
+  const unblock = await holdNormalPermit(admission, job);
+  const open = createStockBookRankOpenings<string, string>();
+  const uncertain = new ProblemError('index_not_ready');
+  let peerPreparations = 0;
+  const share = {
+    async check() {
+      return true;
+    },
+    reply() {
+      throw new Error('An unconfirmed packet reached a peer');
+    },
+  };
+  const opener = open('same Book query', admission, job, {
+    async prepare() {
+      return 'opener';
+    },
+    async read(_permit, _prepared, stock) {
+      if (stock?.kind !== 'open' || !stock.share) throw new Error('Expected an enrolled peer');
+      stock.share.retainCursors(async () => ({ next: 'unconfirmed', kindsNext: null }));
+      throw uncertain;
+    },
+    share,
+  });
+  const peer = open('same Book query', admission, job, {
+    async prepare() {
+      peerPreparations++;
+      return 'independent';
+    },
+    async read(_permit, value, stock) {
+      expect(stock).toBeUndefined();
+      return value;
+    },
+    share,
+  });
+  const answers = Promise.allSettled([opener, peer]);
+  await unblock();
+  expect(await answers).toEqual([
+    { status: 'rejected', reason: uncertain },
+    { status: 'fulfilled', value: 'independent' },
+  ]);
+  expect(peerPreparations).toBe(2);
+});
