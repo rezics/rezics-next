@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **90 are closed**, with 52 adopted and 38 excluded. The remaining 40 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **91 are closed**, with 53 adopted and 38 excluded. The remaining 39 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -43,7 +43,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Bound retained Definitions and text caches, M05 and Q40 | Adopted | `2cb6698cfa2fb` and `8217fe4e9a49c` enforce count and byte limits. [Cache ownership](audit-side-effects.md#keep-definition-bodies-bounded-and-observe-committed-lineage) |
 | Remove a repeated Discovery owner schema pass and wrapper copy | Adopted | `a3675bb0b4197` and `be09deda15a75` retain the external ownership boundary. |
 | Remove the exact JSON check before framework coercion | Excluded | That check preserves error pointers and rejects malformed bodies before authentication. [Phase decision](neon-qualification.md#phase-and-contract-decisions) |
-| Use an exact membership-only count input for `kindCountLeaf` | Open | Hydration supplies owner-specific absence or refusal after predicate matching. A cheaper owner membership proof needs to cover it. |
+| Use an exact membership-only count input for `kindCountLeaf` | Open | A stable live Account match still refuses missing or invalid hydration. A cheaper count path needs the same owner membership and closure proof. [Count evidence](neon-qualification.md#current-membership-for-discovery-kind-counts) |
 | Disable engine profile for bounded stock ranked Book serving | Adopted | The bounded path omits the profile. Other capture kinds still use iterator evidence. [Phase decision](neon-qualification.md#phase-and-contract-decisions) |
 | Replace remaining engine profiles with hit and return counts | Excluded | A bounded list of returned hits can hide arbitrary iterator work. Prepared and retained paths charge the engine iterator measurement. A native equivalent measurement would permit removal. [Native metering](../../../services/kernel/src/search/public-filter-consumer.ts) |
 | Use shard-local scoring for the current single-shard Book rank | Excluded | Exact parity held in the native engine comparison. Alternating timing windows showed no dependable gain. [Engine result](neon-qualification.md#direct-proposal-decisions-at-the-current-bottleneck) |
@@ -123,7 +123,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Preserve document routing during publication, lookup and erasure | Adopted | Both published families use the existing document identifier as their routing key. [Shard evidence](neon-qualification.md#primary-shard-layout-for-both-search-families) |
 | Flatten all nested matching atoms | Excluded | Flattening loses same-value identity and phrase semantics. A candidate retaining those semantics remains a different design. |
 | Reduce ranked text postings and retain attributed excerpts | Adopted | `0461a82c505c3` saved about 3% in paired segments with exact rank and excerpt parity. [Ranking evidence](neon-qualification.md#ranking-text-postings-and-attributed-evidence) |
-| Remove remaining index sorts and autocomplete shingles | Open | Current ranking and autocomplete need representative exact parity and a measured storage reduction. |
+| Remove unnecessary index sorts and autocomplete shingles | Adopted | `2c614301af002` drops three unused Discovery autocomplete fields. The paired engine store fell 63.30% with exact query parity. Subject retains its sort and postings for active readers. [Mapping evidence](neon-qualification.md#discovery-autocomplete-postings) |
 | Change background refresh defaults to a longer cadence | Open | Both publishers must meet visibility and queue-age targets under the new interval. |
 | Replace Reader ancestor traversal with `partPath` | Adopted | `5c07b25862c29` uses the installed exact Hosted Catalogue route. [Reader evidence](neon-qualification.md#reader-and-community-round-trips) |
 | Start both Reader closing checks together | Adopted | `79e449e7ac048` preserves both native authority results and their failure order. [Reader evidence](neon-qualification.md#reader-and-community-round-trips) |

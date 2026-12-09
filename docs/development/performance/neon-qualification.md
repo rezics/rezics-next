@@ -6767,8 +6767,8 @@ same-value collisions across roles or languages. The response
 decoder then binds the matched leaf to the actual child and
 current native value. A flat replacement needs to carry that same
 correlation. Subject physical name/ID sort serves bounded TypeList
-and its PIT continuation. The name suggestion query scores the
-three-token shingle. Keep both settings for those contracts.
+and its PIT continuation. Its name suggestion query scores the
+three-token shingle. Subject retains both settings for those contracts.
 Ordinary publisher visibility currently waits on the index
 refresh. Changing the interval needs paired oldest-pending and
 drain observations across both owners.
@@ -6803,6 +6803,53 @@ bash .temp/neon-performance-audit/neon-direct-batch/search-text-postings/native-
 
 [Native index size and exact query parity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-text-postings/local-pair.json) ·
 [Terminal parity and paired prefix receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-text-postings/native-paired/native.log#L44)
+
+### Discovery autocomplete postings
+
+Revision `2c614301af002` removes the unused `typeahead` multifields on
+Discovery `names`, `handle` and `display_name` from new physical
+generations. The native autocomplete query and installed template target
+Subject. Discovery keeps the ordinary text and exact-name fields, and
+retains the named prefix analyzer for explicit analysis requests.
+[Subject suggestion route](../../../services/kernel/src/search/public-suggestion.ts) ·
+[Discovery mapping](../../../services/kernel/db/search/indices/discovery.json)
+
+Paired isolated OpenSearch 3.10.1 indexes used 3,584 synthetic Books,
+512 synthetic Accounts, two primary shards and one segment per
+shard. The candidate reduced primary store from 1,085,983 to
+398,566 bytes (63.30%). The six Book term, phrase, CJK, negation
+and empty controls returned identical counts, rankings, sort tuples
+and excerpts across up to four successive pages. The nested
+highlight, Account handle and display-name matches, and named
+prefix analyzer agreed. Five mapping and suggestion contract cases
+passed with 78 assertions. The percentage applies to this corpus.
+The change takes effect when Discovery builds a new physical generation.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/discovery-suggestion-mapping/run.sh
+```
+
+[Paired engine result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-suggestion-mapping/local-pair.json) ·
+[Mapping and suggestion tests](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/discovery-suggestion-mapping/engine-tests.log)
+
+### Current membership for Discovery kind counts
+
+A stable positive Account Source row still refuses missing,
+foreign, changed or malformed hydration. The pinned admission
+assertions reached those cases. A count witness taken before that
+boundary would incorrectly expose a positive kind count where the
+current count lane withholds it. Person and Character relation
+context may also restart the page, and the metadata owner rechecks
+its row after dependent reads. The routed Subject Summary
+authorization is a candidate boundary for a positional
+member, absent or refusal proof. Preserve native Summary
+preparation outcomes, relation restarts and the final owner reads
+before replacing full hydration, with the ordinary path for owners
+without a proven shortcut.
+[Account regression](../../../services/kernel/test/search/discovery-current-account-admission.test.ts#L211) ·
+[Reached assertion](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/before-neon-evidence/handoffs/common-book-filter-2026-12-02/independent-cutover/book-discovery-mocked-1995b3629215.log#L9) ·
+[Current count path](../../../services/kernel/src/search/discovery-service.ts#L1152) ·
+[Subject authorization](../../../services/kernel/src/semantic/subject-reading-application.ts#L1000)
 
 ### PostgreSQL partitions and index constraints
 
