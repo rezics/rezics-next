@@ -154,7 +154,13 @@ async function main(): Promise<void> {
       label: 'web isolated',
       root,
       cwd: app,
-      command: routedCommand,
+      command: selection
+        ? [
+            'env',
+            `${webTestSelectionContextEnvironment}=${stackEnvironment[webTestSelectionContextEnvironment]}`,
+            ...routedCommand,
+          ]
+        : routedCommand,
       // A state directory or a report the caller names is read back from this machine.
       keepsFiles: stateRoot !== undefined || testKeepsFiles(appCommand),
     },

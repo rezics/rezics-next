@@ -373,6 +373,8 @@ test('isolated wrapper checks readiness only for bun test, inside the local or c
   expect(wrapperSource).toMatch(
     /const routedCommand = selection\s*\?\s*\['bun', 'scripts\/isolated\.ts', '--routed-selection'\]/u,
   );
-  expect(wrapperSource).toContain('command: routedCommand');
+  expect(wrapperSource).toContain(
+    '`${webTestSelectionContextEnvironment}=${stackEnvironment[webTestSelectionContextEnvironment]}`,',
+  );
   expect(wrapperSource).toContain("command[0] === 'bun' && command[1] === 'test'");
 });
