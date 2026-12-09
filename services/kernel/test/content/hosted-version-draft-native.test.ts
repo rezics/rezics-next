@@ -328,7 +328,7 @@ test('persists a 12,001-occurrence cross-parent move on one snapshot overlay wit
   const firstMoveStart = observer.records.length;
   const replayKey = crypto.randomUUID();
   const moved = await native.call('POST', movePath, input, { key: replayKey });
-  expect(moved.status).toBe(200);
+  expect(moved.status, JSON.stringify(moved.value)).toBe(200);
   expect(moved.value).toEqual({ catalogueId, revisionId: expect.any(String) });
   const firstMoveSql = observer.records.slice(firstMoveStart);
   const movedRevisionId = moved.value.revisionId as string;

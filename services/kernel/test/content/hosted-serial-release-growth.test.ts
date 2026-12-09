@@ -91,7 +91,7 @@ test('a growing serial keeps exact public releases and advances preparation in b
       body,
       licence: 'MIT',
       subjectIds: [],
-      boardId: native.board.id,
+      placeId: native.realm.realmId,
       visibility: 'published',
     });
     return thread as { id: string; firstPost: PublicationPost };
