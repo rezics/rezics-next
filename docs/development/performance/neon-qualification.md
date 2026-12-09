@@ -7639,6 +7639,71 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/r
 [Mounted run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-9fda668d4e9c-b,c.jsonl) ·
 [Cohort grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/cohort.json)
 
+#### Matched A result for the shared Book first page
+
+Isolated A `mxfmxtam-8667eea3` compared serving revisions
+`317939828f987` and `9fda668d4e9cb` with the same 24-Book
+roster, writer seed, exact response reference, and input
+schedule. Each arm offered 20,000 originals over 20 seconds
+through one CLI listener with 32 Normal permits, 32 queue
+positions and 40 data connections. Both index publishers
+stayed on. PostgreSQL used fsync, synchronous commit, and
+full-page writes. The source-bound run passed 163 assertions
+with zero test reruns.
+
+| Journey | Offered/s | Timely correct/s control → shared | Failed control → shared | Late correct control → shared | Unissued control → shared | Successful HTTP p95 control → shared |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 74.90 → 73.60 | 13,472 → 13,492 | 30 → 36 | 0 → 0 | 600.0 → 648.3 ms |
+| Two-page Search with linked Detail | 150 | 6.15 → 8.30 | 2,856 → 2,815 | 21 → 19 | 0 → 0 | 2,782.0 → 2,564.2 ms |
+| Durable Create | 100 | 1.20 → 1.30 | 1,974 → 1,972 | 2 → 2 | 0 → 0 | 1,821.3 → 1,790.0 ms |
+| Total | 1,000 | 82.25 → 83.20 | 18,302 → 18,279 | 53 → 57 | 0 → 0 | — |
+
+Scheduled-arrival p95 and p99 are unavailable on every
+route in both arms because fewer than 95% were correct by
+the cutoff. There were zero unfinished originals. Failures
+comprised 18,269 → 18,227 HTTP 503 and 33 → 52 HTTP 409.
+Native replay reproduced the original HTTP 201 in each arm.
+Each owner published all 26 → 28 durable Create receipts
+to its own physical index.
+
+| Owner, both arms | Before offer depth / oldest age | At client drain depth / oldest age | After observation depth / oldest age |
+| --- | --- | --- | --- |
+| Discovery | 0 / no pending item | 0 / no pending item | 0 / no pending item |
+| Subject | 0 / no pending item | 0 / no pending item | 0 / no pending item |
+
+The cuts leave peak in-window backlog unmeasured. Occupied
+first-page permit time through drain fell from 140.63 to
+96.94 seconds while exact first pages increased from 198
+to 272. This reduced charged permit time per exact first
+page from 710.28 to 356.41 ms. Exact continuations and linked
+Detail reads through drain rose from 149/144 to 192/185.
+The Normal entry queue still refused 2,694 → 2,679 of 3,000
+first-page originals. If every other first page completed,
+that admission rate alone would cap the candidate at 16.05
+correct journeys/s in this window. Continuation queue-full
+refusals rose from 7 to 21 and rank restarts from 33 to 52.
+
+Retain the shared first-page path for its demonstrated
+Search benefit and preserved correctness. The fixed-order
+pair recorded 35.0% higher Search goodput, 1.2% higher
+aggregate goodput, and 1.7% lower Detail goodput. One pair
+does not establish repeatability, and the combined capacity
+gate remains open. Reopen admission at exact-key enrolment
+and at the now busier continuation. Price independent
+deadlines, entry and continuation fairness, and memory against
+the physical work shared by the roster. Use the existing
+same-seed result as the control for a material change.
+
+The native command took 802.43 seconds. Dependency preparation
+took 445.47 seconds, mainly in host-pressure waits and source
+verification. Both arms rebuilt their seed indexes before
+the timed offer. The scheduled load occupied 40 seconds in
+total.
+
+[Native pair log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/pair-a.log) ·
+[Source-bound A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/pair-a.jsonl) ·
+[Per-route, queue-age and permit grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/comparison.json)
+
 #### Global sequence coalescing and retained absence
 
 Source review at `5543e69c31398` identified a retained negative
