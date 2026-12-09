@@ -7733,6 +7733,12 @@ each of those instantaneous cap checks fit. With release at
 dispatch, all 15,477 probed refusals occurred without such
 charges. The counter diagnoses the cap check and neither models
 subsequent scheduling nor predicts rescued completions.
+The serving log recorded 1,786 → 1,711 Create refusals at the
+shared Normal check before credential verification. Detail's
+ordinary entry queue-full replies fell from 13,152 to 12,674
+while entry displacement rose from 266 to 375. Use timely
+correct goodput across all routes when deciding any change to
+queue preference.
 
 Keep the fix. It retains the queue limits, each request's deadline
 and current authority, and independent re-admission on fallback.

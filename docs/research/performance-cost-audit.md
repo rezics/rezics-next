@@ -588,6 +588,67 @@ independent result.
 [Bound B test log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mounted-domain-closeout/mounted-native-7c7fbffc7d19f31d5b35c97a4d12968db42d5aaa.log) ·
 [B source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mounted-domain-closeout/mounted-native-7c7fbffc7d19f31d5b35c97a4d12968db42d5aaa.jsonl)
 
+### Grouped native domain qualification
+
+C `mxfpiovc-2879c6c0` selected Launcher, Footprint and Normal
+admission at `223d5210ea770`. Sustained I/O pressure interrupted
+dependency preparation before native checks started. B
+`mxfpqh2w-7b48afc3` then grouped eight files at `7c7fbffc7d19f`.
+Launcher, the Steam adapter, Normal admission and the ordinary
+Incentive Worker passed. The Worker case covered durable dispatch
+and the exact takedown with 45 assertions.
+
+Achievement and Incentive reached their assertions before cost
+validation rejected missing relation estimates in fixed Access
+and Economy tables. Raw plans exceeded the capture byte budget
+in Footprint and Zones. `2b6bcd787d4fc` refreshes fixed fixture
+statistics once, and folds native plans into their exact
+costs in the two high-volume captures. It retains the original
+row, block and statement bounds.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/mounted-domain-closeout/run.sh 7c7fbffc7d19f \
+  test/launcher/distribution.test.ts test/footprint/timeline.test.ts test/footprint/steam.test.ts \
+  test/achievement/post-observation-native.test.ts test/incentive/first-post-native.test.ts \
+  test/incentive/first-post-worker.test.ts test/zones/growth-membership.test.ts test/admission.test.ts \
+  -- --test-name-pattern '^(curated releases|publishes and reads an exact native game|hands off the exact published build|cursor pages use|owners record indexed|Steam preview|the released book|a member shows|a public opening earns|the configured Kernel Worker dispatches|Zone union native cost is bounded as Zone populations grows|a configured normal queue|mounted Book Search)'
+
+bash .temp/neon-performance-audit/neon-direct-batch/mounted-domain-closeout/run.sh 2b6bcd787d4fc \
+  test/footprint/timeline.test.ts test/achievement/post-observation-native.test.ts \
+  test/incentive/first-post-native.test.ts test/zones/growth-membership.test.ts \
+  -- --test-name-pattern '^(Steam preview, publication|a member shows|a public opening earns|Zone union native cost is bounded as Zone populations grows)'
+```
+
+Both commands use the native isolated tests-only workflow.
+Global compiler, lint and format qualification remains open.
+
+B `mxfq6can-80ca93d9` ran the corrected selection at `2b6bcd787d4fc`.
+The Achievement member retained the exact award and evidence
+while current profile publication withheld the withdrawn badge.
+Footprint made one call through the normal Steam adapter with a
+25 ms simulated provider delay, held zero database checkouts at
+both boundaries of that delay, and returned the exact persisted
+observation after write and replay.
+Incentive recovered the one missing owner result from its
+committed credit, kept the issuance count fixed, and replayed
+the exact correction with contribution XP restored to zero.
+
+| Operation | Population | Native rows | Blocks | Statements |
+| --- | ---: | ---: | ---: | ---: |
+| Achievement member and profile with unrelated awards | 256 / 1,024 / 4,096 | 2,166 / 1,141 / 1,141 | 242 / 242 / 242 | 156 / 156 / 156 |
+| Achievement member and withheld profile with older evidence and corrections | 256 / 1,024 / 4,096 | 985 / 985 / 985 | 167 / 167 / 167 | 98 / 98 / 98 |
+| Footprint Steam preview, publication, replay and read | 256 / 1,024 / 4,096 | 503 / 511 / 519 | 437 / 436 / 437 | 175 / 175 / 175 |
+| Incentive first-post recovery and correction replay | 256 / 1,024 / 4,096 | 1,736 / 456 / 456 | 137 / 150 / 147 | 28 / 28 / 28 |
+| Zone mounted first page, continuation and direct Subject page | 64 / 512 / 4,096 | 1,070 / 969 / 969 | 1,633 / 1,581 / 1,647 | 808 / 808 / 808 |
+
+All four files passed with zero reruns. Tests took 209.88 seconds.
+Dependency preparation took 391.26 seconds, of which 351.04 seconds
+were host-pressure waits. The command reused the earlier passes
+for launcher, the Steam adapter, admission and the Incentive Worker.
+
+[Focused B log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mounted-domain-closeout/mounted-native-2b6bcd787d4fcb7f6f7c64393b887fb642a1b2ac.log) ·
+[Source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mounted-domain-closeout/mounted-native-2b6bcd787d4fcb7f6f7c64393b887fb642a1b2ac.jsonl)
+
 ### Work enqueue and exact workflow reads
 
 `5759268ea6cd1` removes the superseded Realm leave alias
@@ -793,6 +854,16 @@ remains valid independently of the combined command's exit 1.
 The membership growth file stopped before samples because a
 Subject control GET returned 503 while the Link projection was
 still pending.
+
+B `mxfq6can-80ca93d9` subsequently completed the mounted
+64/512/4,096 unrelated-Zone series at `2b6bcd787d4fc`. It
+kept two current Collection memberships fixed and graded both
+ordered pages and the direct Subject page against exact IDs.
+The size-dependent Collection enrollment, filtered windows,
+duplicate drivers and the shipped named TypeList publication
+remain separate qualification work. The older prerequisite
+receipts below record the first native failure of each step.
+[Mounted cost series](#grouped-native-domain-qualification)
 
 B `mxfe6fiy-7de9c109` staged the native Link readiness change at
 `739be91f0aacb`. The Subject setup reached the first mounted
