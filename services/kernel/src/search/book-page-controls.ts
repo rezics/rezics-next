@@ -362,37 +362,7 @@ export const completeBookContinuationWindow = {
   )(1),
 };
 
-// Retirement locks the observation before its page and execution. The page
-// lookup consumes the materialized stock lock so it keeps the same order.
-const stockFirstWindowObservation = `, stock_observation AS MATERIALIZED (
-      SELECT o.partition_no,o.observation,o.registration,o.expires_at,o.consumer_work,o.consumer_bootstrap,o.book_rank_copy_cut
-      FROM input i JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,i.bootstrap)
-      WHERE o.queried=i.queried AND o.state='open' AND o.stock_rank_execution IS NULL FOR NO KEY UPDATE OF o
-    )`;
-
-function stableBookFirstWindow(disposition: 'exhausted' | 'keep' | 'stock') {
-  const exhausted = disposition === 'exhausted';
-  const stock = disposition === 'stock';
-  const lockedObservation = stock
-    ? `JOIN stock_observation o ON (o.partition_no,o.observation,o.registration)=(i.home,i.bootstrap,i.registration)
-        AND o.expires_at>i.now AND o.consumer_work=i.previous AND o.consumer_bootstrap=i.bootstrap`
-    : '';
-  const pageKey = stock
-    ? 'o.partition_no,i.page,o.registration,o.observation'
-    : 'i.home,i.page,i.registration,i.bootstrap';
-  const readObservation = stock
-    ? ''
-    : `JOIN LATERAL (
-        SELECT o.book_rank_copy_cut FROM search.public_filter_observation o
-        WHERE (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
-          AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
-          AND o.consumer_work=i.previous AND o.consumer_bootstrap=p.observation
-        LIMIT 1
-      ) o ON true`;
-  const missingStockObservation = stock
-    ? `UNION ALL SELECT i.page,NULL,false,NULL,NULL,NULL,NULL,true FROM input i
-      WHERE NOT EXISTS (SELECT FROM stock_observation)`
-    : '';
+function stableBookFirstWindow(exhausted: boolean) {
   return control(
     {
       ...completeFirstColumns,
@@ -407,16 +377,24 @@ function stableBookFirstWindow(disposition: 'exhausted' | 'keep' | 'stock') {
       physical_target: 'text',
       scoped: 'boolean',
     },
-    `${qualifyBookSeal}${stock ? stockFirstWindowObservation : ''}, locked AS MATERIALIZED (
+    `${qualifyBookSeal}, locked AS MATERIALIZED (
       SELECT i.*,p.observation,o.book_rank_copy_cut AS rank_cut
-      FROM qualified i ${lockedObservation}
+      FROM qualified i
       JOIN LATERAL (
         SELECT p.partition_no,p.registration,p.observation,p.reference_token FROM search.public_filter_coverage_page p
-        WHERE (p.partition_no,p.id,p.registration,p.observation,p.pending,p.deadline)=(${pageKey},i.execution,i.deadline)
+        WHERE (p.partition_no,p.id,p.registration,p.observation,p.pending,p.deadline)=
+          (i.home,i.page,i.registration,i.bootstrap,i.execution,i.deadline)
           AND i.book_bound AND p.state='open' AND p.rounds=1 AND p.boundary IS NULL AND p.tail IS NULL
           AND p.deadline>i.now AND ${exhausted ? 'i.consumed=i.raw' : 'i.consumed BETWEEN 0 AND i.raw'} AND i.unused>=0
         LIMIT 1 FOR UPDATE OF p
-      ) p ON true ${readObservation}
+      ) p ON true
+      JOIN LATERAL (
+        SELECT o.book_rank_copy_cut FROM search.public_filter_observation o
+        WHERE (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
+          AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
+          AND o.consumer_work=i.previous AND o.consumer_bootstrap=p.observation
+        LIMIT 1
+      ) o ON true
       JOIN LATERAL (
         SELECT r.consumer FROM search.public_filter_registration r
         WHERE (r.partition_no,r.id,r.physical_target)=(p.partition_no,p.registration,i.physical_target) AND r.state='active'
@@ -454,25 +432,19 @@ function stableBookFirstWindow(disposition: 'exhausted' | 'keep' | 'stock') {
       RETURNING p.partition_no,p.id,p.observation,p.tail,c.rank_cut,c.book_release_head
     )${exhausted ? holdExhaustedFirstWindow : saveFirstWindow}
     SELECT f.id,${exhausted ? 'r.observation_xmin' : 'r.id IS NOT NULL AS saved'},true AS book_bound,f.tail AS rank_seal_execution,
-      pg_current_xact_id()::text AS rank_seal_transaction,f.rank_cut AS rank_seal_cut,f.book_release_head${stock ? ',false AS stock_observation_missing' : ''}
-    FROM finished f LEFT JOIN ${exhausted ? 'live_held' : 'released'} r USING(id)
-    ${missingStockObservation}`,
+      pg_current_xact_id()::text AS rank_seal_transaction,f.rank_cut AS rank_seal_cut,f.book_release_head
+    FROM finished f LEFT JOIN ${exhausted ? 'live_held' : 'released'} r USING(id)`,
   )(1);
 }
 
 export const completeStableBookFirstWindow = {
   name: 'search_page_completeStableBookFirstWindow_1_v3',
-  text: stableBookFirstWindow('keep'),
-};
-
-export const completeStableStockBookFirstWindow = {
-  name: 'search_page_completeStableStockBookFirstWindow_1_v1',
-  text: stableBookFirstWindow('stock'),
+  text: stableBookFirstWindow(false),
 };
 
 export const sealExhaustedBookFirstWindow = {
   name: 'search_page_seal_exhausted_book_first_window_v3',
-  text: stableBookFirstWindow('exhausted'),
+  text: stableBookFirstWindow(true),
 };
 
 // Source observes the sealed child while the original observation and reference
@@ -544,7 +516,6 @@ export type ControlRow = {
   rank_seal_transaction?: string | null;
   rank_seal_cut?: BookRankCopyCuts['original'] | null;
   observation_xmin?: string | null;
-  stock_observation_missing?: boolean;
   saved?: boolean;
   rounds?: number;
   charged?: number;

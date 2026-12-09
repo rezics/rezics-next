@@ -1,6 +1,4 @@
 import { withCompiledPermissionChecks } from '../access/permission.ts';
-import { usesAccessClient } from '../access/deadline.ts';
-import type { AuthoritativeTime } from '../command/command.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentReadSnapshot } from './read.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
@@ -181,27 +179,6 @@ export type GlobalReadAction = 'subject:read' | 'definitions:read' | 'presentati
 
 const globalReadActions: ReadonlySet<string> = new Set(['subject:read', 'definitions:read', 'presentation:read']);
 
-const bookSearchGlobalVerification = new WeakMap<
-  AuthoritativeTime,
-  { client: ResourceEligibilityVerifyContext<unknown>['client']; current?: Promise<boolean> }
->();
-
-/** The shared Book FINAL lends its client and live time to all independent Access checks. */
-export async function withBookSearchGlobalVerification<T>(
-  client: ResourceEligibilityVerifyContext<unknown>['client'],
-  time: AuthoritativeTime,
-  check: () => Promise<T>,
-): Promise<T> {
-  if (bookSearchGlobalVerification.has(time)) throw new TypeError('Book search Global verification is already open');
-  // Queued members restore their original request context. The live native time carries this shared cut.
-  bookSearchGlobalVerification.set(time, { client });
-  try {
-    return await check();
-  } finally {
-    bookSearchGlobalVerification.delete(time);
-  }
-}
-
 export function globalReadEligibility(action: GlobalReadAction): ResourceEligibility {
   if (!globalReadActions.has(action)) throw new TypeError('Unsupported global read action');
 
@@ -231,22 +208,8 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
   );
   const verify = measured<Verify<{ kind: string } | null>, boolean>(
     ({ resource }) => pointWork(resource, bytes({ '?column?': 1 }), false),
-    async ({ client, resource: identity, actor, time, work }) => {
-      const shared = time && bookSearchGlobalVerification.get(time);
-      const input = { route: identity.route, context_id: identity.id };
-      if (
-        shared &&
-        usesAccessClient(client, shared.client) &&
-        actor.kind === 'anonymous' &&
-        action === 'subject:read' &&
-        !work
-      ) {
-        shared.current ??= nativeSourceQuery(client, contextPublicExists, input, {
-          name: 'semantic_book_group_global_current_v1',
-        }).then((row) => row !== null);
-        return { value: await shared.current, usage: EMPTY_ACCESS_WORK };
-      }
-      const row = await point(client, contextPublicExists, input);
+    async ({ client, resource: identity }) => {
+      const row = await point(client, contextPublicExists, { route: identity.route, context_id: identity.id });
       return {
         value: row !== null,
         usage: {
@@ -274,12 +237,13 @@ const bookSearchOpeningSql = `SELECT admission.open, context.kind, clock_timesta
 
 /** Read both opening gates and Global Access preparation on one native statement. */
 export async function openAnonymousBookSearch(
-  pool: Pool,
-  deadline: number,
+  actor: Actor,
+  context: AccessContext,
   groups: readonly ['search', 'search_advanced'],
   at: Date,
 ) {
   const instant = at.toISOString();
+  const { pool, deadline } = context;
   const { row, observedAt } = await withManagementReadConnection(pool, deadline, async (client) => {
     const observedAt = Date.now();
     const { rows } = await client.query<{ open: boolean; kind: string | null; databaseAt: string }>({
@@ -291,15 +255,13 @@ export async function openAnonymousBookSearch(
   });
   if (typeof row?.open !== 'boolean') throw new Error('Exposure catalogue read failed');
   if (!row.open) throw new PlatformClosedError();
-  const observed = row.kind === null ? null : { kind: row.kind };
-  const clock = { at: instant, databaseAt: row.databaseAt, observedAt };
-  return (actor: Actor, context: AccessContext) => {
-    if (actor.kind !== 'anonymous' || context.pool !== pool || context.deadline > deadline)
-      throw new TypeError('Book search opening does not cover this reader');
-    const eligibility = globalReadEligibility('subject:read');
-    retainGlobalReadPreparation(actor, context, eligibility, observed, clock);
-    return eligibility;
-  };
+  const eligibility = globalReadEligibility('subject:read');
+  retainGlobalReadPreparation(actor, context, eligibility, row.kind === null ? null : { kind: row.kind }, {
+    at: instant,
+    databaseAt: row.databaseAt,
+    observedAt,
+  });
+  return eligibility;
 }
 
 /** Related-read floor for a bounded summary page: visibility alone, one exact subject point each. */

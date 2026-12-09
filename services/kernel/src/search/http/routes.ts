@@ -44,11 +44,7 @@ import type { createApp } from '../../http/app.ts';
 import { actionCatalogue, requiresNativeAdmission, type AdmissionYield } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
-import {
-  globalReadEligibility,
-  openAnonymousBookSearch,
-  withBookSearchGlobalVerification,
-} from '../../semantic/eligibility.ts';
+import { globalReadEligibility, openAnonymousBookSearch } from '../../semantic/eligibility.ts';
 import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
@@ -177,13 +173,8 @@ export function searchRoutes<App>(
   const { fill } = catalogueResponses;
   const bookRankOpenings = createStockBookRankOpenings<
     { needsAdvanced: boolean; check: AccessCheck },
-    DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage,
-    Awaited<ReturnType<typeof openAnonymousBookSearch>>
-  >((deadline) =>
-    includeEligibility
-      ? openAnonymousBookSearch(pool, deadline, bookSearchOpeningGroups, clock())
-      : admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), deadline),
-  );
+    DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage
+  >((deadline) => admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), deadline));
   const bookRankContinuations = createBookRankContinuations();
 
   const trending = createTrendingSearchesService({ pool, clock });
@@ -589,20 +580,22 @@ export function searchRoutes<App>(
             },
           });
         }
-        async function prepareMixed(
-          permit: AdmissionYield,
-          groupsOpened?: true | Awaited<ReturnType<typeof openAnonymousBookSearch>>,
-        ) {
-          let openEligibility = typeof groupsOpened === 'function' ? groupsOpened : undefined;
+        async function prepareMixed(permit: AdmissionYield, groupsOpened?: true) {
+          let eligibility: ReturnType<typeof globalReadEligibility> | undefined;
           const { needsAdvanced } = await admitOpening(
-            groupsOpened ? true : undefined,
+            groupsOpened,
             includeEligibility
               ? async () => {
-                  openEligibility = await openAnonymousBookSearch(pool, job.deadline, bookSearchOpeningGroups, clock());
+                  eligibility = await openAnonymousBookSearch(
+                    actor,
+                    { pool, deadline: job.deadline },
+                    bookSearchOpeningGroups,
+                    clock(),
+                  );
                 }
               : undefined,
           );
-          const check = await prepare(permit, openEligibility?.(actor, { pool, deadline: job.deadline }));
+          const check = await prepare(permit, eligibility);
           if (
             !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
               deadlineError: () => new ProblemError('deadline_exceeded'),
@@ -643,14 +636,12 @@ export function searchRoutes<App>(
           const checkBook = (client: Parameters<AccessCheck>[0], includePeers = false) =>
             withCurrentExposureGroups(client, bookSearchOpeningGroups, clock, async (groups, time) => {
               if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
+              if (!(await check(client, time))) throw new ProblemError('forbidden');
               if (includePeers && share) {
-                await withBookSearchGlobalVerification(client, time, async () => {
-                  if (!(await check(client, time))) throw new ProblemError('forbidden');
-                  const current = new Set<string>();
-                  for (const peer of share.peers) if (await peer.check(client, time)) current.add(peer.member.id);
-                  authorized = current;
-                });
-              } else if (!(await check(client, time))) throw new ProblemError('forbidden');
+                const current = new Set<string>();
+                for (const peer of share.peers) if (await peer.check(client, time)) current.add(peer.member.id);
+                authorized = current;
+              }
               bookDisclosure.state = 'checked';
             });
           const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(

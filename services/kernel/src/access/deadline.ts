@@ -40,17 +40,9 @@ async function boundWork<T>(deadline: number, work: () => Promise<T>, boundTrans
   }
 }
 
-const deadlineClients = new WeakMap<AccessClient, AccessClient>();
-
-/** Check custody without returning an unbounded client to the caller. */
-export function usesAccessClient(client: AccessClient, original: AccessClient): boolean {
-  return client === original || deadlineClients.get(client) === original;
-}
-
 /** Preserve pg's decoding capabilities when wrapping reylo's query transport. */
 export function deadlineClient(client: AccessClient, deadline: number): AccessClient {
   const bounded = Object.create(client) as AccessClient;
-  deadlineClients.set(bounded, client);
   const boundTransport = boundedReadCoversDeadline(client, deadline);
   bounded.query = ((query: QueryConfig | string, values?: unknown[]) => {
     const config = {
