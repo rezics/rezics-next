@@ -181,12 +181,10 @@ export type GlobalReadAction = 'subject:read' | 'definitions:read' | 'presentati
 
 const globalReadActions: ReadonlySet<string> = new Set(['subject:read', 'definitions:read', 'presentation:read']);
 
-const bookSearchGlobalVerification = new AsyncLocalStorage<{
-  client: ResourceEligibilityVerifyContext<unknown>['client'];
-  time: AuthoritativeTime;
-  active: boolean;
-  current?: Promise<boolean>;
-}>();
+const bookSearchGlobalVerification = new WeakMap<
+  AuthoritativeTime,
+  { client: ResourceEligibilityVerifyContext<unknown>['client']; current?: Promise<boolean> }
+>();
 
 /** The shared Book FINAL lends its client and live time to all independent Access checks. */
 export async function withBookSearchGlobalVerification<T>(
@@ -194,11 +192,13 @@ export async function withBookSearchGlobalVerification<T>(
   time: AuthoritativeTime,
   check: () => Promise<T>,
 ): Promise<T> {
-  const observation = { client, time, active: true };
+  if (bookSearchGlobalVerification.has(time)) throw new TypeError('Book search Global verification is already open');
+  // Queued members restore their original request context. The live native time carries this shared cut.
+  bookSearchGlobalVerification.set(time, { client });
   try {
-    return await bookSearchGlobalVerification.run(observation, check);
+    return await check();
   } finally {
-    observation.active = false;
+    bookSearchGlobalVerification.delete(time);
   }
 }
 
@@ -232,12 +232,11 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
   const verify = measured<Verify<{ kind: string } | null>, boolean>(
     ({ resource }) => pointWork(resource, bytes({ '?column?': 1 }), false),
     async ({ client, resource: identity, actor, time, work }) => {
-      const shared = bookSearchGlobalVerification.getStore();
+      const shared = time && bookSearchGlobalVerification.get(time);
       const input = { route: identity.route, context_id: identity.id };
       if (
-        shared?.active &&
+        shared &&
         usesAccessClient(client, shared.client) &&
-        shared.time === time &&
         actor.kind === 'anonymous' &&
         action === 'subject:read' &&
         !work
