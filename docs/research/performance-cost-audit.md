@@ -588,6 +588,45 @@ bash .temp/neon-performance-audit/neon-direct-batch/economy-match-growth/run.sh 
 [Native growth and settlement log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/economy-match-growth/mounted-native-4faf100a0f93c7184ec996645ca258c7655afd02.log) ·
 [Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/economy-match-growth/mounted-native-4faf100a0f93c7184ec996645ca258c7655afd02.jsonl)
 
+### Messaging delivery growth
+
+C `mxfkmoxg-d337db2e` at `6d98e6e437db5` passed one native
+case with 23 assertions and zero reruns. The case grows unrelated
+conversations, memberships, messages and delivery history with
+eight messages and eight changes per inbox. One foreground send
+locks the current conversation, commits the message and emits
+the durable changes and notification hint to two active recipients.
+Replaying the original client message ID returns the same message
+without appending a second change. The recipient read returns the
+exact message, preserves the enabled notification and advances the
+bound cursor by one position.
+
+| Unrelated inboxes | Send rows / blocks / statements | Replay rows / blocks / statements | One-item delivery rows / blocks / statements |
+| ---: | ---: | ---: | ---: |
+| 64 | 1,040 / 153 / 6 | 264 / 12 / 3 | 134 / 9 / 1 |
+| 512 | 12 / 106 / 6 | 7 / 21 / 3 | 4 / 13 / 1 |
+| 4,096 | 13 / 111 / 6 | 8 / 23 / 3 | 4 / 13 / 1 |
+
+The small-population plans examined more rows. The observed rows
+and statements stayed within the constant-work bound and blocks
+within the logarithmic bound. This receipt fixes the recipient
+count and the returned page. It measures the native store and
+delivery costs with a fixed admitted sender. The existing 17-case,
+252-assertion mounted and poll receipt supplies the live authority,
+committed wake, lost wake fallback, device cursor and waiter
+saturation coverage. The covered Messaging sources and fixtures
+have no changes between the two receipts.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/messaging-delivery-growth/run.sh 6d98e6e437db5 \
+  test/messaging/delivery-growth.test.ts
+```
+
+[Native fixture](../../services/kernel/test/messaging/delivery-growth.test.ts) ·
+[C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/messaging-delivery-growth/mounted-native-6d98e6e437db53a120f716aade42c4ab8c88ae29.log) ·
+[C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/messaging-delivery-growth/mounted-native-6d98e6e437db53a120f716aade42c4ab8c88ae29.jsonl) ·
+[Mounted and poll receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/messaging-commit-wake-final.log)
+
 ### Zone growth and prerequisite checks
 
 B `mxfdwwqh-b11aa9a5` at `495ef9c3e4259` passed the mounted

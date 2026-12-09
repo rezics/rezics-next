@@ -137,7 +137,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Wake Messaging from its committed owner effect | Adopted | `07130bf576972` and `e09311e3d5ecc` preserve recipient validation and committed wake. |
 | Establish Economy matching growth costs | Adopted | `4faf100a0f93c` batches order updates. C measured constant statements across 64, 512 and 4,096 unrelated instruments and closed orders, including real contention and exact replay. [Matching growth](../../research/performance-cost-audit.md#economy-spot-matching-growth) |
 | Establish Geo query growth costs | Open | The mounted spatial operations need an audited three-scale input. |
-| Establish Messaging growth costs | Open | The committed wake passes its control; installed messaging fan-out needs a scale audit. |
+| Establish Messaging growth costs | Adopted | `6d98e6e437db5` measured native send, exact replay and one-item delivery at 64, 512 and 4,096 unrelated inboxes. The existing mounted receipt covers committed wake, cursor and permission. [Messaging growth](../../research/performance-cost-audit.md#messaging-delivery-growth) |
 | Establish Footprint growth costs | Open | Include external Steam latency and connection lifetime in the owner receipt. |
 | Establish Incentive growth costs | Open | The mounted domain needs a three-scale receipt. |
 | Establish Achievement growth costs | Open | The mounted domain needs a three-scale receipt. |
