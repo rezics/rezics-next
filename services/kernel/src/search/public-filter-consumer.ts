@@ -105,6 +105,7 @@ import {
   subjectIndexName,
   discoveryIndexName,
   discoveryPhysicalTargetMatches,
+  observeBookPhysicalTarget,
   readCalendarPhysicalIndexUuid,
   readSubjectCreditMappingFormatForIndex,
 } from './indices.ts';
@@ -2314,8 +2315,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (bookCheck !== 'current') {
           // Rank reservation checks the publication after commit. The native
           // page seal owns its separate Book view and active release check.
-          if (!(await discoveryPhysicalTargetMatches(m.native, scope, bookCheck === 'rank' ? 'canonical' : 'current')))
-            throw new ConsumerFailure('incarnation_changed');
+          m.check();
+          // Every member keeps its original logical work limit. Only the transport is shared.
+          m.cost.engineRequests++;
+          const observed = await observeBookPhysicalTarget(config.search, scope, bookCheck, context.deadline).catch(
+            (error: unknown) => {
+              m.check();
+              throw error;
+            },
+          );
+          m.cost.bytes += observed.bytes;
+          m.check();
+          if (!observed.matches) throw new ConsumerFailure('incarnation_changed');
         } else await qualifyCurrentBookTarget(scope, m);
       } else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       m.check();

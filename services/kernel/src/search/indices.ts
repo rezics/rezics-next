@@ -22,6 +22,7 @@ import {
 } from './release-search-calendar.ts';
 import { creditSearchIndexDefinition, hasCreditIndexFormat } from './credit-search-mapping.ts';
 import { MAX_SUBJECT_GENERATIONS } from './generation-limit.ts';
+import { treeByteLength } from './public-filter-codec.ts';
 
 const PREFIX_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
 
@@ -205,6 +206,8 @@ async function readPhysicalSearchIdentity(
   alias?: string,
   options?: {
     work?: SearchRequestWork;
+    timeoutMs?: number;
+    observeResponse?(body: unknown): void;
     lexical?: boolean;
     requireDiscoveryFormat?: true;
     servingCopies?: true;
@@ -232,13 +235,15 @@ async function readPhysicalSearchIdentity(
     response = await search.request<unknown>('GET', `/${alias ?? index}`, undefined, {
       query: { filter_path: alias ? `*.aliases.${alias},${fields}` : fields },
       ...(options?.work && { work: options.work }),
+      ...(options?.timeoutMs !== undefined && { timeoutMs: options.timeoutMs }),
     });
   } catch (error) {
     if (error instanceof OpenSearchError && error.status === 404) return null;
     throw error;
   }
-  if (response.status === 404) return null;
   const { body } = response;
+  options?.observeResponse?.(body);
+  if (response.status === 404) return null;
   const entry = record(body) ? body[index] : undefined;
   if (response.status !== 200 || !record(body))
     throw new SearchUnavailableError('Discovery physical identity is unavailable');
@@ -285,9 +290,11 @@ export async function readCalendarPhysicalIndexUuid(search: OpenSearch, index: s
   return physical.uuid;
 }
 
+type DiscoveryPhysicalTarget = Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>;
+
 export async function discoveryPhysicalTargetMatches(
   search: OpenSearch,
-  target: Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>,
+  target: DiscoveryPhysicalTarget,
   mode: 'current' | 'historical' | 'canonical' = 'current',
 ): Promise<boolean> {
   return (await matchDiscoveryPhysicalTarget(search, target, mode)) !== null;
@@ -295,7 +302,7 @@ export async function discoveryPhysicalTargetMatches(
 
 export async function matchDiscoveryPhysicalTarget(
   search: OpenSearch,
-  target: Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>,
+  target: DiscoveryPhysicalTarget,
   mode: 'current' | 'historical' | 'canonical' = 'current',
   servingCopies?: true,
 ): Promise<DiscoveryPhysicalIdentity | null> {
@@ -305,12 +312,82 @@ export async function matchDiscoveryPhysicalTarget(
     undefined,
     { ...(mode === 'canonical' && { requireDiscoveryFormat: true }), ...(servingCopies && { servingCopies }) },
   );
+  return matchingDiscoveryIdentity(physical, target, mode);
+}
+
+function matchingDiscoveryIdentity(
+  physical: DiscoveryPhysicalIdentity | null,
+  target: DiscoveryPhysicalTarget,
+  mode: 'current' | 'historical' | 'canonical',
+): DiscoveryPhysicalIdentity | null {
   return physical?.uuid === target.uuid &&
     physical.incarnation === target.incarnation &&
     (physical.calendarFormat === CALENDAR_INDEX_FORMAT ||
       (mode === 'historical' && physical.calendarFormat === LEGACY_CALENDAR_INDEX_FORMAT))
     ? physical
     : null;
+}
+
+type BookPhysicalRead = Readonly<{ matches: boolean; bytes: number }>;
+type BookPhysicalReader = Readonly<{
+  deadline: number;
+  answer: PromiseWithResolvers<BookPhysicalRead>;
+}>;
+const bookPhysicalReaders = new WeakMap<OpenSearch, Map<string, BookPhysicalReader[]>>();
+
+/** Each rank or FINAL cohort gets an independent physical observation after its enrollment closes. */
+export function observeBookPhysicalTarget(
+  search: OpenSearch,
+  target: DiscoveryPhysicalTarget,
+  phase: 'rank' | 'seal',
+  deadline: number,
+): Promise<BookPhysicalRead> {
+  const index = discoveryIndexName(target.prefix, target.generation);
+  const key = JSON.stringify([phase, index, target.uuid, target.incarnation]);
+  const waiting = bookPhysicalReaders.get(search) ?? new Map<string, BookPhysicalReader[]>();
+  bookPhysicalReaders.set(search, waiting);
+  const mode = phase === 'rank' ? 'canonical' : 'current';
+  const read = async (until: number): Promise<BookPhysicalRead> => {
+    const timeoutMs = until - Date.now();
+    if (timeoutMs <= 0) throw new SearchUnavailableError('Book physical observation deadline');
+    let bytes = 0;
+    const physical = await readPhysicalSearchIdentity(search, index, undefined, {
+      ...(mode === 'canonical' && { requireDiscoveryFormat: true }),
+      timeoutMs,
+      observeResponse: (body) => {
+        bytes = treeByteLength(body, 'value');
+      },
+    });
+    return { matches: matchingDiscoveryIdentity(physical, target, mode) !== null, bytes };
+  };
+  const cohort = waiting.get(key) ?? [];
+  if (cohort.length >= 16) return read(deadline);
+  const answer = Promise.withResolvers<BookPhysicalRead>();
+  cohort.push({ deadline, answer });
+  if (cohort.length === 1) {
+    waiting.set(key, cohort);
+    setImmediate(() => {
+      waiting.delete(key);
+      const now = Date.now();
+      const eligible = cohort.filter((member) => {
+        if (member.deadline > now) return true;
+        member.answer.reject(new SearchUnavailableError('Book physical observation deadline'));
+        return false;
+      });
+      if (!eligible.length) return;
+      const until = Math.min(...eligible.map((member) => member.deadline));
+      const shared = read(until);
+      for (const member of eligible) {
+        member.answer.resolve(
+          shared.catch((error: unknown) => {
+            if (until <= Date.now() && member.deadline > Date.now()) return read(member.deadline);
+            throw error;
+          }),
+        );
+      }
+    });
+  }
+  return answer.promise;
 }
 
 async function createIndex(

@@ -10,10 +10,11 @@ import { documentActions } from '../../src/search/document.ts';
 import {
   createDiscoveryIndex,
   matchDiscoveryPhysicalTarget,
+  observeBookPhysicalTarget,
   readDiscoveryPhysicalIdentity,
   requireDiscoveryIndexFormat,
 } from '../../src/search/indices.ts';
-import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { createOpenSearch, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
 import { subjectPartition, type IndexedSubject } from '../../src/search/source.ts';
 import { routeOf } from '../../src/route/route.ts';
 
@@ -68,6 +69,100 @@ test('canonical discovery retains precise calendar facts and rejects a damaged i
   const incomplete = structuredClone(mapping.mappings);
   delete incomplete.properties.credited_names;
   expect(hasDiscoveryDocumentFormat(incomplete)).toBe(false);
+});
+
+test('fresh Book checks coalesce only same-phase readers enrolled before native dispatch', async () => {
+  const target = { prefix: 'test-', generation: 2, uuid: 'native-uuid', incarnation: 'allocation' };
+  const index = 'test-discovery-g2';
+  const reached = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let uuid = target.uuid;
+  let calls = 0;
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      expect(new URL(request.url).pathname).toBe('/' + index);
+      const requestNumber = ++calls;
+      const mapping = discoveryIndexDefinition().mappings;
+      const body = {
+        [index]: {
+          settings: { index: { uuid } },
+          mappings: { ...mapping, _meta: { ...mapping._meta, incarnation: target.incarnation } },
+        },
+      };
+      if (requestNumber === 1) {
+        reached.resolve();
+        await release.promise;
+      }
+      return Response.json(body);
+    },
+  });
+  const search = createOpenSearch(server.url.href);
+  const deadline = Date.now() + 2000;
+  const check = (phase: 'rank' | 'seal') => observeBookPhysicalTarget(search, target, phase, deadline);
+  try {
+    const before = Promise.all([check('seal'), check('seal')]);
+    await reached.promise;
+    expect(calls).toBe(1);
+    uuid = 'replacement-uuid';
+    const [late, rank] = await Promise.all([check('seal'), check('rank')]);
+    expect(calls).toBe(3);
+    expect(late.matches).toBe(false);
+    expect(rank.matches).toBe(false);
+    release.resolve();
+    const settled = await before;
+    expect(settled).toEqual([
+      { matches: true, bytes: expect.any(Number) },
+      { matches: true, bytes: expect.any(Number) },
+    ]);
+    expect(settled[0]!.bytes).toBeGreaterThan(0);
+    const stale = await Promise.all([check('seal'), check('seal')]);
+    expect(stale.every(({ matches }) => !matches)).toBe(true);
+    expect(calls).toBe(4);
+  } finally {
+    release.resolve();
+    server.stop(true);
+  }
+});
+
+test('a short Book check deadline leaves a later member a fresh observation', async () => {
+  const target = { prefix: 'test-', generation: 2, uuid: 'native-uuid', incarnation: 'allocation' };
+  const index = 'test-discovery-g2';
+  const requests: number[] = [];
+  const { mappings } = discoveryIndexDefinition();
+  const search: OpenSearch = {
+    async request<T>(...[, , , options]: Parameters<OpenSearch['request']>) {
+      const budget = options!.timeoutMs!;
+      requests.push(budget);
+      if (requests.length === 1) {
+        await Bun.sleep(budget + 10);
+        throw new SearchUnavailableError();
+      }
+      return {
+        status: 200,
+        body: {
+          [index]: {
+            settings: { index: { uuid: target.uuid } },
+            mappings: { ...mappings, _meta: { ...mappings._meta, incarnation: target.incarnation } },
+          },
+        } as T,
+      };
+    },
+    async bulk() {
+      throw new Error('A physical identity read never writes');
+    },
+  };
+  const now = Date.now();
+  const [early, late] = await Promise.allSettled([
+    observeBookPhysicalTarget(search, target, 'seal', now + 200),
+    observeBookPhysicalTarget(search, target, 'seal', now + 2000),
+  ]);
+  expect(early.status).toBe('rejected');
+  expect(late).toMatchObject({ status: 'fulfilled', value: { matches: true } });
+  expect(requests).toHaveLength(2);
+  expect(requests[0]).toBeLessThanOrEqual(200);
+  expect(requests[1]).toBeGreaterThan(200);
 });
 
 test('new physical discovery generations allocate one complete canonical mapping', async () => {
