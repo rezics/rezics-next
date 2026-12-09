@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **96 are closed**, with 58 adopted and 38 excluded. The remaining 34 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **97 are closed**, with 59 adopted and 38 excluded. The remaining 33 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -136,7 +136,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Split route feature graphs from root assets and qualify the first-screen budget | Open | `739be91f0aacb` defers the purchase component graph to the Subject slot. C emitted a separate 27.64 kB gzip client chunk. The complete first-screen transfer and hydration budgets still need a browser receipt. [Asset evidence](neon-qualification.md#subject-purchase-assets) |
 | Wake Messaging from its committed owner effect | Adopted | `07130bf576972` and `e09311e3d5ecc` preserve recipient validation and committed wake. |
 | Establish Economy matching growth costs | Adopted | `4faf100a0f93c` batches order updates. C measured constant statements across 64, 512 and 4,096 unrelated instruments and closed orders, including real contention and exact replay. [Matching growth](../../research/performance-cost-audit.md#economy-spot-matching-growth) |
-| Establish Geo query growth costs | Open | `69d4e34c7f148` and `b2981f1026b44` have three-scale native evidence and a dense radius control. Mounted Kernel disclosure and revocation are being qualified on the same source. [Native Geo growth](../../research/performance-cost-audit.md#geo-scoped-native-work) |
+| Establish Geo query growth costs | Adopted | `69d4e34c7f148` and `b2981f1026b44` use exact scoped keys and bound dense radius work. The three-scale native audit and mounted Kernel Geo, Search, Zone and withdrawal checks pass. [Geo growth and mounted receipt](../../research/performance-cost-audit.md#geo-scoped-native-work) |
 | Establish Messaging growth costs | Adopted | `6d98e6e437db5` measured native send, exact replay and one-item delivery at 64, 512 and 4,096 unrelated inboxes. The existing mounted receipt covers committed wake, cursor and permission. [Messaging growth](../../research/performance-cost-audit.md#messaging-delivery-growth) |
 | Establish Footprint growth costs | Open | Include external Steam latency and connection lifetime in the owner receipt. |
 | Establish Incentive growth costs | Open | The mounted domain needs a three-scale receipt. |

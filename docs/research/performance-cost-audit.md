@@ -670,6 +670,14 @@ publication. `277285cc7f927` tests direct Geo disclosure first
 and separates the initial publication wait before the
 Search-dependent steps.
 
+C `mxflrga3-099e152b` at `277285cc7f927` passed that mounted
+journey with 166 assertions and zero reruns. It exercised the
+current PostGIS batch, exact viewport and clusters, SDK and
+Zone results, scoped Search, retained cursor and profile
+visibility after revocation. The command took 166.62 seconds.
+The 103.84-second test file includes the live Search
+publication prerequisite.
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/geo-native-growth/run.sh \
   /home/edge/.codex/worktrees/rezics-performance-next/rezics-next --regression
@@ -679,7 +687,9 @@ bash .temp/neon-performance-audit/neon-direct-batch/geo-native-growth/run-mounte
 
 [Control output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/geo-native-growth/audit-local.log) ·
 [Candidate scale output and native regressions](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/geo-native-growth/audit-local-b2981f1026b44.log) ·
-[First mounted attempt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/geo-native-growth/mounted-native-b2981f1026b44f37cb9ca7a954c2cab02c12fcf5.log)
+[First mounted attempt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/geo-native-growth/mounted-native-b2981f1026b44f37cb9ca7a954c2cab02c12fcf5.log) ·
+[Passing mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/geo-native-growth/mounted-native-277285cc7f9275bd9d7a8b2fcc1a51be9ec046b8.log) ·
+[Mounted receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/geo-native-growth/mounted-native-277285cc7f9275bd9d7a8b2fcc1a51be9ec046b8.jsonl)
 
 ### Zone growth and prerequisite checks
 
