@@ -4,7 +4,14 @@ import type { Pool, PoolClient } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
 import type { ContentImportedFieldGroup, ContentQueryClient } from './contract/domain-ports.ts';
 import { importedTupleRouteOf } from './adapters/imported-route.ts';
-import { readFences, readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
+import {
+  readActiveFencesInSnapshot,
+  readFences,
+  readFencesInSnapshot,
+  SourceFenceHomeUnavailableError,
+  type SourceFence,
+  type SourceFenceTuple,
+} from '../content/source-fences.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { partitionOf } from '../route/route.ts';
@@ -179,7 +186,7 @@ export async function fencedIds(
   client: Pick<PoolClient, 'query'>,
   routeKey: Uint8Array,
   rows: readonly { id: string; source: CandidateSource | null }[],
-  requireActiveOwner = false,
+  requireActiveOwner: boolean | 'in-fence-read' = false,
 ): Promise<Set<string>> {
   const tuples: SourceFenceTuple[] = [];
   const owners = new Map<string, string[]>();
@@ -201,19 +208,26 @@ export async function fencedIds(
     }
   }
   if (tuples.length === 0) return new Set();
-  if (requireActiveOwner) {
+  const combineOwnerCheck = requireActiveOwner === 'in-fence-read' && tuples.length <= 100;
+  if (requireActiveOwner && !combineOwnerCheck) {
     const homes = [...new Set(tuples.map(({ route }) => partitionOf(route)))];
     const partitions = await readPartitions(client, homes);
     if (partitions.length !== homes.length || partitions.some((partition) => partition.writeState !== 'active'))
       throw new FencePending();
   }
   const gone = new Set<string>();
-  for (let offset = 0; offset < tuples.length; offset += 100) {
-    const fences = await readFencesInSnapshot(client, tuples.slice(offset, offset + 100));
-    for (const fence of fences) {
-      if (!fence.takenDown) continue;
-      for (const id of owners.get(fenceKey(fence)) ?? []) gone.add(id);
+  const readSnapshotFences = combineOwnerCheck ? readActiveFencesInSnapshot : readFencesInSnapshot;
+  try {
+    for (let offset = 0; offset < tuples.length; offset += 100) {
+      const fences = await readSnapshotFences(client, tuples.slice(offset, offset + 100));
+      for (const fence of fences) {
+        if (!fence.takenDown) continue;
+        for (const id of owners.get(fenceKey(fence)) ?? []) gone.add(id);
+      }
     }
+  } catch (error) {
+    if (error instanceof SourceFenceHomeUnavailableError) throw new FencePending();
+    throw error;
   }
   return gone;
 }

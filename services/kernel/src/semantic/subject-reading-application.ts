@@ -2790,7 +2790,7 @@ async function readAdmittedSubjectPage(
               client,
               routeKey,
               sources.map((source, index) => ({ id: String(index), source })),
-              true,
+              deferSourceRecords && result.subject.type === 'schema:Book' ? 'in-fence-read' : true,
             );
             if (withdrawn.size) throw new SubjectSourceDisclosureChangedError();
           },

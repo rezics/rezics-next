@@ -2,13 +2,22 @@ import assert from 'node:assert/strict';
 import { expect, spyOn, test } from 'bun:test';
 import { SESSION_HEADER } from '@rezics/operations';
 import type { PoolClient } from 'pg';
+import { tupleRoute } from '../../src/content/imported-contract.ts';
+import readActiveFences from '../../src/content/read-active-source-fence-keys.sql';
 import { Admission } from '../../src/http/admission.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import readSubjectStatement from '../../src/semantic/read-subject.sql';
 import readSupportRevision from '../../src/semantic/subject-read-hidden.sql';
 import { observeSql, type SqlExecution } from '../content/support/sql-observer.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
-import { attributionFixture, cited, registeredBangumi, source, status } from './support/source-record-attribution.ts';
+import {
+  attributionFixture,
+  cited,
+  registeredBangumi,
+  routeKey,
+  source,
+  status,
+} from './support/source-record-attribution.ts';
 
 const supportReads = (sql: readonly SqlExecution[]) =>
   sql.filter(({ statement }) => statement === readSupportRevision['~standard'].query.text);
@@ -84,6 +93,8 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
     };
     const fenceReads = (sql: readonly SqlExecution[]) =>
       sql.filter(({ statement }) => statement.includes('FROM content.source_fences AS stored'));
+    const activeFenceReads = (sql: readonly SqlExecution[]) =>
+      sql.filter(({ statement }) => statement === readActiveFences.sql);
     const takeDown = async (externalId: string) =>
       status(
         await fixture.call('POST', '/v1/sourceFences:takedown', {
@@ -118,6 +129,7 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       expect(missing.body.subject.statements).toEqual({});
       expect(missing.body.related).toEqual({});
       expect(fenceReads(missing.sql)).toHaveLength(2);
+      expect(activeFenceReads(missing.sql)).toHaveLength(1);
 
       status(await fixture.metadata(origin, record), 201);
       const present = await traced(book.id, missing.etag);
@@ -152,9 +164,10 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       );
       expect(holderChecks).toHaveLength(1);
       expect(holderChecks[0]!.parameters).toContain(book.id);
+      expect(activeFenceReads(finalSql)).toEqual([checks[1]!]);
       expect(
         finalSql.filter(({ statement }) => statement.includes('FROM core.partition\nWHERE partition_no = ANY')),
-      ).toHaveLength(1);
+      ).toHaveLength(0);
       expect(finalSql.filter(({ statement }) => statement === 'COMMIT')).toHaveLength(1);
 
       await takeDown(source().external_id);
@@ -162,20 +175,39 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       sameEnvelope(stable, missing.etag);
       expect(stable.raw).toBe(present.raw);
 
-      const pause = observed.hold({ statement: metadata.statement }, 'after');
-      const pending = get(book.id, missing.etag);
+      const duringMetadata = async (change: () => Promise<unknown>) => {
+        const pause = observed.hold({ statement: metadata.statement }, 'after');
+        const pending = traced(book.id, missing.etag);
+        try {
+          await Promise.race([
+            pause.entered,
+            pending.then((value) => {
+              throw new Error('Mounted Detail returned before its native Source metadata hold: ' + value.status);
+            }),
+          ]);
+          await change();
+        } finally {
+          pause.release();
+        }
+        return pending;
+      };
+      const home = partitionOf(tupleRoute(routeKey, origin.source, origin.external_id));
       try {
-        await Promise.race([
-          pause.entered,
-          pending.then((value) => {
-            throw new Error('Mounted Detail returned before its native Source metadata hold: ' + value.status);
-          }),
-        ]);
-        await takeDown(origin.external_id);
+        const moved = await duringMetadata(() =>
+          db.admin.query("UPDATE core.partition SET write_state='moved', moved_to='next' WHERE partition_no=$1", [
+            home,
+          ]),
+        );
+        expect(moved.status, moved.raw).toBe(503);
+        expect(moved.body).toMatchObject({ code: 'semantic_not_ready', retryable: true });
+        expect(activeFenceReads(moved.sql)).toHaveLength(1);
       } finally {
-        pause.release();
+        await db.admin.query("UPDATE core.partition SET write_state='active', moved_to=NULL WHERE partition_no=$1", [
+          home,
+        ]);
       }
-      const held = await pending;
+
+      const held = await duringMetadata(() => takeDown(origin.external_id));
       expect(held.status, held.raw).toBe(503);
       expect(held.body).toMatchObject({ code: 'semantic_not_ready', retryable: true });
       expect(held.policy).toBe('private, no-store');
@@ -184,6 +216,7 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       expect(held.etag).toBeNull();
       expect(held.raw).not.toContain(label);
       expect(held.raw).not.toContain(record.url);
+      expect(activeFenceReads(held.sql)).toHaveLength(1);
       const withdrawn = await traced(book.id, missing.etag);
       sameEnvelope(withdrawn, missing.etag);
       expect(withdrawn.body.subject.labels).toEqual({});

@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { ImportedFieldGroup } from './imported-contract.ts';
 import { partitionOf } from '../route/route.ts';
+import readActiveKeys from './read-active-source-fence-keys.sql';
 import read from './read-source-fences.sql';
 import readKeys from './read-source-fence-keys.sql';
 
@@ -18,6 +19,13 @@ export type SourceFence = SourceFenceTuple &
     takenDownAt?: string;
     takedownId?: string;
   }>;
+
+export class SourceFenceHomeUnavailableError extends Error {
+  constructor() {
+    super('Source fence home is unavailable');
+    this.name = 'SourceFenceHomeUnavailableError';
+  }
+}
 
 const sourcePattern = /^[a-z][a-z0-9_-]{0,31}$/;
 const controls = /[\u0000-\u001f\u007f-\u009f]/u;
@@ -45,10 +53,18 @@ export async function readFencesInSnapshot(
   return readSourceFences(client, tuples, 'database');
 }
 
+/** Prove each exact tuple's active home in the caller's already-held snapshot. */
+export async function readActiveFencesInSnapshot(
+  client: Pick<PoolClient, 'query'>,
+  tuples: readonly SourceFenceTuple[],
+): Promise<readonly SourceFence[]> {
+  return readSourceFences(client, tuples, 'active-database');
+}
+
 async function readSourceFences(
   client: Pick<PoolClient, 'query'>,
   tuples: readonly SourceFenceTuple[],
-  scope: 'home' | 'database',
+  scope: 'home' | 'database' | 'active-database',
 ): Promise<readonly SourceFence[]> {
   if (!Array.isArray(tuples) || tuples.length > 100) throw new RangeError('At most 100 source fence tuples');
   const homes = new Map<string, number>();
@@ -81,13 +97,14 @@ async function readSourceFences(
   }
   if (requested.size === 0) return [];
   const groups = Map.groupBy(requested.values(), (tuple) => (scope === 'home' ? partitionOf(tuple.route) : null));
-  const stored = new Map<string, (typeof read)['~reylo']['element']>();
+  type FenceRow = Omit<(typeof readActiveKeys)['~reylo']['element'], 'ownerActive'> & { ownerActive?: boolean | null };
+  const stored = new Map<string, FenceRow>();
   for (const [partition, tuples] of groups) {
     const values: Record<string, unknown> = { partition, tuples: JSON.stringify(tuples) };
     // Use the compiled typed statement directly: run() also issues periodic
     // catalogue freshness queries, which do not belong in an exact fact read.
-    const query = partition === null ? readKeys : read;
-    const { rows } = await client.query<(typeof read)['~reylo']['element']>(
+    const query = scope === 'active-database' ? readActiveKeys : partition === null ? readKeys : read;
+    const { rows } = await client.query<FenceRow>(
       query.sql,
       query.params.map((name) => values[name]),
     );
@@ -95,6 +112,7 @@ async function readSourceFences(
   }
   return ordered.map((tuple) => {
     const row = stored.get(exactKey(tuple));
+    if (scope === 'active-database' && row?.ownerActive !== true) throw new SourceFenceHomeUnavailableError();
     return {
       ...tuple,
       takenDown: row?.takenDown ?? false,
