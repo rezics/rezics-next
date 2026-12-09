@@ -7883,11 +7883,28 @@ preflight passed all four native subject inputs, admitted all four
 filters and confirmed that the three adjacent values round to the
 same double. The failed run provided no final wire verdict.
 
+C `mxfsj9c1-f9c0fa11` at `5e07ac5bc4f7e` passed all four raw
+candidate recall checks and all four final Discovery comparisons.
+Both positive and negative Discovery responses matched the scaled
+integer oracle, with every returned amount preserving its exact
+text. The grouped command made 29 assertions and exited 1 because
+all four legacy Catalogue requests stopped at prepared capture
+with `index_not_ready`. The text-only controls returned 200. The
+existing numeric-range controls also stopped at prepared capture
+with `index_not_ready`. One exact case recorded `source_pending`.
+This isolates the remaining Catalogue test boundary to native
+preparation before quantity settlement. It leaves Catalogue wire
+correctness, the pinned publication path and index narrowing
+unqualified. The next Catalogue check must observe completion of
+the native preparation job before comparing results. The existing
+Discovery and raw-candidate receipts cover these unchanged inputs.
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/detail-decimal/run.sh 330689be02077 test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
 bun run --cwd services/kernel typecheck --emit-client --generate-only
 bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh 9cef6ffdaf229 test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
 bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh d6bd2e2bcac3a test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
+bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh 5e07ac5bc4f7e test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
 bun test --cwd apps/web --dots tests/condition-range-drafts.test.tsx
 bun test --cwd apps/web --dots tests/type-presentation.test.ts -t '^supplied facts retain'
 ```
@@ -7895,7 +7912,8 @@ bun test --cwd apps/web --dots tests/type-presentation.test.ts -t '^supplied fac
 [Generated types and candidate log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/native-330689be02077097ae8e703a486e397de91134a6.log) ·
 [Source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/native-330689be02077097ae8e703a486e397de91134a6.jsonl) ·
 [Web baseline diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/web-baseline-local.log) ·
-[First final-wire diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/mounted-native-9cef6ffdaf2298103b5ebe127a34a29c4c2cafdc.log)
+[First final-wire diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/mounted-native-9cef6ffdaf2298103b5ebe127a34a29c4c2cafdc.log) ·
+[Discovery oracle and Catalogue controls](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/mounted-native-5e07ac5bc4f7e6e9a0ac8e366da8708ea33c7165.log)
 
 #### Shared current Book foreign reference
 
