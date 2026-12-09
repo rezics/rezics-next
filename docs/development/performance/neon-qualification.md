@@ -9297,6 +9297,26 @@ were outside this ingress fixture.
 
 [Driver, commands and shared-port receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/shared-port-ordinary/final-receipt.md)
 
+#### Shared-port parser limit and listener memory
+
+At `aea717c94bf41`, two production listeners on the same loopback
+port charged 133,868,464 of 133,868,464 shared parser bytes. The
+39 original requests completed with the expected schema error.
+The extra request at the limit returned 503 with `Retry-After: 1`.
+All 15 health checks and 45 signed missing-account requests
+received their expected responses. Both listeners performed
+native Account reads. The parser reservation and database sessions
+reached zero after drain and shutdown.
+
+Group RSS reached 1,747,056 KiB while bodies finished, compared
+with a median of 1,417,376 KiB when the counter was full and the
+clients held their first bytes. This measures the full listener
+process through the same parser allowance. Transport allocation
+attribution, internal queue depth and sustained memory across
+repeated near-cap waves remain open.
+
+[Shared-port limit command, results and cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/shared-port-near-cap/final-receipt.md)
+
 #### Declared-body buffering control
 
 A local control at `d2d1fb1fc95bf` compared the owned-body reader
@@ -9740,3 +9760,45 @@ REYLO_CONFIG="$PWD/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-ho
 [Custody result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/custody-tests.log) ·
 [Compiler diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/typecheck-final.log) ·
 [Source position results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-fused-final/source-position-tests.log)
+
+### Review publication work does not change Book anchors
+
+The instrumented mounted run at `aea717c94bf41` passed all
+426 assertions on durable PostgreSQL 19 with native OpenSearch
+and both publishers. The newly eligible predecessor returned
+the exact expanded page in 716.89 ms with zero restarts. A
+different fresh search restarted once after durable Book creation
+and returned its exact expanded page in 554.58 ms. The refused
+home advanced from position 6 to 7 in epoch 1. The exact native
+outbox suffix contained one standalone
+`com.rezics.content.review-discovery.progress.v1` notification.
+
+Both producers of this notification write the Content work
+cursor. Review discovery data changes each have their own
+durable envelope. `79cc0e6c1a329` accepts the registered
+standalone notification for a Book anchor when its subject,
+partition route and version are valid. The existing bounded
+suffix must still be complete and stay in the original epoch.
+Candidate anchors, whole-query rank, current Access and
+Source FINAL still have their own checks.
+
+The focused native case passed 38 assertions on `79cc0e6c1a329`.
+The actual Content producer advanced its work cursor for a real
+Book creation. Both native Book anchor readers carried continuity
+across that event. Both refused the same payload with a foreign
+home route, and the current withdrawal still retired the anchor.
+The first focused command used Bun's five-second default and
+timed out while preparing the isolated fixture. The rerun set
+the native test timeout to 90 seconds and completed in 37.50 seconds.
+The mounted HTTP receipt above is the instrumented control.
+The patch has no new mixed A score.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/run.sh aea717c94bf41
+bash .temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/review-run.sh 79cc0e6c1a329
+```
+
+[Mounted HTTP result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/tests.log) ·
+[Exact refused outbox interval](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/anchor-suffix.jsonl) ·
+[Focused native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/review-tests.log) ·
+[Initial fixture timeout](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/review-timeout.log)
