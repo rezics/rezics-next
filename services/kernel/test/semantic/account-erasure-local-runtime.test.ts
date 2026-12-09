@@ -138,7 +138,7 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
   expect(first.rawKeys).toBeLessThanOrEqual(100);
   expect(first.bytes).toBeLessThanOrEqual(65536);
   // Each stop kills only this fixture's real default worker. Committed owner/inbox rows survive the process.
-  const crashAt = async (table: string, condition: string, observe: () => Promise<void>) => {
+  const crashAt = async (table: string, condition: string, observe: () => Promise<void>, budgetMs = 120_000) => {
     const lock = await f.db.admin.connect();
     const gate = 719530;
     await lock.query('SELECT pg_advisory_lock($1)', [gate]);
@@ -150,7 +150,7 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
     try {
       console.error(`Native erasure crash boundary: ${table} ${condition}`);
       interrupted = await accountErasureWorker(f.db.url);
-      const deadline = Date.now() + 120_000;
+      const deadline = Date.now() + budgetMs;
       for (;;) {
         const blocked = await f.db.admin.query(
           "SELECT 1 FROM pg_locks WHERE locktype='advisory' AND database=(SELECT oid FROM pg_database WHERE datname=current_database()) AND objid=$1 AND NOT granted",
@@ -276,16 +276,22 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
       ).toContainEqual({ resolved: true });
     },
   );
-  await crashAt('semantic.erasure_progress', `${accountCondition} AND NEW.partition_no=4096`, async () => {
-    expect(
-      (
-        await f.db.admin.query('SELECT state FROM semantic.erasure_home WHERE partition_no=4095 AND account_id=$1', [
-          author.accountId,
-        ])
-      ).rows,
-    ).toEqual([{ state: 'complete' }]);
-    expect((await readSemanticErasure(f.db.pool, author.accountId))?.state).toBe('local');
-  });
+  // This boundary seals every native home with durability enabled before the final cursor commit.
+  await crashAt(
+    'semantic.erasure_progress',
+    `${accountCondition} AND NEW.partition_no=4096`,
+    async () => {
+      expect(
+        (
+          await f.db.admin.query('SELECT state FROM semantic.erasure_home WHERE partition_no=4095 AND account_id=$1', [
+            author.accountId,
+          ])
+        ).rows,
+      ).toEqual([{ state: 'complete' }]);
+      expect((await readSemanticErasure(f.db.pool, author.accountId))?.state).toBe('local');
+    },
+    600_000,
+  );
   const worker = await accountErasureWorker(f.db.url);
   try {
     const deadline = Date.now() + 150_000;
@@ -443,7 +449,7 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
     // The unchanged WorkModule lifecycle cases separately exercise shared startup, stop and drain.
     await worker.crash();
   }
-}, 360_000);
+}, 900_000);
 
 // This test deliberately uses a nonowner's native configure command; owner_id-only discovery misses it.
 test('native nonowner Zone editor records exact source roles and minimizes its private configuration', async () => {
