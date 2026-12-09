@@ -1577,7 +1577,7 @@ async function readSubjectNative(
   summaries: SubjectReadOptions & { deferSourceRecords?: true } = {},
 ): Promise<{
   result: SubjectReadResult;
-  globalRevisionRelease?: { digest: string; release: Release };
+  observedRevisionRelease?: { digest: string; release: Release };
   sourceDisclosure?: SubjectSourceDisclosure;
 } | null> {
   const route = routeOf(id);
@@ -2223,7 +2223,9 @@ async function readSubjectNative(
       selectedSynopsis = { kind: 'unavailable' };
   }
   return {
-    ...(context === GLOBAL_SUBJECT_CONTEXT && { globalRevisionRelease: { digest: layerDigest, release } }),
+    ...((context === GLOBAL_SUBJECT_CONTEXT || layerDigest === rows[0]!.release) && {
+      observedRevisionRelease: { digest: layerDigest, release },
+    }),
     ...(publicDetail && importedSources.length
       ? {
           sourceDisclosure: {
@@ -2566,15 +2568,15 @@ async function readAdmittedSubjectPage(
   if (!read) return { kind: 'not-found' };
   const { result } = read;
 
-  // The Global snapshot already validated the exact effective release for this Subject.
-  // Other Contexts still resolve the stored digest through their current native custody.
+  // The holder proves Global and any Context that uses its exact stored release.
+  // A newly composed Context digest still needs its registered release observation.
   const release =
-    read.globalRevisionRelease?.digest === result.subject.release
-      ? read.globalRevisionRelease.release
+    read.observedRevisionRelease?.digest === result.subject.release
+      ? read.observedRevisionRelease.release
       : await ports.readRelease(pool, result.subject.release);
   if (!release) throw new Error('Subject revision release is missing');
   const { propertyIds, readableIds } = prepareReferences(result.subject);
-  const observedReferences = reuseSnapshotEvidence && read.globalRevisionRelease?.digest === result.subject.release;
+  const observedReferences = reuseSnapshotEvidence && read.observedRevisionRelease?.digest === result.subject.release;
   const includeSummaries =
     observedReferences &&
     result.subject.type === 'schema:Book' &&

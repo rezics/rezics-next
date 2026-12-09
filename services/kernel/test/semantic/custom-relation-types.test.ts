@@ -25,6 +25,7 @@ import { readSubject } from '../../src/semantic/subject.ts';
 import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import releaseExists from '../../src/semantic/definitions-exists.sql';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
@@ -326,6 +327,20 @@ test('a Context without an extension reads the active release unchanged', async 
   expect(unextended!.release).toBe(active!.release);
   const none = await call('GET', `/v1/contexts/${plain}/definitions`);
   expect(none).toEqual({ context: plain, digest: null, head: 0, extension: null });
+  const repeatedReleaseReads: string[] = [];
+  const detail = await withQueryAccounting(
+    {
+      connection: (read) => read(),
+      query(sql, _parameters, read) {
+        if (sql === releaseExists.sql) repeatedReleaseReads.push(sql);
+        return read();
+      },
+    },
+    () => call('GET', `/v1/subjects/${mentor}?context=${plain}`),
+  );
+  expect(detail.subject.release).toBe(baseDigest);
+  expect(detail.subject.statements[mentorOf]).toBeUndefined();
+  expect(repeatedReleaseReads).toEqual([]);
 });
 
 test("a community Context's custom relation type shows in Global only after Global adopts the term and the statements", async () => {
