@@ -255,30 +255,34 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
     type: 'schema:Book',
     labels: { en: 'Refresh fixture Book' },
   });
-  const { thread } = await create<{ thread: { firstPost: { id: string } } }>('/v1/threads', {
-    title: 'Refresh fixture source',
-    body: fromPlainText('Published source for the checkout refresh fixtures.'),
-    licence: 'CC0-1.0',
-    subjectIds: [subject.id],
-    placeId: realm.realmId,
-    visibility: 'published',
-  });
   const commands = createCommerceCommands({ clock: () => new Date(), pool, access });
   const actor = (id: string) => access.authenticate(tokens.get(id)!, { pool, deadline: Date.now() + 15_000 });
-  const offer = (
-    await commands.createOffer(
-      await actor(seller),
-      {
-        postId: thread.firstPost.id,
-        targetSubjectId: subject.id,
-        title: 'Refresh book',
-        currency: 'usd',
-        unitAmountMinor: 1200,
-        taxCode: 'txcd_10302000',
-      },
-      Bun.randomUUIDv7(),
-    )
-  ).value;
+  // Each purchase gets its own Post benefit. A second checkout for the same
+  // benefit correctly conflicts once the buyer already owns it.
+  async function createOffer() {
+    const { thread } = await create<{ thread: { firstPost: { id: string } } }>('/v1/threads', {
+      title: 'Refresh fixture source',
+      body: fromPlainText('Published source for the checkout refresh fixtures.'),
+      licence: 'CC0-1.0',
+      subjectIds: [subject.id],
+      placeId: realm.realmId,
+      visibility: 'published',
+    });
+    return (
+      await commands.createOffer(
+        await actor(seller),
+        {
+          postId: thread.firstPost.id,
+          targetSubjectId: subject.id,
+          title: 'Refresh book',
+          currency: 'usd',
+          unitAmountMinor: 1200,
+          taxCode: 'txcd_10302000',
+        },
+        Bun.randomUUIDv7(),
+      )
+    ).value;
+  }
   let child: ReturnType<typeof Bun.spawn> | undefined;
   let diagnostics = '';
   const notices: Notice[] = [];
@@ -379,7 +383,6 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
       failingReads.add(session);
     },
     buyer,
-    offer,
     request,
     start,
     stop,
@@ -389,6 +392,7 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
     instant,
     finish,
     async checkout() {
+      const offer = await createOffer();
       const response = await request('/v1/orders', buyer, { offerId: offer.id, expectedOfferRevision: offer.revision });
       if (response.status !== 201) throw new Error(`Checkout: ${response.status} ${await response.text()}`);
       const order = (await response.json()).order;
