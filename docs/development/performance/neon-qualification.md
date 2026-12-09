@@ -7820,3 +7820,51 @@ bash .temp/neon-performance-audit/neon-direct-batch/adverse-inverse/run.sh 3d06d
 [Native growth log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/adverse-inverse/mounted-fallback-9fda668d4e9cb75b9a5a1170acc3b9eb50fba4c7.log) ·
 [First-owner check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/adverse-inverse/mounted-native-acc61e3a09096e8388e648ffee57432e257e44d0.log) ·
 [Native cap and refusal checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/adverse-inverse/mounted-native-3d06d53b072dbed7a7bbf21234a8413b2b26889c.log)
+
+### Adverse Commerce provider reconciliation
+
+The old refresh fixtures referenced a Subject-only offer,
+which the mounted Commerce contract refuses. The current
+fixture creates independent authored Post benefits, binds a
+test receipt ring, and runs instrumented faults through the
+production worker entry point. Receipt assertions encode the
+actual buyer, command kind and workflow intent. Each new
+order uses a distinct benefit and each repeated event or
+workflow keeps its original identity.
+
+B run `mxfni7hm-b9e45486` passed the signed intake, forgery,
+deduplication and paid-order recovery case. The finite
+signed outage page passed in `mxfnvy3e-8ab7ee7a`.
+`mxfoa9ny-a9b24809` passed same-Session serialization and
+cross-Session progress. Those grouped runs also recorded
+unreached or failed cases in other fixture paths.
+
+C run `mxfosmef-5bfb7a08` at `77f924232ae8f` passed the
+default worker retry after provider failure, and three
+instrumented cases covering a worker death after the provider
+read, a lost acknowledgement after a native commit, and
+refund/dispute revocation and restoration at equal clocks.
+The file also exposed two stale assertions that expected the
+newer paid observation to have no receipt. Its teardown
+timed out after those failures.
+
+`d3f0f4d58e488` keeps the metadata receipt and confirms that the
+older observation loses native authority. C run
+`mxfoy31h-0e937e1f` passed both cases with 64 assertions.
+The newer observation persists its metadata and exact native
+receipt. Balances and benefit remain correct, and the delayed
+older result produces no receipt or effect. This qualifies the
+selected mounted adverse outcomes. The older direct
+`checkout-refresh-admission` fixture still stops at
+Subject-only offer setup and was outside the focused reruns.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/r09-m12/run-c.sh 77f924232ae8f \
+  test/commerce/default-refresh.test.ts test/commerce/session-refresh-user-cases.test.ts -- \
+  --test-name-pattern '^(default effects serialize|live obsolete|physical worker death|DBOS result loss|new paid refund)'
+bash .temp/neon-performance-audit/neon-direct-batch/r09-m12/run-c.sh d3f0f4d58e488 \
+  test/commerce/session-refresh-user-cases.test.ts -- --test-name-pattern '^live obsolete'
+```
+
+[Provider and commit-loss log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/mounted-native-77f924232ae8ffb874389eb1d368ceff7e5465ec.log) ·
+[Reordered-evidence log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/mounted-native-d3f0f4d58e488c7d3b66bddf46df8354fd555db1.log)
