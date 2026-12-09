@@ -20,7 +20,7 @@ export declare const FactSchema: import("typebox").TUnion<[import("typebox").TOb
     day: import("typebox").TOptional<import("typebox").TInteger>;
 }>, import("typebox").TObject<{
     kind: import("typebox").TLiteral<"quantity">;
-    amount: import("typebox").TNumber;
+    amount: import("typebox").TString;
     unit: import("typebox").TString;
 }>, import("typebox").TObject<{
     kind: import("typebox").TLiteral<"code">;
@@ -204,7 +204,7 @@ export declare function searchHit(): import("typebox").TObject<{
         day: import("typebox").TOptional<import("typebox").TInteger>;
     }>, import("typebox").TObject<{
         kind: import("typebox").TLiteral<"quantity">;
-        amount: import("typebox").TNumber;
+        amount: import("typebox").TString;
         unit: import("typebox").TString;
     }>, import("typebox").TObject<{
         kind: import("typebox").TLiteral<"code">;
@@ -342,7 +342,7 @@ export declare function searchResponse(): import("typebox").TObject<{
             day: import("typebox").TOptional<import("typebox").TInteger>;
         }>, import("typebox").TObject<{
             kind: import("typebox").TLiteral<"quantity">;
-            amount: import("typebox").TNumber;
+            amount: import("typebox").TString;
             unit: import("typebox").TString;
         }>, import("typebox").TObject<{
             kind: import("typebox").TLiteral<"code">;

@@ -354,7 +354,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                     day?: number;
                                 } | {
                                     kind: "quantity";
-                                    amount: number;
+                                    amount: string;
                                     unit: string;
                                 } | {
                                     kind: "code";
@@ -1424,7 +1424,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                     day?: number;
                                 } | {
                                     kind: "quantity";
-                                    amount: number;
+                                    amount: string;
                                     unit: string;
                                 } | {
                                     kind: "code";
@@ -1597,7 +1597,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         day?: number;
                                     } | {
                                         kind: "quantity";
-                                        amount: number;
+                                        amount: string;
                                         unit: string;
                                     } | {
                                         kind: "code";
@@ -1746,7 +1746,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         day?: number;
                                     } | {
                                         kind: "quantity";
-                                        amount: number;
+                                        amount: string;
                                         unit: string;
                                     } | {
                                         kind: "code";
@@ -1899,7 +1899,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         day?: number;
                                     } | {
                                         kind: "quantity";
-                                        amount: number;
+                                        amount: string;
                                         unit: string;
                                     } | {
                                         kind: "code";
@@ -2054,7 +2054,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                     day?: number;
                                 } | {
                                     kind: "quantity";
-                                    amount: number;
+                                    amount: string;
                                     unit: string;
                                 } | {
                                     kind: "code";

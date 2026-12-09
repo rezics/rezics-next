@@ -1,6 +1,7 @@
 import { type CommandPrincipal } from './key.ts';
 export declare const DEFAULT_REQUEST_DEADLINE_MS = 2000;
 import { type Pool, type PoolClient } from 'pg';
+import type { StandardQueryV1 } from 'reylo';
 import type { Actor } from '../request/access.ts';
 export { CommandUnavailableError } from '../access/unavailable.ts';
 import { type CommandWorkAssociation } from './work-context.ts';
@@ -195,6 +196,17 @@ export declare function registerCommandCallback(tx: CommandTransaction, callback
 export declare function hasLiveCommandTransaction(tx: CommandTransaction): boolean;
 /** Mints an authoritative time for a read outside a command, with no command context. */
 export declare function mintReadTime(client: CommandTransaction, clock?: () => Date, pool?: Pool): Promise<AuthoritativeTime>;
+/** Lend a read-only callback the time and evidence returned by one native statement on its client. */
+export declare function withNativeReadTime<Input, Row extends {
+    at: string;
+}, T>(client: CommandTransaction, statement: StandardQueryV1<Input & {
+    at: string;
+}, Row | null, 'postgres'> & {
+    readonly sql: string;
+}, input: Input, options: {
+    clock?: (() => Date) | undefined;
+    name: string;
+}, read: (row: Row, time: AuthoritativeTime) => Promise<T>): Promise<T>;
 export declare class IdempotencyConflictError extends Error {
     readonly partition: number;
     constructor(partition: number);

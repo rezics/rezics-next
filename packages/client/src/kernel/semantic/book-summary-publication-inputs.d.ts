@@ -70,17 +70,24 @@ export declare function bookSummaryClosingObservation(row: BookSummaryClosingRow
 };
 export type BookSummaryClosingObservation = ReturnType<typeof bookSummaryClosingObservation>;
 /** Read live Summary visibility, lookahead and representative inputs on one closing snapshot. */
-export declare function readBookSummaryClosingInputs(client: AccessClient, partitions: readonly number[], subjects: readonly SummaryKey[], representatives: readonly SummaryKey[], lookahead?: string): Promise<{
-    basis: {
-        lineage: string;
-        release: {
-            digest: string;
-            head: number;
-        };
-        homes: SummaryHome[];
-    } | undefined;
-    visible: Set<string>;
-    lookaheadReady: boolean;
-    selected: Map<string, RepresentativeSlot[]>;
+export declare function prepareBookSummaryClosingInputs(partitions: readonly number[], subjects: readonly SummaryKey[], representatives: readonly SummaryKey[], lookahead?: string): (client: AccessClient, databaseDeadline?: string) => Promise<{
+    row: {
+        basis: {
+            lineage: string;
+            release: {
+                digest: string;
+                head: number;
+            };
+            homes: SummaryHome[];
+        } | undefined;
+        visible: Set<string>;
+        lookaheadReady: boolean;
+        selected: Map<string, RepresentativeSlot[]>;
+    };
+    observation?: Readonly<{
+        ids: readonly string[];
+        at: string;
+        live: boolean;
+    }>;
 }>;
 export {};

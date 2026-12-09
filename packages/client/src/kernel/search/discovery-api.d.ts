@@ -302,6 +302,7 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
     /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
     bookDisclosure?: Readonly<{
         check: BookPageDisclosureCheck;
+        checkGroup?: BookPageDisclosureCheck;
         confirmed(): void;
         continued?(cursor: string): void;
     }>;

@@ -1,5 +1,7 @@
-import type { PoolClient } from 'pg';
 import type { BookRankWindowCursor } from './discovery-service.ts';
+import type { CustodyUse } from './public-filter-custody-contract.ts';
+import type { AuthoritativeTime } from '../command/command.ts';
+import type { AccessClient } from '../request/access.ts';
 export type StockBookRankExpiry = Readonly<{
     registration: string;
     incarnation: string;
@@ -11,41 +13,82 @@ export type StockBookRankMember = Readonly<{
     id: string;
     deadline: number;
 }>;
+export type StockBookPagePeer = Readonly<{
+    member: StockBookRankMember;
+    check(client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
+}>;
+export type StockBookPageCursors = Readonly<{
+    next: string;
+    kindsNext: string | null;
+}>;
+export type StockBookPageShare = Readonly<{
+    peers: readonly StockBookPagePeer[];
+    confirm(authorized: ReadonlySet<string>): void;
+    retainCursors(create: () => Promise<StockBookPageCursors>): void;
+}>;
+export type StockBookPageFinal = Readonly<{
+    members: readonly StockBookRankMember[];
+    check(client: AccessClient): Promise<void>;
+}>;
 export type StockBookRankLocator = Omit<BookRankWindowCursor, 'consumed'>;
 export type StockBookRankBorrow = Readonly<{
     rank: StockBookRankLocator;
     member: StockBookRankMember;
+    group: readonly StockBookRankMember[];
 }>;
 export type StockBookRankOpening = Readonly<{
     kind: 'open';
     members: readonly StockBookRankMember[];
+    share?: StockBookPageShare;
     retained(rank: StockBookRankLocator): void;
 }> | (Readonly<{
     kind: 'borrow';
 }> & StockBookRankBorrow);
-export declare function retainStockBookRankWindow(client: Pick<PoolClient, 'query'>, prefix: string, cursor: BookRankWindowCursor, capture: string, deadline: number): Promise<boolean>;
+export type StockBookRankRetention = Readonly<{
+    prefix: string;
+    cursor: BookRankWindowCursor;
+    capture: string;
+    members?: readonly StockBookRankMember[];
+}>;
+export declare function stockBookRankReferenceClose({ prefix, cursor, capture, members }: StockBookRankRetention, use: CustodyUse, deadline: number): {
+    name: string;
+    text: string;
+    values: (string | number | null)[];
+};
 type StockRankRow = {
     payload: string;
     count: number;
     registration: string;
+    expiresAt: string;
     erasureRevision: string;
     writerRevision: string;
     originalCut: Readonly<Record<string, unknown>>;
     currentCut: Readonly<Record<string, unknown>> | null;
 };
-export declare function readStockBookRankWindow(client: Pick<PoolClient, 'query'>, prefix: string, read: BookRankWindowCursor | StockBookRankBorrow, capture: string, deadline: number): Promise<{
-    row: StockRankRow;
-    hits: Readonly<{
-        key: import("./discovery-api.ts").DiscoveryUnionKey;
-        index: string;
-        sourcePosition: string;
-        revision: string;
-        sourceVersion?: string | null;
-        matched: readonly string[];
-        engineEvidence?: import("./match-evidence.ts").EngineMatchEvidence;
-        creditEvidence?: readonly import('./credit-search.ts').CreditSearchWitness[];
-        sort: readonly (string | number | null)[];
-    }>[];
-} | undefined>;
-export declare function stockBookRankWindowCurrent(client: Pick<PoolClient, 'query'>, prefix: string, read: BookRankWindowCursor | StockBookRankBorrow, capture: string, previous: StockRankRow, cut: Readonly<Record<string, unknown>>, deadline: number): Promise<boolean>;
+export declare function prepareStockBookRankWindow(prefix: string, read: BookRankWindowCursor | StockBookRankBorrow, capture: string, deadline: number): {
+    text: string;
+    values: (string | number | boolean | null)[];
+    decode(row: StockRankRow | undefined): {
+        row: StockRankRow;
+        hits: Readonly<{
+            key: import("./discovery-api.ts").DiscoveryUnionKey;
+            index: string;
+            sourcePosition: string;
+            revision: string;
+            sourceVersion?: string | null;
+            matched: readonly string[];
+            engineEvidence?: import("./match-evidence.ts").EngineMatchEvidence;
+            creditEvidence?: readonly import('./credit-search.ts').CreditSearchWitness[];
+            sort: readonly (string | number | null)[];
+        }>[];
+        keywordPruning: Readonly<{
+            keyword: string;
+            basis: string;
+        }> | undefined;
+    } | undefined;
+} | undefined;
+export declare function stockBookRankWindowProof(prefix: string, read: BookRankWindowCursor | StockBookRankBorrow, capture: string, previous: StockRankRow, cut: Readonly<Record<string, unknown>>, deadline: number): {
+    text: string;
+    values: (string | number | boolean | null)[];
+} | undefined;
 export {};

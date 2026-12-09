@@ -1,3 +1,4 @@
+import { type AnonymousSubjectDecision, type AnonymousSubjectReadObservation } from '../access/anonymous-subject-read.ts';
 import type { AccessClient } from '../request/access.ts';
 import { type BookSummaryClosingObservation, type BookSummaryPublicationInputs } from './book-summary-publication-inputs.ts';
 import type { CopyWorkListPresentationDependencies, CopyWorkListPresentationOptions, CopyWorkSearchEvidencePort } from './copy-work-reader-port.ts';
@@ -34,7 +35,15 @@ type BookCardLookahead = Readonly<{
 }>;
 type PublishedBookSummary = Pick<BookCardPublication, 'original' | 'languages' | 'summary' | 'summaryInputs'>;
 /** Admit the same published summary on the Detail snapshot using its exact selected edition and cover. */
-export declare function preparePublishedBookSummary(deps: CopyWorkListPresentationDependencies, original: string, languages: readonly string[], digest: string, prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>): Promise<((client: AccessClient, card: PublishedBookSummary, observedInputs: BookSummaryClosingObservation) => Promise<SubjectSummary | undefined>) | undefined>;
+export declare function preparePublishedBookSummary(deps: CopyWorkListPresentationDependencies, original: string, languages: readonly string[], digest: string, prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>): Promise<{
+    confirm: (client: AccessClient, card: PublishedBookSummary, observedInputs: BookSummaryClosingObservation, observedDecide?: AnonymousSubjectDecision) => Promise<SubjectSummary | undefined>;
+    anonymousSubjectRead: Readonly<{
+        read<Row, Result>(client: AccessClient, load: (client: AccessClient, databaseDeadline: string) => Promise<{
+            row: Row;
+            observation?: AnonymousSubjectReadObservation;
+        }>, close: (row: Row, decide?: AnonymousSubjectDecision) => Promise<Result>): Promise<Result>;
+    }> | undefined;
+} | undefined>;
 /** Build a private publication for the original Book. A reader still needs to close its native dependencies. */
 export declare function prepareBookCardPublication(deps: CopyWorkListPresentationDependencies, original: string, options: CopyWorkListPresentationOptions, evidence: CopyWorkSearchEvidencePort): Promise<(BookCardPublication & {
     list: string;

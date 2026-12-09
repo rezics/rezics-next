@@ -11854,7 +11854,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         day?: number;
                                     } | {
                                         kind: "quantity";
-                                        amount: number;
+                                        amount: string;
                                         unit: string;
                                     } | {
                                         kind: "code";
@@ -11916,7 +11916,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         day?: number;
                                     } | {
                                         kind: "quantity";
-                                        amount: number;
+                                        amount: string;
                                         unit: string;
                                     } | {
                                         kind: "code";
@@ -12590,7 +12590,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                             day?: number;
                                         } | {
                                             kind: "quantity";
-                                            amount: number;
+                                            amount: string;
                                             unit: string;
                                         } | {
                                             kind: "code";
@@ -12758,7 +12758,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                                 day?: number;
                                             } | {
                                                 kind: "quantity";
-                                                amount: number;
+                                                amount: string;
                                                 unit: string;
                                             } | {
                                                 kind: "code";

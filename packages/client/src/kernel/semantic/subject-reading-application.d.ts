@@ -1,4 +1,5 @@
 import type { AccessWorkAccounting } from '../access/work.ts';
+import type { AnonymousSubjectRead } from '../access/anonymous-subject-read.ts';
 import type { Release } from '@rezics/definitions';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
 import type { Pool, PoolClient } from 'pg';
@@ -14,7 +15,7 @@ import { type FactRow, type Item } from './item.ts';
 import { type BookSummaryPublicationInputs } from './book-summary-publication-inputs.ts';
 import { type SelectedSynopsisInput, type SelectedSynopsisResult } from './selected-synopsis.ts';
 import { type ReviewedPersonEndpoint, type ReviewedPersonSource } from './reviewed-person-identity.ts';
-import { loadRelated, readRelated as readRelatedNative } from './related-subject-read.ts';
+import { loadRelated, readRelated as readRelatedNative, type readBookRelatedReference } from './related-subject-read.ts';
 export type { RelatedState } from './related-subject-read.ts';
 import { type ViewerActionBindings, type ViewerActionResource, type ViewerActionResources } from '../access/index.ts';
 export type SubjectReadingRuntime = Readonly<{
@@ -53,6 +54,7 @@ type SubjectCharacterDocumentsRead = {
     }[];
 };
 export type SubjectReadingPorts = SubjectReadingNativePort<SubjectReadingRuntime, Pool | Pick<PoolClient, 'query'>, Release, ContextRecord, SubjectDocumentRead, SubjectCharacterDocumentsRead, ContentCoverRef, SubjectFenceTuple, SubjectFence> & Readonly<{
+    readBookRelatedReference?: typeof readBookRelatedReference;
     readPublishedBookSummary?(runtime: SubjectReadingRuntime, original: string, languages: readonly string[], digest: string, prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>): Promise<SubjectSummary | undefined>;
 }>;
 type SubjectFenceTuple = SubjectReadingFenceTuple & {
@@ -230,7 +232,9 @@ export type SummaryReaderDependencies = {
     maySeeCover?: SummaryDependencies['maySeeCover'];
 };
 type SummaryAuthorize = SummaryDependencies['authorize'];
-export type SubjectSummaryBatchAuthorizer = (client: AccessClient, ids: readonly string[], eligibility?: ReadDecisionEligibility) => Promise<ReadonlyMap<string, boolean>>;
+export type SubjectSummaryBatchAuthorizer = ((client: AccessClient, ids: readonly string[], eligibility?: ReadDecisionEligibility) => Promise<ReadonlyMap<string, boolean>>) & {
+    anonymousSubjectRead?: AnonymousSubjectRead;
+};
 export declare function canBatchSummaryDecisions({ access, work }: Pick<SummaryReaderDependencies, 'access' | 'work'>): boolean;
 export declare function prepareSummaryDecisions(deps: Pick<SummaryReaderDependencies, 'access' | 'actor' | 'pool' | 'deadline'>, prepared?: Promise<ReadDecisions>): Promise<SubjectSummaryBatchAuthorizer>;
 export type SummaryCoverState = 'available' | 'absent' | 'concealed';

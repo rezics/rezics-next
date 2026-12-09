@@ -1,4 +1,5 @@
 import type { PageRead } from '@rezics/composition';
+import { canonicalQuantityDecimal } from '@rezics/filter';
 import type { Section } from './overview';
 import { isRecord } from './shared';
 
@@ -81,7 +82,11 @@ function nativeFact(value: unknown): boolean {
   if (value.kind === 'item') return nativeId(value.id) && nativeLabels(value.labels);
   if (value.kind === 'time') return Number.isInteger(value.year);
   if (value.kind === 'quantity')
-    return typeof value.amount === 'number' && Number.isFinite(value.amount) && typeof value.unit === 'string';
+    return (
+      typeof value.amount === 'string' &&
+      canonicalQuantityDecimal(value.amount) === value.amount &&
+      typeof value.unit === 'string'
+    );
   if (value.kind === 'code') return typeof value.value === 'string';
   return false;
 }

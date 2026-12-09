@@ -4,6 +4,7 @@ import type { PublicCanonicalCaptureInput, PublicFilterConsumerCaptureInput, Pub
 import type { PrivacyReductionStart, PublicFilterConsumer, PublicFilterCost, PublicFilterDependencyKey, PublicFilterProjectionMeaning, SourceBindingBookRegistrationReplay } from '../semantic/index.ts';
 import type { OpenSearch } from './opensearch.ts';
 import type { BookPitAdoptionBinding, RankedBookPitOwner } from '../semantic/source-binding-port.ts';
+import type { StockBookRankRetention } from './stock-book-rank-window.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type { PublicFilterSourceBinding, NativeSourceRepairLocator, PublicSourceRepair } from '../semantic/index.ts';
 import type { PublicFilterPreparationSegmentEntry, PublicFilterPreparationSegmentFrontier } from './public-filter-preparation-segment.ts';
@@ -311,7 +312,7 @@ export interface PublicFilterCustody {
         cost: CustodyCost;
     }> | CustodyFailure>;
     /** Release the request reference inside FINAL and notify local closers after commit. */
-    releaseBookReference(use: CustodyUse, client: PoolClient, context: PublicFilterConsumerContext): Promise<Readonly<{
+    releaseBookReference(use: CustodyUse, client: PoolClient, context: PublicFilterConsumerContext, stockRank?: StockBookRankRetention): Promise<Readonly<{
         status: 'released';
         cost: CustodyCost;
         notifyAfterCommit(): Promise<Readonly<{

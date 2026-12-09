@@ -180,7 +180,7 @@ test('supplied facts retain the four-value and three-per-property bounds and fac
     facts: {
       'schema:genre': ['First', 'Second', 'Third', 'Fourth must stay hidden'].map((value) => ({ kind: 'code', value })),
       'schema:duration': [
-        { kind: 'quantity', amount: '90', unit: 'min' },
+        { kind: 'quantity', amount: '90.00000000000000001', unit: 'min' },
         { kind: 'quantity', amount: '91', unit: 'min' },
       ],
     },
@@ -188,6 +188,7 @@ test('supplied facts retain the four-value and three-per-property bounds and fac
   const html = renderResults([member]);
   expect(properties(html)).toEqual(['schema:genre', 'schema:genre', 'schema:genre', 'schema:duration']);
   expect(html).not.toContain('Fourth must stay hidden');
+  expect(html).toContain('90.00000000000000001 min');
   expect(html).not.toContain('91 min');
   const invalid = renderResults([
     {

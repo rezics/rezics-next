@@ -1,3 +1,4 @@
+import { type NamedBookPagePlan } from './public-filter-coverage-population.ts';
 import { type CommandTransaction } from '../command/command.ts';
 import { type ColdEnrollmentRequest, type PreparedEnrollmentRange } from './public-filter-coverage-baseline.ts';
 import type { Pool } from 'pg';
@@ -429,7 +430,7 @@ export type FreshPitTransfer = (queried: PublicFilterQueriedObservation, previou
 } | PublicFilterBindingFailure>;
 export type FreshPitBookAdoption = Readonly<{
     binding: BookPitAdoptionBinding;
-    start(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext): Promise<PrivacyReductionObservation>;
+    start(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, plan: NamedBookPagePlan): Promise<PrivacyReductionObservation>;
 }>;
 export declare const openRankedBookPitClaim: {
     name: string;

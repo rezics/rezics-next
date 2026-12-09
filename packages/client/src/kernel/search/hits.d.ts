@@ -16,7 +16,7 @@ export type Fact = {
     kind: 'time';
 } & CalendarDate) | {
     kind: 'quantity';
-    amount: number;
+    amount: string;
     unit: string;
 } | {
     kind: 'code';

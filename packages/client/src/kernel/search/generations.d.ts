@@ -62,6 +62,7 @@ export declare function rebuildSubjects(options: {
     search: OpenSearch;
     source: SubjectSource;
     prefix: string;
+    primaryShards?: number;
     runner: {
         refresh(context?: SearchTurnContext): Promise<void>;
     };
@@ -162,6 +163,7 @@ export declare function checkDiscoveryCutBatch(pool: Pool, chunk: readonly Disco
 })[]>;
 type AdvanceDiscoveryOptions = SearchTurnContext & {
     provisionBookRank?: true;
+    primaryShards?: number;
     pool: Pool;
     search: OpenSearch;
     prefix: string;

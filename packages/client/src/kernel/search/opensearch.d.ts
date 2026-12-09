@@ -25,6 +25,8 @@ export type SearchRequestOptions = {
 };
 /** An instrumented transport can attach iterator counts from a checked profile of the same PIT query. */
 export type OpenSearch = {
+    /** The app's OpenSearch distribution checks each shard and the current index within one Book PIT request. */
+    boundBookPit?: true;
     request<T = unknown>(method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'HEAD', path: string, body?: unknown, options?: SearchRequestOptions): Promise<{
         status: number;
         body: T;
@@ -61,6 +63,7 @@ export declare class OpenSearchResponseTooLargeError extends SearchUnavailableEr
 }
 export declare function parseOpenSearchJson(text: string): unknown;
 export declare function createOpenSearch(url: string, options?: {
+    boundBookPit?: true;
     timeoutMs?: number;
     /** Internal tests may only lower the hard ceiling. */ maxResponseBytes?: number;
 }): OpenSearch;

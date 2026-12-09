@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { type CommandAuthorization, type AuthoritativeTime, type CommandOutcome } from '../../command/command.ts';
 import type { AccessClient, AccountActor, AccessContext, Resource } from '../../request/access.ts';
 import { isExposureGroup } from '@rezics/access';
+import openGroupsAtPartition from './open-groups-at-partition.sql.d.ts';
 export declare const GLOBAL_CONTEXT: Resource;
 export { isExposureGroup };
 export declare const CHECKIN_GLOBAL_XP_GATE = "checkin_global_xp";
@@ -45,6 +46,13 @@ export declare function readExposureGroupsAt(client: AccessClient, groups: reado
     at: string;
     open: boolean;
 }[]>;
+declare function exposureGroupsFromRow(row: Awaited<ReturnType<typeof openGroupsAtPartition.run>>, groups: readonly string[], at: string): {
+    group: string;
+    at: string;
+    open: boolean;
+}[];
+/** Observe the openings and lend their time to the caller's current Access check on the same snapshot. */
+export declare function withCurrentExposureGroups<T>(client: AccessClient, groups: readonly string[], clock: (() => Date) | undefined, check: (groups: ReturnType<typeof exposureGroupsFromRow>, time: AuthoritativeTime) => Promise<T>): Promise<T>;
 /** The exposure read is a single temporal primary-key probe at the kernel's request T. */
 export declare function readExposure(pool: Pool, group: string, at: Date | AuthoritativeTime, deadline: number, work?: AccessWorkAccounting, time?: AuthoritativeTime): Promise<ExposureState>;
 export type ExposureMutationContext = AccessContext & {

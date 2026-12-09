@@ -28,6 +28,14 @@ type ActiveRelease = {
     head: number;
     release: Release;
 };
+declare function activeHead(db: Db, mode?: 'native'): Promise<{
+    digest: string;
+    head: number;
+} | null>;
+/** Composable pointer for a caller's current Global read snapshot. */
+export declare function routeZeroReleasePointer(): string;
+/** Resolve a pointer observed in the caller's snapshot, including a cold body read. */
+export declare function observedActiveRelease(db: Pick<Pool, 'query'>, head: NonNullable<Awaited<ReturnType<typeof activeHead>>>): Promise<ActiveRelease>;
 export declare function activeRelease(pool: Pool | CommandTransaction, mode?: 'native', deadline?: number): Promise<ActiveRelease | null>;
 /** Create a live relation-release reader whose native owner can be checked at close. */
 export declare function createActiveRelationReleaseObserver(pool: Pool, deadline: number): () => Promise<Readonly<{

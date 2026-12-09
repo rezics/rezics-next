@@ -1,4 +1,4 @@
-import type { FilterQualifier, SpoilerThreshold } from '@rezics/filter';
+import { type FilterQualifier, type SpoilerThreshold } from '@rezics/filter';
 import type { CalendarDate } from '@rezics/filter';
 import type { AccessClient } from '../request/access.ts';
 import type { PublicRatingFigure } from './rating-source.ts';
@@ -32,12 +32,30 @@ export type BookKeywordReleaseCheck = Readonly<{
     opening: ReleaseActivation;
     observe: () => Promise<ReleaseActivation | null>;
 }>;
+export type BookCandidateContentClosing = Readonly<{
+    routes: readonly number[];
+    originals: readonly string[];
+    termLimit: number;
+    properties: readonly string[];
+    propertyLimit: number;
+    confirm(client: AccessClient, fingerprint: string | null): void;
+}>;
 export type BookKeywordAnchorClose = Readonly<{
     originals: readonly string[];
     positions: BookSourcePositions;
+    content?: BookCandidateContentClosing;
     /** A missing shared observation invokes the ordinary anchor close on the same snapshot. */
     verify(current?: ReadonlyMap<number, SubjectAnchorSnapshot>): Promise<void>;
 }>;
+/** The rank's exact singleton proof, read or requested on the same FINAL client. */
+export type BookKeywordIdentityClose = Readonly<{
+    keyword: string;
+}> & (Readonly<{
+    current(client: AccessClient): string | undefined;
+}> | Readonly<{
+    reserve(): boolean;
+    confirm(basis: string | undefined, row: unknown): void;
+}>);
 /** One shared positive keyword set over a retained window of Book originals. */
 export type RetainedBookKeywordPage = Readonly<{
     /** Provisional openings require a successful revalidation before disclosure. */
@@ -46,7 +64,7 @@ export type RetainedBookKeywordPage = Readonly<{
     /** The caller must still observe and compare its opening activation before disclosure. */
     revalidateBeforeReleaseCheck?(check: BookKeywordReleaseCheck): Promise<boolean>;
     /** The exact native opening can recheck its full cut and activation on the caller's FINAL snapshot. */
-    revalidateOnSnapshot?(client: AccessClient, anchors?: BookKeywordAnchorClose, activation?: ReleaseActivation): Promise<boolean>;
+    revalidateOnSnapshot?(client: AccessClient, anchors?: BookKeywordAnchorClose, activation?: ReleaseActivation, identityClose?: BookKeywordIdentityClose): Promise<boolean>;
 }>;
 /** Complete current work-link evidence. Concealed or malformed values carry no identity. */
 export type NativeWorkLinkValue = {
@@ -68,12 +86,15 @@ export type CompleteWorkLinkReservation = Readonly<{
 }>;
 type QuantityFacetValue = {
     kind: 'quantity';
-    amount: number;
+    amount: string;
     unit: string;
+    indexedAmount?: number;
 } | {
     kind: 'quantity-unproven';
     unit: string;
 };
+/** The double is optional legacy index evidence. The decimal is the current point value. */
+export declare function validQuantityFacet(facet: Record<string, unknown>): boolean;
 /**
  * Filterable form of a statement value.
  * Time keeps its astronomical year and only the month/day represented by native precision.

@@ -59,6 +59,7 @@ export type SearchSourceRelations = {
     overflow: string[];
     completeBookKeywords?: true;
 };
+type RelationOwner = Pick<Partition, 'writeState' | 'movedTo' | 'epoch' | 'position'>;
 export declare function ownsNativeBookKeywordReader(pool: Pool, routeKey: Uint8Array, reader: object): boolean;
 /** A raw key budget bounds rejects as well as published rows. No permission survives a call. */
 export declare function relationSource(pool: Pool, routeKey?: Uint8Array): {
@@ -85,6 +86,6 @@ export declare function relationSource(pool: Pool, routeKey?: Uint8Array): {
     match(partition: number, probes: readonly RelationFacetProbe[]): Promise<RelationFacetMatch[]>;
     preparePage(input: readonly RelationFacetProbe[]): Promise<RetainedRelationFacetPage>;
     conceptBrowse: (selection: ConceptDescendantSelection, identity: Pick<ConceptBrowseBinding, 'principal' | 'request'>, reserve?: ConceptBrowseNativeReserve) => ConceptBrowseSource;
-    prepareBookKeywordOnIdentitySnapshot: (client: PoolClient, headers: readonly SourceSubject[], value: string, runtime: NonNullable<Prepared['runtime']>, deadline: number) => Promise<RetainedBookKeywordPage | undefined>;
+    prepareBookKeywordOnIdentitySnapshot: (client: PoolClient, headers: readonly SourceSubject[], value: string, runtime: NonNullable<Prepared['runtime']>, deadline: number, observedOwners: ReadonlyMap<number, RelationOwner>) => Promise<RetainedBookKeywordPage | undefined>;
 };
 export {};

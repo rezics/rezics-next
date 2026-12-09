@@ -32,6 +32,22 @@ export declare function readBookDiscoveryScope(pool: Pool, prefix: string, deadl
     head: number;
     rankGrantHint?: BookRankGrantHint | null;
 } | undefined>;
+export declare function readDiscoveryPreparationScope(pool: Pool, prefix: string, deadline: number): Promise<{
+    scope: {
+        state: string;
+        capability: import("./generations.ts").DiscoveryCapabilityBinding | null;
+        bookRetained?: boolean;
+        prefix: string;
+        generation: number;
+        uuid: string;
+        incarnation: string;
+        metadataKinds: DiscoveryMetadataKind[];
+    } | undefined;
+    release: import("@rezics/definitions").Release;
+    digest: string;
+    head: number;
+    rankGrantHint?: BookRankGrantHint | null;
+} | undefined>;
 export declare function readActiveDiscoveryDirectoryScope(pool: Pool, prefix: string, deadline: number): Promise<{
     release: import("@rezics/definitions").Release;
     digest: string;

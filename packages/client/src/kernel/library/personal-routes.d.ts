@@ -8191,7 +8191,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 day?: number;
                             } | {
                                 kind: "quantity";
-                                amount: number;
+                                amount: string;
                                 unit: string;
                             } | {
                                 kind: "code";
@@ -8255,7 +8255,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 day?: number;
                             } | {
                                 kind: "quantity";
-                                amount: number;
+                                amount: string;
                                 unit: string;
                             } | {
                                 kind: "code";
@@ -10613,7 +10613,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                     day?: number;
                                 } | {
                                     kind: "quantity";
-                                    amount: number;
+                                    amount: string;
                                     unit: string;
                                 } | {
                                     kind: "code";
@@ -10632,7 +10632,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                     day?: number;
                                 } | {
                                     kind: "quantity";
-                                    amount: number;
+                                    amount: string;
                                     unit: string;
                                 } | {
                                     kind: "code";
@@ -11391,7 +11391,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                         day?: number;
                                     } | {
                                         kind: "quantity";
-                                        amount: number;
+                                        amount: string;
                                         unit: string;
                                     } | {
                                         kind: "code";
@@ -11410,7 +11410,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                         day?: number;
                                     } | {
                                         kind: "quantity";
-                                        amount: number;
+                                        amount: string;
                                         unit: string;
                                     } | {
                                         kind: "code";
@@ -11788,7 +11788,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                             day?: number;
                                         } | {
                                             kind: "quantity";
-                                            amount: number;
+                                            amount: string;
                                             unit: string;
                                         } | {
                                             kind: "code";
@@ -11807,7 +11807,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                             day?: number;
                                         } | {
                                             kind: "quantity";
-                                            amount: number;
+                                            amount: string;
                                             unit: string;
                                         } | {
                                             kind: "code";

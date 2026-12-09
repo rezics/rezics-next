@@ -100,6 +100,7 @@ export type BookListPublication = {
             id: string;
             revision: number;
         }[];
+        securityFloors?: [string, string][];
         factProof?: PublishedFactProof;
         originalMappingGuard?: MappingGuard;
         result: Parameters<CopyWorkListPresentationResult['set']>[];

@@ -185,6 +185,7 @@ export type PublicFilterSearchBindingPort = Readonly<{
     decodeState<T>(value: string): T;
     coverageRoleClient?(context: PublicFilterConsumerContext, pool: Pool, isolation?: 'READ COMMITTED' | 'REPEATABLE READ'): PoolClient | undefined;
     coverageStart(context: PublicFilterConsumerContext): string | null;
+    coverageRoleGenericPlans?(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient): boolean;
     bookRankFinalCuts?(context: PublicFilterConsumerContext, queried: PublicFilterQueriedObservation, execution: string): BookRankCopyCuts | undefined;
     bookRankStableSeal?(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient, queried: PublicFilterQueriedObservation, execution: string): BookRankStableSeal | undefined;
     readConsumerCustody(pool: Pool, request: Readonly<{

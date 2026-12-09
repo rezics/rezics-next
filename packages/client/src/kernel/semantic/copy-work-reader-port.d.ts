@@ -36,7 +36,7 @@ export type CopyWorkListFact = Readonly<{
     day?: number;
 }> | Readonly<{
     kind: 'quantity';
-    amount: number;
+    amount: string;
     unit: string;
 }> | Readonly<{
     kind: 'code';
@@ -60,8 +60,9 @@ export type CopyWorkIndexedStatement = Readonly<{
         day?: number;
     }> | Readonly<{
         kind: 'quantity';
-        amount: number;
+        amount: string;
         unit: string;
+        indexedAmount?: number;
     }>;
 }>;
 export type CopyWorkWorkKind = 'work' | 'release' | 'recording';

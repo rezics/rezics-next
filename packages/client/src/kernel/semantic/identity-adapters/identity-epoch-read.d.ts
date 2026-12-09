@@ -103,6 +103,34 @@ export declare function readReleasedIdentityMappingPointInSnapshot(client: Pick<
 }>;
 /** Recheck the exact admitted job on the caller's same-Pool support snapshot. */
 export declare function readIdentitySupportMappingsInSnapshot(client: Queryable, originals: readonly string[], job: IdentityJobRef, observedOwners?: ReadonlyMap<number, Partition>): Promise<IdentityMapping[]>;
+type ReleasedIdentityMappingRow = {
+    sources: Record<string, unknown>[];
+    owners: IdentityOwnerEvidence[];
+    groups: Record<string, unknown>[];
+    direct_scope?: {
+        subjects: IdentityScopeSubject[];
+        group: IdentityScopeGroup | null;
+    } | null;
+};
+/** Embed the same native point evidence in another read on the owner's snapshot. */
+export declare function prepareReleasedIdentityScopePoint(original: string): {
+    text: string;
+    values: (string[] | number[])[];
+    decode: (row: ReleasedIdentityMappingRow) => {
+        evidence: Readonly<{
+            sourceOwners: readonly IdentityOwnerEvidence[];
+            sourceRows: readonly IdentitySourceEvidence[];
+            controlOwners: readonly IdentityOwnerEvidence[];
+            pendingRows: readonly IdentityPendingEvidence[];
+            currentRows: readonly IdentityControlEvidence[];
+        }>;
+        mappings: IdentityMapping[];
+        directScope?: {
+            subjects: IdentityScopeSubject[];
+            group: IdentityScopeGroup | null;
+        };
+    };
+};
 /** One keyed selection in the captured generation, independent of presentation visibility. */
 export declare function selectIdentityEpochRemainder(tx: CommandTransaction, intent: IdentityIntent, input: {
     partition_no: number;

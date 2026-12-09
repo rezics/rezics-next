@@ -2,8 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import type { AccessClient } from '../request/access.ts';
 import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
-import type { ReleaseActivation, SubjectSnapshot } from './source.ts';
+import type { BookKeywordIdentityClose, ReleaseActivation, SubjectSnapshot } from './source.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
+import type { StockBookPageFinal } from './stock-book-rank-window.ts';
 import type { PublicCanonicalCaptureInput, PublicFilterConsumerCapture, PublicFilterConsumerContext, PublicFilterConsumerOperations, PublicFilterConsumerQuery, PublicFilterConsumerRefill, PublicFilterConsumerUnavailable, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 /** Fixed labels from the original capture. No consumer, key, observation or source payload is retained. */
 export type PublicFilterCaptureWitness = Readonly<{
@@ -15,7 +16,7 @@ export type PublicFilterCaptureWitness = Readonly<{
 }>;
 export type BookPageDisclosureCheck = (client: AccessClient, confirmOriginalAnchors?: (terms: ReadonlyMap<number, SubjectSnapshot>, originals: readonly string[]) => void, 
 /** Present only when the native owner has checked this activation on the same transaction. */
-activation?: ReleaseActivation) => Promise<void>;
+activation?: ReleaseActivation, identityClose?: BookKeywordIdentityClose) => Promise<void>;
 /** Prepare read-only inputs independently of the physical check. The result runs on native FINAL. */
 export type BookPagePresentationClose = (() => Promise<BookPageDisclosureCheck>) & {
     /** Reassemble the same members after the candidate's FINAL was rolled back. */
@@ -42,7 +43,7 @@ export type PublicFilterCoveragePage = Readonly<{
     /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
     consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
     /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */
-    finish(checkBookDisclosure?: BookPageDisclosureCheck, bookDisposition?: BookPageDisposition, prepareBookPresentation?: BookPagePresentationClose): Promise<void>;
+    finish(checkBookDisclosure?: BookPageDisclosureCheck, bookDisposition?: BookPageDisposition, prepareBookPresentation?: BookPagePresentationClose, bookGroup?: StockBookPageFinal): Promise<void>;
     /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */
     dispose(): Promise<void>;
     /** Whether the outer request must still close the exact observation after disposal. */
@@ -87,6 +88,7 @@ export declare function bookRankFinalCuts(context: PublicFilterConsumerContext, 
 export declare function withBookRankStableSeal<T>(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient, queried: PublicFilterQueriedObservation, execution: string, seal: BookRankStableSeal, run: () => Promise<T>): Promise<T>;
 export declare function bookRankStableSeal(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient, queried: PublicFilterQueriedObservation, execution: string): BookRankStableSeal | undefined;
 /** Only the exact native Source role may join its page's bounded transaction. */
-export declare function withPublicFilterRoleClient<T>(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient, run: () => Promise<T>, isolation?: 'READ COMMITTED' | 'REPEATABLE READ'): Promise<T>;
+export declare function withPublicFilterRoleClient<T>(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient, run: () => Promise<T>, isolation?: 'READ COMMITTED' | 'REPEATABLE READ', genericPlans?: boolean): Promise<T>;
 export declare function publicFilterRoleClient(context: PublicFilterConsumerContext, pool: Pool, isolation?: 'READ COMMITTED' | 'REPEATABLE READ'): PoolClient | undefined;
+export declare function publicFilterRoleGenericPlans(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient): boolean;
 export {};

@@ -33,6 +33,7 @@ export { createPublicFilterSourceBinding, createNativePublicFilterSourceBinding,
 export { PublicFilterSourceDefinitionError } from './public-filter-source-binding.ts';
 export type { NativeBookPreparation, NativePublicFilterPreparation, NativePublicSource, NativePublicFilterPublication, NativePublicFilterPublicationRequest, NativePublicFilterPublicationCompletion, PublicSourceCaptureInput, PublicFilterNativeSource, JoinedPopulationRequest, PublicFilterSourceCaptureInput, PublicFilterSourceDefinition, PublicFilterBindingFailure, PublicFilterSourceBinding, PublicFilterSourceBootstrapBinding, PublicSourceBootstrap, PublicSourceBootstrapResult, PublicSourceBootstrapRecovery, NativeSourceRepairReceipt, NativeSourceRepairLocator, NativeSourceRepairRead, NativeSourceRepairStepRead, NativeSourceRepairStepVerification, NativeSourceRepairVerification, PublicSourceRepair, PublicSourceRepairPage, } from './public-filter-source-binding.ts';
 export { createSubjectSourceKeyPages } from './subject-source-key-pages.ts';
+export { bookPopulationGenericPlans, cleanBookPopulationStart } from './public-filter-coverage-population.ts';
 export type { SubjectSourceKeyCursor, SubjectSourceKeyPage, SubjectSourceKeyPages, } from './subject-source-key-pages.ts';
 export { publicFilterSource, publicFilterSourceOrigin, createNativePublicFilterSource, recordPrivacyReduction, } from './public-filter-source.ts';
 export { terminalSubjectCandidateLimit } from './public-filter-source-contract.ts';

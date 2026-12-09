@@ -87,4 +87,4 @@ export declare function writeSourceRecordMetadata(pool: Pool, options: {
     };
 }>;
 /** Exact already-disclosed tuples only. No claim, candidate or history discovery takes place here. */
-export declare function readSourceRecords(pool: Pool, routeKey: Uint8Array, support: readonly Source[]): Promise<SourceRecord[]>;
+export declare function readSourceRecords(pool: Pool, routeKey: Uint8Array, support: readonly Source[], closingDeadline?: number): Promise<SourceRecord[]>;

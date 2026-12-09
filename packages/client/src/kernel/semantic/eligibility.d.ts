@@ -2,7 +2,8 @@ import readSubjectIdentity from './read-subject-identity.sql.d.ts';
 import { type ResourceEligibility } from '../access/eligibility.ts';
 import type { ResourceEligibilityVerifyContext } from '../access/public-eligibility.ts';
 import type { Pool, PoolClient } from 'pg';
-import { type Access, type AccessCheck, type Actor, type ReadDecisionEligibility, type Resource } from '../request/access.ts';
+import { type Access, type AccessCheck, type AccessContext, type Actor, type ReadDecisionEligibility, type Resource } from '../request/access.ts';
+import { type SubjectDetailPermissionClock } from '../access/subject-detail-permission-clock.ts';
 export declare function prepareSubjectReadDecisions(deps: {
     access: Access;
     actor: Actor;
@@ -16,8 +17,11 @@ type Identity = {
     route: number;
     id: string;
 };
+export declare function subjectDetailEligibilityClockSql(): string;
 export type GlobalReadAction = 'subject:read' | 'definitions:read' | 'presentation:read';
 export declare function globalReadEligibility(action: GlobalReadAction): ResourceEligibility;
+/** Read both opening gates and Global Access preparation on one native statement. */
+export declare function openAnonymousBookSearch(actor: Actor, context: AccessContext, groups: readonly ['search', 'search_advanced'], at: Date): Promise<ResourceEligibility>;
 /** Related-read floor for a bounded summary page: visibility alone, one exact subject point each. */
 export declare function relatedReadVisibility(client: ResourceEligibilityVerifyContext<unknown>['client'], ids: readonly string[]): Promise<Readonly<Record<string, boolean>>>;
 /** One ReadDecisions eligibility handle: the same points as related-read verify, declared once for the page. */
@@ -50,11 +54,11 @@ export type SubjectDetailCheck = AccessCheck & {
 };
 /** Planning a signed Global detail can share its visibility preparation with the statement-presence probe.
  * The resource snapshot checks the hint before any statement audience is used. */
-export declare function prepareSubjectDetailCheck(resource: Identity, planTerms: boolean, prepare: (resource: Resource) => Promise<AccessCheck>): Promise<SubjectDetailCheck>;
+export declare function prepareSubjectDetailCheck(resource: Identity, planTerms: boolean, prepare: (resource: Resource) => Promise<AccessCheck>, clock?: SubjectDetailPermissionClock): Promise<SubjectDetailCheck>;
 /** Public eligibility requires the same visible security revision on both observations. */
 export declare function subjectRevisionEligibility(prepared: ReadonlyMap<string, string>, current: ReadonlyMap<string, string>): ReadDecisionEligibility;
 export declare function subjectReadEligibility(resource: {
     route: number;
     id: string;
-}, action?: string, observeTermCandidate?: (candidate: boolean) => void): ResourceEligibility;
+}, action?: string, observeTermCandidate?: (candidate: boolean) => void, clock?: SubjectDetailPermissionClock): ResourceEligibility;
 export {};
