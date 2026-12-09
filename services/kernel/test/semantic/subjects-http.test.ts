@@ -608,13 +608,17 @@ test('public Detail shares one normal permit and one current permission observat
     labels: { en: 'Single permit with a related subject' },
     statements: { 'schema:author': [author(writerId), author(hiddenId)] },
   });
+  const singleton = await createReadFixture({
+    labels: { en: 'Single foreign disclosure' },
+    statements: { 'schema:author': [author(writerId)] },
+  });
   const concealed = await call('POST', `/v1/subjects/${hiddenId}:hide`, {
     token: 'moderator',
     key: `"${randomUUID()}"`,
     body: { reason: 'Keep the author hidden on the linked Detail.' },
   });
   expect(concealed.response.status).toBe(200);
-  for (const created of [scalar, linked]) await catchUpLinks(created.body.subject.id);
+  for (const created of [scalar, linked, singleton]) await catchUpLinks(created.body.subject.id);
   const admission = new Admission({ permits: 1, reserved: 1, queue: 2 });
   const prepare = spyOn(admission, 'prepare');
   const run = spyOn(admission, 'run');
@@ -629,6 +633,59 @@ test('public Detail shares one normal permit and one current permission observat
   const trace = observeSql(pool);
   let signedTrace: { start: number; end: number } | undefined;
   try {
+    const singletonPath = `http://kernel.test/v1/subjects/${singleton.body.subject.id}`;
+    const exact = await app.handle(new Request(singletonPath));
+    expect(exact.status).toBe(200);
+    const exactBody = await exact.text();
+    expect(JSON.parse(exactBody).related[writerId]).toMatchObject({ labels: { en: 'Public author' }, cover: null });
+    const packets = trace.records.filter(({ statement }) => statement.includes('FROM semantic.fact image'));
+    expect(packets).toHaveLength(1);
+    const rootSummary = trace.records.findIndex(
+      ({ statement }) =>
+        [readSummaries['~standard'].query.text, readLanguageSummaries['~standard'].query.text].includes(statement) ||
+        statement.includes('c.publication_release='),
+    );
+    expect(rootSummary).toBeGreaterThanOrEqual(0);
+    expect(rootSummary).toBeLessThan(trace.records.indexOf(packets[0]!));
+    expect(
+      trace.records.filter(({ statement }) => statement.startsWith('WITH identity_rows AS MATERIALIZED')),
+    ).toHaveLength(0);
+    const session = exact.headers.get(SESSION_HEADER)!;
+    const causal = await app.handle(new Request(singletonPath, { headers: { [SESSION_HEADER]: session } }));
+    expect(causal.status).toBe(200);
+    expect(await causal.text()).toBe(exactBody);
+    expect(causal.headers.get('etag')).toBe(exact.headers.get('etag'));
+    expect(decodeSession(tokens, 'anonymous', causal.headers.get(SESSION_HEADER)!)).toEqual(
+      decodeSession(tokens, 'anonymous', session),
+    );
+
+    const beforeReference = trace.hold({ statement: packets[0]!.statement }, 'before');
+    const inFlightSingleton = app.handle(new Request(singletonPath));
+    try {
+      await Promise.race([
+        beforeReference.entered,
+        inFlightSingleton.then(() => {
+          throw new Error('Detail completed before its fresh reference read');
+        }),
+      ]);
+      const hidden = await admin.query(
+        "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
+        [routeOf(writerId), writerId],
+      );
+      expect(hidden.rowCount).toBe(1);
+      beforeReference.release();
+      const withdrawn = await inFlightSingleton;
+      expect(withdrawn.status).toBe(200);
+      expect(await withdrawn.text()).not.toContain(writerId);
+    } finally {
+      beforeReference.release();
+      await inFlightSingleton.catch(() => {});
+      await admin.query(
+        "UPDATE semantic.subject SET visibility='visible',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
+        [routeOf(writerId), writerId],
+      );
+    }
+
     for (const [created, related] of [
       [scalar, { [property]: { labels: bundledRelease.properties[property]!.labels } }],
       [linked, { [writerId]: { labels: { en: 'Public author' }, type: 'schema:Person' } }],

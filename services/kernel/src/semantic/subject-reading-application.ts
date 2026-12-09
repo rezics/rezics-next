@@ -1327,6 +1327,43 @@ type SourceHolder = {
   epoch: number;
 };
 type SubjectSourceDisclosure = { sources: readonly Source[]; holders: readonly SourceHolder[] };
+type BookRelatedReference = Awaited<ReturnType<typeof readBookRelatedReference>>;
+type CoverlessBookReference = {
+  id: string;
+  allowed: boolean;
+  reference: BookRelatedReference['references'][string];
+  summary: Pick<DisplaySummary, 'type' | 'types' | 'cover'>;
+};
+
+async function observeBookRelatedReference(
+  client: PoolClient,
+  id: string,
+  read: typeof readBookRelatedReference,
+  native?: AnonymousSubjectRead,
+): Promise<{ reference: BookRelatedReference; coverless?: CoverlessBookReference }> {
+  if (!native) return { reference: await read(client, id) };
+  return native.read(
+    client,
+    async (bounded, databaseDeadline) => {
+      const row = await read(bounded, id, databaseDeadline);
+      return { row, ...(row.accessObservation && { observation: row.accessObservation }) };
+    },
+    async (reference, observed) => {
+      const type = reference.coverlessType;
+      const definition = type && reference.active?.release.types[type];
+      const related = Object.hasOwn(reference.references, id) ? reference.references[id] : undefined;
+      if (!type || !definition || !observed || !related || related.redirect) return { reference };
+      const types = [...new Set([type, ...definition.bases])];
+      if (types.includes('schema:CreativeWork')) return { reference };
+      const allowed = observed([id], new Set([id]));
+      if (!allowed) return { reference };
+      return {
+        reference,
+        coverless: { id, allowed: allowed.get(id) === true, reference: related, summary: { type, types, cover: null } },
+      };
+    },
+  );
+}
 
 /** Exact immutable revision locators for the final terms and selected statements only. */
 async function supportedFacts(
@@ -1377,6 +1414,7 @@ async function disclosedTargets(
   prepareSummaryBatch: (() => Promise<SubjectSummaryBatchAuthorizer>) | undefined,
   deadline: number,
   reuseSnapshotVisibility = false,
+  observeCoverless?: (id: string, native: AnonymousSubjectRead) => Promise<CoverlessBookReference | undefined>,
 ): Promise<SupportedFact[]> {
   const types = factDataTypes(
     release,
@@ -1409,6 +1447,10 @@ async function disclosedTargets(
     candidates.filter(({ targets }) => targets.every((id) => allowed.get(id) === true)).map(({ row }) => row);
   if (prepareSummaryBatch) {
     const decide = await prepareSummaryBatch();
+    if (observeCoverless && pending.length === 1 && decide.anonymousSubjectRead) {
+      const reference = await observeCoverless(pending[0]!, decide.anonymousSubjectRead);
+      if (reference) return disclosed(new Map([[reference.id, reference.allowed]]));
+    }
     const allowed = await withReadTransaction(
       pool,
       async (client) => {
@@ -1574,11 +1616,12 @@ async function readSubjectNative(
   authorize: (client: PoolClient) => Promise<boolean>,
   context = GLOBAL_SUBJECT_CONTEXT,
   routeKey: Uint8Array,
-  summaries: SubjectReadOptions & { deferSourceRecords?: true } = {},
+  summaries: SubjectReadOptions & { deferSourceRecords?: true; shareCoverlessReference?: true } = {},
 ): Promise<{
   result: SubjectReadResult;
   observedRevisionRelease?: { digest: string; release: Release };
   sourceDisclosure?: SubjectSourceDisclosure;
+  coverlessReference?: CoverlessBookReference;
 } | null> {
   const route = routeOf(id);
   if (route === null) return null;
@@ -1994,9 +2037,47 @@ async function readSubjectNative(
   };
   const snapshot = await readSnapshot(id);
   if (!snapshot) return null;
-  const { rows, component, release, layerDigest, resolution, relationCounts, active } = snapshot;
-  const reuseBookVisibility =
-    summaries.reuseSnapshotEvidence && rows[0]!.type === 'schema:Book' && !snapshot.members.length;
+  const { rows, component, release, layerDigest, resolution, relationCounts, active, members } = snapshot;
+  const reuseBookVisibility = summaries.reuseSnapshotEvidence && rows[0]!.type === 'schema:Book' && !members.length;
+  async function readRootSummary() {
+    // A missing private card on the holder snapshot can only skip the accelerator.
+    // The native Summary still reads its current data and authorization.
+    const publishedSummary =
+      active && rows[0]!.type === 'schema:Book' && rows[0]!.has_published_book_summary !== false && !members.length
+        ? await summaries.readPublishedBookSummary?.(id, active.digest)
+        : undefined;
+    return (
+      publishedSummary ??
+      (active
+        ? ((
+            await readSummaries(
+              {
+                client: { query: pool.query.bind(pool) },
+                pool,
+                routeKey,
+                deadline,
+                release: active.release,
+                ...(reuseBookVisibility && { prepareSnapshotDecisions: summaries.prepareSummaryBatch }),
+                authorize:
+                  summaries.authorize ??
+                  (async (connection, subject) => subject === id && authorize(connection as PoolClient)),
+              },
+              [id],
+              { languages: summaries.languages ?? [] },
+            )
+          ).get(id) ?? null)
+        : null)
+    );
+  }
+  const readBookReference = ports.readBookRelatedReference;
+  const shareBookReference =
+    summaries.shareCoverlessReference &&
+    reuseBookVisibility &&
+    !currentReadSnapshot(pool) &&
+    !readsPrivateStatements() &&
+    snapshot.supported.every(({ source }) => source === null);
+  let rootSummary: SubjectSummary | null | undefined;
+  let coverlessReference: CoverlessBookReference | undefined;
   const supported = await disclosedTargets(
     pool,
     release,
@@ -2005,6 +2086,21 @@ async function readSubjectNative(
     summaries.prepareSummaryBatch,
     deadline,
     reuseBookVisibility,
+    shareBookReference && readBookReference
+      ? async (target, native) => {
+          if (target === id || routeOf(target) === null) return;
+          // Close the reference after the independently current root Summary, at the presentation cut.
+          rootSummary = await readRootSummary();
+          if (rootSummary?.cover) return;
+          coverlessReference = await withReadTransaction(
+            pool,
+            async (client) => (await observeBookRelatedReference(client, target, readBookReference, native)).coverless,
+            deadline,
+            { batchTransactionSetup: true },
+          );
+          return coverlessReference;
+        }
+      : undefined,
   );
   // Membership is current identity state, never revision/candidate history. Each admitted original
   // contributes only live displayed terms and selected slots, with fresh original Access and fences.
@@ -2072,36 +2168,7 @@ async function readSubjectNative(
   });
   if (routeKey && !(summaries.deferSourceRecords && publicDetail && importedSources.length > 0))
     subject.sourceRecords = await readSourceRecords(pool, routeKey, importedSources);
-  // A missing private card on the holder snapshot can only skip the accelerator.
-  // The native Summary still reads its current data and authorization.
-  const publishedSummary =
-    active &&
-    rows[0]!.type === 'schema:Book' &&
-    rows[0]!.has_published_book_summary !== false &&
-    !snapshot.members.length
-      ? await summaries.readPublishedBookSummary?.(id, active.digest)
-      : undefined;
-  let summary =
-    publishedSummary ??
-    (active
-      ? ((
-          await readSummaries(
-            {
-              client: { query: pool.query.bind(pool) },
-              pool,
-              routeKey,
-              deadline,
-              release: active.release,
-              ...(reuseBookVisibility && { prepareSnapshotDecisions: summaries.prepareSummaryBatch }),
-              authorize:
-                summaries.authorize ??
-                (async (connection, subject) => subject === id && authorize(connection as PoolClient)),
-            },
-            [id],
-            { languages: summaries.languages ?? [] },
-          )
-        ).get(id) ?? null)
-      : null);
+  let summary = rootSummary === undefined ? await readRootSummary() : rootSummary;
   if (publicDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value) {
     // Summary's independent term-head read cannot reintroduce a label excluded by Detail disclosure.
     const languageValues = subject.statements['schema:inLanguage'] ?? [];
@@ -2223,6 +2290,7 @@ async function readSubjectNative(
       selectedSynopsis = { kind: 'unavailable' };
   }
   return {
+    ...(coverlessReference && { coverlessReference }),
     ...((context === GLOBAL_SUBJECT_CONTEXT || layerDigest === rows[0]!.release) && {
       observedRevisionRelease: { digest: layerDigest, release },
     }),
@@ -2387,37 +2455,16 @@ async function readAdmittedSubjectPage(
         const allowed = mode === 'authorize' ? await decide(client, ids) : null;
         const readBook = mode === 'book' && ids.length === 1 ? ports.readBookRelatedReference : undefined;
         const original = ids[0]!;
-        const native = decide.anonymousSubjectRead;
-        const book =
-          readBook &&
-          (native
-            ? await native.read(
-                client,
-                async (bounded, databaseDeadline) => {
-                  const row = await readBook(bounded, original, databaseDeadline);
-                  return { row, ...(row.accessObservation && { observation: row.accessObservation }) };
-                },
-                async (reference, observed) => {
-                  const type = reference.coverlessType;
-                  const definition = type && reference.active?.release.types[type];
-                  if (!type || !definition || !observed || !Object.hasOwn(reference.references, original))
-                    return { reference };
-                  const types = [...new Set([type, ...definition.bases])];
-                  if (types.includes('schema:CreativeWork')) return { reference };
-                  const allowed = observed([original], new Set([original]));
-                  if (!allowed) return { reference };
-                  const visible = allowed.get(original) === true;
-                  return {
-                    reference,
-                    projection: {
-                      references: visible ? reference.references : {},
-                      summaries: new Map(visible ? [[original, { type, types, cover: null }]] : []),
-                    },
-                  };
-                },
-              )
-            : { reference: await readBook(client, original) });
-        if (book && 'projection' in book && book.projection) return book.projection;
+        const book = readBook
+          ? await observeBookRelatedReference(client, original, readBook, decide.anonymousSubjectRead)
+          : undefined;
+        if (book?.coverless) {
+          const { allowed, reference, summary } = book.coverless;
+          return {
+            references: allowed ? { [original]: reference } : {},
+            summaries: new Map(allowed ? [[original, summary]] : []),
+          };
+        }
         const bookReference = book?.reference;
         // Book labels stay provisional until the Summary batch authorizes their original ids.
         const references =
@@ -2498,12 +2545,12 @@ async function readAdmittedSubjectPage(
     !input.selectedSynopsis &&
     !input.reviewIdentity;
   const deferSourceRecords = plainAnonymousGlobal && !input.seen?.length && !input.observeMissingCheckpoint;
-  const options: SubjectReadOptions & { deferSourceRecords?: true } = {
+  const options: SubjectReadOptions & { deferSourceRecords?: true; shareCoverlessReference?: true } = {
     languages: input.languages,
     ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
     reuseSnapshotEvidence,
     batchPrimary: plainAnonymousGlobal,
-    ...(deferSourceRecords && { deferSourceRecords: true }),
+    ...(deferSourceRecords && { deferSourceRecords: true, shareCoverlessReference: true }),
     ...(reuseSnapshotEvidence &&
       ports.readPublishedBookSummary && {
         readPublishedBookSummary: (original, digest) =>
@@ -2584,13 +2631,20 @@ async function readAdmittedSubjectPage(
     !input.includeDocuments &&
     !input.reviewIdentity &&
     !input.selectedSynopsis;
-  const { references, summaries: referenceSummaries } = readableIds.length
-    ? await readReferences(
-        readableIds,
-        await input.authorization.prepareSummaryBatch(),
-        includeSummaries ? 'book' : observedReferences ? 'observed' : 'authorize',
-      )
-    : { references: {} };
+  const capturedReference = read.coverlessReference;
+  const { references, summaries: referenceSummaries } =
+    capturedReference?.allowed && readableIds.length === 1 && capturedReference.id === readableIds[0]
+      ? {
+          references: { [capturedReference.id]: capturedReference.reference },
+          summaries: new Map([[capturedReference.id, capturedReference.summary]]),
+        }
+      : readableIds.length
+        ? await readReferences(
+            readableIds,
+            await input.authorization.prepareSummaryBatch(),
+            includeSummaries ? 'book' : observedReferences ? 'observed' : 'authorize',
+          )
+        : { references: {} };
   const shareCurrentBase = reuseSnapshotEvidence && result.subject.type === 'schema:Book' && readableIds.length > 0;
   const referencedIds = Object.entries(references).map(([id, value]) => value.redirect ?? id);
   const active =
