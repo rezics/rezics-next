@@ -8592,7 +8592,14 @@ observes the precise terminal opening between the request's mapping
 read and terminal reader stats. It still checks earlier and later
 release observations, both native Source observations, the exact
 engine request census and alias movement.
-[C terminal opening check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/catalogue-boundary-c.log)
+C `mxfwuzj6-bb3fa330` at that revision passed all 18 assertions.
+The terminal opening had no independent release-pointer read, while
+the earlier and later release reads and both native Source
+observations were present. The ordinary one-hit request still made
+nine OpenSearch requests and returned 409 without subjects when the
+alias moved after rank. The retry reused the cached SQL analysis.
+[C terminal opening check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/catalogue-boundary-c.log) ·
+[C exact-source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/catalogue-boundary-c.jsonl)
 
 ### Remove the broader descriptive Fact index
 
@@ -8657,11 +8664,16 @@ The first 250 ms cell stopped at its opening queue assertion before
 issuing the load. Its owner readiness was observed after inter-cell
 actor preparation. The 100 ms control remains valid for its own
 scope. The comparison still needs independently drained opening
-queues in the candidate cells. Both installed defaults remain 100 ms.
+queues in the candidate cells. Between the valid closing census and
+the next opening capture, 14 homes advanced a total of 31 positions
+at their original epochs. The corrected fixture observes a bounded
+stable drain before scoring and retains the exact head movement.
+Both installed defaults remain 100 ms.
 
 [Warm probe and command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/README.md) ·
 [B run log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/native-b.log) ·
-[100 ms control](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/workspace-78ff3f6eaa97/.temp/refresh-cadence/refresh-0/result.json)
+[100 ms control](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/workspace-78ff3f6eaa97/.temp/refresh-cadence/refresh-0/result.json) ·
+[Prepared drain correction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/opening-drain/README.md)
 
 ### Release shared ingress reservations after disconnect
 
