@@ -7875,11 +7875,19 @@ no Discovery key facts, including height. `d6bd2e2bcac3a` uses the
 released Movie duration, which both surfaces can display, and
 settles each representation for all four positive and negative
 range cases so one failure cannot prevent the remaining verdicts.
+C `mxfscvwe-00a06e5f` refused the fractional Movie fixture at
+creation because the released duration property admits whole
+seconds. `5e07ac5bc4f7e` uses accepted integer points that alias as
+binary doubles and retains a fractional search boundary. A local
+preflight passed all four native subject inputs, admitted all four
+filters and confirmed that the three adjacent values round to the
+same double. The failed run provided no final wire verdict.
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/detail-decimal/run.sh 330689be02077 test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
 bun run --cwd services/kernel typecheck --emit-client --generate-only
 bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh 9cef6ffdaf229 test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
+bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh d6bd2e2bcac3a test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
 bun test --cwd apps/web --dots tests/condition-range-drafts.test.tsx
 bun test --cwd apps/web --dots tests/type-presentation.test.ts -t '^supplied facts retain'
 ```
@@ -7904,8 +7912,7 @@ with 98 assertions. The ordinary case submitted one native
 target packet, skipped the earlier standalone target identity
 read, matched the response body and ETag against the causal
 reader, and withheld both the statement and related label after
-a target withdrawal at the packet cut. Mixed throughput remains
-to be qualified.
+a target withdrawal at the packet cut.
 
 The same grouped run passed four Search precision cases.
 The decimal HTTP oracle stopped at the fixture's default 15
@@ -7916,6 +7923,57 @@ and schema-shaped responses. These two failures are independent
 of the mounted Detail receipts.
 [Grouped native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/native-0851294abe7147df8f266d4ddabc31577326c4c8.log) ·
 [Grouped source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/native-0851294abe7147df8f266d4ddabc31577326c4c8.jsonl)
+
+
+A `mxfrqfoz-6f27cccf` compared `c697f0cbbb69b` with
+`c698e975f18a9`. Both arms used the same restored writers and
+24-Book seeds, exact reference, one listener, 32 Normal permits,
+32 queue positions, 40 data connections and both publishers.
+PostgreSQL fsync, full-page writes and synchronous commit stayed
+on. The command passed with 169 assertions and zero file reruns.
+Dependency preparation took 460.55 seconds and the native command
+took 1,214.17 seconds. Each arm issued and settled all 20,000
+scheduled originals with zero unissued or unfinished.
+
+| Journey | Offered/s | Timely correct/s control → candidate | Failed | Late correct | Successful HTTP p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 80.95 → 90.85 | 13,342 → 13,135 | 39 → 48 | 760.45 → 685.80 ms |
+| Two-page Search with linked Detail | 150 | 8.85 → 10.30 | 2,795 → 2,775 | 28 → 19 | 2,469.40 → 2,572.00 ms |
+| Durable Create | 100 | 1.15 → 1.30 | 1,973 → 1,971 | 4 → 3 | 1,846.20 → 1,577.60 ms |
+| Total | 1,000 | 90.95 → 102.45 | 18,110 → 17,881 | 71 → 70 | — |
+
+Each journey fell below 95 percent timely and correct, so
+scheduled-arrival p95 and p99 are unavailable in both arms.
+Failures included 18,073 → 17,835 HTTP 503 and 37 → 46 HTTP 409.
+Both physical indexes published all 27 → 29 acknowledged Creates,
+and the exact replay returned the original HTTP 201 in each arm.
+Both publication queues recorded zero pending positions and no
+oldest pending item before offer, at client drain and after
+observation. In-window peak age remains unmeasured.
+
+Through client drain the passive probe counted 1,863 → 0 separate
+identity submissions and 3,820 → 2,217 combined target and label
+submissions. Each submitted group in this fixture bound one key.
+These application submission counts describe the bounded client
+handoff. The mounted withdrawal case establishes the disclosure
+behavior independently. Keep the shared target observation for
+its covered requests. Aggregate timely goodput rose 12.64 percent
+in one fixed-order pair. Search successful-response p95 rose by
+102.60 ms while complete timely Search goodput rose 16.38 percent.
+In the candidate, 2,639 of 3,000 Search first arrivals still met
+a full Normal entry queue, and the exact first-page price was
+245.90 occupied ms per page across the offer and drain. That work
+alone would occupy 36.89 permits at 150 exact first pages per
+second. The full release capacity and the general Detail
+one-to-two-exchange proposal remain open.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/detail-reference-pair/paired-a/run-a.sh
+```
+
+[Matched A log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-reference-pair/paired-a/pair-a.log) ·
+[Source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-reference-pair/paired-a/pair-a.jsonl) ·
+[Exact journey grades and target submissions](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-reference-pair/paired-a/comparison.json)
 
 #### Global sequence coalescing and retained absence
 
