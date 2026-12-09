@@ -7899,12 +7899,28 @@ unqualified. The next Catalogue check must observe completion of
 the native preparation job before comparing results. The existing
 Discovery and raw-candidate receipts cover these unchanged inputs.
 
+C `mxfsvgpc-d29e5bda` at `c198c27d4aae0` passed the combined
+mounted case with 45 assertions and zero reruns. The fixture used
+the real preparation job carried by each Catalogue refusal and
+advanced it through the installed native repair operation while
+both publishing workers continued. All four candidate checks and
+all eight Catalogue and Discovery responses matched the independent
+oracle, including the fractional boundary and the three distinct
+amounts that round to the same double. The native command took
+331.46 seconds after dependency preparation. This qualifies the
+exact request, conservative candidate recall, current comparison
+and lossless HTTP response. It establishes correctness after
+native preparation. Ordinary preparation latency, generic index
+narrowing and engine-only Library publication retain their own
+qualification requirements.
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/detail-decimal/run.sh 330689be02077 test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
 bun run --cwd services/kernel typecheck --emit-client --generate-only
 bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh 9cef6ffdaf229 test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
 bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh d6bd2e2bcac3a test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
 bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh 5e07ac5bc4f7e test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
+bash .temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/run.sh c198c27d4aae0 test/search/exact-quantity-native.test.ts -- --test-name-pattern '^mounted exact quantities'
 bun test --cwd apps/web --dots tests/condition-range-drafts.test.tsx
 bun test --cwd apps/web --dots tests/type-presentation.test.ts -t '^supplied facts retain'
 ```
@@ -7913,7 +7929,9 @@ bun test --cwd apps/web --dots tests/type-presentation.test.ts -t '^supplied fac
 [Source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/native-330689be02077097ae8e703a486e397de91134a6.jsonl) ·
 [Web baseline diagnostics](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/web-baseline-local.log) ·
 [First final-wire diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/mounted-native-9cef6ffdaf2298103b5ebe127a34a29c4c2cafdc.log) ·
-[Discovery oracle and Catalogue controls](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/mounted-native-5e07ac5bc4f7e6e9a0ac8e366da8708ea33c7165.log)
+[Discovery oracle and Catalogue controls](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/mounted-native-5e07ac5bc4f7e6e9a0ac8e366da8708ea33c7165.log) ·
+[Combined mounted verdict](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/mounted-native-c198c27d4aae0aca1e26254fc1eaf6112a7a7826.log) ·
+[Combined source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/decimal-native-diagnostic/mounted-native-c198c27d4aae0aca1e26254fc1eaf6112a7a7826.jsonl)
 
 #### Shared current Book foreign reference
 
