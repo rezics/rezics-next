@@ -11,6 +11,7 @@ import {
   closeExhaustedBookFirstWindow,
   completeBookContinuationWindow,
   completeStableBookFirstWindow,
+  completeStableRetainedBookFirstWindow,
   sealExhaustedBookFirstWindow,
   singlePageControls,
   type ControlRow,
@@ -1124,9 +1125,14 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       ).rows[0]?.id,
       page.pageId,
     );
-    const finish = (consumed: number, exhausted = false, prefix = target.prefix) =>
+    const finish = (
+      consumed: number,
+      exhausted = false,
+      prefix = target.prefix,
+      statement = exhausted ? sealExhaustedBookFirstWindow : completeStableBookFirstWindow,
+    ) =>
       q(
-        exhausted ? sealExhaustedBookFirstWindow.text : completeStableBookFirstWindow.text,
+        statement.text,
         0,
         page.pageId,
         execution,
@@ -1278,8 +1284,19 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.equal((await finish(0)).rowCount, 0);
     assert.deepEqual(await state(), reservedFirstWindow);
     await q('ROLLBACK TO moved_pending_rank');
+    const finishRetained = () => finish(0, false, target.prefix, completeStableRetainedBookFirstWindow);
+    await q('SAVEPOINT retained_observation_owned');
+    await q(
+      'UPDATE search.public_filter_observation SET stock_rank_execution=$2 WHERE observation=$1',
+      page.obs,
+      uid(),
+    );
+    assert.equal((await finishRetained()).rows[0]?.stock_rank_lock_lost, true);
+    assert.deepEqual(await state(), reservedFirstWindow);
+    await q('ROLLBACK TO retained_observation_owned');
     await q('SAVEPOINT before_fused_window');
-    const sealed = (await finish(0)).rows[0];
+    const sealed = (await finishRetained()).rows[0];
+    assert.equal(sealed?.stock_rank_lock_lost, false);
     assert.equal(sealed?.saved, true);
     assert.equal(sealed.rank_seal_execution, execution);
     assert.deepEqual(await state(), {

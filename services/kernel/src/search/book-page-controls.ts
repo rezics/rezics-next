@@ -154,11 +154,11 @@ export const bookReservedWindowDispatch = {
 };
 
 // A missing current publication yields NULL. Only an admitted successor proves replacement.
-const qualifyBookSeal = `, qualified AS MATERIALIZED (
+const qualifyBookSeal = (source: 'input' | 'rank_owner' = 'input') => `, qualified AS MATERIALIZED (
       SELECT i.*,current_book.matches IS TRUE AS book_bound,current_book.matches IS FALSE AS book_replaced,
         current_book.registration AS book_registration,current_book.definition AS book_definition,
         current_book.bootstrap AS book_bootstrap,current_book.release_head AS book_release_head
-      FROM input i LEFT JOIN LATERAL (
+      FROM ${source} i LEFT JOIN LATERAL (
         SELECT (b.generation,b.index_uuid,b.incarnation,b.release_digest)=
           (i.generation,i.index_uuid,i.allocation,i.digest) AS matches,b.registration,b.definition,b.bootstrap,b.release_head
         ${publishedBookView} WHERE b.prefix=i.prefix
@@ -297,14 +297,14 @@ export const pageControls = {
   seal: control(sealColumns, sealPage('input')),
   sealBook: control(
     bookSealColumns,
-    `${qualifyBookSeal}, sealed AS (${sealPage('qualified')})
+    `${qualifyBookSeal()}, sealed AS (${sealPage('qualified')})
     SELECT id,true AS book_bound,false AS book_replaced,book_release_head FROM sealed
     UNION ALL
     SELECT page,false,book_replaced,NULL FROM qualified WHERE NOT book_bound`,
   ),
   sealStableBook: control(
     { ...bookSealColumns, observation: 'text', queried: 'text', physical_target: 'text', scoped: 'boolean' },
-    `${qualifyBookSeal}, cuts AS MATERIALIZED (
+    `${qualifyBookSeal()}, cuts AS MATERIALIZED (
       SELECT i.*,rank_check.rank_cut,rank_check.current_cut
       FROM qualified i LEFT JOIN LATERAL (
         SELECT o.book_rank_copy_cut AS rank_cut,
@@ -362,7 +362,17 @@ export const completeBookContinuationWindow = {
   )(1),
 };
 
-function stableBookFirstWindow(exhausted: boolean) {
+function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
+  // Retirement takes the observation before its children. Only a matching, still-open
+  // observation may enter the retained window's qualification and child locks.
+  const rankOwner = retainStockRank
+    ? `, rank_owner AS MATERIALIZED (
+      SELECT i.* FROM input i JOIN search.public_filter_observation o
+        ON (o.partition_no,o.observation)=(0,i.bootstrap)
+      WHERE o.queried=i.queried AND o.state='open' AND o.stock_rank_execution IS NULL
+      FOR NO KEY UPDATE OF o
+    )`
+    : '';
   return control(
     {
       ...completeFirstColumns,
@@ -377,7 +387,7 @@ function stableBookFirstWindow(exhausted: boolean) {
       physical_target: 'text',
       scoped: 'boolean',
     },
-    `${qualifyBookSeal}, locked AS MATERIALIZED (
+    `${rankOwner}${qualifyBookSeal(retainStockRank ? 'rank_owner' : 'input')}, locked AS MATERIALIZED (
       SELECT i.*,p.observation,o.book_rank_copy_cut AS rank_cut
       FROM qualified i
       JOIN LATERAL (
@@ -433,13 +443,26 @@ function stableBookFirstWindow(exhausted: boolean) {
     )${exhausted ? holdExhaustedFirstWindow : saveFirstWindow}
     SELECT f.id,${exhausted ? 'r.observation_xmin' : 'r.id IS NOT NULL AS saved'},true AS book_bound,f.tail AS rank_seal_execution,
       pg_current_xact_id()::text AS rank_seal_transaction,f.rank_cut AS rank_seal_cut,f.book_release_head
-    FROM finished f LEFT JOIN ${exhausted ? 'live_held' : 'released'} r USING(id)`,
+      ${retainStockRank ? ', false AS stock_rank_lock_lost' : ''}
+    FROM finished f LEFT JOIN ${exhausted ? 'live_held' : 'released'} r USING(id)
+    ${
+      retainStockRank
+        ? `UNION ALL
+    SELECT i.page,false,false,NULL,NULL,NULL,NULL,true FROM input i
+    WHERE NOT EXISTS (SELECT FROM rank_owner)`
+        : ''
+    }`,
   )(1);
 }
 
 export const completeStableBookFirstWindow = {
   name: 'search_page_completeStableBookFirstWindow_1_v3',
   text: stableBookFirstWindow(false),
+};
+
+export const completeStableRetainedBookFirstWindow = {
+  name: 'search_page_completeStableRetainedBookFirstWindow_v1',
+  text: stableBookFirstWindow(false, true),
 };
 
 export const sealExhaustedBookFirstWindow = {
@@ -515,6 +538,7 @@ export type ControlRow = {
   rank_seal_execution?: string | null;
   rank_seal_transaction?: string | null;
   rank_seal_cut?: BookRankCopyCuts['original'] | null;
+  stock_rank_lock_lost?: boolean;
   observation_xmin?: string | null;
   saved?: boolean;
   rounds?: number;

@@ -520,6 +520,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       ),
     ).toHaveLength(0);
     expect(queries(retainedFinal)).toHaveLength(1);
+    const retainedSeal = queries('search_page_completeStableRetainedBookFirstWindow_v1');
+    expect(retainedSeal).toHaveLength(1);
+    expect(sql.mock.calls.indexOf(retainedSeal[0]!)).toBeLessThan(sql.mock.calls.indexOf(queries(retainedFinal)[0]!));
+    expect(
+      sql.mock.calls.some(([query]: readonly unknown[]) => {
+        const statement = typeof query === 'string' ? query : (query as { text?: string } | undefined)?.text;
+        return (
+          statement?.startsWith('SELECT 1 FROM search.public_filter_observation WHERE') &&
+          statement.includes('stock_rank_execution IS NULL FOR NO KEY UPDATE')
+        );
+      }),
+    ).toBe(false);
     expect(queries('stock_book_rank_retain_and_release_v2')).toHaveLength(0);
     expect(queries('access_anonymous_permission_formula_v1').length).toBeGreaterThanOrEqual(8);
     sql.mockClear();

@@ -56,6 +56,7 @@ import {
   closeExhaustedBookFirstWindow,
   completeBookContinuationWindow,
   completeStableBookFirstWindow,
+  completeStableRetainedBookFirstWindow,
   pageControls,
   sealExhaustedBookFirstWindow,
   singlePageControls,
@@ -6547,19 +6548,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 writes: 0,
               });
             }
-            if (page.stockRank) {
-              if (!page.roleClient) throw new ConsumerFailure('observation_lost');
-              const locked = await pageSql(
-                page,
-                { points: 1, keys: 2, writes: 0 },
-                `SELECT 1 FROM search.public_filter_observation WHERE (partition_no,observation)=(0,$1)
-                 AND queried=$2 AND state='open' AND stock_rank_execution IS NULL FOR NO KEY UPDATE`,
-                () => [page.stockRank!.queried.snapshot.observation, encodeNative(page.stockRank!.queried)],
-                page.roleClient,
-              );
-              if (locked.rowCount !== 1) throw new ConsumerFailure('observation_lost');
-            }
-            if (writeContinuation && !(await writeContinuation())) return 'first-window-unsealed';
             const deferred = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
             const firstWindow = deferred && 'claim' in deferred ? deferred : undefined;
             const deferWork = Boolean(
@@ -6567,12 +6555,40 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               firstWindow?.completion.exhausted &&
               page.finalPrefix?.consumed === firstWindow.completion.raw,
             );
+            const stock = page.stockRank;
+            if (stock && !page.roleClient) throw new ConsumerFailure('observation_lost');
+            const lockWithWindow =
+              stock !== undefined &&
+              stock.queried === page.queried &&
+              firstWindow?.claim.bootstrap === stock.queried.snapshot.observation &&
+              !deferWork;
+            if (stock && !lockWithWindow) {
+              const locked = await pageSql(
+                page,
+                { points: 1, keys: 2, writes: 0 },
+                `SELECT 1 FROM search.public_filter_observation WHERE (partition_no,observation)=(0,$1)
+                 AND queried=$2 AND state='open' AND stock_rank_execution IS NULL FOR NO KEY UPDATE`,
+                () => [stock.queried.snapshot.observation, encodeNative(stock.queried)],
+                page.roleClient,
+              );
+              if (locked.rowCount !== 1) throw new ConsumerFailure('observation_lost');
+            }
+            if (writeContinuation && !(await writeContinuation())) return 'first-window-unsealed';
+            const completeWindow = lockWithWindow
+              ? completeStableRetainedBookFirstWindow
+              : deferWork
+                ? sealExhaustedBookFirstWindow
+                : completeStableBookFirstWindow;
             const sealed = firstWindow
               ? (
                   await pageSql<ControlRow>(
                     page,
-                    { points: 10, keys: 21, writes: deferWork ? 2 : 4 },
-                    deferWork ? sealExhaustedBookFirstWindow : completeStableBookFirstWindow,
+                    {
+                      points: lockWithWindow ? 11 : 10,
+                      keys: lockWithWindow ? 23 : 21,
+                      writes: deferWork ? 2 : 4,
+                    },
+                    completeWindow,
                     () => [
                       ...completionValues(
                         page,
@@ -6621,6 +6637,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   ],
                   page.roleClient,
                 );
+            if (sealed?.stock_rank_lock_lost) throw new ConsumerFailure('observation_lost');
             if (!sealed) return 'first-window-unsealed';
             if (firstWindow && (sealed.id !== page.id || (deferWork ? !sealed.observation_xmin : !sealed.saved)))
               throw new ConsumerFailure('observation_lost');
