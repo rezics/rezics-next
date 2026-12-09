@@ -210,6 +210,7 @@ export async function readSourceRecords(
   pool: Pool,
   routeKey: Uint8Array,
   support: readonly Source[],
+  closingDeadline?: number,
 ): Promise<SourceRecord[]> {
   const tuples = new Map<string, { route: number; source: string; external_id: string }>();
   for (const source of support) {
@@ -224,16 +225,21 @@ export async function readSourceRecords(
   if (!tuples.size) return [];
   const selected = [...tuples.values()];
   const hydrated = new Map<string, SourceRecord>();
-  await withReadTransaction(pool, async (client) => {
-    for (let offset = 0; offset < selected.length; offset += 100) {
-      const result = await metadataPoints(client, selected.slice(offset, offset + 100));
-      for (const row of result.rows) {
-        if (row.write_state === null) throw new CommandUnavailableError('deadline', row.home);
-        if (row.write_state === 'moved') throw new CommandUnavailableError('moved', row.home, row.moved_to);
-        if (row.record) hydrated.set(JSON.stringify([row.source, row.external_id]), row.record);
+  await withReadTransaction(
+    pool,
+    async (client) => {
+      for (let offset = 0; offset < selected.length; offset += 100) {
+        const result = await metadataPoints(client, selected.slice(offset, offset + 100));
+        for (const row of result.rows) {
+          if (row.write_state === null) throw new CommandUnavailableError('deadline', row.home);
+          if (row.write_state === 'moved') throw new CommandUnavailableError('moved', row.home, row.moved_to);
+          if (row.record) hydrated.set(JSON.stringify([row.source, row.external_id]), row.record);
+        }
       }
-    }
-  });
+    },
+    closingDeadline,
+    { batchTransactionSetup: closingDeadline !== undefined },
+  );
   const seen = new Set<string>();
   const records: SourceRecord[] = [];
   for (const key of tuples.keys()) {

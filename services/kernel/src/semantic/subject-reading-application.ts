@@ -25,7 +25,7 @@ import { AccessUnavailableError, requireAccessDeadline } from '../access/unavail
 import { accessRoot } from '../access/derived-access.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
-import { partitionReadClient, partitionReadClients } from '../database/pool.ts';
+import { partitionReadClient, partitionReadClients, withBoundedIndependentReads } from '../database/pool.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartitions, readPartition } from '../partition/partition.ts';
@@ -1574,7 +1574,7 @@ async function readSubjectNative(
   authorize: (client: PoolClient) => Promise<boolean>,
   context = GLOBAL_SUBJECT_CONTEXT,
   routeKey: Uint8Array,
-  summaries: SubjectReadOptions = {},
+  summaries: SubjectReadOptions & { deferSourceRecords?: true } = {},
 ): Promise<{
   result: SubjectReadResult;
   globalRevisionRelease?: { digest: string; release: Release };
@@ -2070,7 +2070,8 @@ async function readSubjectNative(
     resolution,
     relationCounts,
   });
-  if (routeKey) subject.sourceRecords = await readSourceRecords(pool, routeKey, importedSources);
+  if (routeKey && !(summaries.deferSourceRecords && publicDetail && importedSources.length > 0))
+    subject.sourceRecords = await readSourceRecords(pool, routeKey, importedSources);
   // A missing private card on the holder snapshot can only skip the accelerator.
   // The native Summary still reads its current data and authorization.
   const publishedSummary =
@@ -2488,16 +2489,19 @@ async function readAdmittedSubjectPage(
     return { propertyIds: ids.propertyIds, readableIds: [...ids.subjectIds].filter((id) => routeOf(id) !== null) };
   }
   const synopsisAnchors: SubjectComponent[] = [];
-  const options: SubjectReadOptions = {
+  const plainAnonymousGlobal =
+    reuseSnapshotEvidence &&
+    !input.includeViewerActions &&
+    !input.includeDocuments &&
+    !input.selectedSynopsis &&
+    !input.reviewIdentity;
+  const deferSourceRecords = plainAnonymousGlobal && !input.seen?.length && !input.observeMissingCheckpoint;
+  const options: SubjectReadOptions & { deferSourceRecords?: true } = {
     languages: input.languages,
     ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
     reuseSnapshotEvidence,
-    batchPrimary:
-      reuseSnapshotEvidence &&
-      !input.includeViewerActions &&
-      !input.includeDocuments &&
-      !input.selectedSynopsis &&
-      !input.reviewIdentity,
+    batchPrimary: plainAnonymousGlobal,
+    ...(deferSourceRecords && { deferSourceRecords: true }),
     ...(reuseSnapshotEvidence &&
       ports.readPublishedBookSummary && {
         readPublishedBookSummary: (original, digest) =>
@@ -2705,36 +2709,51 @@ async function readAdmittedSubjectPage(
     try {
       const checks: AccessCheck[] = [];
       for (const { row } of holders) checks.push(await input.authorization.prepareDetail(row.id, yieldAdmission));
-      await withReadTransaction(
-        pool,
-        async (client) => {
-          for (const [index, { row, epoch }] of holders.entries()) {
-            const identity = await readAuthorizedSubjectIdentity(
-              pool,
+      const checkCurrentSource = () =>
+        withReadTransaction(
+          pool,
+          async (client) => {
+            for (const [index, { row, epoch }] of holders.entries()) {
+              const identity = await readAuthorizedSubjectIdentity(
+                pool,
+                client,
+                routeOf(row.id)!,
+                row.id,
+                checks[index]!,
+              );
+              if (
+                !identity ||
+                identity.epoch !== epoch ||
+                identity.redirect !== row.redirect ||
+                identity.revision !== row.revision ||
+                identity.securityRevision !== row.security_revision
+              )
+                throw new SubjectSourceDisclosureChangedError();
+            }
+            const withdrawn = await fencedIds(
               client,
-              routeOf(row.id)!,
-              row.id,
-              checks[index]!,
+              routeKey,
+              sources.map((source, index) => ({ id: String(index), source })),
+              true,
             );
-            if (
-              !identity ||
-              identity.epoch !== epoch ||
-              identity.redirect !== row.redirect ||
-              identity.revision !== row.revision ||
-              identity.securityRevision !== row.security_revision
-            )
-              throw new SubjectSourceDisclosureChangedError();
-          }
-          const withdrawn = await fencedIds(
-            client,
-            routeKey,
-            sources.map((source, index) => ({ id: String(index), source })),
-            true,
-          );
-          if (withdrawn.size) throw new SubjectSourceDisclosureChangedError();
-        },
-        deadline,
-      );
+            if (withdrawn.size) throw new SubjectSourceDisclosureChangedError();
+          },
+          deadline,
+          { batchTransactionSetup: deferSourceRecords },
+        );
+      if (deferSourceRecords) {
+        // Commit metadata first, then open a fresh holder and fence snapshot on the same lease.
+        result.subject.sourceRecords = await withBoundedIndependentReads(
+          pool,
+          deadline,
+          async () => {
+            const records = await readSourceRecords(pool, routeKey, sources, deadline);
+            await checkCurrentSource();
+            return records;
+          },
+          { deadlineError: () => new AccessUnavailableError('deadline') },
+        );
+      } else await checkCurrentSource();
     } catch (error) {
       if (error instanceof FencePending) throw new SubjectSourceDisclosureChangedError();
       throw error;

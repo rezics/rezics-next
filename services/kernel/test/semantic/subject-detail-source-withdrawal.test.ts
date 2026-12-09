@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { expect, spyOn, test } from 'bun:test';
 import { SESSION_HEADER } from '@rezics/operations';
+import type { PoolClient } from 'pg';
 import { Admission } from '../../src/http/admission.ts';
 import { routeOf } from '../../src/route/route.ts';
 import readSubjectStatement from '../../src/semantic/read-subject.sql';
@@ -62,10 +63,24 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
     expect(termRows.filter((row) => row.kind === 'alias')).toHaveLength(aliases.length);
     expect(termRows.flatMap(({ fact_source }) => (fact_source ? [fact_source] : []))).toEqual([origin, origin]);
     const observed = observeSql(fixture.pool);
+    const leases: { connectionId: number; boundary: number }[] = [];
+    const onAcquire = (client: PoolClient) =>
+      leases.push({
+        connectionId: (client as PoolClient & { processID: number }).processID,
+        boundary: observed.records.length,
+      });
+    fixture.pool.on('acquire', onAcquire);
     const traced = async (id: string, prior?: string) => {
       const start = observed.records.length;
+      const checkout = leases.length;
       const detail = await get(id, prior);
-      return { ...detail, sql: observed.records.slice(start) };
+      return {
+        ...detail,
+        sql: observed.records.slice(start),
+        leases: leases
+          .slice(checkout)
+          .map(({ connectionId, boundary }) => ({ connectionId, boundary: boundary - start })),
+      };
     };
     const fenceReads = (sql: readonly SqlExecution[]) =>
       sql.filter(({ statement }) => statement.includes('FROM content.source_fences AS stored'));
@@ -118,8 +133,19 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       const finalBegin = present.sql.findLastIndex(({ statement }) =>
         statement.startsWith('BEGIN ISOLATION LEVEL REPEATABLE READ'),
       );
-      expect(finalBegin).toBeGreaterThan(present.sql.indexOf(metadata));
+      const metadataIndex = present.sql.indexOf(metadata);
+      expect(finalBegin).toBeGreaterThan(metadataIndex);
       expect(present.sql.indexOf(checks[1]!)).toBeGreaterThan(finalBegin);
+      expect(checks[1]!.connectionId).toBe(metadata.connectionId);
+      expect(present.sql.slice(metadataIndex + 1, finalBegin)).toEqual([
+        expect.objectContaining({ statement: 'COMMIT', connectionId: metadata.connectionId }),
+      ]);
+      expect(
+        present.leases.filter(
+          ({ connectionId, boundary }) =>
+            connectionId === metadata.connectionId && boundary > metadataIndex && boundary <= finalBegin,
+        ),
+      ).toEqual([]);
       const finalSql = present.sql.slice(finalBegin);
       const holderChecks = finalSql.filter(({ statement }) =>
         statement.includes('SELECT subject.visibility, subject.security_revision::text'),
@@ -170,6 +196,7 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       expect(withdrawn.body.subject.aliases).toEqual({});
       expect(await fixture.nativeSnapshot(book.id)).toEqual(holder);
     } finally {
+      fixture.pool.off('acquire', onAcquire);
       await observed.close();
     }
   } finally {
