@@ -7397,3 +7397,57 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-content-basis/run.sh 79
 [Paired binary encoding measurement](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/paired-binary-proof.json) ·
 [Mounted binary proof log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-79290c68bfad3c8cad2a505c9d692c05c4e2b2da.log) ·
 [Native binary proof receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-79290c68bfad3c8cad2a505c9d692c05c4e2b2da.jsonl)
+
+#### Batch initial Subject writer setup
+
+Revision `9a66553c1eae6` acquires the exact home lock before the
+writer snapshot. Its next submission starts SERIALIZABLE,
+transfers the session lock to the transaction and sets both
+local timeouts. With authority already prepared, this replaces
+four setup submissions with one. The native test observed two
+physical submissions including the initial lock attempt. A busy
+home opens a receipt-only transaction with its own timeout setup.
+On a miss, fresh authority still runs after the wait and before
+the writer snapshot. The writer keeps its separate durable COMMIT.
+
+C `mxfk2egw-6ad67c14` passed 15 selected cases with 601
+assertions and zero reruns. The group covered same-home blocking,
+an independent home, snapshot age, revocation while queued,
+timeouts, lost lock replies, exact receipts and replay, native
+Book birth and both publication lanes. The command took 243.33
+seconds and reused all 2,521 SQL analyses. An earlier local
+probe stopped before the tests because the scratch database
+had no migrated Access schema. The C command reused the
+repository's migrated fixture.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/run.sh 9a66553c1eae6 \
+  test/command/identity-birth-gate.test.ts test/semantic/subjects-http.test.ts \
+  test/semantic/book-canonical-birth.test.ts test/search/book-word-filter-http.test.ts -- \
+  --test-name-pattern '^(birth setup batches|preparation keeps local|a rejected preparation|the original deadline retires|a lost pg_|a Book create replays|a committed Book create replays|a queued creation checks|a fresh Book|a Book create and its replay|authored Book birth|ordinary Book filter HTTP)'
+```
+
+[Native setup and mounted log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/mounted-native-9a66553c1eae668afe294d603327adaf31f59b7c.log) ·
+[Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/mounted-native-9a66553c1eae668afe294d603327adaf31f59b7c.jsonl)
+
+#### Global sequence coalescing and retained absence
+
+Source review at `5543e69c31398` identified a retained negative
+witness that depends on a later advance of the nontransactional
+Search sequence. A writer first changes an unrelated Subject,
+advancing the sequence. Another transaction can then retain an
+exact Concept closure before the writer adds a child edge. If
+that later change reuses the first sequence value, the committed
+edge leaves the retained generation binding unchanged and a
+reader can keep reporting absence.
+
+Keep the later invalidation on the installed readers. Moving the
+sole advance to precommit would still leave a gap between the
+advance and commit. A replacement needs a commit-visible owner
+fence for every covered graph or credit dependency, or a current
+native check for retained negative results. A single transactional
+global row would add shared write serialization. The existing
+per-home Book write coalescing retains its exact native deltas.
+[Native concept observation](../../../services/kernel/src/semantic/search-relations.ts#L2074) ·
+[Retained membership check](../../../services/kernel/src/search/concept-browse.ts#L298) ·
+[Current credit qualifier test](../../../services/kernel/test/semantic/credit-search.test.ts#L1050)
