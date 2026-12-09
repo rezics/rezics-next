@@ -7331,6 +7331,18 @@ then stopped because it embedded a trailing SQL semicolon in the
 control subquery. The SQL-only paired harness corrected that
 fixture error and timed both operations.
 
+C `mxfj2rko-3a587182` passed both selected cases with 446
+assertions and zero reruns. The 51-assertion native case held
+a same-key word-count update open through the opening read.
+It confirmed the old content before commit and rejected the
+stale content after commit with unchanged Subject and home
+headers. The mounted HTTP case passed 395 assertions for exact
+Book order, continuation, withdrawal, durable replay, proof
+fallback and physical replacement. The isolated command took
+603.24 seconds, including 375.07 seconds to analyze 2,521 SQL
+files for the changed schema. The correctness result preserves
+the evidence for the withdrawn candidate.
+
 ```sh
 bun run --cwd services/kernel derived schema
 bash .temp/neon-performance-audit/neon-direct-batch/book-content-basis/run-local-sql.sh
@@ -7340,4 +7352,5 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-content-basis/run.sh 6f
 
 [Paired SQL measurements](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/paired-component.json) ·
 [Initial harness failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/paired-component.log) ·
-[Mounted regression log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-6f7dbeec6a7c8b19371a77f3d694d9b659c01036.log)
+[Mounted regression log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-6f7dbeec6a7c8b19371a77f3d694d9b659c01036.log) ·
+[Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-6f7dbeec6a7c8b19371a77f3d694d9b659c01036.jsonl)
