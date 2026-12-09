@@ -7745,12 +7745,20 @@ the public table of contents used 1,162/1,162/1,166.
 The exact public body path used 189/197/200 submissions.
 Those counters include the mounted owner and cursor work.
 
-The 12,001-occurrence cross-parent move still returns
-HTTP 400 `invalid_request` after the caller and body controls.
-The existing bounded read-page tests passed four cases at
-`05136cf3843c2`. Keep the move open and inspect the native
-snapshot and planner refusal before changing its tree or
-authority rules. Reuse the passing serial and page receipts.
+The 12,001-occurrence cross-parent move initially returned
+HTTP 400 `invalid_request`. The native adapter captured the
+ancestors above the new parent but omitted the parent itself.
+`baa992ac501f7` includes that already selected row in the
+planner's destination chain. The large fixture now seeds
+the subtree-height maxima carried by the current ordered
+store. The older fixture lacked those summaries and fell
+into the native legacy lookup, reaching the handler deadline.
+
+C run `mxfo50f1-f031933d` at `6f7a9b5e41404` passed
+48 assertions. It verified the mounted move, path-work bounds,
+exact old and new orders, replay, adjacent no-op, and rollback
+when the catalogue head comparison lost. The bounded read-page
+cases independently passed at `05136cf3843c2`.
 
 The full-quality command at `05136cf3843c2` also reported
 workspace compiler, lint and format failures. Examples include
@@ -7767,8 +7775,11 @@ bash .temp/neon-performance-audit/neon-direct-batch/r09-m12/run.sh 35a564016b688
   test/commerce/default-refresh.test.ts test/commerce/session-refresh-user-cases.test.ts \
   test/content/hosted-serial-release-growth.test.ts test/content/hosted-version-draft-native.test.ts -- \
   --test-name-pattern '^(the default worker dedupes|one finite verified outage|default effects serialize|physical worker death|DBOS result loss|ordinary same-Session|new paid refund|a growing serial|persists a 12,001-occurrence)'
+bash .temp/neon-performance-audit/neon-direct-batch/r09-m12/run.sh 6f7a9b5e41404 \
+  test/content/hosted-version-draft-native.test.ts
 ```
 
+[Cross-parent move receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/mounted-native-6f7a9b5e41404e8bb86306699798b0de9eec3514.jsonl) ·
 [Mounted growth](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/hosted-growth.json) ·
 [Source-bound test log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/mounted-native-35a564016b688d935a01a89dd7808987479af580.log) ·
 [Full-quality log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/hosted-snapshot/mounted-native-05136cf3843c266884b4889301dc192f01791a1e.log)
