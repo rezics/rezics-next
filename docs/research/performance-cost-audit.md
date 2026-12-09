@@ -548,6 +548,59 @@ Source review on the performance branch at `88515b88f53b9`. These rows identify 
 
 Run existing native fixtures first and add a `checkGrowth` capture at the mounted owner boundary when there is only a component or contract fixture. A common isolated setup can run the compatible selections together. Each operation still needs its own measured result for the agreed growth axes.
 
+### Work enqueue and exact workflow reads
+
+`5759268ea6cd1` removes the superseded Realm leave alias
+lookup and its index installer. All application callers use the
+actual workflow ID or a child ID derived from it. The old
+installer used seven PostgreSQL submissions per lookup Pool
+for the transaction, advisory lock, two index checks and two
+index declarations. Fresh databases need neither expression
+index for native status, step reads or current workflow inserts.
+
+C `mxflz4n4-99afa543` measured the native DBOS executor with
+one effect per sampled original and unrelated workflow history
+at 256, 1,024 and 4,096 units. The effect file passed five
+cases and 67 assertions, including independent partitions,
+same-partition order and a two-effect locator batch.
+
+| Native operation | Foreground statements at 256 / 1,024 / 4,096 | Buffer visits | Returned rows |
+| --- | ---: | ---: | ---: |
+| Effect enqueue | 2 / 2 / 2 | 63 / 63 / 63 | 0 / 0 / 0 |
+| Effect persistence | 10 / 10 / 10 | 143 / 137 / 141 | 7 / 7 / 7 |
+
+Effect persistence used 89 / 89 / 88 background submissions.
+The same C command completed all three exact workflow status
+and step-page growth samples at 64, 512 and 4,096. The file
+then failed its added absent-ID assertion because the native
+SDK returns `undefined`. Those completed growth assertions
+retain their source-bound receipt. C `mxfm91m1-0ffd336b`
+ran the separate `f7d8a7cf799eb` case with three assertions.
+It reads the successful workflow's steps and verifies absence
+for both an unknown actual ID and the former alias. The
+earlier three-scale assertions supply the growth evidence.
+
+The first mounted Realm leave attempt lacked the fixture
+receipt authority. C `mxfm3ds5-155fb934` reran just that
+case at `3f48eb584cc8f` and passed 41 assertions. It resumed
+the exact returned Realm workflow, read the real membership
+child by ID, verified publication before release and confirmed
+current access denial, retained Follow and exact replay.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/work-native-growth/run.sh 5759268ea6cd1 \
+  test/work/growth-work-client.test.ts test/growth-effects.test.ts test/community/join.test.ts -- \
+  --test-name-pattern '^(Work client status|Effect enqueue|Effect persistence|locator success|a blocked effect|effects of one partition|leave ends membership)'
+bash .temp/neon-performance-audit/neon-direct-batch/work-native-growth/run.sh 3f48eb584cc8f \
+  test/community/join.test.ts -- --test-name-pattern '^leave ends membership'
+bash .temp/neon-performance-audit/neon-direct-batch/work-native-growth/run.sh f7d8a7cf799eb \
+  test/work/growth-work-client.test.ts -- --test-name-pattern '^Work step reads treat nonexistent IDs'
+```
+
+[Measured effects and completed Work growth](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/work-native-growth/mounted-native-5759268ea6cd1d6dab62454f84f77480cd6ef1e9.log) ·
+[Mounted Realm leave and replay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/work-native-growth/mounted-native-3f48eb584cc8feb26d935680f4bc440524a06de0.log) ·
+[Exact absent result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/work-native-growth/mounted-native-f7d8a7cf799eb7a4736b483bc0a9e796cc0abaf9.log)
+
 ### Economy spot matching growth
 
 Revision `4faf100a0f93c` writes the taker and matched maker

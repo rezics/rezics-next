@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **97 are closed**, with 59 adopted and 38 excluded. The remaining 33 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **98 are closed**, with 60 adopted and 38 excluded. The remaining 32 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -89,7 +89,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Coalesce canonical generation position updates per transaction | Open | Same-home Book counters are coalesced. Deduplicating the existing global sequence on the first write would lose a later invalidation visible to a concurrent reader. A commit-visible fence remains open. [Sequence decision](neon-qualification.md#global-sequence-coalescing-and-retained-absence) |
 | Complete the whole Create procedure in one or two submissions | Open | `792d39f9bee81` fuses the initial-label body. The later transaction setup batch was withdrawn with the slower mixed candidate. Authority, Source, durable receipt and outbox still own their end-to-end branches. [Paired decision](neon-qualification.md#matched-a-result-for-binary-book-proof-and-birth-setup) |
 | Batch effect receipt admission, O03 | Adopted | `c983f9575c006` groups contiguous receipt admissions without changing the admitted order. [Maintenance effects](audit-side-effects.md#bound-maintenance-without-moving-its-authority) |
-| Bound remaining effect workflow enqueue and historical fallback work, O03 | Open | Receipt admission and workflow startup have distinct authority and growth claims. |
+| Bound remaining effect workflow enqueue and historical fallback work, O03 | Adopted | `5759268ea6cd1` removes the superseded Realm alias and its two startup indexes. C measured native effect enqueue and persistence, exact Work reads and actual Realm leave recovery. [Work receipts](../../research/performance-cost-audit.md#work-enqueue-and-exact-workflow-reads) |
 | Move Global relation Context repair to a bounded native worker, M11 | Adopted | `1eacbebb65240` and `be443686df82d` retain exact Context settlement and Source roles. [Context owner](audit-side-effects.md#derive-context-relation-overlays-from-current-global-changes) |
 | Bound Auth consent cleanup per account and client | Adopted | Native consent maintenance advances bounded account and client pages. Fan-out qualification remains tracked by its owner. [Maintenance evidence](audit-side-effects.md#bound-maintenance-without-moving-its-authority) |
 | Require one physical Subject and Discovery index and one checkpoint, Q5 | Excluded | The two owners keep separate visibility, withdrawal and recovery proofs. [Publication decision](audit-side-effects.md#share-publication-work-while-keeping-logical-settlement-exact) |
