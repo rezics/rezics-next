@@ -5,12 +5,12 @@ import pg from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { ZoneStarter } from '@rezics/composition';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
-import { createAccess } from '../../src/access/index.ts';
-import { createKernel } from '../../src/http/kernel.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
 import { capture, costOf, openGrowthDatabase } from '../support/growth.ts';
-import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
+import { testKernel } from '../support/test-kernel.ts';
 
 type Collection = { id: string; revision: number; title: string; membershipKind?: string };
 type Zone = { id: string; revision: number };
@@ -22,6 +22,7 @@ const starter = (await Bun.file(
 /** Real HTTP and production Access. Only account provisioning is privileged fixture setup. */
 export async function membershipFixture() {
   const db = await openGrowthDatabase();
+  const links = linkProjection(db.pool);
   configureTestReceiptKeys(db.pool);
   await bootstrapRelease(db.pool, bundledRelease);
   const owner = newId(0x6c41);
@@ -77,21 +78,15 @@ export async function membershipFixture() {
       .setExpirationTime(issuedAt + 300)
       .sign(signing.privateKey);
   }
-  const app = createKernel({
+  const app = testKernel({
     pool: db.pool,
-    receiptKeys: testReceiptKeys(),
-    routeKey: new Uint8Array(32).fill(83),
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(84)]]) },
-    access: (config) =>
-      createAccess({
-        ...config,
-        auth: {
-          issuer: 'https://auth.zones.test',
-          audience: 'https://api.rezics.test',
-          jwksUrl: 'https://auth.zones.test/jwks',
-          fetch: async () => Response.json({ keys: [jwk] }),
-        },
-      }),
+    auth: {
+      issuer: 'https://auth.zones.test',
+      audience: 'https://api.rezics.test',
+      jwksUrl: 'https://auth.zones.test/jwks',
+      fetch: async () => Response.json({ keys: [jwk] }),
+    },
     writeRate: {
       async spend() {
         return { allowed: true as const };
@@ -120,6 +115,7 @@ export async function membershipFixture() {
     return response.json() as Promise<T>;
   }
   await json(await request('POST', '/v1/platform/exposure/collections:open'));
+  await json(await request('POST', '/v1/platform/exposure/zone_sources:open'));
   // Collection commands open another pool. Use the shared instrumented pool factory as in Collection HTTP tests.
   const NativePool = pg.Pool;
   pg.Pool = class extends NativePool {
@@ -139,9 +135,19 @@ export async function membershipFixture() {
       await request('POST', '/v1/subjects', { type, labels: { en: label } }),
       201,
     );
-    // A control read proves that the fixture creates a legal public subject.
-    await json(await request('GET', `/v1/subjects/${result.subject.id}`, undefined, true));
-    return result.subject.id;
+    const id = result.subject.id;
+    const partition = partitionOf(routeOf(id)!);
+    // Put the mounted fixture on the same current Link frontier as a served Subject.
+    for (let step = 0; step < 200; step++) {
+      const projected = await links.run(partition);
+      if (projected.status === 'stopped') throw new Error(`Zone fixture Link stopped: ${projected.reason}`);
+      if (projected.status === 'read' && projected.envelopes === 0) {
+        await json(await request('GET', `/v1/subjects/${id}`, undefined, true));
+        return id;
+      }
+      if (projected.status === 'busy') await Bun.sleep(5);
+    }
+    throw new Error(`Zone fixture Link did not catch up in partition ${partition}`);
   }
   async function collection(title = 'Mounted books', visibility = 'public') {
     return (

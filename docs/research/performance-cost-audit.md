@@ -568,6 +568,12 @@ opens `zone_sources` through the authorized API. It reuses the
 resource result and keeps current source admission in the asserted
 mounted path.
 
+B `mxfee6cw-87f1876b` reached the Library reader after those
+two prerequisite fixes. The hand-built Kernel returned 500 because
+it had never composed Library. The fixture now uses the existing
+`testKernel` runtime so the real Library and Access ports are
+installed together. The 403 and 500 rounds reached no growth samples.
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run.sh 495ef9c3e4259
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-repaired.sh 739be91f0aacb
@@ -575,4 +581,5 @@ bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-gated.sh 739
 ```
 
 [Resource receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-495ef9c3e4259742bf51598cd9e7f76e6779563f.log#L573) ·
-[Mounted fixture refusal](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-repaired-739be91f0aacbcb72fe23c9bbb29486a151ab6da.log)
+[Mounted fixture refusal](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-repaired-739be91f0aacbcb72fe23c9bbb29486a151ab6da.log) ·
+[Library composition failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-gated-739be91f0aacbcb72fe23c9bbb29486a151ab6da.log#L46)
