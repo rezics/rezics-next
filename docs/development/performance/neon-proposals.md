@@ -144,7 +144,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Establish Launcher growth costs | Open | Include mounted launcher reads and recovery. |
 | Establish Zones growth costs | Open | B passed resource point and owned-list growth at 64, 512 and 4,096. Mounted membership still needs its three-scale receipt. [Zone evidence](../../research/performance-cost-audit.md#zone-growth-and-prerequisite-checks) |
 | Bound reverse membership inspection, Q01 | Open | The membership owner needs a retained current-authority growth receipt. |
-| Bound Hosted Catalogue whole-tree snapshots, M12 | Open | Reader `partPath` is independently qualified. Remaining tree operations need their own scale evidence. |
+| Bound Hosted Catalogue whole-tree snapshots, M12 | Open | Current Realm-mounted serial operations passed the 10,000-scale fixture at `35a564016b688`. The 12,001-occurrence cross-parent move returns HTTP 400 and still needs a native snapshot diagnosis. [Mounted growth](neon-qualification.md#hosted-catalogue-growth-and-cross-parent-moves) |
 | Exercise adverse Commerce provider reconciliation, R09 | Open | Mount the provider fake and verify wrong, duplicate, reordered and lost evidence, recovery and concurrency. |
 | Stream and recheck Library export custody and time, Q14 | Adopted | `f12a46a3f9a3c` and `97f7b3d9c3ba7` close the export control. [Library evidence](audit-side-effects.md#reuse-locked-library-export-capture-and-recheck-time) |
 | Preserve exact decimal range semantics, Q30 | Open | `22d22885bc3ff` refuses imprecise native candidates. The mounted decimal oracle and final response comparison remain open. |

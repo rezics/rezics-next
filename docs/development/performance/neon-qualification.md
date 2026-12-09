@@ -7667,3 +7667,43 @@ confirm that the next reader observes the committed edge.
 [Native concept observation](../../../services/kernel/src/semantic/search-relations.ts#L2074) ·
 [Retained membership check](../../../services/kernel/src/search/concept-browse.ts#L298) ·
 [Current credit qualifier test](../../../services/kernel/test/semantic/credit-search.test.ts#L1050)
+
+### Hosted Catalogue growth and cross-parent moves
+
+C run `mxfnd6z8-ed116d73` at `35a564016b688` used the
+current Realm place when creating native serial sources.
+Its serial growth case passed 5,324 assertions and retained
+22 operation/scale observations. The first preparation page
+used 1,452/1,464/1,480 SQL submissions at 511/1,000/10,000
+placements. A later preparation page used 165/173/185 and
+the public table of contents used 1,162/1,162/1,166.
+The exact public body path used 189/197/200 submissions.
+Those counters include the mounted owner and cursor work.
+
+The 12,001-occurrence cross-parent move still returns
+HTTP 400 `invalid_request` after the caller and body controls.
+The existing bounded read-page tests passed four cases at
+`05136cf3843c2`. Keep the move open and inspect the native
+snapshot and planner refusal before changing its tree or
+authority rules. Reuse the passing serial and page receipts.
+
+The full-quality command at `05136cf3843c2` also reported
+workspace compiler, lint and format failures. Examples include
+missing Web-generated modules, old fixture imports from the
+removed Board path and a Search route handler response-type
+error. The focused Search lint and scheduler pass and the
+mounted correctness receipts establish their own scope.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/hosted-snapshot/run.sh 05136cf3843c2 \
+  test/content/hosted-serial-release-growth.test.ts test/content/hosted-version-draft-native.test.ts \
+  test/content/hosted-version-read-pages.test.ts
+bash .temp/neon-performance-audit/neon-direct-batch/r09-m12/run.sh 35a564016b688 \
+  test/commerce/default-refresh.test.ts test/commerce/session-refresh-user-cases.test.ts \
+  test/content/hosted-serial-release-growth.test.ts test/content/hosted-version-draft-native.test.ts -- \
+  --test-name-pattern '^(the default worker dedupes|one finite verified outage|default effects serialize|physical worker death|DBOS result loss|ordinary same-Session|new paid refund|a growing serial|persists a 12,001-occurrence)'
+```
+
+[Mounted growth](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/hosted-growth.json) ·
+[Source-bound test log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/mounted-native-35a564016b688d935a01a89dd7808987479af580.log) ·
+[Full-quality log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/hosted-snapshot/mounted-native-05136cf3843c266884b4889301dc192f01791a1e.log)
