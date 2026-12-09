@@ -696,6 +696,24 @@ another large population. The resource metadata and owned-list
 receipt above still applies.
 [All reached assertions and failures](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-source-ready-67e254015ad2cd09e0513a1b37333a1fa18acf18.log)
 
+C `mxfkrpeo-26e5bc80` at `2db51ea132751` installed the shipped
+Presentation profile. The current Collection member then opened
+the direct mounted Subject page with the exact Subject ID. The
+other selected case reached the native `409 stale_cursor`
+contract after withdrawing a Collection. This command finished
+with one pass and one failure. C `mxfkw059-1135e32b` at
+`21d0808f22c58` asserted that status and restarted under current
+authority, then reached `503 dependency_unavailable` on the
+starter's root `readPage` after 112 assertions. The starter's
+root includes a named Book TypeList. The membership fixture has
+no active native Discovery publisher. Establish the root's
+current ordered Search input before rerunning the full shell
+case. The 64/512/4,096 membership series also needs bounded
+Source enrollment progress at each changed Collection fence.
+Reuse the passing direct-page and resource receipts.
+[Direct page and cursor evidence](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/mounted-native-2db51ea132751b0082ceb7efa295783ba110cdce.log) ·
+[Retained cursor and later root dependency](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/mounted-native-21d0808f22c58b92ca7143d29d3949d044c36328.log)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run.sh 495ef9c3e4259
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-repaired.sh 739be91f0aacb
@@ -703,6 +721,10 @@ bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-gated.sh 739
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-composed.sh 9cdb093dbb9d5
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-composed.sh 1f215f43d2da4
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-source-ready.sh 67e254015ad2c
+bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-mounted-prerequisites.sh 2db51ea132751 \
+  test/zones/membership-contract.test.ts -- --test-name-pattern '^(a current Collection member opens|private revoked deleted and withheld sources)'
+bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-mounted-prerequisites.sh 21d0808f22c58 \
+  test/zones/membership-contract.test.ts -- --test-name-pattern '^private, deleted and withheld sources'
 ```
 
 [Resource receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-495ef9c3e4259742bf51598cd9e7f76e6779563f.log#L573) ·

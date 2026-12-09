@@ -22,14 +22,12 @@ executor retains custody of the original callback and its eventual settlement.
 
 A fresh `subject.create` takes the exact command home lock on its original bounded checkout before
 starting the serializable writer. A busy home admits an authorized receipt lookup. A hit returns the
-existing result. After a miss, the next attempt waits on the original home before its writer snapshot. While holding that
-lease it mints a new time and prepares current authorization. Same-pool bounded point reads reuse the
+existing result. After a miss, the next attempt waits on the original home before its writer snapshot.
+While holding that lease it mints a new time and prepares current authorization. Same-pool bounded point reads reuse the
 leased backend before writer BEGIN. A distinct authority pool retains its own connection. The writer
 checks the receipt again before applying its effect. Explicit single-attempt operations and commands with a
-predeclared work budget retain their original executor. On the ordinary birth path, the backend starts
-SERIALIZABLE, transfers the home lock and applies the command-local timeouts in one submission. A
-receipt-only attempt starts the transaction and applies the same timeouts without acquiring the writer lock.
-The request deadline covers the wait and all native work. PostgreSQL releases the transferred advisory
+predeclared work budget retain their original executor. The request deadline covers the wait and all native
+work. PostgreSQL releases the transferred advisory
 lock at transaction completion. A lost acquisition or transfer discards the underlying session.
 
 Ordinary fresh Subject creation runs its deferred constraints after recording its receipt, outbox and

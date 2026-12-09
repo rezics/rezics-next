@@ -7373,8 +7373,9 @@ The combined median was 1.400 ms, down 32.6% from 2.077 ms.
 Opening was 1.102 → 0.764 ms and closing was 0.971 → 0.638 ms.
 The individual paired reductions ranged from 29.3% to 33.4%.
 These measurements price the two PostgreSQL statements on the
-same snapshot. Mixed admission capacity remains unmeasured for
-this revision.
+same snapshot. The matched A test later evaluated this change
+together with the transaction setup batch and withdrew the pair.
+[Paired decision](#matched-a-result-for-binary-book-proof-and-birth-setup)
 
 C `mxfjm0w9-922cc749` passed both selected regressions with
 441 assertions and zero reruns. The retained Book and rebuild
@@ -7429,6 +7430,80 @@ bash .temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/run.sh 9a6
 
 [Native setup and mounted log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/mounted-native-9a66553c1eae668afe294d603327adaf31f59b7c.log) ·
 [Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/mounted-native-9a66553c1eae668afe294d603327adaf31f59b7c.jsonl)
+
+#### Matched A result for binary Book proof and birth setup
+
+Isolated A `mxfk5pd0-773b69fd` used control
+`d5a3e3b74fc2c4382366da5de1b1962abbf883e3` and candidate
+`9a66553c1eae668afe294d603327adaf31f59b7c`. The fixture
+verified each serving tree, the same 24-Book roster, actor seed
+and exact response reference, and matching offered arrivals.
+Each arm offered 20,000 originals over 20 seconds, using one
+ordinary CLI listener, 32 normal permits, 32 normal queue
+positions and 40 data connections. PostgreSQL ran with fsync,
+synchronous commit and full-page writes. Both ordinary owners
+published the seed and stayed active through load and drain.
+The pair passed 147 assertions with zero reruns.
+
+| Journey | Offered/s | Timely correct/s control → candidate | Failed control → candidate | Late correct control → candidate | Unissued control → candidate | Successful HTTP p95 control → candidate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 91.10 → 63.55 | 13,149 → 13,693 | 29 → 35 | 0 → 1 | 531.5 → 727.5 ms |
+| Two-page Search with linked Detail | 150 | 8.95 → 5.15 | 2,788 → 2,870 | 33 → 27 | 0 → 0 | 2,469.0 → 2,922.4 ms |
+| Durable Create | 100 | 1.20 → 1.05 | 1,975 → 1,979 | 1 → 0 | 0 → 0 | 1,896.0 → 1,645.0 ms |
+| Total | 1,000 | 101.25 → 69.75 | 17,912 → 18,542 | 63 → 62 | 0 → 1 | — |
+
+Scheduled-arrival p95 and p99 are unavailable for every route
+in both arms because fewer than 95% were correct by the cutoff.
+There were zero unfinished originals. Failures were 17,874 →
+18,515 HTTP 503 and 38 → 27 HTTP 409. Each owner published every
+durable Create, 25 on control and 21 on candidate, to its physical
+index. Both arms replayed the original HTTP 201 exactly.
+
+| Owner | Before offer depth / oldest age | At client drain depth / oldest age | After observation depth / oldest age |
+| --- | --- | --- | --- |
+| Discovery, both arms | 0 / no pending item | 0 / no pending item | 0 / no pending item |
+| Subject, both arms | 0 / no pending item | 0 / no pending item | 0 / no pending item |
+
+These snapshots leave peak backlog between cuts unmeasured.
+The first normal queue refused 2,652 → 2,704 of 3,000 Search
+originals. Even perfect completion of every other first-page
+attempt would cap the observed journey rate at 17.40 → 14.80/s.
+Exact first pages, continuations and linked Detail reads through
+drain were 263/217/212 → 163/130/130. First-page deadline replies
+rose from 35 to 88. The instrumented first-page intervals occupied
+141.73 → 144.12 permit-seconds through drain, with 538.90 →
+884.16 observed permit-ms per exact first page. This includes
+failed work within the instrumented intervals.
+
+The candidate lost 31.1% aggregate timely goodput in this fixed-order,
+single-window pair. `f793bdfee18e3` restores the three changed
+serving files to the control. The binary proof's PostgreSQL reduction
+and the writer setup's exchange reduction remain valid component
+results. Both changed together, and one control-first pair cannot
+assign the loss to either change or establish a repeatable effect size.
+For capacity, prioritize the exact first-page work inside admission.
+Use permit time attributed to opening, ranking and FINAL in a fixed
+foreground slice with publishers active to identify the next reduction.
+Retain the existing admission cap and current owner proofs while
+verifying that the route can produce more exact pages per permit.
+
+The native command took 762.32 seconds with one reanalyzed SQL file.
+Dependency preparation took 412.38 seconds, including 376.61 seconds
+of host-pressure waits outside the command. Both arms independently
+qualified their live indexes. Cold publication finished about 315
+and 270 seconds after arm start, compared with 40 seconds of scheduled
+traffic in total. Reuse this control for a discriminating follow-up.
+An identical rerun would neither attribute the regression nor address
+the first-page admission cost.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/paired-a/run-a.sh d5a3e3b74fc2c 9a66553c1eae6
+python3 .temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/paired-a/compare.py
+```
+
+[Native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/paired-a/pair-a.log) ·
+[Source-bound receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/paired-a/pair-a.jsonl) ·
+[Per-route results, queue depths and permit trace grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/birth-setup-batch/paired-a/comparison.json)
 
 #### Global sequence coalescing and retained absence
 
