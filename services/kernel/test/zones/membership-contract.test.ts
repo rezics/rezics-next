@@ -6,6 +6,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import type { ZoneStarter } from '@rezics/composition';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { bindCanonicalSourceWork } from '../../src/library/canonical-source-store.ts';
+import { setupPresentation } from '../../src/presentation/setup.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
@@ -32,6 +33,7 @@ export async function membershipFixture() {
   const links = linkProjection(db.pool);
   configureTestReceiptKeys(db.pool);
   await bootstrapRelease(db.pool, bundledRelease);
+  await setupPresentation(db.pool);
   const owner = newId(0x6c41);
   await db.admin.query(
     `INSERT INTO access.account
@@ -370,6 +372,23 @@ test('private revoked deleted and withheld sources reveal no Zone data or counts
       expect(await f.all(z.id)).toEqual([...ids].sort());
     }
   }
+});
+
+test('a current Collection member opens its mounted Zone Subject page', async () => {
+  const source = await f.collection();
+  const member = await f.subject('Mounted Zone member');
+  await f.add(source.id, member);
+  await f.prepareSource(source.id);
+  const z = await f.zone([source.id]);
+  const page = await f.json<{ reads: Record<string, { status: number; body: { subject?: { id: string } } }> }>(
+    await f.request('POST', `/v1/zones/${z.id}:readPage`, { target: { subject: member } }, true),
+  );
+  expect(Object.values(page.reads)).toContainEqual(
+    expect.objectContaining({
+      status: 200,
+      body: expect.objectContaining({ subject: expect.objectContaining({ id: member }) }),
+    }),
+  );
 });
 
 test('Zone union traversal has bounded examined candidates and makes progress across empty filtered windows', async () => {
