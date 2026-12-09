@@ -422,7 +422,7 @@ test('late native Context generations reopen local obligations and the existing 
   await populateContextDirectory(single, undefined, 1);
   expect((await pendingCopies()).rowCount).toBe(0);
   const rebuilt = await f.db.admin.query(
-    `SELECT e.search_key,r.account_id::text
+    `SELECT DISTINCT e.search_key,r.account_id::text
      FROM semantic.context_directory_entry e
      JOIN semantic.erasure_copy_role r ON r.partition_no=0 AND r.store='context_directory_entry'
        AND r.record_key=e.erasure_key

@@ -26,7 +26,7 @@ test('Context directory resumes across bounded owner batches and conceals a chan
       const query =
         typeof input === 'string'
           ? { text: input, values: positional ?? [] }
-          : (input as { text?: string; values?: unknown[] });
+          : (input as { text?: string; values?: unknown[]; rowMode?: 'array' });
       const sql = query.text ?? '';
       const values = query.values ?? positional ?? [];
       let rows: Record<string, unknown>[] = [];
@@ -62,7 +62,7 @@ test('Context directory resumes across bounded owner batches and conceals a chan
       } else if (sql.includes('FROM semantic.context c')) {
         const ids = values[1] as string[];
         rows = ids.map((id) => ({ id, kind: 'community', state: 'active', restorable: false, owner: false }));
-      } else if (sql.includes('security_revision::text AS version')) {
+      } else if (sql.includes('SELECT context_id::text AS id,security_revision::text AS version')) {
         const ids = values[1] as string[];
         rows = ids.map((id) => ({ id, version: '1' }));
       } else if (sql.includes('FROM semantic.context')) {
@@ -77,7 +77,13 @@ test('Context directory resumes across bounded owner batches and conceals a chan
           version: '1',
         }));
       }
-      return { rows, rowCount: rows.length };
+      return {
+        rows:
+          'rowMode' in query && query.rowMode === 'array'
+            ? rows.map((row) => Object.values(row).map((value) => (value == null ? null : String(value))))
+            : rows,
+        rowCount: rows.length,
+      };
     },
   } as unknown as ContextQueryClient;
 
