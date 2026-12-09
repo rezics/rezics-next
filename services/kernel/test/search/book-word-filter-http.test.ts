@@ -75,13 +75,13 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let unconfirmedObservation: string | undefined;
   let lostCommit = false;
   let changedKeyword: string | undefined;
-  let changedContentFingerprint = false;
+  let refuseContentBasis = false;
   let changedContentReads = 0;
   let keywordObservations = 0;
   const keywordPoint = 'semantic_identity_subject_scope_point_v1';
   const keywordDispatch = 'search_book_reserved_window_keyword_dispatch_v1';
   const keywordClosingPacket = 'semantic_search_book_keyword_closing_packet_v3';
-  const keywordClosingWithContent = 'semantic_search_book_keyword_closing_packet_with_content_v1';
+  const keywordClosingWithContent = 'semantic_search_book_keyword_closing_packet_with_basis_v1';
   const isKeywordClosing = (name?: string) => name === keywordClosingPacket || name === keywordClosingWithContent;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
@@ -104,12 +104,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         return reply;
       });
     }
-    if (changedContentFingerprint && typeof query === 'object') {
+    if (refuseContentBasis && typeof query === 'object') {
       if (query.name === 'semantic_search_candidate_content_v1') changedContentReads++;
       if (query.name === keywordClosingWithContent)
         return Promise.resolve(result).then((reply) => {
-          if (typeof reply.rows[0]?.content_fingerprint !== 'string') throw new Error('Missing Book content proof');
-          reply.rows[0].content_fingerprint = '0'.repeat(64);
+          if (reply.rows[0]?.content_current !== true) throw new Error('Missing current Book content proof');
+          reply.rows[0].content_current = false;
           return reply;
         });
     }
@@ -410,9 +410,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     await detail(first.hits[0]!.key.id, 200);
-    changedContentFingerprint = true;
+    refuseContentBasis = true;
     const closingFallback = page(await send(10), predecessor.generation);
-    changedContentFingerprint = false;
+    refuseContentBasis = false;
     exactHits(closingFallback.hits, ordered);
     expect(closingFallback.next).toBeNull();
     expect(changedContentReads).toBe(2);

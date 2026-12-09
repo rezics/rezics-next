@@ -68,7 +68,6 @@ import { prepareCharacterPersonPage } from '../search/character-person-voice.ts'
 import { anyCurrentMatch } from '../search/current-filter-plan.ts';
 import { indexedStatement, inSearchSnapshot, readSearchCanonicalGeneration } from './search-source.ts';
 import readSubjects from './search-source-subjects.sql';
-import readCandidateContent from './search-candidate-content.sql';
 import readBookKeywordPrefix from './search-book-keyword-prefix.sql';
 import readBatch from './search-selected-batch.sql';
 import readProbeBatch from './search-selected-probe-batch.sql';
@@ -1380,18 +1379,13 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const selectionInputs = append('$1::jsonb', [JSON.stringify(selections)]);
     const candidateContent =
       content &&
-      append(
-        readCandidateContent.sql.trim().replace(/;$/, ''),
-        readCandidateContent['~standard'].query.encode({
-          routes: [...content.routes],
-          subject_ids: [...content.originals],
-          term_limit: content.termLimit,
-          properties: [...content.properties],
-          property_limit: content.propertyLimit,
-          with_provenance: true,
-          book_fingerprint: true,
-        }),
-      );
+      append('semantic.book_candidate_content_basis($1::integer[], $2::uuid[], $3::text[], $4::integer) = $5::text', [
+        [...content.routes],
+        [...content.originals],
+        [...content.properties],
+        content.propertyLimit,
+        content.basis,
+      ]);
     const identity = prepareDirectIdentitySubjectScope(keyword);
     const tagIdentity = append(identity.text, identity.values);
     const confirmIdentity =
@@ -1414,10 +1408,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       cursors: RelationCursorRow[];
       selections: SelectedStatement[];
       identity: Parameters<typeof identity.decode>[0] | null;
-      content_fingerprint: string | null;
+      content_current: boolean | null;
     }>({
       name: candidateContent
-        ? 'semantic_search_book_keyword_closing_packet_with_content_v1'
+        ? 'semantic_search_book_keyword_closing_packet_with_basis_v1'
         : 'semantic_search_book_keyword_closing_packet_v3',
       text: `/* semantic:book-keyword:closing-packet */
         WITH headers AS MATERIALIZED (${headers}), owners AS MATERIALIZED (
@@ -1445,10 +1439,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM cursors c),'[]'::jsonb) AS cursors,
           coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.property,s.slot_id,s.candidate_id) FROM selected s),'[]'::jsonb) AS selections,
           ${
-            candidateContent
-              ? `CASE WHEN (SELECT current FROM gate) THEN (SELECT book_fingerprint FROM (${candidateContent}) content LIMIT 1) END`
-              : 'NULL::text'
-          } AS content_fingerprint,
+            candidateContent ? `CASE WHEN (SELECT current FROM gate) THEN ${candidateContent} END` : 'NULL::boolean'
+          } AS content_current,
           CASE WHEN (SELECT current FROM gate) AND ${readIdentity} IS NOT NULL AND
               (${readIdentity} OR EXISTS (SELECT 1 FROM cursors WHERE book_keyword_absent))
             THEN (SELECT row_to_json(scope) FROM (${tagIdentity}) scope) END AS identity`,
@@ -1458,7 +1450,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       throw new Error('Incomplete native Book keyword closing packet');
     cacheRelationHeaders(phase, subjects, packet.headers);
     if (!packet.current_owners) return { currentOwners: false };
-    content?.confirm(phase.tx, packet.content_fingerprint);
+    content?.confirm(phase.tx, packet.content_current === true);
     const selectedByHome = rowsByHome(packet.selections);
     const absencesByHome = rowsByHome(packet.cursors);
     phase.closingRows = {
