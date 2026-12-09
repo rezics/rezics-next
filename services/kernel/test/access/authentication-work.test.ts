@@ -246,37 +246,42 @@ test('ordinary Bearer verification reuses the public key set without copying it 
 });
 
 test('a warm verified Bearer skips key selection while reading the current account floor', async () => {
-  const value = await token();
+  const revocable = newId(0x4a31);
+  const route = routeOf(revocable);
+  const value = await token({ sub: revocable });
   const verify = async () => {
     const deadline = Date.now() + 5000;
     const meter = accounting(deadline);
     const result = await observeActor(derived, bearer(value), { pool, deadline, work: meter.work });
     return { result, work: meter.work.usage() };
   };
-  const cold = await verify();
-  const count = fetches;
-  statements.length = 0;
-  const warm = await verify();
-  expect(warm.result).toEqual(cold.result);
-  expect(warm.result).not.toBe(cold.result);
-  expect(warm.work.keys).toBe(cold.work.keys - 1);
-  expect(fetches).toBe(count);
-  expect(statements).toHaveLength(1);
-  expect(statements[0]).toContain('access.account');
-  await pool.query('UPDATE access.account SET minimum_authn_epoch=2 WHERE route=$1 AND account_id=$2', [
-    routeOf(actorId),
-    actorId,
-  ]);
+  await pool.query(
+    `INSERT INTO access.account
+     (route,account_id,kind,state,transaction_id,membership_inverse_complete)
+     VALUES ($1,$2,'actor','active',$2,true)`,
+    [route, revocable],
+  );
   try {
+    const cold = await verify();
+    const count = fetches;
+    statements.length = 0;
+    const warm = await verify();
+    expect(warm.result).toEqual(cold.result);
+    expect(warm.result).not.toBe(cold.result);
+    expect(warm.work.keys).toBe(cold.work.keys - 1);
+    expect(fetches).toBe(count);
+    expect(statements).toHaveLength(1);
+    expect(statements[0]).toContain('access.account');
+    await pool.query('UPDATE access.account SET minimum_authn_epoch=2 WHERE route=$1 AND account_id=$2', [
+      route,
+      revocable,
+    ]);
     statements.length = 0;
     await expect(verify()).rejects.toMatchObject({ status: 401 });
     expect(statements).toHaveLength(1);
     expect(fetches).toBe(count);
   } finally {
-    await pool.query('UPDATE access.account SET minimum_authn_epoch=1 WHERE route=$1 AND account_id=$2', [
-      routeOf(actorId),
-      actorId,
-    ]);
+    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route, revocable]);
   }
 });
 

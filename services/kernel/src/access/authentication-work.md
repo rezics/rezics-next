@@ -41,7 +41,17 @@ JWKS cache, zero cooldown and 2,000 ms transport timeout. With zero cooldown,
 one verification can fetch once for a missing/stale cache and once more after
 a no-matching-key result. `iss`, `aud`, HTTPS same-origin JWKS checks, ES256-only
 verification, required claims, the five-minute lifetime, wall-clock expiry,
-`kid` selection, cache behavior and denial mapping remain unchanged.
+`kid` selection, JWKS freshness and denial mapping remain unchanged.
+
+The authenticator may reuse a successful JOSE result for a Bearer whose
+digest is in the local 256-entry verification cache. Reuse ends at the
+earlier of token expiry or 30 seconds after verification. A hit requires
+the same fresh key set, no reload in flight and a wall time at or after
+the original check. The original claim checks, account State and epoch
+read, optional assignment read and final wall-clock expiry check run for
+every request. The cache holds a token digest and verified claims for
+eligible tokens up to 4,096 code units. A hit contributes the same token
+size and one bounded verification point, with zero key selections.
 
 For `T = UTF-8 bytes of this exact Bearer token`, the JOSE/JWKS declaration is:
 
