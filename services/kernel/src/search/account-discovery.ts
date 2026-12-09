@@ -506,7 +506,9 @@ class DiscoveryBookHomesBusy extends Error {}
 
 function bookSettlementChanged(copyCount: number): SearchUnavailableError {
   return new SearchUnavailableError(
-    copyCount > 1 ? 'Discovery Book copy changed before settlement' : 'Discovery write intent changed before settlement',
+    copyCount > 1
+      ? 'Discovery Book copy changed before settlement'
+      : 'Discovery write intent changed before settlement',
   );
 }
 
@@ -1636,7 +1638,8 @@ export function createDiscoveryProjection(options: {
   }
   return {
     project,
-    createBookBirthAdmission: () => createBookBirthAdmission(dispatchBookBirths),
+    createBookBirthAdmission: () =>
+      createBookBirthAdmission(dispatchBookBirths, (result) => awaitRelayTransport(pool, () => result)),
     creditDependents,
     prepareRepair,
     applyRepair,

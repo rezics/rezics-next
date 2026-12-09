@@ -5,6 +5,7 @@ import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
 import { projectBatch, type ProjectionTrace } from '../src/events/log.ts';
 import { withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from '../src/search/identity-epoch-participant-events.ts';
+import { createBookBirthAdmission, type BookBirthWrite } from '../src/search/discovery-book-dispatch.ts';
 import { awaitRelayTransport } from '../src/events/relay-transport.ts';
 import { startRelays, type Relay, type RelayScheduleObservation } from '../src/events/relays.ts';
 
@@ -365,6 +366,117 @@ test('refreshing read demand gives a waiting home its turn before repeating a bu
   } finally {
     release.resolve();
     await relay.stop();
+  }
+});
+
+test('a Discovery bulk waiting peer returns its grant without advancing either home', async () => {
+  const [leaderHome, peerHome, independentHome] = [928, 929, 930] as const;
+  const workers = createPool(databaseUrl, { max: 3 });
+  const consumer = await consumerAtHead();
+  const leaderPosition = await append(leaderHome);
+  const peerPosition = await append(peerHome);
+  const independentConsumer = await consumerAtHead();
+  const bothReady = Promise.withResolvers<void>();
+  const leaderDispatched = Promise.withResolvers<void>();
+  const releaseDispatch = Promise.withResolvers<void>();
+  const observed: RelayScheduleObservation[] = [];
+  let dispatchEntered = false;
+  const admit = createBookBirthAdmission(
+    async (writes) => {
+      expect(writes.map(({ home }) => home)).toEqual([leaderHome, peerHome]);
+      dispatchEntered = true;
+      await releaseDispatch.promise;
+      return [
+        { status: 'fulfilled', value: 'covered' },
+        { status: 'rejected', reason: new Error('Refused Discovery item') },
+      ];
+    },
+    (result) => awaitRelayTransport(workers, () => result),
+  );
+  const members = new Map([leaderHome, peerHome].map((home) => [home, admit(home)]));
+  let prepared = 0;
+  let refused = false;
+  const group = startRelays(
+    workers,
+    [
+      {
+        consumer,
+        async run(partition) {
+          const member = members.get(partition);
+          if (!member || (partition === peerHome && refused)) return { status: 'busy' };
+          try {
+            return await projectBatch(workers, {
+              consumer,
+              partition,
+              async apply() {
+                if (++prepared === members.size) bothReady.resolve();
+                await bothReady.promise;
+                if (partition === peerHome) await leaderDispatched.promise;
+                const id = crypto.randomUUID();
+                const dispatched = member.dispatch({
+                  action: { id } as BookBirthWrite['action'],
+                  body: '',
+                  intent: {
+                    key: { route: partition * 16, id },
+                    position: 1n,
+                    rankFilter: { keywords: [], wordCount: [] },
+                  },
+                  async retain() {
+                    return true;
+                  },
+                });
+                if (partition === leaderHome) leaderDispatched.resolve();
+                await dispatched;
+              },
+            });
+          } catch (error) {
+            if (partition !== peerHome || !(error instanceof Error) || error.message !== 'Refused Discovery item')
+              throw error;
+            refused = true;
+            return { status: 'busy' };
+          }
+        },
+      },
+    ],
+    { intervalMs: 5, concurrency: 2, maxTransportHomes: 2, observeSchedule: (edge) => observed.push(edge) },
+  );
+  let independent: ReturnType<typeof startRelays> | undefined;
+  try {
+    await until(() => dispatchEntered);
+    const otherPosition = await append(independentHome);
+    independent = startRelays(
+      workers,
+      [
+        {
+          consumer: independentConsumer,
+          run: (partition) =>
+            projectBatch(workers, {
+              consumer: independentConsumer,
+              partition,
+              async apply() {},
+            }),
+        },
+      ],
+      { intervalMs: 5, concurrency: 1, maxTransportHomes: 1 },
+    );
+    await until(async () => (await checkpoint(independentConsumer, independentHome)) === String(otherPosition));
+    expect(observed.filter((edge) => edge.kind === 'release' && edge.outcome === 'parked')).toMatchObject([
+      { partition: peerHome },
+    ]);
+    expect(await checkpoint(consumer, leaderHome)).toBe(String(leaderPosition - 1n));
+    expect(await checkpoint(consumer, peerHome)).toBe(String(peerPosition - 1n));
+    releaseDispatch.resolve();
+    await until(async () => refused && (await checkpoint(consumer, leaderHome)) === String(leaderPosition));
+    expect(await checkpoint(consumer, peerHome)).toBe(String(peerPosition - 1n));
+  } finally {
+    bothReady.resolve();
+    leaderDispatched.resolve();
+    releaseDispatch.resolve();
+    await Promise.all([group.stop(), independent?.stop()]);
+    await workers.end();
+    await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=ANY($1::text[])', [
+      [consumer, independentConsumer],
+    ]);
   }
 });
 

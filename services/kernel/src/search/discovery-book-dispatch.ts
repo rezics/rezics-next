@@ -18,7 +18,10 @@ export const MAX_BOOK_BIRTH_ITEM_BYTES = 64 * 1024;
 const maxHomes = 4;
 
 /** Nominate compatible homes at relay intake and dispatch only the writes ready on the first ready turn. */
-export function createBookBirthAdmission(dispatch: Dispatch) {
+export function createBookBirthAdmission(
+  dispatch: Dispatch,
+  waitForPeer = (result: Promise<BookBirthDisposition>) => result,
+) {
   type Member = {
     result: PromiseWithResolvers<BookBirthDisposition>;
     write?: BookBirthWrite;
@@ -72,10 +75,11 @@ export function createBookBirthAdmission(dispatch: Dispatch) {
       dispatch(write: Omit<BookBirthWrite, 'home'>) {
         if (!group.sealed && !member.skipped && !member.write) {
           member.write = { ...write, home };
-          if (!group.scheduled) {
-            group.scheduled = true;
-            setImmediate(() => void flush(group));
-          }
+          // The first ready home funds the shared native dispatch. Its peers
+          // own no physical writer session and can return their grants while waiting.
+          if (group.scheduled) return waitForPeer(member.result.promise);
+          group.scheduled = true;
+          setImmediate(() => void flush(group));
         }
         return member.result.promise;
       },
