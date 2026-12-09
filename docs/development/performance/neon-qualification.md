@@ -9009,6 +9009,13 @@ durable custody step had reason `source-progress`. These checks reuse
 the original native crash and payload observations. The entire edited
 test file has no new single-invocation pass.
 
+C `mxg7cujm-9cc45656` at `2a8558797c988` passed the selected
+end-to-end cleanup and restart case with 69 assertions and zero reruns.
+The test process took 172.24 seconds. The run reached all of its
+four interruption boundaries and the terminal custody and idle checks.
+The other five cases in the file were outside this selection.
+[Pinned cleanup result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/c-custody.log)
+
 [Focused custody result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/focused/custody.log) ·
 [Worker recovery and timeout](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/cleanup.log) ·
 [Last-home recovery with the former workflow expectation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/final-owner-sweep/cleanup.log) ·
@@ -9840,3 +9847,73 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/
 [Exact refused outbox interval](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/anchor-suffix.jsonl) ·
 [Focused native result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/review-tests.log) ·
 [Initial fixture timeout](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-home-diagnostic/review-timeout.log)
+
+### Carry applicable facet previews in the Search response
+
+`2a8558797c988` sends the Web application's existing cursor-free
+facet operands with eligible Search requests. After admitting the
+page, Kernel chooses up to eight properties using the native
+applicability result, then runs the existing facet executor under
+the current advanced Search gate and scope. The page carries
+the facet result or the original problem and retry value.
+The Search and kind cursors bind the original Search request.
+The ordinary explicit facet operation serves subsequent facet
+pages and the existing deferred Book overlay.
+
+The mounted Kernel routes passed four tests and 324 assertions.
+They covered native applicability, order and languages, the
+advanced-gate refusal, retry timing, and sparse or exhausted
+pages. The Web application passed eleven tests and 115 assertions,
+including preview use across first and retained Search pages,
+reader refusal and deferred facets. The client declarations
+and OpenAPI document were regenerated.
+
+```sh
+REYLO_CONFIG="$PWD/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/analysis-offline/.reylo.yaml" \
+  bun test --cwd services/kernel test/search/route-authorization-deadline.test.ts
+bun test --cwd apps/web tests/search-application.test.ts
+bun apps/web/scripts/focused.ts -- bun test apps/web/tests/native/search-stack.host.test.ts \
+  --test-name-pattern 'native web stack default search returns its API-created matching books'
+```
+
+[Web application output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/web-unit.log) ·
+[Generated client output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/client.log)
+
+#### Place native checks by readiness and reusable inputs
+
+B run `mxg6u4u9-8830c37c` took about 403 seconds to start its
+command. It analyzed all 2,523 SQL inputs, then reached the
+360-second fixture startup deadline before exercising the
+Search assertions. Editing a tracked receipt document in
+the caller checkout also prevented formal source settlement.
+The retry `mxg7fyzt-ae4206a8` used a separate detached checkout
+at the same commit and reused all 2,523 SQL analyses. It
+started after 396.694 seconds, including 351.008 in host-pressure
+bands and 4.133 restoring dependencies. The supervisor stopped
+the run on severe host pressure while the Web Worker started.
+Both runs left the targeted HTTP assertions unreached.
+
+C ran the independent cleanup case in parallel. Its dependency
+artifact was a hit. Of 160.314 seconds preparing dependencies,
+112.084 elapsed in host-pressure bands and 7.656 in artifact
+restore. After the run published its verified SQL snapshot,
+its compiler identity and schema digest matched the B Web fixture.
+The exact snapshot covering 2,523 inputs transferred to the
+available A host in 1,543,013 compressed bytes. The transfer
+verified the content digest and published only the missing
+cache entry. The standard runner still verifies the snapshot
+and the destination's schema before using it.
+
+Bind each live check to its own unchanged verification checkout.
+Keep edits and evidence outside that checkout. Place the next
+independent batch using host pressure, measured preparation,
+and the cache identity for that batch. A owns the matched mixed
+capacity workload and can take native checks outside a reserved
+measurement window. The Web verification moved to A after B's
+terminal failure. C retained the independent cleanup work.
+
+[Cold B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web.log) ·
+[Warm B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-warm.log) ·
+[B preparation phases](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/b-warm-preparation.json) ·
+[Verified C-to-A cache transfer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/exact-analysis-transfer.jsonl) ·
+[A Web output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-a.log)
