@@ -109,6 +109,7 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
     private final Map<String, IndexShard> localPrimaries = new ConcurrentHashMap<>();
     private static final Map<IndexReader.CacheKey, String> readerStamps = new IdentityHashMap<>();
     private ThreadContext context;
+    private NamedWriteableRegistry writeables;
     private RankReceiverLifetimeLock lifetime;
 
     private static byte[] configuredKey(String name) {
@@ -134,6 +135,7 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         ScriptService scripts, NamedXContentRegistry xcontent, Environment environment, NodeEnvironment node,
         NamedWriteableRegistry writeables, IndexNameExpressionResolver resolver, Supplier<RepositoriesService> repositories
     ) {
+        this.writeables = writeables;
         if (enabled) {
             context = pool.getThreadContext();
             if ("single-node".equals(environment.settings().get("discovery.type")))
@@ -218,8 +220,9 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
 
     @Override
     public List<TransportInterceptor> getTransportInterceptors(NamedWriteableRegistry registry, ThreadContext thread) {
-        if (!enabled) return List.of();
-        return List.of(new TransportInterceptor() {
+        var boundPit = BoundBookPit.guard(thread);
+        if (!enabled) return List.of(boundPit);
+        return List.of(boundPit, new TransportInterceptor() {
             @Override public <T extends TransportRequest> TransportRequestHandler<T> interceptHandler(
                 String action, String executor, boolean force, TransportRequestHandler<T> handler
             ) {
@@ -275,8 +278,9 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         IndexScopedSettings indexScopedSettings, SettingsFilter settingsFilter,
         IndexNameExpressionResolver resolver, Supplier<DiscoveryNodes> nodes
     ) {
-        if (!enabled) return List.of();
-        return List.of(new Control(), new Rank(), new Winners());
+        var boundPit = new BoundBookPit(writeables);
+        if (!enabled) return List.of(boundPit);
+        return List.of(boundPit, new Control(), new Rank(), new Winners());
     }
 
     private static final class WinnerRead {

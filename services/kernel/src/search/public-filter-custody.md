@@ -55,6 +55,12 @@ Neither the one-MiB retained row ceiling nor the four-MiB whole-operation/page c
 is needed: old inline rows and the new tagged reference rows share the original bounded storage column.
 
 `openPit` opens an actual engine PIT and verifies the native physical identity before and after opening.
+The stock ranked opener in the Kernel CLI carries the exact Discovery name and UUID into the OpenSearch
+Book PIT action. The native guard checks the actual shard index before creating each reader. It requires
+all local shards and verifies the resulting PIT's encoded shard identity before returning a locator.
+This replaces the first settings read. Custody still performs the independent post-open UUID read,
+and the consumer still checks the canonical mapping before ranking. An uncertain open stays with
+its original funded claim. The CLI uses the OpenSearch image built with the native Book plugin.
 `retainPrepared` commits an immutable prepared row set, build and bigint generation owned by a new observation;
 it does not assert population completeness. Each observation stores its own covered cut. Executions append only
 under a durable active use lease and retain the original start plus original/terminal rows. Exact retries are

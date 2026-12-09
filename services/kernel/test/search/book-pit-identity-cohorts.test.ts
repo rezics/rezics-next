@@ -20,6 +20,7 @@ const metadata = (indexUuid = uuid) => ({ [physical]: { settings: { index: { uui
 const pit = (pit_id: string) => ({ pit_id, _shards: { total: 1, successful: 1, skipped: 0, failed: 0 } });
 
 function fixture(controls: {
+  boundBookPit?: true;
   identity?(index: number, timeoutMs: number | undefined): unknown;
   open?(index: number): unknown;
 }) {
@@ -55,6 +56,7 @@ function fixture(controls: {
   let metadataReads = 0;
   let pitOpens = 0;
   const search: OpenSearch = {
+    ...(controls.boundBookPit && { boundBookPit: controls.boundBookPit }),
     async request<T>(method: string, path: string, body?: unknown, options?: Parameters<OpenSearch['request']>[3]) {
       calls.push(method);
       if (method === 'GET') {
@@ -66,8 +68,13 @@ function fixture(controls: {
         };
       }
       if (method === 'POST') {
-        expect(path).toBe('/' + physical + '/_search/point_in_time?keep_alive=30000ms');
-        expect(options?.query).toEqual({ allow_partial_pit_creation: 'false' });
+        if (controls.boundBookPit) {
+          expect(path).toBe('/_rezics_book_pit/' + physical);
+          expect(options?.query).toEqual({ index_uuid: uuid, keep_alive_ms: '30000' });
+        } else {
+          expect(path).toBe('/' + physical + '/_search/point_in_time?keep_alive=30000ms');
+          expect(options?.query).toEqual({ allow_partial_pit_creation: 'false' });
+        }
         const index = ++pitOpens;
         return { status: 200, body: (await (controls.open?.(index) ?? pit('pit-' + index))) as T };
       }
@@ -108,6 +115,25 @@ function fixture(controls: {
   }
   return { open, close: () => custody.close(), calls, funded, retained, settled, deleted };
 }
+
+test('a bound native Book PIT replaces the first UUID read and still confirms live identity before retain', async () => {
+  const f = fixture({
+    boundBookPit: true,
+    identity: (index) => metadata(index === 2 ? 'replacement-index' : uuid),
+  });
+  try {
+    const first = f.open();
+    expect(await first.result).toMatchObject({ status: 'retained', cost: { engineRequests: 2 } });
+    const replaced = f.open();
+    expect(await replaced.result).toMatchObject({ reason: 'binding_mismatch' });
+    expect(f.calls).toEqual(['POST', 'GET', 'POST', 'GET', 'DELETE']);
+    expect(f.retained.map(({ observation }) => observation)).toEqual([first.observation]);
+    expect(f.deleted).toEqual(['pit-2']);
+    expect(f.settled).toEqual([replaced.observation]);
+  } finally {
+    await f.close();
+  }
+});
 
 test('ranked Book PITs share only their fresh UUID reads and keep independent custody', async () => {
   const control = fixture({});

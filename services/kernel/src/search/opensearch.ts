@@ -26,6 +26,8 @@ export type SearchRequestOptions = {
 
 /** An instrumented transport can attach iterator counts from a checked profile of the same PIT query. */
 export type OpenSearch = {
+  /** The app's OpenSearch distribution checks the actual shard identity before creating a Book PIT. */
+  boundBookPit?: true;
   request<T = unknown>(
     method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'HEAD',
     path: string,
@@ -208,6 +210,7 @@ function unavailableMessage(error: unknown): string {
 export function createOpenSearch(
   url: string,
   options: {
+    boundBookPit?: true;
     timeoutMs?: number;
     /** Internal tests may only lower the hard ceiling. */ maxResponseBytes?: number;
   } = {},
@@ -342,6 +345,7 @@ export function createOpenSearch(
   }
 
   return {
+    ...(options.boundBookPit && { boundBookPit: options.boundBookPit }),
     async verifyRefreshedSource(proof, requestOptions) {
       const { status } = await send(
         'GET',

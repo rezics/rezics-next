@@ -2171,6 +2171,7 @@ export function createPublicFilterCustody(
       if (claimWork) requireValue(input.claim !== undefined);
       const trackBookRank = input.retainBookRankCopyCut !== undefined;
       const requireBookRank = input.retainBookRankCopyCut === 'required';
+      const boundBookPit = rankedOpen !== undefined && search.boundBookPit === true;
       if (rankedOpen) requireValue(requireBookRank && !admitPhysicalOpen);
       if (trackBookRank) requireValue(input.claim !== undefined);
       if (input.retainRankedPageUse) requireValue(requireBookRank);
@@ -2264,7 +2265,7 @@ export function createPublicFilterCustody(
           if (requireBookRank && rankCopyCut == null) throw new Failure('identity_pending');
           consumer = decode<PublicFilterConsumer>(encoding);
           publicFilterCatalogue(consumer);
-          if ((await checkTarget(consumer, 'beforePit')) !== consumer.incarnation)
+          if (!boundBookPit && (await checkTarget(consumer, 'beforePit')) !== consumer.incarnation)
             throw new Failure('binding_mismatch');
           if (admitPhysicalOpen) {
             // Before this grant, the durable intent proves the physical request could never have run.
@@ -2278,10 +2279,14 @@ export function createPublicFilterCustody(
             meter,
             context,
             'POST',
-            `/${consumer.physicalTarget}/_search/point_in_time?keep_alive=${input.keepAliveMs}ms`,
+            boundBookPit
+              ? `/_rezics_book_pit/${consumer.physicalTarget}`
+              : `/${consumer.physicalTarget}/_search/point_in_time?keep_alive=${input.keepAliveMs}ms`,
             undefined,
             {
-              ...(requireBookRank && { query: { allow_partial_pit_creation: 'false' } }),
+              ...(boundBookPit
+                ? { query: { index_uuid: consumer.incarnation, keep_alive_ms: String(input.keepAliveMs) } }
+                : requireBookRank && { query: { allow_partial_pit_creation: 'false' } }),
               onDispatch: () => {
                 dispatched = true;
               },

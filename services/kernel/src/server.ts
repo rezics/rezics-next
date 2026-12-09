@@ -278,7 +278,8 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
   const commerce = config.commerce;
   const moneyPolicy = config.moneyPolicy ?? readCommerceMoneyPolicy(process.env);
   // One client for the process. The server enqueues no index work and runs no relay.
-  const openSearch = searchConfig === undefined ? undefined : createOpenSearch(searchConfig.url);
+  const openSearch =
+    searchConfig === undefined ? undefined : createOpenSearch(searchConfig.url, { boundBookPit: true });
   const bookRankWindowReader =
     openSearch &&
     createBookRankWindowReader(
