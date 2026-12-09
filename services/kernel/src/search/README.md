@@ -2295,19 +2295,21 @@ under physical custody before deletion. A continuation can resume on its own cop
 Once Book moves, a continuation from the predecessor requires restart. [Discovery contract](discovery-request.ts) ·
 [Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261201235220_discovery_book_view_admission.sql)
 
-Identical anonymous first pages queued before normal native entry can share an ordinary complete Book rank.
-The group queues one native dispatch. Its enrolled followers reserve positions under the normal and shared
-waiting limits, with a per-group cap of eight originals. Each follower holds that reservation until it starts
-its own page read or leaves the group.
-Once the admitted group closes enrollment, it reads the current public Search gates once for its live members.
-Each member prepares and evaluates its own opening Access decision within its request lifetime. The opener commits its
-roster in the native work record before dispatch. An enrolled reader proves its original roster entry and
+Identical anonymous first pages can share an ordinary complete Book rank. The group queues one native dispatch.
+Followers waiting for that permit reserve positions under the normal and shared waiting limits. Dispatch releases
+those reservations and funds a group of up to eight originals. During the leader's preparation the running group
+can admit the same exact query within that bound. Admission after dispatch uses the active group's available
+member slots. The Normal waiting queue retains its existing limits.
+The group reads the current public Search gates once for requests present at dispatch. Later members make their
+own opening observation. Each member prepares and evaluates its own Access decision within its request lifetime.
+The group seals enrollment before executing its rank. The opener commits its roster in the native work record
+before dispatch. An enrolled reader proves its original roster entry and
 exact retained execution before disclosing its first page. A borrower that finishes a stable native read can
 lend its opening proof to already enrolled peers in that group. An exact memo hit keeps the remaining lifetime
 of the original rank. Each reader still reads its own identity evidence and proves its roster entry, current
 rank, Source, Access and disclosure at FINAL. It encodes its own cursor position. The original execution
-owns expiry, and the close worker can release its physical PIT before those cursors finish. A request arriving after the group has
-entered native work joins a fresh opening. [HTTP admission](http/stock-book-rank-openings.ts) ·
+owns expiry, and the close worker can release its physical PIT before those cursors finish. A request arriving
+after the roster seal joins a fresh opening. [HTTP admission](http/stock-book-rank-openings.ts) ·
 [Native rank custody](stock-book-rank-window.ts)
 
 The native Book PIT action checks the actual shard UUID during reader creation and reads the current UUID

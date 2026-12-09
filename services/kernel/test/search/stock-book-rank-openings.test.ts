@@ -113,12 +113,14 @@ test('a missing shared Book rank sends the follower to ordinary admission with o
   expect(admission.waiting).toBe(0);
 });
 
-test('a queued Book dispatch shares one opening with its live readers within the normal queue bound', async () => {
+test('a paid Book opening can enroll at the queue cap until its native roster seals', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 4, normalQueue: 4 });
   const deadline = Date.now() + 5_000;
   const unblock = await holdNormalPermit(admission, { deadline });
   const observed = Promise.withResolvers<number>();
   const finishOpening = Promise.withResolvers<void>();
+  const rankStarted = Promise.withResolvers<void>();
+  const finishRank = Promise.withResolvers<void>();
   const openingDeadlines: number[] = [];
   const open = createStockBookRankOpenings<string, string>(async (bound) => {
     openingDeadlines.push(bound);
@@ -140,7 +142,16 @@ test('a queued Book dispatch shares one opening with its live readers within the
           return name;
         },
         async read(_permit, value, stock) {
-          if (stock?.kind === 'open') stock.retained(rank);
+          if (name === 'first') {
+            rankStarted.resolve();
+            expect(stock?.kind).toBe('open');
+            if (stock?.kind === 'open') {
+              expect(stock.members).toHaveLength(2);
+              await finishRank.promise;
+              stock.retained(rank);
+            }
+          }
+          if (name === 'late') expect(stock?.kind).toBe('borrow');
           return value;
         },
       },
@@ -164,6 +175,7 @@ test('a queued Book dispatch shares one opening with its live readers within the
     const competing = [
       admission.run('normal', { deadline }, async () => 'new ordinary'),
       admission.run('normal', { deadline }, async () => 'new ordinary'),
+      admission.run('normal', { deadline }, async () => 'new ordinary'),
     ];
     abort.abort(new Error('Cancelled while the shared opening read was active'));
     const late = request('late', deadline);
@@ -172,10 +184,16 @@ test('a queued Book dispatch shares one opening with its live readers within the
       admission: { lane: 'normal', stage: 'entry', reason: 'lane_queue_full' },
     });
     finishOpening.resolve();
+    await rankStarted.promise;
+    await expect(request('after seal', deadline)).rejects.toMatchObject({
+      admission: { lane: 'normal', stage: 'entry', reason: 'lane_queue_full' },
+    });
+    finishRank.resolve();
     expect(await late).toBe('late');
-    expect(await Promise.all(competing)).toEqual(['new ordinary', 'new ordinary']);
+    expect(await Promise.all(competing)).toEqual(['new ordinary', 'new ordinary', 'new ordinary']);
   } finally {
     finishOpening.resolve();
+    finishRank.resolve();
   }
   expect(await originals).toEqual([
     { status: 'fulfilled', value: 'first' },

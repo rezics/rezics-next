@@ -83,9 +83,20 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const keywordClosingPacket = 'semantic_search_book_keyword_closing_packet_v3';
   const keywordClosingWithContent = 'semantic_search_book_keyword_closing_packet_with_content_v1';
   const isKeywordClosing = (name?: string) => name === keywordClosingPacket || name === keywordClosingWithContent;
+  const sharedOpeningRead = 'semantic_book_search_opening_v1';
+  let pauseOpening: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     const result = Reflect.apply(queryNative, this, args);
+    if (pauseOpening && typeof query === 'object' && query.name === sharedOpeningRead) {
+      const pause = pauseOpening;
+      pauseOpening = undefined;
+      return Promise.resolve(result).then(async (reply) => {
+        pause.reached.resolve();
+        await pause.released.promise;
+        return reply;
+      });
+    }
     const openedKeywords = typeof query === 'object' && query.name === keywordDispatch ? query.values?.[10] : undefined;
     if (changedKeyword && Array.isArray(openedKeywords) && openedKeywords[0] === changedKeyword) keywordObservations++;
     const packetKeywords = typeof query === 'object' ? query.values?.at(-4) : undefined;
@@ -390,7 +401,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(rows).toEqual([{ tracked: true }]);
     };
     const first = page(initial, predecessor.generation);
-    const openedAt = firstQueryNames.indexOf('semantic_book_search_opening_v1');
+    const openedAt = firstQueryNames.indexOf(sharedOpeningRead);
     const authorizedAt = firstQueryNames.indexOf('access_anonymous_permission_formula_v1');
     expect(openedAt).toBeGreaterThanOrEqual(0);
     expect(authorizedAt).toBeGreaterThan(openedAt);
@@ -432,30 +443,42 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     compiler.mockClear();
     sql.mockClear();
     const blocker = send(10);
-    let openings: Promise<Awaited<ReturnType<typeof send>>[]>;
+    const pause = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+    let waiting: Promise<Awaited<ReturnType<typeof send>>[]>;
     try {
       await reach(busy.reached, 'The ordinary search did not occupy the normal permit', 2_000);
       expect(parentCompilations()).toBe(0);
-      openings = Promise.all(Array.from({ length: 8 }, () => send(1)));
+      waiting = Promise.all(Array.from({ length: 7 }, () => send(1)));
       await Bun.sleep(75);
+      pauseOpening = pause;
     } finally {
       busy.release();
     }
-    expect((await blocker).response.status).toBe(200);
-    const opened = await openings;
+    let late: ReturnType<typeof send>;
+    try {
+      expect((await blocker).response.status).toBe(200);
+      await reach(pause.reached.promise, 'The waiting Book group did not start its shared opening', 2_000);
+      late = send(1);
+      await Bun.sleep(75);
+    } finally {
+      pause.released.resolve();
+    }
+    const opened = (await waiting).concat(await late);
     const queries = (name: string) =>
       sql.mock.calls.filter(
         ([query]: readonly unknown[]) => query && typeof query === 'object' && 'name' in query && query.name === name,
       );
-    // The blocker and the admitted group each observe one complete opening.
-    const groupOpenings = queries('semantic_book_search_opening_v1');
+    // The blocker, waiting group and late member each make one opening observation.
+    const groupOpenings = queries(sharedOpeningRead);
     const namedOpenings = plannedOpenings();
-    expect(groupOpenings).toHaveLength(2);
+    expect(groupOpenings).toHaveLength(3);
     expect(namedOpenings).toHaveLength(2);
     expect(queries('access_opening_admission_v1')).toHaveLength(0);
     const preparedFrom = sql.mock.calls.indexOf(groupOpenings[1]!);
+    const lateObserved = sql.mock.calls.indexOf(groupOpenings[2]!);
     const preparedThrough = sql.mock.calls.indexOf(namedOpenings[1]!);
-    expect(preparedThrough).toBeGreaterThan(preparedFrom);
+    expect(lateObserved).toBeGreaterThan(preparedFrom);
+    expect(preparedThrough).toBeGreaterThan(lateObserved);
     const preparation = sql.mock.calls.slice(preparedFrom + 1, preparedThrough).map(([query]: readonly unknown[]) => {
       if (typeof query === 'string') return query;
       if (query && typeof query === 'object' && 'text' in query)
