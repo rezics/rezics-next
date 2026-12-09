@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { createSteamPlaytimeLookup } from '../../src/footprint/steam.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { createProfileEntryFixture, type NativeProfileFixture } from '../library/support/profile-entry-fixture.ts';
+import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
 const path = '/v1/footprints';
 const scopes = [
@@ -12,14 +15,27 @@ const scopes = [
   'progress_session:create',
 ];
 let native: NativeProfileFixture;
+let growth: GrowthDatabase;
 let owner: Awaited<ReturnType<NativeProfileFixture['identity']>>;
 let other: typeof owner;
+let providerCalls = 0;
 
 beforeAll(async () => {
-  native = await createProfileEntryFixture({ projectLinks: false });
+  growth = await openGrowthDatabase();
+  const steamPlaytime = createSteamPlaytimeLookup('fixture-key', async () => {
+    providerCalls++;
+    expect(growth.pool.totalCount).toBe(growth.pool.idleCount);
+    await Bun.sleep(25);
+    expect(growth.pool.totalCount).toBe(growth.pool.idleCount);
+    return Response.json({ response: { games: [{ appid: 123, playtime_forever: 60 }] } });
+  });
+  native = await createProfileEntryFixture({ projectLinks: false, pool: growth.pool, steamPlaytime });
   [owner, other] = await Promise.all([native.identity(scopes), native.identity(scopes)]);
 }, 120_000);
-afterAll(async () => native?.close());
+afterAll(async () => {
+  await native?.close();
+  await growth?.close();
+});
 
 async function send(method: string, path: string, body?: unknown, status = 200, bearer = owner.bearer, key?: string) {
   const response = await native.send(bearer, method, path, body, key);
@@ -79,6 +95,46 @@ test('owners record indexed context, correct totals and keep provider and proces
   expect(await send('GET', `/v1/footprintTotals?deviceId=${deviceId}`)).toEqual([]);
   expect((await send('GET', `${path}?targetId=${softwareId}`)).entries[0]).toMatchObject({ durationSeconds: 1200 });
 }, 45_000);
+
+test('Steam preview, publication and replay stay bounded across unrelated timeline growth', async () => {
+  const targetId = await native.createSubject('game', 'Selected Steam title');
+  const unrelated = await native.createSubject('game', 'Unrelated timeline title');
+  const { accountId } = owner.actor;
+  const route = routeOf(accountId)!;
+  const input = { targetId, steamId: '76561198000000000', appId: '123' };
+  const providerPath = '/v1/footprintProviderTotals';
+  const report = await checkGrowth(growth, {
+    name: 'Footprint mounted Steam preview publication and replay',
+    scales: [256, 1024, 4096],
+    repetitions: 3,
+    bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+    seededRelations: ['footprint.entry', 'footprint.timeline', 'footprint.total'],
+    async grow(db, scale, previous) {
+      const ids = Array.from({ length: scale - previous }, () => newId(route));
+      await db.admin.query(
+        `INSERT INTO footprint.entry (route, account_id, id, target_id, duration_seconds, measurement, recorded_at)
+         SELECT $1, $2, id, $3, 1200, 'reported', now() FROM unnest($4::uuid[]) id`,
+        [route, accountId, unrelated, ids],
+      );
+    },
+    async operation() {
+      const calls = providerCalls;
+      const observed = await send('POST', '/v1/footprintSteamPreview', input);
+      expect(observed).toMatchObject({ targetId, durationSeconds: 3600, provider: 'steam', window: 'lifetime' });
+      const key = randomUUID();
+      const saved = await send('PUT', providerPath, observed, 200, owner.bearer, key);
+      expect(await send('PUT', providerPath, observed, 200, owner.bearer, key)).toEqual(saved);
+      expect((await send('GET', `${providerPath}?targetId=${targetId}`)).observations).toMatchObject([observed]);
+      expect(providerCalls - calls).toBe(1);
+    },
+  });
+  console.info('Footprint mounted growth', report.samples.map(({ scale, cost }) => ({
+    scale,
+    rows: cost.rows,
+    blocks: cost.blocks,
+    statements: cost.statements,
+  })));
+}, 120_000);
 
 test('the released book, media and software Subjects use the same timeline and optional progress link', async () => {
   await native.activate(await native.publish(bundledRelease));

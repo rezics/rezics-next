@@ -25,6 +25,7 @@ import { resourceRoleCatalogue } from '../../../src/access/resource-roles.ts';
 import { createSuspensionCommands } from '../../../src/access/suspension.ts';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { systemClock, type KernelClock } from '../../../src/clock.ts';
+import type { SteamPlaytimeLookup } from '../../../src/footprint/steam.ts';
 import { composeLibraryDomain } from '../../../src/composition/library.ts';
 import { createPool } from '../../../src/database/pool.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
@@ -183,7 +184,12 @@ export function profileEntryRouteKey(environment: NodeJS.ProcessEnv = process.en
 }
 
 /** Build the complete native Access and Library composition used by the ordinary profile fixture. */
-export async function composeProfileEntryLibrary(options: { pool: Pool; clock?: KernelClock; routeKey?: Uint8Array }) {
+export async function composeProfileEntryLibrary(options: {
+  pool: Pool;
+  clock?: KernelClock;
+  routeKey?: Uint8Array;
+  steamPlaytime?: SteamPlaytimeLookup;
+}) {
   const { pool } = options;
   const tokens = testTokens();
   const routeKey = options.routeKey ?? testRouteKey();
@@ -196,6 +202,7 @@ export async function composeProfileEntryLibrary(options: { pool: Pool; clock?: 
     tokens,
     routeKey,
     receiptKeys,
+    ...(options.steamPlaytime ? { footprintSteamPlaytime: options.steamPlaytime } : {}),
     ...(clock === undefined ? {} : { clock }),
     requestDeadlineMs: 30_000,
     access(config) {
@@ -227,6 +234,7 @@ export async function createProfileEntryFixture(
     ownerScopes?: readonly string[];
     openLibraryPortability?: boolean;
     growthSubjectCount?: number;
+    steamPlaytime?: SteamPlaytimeLookup;
   } = {},
 ) {
   const url = options.databaseUrl ?? process.env.DATABASE_URL;
@@ -240,6 +248,7 @@ export async function createProfileEntryFixture(
     const { access, kernel, tokens, routeKey, workerEnv } = await composeProfileEntryLibrary({
       pool,
       ...(options.clock === undefined ? {} : { clock: options.clock }),
+      ...(options.steamPlaytime ? { steamPlaytime: options.steamPlaytime } : {}),
     });
     // Native commands use the domain installed with lazy Access above.
     const projection = linkProjection(pool);

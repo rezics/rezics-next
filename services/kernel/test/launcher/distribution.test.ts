@@ -2,17 +2,18 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { randomUUID } from 'node:crypto';
 import { PLATFORM_RESOURCE } from '../../src/access/governance-reach.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
+import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 
 async function distributionFixture() {
   const database = process.env.DATABASE_URL;
   if (!database) throw new Error('DATABASE_URL must name the migrated test database');
-  const pool = createPool(database);
+  const growth = await openGrowthDatabase(database);
+  const pool = growth.pool;
   try {
     const auth = await createRealAccess(pool, { steward: newId(0x7102), outsider: newId(0x7103) }, [
       'exposure:open',
@@ -56,16 +57,17 @@ async function distributionFixture() {
       );
     }
     return {
+      growth,
       pool,
       auth,
       send,
       setClockOffset: (offset: number) => {
         clockOffsetMs = offset;
       },
-      close: () => pool.end(),
+      close: () => growth.close(),
     };
   } catch (error) {
-    await pool.end();
+    await growth.close();
     throw error;
   }
 }
@@ -441,4 +443,88 @@ test('cursor pages use title order and exact release order and reject reuse unde
     400,
     'invalid_cursor',
   );
-});
+
+  const exactRelease = `${modReleases('1')}/1`;
+  const browse = await status(await fixture.send('anonymous', 'GET', query), 200);
+  const exact = await status(await fixture.send('anonymous', 'GET', exactRelease), 200);
+  const scales = [256, 1024, 4096] as const;
+  for (const axis of ['packages', 'withdrawals'] as const) {
+    const catalogue = axis === 'packages';
+    const report = await checkGrowth(fixture.growth, {
+      name: `Launcher mounted ${axis}`,
+      scales,
+      repetitions: 3,
+      bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+      indexProbes: catalogue ? 3 : 4,
+      seededRelations: catalogue ? ['launcher.package', 'launcher.release'] : ['launcher.release'],
+      async grow(db, scale, previous) {
+        if (catalogue) {
+          await db.admin.query(
+            `WITH mods AS (
+               INSERT INTO launcher.package (id, kind, publisher, title, title_key, summary, live_count)
+               SELECT 'zzz.' || $1 || concat('.', n), 'minecraft-mod', 'Fixture',
+                      concat('Unrelated ', n), concat('unrelated ', n), '', 1
+               FROM generate_series($2::integer, $3::integer) n
+               RETURNING id
+             )
+             INSERT INTO launcher.release (
+               package_id, id, version, compatibility, artifact_url, artifact_size, artifact_sha256,
+               requirements, published_at
+             )
+             SELECT mods.id, r.id, r.version, r.compatibility, r.artifact_url, r.artifact_size, r.artifact_sha256,
+                    r.requirements, r.published_at
+             FROM mods CROSS JOIN launcher.release r WHERE r.package_id = $1 AND r.id = '1'`,
+            [`${modId}.1`, previous + 1, scale],
+          );
+        } else {
+          await db.admin.query(
+            `INSERT INTO launcher.release (
+               package_id, id, version, compatibility, artifact_url, artifact_size, artifact_sha256,
+               requirements, published_at, withdrawn_at
+             )
+             SELECT package_id, concat('withdrawn-', n), concat('2.0.', n), compatibility, artifact_url,
+                    artifact_size, artifact_sha256, requirements, now(), now()
+             FROM launcher.release CROSS JOIN generate_series($2::integer, $3::integer) n
+             WHERE package_id = $1 AND id = '1'`,
+            [`${modId}.1`, previous + 1, scale],
+          );
+        }
+      },
+      async operation() {
+        if (catalogue) {
+          const page = await status(await fixture.send('anonymous', 'GET', query), 200);
+          const matches = await status(await fixture.send('anonymous', 'GET', `${query}&q=MVP%20Fixture`), 200);
+          const continued = await status(
+            await fixture.send('anonymous', 'GET', `${query}&q=mvp%20fixture&cursor=${cursor}`),
+            200,
+          );
+          expect(page.items).toEqual(browse.items);
+          expect(matches.items).toEqual(first.items);
+          expect(continued.items).toEqual(second.items);
+          expect(continued.nextCursor).toBeNull();
+        } else {
+          const page = await status(await fixture.send('anonymous', 'GET', modReleases('1')), 200);
+          const continued = await status(
+            await fixture.send('anonymous', 'GET', `${modReleases('1')}?cursor=${versionCursor}`),
+            200,
+          );
+          expect(page.items).toEqual(versions.items);
+          expect(continued.items).toEqual(remaining.items);
+          expect(continued.nextCursor).toBeNull();
+          expect(await status(await fixture.send('anonymous', 'GET', exactRelease), 200)).toEqual(exact);
+          await status(
+            await fixture.send('anonymous', 'GET', `${modReleases('1')}/withdrawn-1`),
+            404,
+            'not_found',
+          );
+        }
+      },
+    });
+    console.info('Launcher mounted growth', axis, report.samples.map(({ scale, cost }) => ({
+      scale,
+      rows: cost.rows,
+      blocks: cost.blocks,
+      statements: cost.statements,
+    })));
+  }
+}, 120_000);
