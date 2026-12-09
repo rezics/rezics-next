@@ -16871,13 +16871,6 @@ CREATE INDEX fact_label ON semantic.fact USING btree (route, subject_id, languag
 
 
 --
--- Name: fact_publication_descriptive; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX fact_publication_descriptive ON semantic.fact USING btree (route, subject_id, slot_id, log_seq) WHERE (NOT relation);
-
-
---
 -- Name: fact_publication_relations; Type: INDEX; Schema: semantic; Owner: -
 --
 
