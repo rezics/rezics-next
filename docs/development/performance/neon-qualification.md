@@ -10065,6 +10065,61 @@ bash .temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-dep
 [Source and runtime receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth-retry/e279c5b6abd664098885bc30714218e0cdf909e4/native-a.jsonl) ·
 [First fixture attempt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth/e279c5b6abd664098885bc30714218e0cdf909e4/native-a.log)
 
+### Read Book Global Context and the Access deadline together
+
+`196cf5af077d7` makes one named native submission for the ordinary anonymous
+Book Search platform permission. The Semantic owner binds the current Global
+Context lookup to the eligible Book capability. Access supplies the original
+authorization's database deadline. The statement reads current Context and
+compares that deadline. The Access evaluator independently rechecks each
+original's preparation, resource and local lifetime before using the result.
+The platform-opening and closing gates, physical copy and Source proof,
+per-original cursor and commit acknowledgement retain their existing boundaries.
+Custom, authenticated and metered checks keep the usual evaluator.
+
+C `mxgfthdi-8cc4166e` passed the mounted Book journey with 445 assertions
+and the existing anonymous formula comparison with 32 assertions, using durable
+PostgreSQL in one allocation. The mounted group proves eight permission submissions
+before rank and eight on the closing client. Each replaces a separate current
+Context point and permission formula. The expired database deadline and missing
+Context controls each returned 403 without hits or a cursor. The same fixture
+verified exact pages, distinct cursors, continuation, linked Detail, replay,
+rebuild, current withdrawal and lost commit acknowledgements.
+
+The earlier combined shared-floor candidate was withdrawn after the mixed
+regression. That experiment left component attribution open. The new read
+preserves each independent Context check and removes one exchange from that
+check. The earlier mounted width-eight close spent 4.501 ms from its first
+Context point through its last formula. This change qualifies native statement
+count. Keep the next mixed run for a combined candidate with a larger predicted
+change in productive first-page work.
+
+The latest A receipt also limits what a wider roster alone can pay for. Forty
+of 60 retained windows carried eight positions. The receipt records 380
+retained positions through drain and does not join them to individual HTTP
+outcomes. Keeping that window count, full width sixteen could supply at most
+48 first pages per second through those windows. Handling all 3,000 first
+pages through width sixteen needs at least 188 productive windows during the
+20-second offer, before any continuation or linked Detail loss. The offer-window
+intersection of the recorded first-page permit intervals is 91.588 permit-seconds.
+Dividing by all 380 exact first pages including drain gives about 241 permit-ms
+per exact first page for that window. At 150 per second, the entire 32-permit
+budget would supply at most 213.33 permit-ms per first page before the other work.
+Both useful entry throughput and occupied work per correct journey need to change.
+
+```sh
+REMOTE_CHECK_RECEIPT_FD=3 REMOTE_CHECK_RECEIPT_NONCE=neon-book-global-access-c \
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 420000 --max-ms 940000 . -- \
+env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+bun run --cwd services/kernel check --tests-only test/access/permission.test.ts test/search/book-word-filter-http.test.ts -- \
+--test-name-pattern '^anonymous grants and missing branches|^ordinary Book filter HTTP'
+```
+
+[Native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-global-access/c-native.log) ·
+[Source and runtime receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-global-access/c-native.jsonl) ·
+[A roster counts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth-retry/e279c5b6abd664098885bc30714218e0cdf909e4/artifacts/candidate/stock-at-drain.json) ·
+[A permit intervals](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth-retry/e279c5b6abd664098885bc30714218e0cdf909e4/artifacts/candidate/search-permits.json)
+
 ### Admit exact peers during paid Book preparation
 
 `eb86a0d2003e8` keeps an identical anonymous Book query joinable
