@@ -171,6 +171,7 @@ test('installed serve composition bounds client dependency optimization without 
             ['contexts/new', '/features/catalogue/editorial-context-route.tsx'],
             ['moderation/workbench', '/moderation/workbench-queue/route-page.tsx'],
             ['zones/$id', '/zones/zone-shell.tsx'],
+            ['settings', '/settings/settings-page.tsx'],
             ['knowledge/new', '/knowledge/private-page.tsx'],
           ]) {
             const path = '/src/routes/' + file + '.tsx';
@@ -186,6 +187,13 @@ test('installed serve composition bounds client dependency optimization without 
           const studioLoader = await routes.environments.ssr.transformRequest('/src/routes/studio.tsx?tsr-split=loader');
           assert.ok(studioLoader.code.includes('/studio/hosted-actions.ts'), 'Studio retains the owned Book loader');
           assert.ok(!studioLoader.code.includes('/studio/index.ts'), 'Studio loader stays independent of the editor');
+          const settingsReference = await routes.environments.ssr.transformRequest('/src/routes/settings.tsx');
+          assert.match(settingsReference.code, /staleReloadMode:\\s*["']blocking["']/);
+          assert.ok(
+            settingsReference.dynamicDeps.includes('/src/settings/actions.ts'),
+            'Settings loads its native read after entering the private route',
+          );
+          assert.ok(!settingsReference.deps.includes('/src/settings/actions.ts'));
           const subjectReference = await routes.environments.ssr.transformRequest(
             '/src/routes/subjects/$id_.$slug.tsx',
           );

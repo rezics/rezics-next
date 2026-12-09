@@ -8,7 +8,7 @@ import { pageHeadContext } from '../shell/head-context';
 import { sessionQuery } from '../session';
 import { createFileRoute } from '@tanstack/react-router';
 import { BoundCollectionPrivacySection, BoundShelfPreferencesCard } from '../settings/adapters/library-view.tsx';
-import { readSettingsPage, SettingsPageView } from '../settings';
+import { SettingsPageView } from '../settings/settings-page';
 import { settingsContent } from '../settings/adapters/presentation';
 import { m } from '../paraglide/messages.js';
 
@@ -27,10 +27,13 @@ export const Route = createFileRoute('/settings')({
     // Editors seed their drafts when they mount. Read current preferences on re-entry before mounting them.
     staleReloadMode: 'blocking',
     handler: async ({ context }) =>
-      loadPrivatePage(context.sessionAccess, async () => ({
-        page: await readSettingsPage(),
-        requestSession: context.queryClient.getQueryData(sessionQuery.queryKey) ?? null,
-      })),
+      loadPrivatePage(context.sessionAccess, async () => {
+        const { readSettingsPage } = await import('../settings/actions');
+        return {
+          page: await readSettingsPage(),
+          requestSession: context.queryClient.getQueryData(sessionQuery.queryKey) ?? null,
+        };
+      }),
   },
   head: ({ match }) =>
     pageHead({ title: m.settings_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
