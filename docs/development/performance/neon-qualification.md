@@ -1667,6 +1667,53 @@ bun scripts/remote-check.ts --allowed-hosts a --estimate-ms 55000 --max-ms 16500
 [Mounted withdrawal and cancellation rerun](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail/correctness-a.log) ·
 [Corrected fixture hash](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/queued-detail/corrected-fixture.sha256)
 
+#### Enable the queued read on the composed native reader
+
+`022414682356d` recognizes the installed native Subject reading
+application when the CLI supplies it explicitly. The previous
+route admitted queued sharing only when the application was
+created through its lazy default. Distinct injected applications
+continue their independent admission. The one-shot linked Book
+Detail credit enters its continuation lane. Exact anonymous
+Global requests already waiting on the same key share the
+existing observation; each response owns its deadline and session.
+
+The current mounted regression passed 21 assertions with the
+actual composed application. It verified cancellation releases
+a waiting position without a Detail response, the existing
+overload refusal, equal bodies and headers for two enrolled
+originals, and a fresh 404 after the Subject was hidden.
+
+An initial local delegated-reader comparison passed all 198
+assertions and reduced eight same-Subject SQL counts from 120 to
+15. Its distinct arm had the same SQL count with a 12.40 ms
+paired median delay. The follow-up fixes the reader identity
+within each pair. Both arms call the same installed methods.
+The control injects a separate application object, leaving its
+route on independent admission. Six measured pairs per profile
+passed all 198 assertions and preserved exact bodies and headers.
+
+| Eight queued originals | Identity reads, control → composed | Median SQL submissions | Median release-to-completion |
+| --- | ---: | ---: | ---: |
+| Same Subject | 8 → 1 | 152 → 19 | 51.06 → 6.76 ms |
+| Distinct Subjects | 8 → 8 | 136 → 136 | 54.37 → 55.22 ms |
+
+The paired median saving was 43.99 ms for the repeated roster and
+1.85 ms for the distinct roster. The earlier distinct timing
+difference did not reproduce with the same native reader. In the
+previous A control ledger, 1,493 of 1,726 correct standalone
+Details through drain started while another correct request for
+the same Subject was in flight. This is evidence of overlap.
+Only requests already waiting before the first native observation
+qualify for sharing. This commit has mounted evidence for
+removing work on the actual composition and no new mixed
+throughput score.
+
+[Mounted withdrawal and cancellation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-queued-detail/correctness.log) ·
+[Original local pair](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-queued-detail/burst-grade.json) ·
+[Same-reader comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-queued-detail/same-reader/burst-grade.json) ·
+[Observed A overlap](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-queued-detail/older-detail-overlap.json)
+
 ### Stock single-A mix with 24 standalone Detail originals
 
 A run `mxdoatih-433ccdff` pinned `d5904abdbcc5f` and the hashed isolated
@@ -3705,8 +3752,17 @@ or return to the stock paged pass. This addresses the measured fenced
 enumeration rather than simply retaining a fence across a changed
 Source binding. The comparison has no new mounted proof yet.
 
+The retained stock A stage receipts at `3bc9d061037ec` and
+`7705fa9f20b9e` still enter the fenced Subject scan in pass three.
+Sampling brackets that transition 22.75–52.91 and 31.91–62.08
+seconds before both publishers are ready. Both readiness times
+from publisher boot are 263.78 and 273.13 seconds. These are timing
+brackets for the final overlap with Discovery. They price neither
+the isolated Subject traversal nor the saving from dropping it.
+
 [All-copy checkpoint](../../../services/kernel/src/search/public-filter-repair-checkpoint.ts) ·
-[Stock writer-drain transition](../../../services/kernel/src/search/generation-publication.ts)
+[Stock writer-drain transition](../../../services/kernel/src/search/generation-publication.ts) ·
+[Stock A stage brackets](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/current-stage-brackets.json)
 
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/run.sh 4503a586b7d1d --forward-trace
@@ -9339,3 +9395,53 @@ a real funded return under pressure and joint correct goodput.
 [Composed-reader regression](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/composed/subjects-http.log) ·
 [Matched A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/run-paired-a.sh) ·
 [Path exercised by the actual CLI](/home/edge/.codex/worktrees/rezics-performance-next/rezics-next/services/kernel/src/server.ts:447)
+
+The matched A pair at `d546e55ccf614` passed 166 assertions with
+zero reruns. The control and candidate used the same restored seed,
+actors, exact response reference, arrival mix, listener limits and
+durability settings. Each issued and settled all 20,000 originals.
+Both publisher workers remained active.
+
+| Route | Timely correct/s, control → candidate | Failed, control → candidate | Late correct, control → candidate | Successful HTTP p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Exact Detail | 83.95 → 78.05 | 13,274 → 13,397 | 47 → 42 | 851.0 → 896.9 ms |
+| Search through linked Detail | 3.50 → 5.90 | 2,920 → 2,852 | 10 → 30 | 2,808.3 → 2,603.0 ms |
+| Durable Create | 1.05 → 1.25 | 1,974 → 1,971 | 5 → 4 | 1,881.5 → 1,914.6 ms |
+
+The matched planned-arrival p95 and p99 have no finite score on
+any route. Both physical indexes contained all 26 and 29 durable
+Creates respectively, and exact replay returned the original 201
+in both arms.
+
+| Arm and owner | Before offer depth / oldest | Client drain depth / oldest | Final depth / oldest |
+| --- | --- | --- | --- |
+| Control, Discovery | 1 / 50.962 ms | 2 / 45.793 ms | 0 / empty |
+| Control, Subject | 1 / 50.962 ms | 0 / empty | 0 / empty |
+| Candidate, Discovery | 0 / empty | 0 / empty | 0 / empty |
+| Candidate, Subject | 0 / empty | 0 / empty | 0 / empty |
+
+The three cuts leave peak in-window backlog unmeasured. The
+candidate used 156 funded Detail returns with zero failed
+reacquisitions. It released 31.673 permit-seconds during the offer
+and 32.126 through drain. Reacquisition took 43.345 elapsed seconds
+in aggregate through drain, with a 276.5 ms median; this elapsed
+time was outside Normal permit occupancy. Exact first pages,
+continuations and linked Details through drain were 162/86/80
+and 219/153/148. The first-page entry queue still refused
+2,775 and 2,738 originals at the cap. Occupied time per exact first
+page fell from 509.66 to 375.09 permit-ms, which would still need
+56.26 Normal permits at 150 first pages/s.
+
+Keep the evidence and withdraw the implementation in
+`063af80570e91`. One fixed-order pair showed 3.7% lower aggregate
+goodput, with worse Detail throughput and latency. The released
+capacity helped Search and Create in that sample, while each
+return introduced a second admission wait before independent
+Detail work. Omit that second wait before considering this family
+again. The command reused all 2,523 SQL analyses and took 869.39
+seconds. Artifact restoration took 4.37 seconds, and measured
+host-pressure bands and dwell totaled about 405 seconds during
+preparation.
+
+[Pair source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/d546e55ccf6149b5a071ec65685a4ace126f2a33-paired/native-a.jsonl) ·
+[Exact pair, return timing and queue cuts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-holder-admission/d546e55ccf6149b5a071ec65685a4ace126f2a33-paired/comparison.json)
