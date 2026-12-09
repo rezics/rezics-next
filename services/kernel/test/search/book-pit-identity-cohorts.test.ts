@@ -116,20 +116,39 @@ function fixture(controls: {
   return { open, close: () => custody.close(), calls, funded, retained, settled, deleted };
 }
 
-test('a bound native Book PIT replaces the first UUID read and still confirms live identity before retain', async () => {
+test('a bound native Book PIT certifies current identity or exact discard in one request', async () => {
   const f = fixture({
     boundBookPit: true,
-    identity: (index) => metadata(index === 2 ? 'replacement-index' : uuid),
+    open: (index) => (index === 2 ? { discarded: true } : pit('pit-' + index)),
   });
   try {
     const first = f.open();
-    expect(await first.result).toMatchObject({ status: 'retained', cost: { engineRequests: 2 } });
+    expect(await first.result).toMatchObject({ status: 'retained', cost: { engineRequests: 1 } });
     const replaced = f.open();
     expect(await replaced.result).toMatchObject({ reason: 'binding_mismatch' });
-    expect(f.calls).toEqual(['POST', 'GET', 'POST', 'GET', 'DELETE']);
+    expect(f.calls).toEqual(['POST', 'POST']);
     expect(f.retained.map(({ observation }) => observation)).toEqual([first.observation]);
-    expect(f.deleted).toEqual(['pit-2']);
+    expect(f.deleted).toEqual([]);
     expect(f.settled).toEqual([replaced.observation]);
+  } finally {
+    await f.close();
+  }
+});
+
+test('an uncertain bound native PIT response leaves its original claim in custody', async () => {
+  const f = fixture({
+    boundBookPit: true,
+    open() {
+      throw new SearchUnavailableError();
+    },
+  });
+  try {
+    const attempt = f.open();
+    expect(await attempt.result).toMatchObject({ status: 'unavailable' });
+    expect(f.calls).toEqual(['POST']);
+    expect(f.funded).toEqual([attempt.observation]);
+    expect(f.retained).toEqual([]);
+    expect(f.settled).toEqual([]);
   } finally {
     await f.close();
   }

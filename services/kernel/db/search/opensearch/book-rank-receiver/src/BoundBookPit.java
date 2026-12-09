@@ -3,6 +3,7 @@ package rezics.search;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.opensearch.OpenSearchStatusException;
+import org.opensearch.action.admin.indices.settings.get.GetSettingsRequest;
 import org.opensearch.action.search.CreatePitRequest;
 import org.opensearch.action.search.CreatePitResponse;
 import org.opensearch.action.search.DeletePitAction;
@@ -16,6 +17,8 @@ import org.opensearch.core.action.ActionListener;
 import org.opensearch.core.common.io.stream.NamedWriteableRegistry;
 import org.opensearch.core.rest.RestStatus;
 import org.opensearch.rest.BaseRestHandler;
+import org.opensearch.rest.BytesRestResponse;
+import org.opensearch.rest.RestChannel;
 import org.opensearch.rest.RestRequest;
 import org.opensearch.rest.action.RestStatusToXContentListener;
 import org.opensearch.transport.TransportInterceptor;
@@ -73,16 +76,39 @@ final class BoundBookPit extends BaseRestHandler {
             try (var ignored = thread.newStoredContext(false)) {
                 thread.putHeader(EXPECTED_INDEX, name + " " + uuid);
                 client.createPit(open, ActionListener.wrap(pit -> {
-                    if (matches(pit, name, uuid)) {
-                        response.onResponse(pit);
+                    if (!matches(pit, name, uuid)) {
+                        discard(client, channel, response, pit);
                         return;
                     }
-                    // Only the exact locator returned to this failed operation can be removed.
-                    client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit.getId()),
-                        ActionListener.wrap(deleted -> response.onFailure(changed()), response::onFailure));
+                    // Use the same cluster-manager read as the settings route, after native PIT creation.
+                    var settings = new GetSettingsRequest().indices(name).names("index.uuid");
+                    client.admin().indices().getSettings(settings, ActionListener.wrap(observed -> {
+                        if (observed.getIndexToSettings().size() == 1 && uuid.equals(observed.getSetting(name, "index.uuid"))) {
+                            response.onResponse(pit);
+                        } else {
+                            discard(client, channel, response, pit);
+                        }
+                    }, failure -> discard(client, channel, response, pit)));
                 }, response::onFailure));
             }
         };
+    }
+
+    private static void discard(
+        NodeClient client, RestChannel channel, ActionListener<CreatePitResponse> response, CreatePitResponse pit
+    ) {
+        // A definitive refusal lets the caller settle its durable claim. Uncertain deletion keeps that claim live.
+        client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit.getId()), ActionListener.wrap(deleted -> {
+            var results = deleted.getDeletePitResults();
+            if (results.size() != 1 || !results.get(0).isSuccessful() || !pit.getId().equals(results.get(0).getPitId())) {
+                response.onFailure(changed());
+                return;
+            }
+            try (var body = channel.newBuilder()) {
+                body.startObject().field("discarded", true).endObject();
+                channel.sendResponse(new BytesRestResponse(RestStatus.OK, body));
+            }
+        }, response::onFailure));
     }
 
     private boolean matches(CreatePitResponse response, String name, String uuid) {

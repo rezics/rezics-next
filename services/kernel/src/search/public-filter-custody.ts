@@ -2240,12 +2240,17 @@ export function createPublicFilterCustody(
         };
         let fund: (() => void) | undefined;
         let dispatched = false;
+        let discarded = false;
         let openedAt: number;
         let encoding: string;
         let consumer: PublicFilterConsumer;
         let rankCopyCut: RankedBookPitOwner['cut'] | null | undefined;
         let allowRankHistory = false;
-        let opened: { pit_id: string; _shards?: PhysicalPitStats['_shards'] & { skipped: number; failures?: unknown } };
+        let opened: {
+          pit_id: string;
+          _shards?: PhysicalPitStats['_shards'] & { skipped: number; failures?: unknown };
+          discarded?: true;
+        };
         try {
           if (rankedOpen) {
             const grant = await rankedOpen();
@@ -2292,10 +2297,13 @@ export function createPublicFilterCustody(
               },
             },
           );
+          if (boundBookPit && opened?.discarded === true && Object.keys(opened).length === 1) {
+            discarded = true;
+            throw new Failure('binding_mismatch');
+          }
         } catch (error) {
-          // A granted caller that exhausted its deadline or budget before dispatch has
-          // the same proof of absence as the exact opener with a confirmed deletion.
-          if (fund && input.claim && !dispatched) {
+          // An undispatched open or the native exact-deletion receipt proves no PIT is held.
+          if (fund && input.claim && (!dispatched || discarded)) {
             const claim = input.claim;
             const cleanup = { deadline: Date.now() + 5_000 };
             const retirement = operationCost(pool, cleanup);
@@ -2337,7 +2345,8 @@ export function createPublicFilterCustody(
               (shards.failures !== undefined && (!Array.isArray(shards.failures) || shards.failures.length !== 0)))
           )
             throw new Failure('observation_lost');
-          if ((await checkTarget(consumer, 'afterPit')) !== consumer.incarnation) throw new Failure('binding_mismatch');
+          if (!boundBookPit && (await checkTarget(consumer, 'afterPit')) !== consumer.incarnation)
+            throw new Failure('binding_mismatch');
           if (input.claim) {
             const adoptedWork = firstWindow?.adopted(q);
             const retainedWork = firstWindow ? undefined : claimWork?.retained(q);

@@ -11,7 +11,7 @@ test('native bound Book PIT rejects a replaced index before creating any shard r
     return discoveryIndexUuid(search, index);
   };
   const open = (uuid: string) =>
-    search.request<{ pit_id: string; _shards: { total: number; successful: number } }>(
+    search.request<{ pit_id: string; _shards: { total: number; successful: number }; discarded?: true }>(
       'POST',
       `/_rezics_book_pit/${index}`,
       undefined,
@@ -51,6 +51,15 @@ test('native bound Book PIT rejects a replaced index before creating any shard r
     expect(before).toEqual([0, 0]);
     await expect(open(original)).rejects.toBeInstanceOf(OpenSearchError);
     expect(await counters()).toEqual(before);
+    // This setting leaves shard reads available while refusing the cluster-manager UUID read.
+    await search.request('PUT', `/${index}/_settings`, { 'index.blocks.metadata': true });
+    try {
+      const refused = await open(replacement);
+      expect(refused.body).toEqual({ discarded: true });
+    } finally {
+      await search.request('PUT', `/${index}/_settings`, { 'index.blocks.metadata': false });
+    }
+    expect(await counters()).toEqual([0, 2]);
     const current = await open(replacement);
     try {
       expect(await rankedIds(current.body.pit_id)).toEqual(['replacement']);
