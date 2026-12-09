@@ -1,6 +1,6 @@
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { creationDeclares } from '../access/parent-creation.ts';
-import { initializeResourceGrants } from '../access/resource-initialization.ts';
+import { initializeResourceGrants, initializeSubjectBirthGrants } from '../access/resource-initialization.ts';
 import type { Resource } from '../request/access.ts';
 import { derivedId, routeOf } from '../route/route.ts';
 import { enrollRevisionErasureSource } from './erasure-producer.ts';
@@ -45,7 +45,7 @@ export function matchesEnrolledSubjectBirth(
 
 export async function initializeRevisionAuthorship(
   tx: CommandTransaction,
-  input: Readonly<{ subject: string; revision: number }>,
+  input: Readonly<{ subject: string; revision: number; batchInitialGrants?: boolean }>,
 ): Promise<void> {
   const route = routeOf(input.subject);
   if (route === null || !Number.isSafeInteger(input.revision) || input.revision < 1)
@@ -67,8 +67,12 @@ export async function initializeRevisionAuthorship(
     enrolledBirths.set(tx, { subject: input.subject, route, firstRevision: anchor.id });
   }
   try {
-    await initializeResourceGrants(tx, { resource: anchor, type: 'semantic.revision', creator });
-    if (declaredSubject) await initializeResourceGrants(tx, { resource: subject, type: 'semantic.subject', creator });
+    if (declaredSubject && input.batchInitialGrants) {
+      await initializeSubjectBirthGrants(tx, { subject, revision: anchor, creator });
+    } else {
+      await initializeResourceGrants(tx, { resource: anchor, type: 'semantic.revision', creator });
+      if (declaredSubject) await initializeResourceGrants(tx, { resource: subject, type: 'semantic.subject', creator });
+    }
   } finally {
     if (declaredSubject) enrolledBirths.delete(tx);
   }

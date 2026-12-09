@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import initializeResource from '../../src/access/resource-initialization.sql';
+import initializeSubjectBirth from '../../src/access/resource-initialization-subject-birth.sql';
 import { createKernel } from '../../src/http/kernel.ts';
+import { revisionResource } from '../../src/semantic/authorship.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -103,8 +106,11 @@ test('authored Book birth confirms one native name and captures its full erasure
       const body = await accepted(created, 201);
       const id = body.subject.id as string;
       const route = routeOf(id)!;
+      const revision = revisionResource(id, 1);
       const labelCount = Object.keys(labels).length;
       const submissions = trace.records.map(({ statement }) => statement);
+      expect(submissions.filter((statement) => statement === initializeSubjectBirth.sql)).toHaveLength(1);
+      expect(submissions.filter((statement) => statement === initializeResource.sql)).toHaveLength(0);
       expect(
         submissions.filter((statement) => statement.includes('FROM semantic.create_subject_and_revision(')),
       ).toHaveLength(1);
@@ -157,6 +163,27 @@ test('authored Book birth confirms one native name and captures its full erasure
         [route, id],
       );
       expect(sourceSet.rows).toEqual([{ sealed: true, members: labelCount, languages: Object.keys(labels).sort() }]);
+      const initialGrants = await admin.query(
+        `SELECT i.resource_type, i.creator_id,
+                coalesce(i.ballot_role_transaction=b.recorded_transaction_id AND i.ballot_role_key IS NOT NULL
+                         AND i.ballot_role_at=i.initialized_at AND NOT i.ballot_role_revoked, false) AS initial_ballot,
+                (SELECT jsonb_agg(jsonb_build_array(g.subject_kind,g.subject_id,g.grant_role,
+                           g.transaction_id=b.recorded_transaction_id AND lower(g.valid)=i.initialized_at))
+                 FROM access.resource_role_grant g WHERE (g.route,g.resource_id)=(i.route,i.resource_id)) AS grants
+         FROM semantic.subject b JOIN access.resource_initialization i ON i.route=b.route
+         WHERE (b.route,b.subject_id)=($1,$2) AND i.resource_id IN ($2,$3)
+         ORDER BY i.resource_type`,
+        [route, id, revision.id],
+      );
+      expect(initialGrants.rows).toEqual([
+        {
+          resource_type: 'semantic.revision',
+          creator_id: writer,
+          initial_ballot: false,
+          grants: [['identity', writer, 'semantic.revision.author', true]],
+        },
+        { resource_type: 'semantic.subject', creator_id: writer, initial_ballot: true, grants: null },
+      ]);
       const publication = await admin.query(
         `SELECT p.generation::int, p.readiness, p.completed_position::int, p.change_position::int,
                 p.evidence, p.witnesses, count(*)::int AS labels,
@@ -230,7 +257,14 @@ test('authored Book birth confirms one native name and captures its full erasure
         locators: erasureCount,
         sources: erasureCount,
       });
-      expect(await accepted(await request('POST', '/v1/subjects', input, idempotency), 201)).toEqual(body);
+      const replayTrace = observeSql(pool);
+      const replay = await request('POST', '/v1/subjects', input, idempotency).finally(() => replayTrace.close());
+      expect(await accepted(replay, 201)).toEqual(body);
+      expect(
+        replayTrace.records.filter(({ statement }) =>
+          [initializeSubjectBirth.sql, initializeResource.sql].includes(statement),
+        ),
+      ).toHaveLength(0);
       expect(await state()).toEqual(before);
 
       const editTrace = observeSql(pool);
@@ -243,6 +277,8 @@ test('authored Book birth confirms one native name and captures its full erasure
       ).finally(() => editTrace.close());
       await accepted(edit, 200);
       expect(editTrace.records.filter(({ statement }) => statement.includes(revisionDeclarationRead))).toHaveLength(1);
+      expect(editTrace.records.filter(({ statement }) => statement === initializeResource.sql)).toHaveLength(1);
+      expect(editTrace.records.filter(({ statement }) => statement === initializeSubjectBirth.sql)).toHaveLength(0);
       const edited = await state();
       expect(edited.name).toBe('Edited');
       expect(edited.updates).toBeGreaterThan(0);

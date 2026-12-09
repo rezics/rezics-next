@@ -324,7 +324,12 @@ async function writeSubjectNative(
     await createInitialRevision(null);
   }
   // Historic trusted callbacks carry no creation capability and acquire no author rights.
-  if (initializesAuthorship) await initializeRevisionAuthorship(tx, { subject: subjectId, revision: 1 });
+  if (initializesAuthorship)
+    await initializeRevisionAuthorship(tx, {
+      subject: subjectId,
+      revision: 1,
+      batchInitialGrants: ordinaryCreate !== undefined && type === 'schema:Book',
+    });
   if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
   else await initializeIdentitySubject(tx, subjectId);
   const events: { type: string; subject: string; data: unknown }[] = [
