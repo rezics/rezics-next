@@ -3738,7 +3738,19 @@ that still requires replay. This evidence closes the candidate
 decision and leaves the larger P1-2 cold population work open.
 
 The stock Subject scanner already seeks the next occupied home during
-enumeration. The remaining duplicated traversal begins after writer
+enumeration. A scalar generation watermark cannot replace the five
+native producers' ownership and replay evidence. For example, a home
+that moves and gains an eligible key behind the cursor leaves the same
+global generation as a home that stayed empty. The scalar certifies
+neither the empty result nor where its later events must be replayed.
+Retained Subject receiver pages compress transport while preserving
+each home epoch and command position. `17481685cd043` and `9147dfcc499c4`
+likewise combine Discovery's certified empty checkpoints. This closes
+the blanket watermark proposal and leaves exact catch-up available.
+[Source replay contract](../../../services/kernel/src/semantic/public-filter-source-contract.md#selected-native-binding-and-key-page-declarations) ·
+[Subject receiver proof](../../../services/kernel/db/search/migrations/20261120232800_subject_receiver_pages.sql)
+
+The remaining duplicated traversal begins after writer
 drain. A retained first-pass proof would need the exhausted physical
 PIT, the observed Source owner vector and the exact generation UUID,
 bound by a matching all-searchable-copy checkpoint on both sides of
@@ -3751,6 +3763,17 @@ restart after the retained cut must still prove the current winners
 or return to the stock paged pass. This addresses the measured fenced
 enumeration rather than simply retaining a fence across a changed
 Source binding. The comparison has no new mounted proof yet.
+
+The current sparse budget reserves 73 native inputs for proof
+bookends, the exact physical count and final checkpoint. Each
+raw key can consume another ten. With 1,000 inputs per turn, the
+current proof admits 92 keys before its independent 100-key
+writer bound. The 131-key fixture needs up to 1,383 inputs. A
+larger fixed ceiling would exceed the current turn contract. The
+bounded design must checkpoint the first physical cut and continue
+winner checks across turns while retaining its fence and exact
+Source identity. Changed Source binding or physical allocation
+would invalidate that continuation before alias exposure.
 
 The retained stock A stage receipts at `3bc9d061037ec` and
 `7705fa9f20b9e` still enter the fenced Subject scan in pass three.
@@ -8567,13 +8590,31 @@ Reaching the two-to-three budget further requires a combined
 native rank exchange with the estimator, evidence and postflight proof,
 and compatible opening and closing physical metadata observations.
 
-The full mapping and the scoped text-field mapping are the only
-overlapping reads in the nine-call foreground census. They can
-share a concrete index metadata response after the opening stats
-confirm its native UUID and the analyzer definition is stable for
-that allocation. Matching the generation name alone is insufficient
-because a recreated index can retain that name. Even if the shared
-metadata read is free, eight calls remain.
+`8bc8a3d23fea4` shares the ordinary sort-format check and terminal
+`search_text` mapping in one concrete index response. The mapping's
+physical UUID must equal the terminal reader's opening stats. The
+existing mapping check still validates the current sort, calendar,
+credit and match-atom formats. A terminal fallback that did not make
+this observation performs the independent sort-format check.
+
+The isolated mounted check passed four tests and 2,319 expectations
+on PostgreSQL 19 with durability enabled and native OpenSearch. The
+ordinary one-hit census fell from nine to eight HTTP requests. The
+test preserved one profiled rank, both Semantic Source observations,
+the exact returned Subject and the refusal after the alias moved. A
+different UUID on the same physical name refused before term vectors.
+Current-text coverage and the retained continuation also passed. The
+direct Kernel compiler command reported errors outside the eight
+changed files. These receipts cover the Catalogue path. They give no
+single-A filtered Book throughput measurement.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/catalogue-terminal-mapping/run.sh
+```
+
+[Isolated checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-terminal-mapping/tests.log) ·
+[Tested source](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-terminal-mapping/source.txt) ·
+[Compiler output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-terminal-mapping/typecheck.log)
 
 The proof has three externally separated exchanges. Opening checks
 the strict Subject generation inventory and the native reader, then
@@ -8975,6 +9016,74 @@ test file has no new single-invocation pass.
 [Same-database terminal verification](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/pending-owner-step/terminal-replay.log) ·
 [Pending custody contract](../../../services/kernel/src/semantic/account-erasure-contract.md#pending-custody-and-launch-coverage) ·
 [Migration, durability and exact commands](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/run.sh)
+
+### Index Identity Epoch pending state
+
+`8413080026903` indexes the generated `pending` boolean in the
+ordinary and membership dirty queues. It derives from the existing
+revision pair, which still governs replay, Source images and exact
+ACK. Enqueue and clearance still change partial-index membership.
+Repeated updates inside either state can use HOT when the page
+has room. Bounded bootstrap range scans and the native empty ACK
+use the same predicate as the index. Source and write custody
+remain on the owning native transaction.
+
+An isolated PostgreSQL 19 probe used 65,536 rows, checkpointed
+before each arm, and executed the same 18,432 updates with fsync,
+synchronous commit and full-page writes enabled. Both arms ended
+with identical revisions and exact pending keys and used their
+partial index for the bounded ordered query. The candidate used
+9,759 HOT updates versus zero, and 3,179,568 WAL bytes versus
+5,333,504. The candidate heap measured 5,349,376 bytes against
+5,103,616. The fixed-order probe measures the ordinary queue's
+key and revision layout in isolation.
+
+The native qualification applied the migration, compared all 20
+schema dumps, and compiled the five changed SQL inputs. Three
+existing tests passed 370 expectations on retained bootstrap,
+newer revision preservation after ACK, and rollback. The broader
+RLS test initially failed before capture on missing fixture grants.
+With the committed fixture permissions, both empty-home tests
+passed. The same invocation also included a legacy source-loss
+case whose probe still targets the retired mapping insert and
+missed the interruption. The separate terminal-closure test
+uses the live ACK boundary and passed.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/run.sh
+bash .temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/qualify.sh
+bash .temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/qualify-home.sh
+```
+
+[Paired SQL and WAL](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/probe.log) ·
+[Exact replay and rollback](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/closure.log) ·
+[Original RLS results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/home.log) ·
+[Focused RLS results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/home-retry.log)
+
+`aaf3baf89ebb3` removes the unused `identity_public_dirty_revision`
+index. The current capture and repair write the original's exact
+revision through the `(partition_no, original)` primary key, and
+the only current read of the table uses the same key. The row and
+the Home revision still advance in the native command. The Core
+relay and Identity birth readers still use their independent
+transaction-ID suffix and active-transaction point seeks.
+
+Native clones of the actual dirty table completed 15,360 identical
+updates with durability enabled. Revisions matched exactly and
+both plans used their primary index for the original point. Without
+the redundant index the clone used 14,182 HOT updates versus zero,
+and 1,614,512 WAL bytes versus 5,319,184. The four Source-set tests
+passed 78 expectations, including exact birth revisions, immutable
+Source membership and rollback. The first setup attempt rejected
+an empty migration file before applying the schema. The corrected
+migration generated the exact one-index schema delta.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/qualify-public-dirty.sh
+```
+
+[Exact plans and write results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/public-dirty-probe.log) ·
+[Source-set regression](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/epoch-dirty-hot/public-dirty-source.log)
 
 ### Warm background refresh control
 
