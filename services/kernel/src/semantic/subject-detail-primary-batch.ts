@@ -5,6 +5,7 @@ import { authorizeObservedSubjectIdentity, type SubjectDetailIdentity } from './
 import readIdentity from './read-subject-identity.sql';
 import readHolder from './read-subject.sql';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { batchGlobalPropertySlotViews, type GlobalPropertySlotReader } from './slots.ts';
 import type { SubjectReadRow } from './subject-reading-application.ts';
 
 const requests = `jsonb_to_recordset($1::jsonb) AS request(
@@ -24,12 +25,19 @@ export const subjectDetailHolderBatchSql = `SELECT request.ordinal,holder.*
 FROM ${requests} CROSS JOIN LATERAL (${perRequest(readHolder)}) holder
 ORDER BY request.ordinal,holder.slot_id,holder.log_seq`;
 
+type Read<T> = (
+  client: PoolClient,
+  identity: SubjectDetailIdentity,
+  rows: SubjectReadRow[],
+  readScalars: GlobalPropertySlotReader,
+) => Promise<T>;
+
 type Member = {
   subject: string;
   linkConsumer: string;
   deadline: number;
   authorize(client: PoolClient): Promise<boolean>;
-  finish(client: PoolClient, identity: SubjectDetailIdentity, rows: SubjectReadRow[]): Promise<() => void>;
+  finish: Read<() => void>;
   missing(): void;
   fallback(): void;
 };
@@ -108,10 +116,11 @@ async function dispatch(pool: Pool, members: Member[]) {
           memberRows.push(row);
           terms.set(ordinal, memberRows);
         }
+        const readScalars = batchGlobalPropertySlotViews(client, selected.length);
         return completeAll(
           authorized.map((entry) =>
             'identity' in entry
-              ? entry.member.finish(client, entry.identity, terms.get(entry.ordinal) ?? [])
+              ? entry.member.finish(client, entry.identity, terms.get(entry.ordinal) ?? [], readScalars)
               : Promise.resolve(entry.deliver),
           ),
         );
@@ -133,7 +142,7 @@ export function readCoveredSubjectPrimary<T>(
   linkConsumer: string,
   deadline: number,
   authorize: (client: PoolClient) => Promise<boolean>,
-  read: (client: PoolClient, identity: SubjectDetailIdentity, rows: SubjectReadRow[]) => Promise<T>,
+  read: Read<T>,
 ): Promise<T | null | undefined> | undefined {
   if (currentReadSnapshot(pool) || hasQueryAccounting(pool)) return;
   const result = Promise.withResolvers<T | null | undefined>();
@@ -142,8 +151,8 @@ export function readCoveredSubjectPrimary<T>(
     linkConsumer,
     deadline,
     authorize,
-    async finish(client, identity, rows) {
-      const value = await read(client, identity, rows);
+    async finish(client, identity, rows, readScalars) {
+      const value = await read(client, identity, rows, readScalars);
       return () => result.resolve(value);
     },
     missing: () => result.resolve(null),

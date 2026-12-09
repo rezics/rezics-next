@@ -34,6 +34,8 @@ import readRelatedVisibility from '../../src/semantic/read-subject-related-state
 import readLinkCheckpoint from '../../src/semantic/read-link-checkpoint.sql';
 import readSubjectIdentity from '../../src/semantic/read-subject-identity.sql';
 import readSubjectHolder from '../../src/semantic/read-subject.sql';
+import readScalarHeads from '../../src/semantic/slots-read-global-heads.sql';
+import readCompactScalars from '../../src/semantic/slots-read-global-compact.sql';
 import readSummaries from '../../src/semantic/summaries-read.sql';
 import readLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
 import initializePublication from '../../src/semantic/subject-page-publication-initialize.sql';
@@ -837,15 +839,24 @@ test('public Detail shares one normal permit and one current permission observat
 
 test('distinct ready Details share holder reads and independently disclose their results', async () => {
   const writer = (await createReadFixture({ type: 'schema:Person', labels: { en: 'Batch author' } })).body.subject.id;
+  const wordCount = (amount: string) => ({
+    property: { id: 'schema:wordCount' },
+    value: { type: 'value', content: { amount, unit: '1' } },
+  });
   const book = (
     await createReadFixture({
       labels: { en: 'Batch Book' },
-      statements: { 'schema:author': [author(writer)] },
+      statements: { 'schema:author': [author(writer)], 'schema:wordCount': [wordCount('+100001')] },
     })
   ).body.subject.id as string;
   let peer: string;
   do {
-    peer = (await createReadFixture({ labels: { en: 'Sparse batch peer' } })).body.subject.id;
+    peer = (
+      await createReadFixture({
+        labels: { en: 'Scalar batch peer' },
+        statements: { 'schema:wordCount': [wordCount('+100002')] },
+      })
+    ).body.subject.id;
   } while (partitionOf(routeOf(book)!) === partitionOf(routeOf(peer)!));
   for (const id of [book, peer]) await catchUpLinks(id);
   const policyTime = '2030-01-01T12:00:00.000Z';
@@ -918,6 +929,14 @@ test('distinct ready Details share holder reads and independently disclose their
           const keys = JSON.parse(String(query.parameters[0])) as { ordinal: number; subject_id: string }[];
           expect(keys.map(({ subject_id }) => subject_id).sort()).toEqual([...ids].sort());
           expect(keys.map(({ ordinal }) => ordinal)).toEqual([0, 1]);
+        }
+        for (const sql of [readScalarHeads.sql, readCompactScalars.sql]) {
+          const queries = executed.filter(
+            ({ statement, connectionId }) => statement === sql && connectionId === holder[0]!.connectionId,
+          );
+          expect(queries).toHaveLength(1);
+          const keys = JSON.parse(String(queries[0]!.parameters[0])) as { subject_id: string }[];
+          expect([...new Set(keys.map(({ subject_id }) => subject_id))].sort()).toEqual([...ids].sort());
         }
         return values;
       } finally {

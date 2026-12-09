@@ -46,7 +46,7 @@ import {
   type SubjectDetailIdentity,
 } from './eligibility.ts';
 import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Item, type Statement } from './item.ts';
-import { propertySlotViews, slotId, slotView } from './slots.ts';
+import { propertySlotViews, slotId, slotView, type GlobalPropertySlotReader } from './slots.ts';
 import { chooseLabel } from './language.ts';
 import readSummaries from './summaries-read.sql';
 import readRequestedLanguageSummaries from './summaries-requested-language.sql';
@@ -1663,6 +1663,7 @@ async function readSubjectNative(
         client: PoolClient,
         observed?: SubjectDetailIdentity,
         holderRows?: SubjectReadRow[],
+        readScalars?: GlobalPropertySlotReader,
       ) {
         const observeGlobalHeads = summaries.anonymousDetail === true && linkConsumer !== undefined;
         const identity =
@@ -1746,6 +1747,7 @@ async function readSubjectNative(
             birthKeyword,
             globalHeads,
             holderRows,
+            readScalars,
           );
           if (!snapshot?.freshnessRetry) return { covered: true as const, snapshot };
         }
@@ -1799,6 +1801,7 @@ async function readSubjectNative(
         birthKeyword?: GlobalRelationPreview,
         globalHeads?: SubjectGlobalReleaseHeads | null,
         holderRows?: SubjectReadRow[],
+        readScalars?: GlobalPropertySlotReader,
       ) {
         const partition = authorizedComponent ? undefined : await readPartition(client, partitionOf(route));
         const component =
@@ -1868,13 +1871,10 @@ async function readSubjectNative(
               relations.map((property) => ({ route, subject: subjectId, inbound: false, property })),
               terminal ? 'merged-member' : 'subject',
             );
-          const scalarViews = await propertySlotViews(
-            client,
-            subjectId,
-            properties.filter((property) => !isRelationProperty(release, property)),
-            context,
-            defaults,
-          );
+          const scalars = properties.filter((property) => !isRelationProperty(release, property));
+          const scalarViews = await (readScalars
+            ? readScalars(subjectId, scalars)
+            : propertySlotViews(client, subjectId, scalars, context, defaults));
           const publicGlobal =
             summaries.anonymousDetail && !terminal && context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements();
           const globalRows = relations.length

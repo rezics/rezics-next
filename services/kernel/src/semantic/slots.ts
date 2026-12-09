@@ -284,17 +284,12 @@ export async function propertySlotViews(
   context: string,
   defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
 ) {
+  if (context === GLOBAL_CONTEXT) {
+    const [views] = await globalPropertySlotViews(tx, [{ subject, properties }]);
+    return views!;
+  }
   const views = new Map<string, Awaited<ReturnType<typeof slotView>>>();
   if (!properties.length) return views;
-  if (context === GLOBAL_CONTEXT) {
-    const display = await globalSlotFactsBatch(
-      tx,
-      properties.map((property) => ({ subject, property })),
-      true,
-    );
-    for (const [index, property] of properties.entries()) views.set(property, { facts: display[index]!.facts });
-    return views;
-  }
   const slots = properties.map((property) => ({ property, slot: slotId(subject, property) }));
   const rows = await readSlotOperations.run(tx, {
     route: routeOf(subject)!,
@@ -309,6 +304,52 @@ export async function propertySlotViews(
     );
   }
   return views;
+}
+
+type PropertySlots = { subject: string; properties: readonly string[] };
+
+async function globalPropertySlotViews(tx: CommandTransaction, groups: readonly PropertySlots[]) {
+  const display = await globalSlotFactsBatch(
+    tx,
+    groups.flatMap(({ subject, properties }) => properties.map((property) => ({ subject, property }))),
+    true,
+  );
+  let index = 0;
+  return groups.map(
+    ({ properties }) => new Map(properties.map((property) => [property, { facts: display[index++]!.facts }])),
+  );
+}
+
+export type GlobalPropertySlotReader = (
+  subject: string,
+  properties: readonly string[],
+) => Promise<Map<string, { facts: FactRow[]; resolution?: 'unresolved' | 'suppressed' }>>;
+
+/** Combine only ready scalar reads inside one already authorized holder snapshot. */
+export function batchGlobalPropertySlotViews(tx: CommandTransaction, width: number): GlobalPropertySlotReader {
+  type Member = PropertySlots & { result: PromiseWithResolvers<Awaited<ReturnType<GlobalPropertySlotReader>>> };
+  let pending: Member[] = [];
+
+  async function dispatch(group: Member[]) {
+    if (group !== pending) return;
+    pending = [];
+    try {
+      const views = await globalPropertySlotViews(tx, group);
+      group.forEach(({ result }, index) => result.resolve(views[index]!));
+    } catch (error) {
+      for (const { result } of group) result.reject(error);
+    }
+  }
+
+  return (subject, properties) => {
+    if (!properties.length) return Promise.resolve(new Map());
+    if (width === 1) return globalPropertySlotViews(tx, [{ subject, properties }]).then(([views]) => views!);
+    const result = Promise.withResolvers<Awaited<ReturnType<GlobalPropertySlotReader>>>();
+    if (!pending.length) setImmediate(dispatch, pending);
+    pending.push({ subject, properties, result });
+    if (pending.length === width) void dispatch(pending);
+    return result.promise;
+  };
 }
 
 /** Resolve the current Global selection before display-only rejected candidates are added. */
