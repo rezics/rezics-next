@@ -319,8 +319,8 @@ test('Zone membership is the deduplicated saved-scope and mounted-Collection uni
   );
 });
 
-test('private revoked deleted and withheld sources reveal no Zone data or counts', async () => {
-  for (const mutation of ['private', 'revoked', 'deleted', 'withheld'] as const) {
+test('private, deleted and withheld sources reveal no Zone data or counts', async () => {
+  for (const mutation of ['private', 'deleted', 'withheld'] as const) {
     const source = await f.collection(`SECRET-MOUNT-${mutation}`);
     const ids = await Promise.all(Array.from({ length: 5 }, (_, i) => f.subject(`SECRET-SUBJECT-${mutation}-${i}`)));
     for (const id of ids) await f.add(source.id, id);
@@ -330,12 +330,19 @@ test('private revoked deleted and withheld sources reveal no Zone data or counts
     expect(issued.next).not.toBeNull();
     const observed = await f.json<{ collection: Collection }>(await f.request('GET', `/v1/collections/${source.id}`));
     let current = observed.collection;
-    if (mutation === 'private' || mutation === 'revoked') current = await f.visibility(current, 'private');
+    if (mutation === 'private') current = await f.visibility(current, 'private');
     if (mutation === 'deleted') {
       expect((await f.request('DELETE', `/v1/collections/${source.id}?revision=${current.revision}`)).status).toBe(204);
     }
     if (mutation === 'withheld') for (const id of ids) await f.suppress(id);
-    expect(await f.all(z.id, issued.next, 1)).toEqual([]);
+    if (mutation === 'withheld') {
+      expect(await f.all(z.id, issued.next, 1)).toEqual([]);
+    } else {
+      const query = new URLSearchParams({ limit: '1', cursor: issued.next! });
+      const stale = await f.json(await f.request('GET', `/v1/zones/${z.id}/subjects?${query}`, undefined, true), 409);
+      expect(stale).toMatchObject({ code: 'stale_cursor' });
+    }
+    expect(await f.all(z.id, null, 1)).toEqual([]);
     const mounts = await f.json<{ collections: Collection[] }>(
       await f.request('GET', `/v1/zones/${z.id}/collections`, undefined, true),
     );
@@ -361,7 +368,7 @@ test('private revoked deleted and withheld sources reveal no Zone data or counts
       return problem;
     };
     expect(await stable(hidden)).toEqual(await stable(absent));
-    if (mutation === 'private' || mutation === 'revoked') {
+    if (mutation === 'private') {
       await f.visibility(current, 'public');
       await f.prepareSource(source.id);
       expect(await f.all(z.id)).toEqual([...ids].sort());
