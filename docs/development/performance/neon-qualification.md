@@ -4099,6 +4099,44 @@ bun test --cwd packages/ui --dots tests/toast-composition.test.tsx -t '^one root
 
 [Browser inputs, commands and measurements](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-assets-final/README.md)
 
+
+B repeated the six production-like browser visits at `930e4d73a5b01`
+with the toast renderer and empty-query Recent entry deferred. The
+build emitted `toast-BYgVIiAh.js` at 13.20 kB and
+`recent-panel-Bqk2Q_Kd.js` at 14.39 kB. Both chunks and the purchase
+chunk stayed out of all initial loads. On Home, opening the empty
+search field loaded Recent while the input kept focus. Escape
+closed the panel and preserved the Home URL. All six visits had
+zero page errors or failed requests. The browser command passed
+one case with 87 assertions. First-notification behavior remains
+covered by the existing composition tests at the source boundary.
+
+| Page | Median JS bodies, earlier → current | Median JS transfer | Median hydration | Median LCP |
+| --- | ---: | ---: | ---: | ---: |
+| Home | 1,980,244 → 2,057,523 B | 2,053,144 → 2,130,423 B | 11,943 → 11,906 ms | 1,424 → 1,416 ms |
+| Book Library | 1,981,031 → 2,057,860 B | 2,054,231 → 2,131,060 B | 10,039 → 10,065 ms | 1,096 → 1,092 ms |
+
+The shared `shell-search` client module fell from about 62.60 to
+51.45 kB. Total initial bodies increased by about 77 kB on both
+routes. The two source revisions differ in other Web code, so this
+measures the combined graph and leaves the net price of either
+split unisolated. Prioritize accounting for the common initial
+requests. Both routes still miss the 250,000-byte and 250-ms
+budgets in this uncompressed desktop preview.
+
+The remote run took 1,062.04 seconds, including 392.81 seconds of
+dependency preparation and an 87.13-second production build. The
+first local invocation exited before dispatch because its harness
+changed during snapshot preparation. The successful invocation
+used the fixed overlay and source revision below.
+
+```sh
+bash .temp/neon-performance-audit/first-screen-engagement/run.sh 930e4d73a5b01
+```
+
+[Six cold visits and the engagement check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/browser-b-930e4d73a5b01edb79161930071c9c4697be0347.log) ·
+[Current browser medians](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/summary.jsonl)
+
 ### Current identity in the Book keyword closing packet
 
 `e90e2e517c3bf` confirms the stock rank's original singleton keyword
@@ -4939,7 +4977,15 @@ its prepared name. `7127c35542f9a` uses the native named dispatcher.
 The trace showed no permission-clock submissions between the
 composed cohort opening and named attachment. `67da54fc95b88`
 measures that interval and keeps the later clock observations
-separate. The retry selects only the mounted case.
+separate. Its mounted run `mxftx5vb-6702be51` again returned all
+eight HTTP 200 responses and retained the paid seal. The named
+Global check still failed. The exact Access path wraps the native
+client at each original's deadline, and a bound follower resumes
+its earlier request context. The new scope at `8c6b088917110`
+uses the live native time and verified wrapper provenance to carry
+the same Global observation into each reader. Each read uses its
+bounded transport. The mounted retry reuses the passing scheduler
+and rank-reader receipts.
 
 The earlier and current width-eight traces show 94 and 77 cohort
 SQL submissions with the same per-original permission formulas.
@@ -4953,6 +4999,7 @@ mixed-capacity effect for a matched run.
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 5c3a63ff51afb c all
 bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 67da54fc95b88 c mounted
+bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 8c6b088917110 c mounted
 ```
 
 [Prior cohort grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/cohort.json) ·
