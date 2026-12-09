@@ -555,7 +555,6 @@ test('native Book candidate content rechecks a discarded scalar even when the op
       { en: 'Native candidate with a scalar' },
     );
     const sibling = await fixture.create('schema:Book', {}, { en: 'Independent raw original' });
-    const keyword = await fixture.create('skos:Concept');
     const deps = await fixture.deps();
     const observer = createActiveRelationReleaseObserver(fixture.pool, deps.deadline);
     const expectedRelease = await activeRelease(fixture.pool, undefined, deps.deadline);
@@ -601,28 +600,9 @@ test('native Book candidate content rechecks a discarded scalar even when the op
           initialHeaders,
           { meaning: bundledDigest, active: await activeRelease(client) },
           deps.routeKey,
-          {
-            pool: fixture.pool,
-            deadline: deps.deadline,
-            access: deps.access,
-            keyword: { value: keyword, wordCount: { unit: '1', gte: 100000 } },
-          },
+          { pool: fixture.pool, deadline: deps.deadline, access: deps.access },
         ),
       );
-    const confirm = async (close: NonNullable<ReturnType<typeof openingBookTermContentClose>>, expected: boolean) => {
-      const packet = close.closingPacket?.();
-      expect(packet).toBeDefined();
-      const { routes, originals, properties, propertyLimit, basis } = packet!.content;
-      return clientRead(async (client) => {
-        const result = await client.query<{ current: boolean }>(
-          `SELECT semantic.book_candidate_content_basis($1,$2,$3,$4) = $5 AS current`,
-          [routes, originals, properties, propertyLimit, basis],
-        );
-        expect(result.rows[0]?.current).toBe(expected);
-        packet!.content.confirm(client, result.rows[0]?.current === true);
-        return packet!.onSnapshot(client);
-      });
-    };
     const initial = await open();
     expect(initial).toBeTruthy();
     expect(openingBookTermMembership(initial!, deps, [original])).toBe(true);
@@ -634,40 +614,14 @@ test('native Book candidate content rechecks a discarded scalar even when the op
     expect(originalInputs?.statements).toEqual([]);
     const close = openingBookTermContentClose(initial!, observer, deps.deadline);
     expect(close).toBeDefined();
-    expect(await confirm(close!, true)).toBe(true);
+    expect(await clientRead(close!.onSnapshot)).toBe(true);
     expect((await selected(true)).rowCount).toBe(1);
     expect(await headers()).toEqual(anchored);
-    expect(await confirm(close!, false)).toBe(false);
+    expect(await clientRead(close!.onSnapshot)).toBe(false);
     expect(await close!.now()).toBe(false);
     const refreshed = await open();
     const current = openingBookTermContentClose(refreshed!, observer, deps.deadline);
-    expect(await confirm(current!, true)).toBe(true);
-
-    // A writer's sequence signals can advance before its body change becomes
-    // visible. The captured point must identify the last visible row writer.
-    const writer = await fixture.db.admin.connect();
-    try {
-      await writer.query('BEGIN');
-      const update = await writer.query(
-        `UPDATE semantic.search_selected
-         SET body=jsonb_set(body,'{value,content,amount}',to_jsonb('+99999'::text),false)
-         WHERE (route,subject_id)=($1,$2) AND property='schema:wordCount'`,
-        [routeOf(original), original],
-      );
-      expect(update.rowCount).toBe(1);
-      const whilePending = await open();
-      const pending = openingBookTermContentClose(whilePending!, observer, deps.deadline);
-      expect(await confirm(pending!, true)).toBe(true);
-      await writer.query('COMMIT');
-      expect(await headers()).toEqual(anchored);
-      expect(await confirm(pending!, false)).toBe(false);
-    } finally {
-      try {
-        await writer.query('ROLLBACK');
-      } finally {
-        writer.release();
-      }
-    }
+    expect(await clientRead(current!.onSnapshot)).toBe(true);
   } finally {
     await fixture.close();
   }

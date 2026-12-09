@@ -35,10 +35,10 @@ export type BookKeywordReleaseCheck = Readonly<{
 export type BookCandidateContentClosing = Readonly<{
   routes: readonly number[];
   originals: readonly string[];
+  termLimit: number;
   properties: readonly string[];
   propertyLimit: number;
-  basis: string;
-  confirm(client: AccessClient, current: boolean): void;
+  confirm(client: AccessClient, fingerprint: string | null): void;
 }>;
 export type BookKeywordAnchorClose = Readonly<{
   originals: readonly string[];

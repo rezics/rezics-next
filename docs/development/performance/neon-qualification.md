@@ -7296,3 +7296,48 @@ bash .temp/neon-performance-audit/neon-direct-batch/detail-source-lease/single-a
 [Native receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-source-lease/single-a/native-a.jsonl) ·
 [Assertions and timing log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-source-lease/single-a/native-a.log) ·
 [Harness input hashes](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-source-lease/single-a/input.sha256)
+
+#### Book candidate-content row versions
+
+Candidate `6f7dbeec6a7c8` replaced the singleton-keyword closing
+content packet with a proof of raw selection keys and their persisted
+writer transaction IDs. The title-input home revisions covered the
+native term, provenance and disclosure inputs. The candidate required
+current store lineage, active homes and unchanged Definition
+activation, and kept full reconstruction when the proof changed or
+the content depended on foreign Source records and Account agents.
+The projected-row stamp acquired no extra home lock. Its migration
+rewrote the existing projection to install the stamp.
+
+The local PostgreSQL 19.0 comparison used the same 24 Books, 45
+content rows, one snapshot and identical input parameters for
+alternating arms. Both opening packets returned equal content
+after removing their different proof fields. Each closing query
+confirmed its opening proof. Across nine pairs of 40-call windows,
+all nine candidate pairs were slower.
+
+| Native statement slice | Full content proof median | Row-version proof median |
+| --- | ---: | ---: |
+| Opening | 1.121 ms | 1.417 ms |
+| Closing | 0.982 ms | 1.025 ms |
+| Combined | 2.102 ms | 2.443 ms |
+
+The candidate increased combined median time by 16.2%, so the branch
+restores the stock content proof. The measured slice excludes HTTP
+admission, rank, publication and mutation throughput. A mixed rerun
+would need a different candidate with a material reduction in work.
+The first local harness reached the native opening comparison and
+then stopped because it embedded a trailing SQL semicolon in the
+control subquery. The SQL-only paired harness corrected that
+fixture error and timed both operations.
+
+```sh
+bun run --cwd services/kernel derived schema
+bash .temp/neon-performance-audit/neon-direct-batch/book-content-basis/run-local-sql.sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-content-basis/run.sh 6f7dbeec6a7c8 \
+  test/semantic/book-card-publication-store.test.ts test/search/book-word-filter-http.test.ts -- +  --test-name-pattern '^(native Book candidate content rechecks a discarded scalar even when the opening anchors stay current|ordinary Book filter HTTP serves exact pages and current details across a Discovery rebuild)$'
+```
+
+[Paired SQL measurements](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/paired-component.json) ·
+[Initial harness failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/paired-component.log) ·
+[Mounted regression log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-content-basis/mounted-native-6f7dbeec6a7c8b19371a77f3d694d9b659c01036.log)

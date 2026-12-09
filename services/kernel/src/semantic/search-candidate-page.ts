@@ -347,11 +347,11 @@ async function readCandidateContent(
   {
     one,
     active,
-    retainBookContentBasis,
+    retainBookFingerprint,
   }: {
     one?: { route: number; id: string } | undefined;
     active?: { digest: string; release: Release } | undefined;
-    retainBookContentBasis?: (basis: string) => void;
+    retainBookFingerprint?: (fingerprint: string) => void;
   } = {},
 ): Promise<boolean> {
   const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
@@ -369,7 +369,7 @@ async function readCandidateContent(
             properties: [...properties],
             property_limit: statementLimit,
             with_provenance: withProvenance,
-            book_content_basis: withProvenance && retainBookContentBasis !== undefined,
+            book_fingerprint: withProvenance && retainBookFingerprint !== undefined,
           },
           { name: 'semantic_search_candidate_content_v1' },
         )
@@ -443,17 +443,18 @@ async function readCandidateContent(
   });
   for (const { row, statement } of await withoutErasedStatementAgents(client, normalized))
     subjects.get(row.subject_id)!.statements.push(statement);
-  const contentBasis = packet?.[0]?.book_content_basis;
-  // A local content witness does not cover foreign provenance, historic
-  // meanings or whether a statement's Account agent has been erased.
+  const fingerprint = packet?.[0]?.book_fingerprint;
+  // This witness carries the entire native term and selection packet. For
+  // foreign provenance, historic meanings, or agent disclosures the raw
+  // selection alone cannot reprove the presented values.
   if (
-    contentBasis &&
+    fingerprint &&
     selected.every(
       (row) => row.release === active?.digest && 'candidate_source' in row && row.candidate_source === null,
     ) &&
     normalized.every((entry) => statementAgentIds(entry).length === 0)
   )
-    retainBookContentBasis?.(contentBasis);
+    retainBookFingerprint?.(fingerprint);
   return true;
 }
 
@@ -494,11 +495,11 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     subjects.set(subject.id, subject);
   }
   const release = { ...active, release: definitions };
-  let contentBasis: string | undefined;
+  let fingerprint: string | undefined;
   if (
     !(await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey, {
       active: release,
-      ...(owner.keyword && { retainBookContentBasis: (value: string) => (contentBasis = value) }),
+      ...(owner.keyword && { retainBookFingerprint: (value: string) => (fingerprint = value) }),
     }))
   )
     return null;
@@ -580,17 +581,17 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     ...(keyword && { keyword }),
     content: {
       onSnapshot: (closing, activation) => verifyContent(closing, activation),
-      ...(contentBasis && {
+      ...(fingerprint && {
         closingPacket() {
           let confirmed: AccessClient | undefined;
           const content: BookCandidateContentClosing = {
             routes: openedHeaders.map(({ route }) => route),
             originals: openedHeaders.map(({ id }) => id),
+            termLimit,
             properties: bookFilterProperties,
             propertyLimit: statementLimit,
-            basis: contentBasis!,
             confirm(closing, current) {
-              if (current) confirmed = closing;
+              if (current === fingerprint) confirmed = closing;
             },
           };
           return { content, onSnapshot: (closing, activation) => verifyContent(closing, activation, confirmed) };
