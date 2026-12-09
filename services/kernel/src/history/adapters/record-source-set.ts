@@ -151,6 +151,15 @@ async function associateSourceSetCopies(
   const set = declaredLocator(tx, declaration);
   const command = currentCommand(tx);
   const key = recordSourceSetStorageKey(set);
+  const verifySeal =
+    accounts !== undefined && nativeRecordSourceSetProducer().requiresScopedSourceSetSeal(tx, declaration.handle);
+  const sealGuard = verifySeal
+    ? `AND EXISTS (
+         SELECT 1 FROM semantic.record_source_set s
+         WHERE (s.partition_no,s.transaction_id,s.revision)=($1,$4,$6)
+           AND s.sealed AND s.native_xid=pg_current_xact_id()::text
+       )`
+    : '';
   // A just-inserted row is already owned by this transaction. For a prior
   // association, keep its share lock until the command commits.
   // Receipt and outbox scopes come from the same command declaration, in artifact order.
@@ -169,7 +178,11 @@ async function associateSourceSetCopies(
        ORDER BY input.ordinal,a."accountRoute",a."accountId"
      )`;
   const accepted = await tx.query<{ original_ok: boolean; copy_ok: boolean; needs_position: boolean }>({
-    name: accounts ? 'history_record_scoped_source_set_copies_v2' : 'history_record_source_set_copies_v2',
+    name: verifySeal
+      ? 'history_record_sealed_source_set_copies_v1'
+      : accounts
+        ? 'history_record_scoped_source_set_copies_v2'
+        : 'history_record_source_set_copies_v2',
     text: `WITH inserted AS (
        INSERT INTO core.record_history_source_set
          (source_partition,set_locator,set_revision,original_transaction,original_position,member_count,
@@ -186,6 +199,7 @@ async function associateSourceSetCopies(
      ), eligible AS MATERIALIZED (
        SELECT 1 FROM original WHERE original_transaction=$4 AND native_revision=$6 AND metadata_state<>'legacy'
          AND (original_position IS NULL OR $5::bigint IS NULL OR original_position=$5)
+         ${sealGuard}
      ), copy AS (
        INSERT INTO core.record_history_source_set_copy
          (source_partition,set_locator,set_revision,partition_no,artifact_type,locator,

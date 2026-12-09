@@ -112,6 +112,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       const revision = revisionResource(id, 1);
       const labelCount = Object.keys(labels).length;
       const submissions = trace.records.map(({ statement }) => statement);
+      const nativeLabelSeal = labelCount === 1 && !seed;
       expect(submissions.filter((statement) => statement === birthGrantSql)).toHaveLength(1);
       expect(submissions.filter((statement) => statement === resourceGrantSql)).toHaveLength(0);
       expect(
@@ -153,7 +154,15 @@ test('authored Book birth confirms one native name and captures its full erasure
       ).toHaveLength(labelCount === 1 ? 0 : 1);
       expect(
         submissions.filter((statement) => statement.includes('SELECT semantic.seal_record_source_set')),
-      ).toHaveLength(labelCount === 1 && !seed ? 0 : 1);
+      ).toHaveLength(nativeLabelSeal ? 0 : 1);
+      expect(
+        submissions.filter(
+          (statement) =>
+            statement.includes('FROM semantic.record_source_set') && statement.includes('pg_current_xact_id()::text'),
+        ),
+      ).toEqual([
+        expect.stringContaining(nativeLabelSeal ? 'INSERT INTO core.record_history_source_set' : 'AND sealed'),
+      ]);
       const sourceSet = await admin.query(
         `SELECT s.sealed, s.members, array_agg(m.language ORDER BY m.language COLLATE "C") AS languages
          FROM semantic.subject subject

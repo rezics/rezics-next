@@ -34,6 +34,7 @@ export function semanticRecordSourceSetLocator(
   tx: CommandTransaction,
   set: SemanticRecordSourceSet,
 ): SemanticRecordSourceSetLocator;
+export function requiresScopedSourceSetSeal(tx: CommandTransaction, set: SemanticRecordSourceSet): boolean;
 export function readSemanticRecordSourceSet(
   deps: Readonly<{ pool: Pool; clock?: () => Date }>,
   locator: SemanticRecordSourceSetLocator,

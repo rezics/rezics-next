@@ -38,6 +38,7 @@ type NativeRecordSourceSetBinding = Pick<
   | 'pageSemanticRecordSourceSets'
   | 'readSemanticRecordSourceSet'
   | 'recordSemanticDocumentSource'
+  | 'requiresScopedSourceSetSeal'
   | 'sealSemanticRecordSourceSet'
   | 'semanticRecordSourceSetLocator'
   | 'verifySemanticRecordSourceSet'

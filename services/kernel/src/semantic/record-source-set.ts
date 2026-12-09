@@ -23,7 +23,7 @@ import candidate from './record-source-set-candidate.sql';
 import term from './record-source-set-term.sql';
 import initializeLabelBody from './initial-subject-label-body.sql';
 import type { InitialLabelOutcome } from './subject-page-publication-store.ts';
-import { declareCommandRecordSourceSet } from '../history/application/index.ts';
+import { commandAgentIdentitySource, declareCommandRecordSourceSet } from '../history/application/index.ts';
 import { type RecordHistorySourceReference, recordHistorySourceKey } from '../history/contract/index.ts';
 
 declare const semanticSourceSet: unique symbol;
@@ -57,7 +57,7 @@ type TermReference = Readonly<{
 type Building = {
   tx: CommandTransaction;
   locator: SemanticRecordSourceSetLocator;
-  sealed: boolean;
+  seal: 'building' | 'initial-label' | 'separate';
   // Only document identities returned by an actual Content append in this command.
   documents: Set<string>;
 };
@@ -139,21 +139,20 @@ export async function beginSemanticRecordSourceSet(
       transactionId: command.transactionId,
       revision: row.revision,
     }),
-    sealed: false,
+    seal: 'building',
     documents: new Set(),
   };
   issued.set(set, state);
   commands.set(tx, set);
   declareCommandRecordSourceSet(tx, set);
-  // This runs in the real executor after body/finalizer success, before receipt/outbox serialization.
-  // The deferred database constraint independently checks the actual native fence at COMMIT.
+  // The ordinary label path can check the native seal in the scoped History write.
+  // The deferred constraint still checks the native fence before commit.
   registerCommandCallback(tx, async (transactionId) => {
     building(tx, set);
-    if (
-      !state.sealed ||
-      transactionId !== state.locator.transactionId ||
-      !(await guard.run(tx, locatorInput(state.locator)))
-    )
+    if (state.seal === 'building' || transactionId !== state.locator.transactionId)
+      throw new TypeError('Unsealed or mismatched native Semantic source set');
+    if (state.seal === 'initial-label' && !commandAgentIdentitySource(tx)) return;
+    if (!(await guard.run(tx, locatorInput(state.locator))))
       throw new TypeError('Unsealed or mismatched native Semantic source set');
   });
   return set;
@@ -165,7 +164,7 @@ export async function appendSemanticRecordSourceSet(
   input: Readonly<{ sources: readonly RecordHistorySourceReference[]; terms: readonly Terms[] }>,
 ): Promise<void> {
   const state = building(tx, set);
-  if (state.sealed) throw new TypeError('Semantic source set is sealed');
+  if (state.seal !== 'building') throw new TypeError('Semantic source set is sealed');
   if (input.sources.length + input.terms.length > 512)
     throw new RangeError('Semantic source append exceeds the existing 512 input bound');
   const members: Record<string, unknown>[] = [];
@@ -222,7 +221,7 @@ export async function writeInitialSubjectLabelBody(
   },
 ) {
   const state = building(tx, set);
-  if (state.sealed) throw new TypeError('Semantic source set is sealed');
+  if (state.seal !== 'building') throw new TypeError('Semantic source set is sealed');
   if (input.route !== routeOf(input.subject) || partitionOf(input.route) !== state.locator.partition)
     throw new TypeError('Semantic term source is outside the native command home');
   const time = { effectiveAt: authoritativeTimeValue(commandTime(tx)!), evidence: 'known' as const };
@@ -243,7 +242,7 @@ export async function writeInitialSubjectLabelBody(
   });
   const outcome = row?.outcome as InitialLabelOutcome | undefined;
   if (outcome?.stage === 'done') {
-    state.sealed = true;
+    state.seal = 'initial-label';
     state.documents.clear();
   }
   return { outcome, time };
@@ -251,9 +250,9 @@ export async function writeInitialSubjectLabelBody(
 
 export async function sealSemanticRecordSourceSet(tx: CommandTransaction, set: SemanticRecordSourceSet): Promise<void> {
   const state = building(tx, set);
-  if (state.sealed) throw new TypeError('Semantic source set is already sealed');
+  if (state.seal !== 'building') throw new TypeError('Semantic source set is already sealed');
   await seal.run(tx, locatorInput(state.locator));
-  state.sealed = true;
+  state.seal = 'separate';
   state.documents.clear();
 }
 
@@ -263,6 +262,11 @@ export function semanticRecordSourceSetLocator(
   set: SemanticRecordSourceSet,
 ): SemanticRecordSourceSetLocator {
   return building(tx, set).locator;
+}
+
+/** The scoped History write must verify the initial-label seal on the native connection. */
+export function requiresScopedSourceSetSeal(tx: CommandTransaction, set: SemanticRecordSourceSet): boolean {
+  return building(tx, set).seal === 'initial-label';
 }
 
 async function readAt<T>(
