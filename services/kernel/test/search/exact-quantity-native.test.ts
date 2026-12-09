@@ -7,8 +7,8 @@ import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { createReleasedDiscoveryFixture, discoveryStatement } from '../support/released-discovery.ts';
 import { observeComposedWarmup } from './support/composed-page-cost.ts';
 
-const property = 'schema:height';
-const unit = 'http://www.wikidata.org/entity/Q11573';
+const property = 'schema:duration';
+const unit = 'http://www.wikidata.org/entity/Q11574';
 const points = ['0.99999999999999999', '1', '1.00000000000000001', '2'] as const;
 
 function scaledInteger(amount: string): bigint {
@@ -32,7 +32,7 @@ test('mounted exact quantities retain candidate recall and lossless response amo
     const created = [];
     for (const amount of points) {
       created.push(
-        await fixture.createSubject('wd:Q95074', `${marker} ${created.length}`, {
+        await fixture.createSubject('schema:Movie', `${marker} ${created.length}`, {
           [property]: [discoveryStatement(property, { amount: `+${amount}`, unit })],
         }),
       );
@@ -100,6 +100,7 @@ test('mounted exact quantities retain candidate recall and lossless response amo
         await Bun.sleep(100);
       }
     };
+    const failures: unknown[] = [];
     for (const [bound, endpoint] of [
       ['lte', '1'],
       ['gte', '1.00000000000000001'],
@@ -128,30 +129,31 @@ test('mounted exact quantities retain candidate recall and lossless response amo
         expect(candidates.status).toBe(200);
         for (const id of expected.keys()) expect(indexed.has(id)).toBe(true);
         const responses = await Promise.allSettled([ready(filter, false), ready(filter, true)]);
-        const failures = [];
         for (const [offset, result] of responses.entries()) {
-          if (result.status === 'rejected') {
-            failures.push(result.reason);
-            continue;
+          const representation = offset === 0 ? 'Catalogue' : 'Discovery';
+          const label = `${representation} ${negated ? 'NOT ' : ''}${bound} ${endpoint}`;
+          try {
+            if (result.status === 'rejected') throw result.reason;
+            const response = result.value;
+            expect(response.status, label).toBe(200);
+            type Facts = { facts?: Record<string, unknown> };
+            const hits =
+              offset === 0
+                ? (response.body.subjects as ({ id: string } & Facts)[])
+                : (response.body.hits as ({ key: { id: string } } & Facts)[]).map(({ key, facts }) => ({
+                    id: key.id,
+                    facts,
+                  }));
+            expect(hits.map(({ id }) => id).sort(), label).toEqual([...expected.keys()].sort());
+            for (const hit of hits)
+              expect(hit.facts?.[property], label).toEqual([{ kind: 'quantity', amount: expected.get(hit.id), unit }]);
+          } catch (error) {
+            failures.push(new Error(label, { cause: error }));
           }
-          const response = result.value;
-          expect(response.status, JSON.stringify(response.body)).toBe(200);
-          type Facts = { facts?: Record<string, unknown> };
-          const hits =
-            offset === 0
-              ? (response.body.subjects as ({ id: string } & Facts)[])
-              : (response.body.hits as ({ key: { id: string } } & Facts)[]).map(({ key, facts }) => ({
-                  id: key.id,
-                  facts,
-                }));
-          expect(hits.map(({ id }) => id).sort()).toEqual([...expected.keys()].sort());
-          for (const hit of hits)
-            expect(hit.facts?.[property]).toEqual([{ kind: 'quantity', amount: expected.get(hit.id), unit }]);
         }
-        if (failures.length)
-          throw new AggregateError(failures, `Exact quantity range ${negated ? 'NOT ' : ''}${bound} ${endpoint}`);
       }
     }
+    if (failures.length) throw new AggregateError(failures, 'Exact quantity wire outcomes');
   } finally {
     await fixture.close();
   }
