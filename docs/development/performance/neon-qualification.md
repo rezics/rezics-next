@@ -8536,6 +8536,47 @@ bun test tests/client-startup-config.test.ts
 [Graph probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/first-screen-static-graph.host.test.ts) ·
 [Settings route](../../../apps/web/src/routes/settings.tsx)
 
+#### Combined first-screen measurement
+
+B at `9637af9446b2e` built the production Worker and passed the
+existing browser case with 87 assertions in one execution. All
+six cold visits returned 200, with zero page errors, failed
+requests or failed script responses. The purchase, toast and
+Recent chunks stayed out of initial loads. On Home, focusing Search
+loaded Recent and preserved the input focus. Escape dismissed it
+on the same URL. The browser script visited anonymous Home and
+Book Library. Inbox and Settings stay covered by the separate
+graph and route checks above.
+
+| Page | Median JS bodies, previous → current | Median JS transfer | Median hydration | Median LCP |
+| --- | ---: | ---: | ---: | ---: |
+| Home | 2,057,523 → 1,962,488 B | 2,035,388 B | 11,533 ms | 1,480 ms |
+| Book Library | 2,057,860 → 1,962,826 B | 2,036,026 B | 9,584 ms | 1,132 ms |
+
+The combined revision transferred approximately 95 kB less encoded
+JavaScript on each route in the same uncompressed desktop preview.
+The source revisions differ beyond the Inbox and Settings split.
+Both routes exceeded the 250 kB and 250 ms budgets on all three
+visits. The 327 kB client entry alone exceeds the byte budget under
+this transport, and both routes requested it. Keep the verified
+splits. A further cold browser comparison needs a material change
+to the shared client entry and initial route graph. Report asset
+and hydration results independently of functional browser success.
+
+The host command took 600.49 seconds, including 85.84 seconds for
+the Worker build and 514.52 for the host suite. Its browser test
+body took 74.39 seconds. Dependency preparation took 394.89 seconds,
+of which more than 238 elapsed in documented pressure waits. The
+native stack used a private SQL analysis clone before the six
+visits. Reusing a qualified schema-specific analysis view can
+remove setup time from the next comparison.
+
+```sh
+bash .temp/neon-performance-audit/first-screen-engagement/run.sh 9637af9446b2e
+```
+
+[B source, startup and six browser samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/browser-b-9637af9446b2ef3916f2267ed8b2c2fc75fc841a.log)
+
 ### Restored stock Book route and continuation evidence
 
 C `mxfw34qi-fc25ebab` at `b0cb289c9001e` passed the mounted
