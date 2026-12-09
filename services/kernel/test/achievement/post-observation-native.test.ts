@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Pool } from 'pg';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
+import { ACHIEVEMENT_PAGE_SIZE } from '../../src/achievement/contract.ts';
 import { createAchievementDraft, publishAchievementDefinition } from '../../src/achievement/definitions.ts';
 import {
   createNativeAchievementPostObservation,
@@ -11,7 +12,9 @@ import { readAchievementProfile } from '../../src/achievement/read.ts';
 import { readUnaffectingProjectionSuffixes, type CloudEvent } from '../../src/events/log.ts';
 import { realmAwareContentAccess } from '../../src/http/kernel.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { nativeOperator } from '../content/support/native-system.ts';
 import { postPublicationFixture, publicationType } from '../content/support/post-publication-fixture.ts';
+import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
 async function publication(pool: Pool, postId: string): Promise<CloudEvent> {
@@ -46,6 +49,7 @@ async function publication(pool: Pool, postId: string): Promise<CloudEvent> {
 
 test('a member shows an approved-post badge until a supporting contribution is withdrawn', async () => {
   const fixture = await postPublicationFixture();
+  let growth: GrowthDatabase | undefined;
   try {
     const { author, pool, system } = fixture;
     const accountId = author.actor.accountId;
@@ -79,8 +83,8 @@ test('a member shows an approved-post badge until a supporting contribution is w
     const profile = (read = readProfilePublication) =>
       readAchievementProfile(pool, accountId, { deadline: Date.now() + 30_000, readProfilePublication: read });
     const profilePath = `/v1/achievements/profile/${accountId}`;
-    const mountedProfile = async () => {
-      const response = await fixture.call('GET', profilePath);
+    const mountedProfile = async (kernel?: typeof system.kernel) => {
+      const response = await fixture.call('GET', profilePath, undefined, { kernel });
       expect(response.status, JSON.stringify(response.value)).toBe(200);
       return response.value;
     };
@@ -90,8 +94,8 @@ test('a member shows an approved-post badge until a supporting contribution is w
       return response.value;
     };
     const observe = (event: CloudEvent) => observation.run(event, { deadline: Date.now() + 30_000 });
-    const member = async () => {
-      const response = await fixture.call('GET', '/v1/achievements');
+    const member = async (kernel?: typeof system.kernel) => {
+      const response = await fixture.call('GET', '/v1/achievements', undefined, { kernel });
       expect(response.status, JSON.stringify(response.value)).toBe(200);
       return response.value;
     };
@@ -183,6 +187,50 @@ test('a member shows an approved-post badge until a supporting contribution is w
     const selected = await member();
     expect(selected).toEqual({ ...earned, rows: [{ ...earned.rows[0], profile: true, inbox: true }] });
 
+    growth = await openGrowthDatabase(pool.options.connectionString!);
+    const kernel = system.createKernelForPool(growth.pool);
+    const bounds = { rows: 'constant', blocks: 'logarithmic', statements: 'constant' } as const;
+    const unrelated = await checkGrowth(growth, {
+      name: 'Achievement mounted member and profile with unrelated awards',
+      scales: [256, 1024, 4096],
+      repetitions: 2,
+      bounds,
+      seededRelations: ['achievement.account', 'achievement.evidence', 'achievement.award', 'achievement.proof'],
+      async grow(db, scale, previous) {
+        await db.admin.query(
+          `WITH accounts AS (
+             INSERT INTO achievement.account (account_id)
+             SELECT gen_random_uuid() FROM generate_series(1, $1::int) RETURNING account_id
+           ), evidence AS (
+             INSERT INTO achievement.evidence (account_id, source, source_id, event_id, occurred_at, profile_safe)
+             SELECT account_id, 'approved-post', gen_random_uuid(), gen_random_uuid(), now(), true FROM accounts
+             RETURNING account_id, source, source_id, occurred_at
+           ), awards AS (
+             INSERT INTO achievement.award
+               (account_id, key, version, trigger_source, trigger_id, earned_at, profile_safe, show_profile)
+             SELECT account_id, $2, $3, source, source_id, occurred_at, true, true FROM evidence
+             RETURNING account_id, key, trigger_source, trigger_id
+           )
+           INSERT INTO achievement.proof (account_id, key, source, source_id)
+           SELECT account_id, key, trigger_source, trigger_id FROM awards`,
+          [scale - previous, version.key, version.version],
+        );
+      },
+      async operation() {
+        expect(await member(kernel)).toEqual(selected);
+        expect(await mountedProfile(kernel)).toEqual([badge]);
+      },
+    });
+    console.info(
+      'Achievement mounted unrelated award growth',
+      unrelated.samples.map(({ scale, cost }) => ({
+        scale,
+        rows: cost.rows,
+        blocks: cost.blocks,
+        statements: cost.statements,
+      })),
+    );
+
     // Native moderation withdraws one of the two proofs from anonymous readers.
     await fixture.command(`/v1/posts/${reply.id}:takeDown`, { reason: 'Withdraw the supporting publication' }, 200);
     const openingRead = await fixture.call('GET', `/v1/posts/${opening.id}`, undefined, {
@@ -203,7 +251,64 @@ test('a member shows an approved-post badge until a supporting contribution is w
     expect(await observe(replyEvent)).toEqual({ kind: 'replayed', result: second });
     expect(await member()).toEqual(selected);
     expect(claimLookups).toEqual([{ accountId, occurredAt: openingEvent.time }]);
+
+    // Keep the newest correction page and frozen award proofs fixed as older member history grows.
+    const operatorId = nativeOperator(system).actor.accountId;
+    const occurredAt = '2026-01-02T00:00:00.000Z';
+    const reason = 'Retained review of this award';
+    const recentCorrections = Array.from({ length: ACHIEVEMENT_PAGE_SIZE }, () => ({
+      status: 'restored',
+      reason,
+      occurredAt,
+    }));
+    await growth.admin.query(
+      `INSERT INTO achievement.correction (account_id, key, sequence, request_id, operator_id, revoked, reason, occurred_at)
+       SELECT $1, $2, 1000000 + sequence, gen_random_uuid(), $3, false, $4, $5
+       FROM generate_series(1, $6::int) sequence`,
+      [accountId, version.key, operatorId, reason, occurredAt, ACHIEVEMENT_PAGE_SIZE],
+    );
+    const retained = await checkGrowth(growth, {
+      name: 'Achievement mounted member and refused profile with retained owner history',
+      scales: [256, 1024, 4096],
+      repetitions: 2,
+      bounds,
+      seededRelations: ['achievement.evidence', 'achievement.correction'],
+      async grow(db, scale, previous) {
+        await db.admin.query(
+          `INSERT INTO achievement.evidence (account_id, source, source_id, event_id, occurred_at, profile_safe)
+           SELECT $1, 'approved-post', gen_random_uuid(), gen_random_uuid(), now(), false
+           FROM generate_series(1, $2::int)`,
+          [accountId, scale - previous],
+        );
+        await db.admin.query(
+          `INSERT INTO achievement.correction (account_id, key, sequence, request_id, operator_id, revoked, reason, occurred_at)
+           SELECT $1, $2, sequence, gen_random_uuid(), $3, sequence % 2 = 1, 'Earlier review', '2026-01-01'
+           FROM generate_series($4::int, $5::int) sequence`,
+          [accountId, version.key, operatorId, previous + 1, scale],
+        );
+      },
+      async operation() {
+        expect(await member(kernel)).toEqual({
+          ...selected,
+          rows: [{ ...selected.rows[0], corrections: recentCorrections }],
+        });
+        expect(await mountedProfile(kernel)).toEqual([]);
+      },
+    });
+    console.info(
+      'Achievement mounted selected member growth',
+      retained.samples.map(({ scale, cost }) => ({
+        scale,
+        rows: cost.rows,
+        blocks: cost.blocks,
+        statements: cost.statements,
+      })),
+    );
   } finally {
-    await fixture.close();
+    try {
+      await growth?.close();
+    } finally {
+      await fixture.close();
+    }
   }
-}, 180_000);
+}, 240_000);

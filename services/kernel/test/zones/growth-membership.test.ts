@@ -12,11 +12,15 @@ for (const axis of ['unrelated subjects', 'Collection degree', 'Zone populations
     const f = currentMembershipFixture();
     const source = await f.collection();
     const anchor = await f.subject('Growth anchor');
+    const successor = await f.subject('Growth successor');
+    const members = [anchor, successor];
     await f.add(source.id, anchor);
+    await f.add(source.id, successor);
     await f.prepareSource(source.id);
     // Assert successful native admission before growing or accepting any cost sample.
     const z = await f.zone([source.id]);
-    expect((await f.page(z.id)).subjects.map((row) => row.id)).toEqual([anchor]);
+    members.sort();
+    expect((await f.page(z.id)).subjects.map((row) => row.id)).toEqual(members);
     const report = await checkGrowth(f.db, {
       name: `Zone union native ${axis}`,
       scales: [64, 512, 4096],
@@ -29,24 +33,25 @@ for (const axis of ['unrelated subjects', 'Collection degree', 'Zone populations
             await f.zone([]);
           } else {
             const id = await f.subject(`Legal ${axis} ${n}`);
-            if (axis === 'Collection degree') await f.add(source.id, id);
+            if (axis === 'Collection degree') {
+              await f.add(source.id, id);
+              members.push(id);
+            }
           }
         }
-        if (axis === 'Collection degree') await f.prepareSource(source.id);
+        if (axis === 'Collection degree') {
+          await f.prepareSource(source.id);
+          members.sort();
+        }
       },
       async operation() {
         // capture/checkGrowth covers every instrumented owner pool, not just the route's main pool.
         const first = await f.page(z.id, null, 1);
-        expect(first.subjects).toHaveLength(1);
-        if (axis !== 'Collection degree') expect(first.subjects[0]!.id).toBe(anchor);
-        if (axis === 'Collection degree') {
-          expect(first.next).not.toBeNull();
-          const continued = await f.page(z.id, first.next, 1);
-          expect(continued.subjects).toHaveLength(1);
-          expect(continued.subjects[0]!.id).not.toBe(first.subjects[0]!.id);
-        }
-        const direct = await f.request('POST', `/v1/zones/${z.id}:readPage`, { target: { subject: anchor } }, true);
-        await f.json(direct); // 404/503 never become successful low-cost samples.
+        expect(first.subjects.map((row) => row.id)).toEqual(members.slice(0, 1));
+        expect(first.next).not.toBeNull();
+        const continued = await f.page(z.id, first.next, 1);
+        expect(continued.subjects.map((row) => row.id)).toEqual(members.slice(1, 2));
+        await f.expectSubjectPage(z.id, anchor);
       },
     });
     expect(report.samples.map((sample) => sample.scale)).toEqual([64, 512, 4096]);
@@ -124,7 +129,7 @@ test('Zone duplicate occurrence drivers retain bounded native page and target co
         expect(continued.subjects.every((row) => row.id === anchor)).toBe(true);
         expect([...first.subjects, ...continued.subjects].length).toBeLessThanOrEqual(1);
       }
-      await f.json(await f.request('POST', `/v1/zones/${z.id}:readPage`, { target: { subject: anchor } }, true));
+      await f.expectSubjectPage(z.id, anchor);
     },
   });
   expect(report.samples.map((sample) => sample.scale)).toEqual([64, 512, 4096]);

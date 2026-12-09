@@ -33,9 +33,10 @@ import { bindFirstPostRewardOwners } from '../../src/incentive/owner-ports.ts';
 import { contributionProgressGate } from '../../src/incentive/routes.ts';
 import { readPartition } from '../../src/partition/partition.ts';
 import { findFirstPostXpGrant, readContributionTrack } from '../../src/progression/track.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { nativeOperator } from '../content/support/native-system.ts';
 import { postPublicationFixture, publicationType } from '../content/support/post-publication-fixture.ts';
+import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
@@ -109,6 +110,7 @@ function exactAward(input: FirstPostActionInput, result: AchievementEvidenceResu
 
 test('a public opening earns three exact owner results and recovery records only the absent result', async () => {
   const fixture = await postPublicationFixture();
+  let growth: GrowthDatabase | undefined;
   try {
     const { author, pool, system } = fixture;
     const { accountId } = author.actor;
@@ -235,8 +237,10 @@ test('a public opening earns three exact owner results and recovery records only
       tokens: system.tokenKeys,
       clock: () => new Date(),
     };
-    const readApprovedOpening = (locator: typeof opening) =>
-      readPublicOpeningPublication(sourceDependencies, locator, { deadline: Date.now() + 30_000 });
+    const readApprovedOpening = (locator: typeof opening, targetPool = pool) =>
+      readPublicOpeningPublication({ ...sourceDependencies, pool: targetPool }, locator, {
+        deadline: Date.now() + 30_000,
+      });
     const source = await readApprovedOpening(opening);
     if (!source) throw new Error('Content did not attest the public opening');
     expect(source).toMatchObject({ accountId, sourceEventId: publication.id, postId: draft.firstPost.id });
@@ -255,25 +259,25 @@ test('a public opening earns three exact owner results and recovery records only
       );
       return outcome.rowCount === 1;
     }
-    const readAward = async (input: FirstPostActionInput) =>
-      exactAward(input, await findAchievementEvidenceResult(pool, achievementEvidence(input)));
+    const readAward = async (input: FirstPostActionInput, targetPool = pool) =>
+      exactAward(input, await findAchievementEvidenceResult(targetPool, achievementEvidence(input)));
     const interruption = new Error('Economy committed before the coordinator received its result');
     const attempts = { xp: [] as string[], achievement: [] as string[], credit: [] as string[] };
     const creditIssues: string[] = [];
     let committedCredit: RewardCreditReceipt | undefined;
-    function coordinator(interruptCredit: boolean) {
-      const credit = createNativeRewardCreditIssuePort(pool, programme);
-      const ports = bindFirstPostRewardOwners(pool, {
-        readApprovedOpening,
-        authorizeRecipient: (candidate) => recipientAllowed(pool, candidate.accountId),
+    function coordinator(interruptCredit: boolean, targetPool = pool) {
+      const credit = createNativeRewardCreditIssuePort(targetPool, programme);
+      const ports = bindFirstPostRewardOwners(targetPool, {
+        readApprovedOpening: (locator) => readApprovedOpening(locator, targetPool),
+        authorizeRecipient: (candidate) => recipientAllowed(targetPool, candidate.accountId),
         lockAdmission: (client, candidate) =>
           lockNativeContributionAdmission(client, { accountId: candidate.accountId, node: programme.node }),
         lockXpRecipient: (client, candidate) =>
           lockNativeContributionAdmission(client, { accountId: candidate.accountId, node: programme.node }),
         achievement: {
-          reconcile: readAward,
+          reconcile: (input) => readAward(input, targetPool),
           async issue(input) {
-            const award = exactAward(input, await recordAchievementEvidence(pool, achievementEvidence(input)));
+            const award = exactAward(input, await recordAchievementEvidence(targetPool, achievementEvidence(input)));
             if (!award) throw new Error('Achievement did not record an unlock');
             return award;
           },
@@ -296,7 +300,7 @@ test('a public opening earns three exact owner results and recovery records only
           },
         },
       });
-      return createFirstPostBinding(pool, {
+      return createFirstPostBinding(targetPool, {
         ...ports,
         xp(input) {
           attempts.xp.push(input.actionId);
@@ -395,12 +399,12 @@ test('a public opening earns three exact owner results and recovery records only
       openingTakedownEvent,
     );
     if (!takedown) throw new Error('The native log lacks the post takedown');
-    const withdraw = () =>
+    const withdraw = (targetPool = pool) =>
       correctFirstPostProgression(
-        pool,
+        targetPool,
         (locator) =>
           readOpeningPublicationTakedown(
-            { pool },
+            { pool: targetPool },
             { publication: opening, takedown: locator },
             { deadline: Date.now() + 30_000 },
           ),
@@ -441,7 +445,121 @@ test('a public opening earns three exact owner results and recovery records only
         next: null,
       },
     });
+
+    growth = await openGrowthDatabase(pool.options.connectionString!);
+    const recovering = coordinator(false, growth.pool);
+    const otherAuthor = system.actors.other.actor.accountId;
+    const postRoute = routeOf(laterOpening.id)!;
+    const prepare = async ({ admin }: GrowthDatabase) => {
+      // Restore the isolated fixture's lost-result boundary. The actual owner credit,
+      // original publication and takedown, and original award and XP grant stay in place.
+      await admin.query(
+        `UPDATE incentive.first_post_action SET status = NULL, owner_receipt_id = NULL
+         WHERE account_id = $1 AND kind = 'test_credit'`,
+        [accountId],
+      );
+      await admin.query('UPDATE incentive.first_post SET withdrawal_event_id = NULL WHERE account_id = $1', [
+        accountId,
+      ]);
+      await admin.query('DELETE FROM progression.xp_entry WHERE account_id = $1 AND kind = $2', [
+        accountId,
+        'correction',
+      ]);
+    };
+    const exercise = async (db: GrowthDatabase) => {
+      const before = { xp: attempts.xp.length, award: attempts.achievement.length, credit: attempts.credit.length };
+      await recovering.run(opening);
+      expect(await recovering.read(accountId)).toEqual(complete);
+      await recovering.run(opening);
+      const corrected = await withdraw(db.pool);
+      expect(corrected).toEqual({ entryId: expect.any(String) });
+      expect(await withdraw(db.pool)).toEqual(corrected);
+      expect(await readContributionTrack(db.pool, accountId)).toMatchObject({
+        progress: { level: 1, totalXp: 0 },
+        activity: [
+          { kind: 'first_post', xpDelta: 100 },
+          { kind: 'correction', xpDelta: -100 },
+        ],
+      });
+      expect(attempts.xp.length).toBe(before.xp);
+      expect(attempts.achievement.length).toBe(before.award);
+      expect(attempts.credit.length).toBe(before.credit + 1);
+      expect(creditIssues).toEqual([partial.actions.test_credit.actionId]);
+    };
+    const report = await checkGrowth(growth, {
+      name: 'Incentive native first-post owner recovery correction and replay',
+      scales: [256, 1024, 4096],
+      repetitions: 2,
+      bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+      seededRelations: [
+        'content.post',
+        'content.revision',
+        'incentive.first_post',
+        'incentive.first_post_action',
+        'progression.xp_entry',
+      ],
+      async grow(db, scale, previous) {
+        const posts = Array.from({ length: scale - previous }, () => newId(postRoute));
+        const revisions = posts.map(() => newId(postRoute));
+        await db.admin.query(
+          `WITH posts AS (
+             INSERT INTO content.post
+               (route, thread_id, post_id, author_account_id, head_revision_id, visibility,
+                security_revision, recorded_transaction_id, created_at)
+             SELECT $1, $2, post_id, $3, revision_id, 'published', 1, gen_random_uuid(), now()
+             FROM unnest($4::uuid[], $5::uuid[]) AS population(post_id, revision_id)
+             RETURNING route, thread_id, post_id, head_revision_id, recorded_transaction_id
+           )
+           INSERT INTO content.revision
+             (route, thread_id, post_id, revision_id, body, body_sha256, search_text, licence, subject_ids,
+              board_id, availability, recorded_transaction_id)
+           SELECT p.route, p.thread_id, p.post_id, p.head_revision_id, r.body, r.body_sha256, r.search_text,
+                  r.licence, r.subject_ids, r.board_id, 'available', p.recorded_transaction_id
+           FROM posts p CROSS JOIN content.revision r WHERE r.route = $1 AND r.revision_id = $6`,
+          [postRoute, laterOpening.id, otherAuthor, posts, revisions, laterOpening.firstPost.revisionId],
+        );
+        await db.admin.query(
+          `WITH receipts AS (
+             INSERT INTO incentive.first_post
+               (account_id, source_event_id, post_id, occurred_at, policy_version,
+                source_partition, source_epoch, source_position)
+             SELECT gen_random_uuid(), gen_random_uuid(), post_id, now(), 1, $2, 1, ordinal
+             FROM unnest($1::uuid[]) WITH ORDINALITY AS population(post_id, ordinal)
+             RETURNING account_id, source_event_id
+           ), actions AS (
+             INSERT INTO incentive.first_post_action (account_id, kind, action_id, status, owner_receipt_id)
+             SELECT account_id, kind, gen_random_uuid(), 'succeeded', gen_random_uuid()::text
+             FROM receipts CROSS JOIN (VALUES ('xp'), ('achievement'), ('test_credit')) kinds(kind)
+             RETURNING account_id, kind, action_id
+           )
+           INSERT INTO progression.xp_entry
+             (account_id, track, version, kind, entry_id, action_id, source_event_id, xp_delta)
+           SELECT r.account_id, 'contribution', 1, 'first_post', gen_random_uuid(), a.action_id, r.source_event_id::text, 100
+           FROM receipts r JOIN actions a USING (account_id) WHERE a.kind = 'xp'`,
+          [posts, partitionOf(postRoute)],
+        );
+      },
+      prepare,
+      async warmup(db) {
+        await prepare(db);
+        await exercise(db);
+      },
+      operation: exercise,
+    });
+    console.info(
+      'Incentive native first-post growth',
+      report.samples.map(({ scale, cost }) => ({
+        scale,
+        rows: cost.rows,
+        blocks: cost.blocks,
+        statements: cost.statements,
+      })),
+    );
   } finally {
-    await fixture.close();
+    try {
+      await growth?.close();
+    } finally {
+      await fixture.close();
+    }
   }
-}, 180_000);
+}, 240_000);

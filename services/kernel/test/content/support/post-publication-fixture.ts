@@ -48,9 +48,10 @@ export async function postPublicationFixture() {
       anonymous?: boolean;
       key?: string;
       head?: string;
+      kernel?: typeof system.kernel | undefined;
     } = {},
   ) {
-    const response = await system.kernel.handle(
+    const response = await (options.kernel ?? system.kernel).handle(
       new Request(`https://content.test${path}`, {
         method,
         headers: {

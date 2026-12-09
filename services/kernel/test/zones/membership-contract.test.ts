@@ -228,6 +228,18 @@ export async function membershipFixture() {
     expect(JSON.stringify(result)).not.toContain('PRIVATE-OCCURRENCE-NOTE');
     return result;
   }
+  async function expectSubjectPage(zoneId: string, subjectId: string) {
+    type Read = { status: number; body: { subject?: { id: string } } };
+    const page = await json<{ reads: Record<string, Read> }>(
+      await request('POST', `/v1/zones/${zoneId}:readPage`, { target: { subject: subjectId } }, true),
+    );
+    expect(Object.values(page.reads)).toContainEqual(
+      expect.objectContaining({
+        status: 200,
+        body: expect.objectContaining({ subject: expect.objectContaining({ id: subjectId }) }),
+      }),
+    );
+  }
   async function all(id: string, initial: string | null = null, limit = 2) {
     const ids: string[] = [];
     const cursors = new Set<string>();
@@ -271,6 +283,7 @@ export async function membershipFixture() {
     prepareSource: (collectionId: string) => prepareCollectionSource(sourceContext, owner, collectionId),
     zone,
     page,
+    expectSubjectPage,
     all,
     visibility,
     suppress,
@@ -387,15 +400,7 @@ test('a current Collection member opens its mounted Zone Subject page', async ()
   await f.add(source.id, member);
   await f.prepareSource(source.id);
   const z = await f.zone([source.id]);
-  const page = await f.json<{ reads: Record<string, { status: number; body: { subject?: { id: string } } }> }>(
-    await f.request('POST', `/v1/zones/${z.id}:readPage`, { target: { subject: member } }, true),
-  );
-  expect(Object.values(page.reads)).toContainEqual(
-    expect.objectContaining({
-      status: 200,
-      body: expect.objectContaining({ subject: expect.objectContaining({ id: member }) }),
-    }),
-  );
+  await f.expectSubjectPage(z.id, member);
 });
 
 test('Zone union traversal has bounded examined candidates and makes progress across empty filtered windows', async () => {
