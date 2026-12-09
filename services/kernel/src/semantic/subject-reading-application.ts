@@ -187,6 +187,7 @@ export type SubjectReadOptions = {
   prepareAuthorize?: (id: string) => Promise<AccessCheck>;
   readAs?: <T>(read: () => Promise<T>) => Promise<T>;
   yieldAdmission?: YieldSubjectAdmission;
+  waitForPrimary?: YieldSubjectAdmission;
 };
 export type SubjectReadResult = {
   selectedSynopsis?: SelectedSynopsisResult;
@@ -209,7 +210,9 @@ export type SubjectReadingPageRequest = {
   authorization: SubjectReadingAuthorizationPort<AccessCheck, YieldSubjectAdmission> & {
     prepareSummaryBatch: () => Promise<SubjectSummaryBatchAuthorizer>;
   };
-  runNative: <T>(read: (yieldAdmission?: YieldSubjectAdmission) => Promise<T>) => Promise<T>;
+  runNative: <T>(
+    read: (yieldAdmission?: YieldSubjectAdmission, waitForPrimary?: YieldSubjectAdmission) => Promise<T>,
+  ) => Promise<T>;
   readAs: <T>(read: () => Promise<T>) => Promise<T>;
   seen: readonly SubjectComponent[];
   observeMissingCheckpoint?: boolean;
@@ -1753,7 +1756,15 @@ async function readSubjectNative(
       }
       const grouped =
         summaries.batchPrimary && linkConsumer && !readsPrivateStatements()
-          ? await readCoveredSubjectPrimary(pool, subjectId, linkConsumer, deadline, initialAuthorize, readPreflightOn)
+          ? await readCoveredSubjectPrimary(
+              pool,
+              subjectId,
+              linkConsumer,
+              deadline,
+              initialAuthorize,
+              readPreflightOn,
+              summaries.waitForPrimary,
+            )
           : undefined;
       const preflight =
         grouped !== undefined
@@ -2434,7 +2445,9 @@ async function readSubjectPage(
   ports: SubjectReadingPorts,
   input: SubjectReadingPageRequest,
 ): Promise<SubjectReadingPageResult> {
-  return input.runNative((permit) => readAdmittedSubjectPage(application, ports, input, permit));
+  return input.runNative((permit, waitForPrimary) =>
+    readAdmittedSubjectPage(application, ports, input, permit, waitForPrimary),
+  );
 }
 
 async function readAdmittedSubjectPage(
@@ -2442,6 +2455,7 @@ async function readAdmittedSubjectPage(
   ports: SubjectReadingPorts,
   input: SubjectReadingPageRequest,
   yieldAdmission: YieldSubjectAdmission | undefined,
+  waitForPrimary: YieldSubjectAdmission | undefined,
 ): Promise<SubjectReadingPageResult> {
   const { runtime } = input;
   const { pool, routeKey, actor, access, deadline } = runtime;
@@ -2601,6 +2615,7 @@ async function readAdmittedSubjectPage(
     seen: input.seen,
     ...(input.observeMissingCheckpoint ? { observeMissingCheckpoint: true } : {}),
     ...(yieldAdmission ? { yieldAdmission } : {}),
+    ...(waitForPrimary ? { waitForPrimary } : {}),
     deadline,
     prepareSummaryBatch: input.authorization.prepareSummaryBatch,
     // Sequential Access preparation can share this read's live normal permit.
