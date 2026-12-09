@@ -102,7 +102,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Replace all per-home cold initialization with one generation watermark | Open | Five native producers still require absent-key, replay and withdrawal proof. Subject and Discovery stock timings remain above the target. |
 | Increase the ordinary Subject sparse-cut ceiling through equivalent proof | Open | At 131 raw Subjects the installed held proof exceeded 92 keys. A larger bound must fund actual native input and witness work. |
 | Eliminate the tested stock Subject restart by retaining the fence while Source progresses | Excluded | `88515b88f53b9` accepted native progress during the first drain and held scan. The original Source later returned a real binding mismatch and required another pass. The candidate failed the two-pass criterion and the branch restores the control. [Cold decision](neon-qualification.md#direct-neon-follow-up) |
-| Eliminate the general second cold pass through proven incremental catch-up | Open | The stock fix removes an additional restart. The normal fenced reconciliation still needs current physical evidence. |
+| Eliminate the general second cold pass through proven incremental catch-up | Open | The attempted held-fence variant was withdrawn. A catch-up path must establish current physical evidence across the observed Source binding change. |
 
 ## Phase 3 and parallel work
 

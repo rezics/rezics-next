@@ -270,7 +270,7 @@ test('session-bound discovery cancels late responses and never shares a previous
   client.clear();
 });
 
-test('all locales retain compact honest discovery, exact review links and a private access-record link with no SSR ownership', () => {
+test('all locales retain compact honest discovery, exact review links and a private access-record link', () => {
   for (const locale of locales) {
     setLocale(locale, { reload: false });
     for (const state of [
@@ -302,6 +302,12 @@ test('all locales retain compact honest discovery, exact review links and a priv
     expect(renderToString(createElement(SubjectOwnedBenefitsRegion, { ...context, locale }))).toContain(
       `href="/${locale}/entitlements"`,
     );
+  }
+  setLocale('en', { reload: false });
+});
+
+test('the composed purchase slot renders localized loading before the private owner mounts', () => {
+  for (const locale of locales) {
     const client = new QueryClient();
     client.setQueryData(['session'], { state: 'signed-in', subject: 'buyer-a', csrfToken: 'session-a' });
     const ssr = renderToString(
@@ -314,12 +320,11 @@ test('all locales retain compact honest discovery, exact review links and a priv
         }),
       ),
     );
-    expect(ssr).toContain(m.subject_purchase_pending());
+    expect(ssr).toContain(m.subject_purchase_pending({}, { locale }));
     expect(ssr).not.toContain('/entitlements');
     expect(ssr).not.toContain('buyer-a');
     expect(ssr).not.toContain('session-a');
     expect(client.getQueryCache().findAll({ queryKey: ['subject-offers'] })).toHaveLength(0);
     client.clear();
   }
-  setLocale('en', { reload: false });
 });

@@ -204,11 +204,11 @@ test('current page: local choices emit no reads and retire on equal replacements
     expect(calls).toHaveLength(before + 1);
     expect(host.textContent).toContain(m.subject_purchase_denied({}, { locale: 'fr' }));
     expect(calls.every((input) => input.credentialMode === 'session')).toBe(true);
-    read = async () => ({ ...page, offers: [] });
+    read = async () => ({ ...page, offers: [], next: null });
     await flush(() => observe('signed-out'));
     await flush();
     expect(calls.at(-1)!.credentialMode).toBe('anonymous');
-    expect(host.textContent).toContain(m.subject_purchase_empty({}, { locale: 'fr' }));
+    expect(host.textContent).toBe('');
   } finally {
     await act(async () => root.unmount());
     client.clear();

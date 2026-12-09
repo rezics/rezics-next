@@ -1,15 +1,41 @@
+import { lazy, Suspense } from 'react';
 import type { SubjectPurchaseContext, SubjectPurchaseRegions } from '../features/pages/subject-slots';
-import { SubjectOffersRegion, SubjectOwnedBenefitsRegion } from '../checkout/subject-purchase';
+import { m } from '../paraglide/messages.js';
+import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
+
+const SubjectOffersRegion = lazy(async () => ({
+  default: (await import('../checkout/subject-purchase')).SubjectOffersRegion,
+}));
+const SubjectOwnedBenefitsRegion = lazy(async () => ({
+  default: (await import('../checkout/subject-purchase')).SubjectOwnedBenefitsRegion,
+}));
 
 /** The existing slot uses the installed session producer; checkout receives only its current snapshot. */
 export function CurrentSubjectOffersRegion(context: SubjectPurchaseContext) {
   const session = useSession();
-  return <SubjectOffersRegion {...context} session={session} />;
+  const locale = locales.find((value) => value === context.locale);
+  return (
+    <Suspense
+      fallback={
+        locale ? (
+          <p role="status" className="mt-6 text-sm text-muted-foreground">
+            {m.subject_purchase_pending({}, { locale })}
+          </p>
+        ) : null
+      }
+    >
+      <SubjectOffersRegion {...context} session={session} />
+    </Suspense>
+  );
 }
 
 function CurrentOwnedBenefitsRegion(context: SubjectPurchaseContext) {
-  return <SubjectOwnedBenefitsRegion {...context} />;
+  return (
+    <Suspense fallback={null}>
+      <SubjectOwnedBenefitsRegion {...context} />
+    </Suspense>
+  );
 }
 
 export const subjectPurchaseRegions = Object.freeze({
