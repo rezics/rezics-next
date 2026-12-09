@@ -2290,6 +2290,57 @@ groups at 750 offered Detail requests/s in the mounted diagnostic. The matched m
 remains open because the unloaded Search reference did not become ready. [Covered holder
 batch evidence](public-detail-batching.md#covered-holder-batch)
 
+#### Share scalar slots on the authorized Detail holder snapshot
+
+`d6de28c6e0b0a` gives ready members of the existing Global holder
+batch a single scalar-slot reader. Each member resolves its own release
+and supplies only its original and declared scalar properties. The
+existing bounded slot lookup demultiplexes the results by original and
+property. Adoptions, rejections and current statement concealment remain
+part of that lookup. The member keeps its deadline, byte projection,
+causal anchors, independent closing Related and Source reads, and the
+original fallback after a failed holder transaction.
+
+B `mxghmr46-616b3539` used durable PostgreSQL and a warm cache for all
+2,523 SQL analysis inputs. Its six selected cases shared one native
+preparation. Five passed, covering current Related and Source withdrawal,
+merged identity, and the queued same-key path. The distinct-original case
+initially failed at the new SQL observer. It matched the module's raw SQL
+without the comment appended by Reylo. Preparation took 183.792 seconds,
+including 150.222 seconds waiting for pressure and recovery. The command
+took 223.226 seconds, with zero load reruns.
+
+`36b60dcd71aac` tightens the shared view type with byte-identical Bun
+transpilation. `897f3c10461d8` fixes the test observer to recognize the
+driver text. Only the previously failing case was rerun. The mounted local
+test passed 37 assertions on durable PostgreSQL 19 at `897f3c10461d8`.
+Two anonymous Books on distinct routed homes shared one scalar head
+submission and one compact-history submission in each tested cohort.
+Each response matched its standalone body, ETag and causal anchors.
+Withholding the related Person after the holder read still removed it from
+the subsequent response. The test used local Bun 1.4.3. Its first
+offline setup lacked a current SQL analysis entry. The online retry
+spent most of its 367.93 seconds analysing imports, with 13.96 seconds
+in the case. The earlier B run retains the separate passing cases
+and its exact Bun canary receipt.
+
+The change reduces driver submissions for eligible cohorts. It has no
+new occupied-connection or aggregate throughput measurement.
+
+```sh
+REMOTE_CHECK_RECEIPT_FD=3 REMOTE_CHECK_RECEIPT_NONCE=neon-detail-scalar-holder-b \
+bun scripts/remote-check.ts --allowed-hosts b --bind-source --estimate-ms 270000 --max-ms 760000 . -- \
+env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+bun run --cwd services/kernel check --tests-only test/semantic/subjects-http.test.ts \
+test/semantic/subject-detail-source-withdrawal.test.ts test/semantic/merges.test.ts \
+-- --test-name-pattern '^distinct ready Details|^queued anonymous Detail|^public Detail shares|^mounted anonymous Detail|^mounted Detail loads|^a merge redirects'
+```
+
+[Grouped B log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-scalar-holder/b-native.log) ·
+[Grouped B receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-scalar-holder/b-native.jsonl) ·
+[Local targeted command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-scalar-holder/run-local.sh) ·
+[Local targeted result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-scalar-holder/local-online.log)
+
 ### Source-bound single-A mixed run with the covered holder
 
 A accepted a fresh non-multiplexed SSH session and ran `mxdy3icx-96fb2492` at `9a1140b1900cb`.
