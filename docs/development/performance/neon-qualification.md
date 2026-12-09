@@ -9958,11 +9958,21 @@ C `mxg99arn-37a288ca` passed 429 assertions in one selected native
 Book test at `1654e6bee7315`. It covered exact first and retained
 pages, linked Detail, Create and replay, generation rebuild and current
 withdrawal. The command took 187.618 seconds after preparation of
-91.838 seconds. This diagnostic used the fast check template. The
-durable pass uses the same selected test and cached SQL analysis,
-with `KERNEL_CHECK_DURABLE_DATABASE=1` and explicit verification of
-all three settings. Current Web overlay and native journey runs can
-proceed independently on B and C.
+91.838 seconds. This diagnostic used the fast check template.
+
+C `mxg9i2s6-bbea54aa` passed 426 assertions with zero reruns on
+`ea80ac0373d63`. It ran the same selected native test with both
+publication families and verified `fsync`, `synchronous_commit`
+and `full_page_writes` were on. It reused all 2,523 SQL analyses.
+The host took 45.394 seconds to prepare and 367.349 seconds to
+execute the full command. The exact test process took 309.962 seconds.
+B's Web overlay validation ran independently of this native journey.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 380000 --max-ms 900000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/search/book-word-filter-http.test.ts -- --test-name-pattern '^ordinary Book filter HTTP'
+```
 
 Bind each live check to its own unchanged verification checkout.
 Keep edits and evidence outside that checkout. Place the next
@@ -9984,4 +9994,6 @@ heavy batch. Check pressure on the target even when its cache is warm.
 [Router checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/router-unit.log) ·
 [A host-runner output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-a-prebuilt.log) ·
 [B publication and redirect result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-b-ready.log) ·
-[C combined diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/c-book-composed.log)
+[C combined diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/c-book-composed.log) ·
+[C durable mixed Search journey](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/c-book-durable.log) ·
+[Database launcher checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/durability-launcher-unit.log)
