@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **93 are closed**, with 55 adopted and 38 excluded. The remaining 37 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **94 are closed**, with 56 adopted and 38 excluded. The remaining 36 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -21,7 +21,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Complete aggregate ingress and bearer load qualification across listeners | Open | The retained topology needs a matched total memory, bearer and body load case. |
 | Remove repeated Normal admissions for ordinary Detail | Adopted | Mounted signed-in, anonymous and imported Source Detail passed single admission at `465bddc325225`. [Mounted cases](neon-qualification.md#direct-neon-follow-up) |
 | Reuse the active release head observed on the Detail holder | Adopted | `838694888ac3c` reads both current Global heads in the authorized native snapshot. [Detail evidence](neon-qualification.md#preferred-book-continuations-and-held-detail-release-heads) |
-| Reuse every original revision-release observation across Detail | Open | `e7be277afd8b9` reuses the holder's exact stored digest for plain Context. Composed releases and remaining cross-owner observations still need qualification. [Detail evidence](neon-qualification.md#share-the-imported-detail-checkout-across-its-closing-cuts) |
+| Reuse the original revision release proved on the Detail holder | Adopted | `e7be277afd8b9` extends reuse from Global to Context when the response uses the exact stored digest. An effective Context digest that differs from the stored revision requires current registration and owner eligibility evidence. [Detail evidence](neon-qualification.md#share-the-imported-detail-checkout-across-its-closing-cuts) |
 | Derive the standing ballot role on the exact Subject | Adopted | `f46805780e1dd` and `424426a9f6437` remove the standing shared row and preserve explicit exceptions. [Authority](audit-side-effects.md#derive-the-standing-ballot-role-from-the-exact-resource) |
 | Scope command retries to the actual home | Adopted | `45bff9f53c8eb` and `afa26addee0ac` remove the historical two-striping conflict. [Retry decisions](audit-side-effects.md#admit-retries-on-their-actual-home) |
 | Release the command permit and backend while waiting for Create contention | Adopted | `9a0729ba29c38` restores bounded retry admission. [Retry evidence](audit-side-effects.md#admit-retries-on-their-actual-home) |
