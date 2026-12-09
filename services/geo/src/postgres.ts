@@ -114,12 +114,15 @@ function active(tx: SQL, asOf: string) {
 
 function approved(tx: SQL, scope: Scope | null) {
   if (scope === null) return tx`TRUE`;
+  const subjects = scope.versions?.map(({ subject_id }) => subject_id) ?? scope.subjectIds;
+  // Validated UUIDs bind as one array parameter so PostgreSQL can price exact primary-key points.
+  const points = tx`location.subject_id = ANY(${`{${subjects.join(',')}}`}::uuid[])`;
   if (scope.versions !== null)
-    return tx`(location.subject_id, location.version_id) IN (
+    return tx`${points} AND (location.subject_id, location.version_id) IN (
     SELECT subject_id, version_id FROM jsonb_to_recordset(${JSON.stringify(scope.versions)}::text::jsonb)
       AS versions(subject_id uuid, version_id uuid)
   )`;
-  return tx`location.subject_id IN (SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(scope.subjectIds)}::text::jsonb))`;
+  return points;
 }
 
 function formatLocation(row: LocationRow): GeoLocation {
