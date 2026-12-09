@@ -3,11 +3,8 @@ import type { PoolClient } from 'pg';
 import { createCommerceWork } from '../../../src/commerce/work.ts';
 import { readCommerceWorkerConfig } from '../../../src/commerce/config.ts';
 import { createStripePort } from '../../../src/commerce/stripe.ts';
-import { composeCommunityApplication } from '../../../src/composition/community.ts';
-import { composeRatingDependencies } from '../../../src/composition/rating.ts';
-import { createPool } from '../../../src/database/pool.ts';
-import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork, type WorkModule } from '../../../src/work/registry.ts';
+import { readWorkerConfig, startWorker } from '../../../src/worker.ts';
+import type { WorkModule } from '../../../src/work/registry.ts';
 import type { Boundary, Control, Notice } from './refresh-user-fixture.ts';
 
 // Test scheduling only: no replacement command, receipt, queue, revision or settlement implementation.
@@ -128,20 +125,7 @@ const module: WorkModule = {
     }).register(context);
   },
 };
-// Match the existing native Commerce fixture's production registration. Webhook commands enqueue
-// through the real client; unrelated outbox relays are not part of these selected refresh schedules.
-composeCommunityApplication();
-composeRatingDependencies();
-const pool = createPool(env.DATABASE_URL!);
-pool.on('error', () => {});
-const client = await createWorkClient(env.DATABASE_URL!);
-const worker = await composeWork([module], {
-  pool,
-  client,
-  databaseUrl: env.DATABASE_URL!,
-  executorId: env.KERNEL_EXECUTOR_ID!,
-  clock: () => new Date(env.REFRESH_TIME!),
-});
-await worker.launch();
+// Run the production owner composition with only the instrumented Commerce module.
+await startWorker({ ...readWorkerConfig(env), clock: () => new Date(env.REFRESH_TIME!) }, [module]);
 for (const queue of await DBOS.listQueues()) await queue.setMinPollingIntervalMs(5);
 send({ kind: 'ready' });
