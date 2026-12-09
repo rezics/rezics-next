@@ -232,14 +232,22 @@ test('mounted terminal Catalogue reuses the opening alias and release and reject
 
   const resolve = `GET /_resolve/index/${prefix}subjects*`;
   const trace = observeSql(pool);
-  const warm = await captureForegroundEngineRequests(read).finally(() => trace.close());
+  let mappingStart: number | undefined;
+  let terminalStart: number | undefined;
+  const warm = await captureForegroundEngineRequests(read, ({ path }) => {
+    if (path === `/${index}/_mapping`) mappingStart ??= trace.records.length;
+    if (path === `/${index}/_stats/docs,refresh`) terminalStart ??= trace.records.length;
+  }).finally(() => trace.close());
   expect(status(warm.value, 200).body.subjects).toEqual(first.body.subjects);
   expect(warm.value.body.next).toBeNull();
-  // The original request opens and closes its active head. Terminal still owns two full Source observations.
+  assert(mappingStart !== undefined && terminalStart !== undefined && mappingStart <= terminalStart);
   const sql = trace.records.map(({ statement }) => statement);
-  expect(
-    sql.filter((statement) => statement.includes('SELECT digest, head\nFROM semantic.definition_activation')),
-  ).toHaveLength(2);
+  const releaseRead = (statement: string) =>
+    statement.includes('SELECT digest, head\nFROM semantic.definition_activation');
+  // Other stages read Definitions for their own decisions. The terminal opening reuses this request's body.
+  expect(sql.slice(0, mappingStart).some(releaseRead)).toBe(true);
+  expect(sql.slice(mappingStart, terminalStart).some(releaseRead)).toBe(false);
+  expect(sql.slice(terminalStart).some(releaseRead)).toBe(true);
   expect(sql.filter((statement) => statement.startsWith('/* semantic.terminal-population */'))).toHaveLength(2);
   expect(warm.requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
     resolve,

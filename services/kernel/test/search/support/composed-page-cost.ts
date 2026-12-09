@@ -34,11 +34,18 @@ type PageSample = {
 const measured = new AsyncLocalStorage<PageSample>();
 
 type EngineRequest = { method: Parameters<OpenSearch['request']>[0]; path: string; profile?: true };
-const foregroundEngineRequests = new AsyncLocalStorage<EngineRequest[]>();
+const foregroundEngineRequests = new AsyncLocalStorage<(request: EngineRequest) => void>();
 
-export async function captureForegroundEngineRequests<T>(read: () => Promise<T>) {
+export async function captureForegroundEngineRequests<T>(
+  read: () => Promise<T>,
+  observe?: (request: EngineRequest) => void,
+) {
   const requests: EngineRequest[] = [];
-  return { value: await foregroundEngineRequests.run(requests, read), requests };
+  const value = await foregroundEngineRequests.run((request) => {
+    requests.push(request);
+    observe?.(request);
+  }, read);
+  return { value, requests };
 }
 
 type ReadStage = {
@@ -80,7 +87,7 @@ export async function captureComposedPage<T>(read: () => Promise<T>) {
 /** Observe only the foreground HTTP call and its children, including engine work outside the consumer meter. */
 export async function observeEngineRequest<T>(client: OpenSearch, ...args: Parameters<OpenSearch['request']>) {
   const [method, path, body, options] = args;
-  foregroundEngineRequests.getStore()?.push({
+  foregroundEngineRequests.getStore()?.({
     method,
     path,
     ...(typeof body === 'object' && body !== null && 'profile' in body && body.profile === true && { profile: true }),
