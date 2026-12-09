@@ -206,10 +206,12 @@ const SUBJECT_VALIDATION_CHECKPOINT_BYTES = 4096;
 const SUBJECT_VALIDATION_RECHECK_INPUTS = 6 * PAGE + 1;
 const SUBJECT_VALIDATION_RECHECK_SQL_BYTES = 4096;
 const SUBJECT_CUT_AUTHORITY_INPUTS = 32;
-// Raw opening and closing cuts each read a key and its owner. The Source
-// home may fetch one extra raw row per key. The keyed winner reserves three
-// native inputs and one physical hit per visible key.
+// Raw cuts each read a key and its owner. The inline proof also reserves
+// the Source lookahead for each home, the writer's three inputs and a hit.
 const SUBJECT_CUT_INPUTS_PER_KEY = 2 * 2 + 2 + 3 + 1;
+// Every successful Source home refunds its lookahead. The first home that
+// spends one unexpectedly aborts the proof, so reserve that lookahead once.
+const SUBJECT_INTENT_CUT_INPUTS_PER_KEY = 2 + 1 + 3 + 1;
 const SUBJECT_VALIDATION_REPLAY = 'subject-validation-replay';
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -1100,7 +1102,7 @@ export function createSearchGenerationPublication(
     if (retained && !sameGenerationPublicationPin(retained, pin)) throw new Pending('source_pending');
     if (!retained) persistPin(job, pin);
     if (job.subject_fenced_cut) {
-      const current = await sparseCut(job, client, context, meter, subjectCutLimit(cost()));
+      const current = await sparseCut(job, client, context, meter, subjectCutLimit(cost(), true));
       if (!current || current === 'dense') throw new Pending('source_pending');
       if (!current.digest.equals(job.subject_fenced_cut)) throw new ChangedSparseCut(current);
     }
@@ -1128,7 +1130,7 @@ export function createSearchGenerationPublication(
       proofCosts.push(physical);
       let cut: Buffer | null = null;
       try {
-        cut = await reconcileSparseSubject(job, client, context, physical, opened);
+        cut = await reconcileSparseSubject(job, client, context, physical, { opened });
       } catch (error) {
         if (!(
           error instanceof SearchUnavailableError ||
@@ -2251,19 +2253,23 @@ export function createSearchGenerationPublication(
     await save(client, job, meter);
   }
 
-  function subjectCutLimit(meter: Meter) {
-    const bookends = 2 * (SUBJECT_CUT_AUTHORITY_INPUTS + 2);
+  function subjectCutLimit(meter: Meter, closeInIntent = false) {
+    const bookends = (closeInIntent ? 1 : 2) * (SUBJECT_CUT_AUTHORITY_INPUTS + 2);
     // Reserve one exact physical count and the normal target/frontier save.
     const inputs =
-      PUBLIC_FILTER_PREPARATION_INPUT_LIMIT - meter.inputKeys - bookends - 1 - SUBJECT_VALIDATION_TRAILING_INPUTS;
+      PUBLIC_FILTER_PREPARATION_INPUT_LIMIT -
+      meter.inputKeys -
+      bookends -
+      1 -
+      Number(closeInIntent) -
+      SUBJECT_VALIDATION_TRAILING_INPUTS;
     const bytes =
       VALIDATION_BYTE_LIMIT -
       meter[validationBytes] -
       2 * SUBJECT_VALIDATION_SQL_BYTES -
       SUBJECT_VALIDATION_CHECKPOINT_BYTES;
     return Math.min(
-      SEARCH_IDENTITY_WRITER_CHUNK,
-      Math.floor(inputs / SUBJECT_CUT_INPUTS_PER_KEY),
+      Math.floor(inputs / (closeInIntent ? SUBJECT_INTENT_CUT_INPUTS_PER_KEY : SUBJECT_CUT_INPUTS_PER_KEY)),
       Math.floor(bytes / (2 * SUBJECT_VALIDATION_ROW_BYTES)) - 1,
     );
   }
@@ -2292,9 +2298,11 @@ export function createSearchGenerationPublication(
     client: PoolClient,
     context: PublicFilterConsumerContext,
     meter: Meter,
-    opened?: SparseSubjectCut,
+    options: { opened?: SparseSubjectCut; closeInIntent?: boolean } = {},
   ) {
-    const limit = subjectCutLimit(meter);
+    const { opened, closeInIntent } = options;
+    const inlineLimit = subjectCutLimit(meter);
+    const limit = closeInIntent ? subjectCutLimit(meter, true) : inlineLimit;
     if (limit < 0 || (opened && opened.keys.length > limit)) return null;
     const before = opened ?? (await sparseCut(job, client, context, meter, limit));
     if (before === 'dense') return null;
@@ -2322,30 +2330,35 @@ export function createSearchGenerationPublication(
         page.ids.some((id) => !rawKeys.has(id))
       )
         throw new Pending('source_pending');
-      if (!page.ids.length) continue;
-      meter.inputKeys += 3 * page.ids.length;
-      const actions = await readSearchWriterGenerationActions(writerGuard, partition, page.ids, page.position, () =>
-        validationWork(context, meter),
-      );
-      if (
-        !actions ||
-        actions.length !== page.ids.length ||
-        new Set(actions.map(({ id }) => id)).size !== page.ids.length ||
-        actions.some(({ id }) => !page.ids.includes(id))
-      )
-        throw new Pending('source_pending');
-      expected.push(...actions);
+      for (let offset = 0; offset < page.ids.length; offset += SEARCH_IDENTITY_WRITER_CHUNK) {
+        const ids = page.ids.slice(offset, offset + SEARCH_IDENTITY_WRITER_CHUNK);
+        meter.inputKeys += 3 * ids.length;
+        const actions = await readSearchWriterGenerationActions(writerGuard, partition, ids, page.position, () =>
+          validationWork(context, meter),
+        );
+        if (
+          !actions ||
+          actions.length !== ids.length ||
+          new Set(actions.map(({ id }) => id)).size !== ids.length ||
+          actions.some(({ id }) => !ids.includes(id))
+        )
+          throw new Pending('source_pending');
+        expected.push(...actions);
+      }
     }
     let matched = true;
-    if (expected.length) {
+    // The native engine proof accepts up to 100 action keys per request.
+    for (let offset = 0; offset < expected.length; offset += 100) {
+      const actions = expected.slice(offset, offset + 100);
       meter.engineSearches++;
-      meter.inputKeys += expected.length;
+      meter.inputKeys += actions.length;
       try {
-        const verified = await assertNativeGenerationActionsVisible(transport, job.physical_target, expected);
-        meter.inputKeys -= expected.length - verified;
+        const verified = await assertNativeGenerationActionsVisible(transport, job.physical_target, actions);
+        meter.inputKeys -= actions.length - verified;
       } catch (error) {
         if (!(error instanceof GenerationReconciliationMismatch)) throw error;
         matched = false;
+        break;
       }
     }
     if (matched) {
@@ -2355,6 +2368,10 @@ export function createSearchGenerationPublication(
       const live = expected.filter((action) => action.op === 'index').length;
       matched = await matchVerifiedSubjectTotal(transport, job.physical_target, live);
     }
+    // Only the cold caller that saves a durable intent may defer the second
+    // cut. Intent adoption must match the same Source and full digest before
+    // any alias write, including when it resumes after a lost reply.
+    if (closeInIntent && before.keys.length > inlineLimit) return matched ? before.digest : null;
     const current = await sparseCut(job, client, context, meter, before.keys.length);
     if (current === 'dense') return null;
     if (!current || !before.digest.equals(current.digest)) throw new Pending('source_pending');
@@ -3204,7 +3221,9 @@ export function createSearchGenerationPublication(
               if (source && !registry && job.subscription_protocol === 1 && current === null) {
                 proofCost = options?.batchSource ? cost() : meter;
                 try {
-                  cut = await reconcileSparseSubject(job, client, context, proofCost);
+                  cut = await reconcileSparseSubject(job, client, context, proofCost, {
+                    closeInIntent: options?.batchSource === true,
+                  });
                 } catch (error) {
                   if (
                     !(error instanceof SearchUnavailableError) &&

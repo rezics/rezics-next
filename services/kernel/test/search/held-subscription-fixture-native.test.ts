@@ -3,13 +3,14 @@ import { subjectAlias } from '../../src/search/indices.ts';
 import { createOpenSearch, INDEX_UUID_QUERY } from '../../src/search/opensearch.ts';
 import { createReleasedDiscoveryFixture } from '../support/released-discovery.ts';
 
-test('the owned Search worker activates a 33-key cold Subject cut without a second physical pass', async () => {
+test('the owned Search worker activates a 131-key cold Subject cut without a second physical pass', async () => {
+  const bookCount = 131;
   const fixture = await createReleasedDiscoveryFixture({
     version: 1,
     search: 'native',
     searchWorker: 'owned-child',
     subjectSubscriptionProtocol: 1,
-    writeRateOverrides: JSON.stringify({ 'new-account': { write: { maximum: 128, seconds: 60 } } }),
+    writeRateOverrides: JSON.stringify({ 'new-account': { write: { maximum: 256, seconds: 60 } } }),
   });
   try {
     const current = await fixture.inspect(
@@ -19,7 +20,7 @@ test('the owned Search worker activates a 33-key cold Subject cut without a seco
     expect(current.rows[0]?.enforcing).toBe(true);
     await fixture.search!.backgroundWork('paused');
     const ids: string[] = [];
-    for (let ordinal = 0; ordinal < 33; ordinal++) {
+    for (let ordinal = 0; ordinal < bookCount; ordinal++) {
       const subject = await fixture.createSubject('schema:Book', `Native held retention book ${ordinal}`);
       ids.push(subject.id);
     }
@@ -57,7 +58,7 @@ test('the owned Search worker activates a 33-key cold Subject cut without a seco
     }
     const activated = async () => {
       const result = await fixture.inspect(
-        `SELECT j.job::text AS job, j.subject_fenced_cut IS NOT NULL AS exact_cut
+        `SELECT j.job::text AS job, j.pass::text AS pass, j.subject_fenced_cut IS NOT NULL AS exact_cut
          FROM search.generation_publication j
          JOIN core.subject_subscription_v1 m ON (m.job,m.physical_target,m.incarnation,m.generation,m.consumer)=
            (j.job,j.physical_target,j.native_incarnation,j.generation,j.consumer)
@@ -117,8 +118,8 @@ test('the owned Search worker activates a 33-key cold Subject cut without a seco
     const authors = await search.request<{ count: number; _shards: { failed: number } }>('POST', `/${alias}/_count`, {
       query: { ids: { values: ids } },
     });
-    expect(authors.body).toMatchObject({ count: 33, _shards: { failed: 0 } });
-    expect(await activated()).toEqual([{ job: original.job, exact_cut: true }]);
+    expect(authors.body).toMatchObject({ count: bookCount, _shards: { failed: 0 } });
+    expect(await activated()).toEqual([{ job: original.job, pass: '2', exact_cut: true }]);
   } finally {
     await fixture.close();
   }
