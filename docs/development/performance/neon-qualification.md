@@ -3842,7 +3842,26 @@ reached that native fallback and expired before alias acceptance.
 122 authored Books and nine native People. The fixture asserts the
 actual raw inventory, the physical winners and the retained cut.
 
+B `mxgbk7sh-b1e4dcfc` passed all 14 assertions on `a53a66f3f979c`
+with zero reruns. The original native Subject job activated with
+the exact retained cut in pass two. The published alias pointed to
+the original physical UUID, and the fixture counted all 122 authored
+Books and 131 raw Subjects. PostgreSQL reported all three durability
+settings on. The test process took 176.519 seconds. Preparation
+took 389.199 seconds with 350.532 seconds in host pressure and dwell,
+and reused all 2,523 SQL analyses. The matched population evidence
+qualifies the larger sparse proof. Single-A cold timing and mixed
+capacity retain their own acceptance checks.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b,c --bind-source --estimate-ms 405000 --max-ms 960000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/search/held-subscription-fixture-native.test.ts -- --test-name-pattern '^the owned Search worker activates'
+```
+
 [B durable fixture and retained Source check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/native.log) ·
+[B verified 131-key native cut](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/exact-native.log) ·
+[Read-only inventory and phase observations](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/exact-stages.jsonl) ·
 [Local pin and replay checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/replay-local.log) ·
 [Native fixture population and fallback](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/local-population.log)
 

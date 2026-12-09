@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **116 are closed**, with 71 adopted and 45 excluded. The remaining 14 are open. The exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **117 are closed**, with 72 adopted and 45 excluded. The remaining 13 are open. The exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -100,7 +100,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Replace the colliding freshness write with detached checkpoint updates | Excluded | The matched mixed variant regressed throughput. Fewer occupied commits and independently verified advances remain a separate proposal. |
 | Reduce repeat empty-generation work via certified coverage | Adopted | `17481685cd043` and `9147dfcc499c4` share exact certified empty Discovery turns. [Coverage contract](audit-side-effects.md#replace-empty-generation-work-with-certified-coverage) |
 | Replace all per-home cold initialization with one generation watermark | Excluded | A scalar generation cannot distinguish an unchanged empty home from a moved owner or a home with an eligible creation behind the cursor. The installed batching keeps certified absence and exact per-home replay positions. Incremental cold catch-up remains open. [Cold decision](neon-qualification.md#direct-neon-follow-up) |
-| Increase the ordinary Subject sparse-cut ceiling through equivalent proof | Open | At 131 raw Subjects the installed held proof exceeded 92 keys. A larger bound must fund actual native input and witness work. |
+| Increase the ordinary Subject sparse-cut ceiling through equivalent proof | Adopted | `9ae42e9bb49d` funds the larger opening and its independent closing observation in separate turns using the durable intent. B `mxgbk7sh-b1e4dcfc` proved the 131-raw-key case. A 140-key fixture followed paged reconciliation. [Native cold results](neon-qualification.md#verify-a-sparse-cold-cut-through-the-retained-publication-intent) |
 | Eliminate the tested stock Subject restart by retaining the fence while Source progresses | Excluded | `88515b88f53b9` accepted native progress during the first drain and held scan. The original Source later returned a real binding mismatch and required another pass. The candidate failed the two-pass criterion and the branch restores the control. [Cold decision](neon-qualification.md#direct-neon-follow-up) |
 | Eliminate the general second cold pass through proven incremental catch-up | Open | `71cb9d4d01356` removes the separate opening owner query for each raw Subject key page and preserves the closing owner check. Skipping another complete pass still requires a retained physical proof across an exact changed-home catch-up. [Current batch](neon-qualification.md#catalogue-opening-and-subject-key-pages) |
 
