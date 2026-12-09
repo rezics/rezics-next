@@ -9620,3 +9620,60 @@ acceptance gates remain open.
 [Exact aggregate grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/grade.json) ·
 [Native boot and workload](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/native-a.log) ·
 [Continuation origin joins](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/continuation-origin.json)
+
+### Admit exact peers during paid Book preparation
+
+`eb86a0d2003e8` keeps an identical anonymous Book query joinable
+during the leader's preparation under its existing Normal permit.
+Up to eight members can use that paid opening. Requests present at
+dispatch use the existing shared preparation observation. Late
+members take their own current opening, and every member retains
+the existing individual Access, deadline and FINAL checks. The
+opener stops enrollment before the native rank work records its
+roster. Requests after that point use ordinary admission.
+
+The scheduler and permit suite passed 15 tests and 96 expectations.
+It enrolled a late original at the full waiting limit and refused a
+second late original after the seal. The isolated PostgreSQL 19 and
+OpenSearch run passed the mounted Book journey with 424 expectations.
+Seven waiting originals and one arriving during preparation opened
+one native retained rank and produced eight exact first pages and
+distinct cursors. The late original made its own opening observation.
+The same run passed continuation, linked Detail, rebuild, durable
+Create replay and current withdrawal with fsync, synchronous commit
+and full-page writes enabled.
+
+The recent A drain contained 37 retained ranks and 166 enrolled
+positions. Those rows leave 130 available positions at width eight.
+Filling every position could add at most 6.50 first pages/s using
+those retained ranks during the same 20-second offer. The receipt
+does not join each roster entry to a particular HTTP outcome.
+
+The older instrumented A at `4db3a759f4b4b` exercised one exact
+query and prices the pre-rank enrollment window. There were 73
+successful openings with free positions, a median 32.52 ms join
+window and 335 positions in total. The wire intervals of 404
+first-page queue refusals overlapped one or more windows. Of these,
+251 were entirely within a window. Charging each member once and
+respecting the existing positions caps the fixed-opening replay at
+335 possible additional members. It leaves their current proof,
+successful HTTP response, and effect on the rest of the scheduler
+unmeasured.
+
+An engine-only reuse candidate also needs to keep the exact actual
+scoring reader. The native counterexample at `ad64142ab22b9` changed
+Book order after refreshing ineligible documents. The earlier A
+pricing left 377.00 permit-ms per exact first page even after
+crediting away the entire allocation-to-query interval. This still
+exceeds the 213.33 ms ceiling for first pages alone. Keep native
+Source and FINAL reduction as part of the next capacity candidate.
+
+```sh
+bun test --cwd services/kernel test/search/stock-book-rank-openings.test.ts test/admission-yield.test.ts
+bash .temp/neon-performance-audit/neon-direct-batch/paid-book-opening/run.sh eb86a0d2003e8
+python3 .temp/neon-performance-audit/neon-direct-batch/paid-book-opening/price.py
+```
+
+[Fixed-opening replay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/paid-book-opening/price.json) ·
+[Mounted Book command and result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/paid-book-opening/tests.log) ·
+[Reader refresh counterexample](#current-reader-proof-for-a-detached-book-rank)
