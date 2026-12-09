@@ -7769,35 +7769,71 @@ took 462.76 seconds, with 422.62 seconds in host-pressure waits.
 
 #### Q30 exact quantity range acceptance
 
-The existing precision, Boolean plan and native quantity validation
-files passed 51 tests at `223d5210ea770`. The retained projection
-keeps unrepresentable point quantities unknown in current comparison
-and excludes them from the numeric index. Native admission still
-retains the original decimal text. The Search request and numeric
-response use JavaScript numbers, so distinct decimal operands can
-become the same value before planning and the response cannot
-carry both values losslessly.
+Revision `0851294abe714` adds explicit decimal quantity ranges,
+canonical decimal bounds in filter identity, exact same-statement
+proof and lossless quantity hit values. The Web forms preserve
+typed precision. Exact integer Book bounds keep the ordinary
+indexed rank path. Non-point evidence stays unknown under both
+polarities.
 
-Use a bounded decimal operand from request validation through cursor
-identity, native same-statement comparison and the response. Keep
-non-point bounds unknown under both polarities. Any narrowed
-index candidate read needs an exact decimal representation or a
-conservative candidate superset for each polarity. A complement of
-a rounded positive range cannot establish recall for the negative
-predicate. Retain the admitted amount and unit and prove each stage
-against the same fixture before selecting a new physical format.
+The existing projection stores only round-trippable numeric
+points. Both polarities of an explicit decimal range retain a
+conservative set for the current native proof. Engine-only
+catalogue publication refuses the range before reading candidates.
+Public publication also needs a native proof tied to the selected
+generation and raw frontier before sealing its member list.
 
-The mounted comparison remains unrun. Use `schema:height` with the
-released unit and native points immediately below and above 1 that
-round to the same double. Grade candidate identities and final HTTP
-identities and values independently, including the negated range.
-[Existing precision tests](../../../services/kernel/test/search/release-search-precision.test.ts) ·
+Use a complete physical generation before narrowing the native
+candidate set. A positive numeric query can use rounded inclusive
+bounds, while its negative counterpart may exclude only the
+strict rounded interior. Point values immediately below and above
+1 can both round to 1. The complement of the inclusive candidate
+would lose valid negative matches. Price generic candidate growth
+before selecting a default.
+
+The pure Kernel selection passed 67 tests with 375 assertions.
+Eleven mocked publication cases passed with 45 assertions,
+including refusal of both exact polarities before candidate I/O.
+The mounted fixture compares the catalogue candidate set and
+final Catalogue and Discovery response values with independent
+scaled integer comparisons.
+[Mounted oracle](../../../services/kernel/test/search/exact-quantity-native.test.ts) ·
 [Owner range contract](../../filtered-lists.md) ·
 [Qualification requirement](../../research/universal-scalability-follow-up.md)
 
 ```sh
-bun test services/kernel/test/search/release-search-precision.test.ts services/kernel/test/search/current-filter-plan.test.ts packages/definitions/test/released-word-count.test.ts
+cd services/kernel
+bun test --dots test/search/filter.test.ts test/search/current-leaf.test.ts test/search/current-filter-plan.test.ts test/search/tagged-work-query.test.ts
+env OPENSEARCH_URL=http://127.0.0.1:1 bun test --dots test/search/catalogue-publication.test.ts -t '^(?!.*selected public A renders)'
 ```
+
+#### Shared current Book foreign reference
+
+`c698e975f18a9` shares one post-Summary native target observation
+between foreign statement disclosure and coverless related
+labels for the eligible authored Book. The authorized root
+Summary stays independent. Redirects, imported Source support,
+other request scopes and targets without a usable native
+reference keep their current owner checks.
+
+C `mxfrbuo9-6f66ce88` at `0851294abe714` passed the mounted
+Detail case with 71 assertions and both imported Source cases
+with 98 assertions. The ordinary case submitted one native
+target packet, skipped the earlier standalone target identity
+read, matched the response body and ETag against the causal
+reader, and withheld both the statement and related label after
+a target withdrawal at the packet cut. Mixed throughput remains
+to be qualified.
+
+The same grouped run passed four Search precision cases.
+The decimal HTTP oracle stopped at the fixture's default 15
+second convergence deadline before candidate or final comparison.
+Client declaration generation exposed an existing Search
+handler type mismatch between the direct Discovery response
+and schema-shaped responses. These two failures are independent
+of the mounted Detail receipts.
+[Grouped native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/native-0851294abe7147df8f266d4ddabc31577326c4c8.log) ·
+[Grouped source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/detail-decimal/native-0851294abe7147df8f266d4ddabc31577326c4c8.jsonl)
 
 #### Global sequence coalescing and retained absence
 

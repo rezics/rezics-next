@@ -871,7 +871,8 @@ export function searchRoutes<App>(
         }
         if (body.representation === 'discovery-v1') {
           const page = await mixed(true);
-          if ('hits' in page) return Response.json(page);
+          // This page passed Discovery's wire validation before serialization. The route type describes its JSON body.
+          if ('hits' in page) return Response.json(page) as unknown as typeof page;
           return page;
         }
         if (body.representation === 'release-groups-v1') return grouped();

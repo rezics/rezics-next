@@ -28,9 +28,16 @@ test('mounted exact quantities retain candidate recall and lossless response amo
         }),
       );
     }
-    await fixture.catchUp(created);
     const search = createOpenSearch(process.env.OPENSEARCH_URL!);
-    const prefix = fixture.search!.indexPrefix;
+    const native = fixture.search!;
+    const prefix = native.indexPrefix;
+    try {
+      await native.converge(created, Date.now() + 240_000);
+    } catch (error) {
+      const observed = await subjectGenerations(search, prefix);
+      console.error('Exact quantity catalogue readiness', observed);
+      throw error;
+    }
     const { active } = await subjectGenerations(search, prefix);
     if (active === undefined || active === null) throw new Error('The native catalogue generation did not publish');
     const index = subjectIndexName(prefix, active);

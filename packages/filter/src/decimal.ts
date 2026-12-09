@@ -3,7 +3,7 @@ const DECIMAL_LIMIT = 127;
 type DecimalParts = { negative: boolean; digits: string; point: number };
 
 function decimalParts(input: string): DecimalParts | undefined {
-  if (input.length > DECIMAL_LIMIT) return undefined;
+  if (typeof input !== 'string' || input.length > DECIMAL_LIMIT) return undefined;
   const match = /^([+-]?)([0-9]+)(?:\.([0-9]+))?(?:e([+-]?[0-9]+))?$/i.exec(input);
   if (!match || match[0].length !== input.length) return undefined;
   const whole = match[2]!;

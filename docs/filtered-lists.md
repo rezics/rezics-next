@@ -19,9 +19,15 @@ require request-time reconstruction of every raw selected fact. The Search pure 
 reference, not mandatory request-time raw-fact replay. Typed, parameterized range and qualifier SQL is permitted
 where admitted with the same meaning. This does not admit arbitrary SQL or enlarge the grammar.
 
-Search projects a quantity into a numeric range only when its decimal survives a round trip and any native
-bounds denote that same point. An unrepresentable decimal or a non-point bound leaves a same-unit numeric
-comparison unknown, including under NOT. Equality against the stored value keeps its original meaning.
+An explicit quantity range carries decimal text and an exact unit. Current proof compares exact point amounts,
+including points that alias in the numeric index. A non-point amount leaves the comparison unknown, including
+under NOT. Search and Collection list hits return canonical point amounts as decimal text. The native statement
+keeps its original spelling. The numeric Book bounds keep the released integer index path.
+
+Current Search can admit a conservative candidate set for a decimal range if its native proof checks every
+settled membership result. The existing engine-only catalogue publication requires current exact evidence before
+it can settle a decimal range. Any future narrowing needs physical-generation coverage and recall in both
+polarities.
 
 Semantic supplies complete selected-public-facet projections and their disclosure dependencies, covering compact
 and expanded storage, rank, adoption, suppression, retraction, consent and foreign dependencies. A relation sample,

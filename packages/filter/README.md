@@ -27,8 +27,11 @@ Statement ::= { property: Curie, in: string[], qualifiers?: Qualifier[] }
 
 Qualifier ::= { property: Curie, in: string[] }
             | { property: Curie, range: { gte?: number, lte?: number, unit: string } }
+            | { property: Curie, range: QuantityRange }
 Range ::= { gte?: number, lte?: number, unit?: string }
         | { type: 'time', gte?: CalendarEndpoint, lte?: CalendarEndpoint }
+        | QuantityRange
+QuantityRange ::= { type: 'quantity', gte?: Decimal, lte?: Decimal, unit: string }
 CalendarEndpoint ::= YYYY | YYYY-MM | YYYY-MM-DD
 ```
 
@@ -47,6 +50,11 @@ both absent, impossible dates, reversed intervals and timestamps are rejected. U
 witness a positive match. Parsing preserves each endpoint's authored precision, including through saved
 filter expansion and Boolean nodes. Engine consumers must establish a prepared calendar-capable physical
 generation before compiling these ranges; the historical year-only mapping cannot answer them.
+
+Explicit quantity ranges use signed or unsigned plain decimal text up to 127 characters per bound.
+Admission canonicalizes equivalent spellings before filter identity and checks bounds by exact decimal
+order. A range uses one released unit. The numeric grammar remains available to the released Book
+integer index path. Current Search compares decimal ranges against exact point evidence.
 
 Saved filter IDs use the form `namespace/name`, with lowercase letters, digits and single hyphens in each part, and
 are at most 96 characters. Parsing retains saved filters as leaves; admission expands them using the supplied release.
@@ -90,13 +98,14 @@ complete negative evidence or whole-page preparation.
 
 Quantity qualifiers accept `{property,range:{gte?,lte?,unit}}` in place of `in`. The released parent
 property must declare the qualifier, its datatype must be quantity, and its released units must admit
-the explicit unit. Bounds use the existing finite numeric range grammar. All qualifiers constrain the
+the explicit unit. Use `type: 'quantity'` and decimal text for exact bounds. All qualifiers constrain the
 same statement; a quantity on another assertion cannot satisfy the range. Equality qualifiers retain
 their existing item, string and spoiler-level grammar. Ranges occupy the same bounded qualifier/leaf slot.
 
 Native `subjectSource` retains concrete item, string and quantity qualifiers from each selected statement's pinned release
 on that same statement, for both compact and expanded storage. Existing nested keyword terms and the current pure
-matcher compare equality strings directly; quantity ranges use the retained numeric amount and unit. This extraction primitive does not establish complete public query safety:
+matcher compare equality strings directly. Exact quantity ranges use the retained point amount and unit.
+This extraction primitive does not establish complete public query safety:
 the old SubjectSource samples relations and drops unknown snaks, and cannot distinguish missing, unknown or withheld
 qualifiers from complete known absence. Its false matcher result must not certify a negative. At a complete
 source/plan boundary essential uncertainty must be `not_proven`, including under NOT. Complete projection,
