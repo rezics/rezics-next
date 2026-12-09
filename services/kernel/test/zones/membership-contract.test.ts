@@ -5,12 +5,19 @@ import pg from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { ZoneStarter } from '@rezics/composition';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
+import { bindCanonicalSourceWork } from '../../src/library/canonical-source-store.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
+import { createWorkerAuthorization } from '../../src/work/authorization.ts';
+import { WORK_QUEUES } from '../../src/work/queues.ts';
+import type { WorkContext } from '../../src/work/registry.ts';
+import { prepareCollectionSource } from '../library/support/collection-source-preparation.ts';
+import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
 import { capture, costOf, openGrowthDatabase } from '../support/growth.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { testKernel } from '../support/test-kernel.ts';
+import { workerTestEnv } from '../support/worker-env.ts';
 
 type Collection = { id: string; revision: number; title: string; membershipKind?: string };
 type Zone = { id: string; revision: number };
@@ -137,6 +144,26 @@ export async function membershipFixture() {
   } finally {
     pg.Pool = NativePool;
   }
+  const client = await createNativeLibraryWorkClient(db.pool);
+  const source = { pool: db.pool, client, env: workerTestEnv(), clock: () => new Date() };
+  const sourceContext: WorkContext = {
+    ...source,
+    queues: WORK_QUEUES,
+    getAuthorization: () => createWorkerAuthorization(source),
+    addEffects() {},
+    addService() {},
+  };
+  try {
+    await client.registerQueue('maintenance', WORK_QUEUES.maintenance);
+    bindCanonicalSourceWork(sourceContext);
+  } catch (error) {
+    try {
+      await client.close();
+    } finally {
+      await db.close();
+    }
+    throw error;
+  }
   async function subject(label = 'Zone book', type = 'schema:Book') {
     const result = await json<{ subject: { id: string } }>(
       await request('POST', '/v1/subjects', { type, labels: { en: label } }),
@@ -239,13 +266,18 @@ export async function membershipFixture() {
     subject,
     collection,
     add,
+    prepareSource: (collectionId: string) => prepareCollectionSource(sourceContext, owner, collectionId),
     zone,
     page,
     all,
     visibility,
     suppress,
     async close() {
-      await db.close();
+      try {
+        await client.close();
+      } finally {
+        await db.close();
+      }
     },
   };
 }
@@ -290,6 +322,7 @@ test('private revoked deleted and withheld sources reveal no Zone data or counts
     const source = await f.collection(`SECRET-MOUNT-${mutation}`);
     const ids = await Promise.all(Array.from({ length: 5 }, (_, i) => f.subject(`SECRET-SUBJECT-${mutation}-${i}`)));
     for (const id of ids) await f.add(source.id, id);
+    await f.prepareSource(source.id);
     const z = await f.zone([source.id]);
     const issued = await f.page(z.id, null, 1);
     expect(issued.next).not.toBeNull();
@@ -327,6 +360,7 @@ test('private revoked deleted and withheld sources reveal no Zone data or counts
     expect(await stable(hidden)).toEqual(await stable(absent));
     if (mutation === 'private' || mutation === 'revoked') {
       await f.visibility(current, 'public');
+      await f.prepareSource(source.id);
       expect(await f.all(z.id)).toEqual([...ids].sort());
     }
     if (mutation === 'withheld') {

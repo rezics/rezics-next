@@ -13,6 +13,7 @@ for (const axis of ['unrelated subjects', 'Collection degree', 'Zone populations
     const source = await f.collection();
     const anchor = await f.subject('Growth anchor');
     await f.add(source.id, anchor);
+    await f.prepareSource(source.id);
     // Assert successful native admission before growing or accepting any cost sample.
     const z = await f.zone([source.id]);
     expect((await f.page(z.id)).subjects.map((row) => row.id)).toEqual([anchor]);
@@ -31,6 +32,7 @@ for (const axis of ['unrelated subjects', 'Collection degree', 'Zone populations
             if (axis === 'Collection degree') await f.add(source.id, id);
           }
         }
+        if (axis === 'Collection degree') await f.prepareSource(source.id);
       },
       async operation() {
         // capture/checkGrowth covers every instrumented owner pool, not just the route's main pool.
@@ -73,6 +75,7 @@ test('Zone union continued filtered windows retain a fixed cost budget', async (
         keys.push(id);
       }
       for (const id of keys.slice(previous)) await f.suppress(id);
+      await f.prepareSource(source.id);
     },
     async operation() {
       const first = await f.page(z.id, null, 1);
@@ -107,6 +110,7 @@ test('Zone duplicate occurrence drivers retain bounded native page and target co
     bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
     async grow(_db, scale, previous) {
       for (let n = previous; n < scale; n++) await f.add(sources[n % sources.length]!.id, anchor);
+      for (const source of sources) await f.prepareSource(source.id);
       // Outside capture: establish finite complete traversal before accepting a cheap page sample.
       // A permanently unresolved duplicate group cannot masquerade as bounded work.
       expect(await f.all(z.id, null, 1)).toEqual([anchor]);
