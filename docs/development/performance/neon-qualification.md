@@ -4891,6 +4891,73 @@ exact native cause before adopting cache eviction alone.
 [Held-time grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/stage-grade.json) ·
 [Native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-mixed-stage/native-a.log)
 
+
+#### Reuse the counted Book opening and FINAL observations
+
+The earlier width-eight C run at `9fda668d4e9cb` spent 181.56
+Normal permit-ms and issued 94 SQL statements across the cohort.
+Eight permission clock submissions occurred before named Book
+attachment. Their SQL wall time summed to 1.06 ms within a
+13.83 ms member preparation interval. The later matched A at
+`c698e975f18a9` charged 245.90 permit-ms per correct first page.
+The recorded A phase sample put member preparation at 5.70%
+of occupied time. These observations justify removing duplicate
+work for the proven cohort and leave the wider capacity gap open.
+
+`ac05e3405f146` lends the composed opening's Global context and
+clock evidence to each enrolled original. Every original binds
+a separate eligibility capability to its actor, pool and deadline.
+Expiry falls back through the existing Access preparation. FINAL
+checks current exposure and uses one Global visibility observation
+on the same repeatable-read client and live time. Each original
+retains its permission formula, deadline, and separate cursor.
+
+`eebd04ebfbc09` moves the exact stock observation lock into the
+paid opener's existing first-window SQL. The materialized lock
+precedes page and execution locks. The guard still refuses an
+observation with an attached stock execution. The moved rank
+branch keeps its fallback, and continuations and other completions
+retain the full original observation guard. A disposable PostgreSQL
+18.6 probe passed parity, already-promoted refusal, the moved-rank
+fallback and the observation-before-page order with two sessions.
+
+The grouped fixture checks a single composed cohort read, a single
+shared current Global read, the paid stock seal, independent Access
+and cursors, exact continuation and linked Detail, withdrawal,
+both physical publications and durable replay. The plain local Bun
+attempt passed 10 admission tests with 48 assertions. Its scheduler
+imports stopped because the SQL analysis database lacked
+`core.partition`.
+
+C `mxftlckr-23602b36` at `5c3a63ff51afb` passed 14 rank-reader
+cases with 96 assertions and five scheduler cases with 43 assertions.
+The mounted group returned HTTP 200 for all eight originals. It
+recorded one composed cohort opening and the merged stock seal.
+The command exited 1 at the assertion for the new named Global
+read. The wrapper had sent a text-form query which could not carry
+its prepared name. `7127c35542f9a` uses the native named dispatcher.
+The trace showed no permission-clock submissions between the
+composed cohort opening and named attachment. `67da54fc95b88`
+measures that interval and keeps the later clock observations
+separate. The retry selects only the mounted case.
+
+The earlier and current width-eight traces show 94 and 77 cohort
+SQL submissions with the same per-original permission formulas.
+Occupied time changed from 181.56 to 405.52 ms across these
+separately timed runs. Prominent differences included a commit
+that took 159.31 ms in the current trace and a comparable 12.20 ms
+commit in the older trace. Both figures are observed SQL wall time.
+This comparison shows work removal and leaves the latency and
+mixed-capacity effect for a matched run.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 5c3a63ff51afb c all
+bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 67da54fc95b88 c mounted
+```
+
+[Prior cohort grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/cohort.json) ·
+[Grouped trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-5c3a63ff51af-c.log)
+
 ### Recheck a settled Book cut within the retained request
 
 A `mxeq4jtr-c9494d33` reran the isolated mixed schedule with a
