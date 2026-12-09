@@ -7772,3 +7772,40 @@ bash .temp/neon-performance-audit/neon-direct-batch/r09-m12/run.sh 35a564016b688
 [Mounted growth](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/hosted-growth.json) ·
 [Source-bound test log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/r09-m12/mounted-native-35a564016b688d935a01a89dd7808987479af580.log) ·
 [Full-quality log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/hosted-snapshot/mounted-native-05136cf3843c266884b4889301dc192f01791a1e.log)
+
+### Retained reverse membership authority
+
+B run `mxfmr0pa-4fd40beb` at `9fda668d4e9cb` passed
+native inverse reserve/read/release and source-cursor
+bootstrap at 256, 1,024 and 4,096 unrelated anchors. Rows
+and statement counts satisfied their constant-work bounds.
+Block growth satisfied the logarithmic bounds. Advancing
+the source cursor retained exact historical provenance.
+
+Two failed mounted fixture controls are resolved in
+`acc61e3a09096` and `381373d6d2a8f`. The first adds
+isolated receipt authority. The second tests the owner-held
+Realm transition against the original and a different
+operation key, and uses the typed lazy error constructor.
+Neither revision changes the installed inverse implementation.
+The first-owner case passed on B at `acc61e3a09096`. It
+proved that stale inverse entries cannot confer current
+membership. The two remaining focused cases passed at
+`3d06d53b072db` in B run `mxfni7hm-b9e45486`. They
+proved concurrent admission at 999/1,000, exact replay,
+and fail-closed incomplete and overflow evidence.
+The same run's Commerce cases have separate outcomes.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/adverse-inverse/run.sh acc61e3a09096 \
+  test/access/membership-inverse.test.ts -- \
+  --test-name-pattern '^(first owner and member publication|distinct admissions serialize|malformed, automated)'
+bash .temp/neon-performance-audit/neon-direct-batch/adverse-inverse/run.sh 3d06d53b072db \
+  test/access/membership-inverse.test.ts test/commerce/default-refresh.test.ts \
+  test/commerce/session-refresh-user-cases.test.ts -- \
+  --test-name-pattern '^(distinct admissions serialize|malformed, automated|the default worker dedupes|one finite verified outage|default effects serialize|physical worker death|DBOS result loss|ordinary same-Session|new paid refund)'
+```
+
+[Native growth log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/adverse-inverse/mounted-fallback-9fda668d4e9cb75b9a5a1170acc3b9eb50fba4c7.log) ·
+[First-owner check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/adverse-inverse/mounted-native-acc61e3a09096e8388e648ffee57432e257e44d0.log) ·
+[Native cap and refusal checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/adverse-inverse/mounted-native-3d06d53b072dbed7a7bbf21234a8413b2b26889c.log)

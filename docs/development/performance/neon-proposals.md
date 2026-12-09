@@ -1,6 +1,6 @@
 # Neon proposal decisions
 
-This register covers 130 separately decidable rows. **99 are closed**, with 60 adopted and 39 excluded. The remaining 31 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
+This register covers 130 separately decidable rows. **100 are closed**, with 61 adopted and 39 excluded. The remaining 30 are open. The 38 exclusions include the nine experiments already rejected in the original report. Overall capacity has its own acceptance gate.
 
 Close each row when the branch adopts a verified change or rules out the proposed mechanism with a current contract or measured result. Use the phase plan for work items, the findings for remedies named only there, and separate rows where the option and its proposed default have different outcomes. The separately cited cost audit retains its own inventory.
 
@@ -143,7 +143,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Establish Achievement growth costs | Open | The mounted domain needs a three-scale receipt. |
 | Establish Launcher growth costs | Open | Include mounted launcher reads and recovery. |
 | Establish Zones growth costs | Open | B passed resource point and owned-list growth at 64, 512 and 4,096. Mounted membership still needs its three-scale receipt. [Zone evidence](../../research/performance-cost-audit.md#zone-growth-and-prerequisite-checks) |
-| Bound reverse membership inspection, Q01 | Open | The membership owner needs a retained current-authority growth receipt. |
+| Bound reverse membership inspection, Q01 | Adopted | Native reserve, read, release and bootstrap passed growth controls through 4,096. At the 1,000-member limit a new reservation refused, replay retained the admitted receipt, and incomplete/overflow evidence withheld the inverse. [Inverse receipts](neon-qualification.md#retained-reverse-membership-authority) |
 | Bound Hosted Catalogue whole-tree snapshots, M12 | Open | Current Realm-mounted serial operations passed the 10,000-scale fixture at `35a564016b688`. The 12,001-occurrence cross-parent move returns HTTP 400 and still needs a native snapshot diagnosis. [Mounted growth](neon-qualification.md#hosted-catalogue-growth-and-cross-parent-moves) |
 | Exercise adverse Commerce provider reconciliation, R09 | Open | Mount the provider fake and verify wrong, duplicate, reordered and lost evidence, recovery and concurrency. |
 | Stream and recheck Library export custody and time, Q14 | Adopted | `f12a46a3f9a3c` and `97f7b3d9c3ba7` close the export control. [Library evidence](audit-side-effects.md#reuse-locked-library-export-capture-and-recheck-time) |
