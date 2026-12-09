@@ -9068,6 +9068,40 @@ remaining readers.
 [Parent cleanup comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/stock/local-cleanup.log) ·
 [Exact mounted command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/run.sh)
 
+#### Keep the independent latest-statement and exact-slot keys
+
+The installed schema has 15 Fact B-trees, including its primary key.
+The Neon source at `40d15c0ea0adf` had 19. The exact-duplicate removal
+and the two independently qualified reductions account for all four.
+There is no remaining literal duplicate among these definitions.
+
+A disposable PostgreSQL 19 comparison tried one covering B-tree on
+`(route, subject_id, statement_id, log_seq DESC, slot_id)` in place
+of the two latest-statement keys. Its reads returned the same rows
+for the supplied slot, a miss in an occupied slot, and a lookup
+without a slot. With 4,096 additional slots and the selected slot
+filled by 31 other statements, the control sought all four known
+keys and examined one row on a hit and zero on a miss. The candidate
+used the slot primary key and removed 31 other statements by filter
+in both cases. Buffer accesses went from 4 to 5 on the hit and from
+3 to 5 on the miss. The slot-free lookup went from 3 to 4, with one
+index search in each arm.
+
+Keep the two native keys. This column order fails to preserve the
+direct statement seek at the established known-slot bound. A
+replacement needs bounded exact misses in occupied slots and the
+latest result for a caller that does not know the slot. Application
+throughput, write amplification and the remaining six-to-eight index
+target require their own matched workloads.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/fact-statement-index-order/run.sh
+```
+
+[Current relation read contract](../../../services/kernel/src/semantic/current-relations-cost.md) ·
+[Paired native plans](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-index-order/plans.jsonl) ·
+[Plan comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-index-order/summary.json)
+
 #### Retain Context custody through directory repair
 
 `9e353cb9379fd` gives the nonempty home acknowledgement and the
@@ -9483,6 +9517,114 @@ attribution, internal queue depth and sustained memory across
 repeated near-cap waves remain open.
 
 [Shared-port limit command, results and cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/shared-port-near-cap/final-receipt.md)
+
+#### Repeat parser and bearer saturation on one listener port
+
+B `mxgdcin4-e4947281` ran the mounted case at `87cccef3162f3` with
+one loopback port, two production listener workers and durable
+PostgreSQL. Three consecutive waves each charged the full
+133,868,464-byte parser budget while offering 105 signed requests on
+fresh connections. The live database showed exactly two blocked
+native bearer verifiers from one worker and one from the other. Each
+wave returned 70 early 503 replies before releasing the native lock.
+The remaining 35 reached the expected missing-account outcome.
+Health remained available while a further body request was refused
+with `Retry-After: 1`. All 39 original bodies in each wave completed
+with the expected validation response. Parser charges reached zero
+after each wave, and the database sessions drained on shutdown.
+
+| Wave | Process RSS before offer | Sampled peak RSS | RSS just after parser drain |
+| --- | ---: | ---: | ---: |
+| 1 | 1,528,336,384 | 1,880,731,648 | 1,852,956,672 |
+| 2 | 1,852,956,672 | 1,964,023,808 | 1,951,215,616 |
+| 3 | 1,951,215,616 | 2,170,232,832 | 2,153,275,392 |
+
+Values are bytes. This process includes both listener isolates, the
+request driver and the database observer. The counters prove the
+mounted parser bound and concurrent native bearer admission. The
+post-drain RSS rose by about 596 MiB, which leaves a steady memory
+envelope and allocator attribution open.
+
+The focused command passed all 43 assertions with zero reruns.
+Preparation took 182.309 seconds, including 152.231 seconds in
+pressure bands and healthy dwell. The dependency artifact restored
+in 3.977 seconds. All 2,523 SQL analyses were reused, and the
+command took 61.551 seconds.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b --bind-source --estimate-ms 175000 --max-ms 750000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/http/listener-admission.test.ts -- --test-name-pattern '^mounted shared-port listeners drain repeated parser and bearer saturation$'
+```
+
+[Mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/shared-port-bearer-waves/b-native.log) ·
+[Exact source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/shared-port-bearer-waves/b-receipt.jsonl)
+
+#### Release owned request bytes at ingress completion
+
+`340d0a1e8a748` drops the Request's owned-body reference at the
+existing response or aborted-handler release boundary. Raw routes
+can still read the exact owned bytes and wire length while handling
+the request. The route's own reference to the buffer remains usable
+by its response. Each reservation returns to the shared budget after
+the Request sidecar has released the buffer.
+
+A local diagnostic put the listener group in its own process,
+separate from the issuer, database observer and traffic driver.
+Each arm used one loopback port, two listener workers, two full
+reservation waves cancelled after the first byte, then six waves
+with complete bodies. Every wave reached the configured parser
+limit and drained to zero. PostgreSQL was durable and the source
+schema, request sizes and driver matched.
+
+| Listener group RSS, KiB | `87cccef3162f3` | `340d0a1e8a748` |
+| --- | ---: | ---: |
+| After the second header-only drain | 1,239,996 | 1,227,940 |
+| Highest sample during complete-body waves | 2,282,480 | 2,005,624 |
+| Two seconds after the last wave | 1,640,668 | 1,655,216 |
+| After another 12 seconds idle | 1,233,716 | 1,213,336 |
+
+Both groups returned to their header-only RSS range after the idle
+period. The candidate's sampled peak was about 270 MiB lower in
+this fixed-order pair, with a similar final two-second drain.
+The pair measures burst residency and eventual recovery for this
+fixture. Transport allocator attribution and the sustained A
+workload remain separate capacity measurements.
+
+B `mxgdq8du-46f878f8` passed four selected cases and 100 assertions
+on the same source with native durability and zero reruns. The cases
+covered raw bytes during the route, release after custom-method
+rewriting, parser reservation cleanup across success and refusal, and
+the same three waves of shared-port parser and bearer saturation.
+The mounted test process peaked at 2,259,759,104 bytes. Its earlier
+run at `87cccef3162f3` peaked at 2,170,232,832 bytes. These in-process
+samples include the driver. The two comparisons establish release
+and recovery in the tested workload and leave the direction of a
+general peak-RSS change unresolved.
+
+C stayed in its pressure hold before placement. It was cancelled
+after about 60 seconds without acquiring a slot, then the same
+selection was bound to B. B prepared in 182.078 seconds, including
+154.220 seconds in pressure bands or dwell. The command reused all
+2,523 SQL analyses and took 90.993 seconds.
+
+These receipts qualify the proposed aggregate listener body budget
+and bearer limits under the common-port offer. Release qualification
+still measures its own complete workloads and process memory.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts b --bind-source --estimate-ms 175000 --max-ms 820000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/http/listener-admission.test.ts test/http/bounded-openapi-compatibility.test.ts test/http/body-limit.test.ts -- --test-name-pattern \
+  '^mounted shared-port listeners drain repeated parser and bearer saturation$|^public custom-method rewriting preserves raw ownership|^mounted raw webhook-style ingress retains|^mounted reservations release'
+```
+
+[Stock listener-group observations](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/shared-port-memory-diagnostic/observations.jsonl) ·
+[Candidate listener-group observations](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/shared-port-body-release/observations.jsonl) ·
+[Diagnostic runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/shared-port-body-release/run.sh) ·
+[Memory comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/shared-port-body-release/memory-comparison.json) ·
+[B mounted output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/shared-port-body-release/b-native.log) ·
+[B source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/shared-port-body-release/b-receipt.jsonl)
 
 #### Declared-body buffering control
 

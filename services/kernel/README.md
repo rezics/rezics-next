@@ -787,9 +787,11 @@ canonical validity limits (such as the 4 MiB canonical definition release limit)
 that carry those canonical values. Definition publish allows `RELEASE_LIMITS.bytes + 65,536` bytes for its compact
 JSON envelope. `Bun.serve` uses the largest route limit as a final transport backstop.
 
-The ingress reservation budget is derived as `(ADMISSION_LIMITS.permits + ADMISSION_LIMITS.queue) * default limit +
-2 * largest route limit`. Each request reserves its declared length capped at its route limit, or the route limit
-when no length is declared. Reservations release after the response.
+The ingress reservation budget uses the listener group's Normal permits and total waiting capacity. Its byte limit
+is their sum times the default wire limit, plus twice the largest route limit. Shared-port workers charge the same
+counter. Each request reserves its declared length capped at its route limit, or the route limit when no length
+is declared. The handler can read its exact owned bytes and wire length. Response completion or settlement of an
+aborted handler drops the Request's body reference and releases the reservation.
 
 | Mounted body route / family                     | Wire limit                       | Reader       |
 | ----------------------------------------------- | -------------------------------- | ------------ |
