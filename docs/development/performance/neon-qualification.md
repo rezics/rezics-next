@@ -24,6 +24,7 @@ Targeted checks cover Discovery withdrawal, Book opening and List Access,
 Reader transport, Space visibility, durable History positioning, and the
 native Book identity check.
 [Current-branch single-A result](#current-branch-single-a-mixed-check) ·
+[Proposal decisions and progress](neon-proposals.md) ·
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
 [Latest matched decision](#matched-a-decision-on-the-book-snapshot-batch) · [Accepted mixed evidence](#matched-a-result-for-the-book-content-closing-packet) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
@@ -3660,6 +3661,20 @@ separate database session.
 [Gate samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/live-gate.log) ·
 [Native result and cleanup failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/native-4503a586b7d1da173f427832f4d1686b6b5c4438.log) ·
 [Corrected instrumentation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/instrument-next.py)
+
+B `mxfcjwh2-08253110` stopped after capturing the first restart
+with nine passing assertions and clean teardown. The stock Subject
+writer had drained. The original Source settlement returned
+`pending`, `owner_unavailable`, and `advanced=true` after spending
+859 input keys. `publicationSource` rejected progress from the stock
+protocol as `source_pending`, which made activation release its
+fence and restart reconciliation. Revision `e420141a71c8b` keeps
+the original drained Subject fence while that exact Source reports
+durable progress. Current physical identity and drained ownership
+are checked on every offer. Intent adoption still requires a
+complete Source. A pending result without progress still refuses
+the offer.
+[First restart and Source result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/artifacts-4503a586b7d1da173f427832f4d1686b6b5c4438-forwarded-v2/candidate/stock-cold-worker.log)
 
 Phase 2.1's duplicate Subject and revision check is folded into Revision
 Source enrollment in `77b0409a7d9e4`. For an authored Subject creation,
