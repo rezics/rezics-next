@@ -8528,3 +8528,92 @@ bun test tests/client-startup-config.test.ts
 [B compiled graph](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/static-b-a653af15a6161e5153ef5eb8d76779cb624e73e2.log) ·
 [Graph probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/first-screen-engagement/first-screen-static-graph.host.test.ts) ·
 [Settings route](../../../apps/web/src/routes/settings.tsx)
+
+### Restored stock Book route and continuation evidence
+
+C `mxfw34qi-fc25ebab` at `b0cb289c9001e` passed the mounted
+ordinary Book lifecycle with 423 assertions. It exercised the restored
+stock opening alongside the current birth and Detail changes.
+The regression includes exact pages and linked Detail, withdrawal,
+dual publishing and replay, and a stale continuation after Discovery
+replacement. The same run's separate Catalogue test served the exact
+result, then failed its SQL census because the probe had attached to
+the publisher's pool. `da7ef6f8319bf` scopes the observer to the
+serving pool. The immediate follow-up exited before execution when a
+documentation edit changed the source tree during upload. A detached
+source at `fb49ff23e3187` now binds that census with the pending
+Fact-index application checks. The passing stock Book case is reused.
+
+The saved matched A client ledger shows that the second request
+started within 1 ms of receiving page one in both arms. The 43 and
+72 second-page 409s took median 440 and 468.5 ms. Queue overload on
+that step took median 12 and 16 ms. The existing server output omits
+409 observations, so the native reason remains unclassified for
+every recorded restart. The ready test-only overlay carries the
+original error through HTTP mapping, emits a request UUID and fixed
+origin enum, and joins these to the client ledger. Local tests proved
+the emit/join contract and confirmed that all 115 saved restarts lack
+a matching server observation. This evidence favors observing the
+actual retained rank, refill and final-disclosure branch over another
+round of changes to the opening Access reads.
+
+[Restored Book and initial Catalogue census](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/native-c.log) ·
+[Continuation origin and reducer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/README.md) ·
+[Regraded A timings](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/saved-a-attribution.json)
+
+### Reuse the Catalogue release body at terminal opening
+
+`61caddfdc7fdf` and `b0cb289c9001e` pass the ordinary request's
+observed release body into the existing single-use Catalogue opening.
+The consumer verifies the pool, Search transport, prefix, deadline,
+and the Definitions owner's verified digest on that exact object.
+Terminal Source START still proves the active digest and its own
+physical publication. The serving request checks the original
+release head at its established closing boundary, followed by the
+terminal physical UUID and Source FINAL. The mounted census measures
+the removed Definitions pointer lookup alongside those two Source
+observations.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 300000 --max-ms 900000 . -- \
+  env BOOK_CREATE_PAIR=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/search/current-text-coverage-native.test.ts test/semantic/subject-page-local-publication.test.ts -- \
+  --test-name-pattern '^(mounted terminal Catalogue reuses the opening alias and release|local public component changes|native publication transition and current proof cost|publication original language)'
+```
+
+[C source upload refusal](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/catalogue-serving-c.log) ·
+[C combined census and Fact checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/catalogue-fact-c.log) ·
+[C combined source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/catalogue-release-and-restored-stock/catalogue-fact-c.jsonl)
+
+### Remove the broader descriptive Fact index
+
+`fb49ff23e3187` drops `semantic.fact_publication_descriptive`.
+The current Subject publication selects terms through the native
+term head and reads descriptive statements with the exact
+`kind='statement' AND NOT relation` predicate covered by
+`search_fact_descriptive`. The ordered relation cursor keeps
+its own partial index.
+
+Matched PostgreSQL 19 clones used 37,449 Facts, including 27,509
+relations, 7,060 descriptive statements and 2,880 labels.
+The two clones produced byte-for-byte equal results and the same
+eight access paths for descriptive and relation publication, full
+statement rebuild, current terms, history, erasure, Source origin
+and retention. Both selective publication arms reported zero heap
+fetches in both clones. Fact index bytes fell from 25,829,376 to
+25,231,360. On 2,000 equivalent label writes with fsync, synchronous
+commit and full-page writes enabled, WAL records fell from 18,260
+to 16,234 and WAL bytes fell from 4,247,211 to 3,934,732.
+
+The 16 remaining B-trees serve the append primary key, selective term
+and statement cursors, label asserts, current slot and latest identity,
+assertion-only provenance, normalized ISBN, scope and predecessor
+lookups, routed erasure uniqueness, logical-home erasure, retention
+and recorded transaction attribution. In particular, latest identity
+needs retractions while compact provenance bounds assertion rows.
+The proposed six-to-eight total still needs a physical layout that
+preserves those bounds.
+
+[Paired native plans and WAL](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-index-cut/probe.log) ·
+[Exact result parity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-index-cut/parity.log) ·
+[Probe command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-index-cut/run.sh)
