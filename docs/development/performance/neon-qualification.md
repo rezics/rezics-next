@@ -8,10 +8,10 @@ Both arms used the 750/150/100 scheduled mix, durable PostgreSQL
 and both publishers. The release target remains 750/150/100
 correct per second. The earlier 741.85 Detail/s was measured
 in an isolated Detail fixture with four local listeners.
-The latest composed A run at `8413080026903` returned
-111.00/3.70/1.10 timely correct originals per second under that
-mix, using a fresh isolated seed and the canonical grader.
-[Current single-A result](#current-composed-single-a-result) ·
+The composed A run at `e279c5b6abd66` returned
+132.55/7.25/1.40 timely correct originals per second under the same
+scheduled workload and measured both publisher queues during the offer.
+[Current single-A result](#single-a-mixed-result-with-publisher-queue-samples) ·
 [Matched single-A result](#matched-a-result-for-book-dispatch-queue-charges) ·
 [Historical workload differences](#historical-detail-and-mixed-baselines) ·
 [Proposal decisions and progress](neon-proposals.md) ·
@@ -10006,6 +10006,64 @@ acceptance gates remain open.
 [Exact aggregate grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/grade.json) ·
 [Native boot and workload](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/native-a.log) ·
 [Continuation origin joins](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a/84130800269035d5f71ec25e48111ebb7301a6ba/continuation-origin.json)
+
+### Single-A mixed result with publisher queue samples
+
+A `mxgevxwl-45bea5fa` on `e279c5b6abd66` passed the mounted one-listener
+driver with 113 assertions and zero reruns. Both publishers covered the seed
+before the offer. PostgreSQL kept fsync, synchronous commit and full-page
+writes enabled. The fixed-rate 20-second schedule issued all 20,000 originals.
+The generator, admission caps, logical scenario and scoring plan match the earlier
+composed run on `8413080026903`. Each run built a separate database and Detail
+roster, used its own verified exact reply bytes and ran at a different time.
+The new overlay sampled PostgreSQL while the workload ran. The comparison describes
+combined service results. A causal claim about any individual change needs a
+controlled pair.
+
+| Operation | Offered/s | Prior timely correct/s | Current timely correct/s | Failed | Late correct | Unissued | Planned-arrival p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Exact Detail | 750 | 111.00 | 132.55 | 12,292 | 57 | 0 | Fewer than 95% correct by cutoff |
+| Exact two-page Search and linked Detail | 150 | 3.70 | 7.25 | 2,825 | 30 | 0 | Fewer than 95% correct by cutoff |
+| Durable Create | 100 | 1.10 | 1.40 | 1,970 | 2 | 0 | Fewer than 95% correct by cutoff |
+
+There were 17,015 HTTP 503 failures and 72 HTTP 409 failures. Of
+3,000 Search first pages, 2,548 hit the full Normal entry queue and
+27 were displaced from it. An additional 45 returned `index_not_ready`.
+The remaining 380 exact first pages yielded 211 exact continuations and
+175 exact linked Details, including late completions. Even perfect delivery
+after the first page would cap this window at 19 complete journeys per
+second through drain. Further work should reduce the common native work per
+admitted first page and preserve each client's current disclosure and cursor
+checks. A wider waiting queue would leave the observed first-page work
+unchanged. The release gate still needs 150 complete journeys per second.
+
+The sampler recorded both owner queues once per second for 20 observations.
+Discovery reached six pending positions and an oldest observed age of
+688.4 ms. Subject reached seven pending positions and 768.4 ms. Discovery
+was empty at client drain. Subject had one pending position aged 50.3 ms.
+Both were empty at the following observation. All 30 durable creates landed
+in both physical indexes and the repeated Create returned the exact original.
+Sampler latency was 25.79 ms median and 79.72 ms maximum. The observations
+describe only the load the branch actually admitted.
+
+Preparation took 467.873 seconds, of which 422.646 were pressure waits.
+Dependency restore took 4.128 seconds and the command reused all 2,523
+SQL analyses in 0.114 seconds. Native execution took 432.014 seconds.
+The first attempt stopped before traffic because adding the observer
+invalidated the fixture's own source manifest. The corrected preparation
+validates the inner manifest and TypeScript syntax before dispatch.
+Cold and target-rate publication freshness and the large-data gate
+still need qualification.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth-retry/run-a.sh e279c5b6abd66 --run-a
+```
+
+[Exact grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth-retry/e279c5b6abd664098885bc30714218e0cdf909e4/grade.json) ·
+[Publisher samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth-retry/e279c5b6abd664098885bc30714218e0cdf909e4/artifacts/candidate/owner-queue-during-offer.json) ·
+[Native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth-retry/e279c5b6abd664098885bc30714218e0cdf909e4/native-a.log) ·
+[Source and runtime receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth-retry/e279c5b6abd664098885bc30714218e0cdf909e4/native-a.jsonl) ·
+[First fixture attempt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-composed-a-queue-depth/e279c5b6abd664098885bc30714218e0cdf909e4/native-a.log)
 
 ### Admit exact peers during paid Book preparation
 
