@@ -13,6 +13,7 @@ const repetitions = 1;
 // Keep checkGrowth's default one warm-up; every warm-up and measured run gets its own probe.
 const probesPerScale = repetitions + 1;
 const readPrefix = `work-client-read-growth:${crypto.randomUUID()}:`;
+const absencePrefix = `work-client-absent-growth:${crypto.randomUUID()}:`;
 const samePartition = `work-client-growth-partition:${crypto.randomUUID()}`;
 const otherPartitionPrefix = `work-client-growth-other:${crypto.randomUUID()}:`;
 const genericRealm = 'aaaaaaaa-0000-7000-8000-000000000001';
@@ -22,7 +23,7 @@ const serializedNull = JSON.stringify({ json: null, __dbos_serializer: 'superjso
 let db: GrowthDatabase;
 let client: WorkClient;
 
-const workflowId = (repetition: number) => `${readPrefix}probe:workflow:${repetition}`;
+const workflowId = (repetition: number, prefix = readPrefix) => `${prefix}probe:workflow:${repetition}`;
 
 beforeAll(async () => {
   db = await openGrowthDatabase(databaseUrl);
@@ -31,7 +32,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    if (db) await deleteFixture(readPrefix);
+    if (db) for (const prefix of [readPrefix, absencePrefix]) await deleteFixture(prefix);
   } finally {
     await client?.close();
     await db?.close();
@@ -46,7 +47,7 @@ async function seedScale(growth: GrowthDatabase, prefix: string, scale: number, 
   const scaleIndex = scales.indexOf(scale as (typeof scales)[number]);
   if (scaleIndex < 0) throw new RangeError('Unexpected Work growth scale');
   const probeRows = Array.from({ length: probesPerScale }, (_, index) => {
-    const id = workflowId(scaleIndex * probesPerScale + index);
+    const id = workflowId(scaleIndex * probesPerScale + index, prefix);
     return {
       workflow_uuid: id,
       name: 'work.client.growth.probe',
@@ -176,10 +177,6 @@ test('Work client status and step reads stay within their bound as workflow hist
     operation: (_growth, _scale, repetition) => runStatusAndSteps(repetition),
   });
   expect(report.samples).toHaveLength(scales.length);
-  expect(await client.listWorkflowSteps(workflowId(100), { limit: pageLimit })).toEqual([]);
-  expect(await client.listWorkflowSteps(`realm:leave:${genericRealm}:${genericMember}`, { limit: pageLimit })).toEqual(
-    [],
-  );
   console.log(
     report.name,
     JSON.stringify(
@@ -187,3 +184,12 @@ test('Work client status and step reads stay within their bound as workflow hist
     ),
   );
 }, 180_000);
+
+test('Work step reads treat nonexistent IDs and superseded Realm aliases as absent', async () => {
+  await seedScale(db, absencePrefix, scales[0], 0);
+  expect(await client.listWorkflowSteps(workflowId(0, absencePrefix), { limit: pageLimit })).toHaveLength(pageLimit);
+  expect(await client.listWorkflowSteps(workflowId(100, absencePrefix), { limit: pageLimit })).toBeUndefined();
+  expect(
+    await client.listWorkflowSteps(`realm:leave:${genericRealm}:${genericMember}`, { limit: pageLimit }),
+  ).toBeUndefined();
+}, 30_000);
