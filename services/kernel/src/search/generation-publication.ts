@@ -219,6 +219,7 @@ class Pending extends Error {
     super(reason);
   }
 }
+class SubjectPublicationSettling extends Error {}
 class WriterProofHomeAdvanced extends Pending {
   constructor(
     readonly epoch: number,
@@ -1077,17 +1078,27 @@ export function createSearchGenerationPublication(
   function guardAvailable() {
     if (!hasPublicationGuard()) throw new Pending('source_pending');
   }
-  async function held(job: Job, context: PublicFilterConsumerContext, meter: Meter) {
+  async function held(job: Job, context: PublicFilterConsumerContext, meter: Meter, continueSettlement = false) {
     guardAvailable();
     if (!job.fence) throw new Pending('source_pending');
-    const result = await writerGuard.adoptPublication(fence(job), context);
+    const result = await writerGuard.adoptPublication(fence(job), context, continueSettlement);
     add(meter, result.cost);
-    if (result.status !== 'held') throw new Pending(result.reason);
+    if ('reason' in result) throw new Pending(result.reason);
     if (!same(result.fence, fence(job))) throw new Pending('incarnation_changed');
+    if (result.status === 'settling') {
+      if (!continueSettlement || job.family !== 'subjects') throw new Pending('source_pending');
+      throw new SubjectPublicationSettling();
+    }
     return nativeSourceForHeldPublication(result);
   }
-  async function adoptHeld(job: Job, client: PoolClient, context: PublicFilterConsumerContext, meter: Meter) {
-    let pin = await held(job, context, meter);
+  async function adoptHeld(
+    job: Job,
+    client: PoolClient,
+    context: PublicFilterConsumerContext,
+    meter: Meter,
+    continueSettlement = false,
+  ) {
+    let pin = await held(job, context, meter, continueSettlement);
     await adopt(job, context, meter);
     if (!pin) {
       const completion = await readPublicationCompletion({ job: job.job }, context);
@@ -1116,7 +1127,13 @@ export function createSearchGenerationPublication(
   ): Promise<boolean> {
     let opened: SparseSubjectCut;
     try {
-      await adoptHeld(job, client, context, meter);
+      await adoptHeld(
+        job,
+        client,
+        context,
+        meter,
+        job.subscription_protocol === 0 && currentAlias !== job.physical_target,
+      );
       return true;
     } catch (error) {
       // An exposed or replaced alias retains its rollback intent.
@@ -2370,7 +2387,7 @@ export function createSearchGenerationPublication(
     enrollment?: SubjectEnrollmentFrontier,
   ) {
     if (job.phase === 'active') return;
-    if (job.fenced_pass) await held(job, context, meter);
+    if (job.fenced_pass) await held(job, context, meter, job.subscription_protocol === 0 && job.phase !== 'intent');
     if (job.phase === 'reconciled' || job.phase === 'fencing' || job.phase === 'intent') return;
     if (
       job.family === 'subjects' &&
@@ -3071,6 +3088,10 @@ export function createSearchGenerationPublication(
               if (waiting && !sourceAdvanced) throw waiting;
               if (waiting) await save(client, job, meter);
             } catch (error) {
+              // Source committed progress under this exact held fence. The physical
+              // proof can resume at the current frontier once Source settles.
+              if (error instanceof SubjectPublicationSettling)
+                return { status: 'progress' as const, job: reference(job), sourceAdvanced: true, cost: meter };
               if (
                 error instanceof Pending &&
                 error.reason === 'source_pending' &&
@@ -3240,7 +3261,7 @@ export function createSearchGenerationPublication(
               };
             }
             if (job.phase !== 'intent') {
-              const queried = await adoptHeld(job, client, context, meter);
+              const queried = await adoptHeld(job, client, context, meter, job.subscription_protocol === 0);
               await prepareIntent(job, client, context, meter, queried);
               return preparing('activate', true);
             }
@@ -3333,6 +3354,7 @@ export function createSearchGenerationPublication(
             await save(client, job, meter);
             return { status: 'activated' as const, consumer: job.consumer, cost: meter };
           } catch (error) {
+            if (error instanceof SubjectPublicationSettling) return preparing('activate', true, true);
             if (
               error instanceof Pending &&
               ['source_pending', 'routing_incomplete', 'incarnation_changed'].includes(error.reason) &&

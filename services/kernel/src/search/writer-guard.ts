@@ -1130,8 +1130,9 @@ export type SearchWriterPublicationGuard = SearchWriterGuard &
     adoptPublication(
       fence: SearchWriterPublicationFence,
       context: PublicFilterConsumerContext,
+      continueSettlement?: boolean,
     ): Promise<
-      | { status: 'held'; fence: SearchWriterPublicationFence; cost: SearchPublicFilterCost }
+      | { status: 'held' | 'settling'; fence: SearchWriterPublicationFence; cost: SearchPublicFilterCost }
       | PublicFilterConsumerUnavailable
     >;
     releasePublication(
@@ -1871,11 +1872,11 @@ export function createSearchWriterGuard(options: {
         };
       });
     },
-    adoptPublication(value, context) {
+    adoptPublication(value, context, continueSettlement = false) {
       const input = structuredClone(value);
       return publicationCall(context, async (cost, context) => {
-        const publication = await confirmDrainedPublication(input, context, cost);
-        if (publication === settlingPublication) return pendingPublication();
+        const publication = await confirmDrainedPublication(input, context, cost, continueSettlement);
+        if (publication === settlingPublication) return { status: 'settling' as const, fence: input, cost };
         const result = { status: 'held' as const, fence: input, cost };
         if (publication) heldPublicationSources.set(result, publication);
         return result;
