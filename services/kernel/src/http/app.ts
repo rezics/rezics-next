@@ -423,6 +423,16 @@ export function createApp({
         2 * largest,
       ingressBody?.shared,
     );
+    async function handleBodyRequest(request: Request) {
+      try {
+        return await handle(request);
+      } finally {
+        // Elysia can skip its after-response hook when an aborted request leaves parsing or admission.
+        if (request.signal.aborted) releaseIngressBody(request);
+      }
+    }
+    const handleMountedRequest = (request: Request) =>
+      request.body === null ? handle(request) : handleBodyRequest(request);
     function handleTimedRequest(request: Request) {
       return withCommandTiming(() => {
         // The outer envelope is wall time. deadlineFor would inherit a leaked ALS
@@ -456,10 +466,10 @@ export function createApp({
               duplex: 'half',
             } as RequestInit);
             originalRequests.set(rewritten, request);
-            return withPostHistoryTiming(undefined, () => handle(rewritten));
+            return withPostHistoryTiming(undefined, () => handleMountedRequest(rewritten));
           }
           const history = request.method === 'GET' && /^\/v1\/posts\/[^/]+\/revisions\/?$/u.test(path);
-          return withPostHistoryTiming(history ? deadline : undefined, () => handle(request));
+          return withPostHistoryTiming(history ? deadline : undefined, () => handleMountedRequest(request));
         });
       });
     }
