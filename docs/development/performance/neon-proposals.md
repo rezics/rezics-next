@@ -133,7 +133,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Fetch Search facets unconditionally in parallel | Excluded | The current Search result decides applicable operands and a native facet refusal can invalidate that visit. [Facet dependency](neon-qualification.md#reader-and-community-round-trips) |
 | Return applicable facets in the same Search response | Open | The merged read must retain native applicability, scope and refusal semantics. |
 | Combine the duplicate native Space opening reads | Adopted | `641503697b1fb` closes on the carried Realm binding and current Space lifecycle. [Mounted Space evidence](neon-qualification.md#reader-and-community-round-trips) |
-| Split route feature graphs from root assets and qualify the first-screen budget | Open | Route code splitting is configured. The audited initial JS and hydration thresholds still need a matched production asset and browser receipt. |
+| Split route feature graphs from root assets and qualify the first-screen budget | Open | `739be91f0aacb` defers the purchase component graph to the Subject slot. C emitted a separate 27.64 kB gzip client chunk. The complete first-screen transfer and hydration budgets still need a browser receipt. [Asset evidence](neon-qualification.md#subject-purchase-assets) |
 | Wake Messaging from its committed owner effect | Adopted | `07130bf576972` and `e09311e3d5ecc` preserve recipient validation and committed wake. |
 | Establish Economy matching growth costs | Open | The native order path needs a three-scale audit including contention. |
 | Establish Geo query growth costs | Open | The mounted spatial operations need an audited three-scale input. |
@@ -142,7 +142,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Establish Incentive growth costs | Open | The mounted domain needs a three-scale receipt. |
 | Establish Achievement growth costs | Open | The mounted domain needs a three-scale receipt. |
 | Establish Launcher growth costs | Open | Include mounted launcher reads and recovery. |
-| Establish Zones growth costs | Open | The existing point and membership growth cases are ready to reuse. The mounted domain needs receipts at that scope. [Eight-domain cost inventory](../../research/performance-cost-audit.md#eight-mounted-domains-from-the-neon-audit) |
+| Establish Zones growth costs | Open | B passed resource point and owned-list growth at 64, 512 and 4,096. Mounted membership still needs its three-scale receipt. [Zone evidence](../../research/performance-cost-audit.md#zone-growth-and-prerequisite-checks) |
 | Bound reverse membership inspection, Q01 | Open | The membership owner needs a retained current-authority growth receipt. |
 | Bound Hosted Catalogue whole-tree snapshots, M12 | Open | Reader `partPath` is independently qualified. Remaining tree operations need their own scale evidence. |
 | Exercise adverse Commerce provider reconciliation, R09 | Open | Mount the provider fake and verify wrong, duplicate, reordered and lost evidence, recovery and concurrency. |

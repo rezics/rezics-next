@@ -4026,6 +4026,46 @@ bun scripts/check-placement.ts -- bun scripts/isolated.ts --check-file bun test 
 [B grouped Web results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-subview/group.log) ·
 [C focused Web results](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-subview/focused-c.log)
 
+#### Subject purchase assets
+
+Revision `739be91f0aacb` keeps the slot in the application shell and
+loads the checkout implementation only when that slot renders.
+The loading text uses the Subject view's locale. The existing private
+region still waits for hydration and a prepared signed-in session.
+The focused SSR case checked every locale, a signed-in cache, and
+the absence of private HTML and offer reads. The isolated client case
+verified the current credential, repeated transitions and an empty
+terminal page. Both passed. Broader unfiltered purchase assertions
+still include a checkout URL expectation that receives an order ID
+and a view heading assertion covering the loading state.
+
+C completed both production environments with the explicit Vite
+entry. Client output contains an 89.88 kB Subject purchase chunk,
+27.64 kB gzip. Server output contains a separate purchase chunk.
+The wrapper's original bare `vite` command failed before compilation.
+The explicit entry completed compilation in 73.073 seconds, then
+the wrapper failed returning its old declared directories. The build
+entry now declares the observed `apps/web/.cloudflare/output` tree.
+The placement suite passed 25 cases with the new command and output
+declaration. Its file still has three pre-existing unused names
+reported by lint. The updated end-to-end artifact return is unverified.
+The initial page's complete asset graph and hydration budget remain
+open. The emitted chunk's size is a component measurement.
+
+```sh
+cd apps/web
+bun run generate
+bun test tests/subject-offers-read-admission.test.tsx
+bun test tests/subject-purchase.test.ts --test-name-pattern 'the composed purchase slot'
+bun scripts/check-placement.ts --returns apps/web/dist --returns apps/web/.wrangler -- node node_modules/vite/bin/vite.js build --config vite.config.ts
+bun test scripts/check-placement.test.ts
+```
+
+[Client session case](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-root-purchase/read-admission.log) ·
+[Localized SSR case](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-root-purchase/slot-ssr.log) ·
+[Placement checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-root-purchase/placement.log) ·
+[Compiled asset log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/web-root-purchase/build-vite-entry.log#L2043)
+
 ### Current identity in the Book keyword closing packet
 
 `e90e2e517c3bf` confirms the stock rank's original singleton keyword

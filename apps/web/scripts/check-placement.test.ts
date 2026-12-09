@@ -812,8 +812,8 @@ const finiteRoutes = [
   { cwd: app, command: ['bun', 'scripts/cards.ts'], returns: ['apps/web/public/cards'] },
   {
     cwd: app,
-    command: ['vite', 'build', '--config', 'vite.config.ts'],
-    returns: ['apps/web/dist', 'apps/web/.wrangler'],
+    command: ['node', 'node_modules/vite/bin/vite.js', 'build', '--config', 'vite.config.ts'],
+    returns: ['apps/web/.cloudflare/output'],
   },
   { cwd: app, command: ['bun', 'scripts/isolated.ts', 'bun', 'test'], returns: [] },
   { cwd: resolve(root, 'packages/ui'), command: ['bun', 'scripts/isolated.ts', 'bun', 'test'], returns: [] },

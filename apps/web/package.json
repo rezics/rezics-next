@@ -9,7 +9,7 @@
     "storybook:deploy": "bun scripts/storybook-deploy.ts",
     "screenshots": "bun scripts/screenshots.ts",
     "record": "bun scripts/record.ts",
-    "build": "bun scripts/check-placement.ts --returns apps/web/dist --returns apps/web/.wrangler -- vite build --config vite.config.ts",
+    "build": "bun scripts/check-placement.ts --returns apps/web/.cloudflare/output -- node node_modules/vite/bin/vite.js build --config vite.config.ts",
     "check": "oxfmt --check . '!src/kernel/recorded/*.json' && bun scripts/check.ts --skip-format --test-command 'bun run test'",
     "check:release": "bun scripts/check.ts --release",
     "typecheck": "bun scripts/typecheck.ts",

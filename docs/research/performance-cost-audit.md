@@ -547,3 +547,32 @@ Source review on the performance branch at `88515b88f53b9`. These rows identify 
 | Zones resource metadata, owned lists and mounted membership | Native point and owned-list controls cover fixed selected results. The mounted union adds Collection work, retained state, exact ordered pages and current owner disclosure. Price operand fan-out and final proof separately from point metadata. | [Resource growth](../../services/kernel/test/zones/resource-growth.test.ts) and [membership growth](../../services/kernel/test/zones/growth-membership.test.ts) already declare 64/512/4,096 scales. Reuse them for the named operations and extend evidence to the still-open mounted page and privacy paths. |
 
 Run existing native fixtures first and add a `checkGrowth` capture at the mounted owner boundary when there is only a component or contract fixture. A common isolated setup can run the compatible selections together. Each operation still needs its own measured result for the agreed growth axes.
+
+### Zone growth and prerequisite checks
+
+B `mxfdwwqh-b11aa9a5` at `495ef9c3e4259` passed the mounted
+resource metadata and owned-list case at 64, 512 and 4,096.
+The file passed 12,380 assertions in 69.89 seconds. Its result
+remains valid independently of the combined command's exit 1.
+The membership growth file stopped before samples because a
+Subject control GET returned 503 while the Link projection was
+still pending.
+
+B `mxfe6fiy-7de9c109` staged the native Link readiness change at
+`739be91f0aacb`. The Subject setup reached the first mounted
+membership read, which returned 403 because the fixture had opened
+Collections and had omitted `zone_sources`. The selected command
+stopped on that assertion before starting any growth case.
+The next fixture uses the actual owner service to advance Link and
+opens `zone_sources` through the authorized API. It reuses the
+resource result and keeps current source admission in the asserted
+mounted path.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run.sh 495ef9c3e4259
+bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-repaired.sh 739be91f0aacb
+bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-gated.sh 739be91f0aacb
+```
+
+[Resource receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-495ef9c3e4259742bf51598cd9e7f76e6779563f.log#L573) ·
+[Mounted fixture refusal](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-repaired-739be91f0aacbcb72fe23c9bbb29486a151ab6da.log)
