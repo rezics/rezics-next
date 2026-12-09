@@ -7960,6 +7960,49 @@ took 462.76 seconds, with 422.62 seconds in host-pressure waits.
 [A source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-queue/paired-a/pair-a.jsonl) ·
 [Exact mixed and permit grades](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-dispatch-queue/paired-a/comparison.json)
 
+#### Share preparatory inputs for a waiting Book group
+
+`4448d257f2d1e` carries the Global Context input and Access clock
+from the existing composed opening into each anonymous request
+already waiting on the exact Book query. The roster closes before
+the native observation. Each member binds its own Access capability
+and deadline, takes its ordinary live permission decision, and
+uses current permission and platform state at disclosure. The
+existing one-second preparation lifetime applies. A late or fallback
+request opens independently. Direct Access overrides preserve the
+gate-only opening when the route lacks the installed eligibility
+preparation.
+
+B `mxfza8hs-cda8ccdc` ran two mounted cases at that revision with
+433 assertions and zero reruns. The eight-original group used one
+composed opening, with a second composed opening for its unrelated
+blocker. Its preparation submitted no separate Context or Access
+clock read between the group opening and the native rank opening.
+The group still ran independent permission checks and returned eight
+exact pages and distinct cursors. The same test covered individual
+continuation and linked Detail, durable Create and replay, both
+physical indexes, rebuild and current withdrawal. The second test
+confirmed zero platform reads for a queue refusal and the ordinary
+closed-gate response after admission.
+
+The local scheduler and permit suites passed 15 tests and 91
+assertions. `e08f19d645fee` narrows the existing SQL observer name
+type. Cached full-project typecheck still exited with errors in other
+files and reported none in the edited Search and Semantic files.
+The B command took 199.97 seconds after dependency preparation and
+reused all 2,523 SQL analyses. This proves fewer native submissions
+for preparation. Held-time savings and matched mixed capacity
+still require measurement on a materially larger candidate.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/run-book-opening.sh 4448d257f2d1e c,b
+bun test --cwd services/kernel test/search/stock-book-rank-openings.test.ts test/admission-yield.test.ts
+```
+
+[Mounted B result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-opening-4448d257f2d1-c,b.log) ·
+[Source-bound receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-opening-4448d257f2d1-c,b.jsonl) ·
+[Cached project typing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-opening-4448d257f2d1-final-types.log)
+
 #### Q30 exact quantity range acceptance
 
 Revision `0851294abe714` adds explicit decimal quantity ranges,
@@ -8707,6 +8750,64 @@ comparison.
 [Exact result parity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-index-cut/parity.log) ·
 [Probe command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-index-cut/run.sh)
 
+#### Consolidate the Fact erasure keys by home
+
+`081d5925106e0` replaces the two Fact erasure indexes with one
+unique B-tree on `(route / 16, erasure_key, route)`. Duplicate
+`(route, erasure_key)` still denotes the same unique key. Native
+Source capture and minimization already bind logical home and
+raw route range. The Source `xmin` read now uses the same exact
+predicate as minimization. Its raw route range remains available
+for physical pruning.
+
+On matched PostgreSQL 19 clones, the erasure-index pair occupied
+12,525,568 bytes and the candidate occupied 5,341,184 bytes.
+Ten reader outputs matched exactly. The native Source capture,
+minimizer and four-key retention seeks remained bounded. On a
+hot route with 32,768 additional Facts, the bare routed point
+examined 427 buffers on a hit after index consolidation. This
+counterexample required the explicit home operand on routed
+erasure seeks. On the real Source-version predicate, the original
+query used 440/424 buffers for a hit and miss. The candidate with
+both the home operand and the original route range used 4/3.
+It returned the same `xmin`, including after an update, and
+refused the wrong home.
+
+Eight native serializable sessions issued 960 transactions on
+each layout across 128 homes. The verified control committed
+951 and wrote 2,011,264 WAL bytes. The candidate committed 960
+and wrote 1,960,440 bytes. The earlier sample committed all 960
+in both arms. The checks bound the index-side conflict risk and
+give no full application throughput result.
+
+The tracked migration reproduced all 20 schema files exactly
+on local PostgreSQL 19 with native durability. Three mounted
+Subject Source cases passed with 46 assertions, including complete
+Book creation and replay, repeated role capture and interleaved
+independent-home commits. The mounted hidden-label cleanup also
+passed and announced its native canonical generation. The first
+local wrapper had omitted a worker PID from its wait and stopped
+the fixture early. The corrected run repeated only the interrupted
+cleanup cases. The broader crash/restart cleanup encountered a
+same-command Source custody refusal. The same native constraint
+refused at the parent `e08f19d645fee` in a fresh database with
+the original indexes. The parent trace identifies the Context
+directory page worker. Its home acknowledgement can register a
+retained Source disposition from a command without the native
+write basis that the receipt constraint requires. The owner needs
+to preserve that custody when carrying the minimization forward.
+Full cleanup acceptance remains open.
+Fifteen Fact B-trees remain. The broader six-to-eight index
+proposal still needs equivalent plans and write behavior for the
+remaining readers.
+
+[Plans, exact results, WAL and native concurrency](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-home-index/README.md) ·
+[Tracked migration and durability](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/migrate.log) ·
+[Mounted Source role result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/source-roles.log) ·
+[Mounted cleanup candidate](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/local-cleanup.log) ·
+[Parent cleanup comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/stock/local-cleanup.log) ·
+[Exact mounted command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/run.sh)
+
 ### Warm background refresh control
 
 B `mxfw5hv8-3229f3c2` at `78ff3f6eaa97e` ran the warm refresh
@@ -8876,6 +8977,32 @@ load, pre-parser memory and group RSS remain separate qualification.
 
 [Verified command and evidence](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/mounted-listener-capacity/final-receipt.md)
 
+#### Ordinary sustained shared-port workload
+
+At `081d5925106e0`, two production listener workers used the same
+loopback port, listener plan and shared parser reservation counter
+on a migrated PostgreSQL 19 fixture with durability enabled.
+The issuer ran 40 complete requests/s for 16 seconds over fresh
+connections. All 640 planned requests were sent and got their
+expected result, including 320 bounded JSON validations,
+240 signed missing-account refusals and 80 health checks.
+Both workers executed native Account reads on the shared port
+and held the assigned six and four PostgreSQL connections.
+
+Sampled parser reservations peaked at 524,288 bytes and reached
+zero after client drain. The full process RSS included both workers
+and the supervisor. It peaked at 1,523,768 KiB during startup and
+ranged from 1,226,908 to 1,375,296 KiB while the load ran. It settled
+at 1,242,456 KiB after drain. Both workers exited normally and all
+listener connections closed. This establishes the shared-port
+behavior and RSS under the measured ordinary request mix. The
+separate-port saturation receipt still provides the current evidence
+for full body and bearer reservations. Near-cap shared-port RSS,
+long-run memory and pre-parser buffering remain open. The publishers
+were outside this ingress fixture.
+
+[Driver, commands and shared-port receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/real-listener-mix/shared-port-ordinary/final-receipt.md)
+
 ### Current single-listener A diagnostic
 
 The single-arm runner binds `3bc9d061037ec` with the restored
@@ -8953,7 +9080,18 @@ FINAL with a condition-specific read on the original snapshot before
 changing freshness or disclosure. The original 750/150/100 acceptance
 remains open.
 
+The recorded first-page permit intervals through client drain used
+82,566 ms over 113 completed intervals with no trace overflow. Dividing
+by 312 exact first pages gives 264.63 occupied permit-ms per exact
+first page, including admitted failed work in the numerator. At that
+observed price, 150 first pages/s would need 39.70 concurrent Normal
+permits. The entire 32-permit pool can supply at most 213.33 ms per
+first page at that rate. The minimum saving is 19.4% even before
+continuations, linked Details, standalone Details and Create share the
+pool. This is a capacity screen at the observed work distribution.
+
 [A command and source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/native-a.jsonl) ·
 [Full grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/grade.json) ·
+[First-page permit trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/artifacts/candidate/search-permits.json) ·
 [Native 409 attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-continuation-origin/current-pin-a/3bc9d061037ec52a34a7b8480ae2d7e4b6bfd5a0/continuation-origin.json) ·
 [Matched engine recheck](#matched-a-decision-on-late-cut-recovery)
