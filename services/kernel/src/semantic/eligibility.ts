@@ -1,4 +1,5 @@
 import { withCompiledPermissionChecks } from '../access/permission.ts';
+import { usesAccessClient } from '../access/deadline.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentReadSnapshot } from './read.ts';
@@ -235,7 +236,7 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
       const input = { route: identity.route, context_id: identity.id };
       if (
         shared?.active &&
-        shared.client === client &&
+        usesAccessClient(client, shared.client) &&
         shared.time === time &&
         actor.kind === 'anonymous' &&
         action === 'subject:read' &&
