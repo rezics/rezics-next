@@ -21,7 +21,7 @@ const members: CollectionMember[] = [2, 3].map((n) => ({
     creator: [{ kind: 'item', id: id(n + 10), labels: { en: 'Same name', ja: '同名' } }],
     date: [{ kind: 'time', year: 2024, month: 2 }],
     code: [{ kind: 'code', value: 'A-17' }],
-    quantity: [{ kind: 'quantity', amount: 95, unit: 'min' }],
+    quantity: [{ kind: 'quantity', amount: '95', unit: 'min' }],
     ignored: [{ kind: 'code', value: 'Unselected' }],
   },
 }));

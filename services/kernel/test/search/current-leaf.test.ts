@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import type { FilterRange } from '@rezics/filter';
+import { searchQuantityFacet } from '../../src/semantic/search-quantity.ts';
 import { holdsCurrentStatements, holdsCurrentType } from '../../src/search/current-leaf.ts';
 import { compileCurrentFilter } from '../../src/search/current-filter-plan.ts';
 import type { FactClause } from '../../src/search/disclosure/check.ts';
@@ -13,8 +15,8 @@ const statement = (overrides: Partial<IndexedStatement> = {}): IndexedStatement 
 });
 const time = (year: number): IndexedStatement => statement({ facet: { kind: 'time', year } });
 const quantity = (amount: number, unit = 'unit:MIN'): IndexedStatement =>
-  statement({ facet: { kind: 'quantity', amount, unit } });
-const range = (bounds: { gte?: number; lte?: number; unit?: string }): StatementClause => ({
+  statement({ facet: { kind: 'quantity', amount: String(amount), indexedAmount: amount, unit } });
+const range = (bounds: FilterRange): StatementClause => ({
   facet: 'statement',
   property: 'schema:code',
   range: bounds,
@@ -127,6 +129,21 @@ test('non-finite time and quantity values never satisfy ranges, even when compar
   }
 });
 
+test('exact ranges distinguish native point values that share one double', () => {
+  const unit = 'unit:MIN';
+  const [below, exact, above] = ['0.99999999999999999', '1', '1.00000000000000001'].map((amount) =>
+    statement({ facet: searchQuantityFacet(amount, unit, {}) }),
+  );
+  const bounds = { type: 'quantity' as const, unit, gte: '1', lte: '1' };
+  expect(holdsCurrentStatements([below!], range(bounds))).toBe(false);
+  expect(holdsCurrentStatements([exact!], range(bounds))).toBe(true);
+  expect(holdsCurrentStatements([above!], range(bounds))).toBe(false);
+  expect(holdsCurrentStatements([above!], range({ type: 'quantity', unit, gte: '1.00000000000000001' }))).toBe(true);
+  expect(holdsCurrentStatements([above!], range({ unit, gte: 1 }))).toBe('not_proven');
+  const nonPoint = statement({ facet: searchQuantityFacet('1', unit, { lowerBound: '0.5' }) });
+  expect(holdsCurrentStatements([nonPoint], range(bounds))).toBe('not_proven');
+});
+
 test('qualifier clauses are ALL required, each accepting any of its exact in-values', () => {
   expect(holdsCurrentStatements([statement({ qualifiers: [role, credit] })], qualified)).toBe(true);
   expect(
@@ -174,7 +191,7 @@ test('range and qualifiers must hold on the same statement too', () => {
   expect(holdsCurrentStatements([both], clause)).toBe(true);
   expect(
     holdsCurrentStatements(
-      [quantity(30), { ...both, facet: { kind: 'quantity', amount: 61, unit: 'unit:MIN' } }],
+      [quantity(30), { ...both, facet: { kind: 'quantity', amount: '61', indexedAmount: 61, unit: 'unit:MIN' } }],
       clause,
     ),
   ).toBe(false);
@@ -227,7 +244,10 @@ test('matching leaves never mutate frozen types, clauses, statement arrays or ne
   const types = Object.freeze(['schema:Book', 'schema:Book']);
   const typeClause = Object.freeze({ facet: 'type' as const, values: types });
   const entries = [
-    statement({ facet: { kind: 'quantity', amount: 45, unit: 'unit:MIN' }, qualifiers: [role, credit] }),
+    statement({
+      facet: { kind: 'quantity', amount: '45', indexedAmount: 45, unit: 'unit:MIN' },
+      qualifiers: [role, credit],
+    }),
   ];
   const clause: StatementClause = {
     ...range({ gte: 30, lte: 60, unit: 'unit:MIN' }),

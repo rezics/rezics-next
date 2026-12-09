@@ -9,6 +9,7 @@ import { locales } from '../paraglide/runtime.js';
 import type { ConditionMetadata } from './condition-editor-model';
 import { searchQuantityUnitText } from './condition-quantity';
 import { parseConditionRangeDraft } from './condition-range-input';
+import { quantityRange } from './refinement/range-draft';
 import { localizedLabel } from './results';
 
 const weightProperty = 'rezics:sourceTagWeight';
@@ -60,11 +61,7 @@ export function ConceptWeightRange({
         if (lower.value !== undefined || upper.value !== undefined)
           next.push({
             property: weightProperty,
-            range: {
-              unit,
-              ...(lower.value !== undefined ? { gte: lower.value } : {}),
-              ...(upper.value !== undefined ? { lte: upper.value } : {}),
-            },
+            range: quantityRange(weightProperty, unit, lower.value?.toString(), upper.value?.toString()),
           });
         onChange(next);
       }}

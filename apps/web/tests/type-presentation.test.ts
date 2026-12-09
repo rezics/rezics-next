@@ -140,7 +140,7 @@ test('both actual callers honor supplied released geometry and ordered facts, wi
   const facts: Record<string, Fact[]> = {
     'schema:datePublished': [{ kind: 'time', year: 2020 }],
     'schema:author': [{ kind: 'item', id: id(100), labels: { ja: '作者' } }],
-    'schema:duration': [{ kind: 'quantity', amount: 90, unit: 'min' }],
+    'schema:duration': [{ kind: 'quantity', amount: '90', unit: 'min' }],
     'schema:genre': [{ kind: 'code', value: 'Fable' }],
     'schema:unselected': [{ kind: 'code', value: 'Do not disclose this value' }],
   };
@@ -180,8 +180,8 @@ test('supplied facts retain the four-value and three-per-property bounds and fac
     facts: {
       'schema:genre': ['First', 'Second', 'Third', 'Fourth must stay hidden'].map((value) => ({ kind: 'code', value })),
       'schema:duration': [
-        { kind: 'quantity', amount: 90, unit: 'min' },
-        { kind: 'quantity', amount: 91, unit: 'min' },
+        { kind: 'quantity', amount: '90', unit: 'min' },
+        { kind: 'quantity', amount: '91', unit: 'min' },
       ],
     },
   };
@@ -193,7 +193,7 @@ test('supplied facts retain the four-value and three-per-property bounds and fac
     {
       ...member,
       publicRating: { score: NaN },
-      facts: { 'schema:duration': [{ kind: 'quantity', amount: Infinity, unit: 'min' }] },
+      facts: { 'schema:duration': [{ kind: 'quantity', amount: 'Infinity', unit: 'min' }] },
     },
   ]);
   expect(invalid).not.toContain('Infinity');
@@ -204,8 +204,8 @@ test('supplied facts retain the four-value and three-per-property bounds and fac
     {
       ...hit('schema:TVSeries'),
       facts: {
-        'schema:numberOfEpisodes': [{ kind: 'quantity', amount: 12, unit: '' }],
-        'schema:duration': [{ kind: 'quantity', amount: 24, unit: 'min' }],
+        'schema:numberOfEpisodes': [{ kind: 'quantity', amount: '12', unit: '' }],
+        'schema:duration': [{ kind: 'quantity', amount: '24', unit: 'min' }],
       },
     },
   ]);

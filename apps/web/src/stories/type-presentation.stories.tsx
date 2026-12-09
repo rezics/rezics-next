@@ -12,7 +12,7 @@ const hits: ResultHit[] = [
     id: '00000000-0000-4000-8000-000000000002',
     type: 'schema:Movie',
     labels: { en: 'Across the river' },
-    facts: { 'schema:duration': [{ kind: 'quantity', amount: 90, unit: 'min' }] },
+    facts: { 'schema:duration': [{ kind: 'quantity', amount: '90', unit: 'min' }] },
   },
   { id: '00000000-0000-4000-8000-000000000003', type: 'schema:MusicAlbum', labels: { en: 'Evening variations' } },
 ];

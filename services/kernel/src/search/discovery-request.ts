@@ -75,7 +75,7 @@ export function isBookViewRequest(request: MixedDiscoveryRequest): boolean {
           'statement' in leaf &&
           leaf.statement.property === 'schema:wordCount' &&
           'range' in leaf.statement &&
-          leaf.statement.range.type !== 'time' &&
+          leaf.statement.range.type === undefined &&
           leaf.statement.range.unit === '1' &&
           Object.keys(leaf.statement).every((key) => key === 'property' || key === 'range') &&
           Object.keys(leaf.statement.range).every((key) => ['unit', 'gte', 'lte'].includes(key)),

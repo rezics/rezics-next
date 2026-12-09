@@ -20,7 +20,7 @@ const bookFacts: NonNullable<CollectionMember['facts']> = {
   'schema:author': [{ kind: 'item', id: 'author', labels: { en: 'Supplied author' } }],
 };
 const filmFacts: NonNullable<CollectionMember['facts']> = {
-  'schema:duration': [{ kind: 'quantity', amount: 95, unit: 'min' }],
+  'schema:duration': [{ kind: 'quantity', amount: '95', unit: 'min' }],
   'schema:director': [{ kind: 'item', id: 'director', labels: { en: 'Supplied director' } }],
 };
 const supplied = [

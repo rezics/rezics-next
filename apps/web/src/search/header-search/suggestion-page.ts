@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import type { SuggestionResult } from '../suggestions';
 import { admitSuggestionWorkContexts, suggestionWorkContextSchema } from '../suggestion-context';
+import { quantityAmount } from '../quantity-amount';
 
 type NativeSuggestionPage = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$suggest']['get']>>['data']>;
 
@@ -35,7 +36,7 @@ const summary: v.GenericSchema<NonNullable<NativeSuggestionPage['subjects'][numb
 const fact = v.variant('kind', [
   v.strictObject({ kind: v.literal('item'), id, labels: textMap }),
   v.strictObject({ kind: v.literal('time'), year: v.pipe(v.number(), v.integer()) }),
-  v.strictObject({ kind: v.literal('quantity'), amount: v.pipe(v.number(), v.finite()), unit: v.string() }),
+  v.strictObject({ kind: v.literal('quantity'), amount: quantityAmount, unit: v.string() }),
   v.strictObject({ kind: v.literal('code'), value: v.string() }),
 ]);
 const subject: v.GenericSchema<SuggestionResult['subjects'][number]> = v.strictObject({

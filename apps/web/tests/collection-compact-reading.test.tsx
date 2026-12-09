@@ -32,7 +32,7 @@ const members: CollectionMember[] = [2, 3, 5].map((n) => ({
     creator: [10, 11, 12].map((n) => ({ kind: 'item', id: id(n), labels: { en: 'Same name' } })),
     date: [1943, 1944, 1945].map((year) => ({ kind: 'time', year })),
     code: ['FIRST', 'SECOND', 'THIRD'].map((value) => ({ kind: 'code', value })),
-    quantity: [90, 91, 92].map((amount) => ({ kind: 'quantity', amount, unit: 'min' })),
+    quantity: [90, 91, 92].map((amount) => ({ kind: 'quantity', amount: String(amount), unit: 'min' })),
   },
 }));
 const presentations = { work: { imageAspect: 'portrait' as const, keyFacts: ['creator', 'date', 'code', 'quantity'] } };

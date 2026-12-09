@@ -969,7 +969,7 @@ function singlePublishedBookKeyword(filter: DiscoveryConsumerCaptureInput['filte
     const { statement } = node;
     if (statement.property === 'schema:keywords' && 'in' in statement && statement.in.length === 1)
       value = statement.in[0];
-    if (statement.property === 'schema:wordCount' && 'range' in statement && statement.range.type !== 'time')
+    if (statement.property === 'schema:wordCount' && 'range' in statement && statement.range.type === undefined)
       wordCount = statement.range;
   }
   if (value && routeOf(value) !== null && wordCount) return { value, wordCount };

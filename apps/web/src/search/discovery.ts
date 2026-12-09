@@ -17,6 +17,7 @@ import { readSearchPage } from './search-request';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { currentEvidenceMatches, evidencePageWithinLimit, matchEvidenceSchema } from './match-evidence';
 import { admitWorkContext, isWorkContextShape } from './work-context/admission';
+import { quantityAmount } from './quantity-amount';
 
 type NativeSearchResponse = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$search']['post']>>['data']>;
 type NativePage = Extract<NativeSearchResponse, { subjects: unknown }>;
@@ -82,7 +83,7 @@ const fact: v.GenericSchema<NonNullable<NativeHit['facts']>[string][number]> = v
     }),
     v.check((value) => isCalendarDate(value)),
   ),
-  v.object({ kind: v.literal('quantity'), amount: v.pipe(v.number(), v.finite()), unit: v.string() }),
+  v.object({ kind: v.literal('quantity'), amount: quantityAmount, unit: v.string() }),
   v.object({ kind: v.literal('code'), value: v.string() }),
 ]);
 const displayRating = v.pipe(

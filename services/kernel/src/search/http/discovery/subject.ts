@@ -66,7 +66,7 @@ function discoveryFact() {
         },
         closed,
       ),
-      t.Object({ kind: t.Literal('quantity'), amount: t.Number(), unit: t.String() }, closed),
+      t.Object({ kind: t.Literal('quantity'), amount: t.String({ maxLength: 127 }), unit: t.String() }, closed),
       t.Object({ kind: t.Literal('code'), value: t.String() }, closed),
     ]),
   );

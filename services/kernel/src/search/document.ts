@@ -2,7 +2,13 @@ import { subjectMatchText, type MatchAtom } from './match-atoms.ts';
 import { calendarInterval, isCalendarDate } from '@rezics/filter';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { normalizePublicRatingFigure } from './rating-source.ts';
-import { subjectPartition, type IndexedStatement, type IndexedSubject, type SubjectSnapshot } from './source.ts';
+import {
+  subjectPartition,
+  validQuantityFacet,
+  type IndexedStatement,
+  type IndexedSubject,
+  type SubjectSnapshot,
+} from './source.ts';
 import { DOCUMENT_TEXT_COST, DOCUMENT_TEXT_RECIPE } from './document-text.ts';
 import { COMPLETE_BOOK_KEYWORDS } from './book-keyword-pruning.ts';
 import { creditSearchFields, type CreditedNameDocument, type CreditSearchFields } from './credit-search-document.ts';
@@ -95,7 +101,9 @@ function statementFact(statement: IndexedStatement): SubjectFact | undefined {
         qualifiers,
       };
     case 'quantity':
-      return { property, amount: facet.amount, unit: facet.unit, qualifiers };
+      return facet.indexedAmount === undefined
+        ? undefined
+        : { property, amount: facet.indexedAmount, unit: facet.unit, qualifiers };
     case 'quantity-unproven':
     case 'time-unproven':
       return undefined;
@@ -344,7 +352,7 @@ export function validateIndexObservation(
         !['item', 'code', 'time', 'time-unproven', 'quantity', 'quantity-unproven'].includes(facet.kind) ||
         (facet.kind === 'time-unproven' && Object.keys(facet).length !== 1) ||
         (facet.kind === 'time' && !isCalendarDate(facet)) ||
-        (facet.kind === 'quantity' && (!Number.isFinite(facet.amount) || typeof facet.unit !== 'string')) ||
+        (facet.kind === 'quantity' && !validQuantityFacet(facet)) ||
         (facet.kind === 'quantity-unproven' && typeof facet.unit !== 'string')
       )
         throw new TypeError('Source snapshot contains invalid facet state');

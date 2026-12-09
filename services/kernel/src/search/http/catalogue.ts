@@ -43,7 +43,7 @@ export const FactSchema = t.Union([
     },
     object,
   ),
-  t.Object({ kind: t.Literal('quantity'), amount: t.Number(), unit: t.String() }, object),
+  t.Object({ kind: t.Literal('quantity'), amount: t.String({ maxLength: 127 }), unit: t.String() }, object),
   t.Object({ kind: t.Literal('code'), value: t.String() }, object),
 ]);
 const publicLabel = t.Object({ value: t.String(), language: t.String() }, object);

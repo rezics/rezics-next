@@ -39,3 +39,29 @@ test('compiles to named filter clauses with lineage', () => {
     bool: { must_not: [{ terms: { type: ['schema:Book'], _name: 'f0' } }] },
   });
 });
+
+test('exact quantities retain candidates in both polarities without weakening a required type', () => {
+  const height = {
+    statement: {
+      property: 'schema:height',
+      range: { type: 'quantity', unit: 'wd:Q11573', gte: '1.00000000000000001' },
+    },
+  };
+  for (const condition of [height, { not: height }]) {
+    const compiled = compileFilter(parseFilter({ and: [leaf, condition] }), { prefix: 'f' });
+    expect(compiled.query).toEqual({
+      bool: {
+        filter: [{ terms: { type: ['schema:Book'], _name: 'f0' } }, { match_all: { _name: 'f1' } }],
+      },
+    });
+    expect(compiled.leaves[1]?.negated).toBe('not' in condition);
+  }
+  expect(compileFilter(parseFilter({ not: { or: [leaf, height] } }), { prefix: 'f' }).query).toEqual({
+    bool: {
+      filter: [
+        { bool: { must_not: [{ terms: { type: ['schema:Book'], _name: 'f0' } }] } },
+        { match_all: { _name: 'f1' } },
+      ],
+    },
+  });
+});

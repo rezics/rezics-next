@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import { isCalendarDate } from '@rezics/filter';
 import { parseListPresentation } from '@rezics/ui/cover';
 import type { Fact } from '../../../search/results';
+import { quantityAmount } from '../../../search/quantity-amount';
 
 const text = v.pipe(v.string(), v.maxLength(320));
 const property = v.pipe(v.string(), v.minLength(1), v.maxLength(160));
@@ -31,7 +32,7 @@ const fact: v.GenericSchema<Fact> = v.variant('kind', [
     }),
     v.check((value) => isCalendarDate(value)),
   ),
-  v.strictObject({ kind: v.literal('quantity'), amount: v.pipe(v.number(), v.finite()), unit: text }),
+  v.strictObject({ kind: v.literal('quantity'), amount: quantityAmount, unit: text }),
   v.strictObject({ kind: v.literal('code'), value: text }),
 ]);
 const facts = v.pipe(

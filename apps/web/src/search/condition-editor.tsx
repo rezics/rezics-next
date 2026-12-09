@@ -20,6 +20,7 @@ import { useWorkspaceAdmission, useReaderAddress } from '../session/reader';
 import { conditionPresetCatalogue, type ConditionPresetCatalogue } from './condition-preset-model';
 import { ConditionPresetName } from './condition-preset';
 import { ConditionRangeInput } from './condition-range-input';
+import { quantityRange } from './refinement/range-draft';
 import { ConditionCalendarRangeEditor } from './condition-calendar-range';
 import { ConditionRangeMode } from './condition-range-mode';
 import { quantityUnitChangeNeedsConfirmation, searchQuantityUnitText } from './condition-quantity';
@@ -565,7 +566,11 @@ function QualifierRangeFields({
   useEffect(() => {
     if (currentUnitChange && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [currentUnitChange]);
-  const replaceUnit = (unit: string) => onChange({ property: qualifier.property, range: { ...qualifier.range, unit } });
+  const replaceUnit = (unit: string) =>
+    onChange({
+      property: qualifier.property,
+      range: quantityRange(qualifier.property, unit, qualifier.range.gte?.toString(), qualifier.range.lte?.toString()),
+    });
   return (
     <>
       {(['gte', 'lte'] as const).map((bound) => {
@@ -581,11 +586,17 @@ function QualifierRangeFields({
                 locale={context.locale}
                 label={label}
                 value={qualifier.range[bound]}
-                onValue={(number) => {
-                  const range = { ...qualifier.range };
-                  if (number === undefined) delete range[bound];
-                  else range[bound] = number;
-                  onChange({ property: qualifier.property, range });
+                onValue={(value) => {
+                  const { gte, lte } = { ...qualifier.range, [bound]: value };
+                  onChange({
+                    property: qualifier.property,
+                    range: quantityRange(
+                      qualifier.property,
+                      qualifier.range.unit ?? '',
+                      gte?.toString(),
+                      lte?.toString(),
+                    ),
+                  });
                 }}
               />
             )}
@@ -920,6 +931,11 @@ function NodeEditor({
   };
   const replaceRangeUnit = (unit: string | undefined) => {
     if (!range || range.type === 'time') return;
+    if (property && (definition?.datatype === 'quantity' || range.type === 'quantity')) {
+      replaceStatement({ range: quantityRange(property, unit ?? '', range.gte?.toString(), range.lte?.toString()) });
+      return;
+    }
+    if (range.type === 'quantity') return;
     const next = { ...range };
     if (unit === undefined) delete next.unit;
     else next.unit = unit;
@@ -1204,10 +1220,18 @@ function NodeEditor({
                             locale={context.locale}
                             label={label}
                             value={range[bound]}
-                            onValue={(number) => {
+                            onValue={(value) => {
+                              if (definition?.datatype === 'quantity') {
+                                const { gte, lte } = { ...range, [bound]: value };
+                                replaceStatement({
+                                  range: quantityRange(property!, range.unit ?? '', gte?.toString(), lte?.toString()),
+                                });
+                                return;
+                              }
+                              if (range.type === 'quantity' || typeof value === 'string') return;
                               const next = { ...range };
-                              if (number === undefined) delete next[bound];
-                              else next[bound] = number;
+                              if (value === undefined) delete next[bound];
+                              else next[bound] = value;
                               replaceStatement({ range: next });
                             }}
                           />

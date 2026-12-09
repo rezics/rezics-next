@@ -3,6 +3,7 @@ import { SearchUnavailableError } from './opensearch.ts';
 import {
   SUBJECT_CANDIDATE_BATCH,
   subjectPartition,
+  validQuantityFacet,
   type BookSourcePosition,
   type IndexedSubject,
   type SubjectAnchor,
@@ -55,10 +56,7 @@ function statement(value: unknown): boolean {
     (facet.kind === 'time' && isCalendarDate(facet)) ||
     (facet.kind === 'time-unproven' && Object.keys(facet).length === 1) ||
     (facet.kind === 'quantity-unproven' && typeof facet.unit === 'string') ||
-    (facet.kind === 'quantity' &&
-      typeof facet.amount === 'number' &&
-      Number.isFinite(facet.amount) &&
-      typeof facet.unit === 'string')
+    (facet.kind === 'quantity' && validQuantityFacet(facet))
   );
 }
 

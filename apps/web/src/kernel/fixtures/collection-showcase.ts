@@ -283,7 +283,8 @@ export function reviewFacts(entry: ReviewItem): Facts {
       { kind: 'item', id: entry.creator.id, labels: { en: entry.creator.label } },
     ];
   if (entry.year !== undefined) facts['schema:datePublished'] = [{ kind: 'time', year: entry.year }];
-  if (entry.words !== undefined) facts['schema:wordCount'] = [{ kind: 'quantity', amount: entry.words, unit: '1' }];
+  if (entry.words !== undefined)
+    facts['schema:wordCount'] = [{ kind: 'quantity', amount: String(entry.words), unit: '1' }];
   if (entry.genre) facts['schema:genre'] = [{ kind: 'item', id: entry.genre.id, labels: { en: entry.genre.label } }];
   return facts;
 }

@@ -30,7 +30,7 @@ const rows = types.map((type, index) => ({
   kind: 'dynamic',
   subjectId: `original-${index}`,
   subject: { id: `subject-${index}`, type, label: `Title ${index}` },
-  facts: { [properties[index]!]: [{ kind: 'quantity', amount: index + 10, unit: '1' }] },
+  facts: { [properties[index]!]: [{ kind: 'quantity', amount: String(index + 10), unit: '1' }] },
 }));
 const reads: URL[] = [];
 const client = createKernelClient('https://kernel.test', {

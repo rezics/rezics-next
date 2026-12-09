@@ -42,11 +42,11 @@ bunTest.serial(
       const result = measured.value;
       expect(result.members.map((m) => m.subjectId)).toEqual([book, film, recipe, plain, book]);
       expect(result.members.map((m) => m.facts)).toEqual([
-        { 'schema:wordCount': [{ kind: 'quantity', amount: 123, unit: '1' }] },
-        { 'schema:duration': [{ kind: 'quantity', amount: 5400, unit: 'http://www.wikidata.org/entity/Q11574' }] },
-        { 'schema:cookTime': [{ kind: 'quantity', amount: 25, unit: 'http://www.wikidata.org/entity/Q7727' }] },
+        { 'schema:wordCount': [{ kind: 'quantity', amount: '123', unit: '1' }] },
+        { 'schema:duration': [{ kind: 'quantity', amount: '5400', unit: 'http://www.wikidata.org/entity/Q11574' }] },
+        { 'schema:cookTime': [{ kind: 'quantity', amount: '25', unit: 'http://www.wikidata.org/entity/Q7727' }] },
         {},
-        { 'schema:wordCount': [{ kind: 'quantity', amount: 123, unit: '1' }] },
+        { 'schema:wordCount': [{ kind: 'quantity', amount: '123', unit: '1' }] },
       ]);
       for (const member of result.members) expect(member.subject.id).toBe(member.subjectId);
       expect(measured.capture.statements).not.toContain(detailSQL.sql);
@@ -262,7 +262,7 @@ bunTest.serial(
         subjectId: book,
         facts: {
           'schema:author': [{ kind: 'item', id: author, labels: { fr: 'Auteur' } }],
-          'schema:wordCount': [{ kind: 'quantity', amount: 40, unit: '1' }],
+          'schema:wordCount': [{ kind: 'quantity', amount: '40', unit: '1' }],
         },
       });
       expect(shelf.body.viewerFacts).toMatchObject({
@@ -307,7 +307,7 @@ bunTest.serial(
         { 'accept-language': 'fr' },
       );
       expect(refreshed.body.libraryEntries[0]!.facts).toEqual({
-        'schema:wordCount': [{ kind: 'quantity', amount: 40, unit: '1' }],
+        'schema:wordCount': [{ kind: 'quantity', amount: '40', unit: '1' }],
       });
     } finally {
       await f.close();
@@ -376,7 +376,7 @@ bunTest.serial(
       });
       const result = await page(await f.get(collection.id, 'FULL', null));
       expect(result.members.map((m) => m.subjectId)).toEqual([book, imported.id]);
-      expect(result.members[0]!.facts).toEqual({ 'schema:wordCount': [{ kind: 'quantity', amount: 5, unit: '1' }] });
+      expect(result.members[0]!.facts).toEqual({ 'schema:wordCount': [{ kind: 'quantity', amount: '5', unit: '1' }] });
       expect(result.members[1]!.facts).toEqual({});
       expect(JSON.stringify(result)).not.toContain(author);
       expect(JSON.stringify(result)).not.toContain('Withheld related name');

@@ -202,7 +202,11 @@ test('nonoverflow values, ranges, units, qualifiers and types use current snapsh
       [role, language].map((q) => ({ property: q.property, value: q.in[0]! })),
     ),
     { property: 'schema:datePublished', value: 'year', facet: { kind: 'time', year: 2026 } },
-    { property: 'schema:totalTime', value: 'time', facet: { kind: 'quantity', amount: 45, unit: 'unit:MIN' } },
+    {
+      property: 'schema:totalTime',
+      value: 'time',
+      facet: { kind: 'quantity', amount: '45', indexedAmount: 45, unit: 'unit:MIN' },
+    },
   ];
   const b = { ...a, id: id(2), statements: a.statements.map((s) => ({ ...s, qualifiers: [] })) };
   const c = {

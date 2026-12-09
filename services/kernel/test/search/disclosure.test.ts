@@ -236,7 +236,7 @@ test('range and qualifier rechecks require one current statement with the right 
   ): IndexedSubject['statements'][number] => ({
     property: 'schema:totalTime',
     value: 'quantity',
-    facet: { kind: 'quantity', amount, unit },
+    facet: { kind: 'quantity', amount: String(amount), indexedAmount: amount, unit },
     qualifiers: roles,
   });
   const statements = [

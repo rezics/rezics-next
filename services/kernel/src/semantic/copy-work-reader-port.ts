@@ -29,7 +29,7 @@ export type CopyWorkListPresentationOptions = Readonly<{ languages?: readonly st
 export type CopyWorkListFact =
   | Readonly<{ kind: 'item'; id: string; labels: Record<string, string> }>
   | Readonly<{ kind: 'time'; year: number; month?: number; day?: number }>
-  | Readonly<{ kind: 'quantity'; amount: number; unit: string }>
+  | Readonly<{ kind: 'quantity'; amount: string; unit: string }>
   | Readonly<{ kind: 'code'; value: string }>;
 
 export type CopyWorkPendingFact = Exclude<CopyWorkListFact, { kind: 'item' }> | Readonly<{ kind: 'item'; id: string }>;
@@ -40,7 +40,7 @@ export type CopyWorkIndexedStatement = Readonly<{
   facet?:
     | Readonly<{ kind: 'item' | 'code' }>
     | Readonly<{ kind: 'time'; year: number; month?: number; day?: number }>
-    | Readonly<{ kind: 'quantity'; amount: number; unit: string }>;
+    | Readonly<{ kind: 'quantity'; amount: string; unit: string; indexedAmount?: number }>;
 }>;
 
 export type CopyWorkWorkKind = 'work' | 'release' | 'recording';

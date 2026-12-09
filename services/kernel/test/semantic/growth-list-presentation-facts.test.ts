@@ -185,7 +185,7 @@ test('native list page includes positive, denied, tuple, related, sparse, race a
         const result = await readListPresentationFacts(deps, page, { languages: ['en'] });
         expect(result.get(publicId)).toEqual({
           id: publicId,
-          facts: { 'schema:wordCount': [{ kind: 'quantity', amount: 12345, unit: '1' }] },
+          facts: { 'schema:wordCount': [{ kind: 'quantity', amount: '12345', unit: '1' }] },
         });
         for (const id of [related, sparse, imported.id]) expect(result.get(id)).toEqual({ id, facts: {} });
         expect(result.get(hidden)).toBeNull();

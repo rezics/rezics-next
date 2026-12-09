@@ -25,7 +25,7 @@ const child = id(21);
 const quantity = (property: string, amount: number, unit = '1'): IndexedStatement => ({
   property,
   value: String(amount),
-  facet: { kind: 'quantity', amount, unit },
+  facet: { kind: 'quantity', amount: String(amount), indexedAmount: amount, unit },
 });
 const item = (property: string, value: string, qualifiers?: IndexedStatement['qualifiers']): IndexedStatement => ({
   property,
@@ -59,7 +59,11 @@ const books = [
     item('wdt:P7937', ln),
     item('schema:keywords', harem),
     item('schema:genre', fantasy, [
-      { property: 'rezics:sourceTagWeight', value: '3', facet: { kind: 'quantity', amount: 3, unit: '1' } },
+      {
+        property: 'rezics:sourceTagWeight',
+        value: '3',
+        facet: { kind: 'quantity', amount: '3', indexedAmount: 3, unit: '1' },
+      },
       { property: 'rezics:sourceTagWeightMetric', value: 'vndbTagsRating' },
       { property: 'rezics:spoilerLevel', value: '0' },
     ]),
@@ -79,13 +83,21 @@ const books = [
   subject('B-pages', 5, 'schema:Book', [quantity('schema:numberOfPages', 1_200_001), item('wdt:P7937', ln)]),
   subject('B-movie', 6, 'schema:Movie', [
     item('schema:genre', fantasy, [
-      { property: 'rezics:sourceTagWeight', value: '4', facet: { kind: 'quantity', amount: 4, unit: '1' } },
+      {
+        property: 'rezics:sourceTagWeight',
+        value: '4',
+        facet: { kind: 'quantity', amount: '4', indexedAmount: 4, unit: '1' },
+      },
     ]),
   ]),
   subject('B-split', 7, 'schema:Book', [
     item('schema:genre', fantasy),
     item('schema:genre', otherTag, [
-      { property: 'rezics:sourceTagWeight', value: '5', facet: { kind: 'quantity', amount: 5, unit: '1' } },
+      {
+        property: 'rezics:sourceTagWeight',
+        value: '5',
+        facet: { kind: 'quantity', amount: '5', indexedAmount: 5, unit: '1' },
+      },
     ]),
   ]),
   subject('B-child', 8, 'schema:Book', [item('schema:genre', child)]),

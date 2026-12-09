@@ -72,15 +72,17 @@ test('native released book film and recipe list facts come from actual adopted v
     });
     expect(values.get(book)).toEqual({
       id: book,
-      facts: { 'schema:wordCount': [{ kind: 'quantity', amount: 1000001, unit: '1' }] },
+      facts: { 'schema:wordCount': [{ kind: 'quantity', amount: '1000001', unit: '1' }] },
     });
     expect(values.get(film)).toEqual({
       id: film,
-      facts: { 'schema:duration': [{ kind: 'quantity', amount: 5400, unit: 'http://www.wikidata.org/entity/Q11574' }] },
+      facts: {
+        'schema:duration': [{ kind: 'quantity', amount: '5400', unit: 'http://www.wikidata.org/entity/Q11574' }],
+      },
     });
     expect(values.get(recipe)).toEqual({
       id: recipe,
-      facts: { 'schema:cookTime': [{ kind: 'quantity', amount: 25, unit: 'http://www.wikidata.org/entity/Q7727' }] },
+      facts: { 'schema:cookTime': [{ kind: 'quantity', amount: '25', unit: 'http://www.wikidata.org/entity/Q7727' }] },
     });
     expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
   } finally {
@@ -143,7 +145,7 @@ test('native current withholding conceals the subject rather than leaking siblin
     const id = await f.create('schema:Book', { 'schema:wordCount': { amount: '+12345', unit: '1' } });
     expect(
       (await readListPresentationFacts(await f.deps('anonymous'), [id])).get(id)?.facts['schema:wordCount'],
-    ).toEqual([{ kind: 'quantity', amount: 12345, unit: '1' }]);
+    ).toEqual([{ kind: 'quantity', amount: '12345', unit: '1' }]);
     await f.hide(id);
     expect((await readListPresentationFacts(await f.deps('anonymous'), [id])).get(id)).toBeNull();
   } finally {

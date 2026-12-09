@@ -57,7 +57,11 @@ const subjects = [
     published(1974),
     published(1974),
     { property: 'schema:inLanguage', value: 'en', facet: { kind: 'code' } },
-    { property: 'schema:numberOfPages', value: '+387', facet: { kind: 'quantity', amount: 387, unit: '1' } },
+    {
+      property: 'schema:numberOfPages',
+      value: '+387',
+      facet: { kind: 'quantity', amount: '387', indexedAmount: 387, unit: '1' },
+    },
     { property: 'schema:alternateName', value: 'Anarres' },
   ]),
   subject(id(2), 'schema:Book', { en: 'The Dispossessed' }, [
@@ -169,7 +173,7 @@ test('search hits carry the requested facts in source order without duplicates',
         ],
         'schema:datePublished': [{ kind: 'time', year: 1974 }],
         'schema:inLanguage': [{ kind: 'code', value: 'en' }],
-        'schema:numberOfPages': [{ kind: 'quantity', amount: 387, unit: '1' }],
+        'schema:numberOfPages': [{ kind: 'quantity', amount: '387', unit: '1' }],
       },
     ],
     [

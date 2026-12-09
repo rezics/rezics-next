@@ -1,4 +1,4 @@
-import type { FilterQualifier, SpoilerThreshold } from '@rezics/filter';
+import { canonicalQuantityDecimal, compareDecimals, type FilterQualifier, type SpoilerThreshold } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CalendarDate } from '@rezics/filter';
 import type { AccessClient } from '../request/access.ts';
@@ -83,8 +83,23 @@ export type NativeWorkLinkEvidence = Readonly<{
 export type CompleteWorkLinkReservation = Readonly<{ operations: number; keys: number }>;
 
 type QuantityFacetValue =
-  | { kind: 'quantity'; amount: number; unit: string }
+  | { kind: 'quantity'; amount: string; unit: string; indexedAmount?: number }
   | { kind: 'quantity-unproven'; unit: string };
+
+/** The double is optional legacy index evidence. The decimal is the current point value. */
+export function validQuantityFacet(facet: Record<string, unknown>): boolean {
+  const { amount, unit, indexedAmount } = facet;
+  if (typeof unit !== 'string' || typeof amount !== 'string') return false;
+  if (Number.isSafeInteger(indexedAmount) && amount === String(indexedAmount)) return true;
+  return (
+    canonicalQuantityDecimal(amount) === amount &&
+    (indexedAmount === undefined ||
+      (typeof indexedAmount === 'number' &&
+        Number.isFinite(indexedAmount) &&
+        (!Number.isInteger(indexedAmount) || Number.isSafeInteger(indexedAmount)) &&
+        compareDecimals(amount, String(indexedAmount)) === 0))
+  );
+}
 
 /**
  * Filterable form of a statement value.

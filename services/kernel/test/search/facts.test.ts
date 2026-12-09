@@ -44,7 +44,7 @@ const first = subject(1, [
   {
     property: 'schema:totalTime',
     value: '{"amount":"+45","unit":"unit:MIN"}',
-    facet: { kind: 'quantity', amount: 45, unit: 'unit:MIN' },
+    facet: { kind: 'quantity', amount: '45', indexedAmount: 45, unit: 'unit:MIN' },
   },
   { property: 'schema:name', value: 'Stored name' },
 ]);
@@ -69,7 +69,7 @@ const second = subject(2, [
   {
     property: 'schema:totalTime',
     value: '{"amount":"+1.5","unit":"unit:HUR"}',
-    facet: { kind: 'quantity', amount: 1.5, unit: 'unit:HUR' },
+    facet: { kind: 'quantity', amount: '1.5', indexedAmount: 1.5, unit: 'unit:HUR' },
   },
 ]);
 const actions = documentActions({ partition: 7, position: 5n, subjects: [first, second] }, [first.id, second.id]);

@@ -130,7 +130,7 @@ test('the source marks descriptive facets and excludes relation statements', asy
   expect(indexed.get(recipe.id)!.statements.find(({ property }) => property === 'schema:recipeYield')).toEqual({
     property: 'schema:recipeYield',
     value: '+4',
-    facet: { kind: 'quantity', amount: 4, unit: '1' },
+    facet: { kind: 'quantity', amount: '4', indexedAmount: 4, unit: '1' },
   });
   const unpatterned = indexed.get(episode.id)!.statements.find(({ property }) => property === 'schema:episodeNumber');
   expect(unpatterned).toEqual({ property: 'schema:episodeNumber', value: 'Special episode' });

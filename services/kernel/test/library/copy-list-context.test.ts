@@ -94,7 +94,7 @@ test('FULL copies keep native row identity and private metadata with only disclo
         facts: {
           'schema:author': [{ kind: 'item', id: author, labels: { en: 'Public author' } }],
           'schema:datePublished': [{ kind: 'time', year: 2024 }],
-          'schema:wordCount': [{ kind: 'quantity', amount: 123, unit: '1' }],
+          'schema:wordCount': [{ kind: 'quantity', amount: '123', unit: '1' }],
         },
       },
     });

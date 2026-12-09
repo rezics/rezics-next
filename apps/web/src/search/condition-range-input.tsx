@@ -1,27 +1,31 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { quantityDecimalFromInput } from '@rezics/filter';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 
 export type ConditionRangeDatatype = 'quantity' | 'time';
-type RangeDraft = { valid: true; value: number | undefined } | { valid: false };
-export type ConditionRangeDraft = { current?: { raw: string; value: number | undefined } };
+type RangeValue = string | number | undefined;
+type RangeDraft = { valid: true; value: RangeValue } | { valid: false };
+export type ConditionRangeDraft = { current?: { raw: string; value: RangeValue } };
 
 const numericGrammar = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 export function parseConditionRangeDraft(raw: string, datatype: ConditionRangeDatatype): RangeDraft {
   if (raw === '') return { valid: true, value: undefined };
+  if (datatype === 'quantity') {
+    const value = quantityDecimalFromInput(raw);
+    return value === undefined ? { valid: false } : { valid: true, value };
+  }
   if (!numericGrammar.test(raw)) return { valid: false };
   const value = Number(raw);
-  return Number.isFinite(value) && (datatype !== 'time' || Number.isSafeInteger(value))
-    ? { valid: true, value }
-    : { valid: false };
+  return Number.isSafeInteger(value) ? { valid: true, value } : { valid: false };
 }
 
 export function applyConditionRangeDraft(
   raw: string,
   datatype: ConditionRangeDatatype,
-  onValue: (value: number | undefined) => void,
+  onValue: (value: RangeValue) => void,
   setValidity: (message: string) => void,
   errorMessage: string,
 ): RangeDraft {
@@ -42,25 +46,26 @@ export function ConditionRangeInput({
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
 }: {
-  value: number | undefined;
+  value: RangeValue;
   draft: ConditionRangeDraft;
   datatype: ConditionRangeDatatype;
   label: string;
   locale: string;
-  onValue(value: number | undefined): void;
+  onValue(value: RangeValue): void;
   id: string;
   'aria-invalid': boolean;
   'aria-describedby'?: string;
 }) {
-  const [state, setState] = useState(draft.current ?? { raw: value?.toString() ?? '', value });
+  const committed = datatype === 'quantity' && value !== undefined ? String(value) : value;
+  const [state, setState] = useState(() => draft.current ?? { raw: committed?.toString() ?? '', value: committed });
   const { raw, value: previous } = state;
   const setDraft = (next: typeof state) => {
     draft.current = next;
     setState(next);
   };
   const input = useRef<HTMLInputElement>(null);
-  if (!Object.is(previous, value)) {
-    setDraft({ raw: value?.toString() ?? '', value });
+  if (!Object.is(previous, committed)) {
+    setDraft({ raw: committed?.toString() ?? '', value: committed });
   }
 
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
@@ -89,7 +94,7 @@ export function ConditionRangeInput({
             (message) => event.currentTarget.setCustomValidity(message),
             m.search_reader_condition_format({ field: label }, options),
           );
-          setDraft({ raw: text, value: next.valid ? next.value : value });
+          setDraft({ raw: text, value: next.valid ? next.value : committed });
         }}
       />
       {error && (

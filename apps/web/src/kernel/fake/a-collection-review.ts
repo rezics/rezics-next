@@ -9,7 +9,7 @@ import {
   type PresentationProfile,
   type View,
 } from '@rezics/composition';
-import { calendarRangeMatches, type DiscoveryFilterDocument } from '@rezics/filter';
+import { calendarRangeMatches, compareDecimals, type DiscoveryFilterDocument } from '@rezics/filter';
 import profileJson from '@rezics/composition/profiles/platform.json';
 import type { FakeRoute } from '../fake-modules';
 import type { DiscoveryHit, DiscoveryPage } from '../../search/discovery';
@@ -98,11 +98,15 @@ function matches(entry: ReviewItem, filter: DiscoveryFilterDocument | undefined)
       return facts.some((fact) => {
         const range = condition.range;
         if (range.type === 'time') return fact.kind === 'time' && calendarRangeMatches(fact, range);
-        const value = fact.kind === 'quantity' ? fact.amount : fact.kind === 'time' ? fact.year : undefined;
+        if (range.unit !== undefined) {
+          if (fact.kind !== 'quantity' || fact.unit !== range.unit) return false;
+          const lower = range.gte === undefined ? 0 : compareDecimals(fact.amount, String(range.gte));
+          const upper = range.lte === undefined ? 0 : compareDecimals(fact.amount, String(range.lte));
+          return lower !== undefined && upper !== undefined && lower >= 0 && upper <= 0;
+        }
+        if (fact.kind !== 'time') return false;
         return (
-          value !== undefined &&
-          (range.gte === undefined || value >= range.gte) &&
-          (range.lte === undefined || value <= range.lte)
+          (range.gte === undefined || fact.year >= range.gte) && (range.lte === undefined || fact.year <= range.lte)
         );
       });
     return false;

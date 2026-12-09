@@ -1,10 +1,37 @@
 import type { FactClause } from './disclosure/check.ts';
-import type { IndexedStatement, RelationFacetMatch } from './source.ts';
-import { calendarRangeMatches } from '@rezics/filter';
+import type { FacetValue, IndexedStatement, RelationFacetMatch } from './source.ts';
+import {
+  calendarRangeMatches,
+  compareDecimals,
+  type DecimalFilterRange,
+  type NumericFilterRange,
+} from '@rezics/filter';
 
 /** Match the current type by exact membership in the clause's values. */
 export function holdsCurrentType(type: string, clause: Extract<FactClause, { facet: 'type' }>): boolean {
   return clause.values.includes(type);
+}
+
+function quantityMatch(
+  facet: FacetValue | undefined,
+  range: DecimalFilterRange | NumericFilterRange,
+): RelationFacetMatch {
+  if ((facet?.kind !== 'quantity' && facet?.kind !== 'quantity-unproven') || facet.unit !== range.unit) return false;
+  if (facet.kind === 'quantity-unproven') return 'not_proven';
+  if (range.type !== 'quantity') {
+    const amount = facet.indexedAmount;
+    if (amount === undefined) return 'not_proven';
+    return (
+      Number.isFinite(amount) &&
+      (range.gte === undefined || amount >= range.gte) &&
+      (range.lte === undefined || amount <= range.lte)
+    );
+  }
+  const { gte, lte } = range;
+  const lower = gte === undefined ? 0 : compareDecimals(facet.amount, gte);
+  const upper = lte === undefined ? 0 : compareDecimals(facet.amount, lte);
+  if (lower === undefined || upper === undefined) return 'not_proven';
+  return lower >= 0 && upper <= 0;
 }
 
 /**
@@ -28,24 +55,19 @@ export function holdsCurrentStatements(
       const facet = statement.facet;
       if (facet?.kind === 'time-unproven') statementUncertain = true;
       else if (facet?.kind !== 'time' || !calendarRangeMatches(facet, clause.range)) continue;
+    } else if (clause.range.unit !== undefined) {
+      const matches = quantityMatch(statement.facet, clause.range);
+      if (matches === false) continue;
+      statementUncertain = matches === 'not_proven';
     } else {
-      const { gte, lte, unit } = clause.range;
+      const { gte, lte } = clause.range;
       const facet = statement.facet;
-      let value: number | undefined;
-      if (unit !== undefined && facet?.kind === 'quantity-unproven' && facet.unit === unit) {
-        statementUncertain = true;
-      } else if (unit === undefined && facet?.kind === 'time-unproven') {
-        statementUncertain = true;
-      } else if (unit === undefined && facet?.kind === 'time') {
-        value = facet.year;
-      } else if (unit !== undefined && facet?.kind === 'quantity' && facet.unit === unit) {
-        value = facet.amount;
-      } else {
-        continue;
-      }
-      if (
-        value !== undefined &&
-        (!Number.isFinite(value) || (gte !== undefined && value < gte) || (lte !== undefined && value > lte))
+      if (facet?.kind === 'time-unproven') statementUncertain = true;
+      else if (
+        facet?.kind !== 'time' ||
+        !Number.isFinite(facet.year) ||
+        (gte !== undefined && facet.year < gte) ||
+        (lte !== undefined && facet.year > lte)
       )
         continue;
     }
@@ -53,18 +75,9 @@ export function holdsCurrentStatements(
     for (const qualifier of clause.qualifiers ?? []) {
       const evidence = statement.qualifiers?.filter((value) => value.property === qualifier.property) ?? [];
       if ('range' in qualifier) {
-        const { gte, lte, unit } = qualifier.range;
-        if (
-          evidence.some(
-            ({ facet }) =>
-              facet?.kind === 'quantity' &&
-              facet.unit === unit &&
-              (gte === undefined || facet.amount >= gte) &&
-              (lte === undefined || facet.amount <= lte),
-          )
-        )
-          continue;
-        if (evidence.some(({ facet }) => facet?.kind === 'quantity-unproven' && facet.unit === unit)) {
+        const results = evidence.map(({ facet }) => quantityMatch(facet, qualifier.range));
+        if (results.includes(true)) continue;
+        if (results.includes('not_proven')) {
           statementUncertain = true;
           continue;
         }

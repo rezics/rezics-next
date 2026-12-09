@@ -341,7 +341,7 @@ test('current normalized range unit and same-statement qualifier evidence uses t
   expect(quantity.facts[0]!.statement).toEqual({
     property: 'schema:recipeYield',
     value: '+4',
-    facet: { kind: 'quantity', amount: 4, unit: '1' },
+    facet: { kind: 'quantity', amount: '4', indexedAmount: 4, unit: '1' },
     qualifiers: [{ property: 'ex:key', value: key }],
   });
   const timeFilter = { statement: { property: 'schema:datePublished', range: { gte: -499, lte: -499 } } };

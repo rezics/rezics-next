@@ -219,7 +219,7 @@ test('replacing a multi-unit property unit asks first and keeps the applied rang
     expect(host.textContent).toContain('m'); // Applied coverage still reflects the executed predicate.
     await click(button(host, m.search_apply()));
     const saved = JSON.parse(new URL(navigations[0]!, 'https://site.test').searchParams.get('r.schema:height')!);
-    expect(saved).toEqual({ gte: 170, lte: 180, unit: units.centimetres });
+    expect(saved).toEqual({ type: 'quantity', gte: '170', lte: '180', unit: units.centimetres });
   });
 });
 

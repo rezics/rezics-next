@@ -482,7 +482,11 @@ for (const history of [0, 8, 96])
       { statements: [{ property: 'schema:date', value: 'x', facet: { kind: 'time', year: NaN } }] },
       {
         statements: [
-          { property: 'schema:amount', value: 'x', facet: { kind: 'quantity', amount: Infinity, unit: 'x' } },
+          {
+            property: 'schema:amount',
+            value: 'x',
+            facet: { kind: 'quantity', amount: '1', indexedAmount: Infinity, unit: 'x' },
+          },
         ],
       },
       { statements: [{ property: 'schema:x', value: 'x', qualifiers: [null] }] },

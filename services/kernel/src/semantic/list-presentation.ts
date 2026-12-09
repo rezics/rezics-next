@@ -731,7 +731,7 @@ function tupleFor(deps: Dependencies, source: Source | null): SourceFenceTuple |
   }
 }
 
-/** Reject a lossy numeric projection before using the existing Search Fact formatter. */
+/** Keep selected points and dates represented by the shared Search Fact formatter. */
 function representable(fact: FactRow, release: Release): CopyWorkIndexedStatement | null {
   const body = fact.body as { rank?: string; value?: { type: string; content?: unknown } };
   if (!['normal', 'preferred'].includes(body.rank ?? '') || body.value?.type !== 'value') return null;

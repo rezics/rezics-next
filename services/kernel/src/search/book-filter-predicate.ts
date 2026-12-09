@@ -10,7 +10,7 @@ export function bookFilterPredicate(filter: DiscoveryFilterDocument): boolean {
   return (
     statement.property === 'schema:wordCount' &&
     'range' in statement &&
-    statement.range.type !== 'time' &&
+    statement.range.type === undefined &&
     statement.range.unit === '1'
   );
 }

@@ -142,6 +142,34 @@ test('catalogue publication frontier admits matching subjects and exhausts an em
   ).toThrow();
 });
 
+test('catalogue publication cannot settle broad exact quantity candidates as members', async () => {
+  let candidateReads = 0;
+  const client = catalogueClient({
+    onWork(_work, path) {
+      if (path.endsWith('/_search/template')) candidateReads++;
+    },
+  });
+  const leaf = {
+    statement: { property: 'schema:wordCount', range: { type: 'quantity', unit: '1', gte: '1.00000000000000001' } },
+  };
+  for (const filter of [leaf, { not: leaf }]) {
+    await expect(
+      readCataloguePublicationPage({
+        client,
+        prefix: 'rezics-',
+        filter,
+        release: bundledRelease,
+        releaseDigest: digest,
+        after: null,
+        limit: 1,
+        deadline: Date.now() + 30_000,
+        work: allowance(),
+      }),
+    ).rejects.toThrow('Exact quantity publication requires current native evidence');
+  }
+  expect(candidateReads).toBe(0);
+});
+
 test('catalogue publication pages canonical unique ids, observation and work from the public producer', async () => {
   const works: SearchRequestWork[] = [];
   const deadline = Date.now() + 30_000;

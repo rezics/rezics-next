@@ -51,9 +51,17 @@ const statement = {
   property,
   value: child,
   qualifiers: [
-    { property: 'rezics:sourceTagWeight', value: '2.5', facet: { kind: 'quantity' as const, amount: 2.5, unit: '1' } },
+    {
+      property: 'rezics:sourceTagWeight',
+      value: '2.5',
+      facet: { kind: 'quantity' as const, amount: '2.5', indexedAmount: 2.5, unit: '1' },
+    },
     { property: 'rezics:sourceTagWeightMetric', value: 'vndbTagsRating' },
-    { property: 'rezics:spoilerLevel', value: '0', facet: { kind: 'quantity' as const, amount: 0, unit: '1' } },
+    {
+      property: 'rezics:spoilerLevel',
+      value: '0',
+      facet: { kind: 'quantity' as const, amount: '0', indexedAmount: 0, unit: '1' },
+    },
   ],
 };
 const execution: ConceptFilterExecution = {

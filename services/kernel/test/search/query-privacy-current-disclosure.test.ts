@@ -57,7 +57,11 @@ test('only the original native Book keyword witness can defer the complete candi
     ...negative,
     id: id(2),
     statements: [
-      { property: 'schema:wordCount', value: '+100000', facet: { kind: 'quantity', amount: 100_000, unit: '1' } },
+      {
+        property: 'schema:wordCount',
+        value: '+100000',
+        facet: { kind: 'quantity', amount: '100000', indexedAmount: 100_000, unit: '1' },
+      },
     ],
   };
   fake.put(negative);
@@ -459,7 +463,7 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
       {
         property: 'schema:wordCount',
         value: '100000',
-        facet: { kind: 'quantity' as const, amount: 100000, unit: '1' },
+        facet: { kind: 'quantity' as const, amount: '100000', indexedAmount: 100000, unit: '1' },
       },
     ],
   }));
@@ -708,7 +712,11 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
       id: id(index + 1).replace('00a0', (index * 16).toString(16).padStart(4, '0')),
       statements: [
         { property: 'schema:keywords', value: tag, facet: { kind: 'item' } },
-        { property: 'schema:wordCount', value: '100000', facet: { kind: 'quantity', amount: 100000, unit: '1' } },
+        {
+          property: 'schema:wordCount',
+          value: '100000',
+          facet: { kind: 'quantity', amount: '100000', indexedAmount: 100000, unit: '1' },
+        },
       ],
     }),
   );

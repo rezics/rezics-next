@@ -30,12 +30,12 @@ export function compileFilter(
   },
 ): { query: FilterClause; leaves: FilterLeaf[] } {
   const leaves: FilterLeaf[] = [];
-  // Inbound edges are absent from the index. Both polarities retain every candidate
-  // for current native evidence, including beneath mixed Boolean expressions.
+  // Native-only predicates retain both polarities, including beneath mixed Boolean expressions.
   relationOverflow ||= [...walkFilter(filter)].some(
     (node) =>
       'statement' in node &&
       (('in' in node.statement && node.statement.inverse === true) ||
+        ('range' in node.statement && node.statement.range.type === 'quantity') ||
         node.statement.qualifiers?.some((qualifier) => 'range' in qualifier)),
   );
 
@@ -113,9 +113,12 @@ export function compileFilter(
       };
       return statementQuery(exact, property, name, false);
     }
-    // Quantity qualifier ranges are native same-statement evidence. The current document
-    // format has no numeric qualifier fields; retain both polarities for native evaluation.
-    if (qualifiers?.some((qualifier) => 'range' in qualifier)) return { match_all: { _name: name } };
+    // Existing documents may omit exact points. Qualifier ranges also require native same-statement evidence.
+    if (
+      ('range' in condition && condition.range.type === 'quantity') ||
+      qualifiers?.some((qualifier) => 'range' in qualifier)
+    )
+      return { match_all: { _name: name } };
     // Name the broadened literal once, so marker-only matches retain the same lineage as exact matches.
     const named = relationOverflow ? {} : { _name: name };
     if ('values' in condition && !qualifiers?.length)

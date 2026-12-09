@@ -327,7 +327,7 @@ export function createBookRankWindowReader(
         keyword = statement.in[0];
       }
       if (statement.property === 'schema:wordCount') {
-        if (wordCount !== undefined || !('range' in statement) || statement.range.type === 'time') return;
+        if (wordCount !== undefined || !('range' in statement) || statement.range.type !== undefined) return;
         wordCount = statement.range;
       }
     }

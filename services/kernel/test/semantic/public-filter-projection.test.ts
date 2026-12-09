@@ -1149,7 +1149,12 @@ test('native public Subject identity batches retain the same anchors without cre
       {
         id: original,
         type: 'schema:Book',
-        statements: [{ property: 'schema:wordCount', facet: { kind: 'quantity', amount: 100001, unit: '1' } }],
+        statements: [
+          {
+            property: 'schema:wordCount',
+            facet: { kind: 'quantity', amount: '100001', indexedAmount: 100001, unit: '1' },
+          },
+        ],
       },
     ]);
     expect(termsRead.filter((sql) => sql === identityPoints.sql)).toHaveLength(1);
@@ -1375,10 +1380,10 @@ test('native public Subject identity batches retain the same anchors without cre
       [...(mixed?.values() ?? [])].flatMap(({ subjects }) => subjects.map((subject) => [subject.id, subject] as const)),
     );
     expect(currentById.get(original)?.statements).toMatchObject([
-      { property: 'schema:wordCount', facet: { kind: 'quantity', amount: 100001, unit: '1' } },
+      { property: 'schema:wordCount', facet: { kind: 'quantity', amount: '100001', indexedAmount: 100001, unit: '1' } },
     ]);
     expect(currentById.get(historical)?.statements).toMatchObject([
-      { property: 'schema:wordCount', facet: { kind: 'quantity', amount: 100002, unit: '1' } },
+      { property: 'schema:wordCount', facet: { kind: 'quantity', amount: '100002', indexedAmount: 100002, unit: '1' } },
     ]);
     expect(releaseInputs).toEqual([
       releaseBodies['~standard'].query.encode({

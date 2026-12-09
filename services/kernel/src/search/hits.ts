@@ -15,7 +15,7 @@ export type HitOptions = {
 export type Fact =
   | { kind: 'item'; id: string; labels: Record<string, string> }
   | ({ kind: 'time' } & CalendarDate)
-  | { kind: 'quantity'; amount: number; unit: string }
+  | { kind: 'quantity'; amount: string; unit: string }
   | { kind: 'code'; value: string };
 export type SearchHit = {
   id: string;

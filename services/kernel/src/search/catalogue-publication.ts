@@ -205,6 +205,16 @@ async function searchPinnedPage(
 ) {
   const filter = admitFilter(parseFilter(input.filter), input.release);
   const compiled = compileFilter(filter, { prefix: 'c' });
+  // This producer hands its engine matches straight to publication as established members.
+  if (
+    compiled.leaves.some(
+      (leaf) =>
+        leaf.facet === 'statement' &&
+        (('range' in leaf && leaf.range.type === 'quantity') ||
+          leaf.qualifiers?.some((qualifier) => 'range' in qualifier && qualifier.range.type === 'quantity')),
+    )
+  )
+    unavailable('Exact quantity publication requires current native evidence');
   const overflowProperties = [
     ...new Set(compiled.leaves.flatMap((leaf) => (leaf.facet === 'statement' ? [leaf.property] : []))),
   ];

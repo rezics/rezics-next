@@ -1,5 +1,6 @@
 import { parseListPresentation, type ListPresentation } from '@rezics/ui/cover';
 import { pickText } from '@rezics/composition';
+import { canonicalQuantityDecimal } from '@rezics/filter';
 import type { Fact } from '../search/results';
 import { releaseDateText } from '../search/release-search-date';
 
@@ -57,10 +58,16 @@ export function listKeyFacts(
       } else if (value.kind === 'time') {
         const text = releaseDateText(value, locale);
         if (text) formatted = { text };
-      } else if (value.kind === 'quantity' && Number.isFinite(value.amount)) {
-        formatted = {
-          text: `${new Intl.NumberFormat(locale).format(value.amount)}${value.unit ? ` ${value.unit}` : ''}`,
-        };
+      } else if (value.kind === 'quantity') {
+        const amount = canonicalQuantityDecimal(value.amount);
+        if (amount !== undefined) {
+          const precision = amount.split('.')[1]?.length ?? 0;
+          const text =
+            precision > 100
+              ? amount
+              : new Intl.NumberFormat(locale, { maximumFractionDigits: precision }).format(amount);
+          formatted = { text: `${text}${value.unit ? ` ${value.unit}` : ''}` };
+        }
       } else if (value.kind === 'code') formatted = { text: value.value };
       if (!formatted?.text) continue;
       visible.push({ property, ...formatted });

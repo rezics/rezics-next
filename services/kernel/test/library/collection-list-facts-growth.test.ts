@@ -54,7 +54,9 @@ test('FULL native fixed Collection page bounds all helpers, fences, failures and
           imported.id,
           book,
         ]);
-        expect(result.members[0].facts).toEqual({ 'schema:wordCount': [{ kind: 'quantity', amount: 123, unit: '1' }] });
+        expect(result.members[0].facts).toEqual({
+          'schema:wordCount': [{ kind: 'quantity', amount: '123', unit: '1' }],
+        });
         for (const index of [1, 2, 3]) expect(result.members[index].facts).toEqual({});
         expect(JSON.stringify(result)).not.toContain('Hidden growth author');
         const admitted = await f.get(collection.id, 'FULL');

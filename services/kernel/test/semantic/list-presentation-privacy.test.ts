@@ -93,7 +93,7 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
       facts: {
         'schema:author': [{ kind: 'item', id: author, labels: { en: 'Public author' } }],
         'schema:datePublished': [{ kind: 'time', year: 2024, month: 1, day: 1 }],
-        'schema:wordCount': [{ kind: 'quantity', amount: 123, unit: '1' }],
+        'schema:wordCount': [{ kind: 'quantity', amount: '123', unit: '1' }],
       },
     });
     expect(values.get(film)?.facts['schema:duration']).toHaveLength(1);
@@ -150,7 +150,7 @@ test('the native list final snapshot rechecks overlapping original, terminal and
       expect(result?.get(book)?.facts['schema:author']).toEqual([
         { kind: 'item', id: author, labels: { en: 'Public author' } },
       ]);
-      expect(result?.get(book)?.facts['schema:wordCount']).toEqual([{ kind: 'quantity', amount: 123, unit: '1' }]);
+      expect(result?.get(book)?.facts['schema:wordCount']).toEqual([{ kind: 'quantity', amount: '123', unit: '1' }]);
       expect(result?.get(unknown)).toBeNull();
       expect(factReads()).toHaveLength(0);
       expect(trace.records.filter(({ statement }) => statement === provenance.sql)).toHaveLength(1);
@@ -208,7 +208,7 @@ test('ordinary Book list facts close contributor and release evidence in one nat
       const result = await visit.finish();
       expect(result?.get(book)?.facts).toEqual({
         'schema:author': [{ kind: 'item', id: author, labels: { en: 'Public author' } }],
-        'schema:wordCount': [{ kind: 'quantity', amount: 123, unit: '1' }],
+        'schema:wordCount': [{ kind: 'quantity', amount: '123', unit: '1' }],
       });
       const closing = trace.records.slice(beginning);
       const accountRead = closing.find(({ statement }) => statement.includes('a.minimum_authn_epoch::text AS epoch'));
@@ -1042,7 +1042,7 @@ test('a cold list opening reads fresh floors and refuses reuse after a Definitio
       expect(trace.records.filter(({ statement }) => statement === openingFloors.sql)).toHaveLength(1);
       expect(trace.records.filter(({ statement }) => statement === floors.sql)).toHaveLength(1);
       expect((await visit.finish())?.get(id)?.facts['schema:wordCount']).toEqual([
-        { kind: 'quantity', amount: 123, unit: '1' },
+        { kind: 'quantity', amount: '123', unit: '1' },
       ]);
       await f.publish(bundledRelease);
       expect(await f.publish(release)).toBe(digest);
@@ -1091,11 +1091,11 @@ test('native selected Global values replace creation facts while pending, privat
     const id = await f.create('schema:Book', { 'schema:wordCount': quantity('+1') });
     const pending = await f.propose(id, 'schema:wordCount', quantity('+2'));
     expect((await readListPresentationFacts(await f.deps('editor'), [id])).get(id)?.facts['schema:wordCount']).toEqual([
-      { kind: 'quantity', amount: 1, unit: '1' },
+      { kind: 'quantity', amount: '1', unit: '1' },
     ]);
     await f.adopt(id, 'schema:wordCount', [pending], 1);
     expect((await readListPresentationFacts(await f.deps(), [id])).get(id)?.facts['schema:wordCount']).toEqual([
-      { kind: 'quantity', amount: 2, unit: '1' },
+      { kind: 'quantity', amount: '2', unit: '1' },
     ]);
 
     const release = structuredClone(bundledRelease);
@@ -1172,7 +1172,7 @@ test('current account T removes consent disclosures but retains deidentified pub
     ).toHaveLength(1);
     await f.erase();
     const values = await readListPresentationFacts(await f.deps(), [id, holder]);
-    expect(values.get(id)?.facts['schema:wordCount']).toEqual([{ kind: 'quantity', amount: 7, unit: '1' }]);
+    expect(values.get(id)?.facts['schema:wordCount']).toEqual([{ kind: 'quantity', amount: '7', unit: '1' }]);
     expect(values.get(holder)).toEqual({ id: holder, facts: {} });
     expect(JSON.stringify([...values])).not.toContain('Erased name');
   } finally {
@@ -1261,7 +1261,7 @@ test('overflow including duplicates, invalid controls and expired deadlines perf
   }
 }, 180_000);
 
-test('lossy quantities are omitted and exactly representable decimal quantities retain their native units', async () => {
+test('quantity cards preserve exact points and their native units', async () => {
   const f = await createListPresentationFixture();
   try {
     const release = structuredClone(bundledRelease);
@@ -1272,11 +1272,18 @@ test('lossy quantities are omitted and exactly representable decimal quantities 
     const rounded = await f.create('wd:Q95074', { 'schema:height': { amount: '+1.0000000000000001', unit } });
     const tiny = await f.create('wd:Q95074', { 'schema:height': { amount: '+0.0000001', unit } });
     const values = await readListPresentationFacts(await f.deps(), [unsafe, rounded, tiny]);
-    for (const id of [unsafe, rounded]) expect(values.get(id)).toEqual({ id, facts: {} });
+    expect(values.get(unsafe)).toEqual({
+      id: unsafe,
+      facts: { 'schema:wordCount': [{ kind: 'quantity', amount: '9007199254740993', unit: '1' }] },
+    });
+    expect(values.get(rounded)).toEqual({
+      id: rounded,
+      facts: { 'schema:height': [{ kind: 'quantity', amount: '1.0000000000000001', unit }] },
+    });
     expect(values.get(tiny)).toEqual({
       id: tiny,
       facts: {
-        'schema:height': [{ kind: 'quantity', amount: 0.0000001, unit }],
+        'schema:height': [{ kind: 'quantity', amount: '0.0000001', unit }],
       },
     });
   } finally {
@@ -1293,7 +1300,7 @@ test('suspended and revoked native bearers fail authentication while a finite an
       expect((await f.call('GET', `/v1/subjects/${id}`, undefined, persona)).status).toBe(401);
     }
     expect((await readListPresentationFacts(await f.deps(), [id])).get(id)?.facts['schema:wordCount']).toEqual([
-      { kind: 'quantity', amount: 31, unit: '1' },
+      { kind: 'quantity', amount: '31', unit: '1' },
     ]);
   } finally {
     await f.close();
@@ -1321,7 +1328,7 @@ test('a blocked native point read keeps deadline classification and releases its
     }
     expect(classifyUnavailability(failure)).toBe('deadline');
     expect((await readListPresentationFacts(await f.deps(), [id])).get(id)?.facts['schema:wordCount']).toEqual([
-      { kind: 'quantity', amount: 19, unit: '1' },
+      { kind: 'quantity', amount: '19', unit: '1' },
     ]);
     expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
   } finally {

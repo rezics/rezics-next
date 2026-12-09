@@ -237,7 +237,7 @@ test('native requested fields retain actual labelled Concepts and genuine word u
           labels: { en: 'Bangumi public meta_tags: 后宫 — controlled discovery test case' },
         },
       ],
-      [fixture.meaning.words]: [{ kind: 'quantity', amount: 1200001, unit: '1' }],
+      [fixture.meaning.words]: [{ kind: 'quantity', amount: '1200001', unit: '1' }],
     });
   }
 }, 90_000);
@@ -1613,7 +1613,7 @@ test('a healthy real adopted word-count edit becomes filterable within the sixty
   );
   expect(Date.now() - started).toBeLessThanOrEqual(60_000);
   expect(result.hits[0]!.facts).toEqual({
-    [fixture.meaning.words]: [{ kind: 'quantity', amount: 1200001, unit: '1' }],
+    [fixture.meaning.words]: [{ kind: 'quantity', amount: '1200001', unit: '1' }],
   });
 }, 120_000);
 

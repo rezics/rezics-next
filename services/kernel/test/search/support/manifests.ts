@@ -94,7 +94,11 @@ function statementFor(release: Release, propertyId: string, otherId: string): In
   if (property.datatype === 'quantity') {
     const unit = property.units?.[0];
     if (unit === undefined) throw new Error(`Quantity ${propertyId} declares no unit`);
-    return { property: propertyId, value: String(AMOUNT), facet: { kind: 'quantity', amount: AMOUNT, unit } };
+    return {
+      property: propertyId,
+      value: String(AMOUNT),
+      facet: { kind: 'quantity', amount: String(AMOUNT), indexedAmount: AMOUNT, unit },
+    };
   }
   const pattern = patternedString(property);
   if (pattern) return { property: propertyId, value: codeFor(pattern), facet: { kind: 'code' } };

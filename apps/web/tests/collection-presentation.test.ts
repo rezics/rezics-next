@@ -44,7 +44,7 @@ test('Book and Film facts use released order, localized supplied labels and exis
         const html = renderDetails({
           subject: { ...book.subject!, type },
           facts: {
-            [quantity]: [{ kind: 'quantity', amount, unit }],
+            [quantity]: [{ kind: 'quantity', amount: String(amount), unit }],
             'schema:datePublished': [{ kind: 'time', year: 1943 }],
             [credit]: [{ kind: 'item', id: 'supplied-credit', labels }],
             'schema:genre': [{ kind: 'code', value: 'Unconfigured value' }],
@@ -88,7 +88,7 @@ test('absent, complete-empty, withheld and explicitly cleared facts stay absent 
     facts: {
       'schema:author': [{ kind: 'item', id: 'unlabelled', labels: {} }],
       'schema:datePublished': [{ kind: 'time', year: NaN }],
-      'schema:wordCount': [{ kind: 'quantity', amount: Infinity, unit: 'words' }],
+      'schema:wordCount': [{ kind: 'quantity', amount: 'Infinity', unit: 'words' }],
     },
   });
   expect(invalid).toContain('data-context-state="unavailable"');

@@ -44,7 +44,7 @@ const year = (value: number): IndexedStatement => ({
 const minutes = (amount: number, unit: string): IndexedStatement => ({
   property: 'schema:totalTime',
   value: JSON.stringify({ amount: `+${amount}`, unit }),
-  facet: { kind: 'quantity', amount, unit },
+  facet: { kind: 'quantity', amount: String(amount), indexedAmount: amount, unit },
 });
 const subject = (n: number, label: string, type: string, statements: IndexedStatement[]): IndexedSubject => ({
   id: id('00a0', n),

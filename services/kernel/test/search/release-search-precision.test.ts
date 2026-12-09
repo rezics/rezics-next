@@ -116,7 +116,7 @@ test('an adjusted date retains its source metadata and cannot prove either polar
   }
 });
 
-test('only round-trippable point quantities prove a range or enter its numeric index', () => {
+test('exact point quantities survive double aliases in current proof and result values', () => {
   const measure = 'ex:measure';
   const properties = { [measure]: { datatype: 'quantity' } } as const;
   const nativeQuantity = (amount: string, bounds?: { lowerBound: string; upperBound: string }) => ({
@@ -124,22 +124,36 @@ test('only round-trippable point quantities prove a range or enter its numeric i
     content: { amount, unit: '1', ...bounds },
   });
   const values = [
-    nativeQuantity('1.0000000000000001'),
+    nativeQuantity('+0.99999999999999999'),
+    nativeQuantity('+1.00000000000000001'),
     nativeQuantity('+1', { lowerBound: '+0.5', upperBound: '+1.5' }),
     nativeQuantity('+1.00', { lowerBound: '+1.0', upperBound: '+1' }),
   ].map((value) => normalizeSourceStatement(measure, { value }, properties)!);
-  const filter = { statement: { property: measure, range: { unit: '1', gte: 1, lte: 1 } } };
+  const filter = {
+    statement: { property: measure, range: { type: 'quantity' as const, unit: '1', gte: '1', lte: '1' } },
+  };
   const positive = compileCurrentFilter(filter);
   const negative = compileCurrentFilter({ not: filter });
   const clause = positive.leaves[0]!;
   if (clause.facet !== 'statement') throw new Error('Expected statement');
 
   for (const value of values.slice(0, 2)) {
-    expect(value.facet).toEqual({ kind: 'quantity-unproven', unit: '1' });
+    expect(value.facet).toEqual({ kind: 'quantity', amount: value.value.slice(1), unit: '1' });
     const match = holdsCurrentStatements([value], clause);
-    expect(positive.evaluate([match])).toBe('not_proven');
-    expect(negative.evaluate([match])).toBe('not_proven');
+    expect(positive.evaluate([match])).toBe(false);
+    expect(negative.evaluate([match])).toBe(true);
+    expect(
+      holdsCurrentStatements([value], {
+        ...clause,
+        range: { ...filter.statement.range, gte: value.value, lte: value.value },
+      }),
+    ).toBe(true);
+    expect(holdsCurrentStatements([value], { ...clause, range: { unit: '1', gte: 1, lte: 1 } })).toBe('not_proven');
   }
+  expect(values[2]!.facet).toEqual({ kind: 'quantity-unproven', unit: '1' });
+  const unknown = holdsCurrentStatements([values[2]!], clause);
+  expect(positive.evaluate([unknown])).toBe('not_proven');
+  expect(negative.evaluate([unknown])).toBe('not_proven');
   expect(holdsCurrentStatements(values, clause)).toBe(true);
   expect(negative.evaluate([true])).toBe(false);
   const subject: IndexedSubject = {
@@ -161,7 +175,11 @@ test('only round-trippable point quantities prove a range or enter its numeric i
   expect(action?.op === 'index' && action.document.facts).toEqual([
     { property: measure, amount: 1, unit: '1', qualifiers: [] },
   ]);
-  expect(pendingFacts(subject, [measure]).get(measure)).toEqual([{ kind: 'quantity', amount: 1, unit: '1' }]);
+  expect(pendingFacts(subject, [measure]).get(measure)).toEqual([
+    { kind: 'quantity', amount: '0.99999999999999999', unit: '1' },
+    { kind: 'quantity', amount: '1.00000000000000001', unit: '1' },
+    { kind: 'quantity', amount: '1', unit: '1' },
+  ]);
 });
 
 test('signed word-count zero keeps its source text and its numeric facet survives Search JSON', () => {
@@ -171,14 +189,14 @@ test('signed word-count zero keeps its source text and its numeric facet survive
     const statement = normalizeSourceStatement(property, body, bundledRelease.properties)!;
     expect(statement.value).toBe(amount);
     expect(isDeepStrictEqual(JSON.parse(JSON.stringify(statement.facet)), statement.facet)).toBe(true);
-    expect(statement.facet).toEqual({ kind: 'quantity', amount: 0, unit: '1' });
+    expect(statement.facet).toEqual({ kind: 'quantity', amount: '0', indexedAmount: 0, unit: '1' });
     expect(
       holdsCurrentStatements([statement], { facet: 'statement', property, range: { unit: '1', gte: 0, lte: 0 } }),
     ).toBe(true);
   }
 });
 
-test('uncertain quantity qualifiers preserve negation only for the matching statement and unit', () => {
+test('exact quantity qualifiers preserve same-statement proof and non-point uncertainty', () => {
   const property = 'ex:code';
   const qualifier = 'ex:measure';
   const properties = {
@@ -196,18 +214,27 @@ test('uncertain quantity qualifiers preserve negation only for the matching stat
     properties,
   )!;
   const filter = {
-    statement: { property, in: ['accepted'], qualifiers: [{ property: qualifier, range: { unit: '1', gte: 1 } }] },
+    statement: {
+      property,
+      in: ['accepted'],
+      qualifiers: [{ property: qualifier, range: { type: 'quantity' as const, unit: '1', gte: '1.0000000000000001' } }],
+    },
   };
   const negative = compileCurrentFilter({ not: filter });
   const clause = negative.leaves[0]!;
   if (clause.facet !== 'statement') throw new Error('Expected statement');
 
-  expect(negative.evaluate([holdsCurrentStatements([statement], clause)])).toBe('not_proven');
+  expect(negative.evaluate([holdsCurrentStatements([statement], clause)])).toBe(false);
+  const uncertain = {
+    ...statement,
+    qualifiers: [{ property: qualifier, value: '+1', facet: { kind: 'quantity-unproven' as const, unit: '1' } }],
+  };
+  expect(negative.evaluate([holdsCurrentStatements([uncertain], clause)])).toBe('not_proven');
   expect(negative.evaluate([holdsCurrentStatements([{ ...statement, value: 'other' }], clause)])).toBe(true);
   expect(
     holdsCurrentStatements([statement], {
       ...clause,
-      qualifiers: [{ property: qualifier, range: { unit: '2', gte: 1 } }],
+      qualifiers: [{ property: qualifier, range: { type: 'quantity', unit: '2', gte: '1' } }],
     }),
   ).toBe(false);
 });

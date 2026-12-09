@@ -1,5 +1,6 @@
 type ConditionFilterRange =
   | { readonly type?: never; readonly gte?: number; readonly lte?: number; readonly unit?: string }
+  | { readonly type: 'quantity'; readonly gte?: string; readonly lte?: string; readonly unit: string }
   | { readonly type: 'time'; readonly gte?: string; readonly lte?: string };
 type ConditionFilterQualifier =
   | { readonly property: string; readonly in: readonly string[] }

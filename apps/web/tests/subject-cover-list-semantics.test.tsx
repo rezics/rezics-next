@@ -84,7 +84,7 @@ const memberFacts: Props['memberFacts'] = {
     'schema:author': [{ kind: 'item', id: 'author', labels: { ja: '川端康成' } }],
     'schema:unselected': [{ kind: 'code', value: 'Unselected fact' }],
   },
-  movie: { 'schema:duration': [{ kind: 'quantity', amount: 90, unit: 'min' }] },
+  movie: { 'schema:duration': [{ kind: 'quantity', amount: '90', unit: 'min' }] },
 };
 const presentations: Props['presentations'] = {
   'schema:Book': { imageAspect: 'portrait', keyFacts: ['schema:author', 'schema:datePublished'] },

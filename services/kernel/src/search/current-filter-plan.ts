@@ -77,8 +77,8 @@ export function notCurrentMatch(value: RelationFacetMatch): RelationFacetMatch {
   return value === 'not_proven' ? value : !value;
 }
 
-function normalizedQualifiers(qualifiers: readonly FilterQualifier[] = []): FilterQualifier[] {
-  const clauses = new Map<string, FilterQualifier>();
+function normalizedQualifiers(qualifiers: readonly FilterQualifier[] = []): object[] {
+  const clauses = new Map<string, object>();
   for (const qualifier of qualifiers) {
     const clause =
       'in' in qualifier
@@ -86,6 +86,7 @@ function normalizedQualifiers(qualifiers: readonly FilterQualifier[] = []): Filt
         : {
             property: qualifier.property,
             range: {
+              ...(qualifier.range.type === 'quantity' && { type: qualifier.range.type }),
               ...(qualifier.range.gte === undefined ? {} : { gte: qualifier.range.gte }),
               ...(qualifier.range.lte === undefined ? {} : { lte: qualifier.range.lte }),
               ...(qualifier.range.unit === undefined ? {} : { unit: qualifier.range.unit }),
@@ -104,7 +105,7 @@ export function currentClauseKey(clause: FactClause): string {
       ? ['values', sortedValues(clause.values)]
       : clause.range.type === 'time'
         ? ['time', clause.range.gte, clause.range.lte]
-        : ['range', clause.range.gte, clause.range.lte, clause.range.unit];
+        : [clause.range.type ?? 'range', clause.range.gte, clause.range.lte, clause.range.unit];
   return JSON.stringify([
     'statement',
     clause.property,

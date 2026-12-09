@@ -955,7 +955,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     const finishCardOpen = deferred();
     const finishCardClose = deferred();
     const finishRatingClose = deferred();
-    const bookFacts = { 'schema:wordCount': [{ kind: 'quantity' as const, amount: 120_000, unit: '1' }] };
+    const bookFacts = { 'schema:wordCount': [{ kind: 'quantity' as const, amount: '120000', unit: '1' }] };
     let figureReads = 0;
     let updateFigure = false;
     let sharePresentation = false;

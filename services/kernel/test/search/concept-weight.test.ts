@@ -34,7 +34,7 @@ test('native weight evidence preserves imported decimal precision and never borr
   expect(strong.qualifiers).toContainEqual({
     property: 'rezics:sourceTagWeight',
     value: '+2.59999990463257',
-    facet: { kind: 'quantity', amount: 2.59999990463257, unit: '1' },
+    facet: { kind: 'quantity', amount: '2.59999990463257', indexedAmount: 2.59999990463257, unit: '1' },
   });
   const clause = { facet: 'statement' as const, property: 'schema:genre', values: [concept], qualifiers };
   expect(holdsCurrentStatements([strong, statement('+1.1', '+0')], clause)).toBe(false);

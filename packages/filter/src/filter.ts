@@ -1,5 +1,6 @@
 import type { OwnerLeaf } from './owner-filter.ts';
 import { calendarRangeBounds, readCalendarDate, type CalendarRange } from './calendar-date.ts';
+import { canonicalQuantityDecimal, compareDecimals } from './decimal.ts';
 
 export const FILTER_LIMITS = Object.freeze({ leaves: 32, depth: 4, or: 16, in: 64, qualifiers: 4 } as const);
 
@@ -19,10 +20,16 @@ export type NumericFilterRange = {
 };
 /** Explicit calendar endpoints never inherit the numeric range's year/quantity meaning. */
 export type TimeFilterRange = Readonly<CalendarRange> & { readonly type: 'time'; readonly unit?: never };
-export type FilterRange = NumericFilterRange | TimeFilterRange;
+export type DecimalFilterRange = {
+  readonly type: 'quantity';
+  readonly unit: string;
+  readonly gte?: string;
+  readonly lte?: string;
+};
+export type FilterRange = NumericFilterRange | TimeFilterRange | DecimalFilterRange;
 export type FilterQualifier =
   | { readonly property: string; readonly in: readonly string[] }
-  | { readonly property: string; readonly range: NumericFilterRange };
+  | { readonly property: string; readonly range: NumericFilterRange | DecimalFilterRange };
 export type ConceptSelection = Readonly<{ scheme: string; includeChildren?: boolean }>;
 
 /** Canonical equality operands for the released, dimensionless spoiler quantity. */
@@ -217,11 +224,37 @@ function parseFacet(input: unknown, pointer: string, statement: boolean): { prop
   return { property, in: selected };
 }
 
+function parseDecimalRange(fields: Record<string, unknown>, pointer: string): DecimalFilterRange {
+  const bounds: { gte?: string; lte?: string } = {};
+  let unit: string | undefined;
+  for (const key of Object.getOwnPropertyNames(fields)) {
+    if (key === 'type') continue;
+    const fieldPointer = appendPointer(pointer, key);
+    const value = ownValue(fields, key, fieldPointer);
+    if (key === 'unit') {
+      unit = stringValue(value, fieldPointer, false);
+      continue;
+    }
+    if (key !== 'gte' && key !== 'lte') fail(fieldPointer, 'unknown_field');
+    if (typeof value !== 'string') fail(fieldPointer, 'invalid_type');
+    const decimal = canonicalQuantityDecimal(value);
+    if (decimal === undefined) fail(fieldPointer, 'invalid_format');
+    bounds[key] = decimal;
+  }
+  if (unit === undefined) fail(appendPointer(pointer, 'unit'), 'required');
+  const { gte, lte } = bounds;
+  if (gte === undefined && lte === undefined) fail(appendPointer(pointer, 'gte'), 'required');
+  if (gte !== undefined && lte !== undefined && compareDecimals(gte, lte) === 1) fail(pointer, 'out_of_range');
+  return { type: 'quantity', unit, ...bounds };
+}
+
 function parseRange(input: unknown, pointer: string): FilterRange {
   const fields = record(input, pointer);
   if (Object.hasOwn(fields, 'type')) {
     const typePointer = appendPointer(pointer, 'type');
-    if (ownValue(fields, 'type', typePointer) !== 'time') fail(typePointer, 'invalid_format');
+    const type = ownValue(fields, 'type', typePointer);
+    if (type === 'quantity') return parseDecimalRange(fields, pointer);
+    if (type !== 'time') fail(typePointer, 'invalid_format');
     const parsed: { type: 'time'; gte?: string; lte?: string } = { type: 'time' };
     for (const key of Object.getOwnPropertyNames(fields)) {
       if (key === 'type') continue;
@@ -850,6 +883,16 @@ function admitConstructed(
     fail(mappedPointer(pointer, source), code, problem);
   }
 
+  function admittedDecimal(range: DecimalFilterRange, pointer: string, source: string | undefined): DecimalFilterRange {
+    try {
+      return parseDecimalRange(record(range, pointer), pointer);
+    } catch (error) {
+      if (!(error instanceof FilterError)) throw error;
+      const field = error.errors[0]!;
+      reject(field.pointer, source, field.code, error.problem);
+    }
+  }
+
   function validateType(
     node: Extract<FilterDocument, { type: unknown }>,
     pointer: string,
@@ -939,6 +982,7 @@ function admitConstructed(
       if (range.type === 'time') {
         if (datatype !== 'time') reject(rangePointer, source, 'unsupported', 'unsupported_query');
       } else if (datatype === 'time') {
+        if (range.type === 'quantity') reject(rangePointer, source, 'unsupported', 'unsupported_query');
         for (const key of Object.keys(range)) {
           const value = range[key as keyof NumericFilterRange];
           const rangeFieldPointer = appendPointer(rangePointer, key);
@@ -1090,7 +1134,7 @@ function admitConstructed(
       return parseOwner(node.owner, appendPointer(pointer, 'owner'));
     }
 
-    const statement = node.statement;
+    let statement = node.statement;
     if ('in' in statement) {
       if (statement.in.length === 0 || statement.in.length > FILTER_LIMITS.in)
         reject(appendPointer(appendPointer(pointer, 'statement'), 'in'), source, 'out_of_range', 'unsupported_query');
@@ -1104,6 +1148,11 @@ function admitConstructed(
           const field = error.errors[0]!;
           reject(field.pointer, source, field.code, error.problem);
         }
+      } else if (statement.range.type === 'quantity') {
+        statement = {
+          ...statement,
+          range: admittedDecimal(statement.range, appendPointer(appendPointer(pointer, 'statement'), 'range'), source),
+        };
       } else if (
         (statement.range.gte === undefined && statement.range.lte === undefined) ||
         (statement.range.gte !== undefined &&
@@ -1130,6 +1179,7 @@ function admitConstructed(
       for (let index = 0; index < statement.qualifiers.length; index++) {
         const qualifier = statement.qualifiers[index]!;
         if ('range' in qualifier) {
+          if (qualifier.range.type === 'quantity') continue;
           const { gte, lte } = qualifier.range;
           if ((gte === undefined && lte === undefined) || (gte !== undefined && lte !== undefined && gte > lte))
             reject(
@@ -1157,7 +1207,25 @@ function admitConstructed(
           );
       }
     }
-    validateStatement(node, pointer, source);
+    if (statement.qualifiers?.some((qualifier) => 'range' in qualifier && qualifier.range.type === 'quantity')) {
+      const qualifierPointer = appendPointer(appendPointer(pointer, 'statement'), 'qualifiers');
+      statement = {
+        ...statement,
+        qualifiers: statement.qualifiers.map((qualifier, index) =>
+          'range' in qualifier && qualifier.range.type === 'quantity'
+            ? {
+                ...qualifier,
+                range: admittedDecimal(
+                  qualifier.range,
+                  appendPointer(appendPointer(qualifierPointer, index), 'range'),
+                  source,
+                ),
+              }
+            : qualifier,
+        ),
+      };
+    }
+    validateStatement(statement === node.statement ? node : { statement }, pointer, source);
     let admittedStatement = statement;
     const thresholdSupport =
       options.spoilerThreshold === undefined ? 'unaffected' : spoilerThresholdSupport(release, statement.property);
