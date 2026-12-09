@@ -3796,6 +3796,32 @@ bash .temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/run.sh 88
 [Candidate decision trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/native-88515b88f53b990b9f02c5340f9813ab742fafd6-qualified.log) ·
 [Bound execution receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-cold-restart/native-88515b88f53b990b9f02c5340f9813ab742fafd6-qualified.jsonl)
 
+#### Verify a sparse cold cut through the retained publication intent
+
+`9ae42e9bb49d` retains the initial held cut on the existing cold
+Subject publication intent when the full proof would exceed one
+turn. Before persisting the intent, the drained writer verifies
+each exact Source home page, each settled action and the complete
+physical result. Per-home writer reads and keyed engine verification
+stay within their existing 100-key batch bounds. One exact total
+excludes additional physical documents across the batches.
+
+The larger opening proof has a conservative budget of 957 inputs
+for 131 raw keys. It funds one raw inventory with owner clocks,
+Source reads with one outstanding lookahead, three writer inputs
+and one physical hit per visible key, the exact total and the
+intent boundary. A Source home whose lookahead does not agree with
+the opening inventory aborts the proof before another home is read.
+Small proofs keep the inline closing cut.
+
+The next activation reopens the native Source and writer fence and
+reads the complete raw inventory, authority and all-copy checkpoint
+again before any alias write. The same check runs after an ambiguous
+alias acknowledgement. A changed proof follows existing metered
+revalidation or paged reconciliation. No new retained state format
+is needed. The general large-dataset lane still needs a complete
+physical proof and a revalidated changed-home complement.
+
 Phase 2.1's duplicate Subject and revision check is folded into Revision
 Source enrollment in `77b0409a7d9e4`. For an authored Subject creation,
 the existing native revision lookup also verifies its create kind and
