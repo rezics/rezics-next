@@ -3,6 +3,8 @@ import type { PoolClient } from 'pg';
 import { createCommerceWork } from '../../../src/commerce/work.ts';
 import { readCommerceWorkerConfig } from '../../../src/commerce/config.ts';
 import { createStripePort } from '../../../src/commerce/stripe.ts';
+import { composeCommunityApplication } from '../../../src/composition/community.ts';
+import { composeRatingDependencies } from '../../../src/composition/rating.ts';
 import { createPool } from '../../../src/database/pool.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { composeWork, type WorkModule } from '../../../src/work/registry.ts';
@@ -128,6 +130,8 @@ const module: WorkModule = {
 };
 // Match the existing native Commerce fixture's production registration. Webhook commands enqueue
 // through the real client; unrelated outbox relays are not part of these selected refresh schedules.
+composeCommunityApplication();
+composeRatingDependencies();
 const pool = createPool(env.DATABASE_URL!);
 pool.on('error', () => {});
 const client = await createWorkClient(env.DATABASE_URL!);
