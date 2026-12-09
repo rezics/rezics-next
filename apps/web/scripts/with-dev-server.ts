@@ -82,6 +82,8 @@ const serverIndependentTests = [
   'tests/root-application-shell.test.tsx',
   'tests/server-custody.test.ts',
   'tests/with-dev-server.test.ts',
+  // The mounted Search fixture owns its production Worker and both backend services.
+  'tests/native/search-stack.host.test.ts',
 ];
 
 export function isSharedBrowserCommand(command: string[]): boolean {

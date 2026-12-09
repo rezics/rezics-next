@@ -9904,6 +9904,25 @@ verified the content digest and published only the missing
 cache entry. The standard runner still verifies the snapshot
 and the destination's schema before using it.
 
+A `mxg7yeyo-fc3cb9f7` used the transferred snapshot and
+reanalyzed zero of 2,523 inputs. The focused runner also started
+its generic Vite server, which the native fixture never uses.
+The run exceeded its 8 GiB limit while compiling the fixture's
+production Worker beside PostgreSQL, OpenSearch and the durable
+worker. The existing host runner can prebuild that Worker
+before starting the fixture. The following command uses those
+serial phases and keeps the same mounted test at the same source.
+
+```sh
+NATIVE_WEB_BUNDLED_CLIENT=prebuild bun apps/web/scripts/check.ts --host \
+  apps/web/tests/native/search-stack.host.test.ts \
+  --test-name-pattern 'native web stack default search returns its API-created matching books'
+```
+
+The focused runner now recognizes this native Search fixture
+as owning its Web server. The router check passed seven cases
+and 52 assertions, including its existing shared-server cases.
+
 Bind each live check to its own unchanged verification checkout.
 Keep edits and evidence outside that checkout. Place the next
 independent batch using host pressure, measured preparation,
@@ -9916,4 +9935,6 @@ terminal failure. C retained the independent cleanup work.
 [Warm B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-warm.log) ·
 [B preparation phases](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/b-warm-preparation.json) ·
 [Verified C-to-A cache transfer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/exact-analysis-transfer.jsonl) ·
-[A Web output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-a.log)
+[A focused-runner output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-a.log) ·
+[Router checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/router-unit.log) ·
+[A host-runner output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-a-prebuilt.log)
