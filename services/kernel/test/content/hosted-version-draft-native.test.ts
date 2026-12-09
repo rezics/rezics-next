@@ -59,7 +59,6 @@ type StoredNode = Readonly<{
   id: string;
   leftId: string | null;
   rightId: string | null;
-  value: string;
 }>;
 
 let activeObserver: SqlObserver | undefined;
@@ -72,8 +71,9 @@ afterEach(async () => {
 });
 
 function buildBalancedSequence(
-  access: VersionedOutlineSequenceReadWriteSet<string>,
+  access: VersionedOutlineSequenceReadWriteSet<StoredValue>,
   values: readonly string[],
+  facts: ReadonlyMap<string, OccurrenceFact>,
   chapterIds: ReadonlySet<string>,
 ): string | null {
   function build(start: number, end: number, parentId: string | null): string | null {
@@ -85,9 +85,9 @@ function buildBalancedSequence(
     const left = leftId === null ? null : access.nodeWrites.get(leftId)!;
     const right = rightId === null ? null : access.nodeWrites.get(rightId)!;
     const chapterWeight = chapterIds.has(id) ? 1n : 0n;
-    const node: VersionedOutlineSequenceNode<string> = {
+    const node: VersionedOutlineSequenceNode<StoredValue> = {
       id,
-      value: id,
+      value: facts.get(id)!.value,
       leftId,
       rightId,
       treeParentId: parentId,
@@ -133,8 +133,11 @@ async function readStoredOrder(
   );
   const nodes = new Map<string, StoredNode>();
   for (const row of rows.rows) {
-    const state = decodeStoreValue(row.node_state) as Omit<VersionedOutlineSequenceNode<string>, 'id' | 'treeParentId'>;
-    nodes.set(row.id, { id: row.id, leftId: state.leftId, rightId: state.rightId, value: state.value });
+    const state = decodeStoreValue(row.node_state) as Omit<
+      VersionedOutlineSequenceNode<StoredValue>,
+      'id' | 'treeParentId'
+    >;
+    nodes.set(row.id, { id: row.id, leftId: state.leftId, rightId: state.rightId });
   }
   const result: string[] = [];
   function visit(id: string | null): void {
@@ -142,7 +145,7 @@ async function readStoredOrder(
     const node = nodes.get(id);
     if (!node) throw new Error('Native move test found a missing immutable sequence node');
     visit(node.leftId);
-    result.push(node.value);
+    result.push(node.id);
     visit(node.rightId);
   }
   visit(rootId);
@@ -234,30 +237,19 @@ test('persists a 12,001-occurrence cross-parent move on one snapshot overlay wit
   const generationId = newOccurrenceId();
   const empty = await createHostedVersionGeneration(native.pool, catalogueId, generationId, 'draft');
   const write = createHostedVersionWrite<StoredValue>(native.pool, empty);
-  // The fixture builds planner indexes from occurrence IDs. The store write
-  // carries object-valued occurrence payloads on the same generic overlay.
-  const siblingIndex = hostedVersionSequence(
-    write,
-    'sibling',
-  ) as unknown as VersionedOutlineSequenceReadWriteSet<string>;
-  const preorderIndex = hostedVersionSequence(
-    write,
-    'preorder',
-  ) as unknown as VersionedOutlineSequenceReadWriteSet<string>;
-  const chapterIndex = hostedVersionSequence(
-    write,
-    'chapter',
-  ) as unknown as VersionedOutlineSequenceReadWriteSet<string>;
+  const siblingIndex = hostedVersionSequence(write, 'sibling');
+  const preorderIndex = hostedVersionSequence(write, 'preorder');
+  const chapterIndex = hostedVersionSequence(write, 'chapter');
   const siblingRoots = new Map<string | null, string | null>([
-    [null, buildBalancedSequence(siblingIndex, [parentA, parentB, outsideTail], chapterIds)],
-    [parentA, buildBalancedSequence(siblingIndex, [beforeA, source, afterA], chapterIds)],
-    [source, buildBalancedSequence(siblingIndex, descendants, chapterIds)],
-    [parentB, buildBalancedSequence(siblingIndex, [beforeB, afterB], chapterIds)],
+    [null, buildBalancedSequence(siblingIndex, [parentA, parentB, outsideTail], facts, chapterIds)],
+    [parentA, buildBalancedSequence(siblingIndex, [beforeA, source, afterA], facts, chapterIds)],
+    [source, buildBalancedSequence(siblingIndex, descendants, facts, chapterIds)],
+    [parentB, buildBalancedSequence(siblingIndex, [beforeB, afterB], facts, chapterIds)],
   ]);
   const preorderIds = [parentA, beforeA, source, ...descendants, afterA, parentB, beforeB, afterB, outsideTail];
-  const preorderRootId = buildBalancedSequence(preorderIndex, preorderIds, chapterIds);
+  const preorderRootId = buildBalancedSequence(preorderIndex, preorderIds, facts, chapterIds);
   const chapterSequence = preorderIds.filter((id) => chapterIds.has(id));
-  const chapterRootId = buildBalancedSequence(chapterIndex, chapterSequence, chapterIds);
+  const chapterRootId = buildBalancedSequence(chapterIndex, chapterSequence, facts, chapterIds);
 
   for (const fact of facts.values()) {
     stageHostedVersionOccurrence(write, fact.occurrenceId, {
@@ -338,7 +330,7 @@ test('persists a 12,001-occurrence cross-parent move on one snapshot overlay wit
   expect(versionHead?.sequence).toBe(2n);
   const movedSnapshot = await readHostedVersionSnapshot(native.pool, catalogueId, generationId, 2n);
   expect(movedSnapshot).not.toBeNull();
-  const expectedPreorder = [parentA, beforeA, afterA, parentB, beforeB, source, ...descendants, afterB, outsideTail];
+  const expectedPreorder = [parentA, beforeA, afterA, parentB, source, ...descendants, beforeB, afterB, outsideTail];
   const expectedChapters = [beforeA, afterA, ...descendants, beforeB, afterB, outsideTail];
   expect(
     await readStoredOrder(native.pool, route, catalogueId, generationId, 1n, 'preorder', oldSnapshot!.preorderRootId),
