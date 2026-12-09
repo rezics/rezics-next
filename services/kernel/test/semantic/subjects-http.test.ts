@@ -4,6 +4,7 @@ import pg from 'pg';
 import { createAccess } from '../../src/access/index.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { beginIdentityBirthTransaction } from '../../src/command/gate.ts';
+import { composeSubjectReadingApplication } from '../../src/composition/semantic.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -856,6 +857,7 @@ test('distinct ready Details share holder reads and independently disclose their
     receiptKeys,
     routeKey,
     admission,
+    subjectReading: composeSubjectReadingApplication(),
     clock: () => new Date(policyTime),
   });
   const read = (id: string) => app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
