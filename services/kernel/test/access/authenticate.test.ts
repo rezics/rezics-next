@@ -389,8 +389,7 @@ test('authenticated requests read actor state and epoch once on its anchor', asy
     },
   );
   expect(reads).toHaveLength(1);
-  expect(reads[0]!.values).toContain(routeOf(person));
-  expect(reads[0]!.values).toContain(person);
+  expect(reads[0]!.values).toEqual([String(routeOf(person)), person]);
   expect(reads[0]!.text).toContain('minimum_authn_epoch');
   expect(reads[0]!.text).toContain('state');
   await expect(
