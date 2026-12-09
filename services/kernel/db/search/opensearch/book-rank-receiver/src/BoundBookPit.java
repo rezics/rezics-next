@@ -11,6 +11,7 @@ import org.opensearch.action.search.DeletePitRequest;
 import org.opensearch.action.search.SearchContextId;
 import org.opensearch.action.search.SearchTransportService;
 import org.opensearch.action.search.TransportCreatePitAction.CreateReaderContextRequest;
+import org.opensearch.action.support.IndicesOptions;
 import org.opensearch.common.unit.TimeValue;
 import org.opensearch.common.util.concurrent.ThreadContext;
 import org.opensearch.core.action.ActionListener;
@@ -81,7 +82,8 @@ final class BoundBookPit extends BaseRestHandler {
                         return;
                     }
                     // Use the same cluster-manager read as the settings route, after native PIT creation.
-                    var settings = new GetSettingsRequest().indices(name).names("index.uuid");
+                    var settings = new GetSettingsRequest().indices(name).indicesOptions(IndicesOptions.strictExpandOpen())
+                        .names("index.uuid");
                     client.admin().indices().getSettings(settings, ActionListener.wrap(observed -> {
                         String liveUuid = observed.getSetting(name, "index.uuid");
                         if (observed.getIndexToSettings().size() == 1 && uuid.equals(liveUuid)) {
