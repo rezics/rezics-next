@@ -3822,6 +3822,19 @@ revalidation or paged reconciliation. No new retained state format
 is needed. The general large-dataset lane still needs a complete
 physical proof and a revalidated changed-home complement.
 
+B `mxgappsg-9f6e7de9` verified the original generation, alias, physical
+UUID and all 131 authored Books under durable PostgreSQL. The native
+job finished in pass two without `subject_fenced_cut`, so the fixture
+failed its required sparse-proof assertion. The same prepared check
+passed 55 assertions for the existing retained Source movement and
+intent revalidation case. Preserve that receipt and diagnose the
+131-key path at the point it selects paged reconciliation. Preparation
+took 387.354 seconds and reused all 2,523 SQL analyses. The scoped
+local replay and pin suite passed seven cases and 292 assertions.
+
+[B durable fixture and retained Source check](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/native.log) ·
+[Local pin and replay checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/cold-sparse-intent/replay-local.log)
+
 Phase 2.1's duplicate Subject and revision check is folded into Revision
 Source enrollment in `77b0409a7d9e4`. For an authored Subject creation,
 the existing native revision lookup also verifies its create kind and
