@@ -7604,6 +7604,41 @@ lost FINAL commit response must preserve refusal or recovery.
 A C or B cohort improvement merely qualifies the mechanism.
 The complete scheduled mixed capacity target still needs A.
 
+C run `mxfmo7gw-9ee0e843` at `9fda668d4e9cb` delivered
+eight exact first pages from one paid opening. The cohort
+used 181.56 Normal permit-ms, or 22.70 per page, and 94 SQL
+exchanges. A single native execution supplied the candidate
+content, card, keyword, Summary, List, Rating and FINAL
+evidence. The trace records eight anonymous permission
+formula reads and zero borrowed-rank opening or disclosure
+queries. Each original opened Access and received a distinct
+cursor. The paid observation retained the exact seven-member
+follower roster, and sampled member cursors continued after
+its physical PIT was released.
+
+The mounted file passed 420 assertions, including ordinary
+Book creation and replay, both physical index publications,
+rebuild, current withdrawal, and the existing lost opening
+commit fault. The scheduler and retained-rank reader added
+131 assertions. The scheduler proved that a denied peer
+follows the ordinary path and a cancelled peer receives no
+shared reply. An injected lost shared FINAL acknowledgment
+and a matched width-one/four/eight control remain unmeasured.
+The earlier 309.26 permit-ms width-three trace also used a
+different serving revision. The cohort receipt establishes
+the repeated-work removal on C. The same-seed 750/150/100
+A comparison tests the net effect under mixed admission.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 9fda668d4e9cb b,c
+python3 .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/grade-cohort.py
+bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/paired-a/run-a.sh 317939828f987 9fda668d4e9cb
+```
+
+[Mounted log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-9fda668d4e9c-b,c.log) ·
+[Mounted run receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-9fda668d4e9c-b,c.jsonl) ·
+[Cohort grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/cohort.json)
+
 #### Global sequence coalescing and retained absence
 
 Source review at `5543e69c31398` identified a retained negative
