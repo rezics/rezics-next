@@ -5,6 +5,8 @@ import { decode, encode, tree } from './public-filter-codec.ts';
 import { BOOK_RANK_WINDOW_LIMIT, isBookHit } from './book-rank-window.ts';
 import type { BookKeywordPruning } from './book-keyword-pruning.ts';
 import type { CustodyUse } from './public-filter-custody-contract.ts';
+import type { AuthoritativeTime } from '../command/command.ts';
+import type { AccessClient } from '../request/access.ts';
 
 export type StockBookRankExpiry = Readonly<{
   registration: string;
@@ -16,6 +18,20 @@ export type StockBookRankExpiry = Readonly<{
 export const STOCK_BOOK_RANK_GROUP_LIMIT = 8;
 
 export type StockBookRankMember = Readonly<{ id: string; deadline: number }>;
+export type StockBookPagePeer = Readonly<{
+  member: StockBookRankMember;
+  check(client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
+}>;
+export type StockBookPageCursors = Readonly<{ next: string; kindsNext: string | null }>;
+export type StockBookPageShare = Readonly<{
+  peers: readonly StockBookPagePeer[];
+  confirm(authorized: ReadonlySet<string>): void;
+  retainCursors(create: () => Promise<StockBookPageCursors>): void;
+}>;
+export type StockBookPageFinal = Readonly<{
+  members: readonly StockBookRankMember[];
+  check(client: AccessClient): Promise<void>;
+}>;
 export type StockBookRankLocator = Omit<BookRankWindowCursor, 'consumed'>;
 export type StockBookRankBorrow = Readonly<{
   rank: StockBookRankLocator;
@@ -27,6 +43,7 @@ export type StockBookRankOpening =
   | Readonly<{
       kind: 'open';
       members: readonly StockBookRankMember[];
+      share?: StockBookPageShare;
       retained(rank: StockBookRankLocator): void;
     }>
   | (Readonly<{ kind: 'borrow' }> & StockBookRankBorrow);
@@ -70,20 +87,27 @@ function coordinates(cursor: StockBookRankLocator, capture: string, deadline: nu
   ] as const;
 }
 
-export type StockBookRankRetention = Readonly<{ prefix: string; cursor: BookRankWindowCursor; capture: string }>;
+export type StockBookRankRetention = Readonly<{
+  prefix: string;
+  cursor: BookRankWindowCursor;
+  capture: string;
+  members?: readonly StockBookRankMember[];
+}>;
 
 export function stockBookRankReferenceClose(
-  { prefix, cursor, capture }: StockBookRankRetention,
+  { prefix, cursor, capture, members }: StockBookRankRetention,
   use: CustodyUse,
   deadline: number,
 ) {
   const values = coordinates(cursor, capture, deadline);
   return {
-    name: 'stock_book_rank_retain_and_release_v1',
+    name: 'stock_book_rank_retain_and_release_v2',
     text: `WITH admitted AS MATERIALIZED (
        SELECT o.partition_no,o.observation,t.incarnation,e.id::uuid AS execution
        ${firstStockRank}
-       AND o.observation=$14
+       AND o.observation=$14 AND ($16::jsonb IS NULL OR EXISTS (
+         SELECT FROM jsonb_array_elements(o.consumer_work::jsonb->1) AS fields(field)
+         WHERE field->>0='stockRankMembers' AND field->1=$16::jsonb))
      ), released AS (
        DELETE FROM search.public_filter_reference ref USING admitted a
        WHERE (ref.partition_no,ref.observation,ref.token)=(a.partition_no,a.observation,$15)
@@ -111,6 +135,7 @@ export function stockBookRankReferenceClose(
       Number.MAX_SAFE_INTEGER,
       use.observation,
       use.token,
+      members === undefined ? null : JSON.stringify(tree(members, 'value')),
     ],
   };
 }

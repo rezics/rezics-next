@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
+import type { AuthoritativeTime } from '../../src/command/command.ts';
+import type { AccessClient } from '../../src/request/access.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import { createStockBookRankOpenings } from '../../src/search/http/stock-book-rank-openings.ts';
-import type { StockBookRankLocator } from '../../src/search/stock-book-rank-window.ts';
+import type { StockBookPageShare, StockBookRankLocator } from '../../src/search/stock-book-rank-window.ts';
 
 async function holdNormalPermit(admission: Admission, job: { deadline: number }) {
   const started = Promise.withResolvers<void>();
@@ -173,5 +175,92 @@ test('a queued Book dispatch shares one opening with its live readers within the
   expect(openingDeadlines).toEqual([deadline]);
   expect(seen).toEqual(['first:true', 'peer:true', 'late:false']);
   expect(admission.waiting).toBe(0);
+  expect(admission.running.normal).toBe(0);
+});
+
+test('one confirmed Book packet lends separate cursors only to live peers with current Access', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 8 });
+  const job = { deadline: Date.now() + 5_000 };
+  const unblock = await holdNormalPermit(admission, job);
+  const open = createStockBookRankOpenings<string, string>();
+  const abort = new AbortController();
+  const rank = { execution: 'fixture-execution' } as StockBookRankLocator;
+  const client = {} as AccessClient;
+  const cut = {} as AuthoritativeTime;
+  const seen: string[] = [];
+  let shared: StockBookPageShare | undefined;
+  let cursors = 0;
+
+  const request = (name: string, signal?: AbortSignal) =>
+    open(
+      'same Book query',
+      admission,
+      { ...job, ...(signal && { signal }) },
+      {
+        async prepare() {
+          seen.push(`opening ${name}`);
+          return name;
+        },
+        async read(_permit, member, stock) {
+          seen.push(`read ${member}`);
+          if (stock?.kind === 'open') {
+            shared = stock.share!;
+            const accepted = new Set<string>();
+            for (const peer of shared.peers) if (await peer.check(client, cut)) accepted.add(peer.member.id);
+            abort.abort(new Error('Cancelled before shared disclosure'));
+            stock.retained(rank);
+            shared.confirm(accepted);
+            shared.retainCursors(async () => ({ next: `token-${++cursors}`, kindsNext: null }));
+          } else {
+            expect(stock?.kind).toBe('borrow');
+            if (name === 'denied') throw new ProblemError('forbidden');
+          }
+          return member;
+        },
+        share: {
+          async check(member, current, time) {
+            expect(current).toBe(client);
+            expect(time).toBe(cut);
+            seen.push(`closing ${member}`);
+            return member !== 'denied';
+          },
+          reply(page, { next }) {
+            seen.push(`reply ${name}`);
+            return `${page}:${next}`;
+          },
+        },
+      },
+    );
+
+  const answers = Promise.allSettled([
+    request('opener'),
+    request('first'),
+    request('denied'),
+    request('cancelled', abort.signal),
+    request('last'),
+  ]);
+  await unblock();
+  expect(await answers).toEqual([
+    { status: 'fulfilled', value: 'opener' },
+    { status: 'fulfilled', value: 'opener:token-1' },
+    { status: 'rejected', reason: expect.objectContaining({ code: 'forbidden' }) },
+    { status: 'rejected', reason: abort.signal.reason },
+    { status: 'fulfilled', value: 'opener:token-2' },
+  ]);
+  expect(seen).toEqual([
+    'opening opener',
+    'opening first',
+    'opening denied',
+    'opening cancelled',
+    'opening last',
+    'read opener',
+    'closing first',
+    'closing denied',
+    'closing cancelled',
+    'closing last',
+    'reply first',
+    'read denied',
+    'reply last',
+  ]);
   expect(admission.running.normal).toBe(0);
 });

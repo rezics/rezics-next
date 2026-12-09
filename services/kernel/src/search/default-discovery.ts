@@ -696,7 +696,15 @@ export function createDefaultDiscoverySearch(
             const native = await page;
             const remaining = config.observeServing ? nativeContext.deadline - config.deadlineNow() : undefined;
             try {
-              await native.finish(mountedBookDisclosure?.check, bookDisposition, closingBookPage());
+              const group = context.bookStockRank?.kind === 'open' ? context.bookStockRank : undefined;
+              await native.finish(
+                mountedBookDisclosure?.check,
+                bookDisposition,
+                closingBookPage(),
+                group?.share && mountedBookDisclosure?.checkGroup
+                  ? { members: group.members, check: mountedBookDisclosure.checkGroup }
+                  : undefined,
+              );
             } catch (error) {
               if (config.observeServing)
                 observe('final', error instanceof ProblemError ? error.code : native.failure(error).reason, remaining);

@@ -211,7 +211,12 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
   /** Content authorizes the exact anonymous default Home lane. */
   publishedHomeOrder?: true;
   /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
-  bookDisclosure?: Readonly<{ check: BookPageDisclosureCheck; confirmed(): void; continued?(cursor: string): void }>;
+  bookDisclosure?: Readonly<{
+    check: BookPageDisclosureCheck;
+    checkGroup?: BookPageDisclosureCheck;
+    confirmed(): void;
+    continued?(cursor: string): void;
+  }>;
   /** Mounted Book requests can share an opening owner observation and yield while waiting. */
   bookOwnerAdmission?: BookOwnerAdmission;
   bookStockRank?: StockBookRankOpening;

@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_REQUEST_DEADLINE_MS } from '../../command/command.ts';
+import { DEFAULT_REQUEST_DEADLINE_MS, type AuthoritativeTime } from '../../command/command.ts';
 import {
   ADMISSION_LIMITS,
   requireLiveJob,
@@ -9,8 +9,11 @@ import {
   type JobContext,
 } from '../../http/admission.ts';
 import { ProblemError } from '../../http/problem-error.ts';
+import type { AccessClient } from '../../request/access.ts';
 import {
   STOCK_BOOK_RANK_GROUP_LIMIT,
+  type StockBookPageCursors,
+  type StockBookPagePeer,
   type StockBookRankLocator,
   type StockBookRankMember,
   type StockBookRankOpening,
@@ -19,6 +22,10 @@ import {
 type Opening<Prepared, Page> = {
   prepare(permit: AdmissionYield, groupsOpened?: true): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
+  share?: Readonly<{
+    check(prepared: Prepared, client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
+    reply(page: Page, cursors: StockBookPageCursors): Page | undefined;
+  }>;
 };
 
 /** A locally delivered rank can fund one immediate continuation's waiting preference. */
@@ -88,27 +95,66 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
           }
         }
         if (!leader) return;
-        // Establish the planned roster before opening the rank. Each follower checks
-        // its own current access when it actually reads, including on fallback.
         const followers = group.members.slice(leader.index + 1).filter((member) => !member.settled);
-        const borrowers = followers.map((member) => member.rankMember);
+        const opened = new Map<Member, { prepared: Prepared }>();
+        const peers: StockBookPagePeer[] = [];
+        if (leader.member.share) {
+          for (const member of followers) {
+            const share = member.share;
+            if (!share || member.settled) continue;
+            try {
+              const prepared = await admission.runNormalMember(permit, member.job, () =>
+                member.prepare(permit, groupsOpened),
+              );
+              if (member.settled) continue;
+              opened.set(member, { prepared });
+              peers.push({
+                member: member.rankMember,
+                async check(client, time) {
+                  const current = () =>
+                    !member.settled && !member.job.signal?.aborted && member.job.deadline > Date.now();
+                  return current() && (await share.check(prepared, client, time)) && current();
+                },
+              });
+            } catch (error) {
+              member.answer.reject(error);
+            }
+          }
+        }
+        const borrowers = followers.filter((member) => !member.settled).map((member) => member.rankMember);
 
         let rank: StockBookRankLocator | undefined;
-        const opening: StockBookRankOpening | undefined = followers.length
+        let primary: { page: Page } | undefined;
+        let authorized: ReadonlySet<string> | undefined;
+        let createCursors: (() => Promise<StockBookPageCursors>) | undefined;
+        const opening: StockBookRankOpening | undefined = borrowers.length
           ? {
               kind: 'open',
               members: borrowers,
               retained(value) {
                 rank = value;
               },
+              ...(peers.length && {
+                share: {
+                  peers,
+                  confirm(members) {
+                    authorized = members;
+                  },
+                  retainCursors(create) {
+                    createCursors = create;
+                  },
+                },
+              }),
             }
           : undefined;
         try {
           const { member, prepared } = leader;
           member.release?.();
-          member.answer.resolve(
-            await admission.runNormalMember(permit, member.job, () => member.read(permit, prepared, opening)),
+          const page = await admission.runNormalMember(permit, member.job, () =>
+            member.read(permit, prepared, opening),
           );
+          primary = { page };
+          member.answer.resolve(page);
         } catch (error) {
           leader.member.answer.reject(error);
         }
@@ -130,9 +176,16 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
             };
             member.answer.resolve(
               await admission.runNormalMember(permit, member.job, async () => {
-                const prepared = await member.prepare(permit, groupsOpened);
+                if (primary && createCursors && authorized?.has(member.rankMember.id) && member.share) {
+                  preparedToRead = true;
+                  const cursors = await createCursors();
+                  requireLiveJob(member.job);
+                  const reply = member.share.reply(primary.page, cursors);
+                  if (reply !== undefined) return reply;
+                }
+                const prepared = opened.get(member) ?? { prepared: await member.prepare(permit, groupsOpened) };
                 preparedToRead = true;
-                return member.read(permit, prepared, borrowed);
+                return member.read(permit, prepared.prepared, borrowed);
               }),
             );
           } catch (error) {
@@ -173,6 +226,12 @@ export function createStockBookRankOpenings<Prepared, Page>(openGroups?: (deadli
       answer,
       prepare: AsyncLocalStorage.bind(opening.prepare),
       read: AsyncLocalStorage.bind(opening.read),
+      ...(opening.share && {
+        share: {
+          check: AsyncLocalStorage.bind(opening.share.check),
+          reply: AsyncLocalStorage.bind(opening.share.reply),
+        },
+      }),
       settled: false,
       ...(release && { release }),
     };

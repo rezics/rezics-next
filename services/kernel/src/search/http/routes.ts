@@ -631,6 +631,19 @@ export function searchRoutes<App>(
           const observeRelationRelease = createActiveRelationReleaseObserver(pool, job.deadline);
           const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
           let continuedRank: string | undefined;
+          const share = stock?.kind === 'open' ? stock.share : undefined;
+          let authorized = new Set<string>();
+          const checkBook = (client: Parameters<AccessCheck>[0], includePeers = false) =>
+            withCurrentExposureGroups(client, bookSearchOpeningGroups, clock, async (groups, time) => {
+              if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
+              if (!(await check(client, time))) throw new ProblemError('forbidden');
+              if (includePeers && share) {
+                const current = new Set<string>();
+                for (const peer of share.peers) if (await peer.check(client, time)) current.add(peer.member.id);
+                authorized = current;
+              }
+              bookDisclosure.state = 'checked';
+            });
           const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(
             await searchHttpExecute(nativeBody, () =>
               discovery(
@@ -649,18 +662,8 @@ export function searchRoutes<App>(
                         },
                         ...(stock && { bookStockRank: stock }),
                         bookDisclosure: {
-                          async check(client: Parameters<AccessCheck>[0]) {
-                            await withCurrentExposureGroups(
-                              client,
-                              ['search', 'search_advanced'],
-                              clock,
-                              async (groups, time) => {
-                                if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
-                                if (!(await check(client, time))) throw new ProblemError('forbidden');
-                                bookDisclosure.state = 'checked';
-                              },
-                            );
-                          },
+                          check: (client: Parameters<AccessCheck>[0]) => checkBook(client),
+                          ...(share && { checkGroup: (client: Parameters<AccessCheck>[0]) => checkBook(client, true) }),
                           confirmed() {
                             if (bookDisclosure.state === 'checked') bookDisclosure.state = 'confirmed';
                           },
@@ -687,6 +690,7 @@ export function searchRoutes<App>(
           );
           if (emptyRecovery !== undefined && !emptyRecoveryCheck().Check(emptyRecovery))
             throw new ProblemError('index_not_ready');
+          if (share && bookDisclosure.state === 'confirmed') share.confirm(authorized);
           if (rankRequest && continuedRank && page.next === continuedRank && bookDisclosure.state === 'confirmed')
             bookRankContinuations.issue(admission, rankRequest, continuedRank);
           if (rankRequest && body.cursor && bookDisclosure.state === 'confirmed' && 'hits' in page) {
@@ -718,11 +722,21 @@ export function searchRoutes<App>(
             isBookViewRequest({ ...nativeBody, representation: 'discovery-v1' })
           ) {
             rankRequest = canonicalize({ ...nativeBody, cursor: undefined });
-            if (rankRequest && body.cursor === undefined)
-              return bookRankOpenings(rankRequest, admission, job, {
+            if (rankRequest && body.cursor === undefined) {
+              const request = rankRequest;
+              return bookRankOpenings(request, admission, job, {
                 prepare: prepareMixed,
-                read: (permit, prepared, stock) => readMixed(permit, prepared, stock, rankRequest),
+                read: (permit, prepared, stock) => readMixed(permit, prepared, stock, request),
+                share: {
+                  check: async ({ needsAdvanced, check }, client, time) => needsAdvanced && (await check(client, time)),
+                  reply(page, { next, kindsNext }) {
+                    if (!('hits' in page) || !page.bookDisclosureChecked || page.next === null) return;
+                    bookRankContinuations.issue(admission, request, next);
+                    return { ...page, next, kinds: { ...page.kinds, next: kindsNext } };
+                  },
+                },
               });
+            }
           }
           const credited =
             rankRequest && body.cursor && bookRankContinuations.claim(admission, rankRequest, body.cursor);

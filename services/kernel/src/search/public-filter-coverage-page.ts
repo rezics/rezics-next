@@ -5,6 +5,7 @@ import { encode } from './public-filter-codec.ts';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
 import type { BookKeywordIdentityClose, ReleaseActivation, SubjectSnapshot } from './source.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
+import type { StockBookPageFinal } from './stock-book-rank-window.ts';
 import type {
   PublicCanonicalCaptureInput,
   PublicFilterConsumerCapture,
@@ -84,6 +85,7 @@ export type PublicFilterCoveragePage = Readonly<{
     checkBookDisclosure?: BookPageDisclosureCheck,
     bookDisposition?: BookPageDisposition,
     prepareBookPresentation?: BookPagePresentationClose,
+    bookGroup?: StockBookPageFinal,
   ): Promise<void>;
   /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */
   dispose(): Promise<void>;

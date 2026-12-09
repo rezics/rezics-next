@@ -144,7 +144,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const observations: { observation: DiscoveryServingObservation; observedAt: number }[] = [];
     const origin = await native.startDefaultSearchServer(
       (observation) => observations.push({ observation, observedAt: performance.now() }),
-      { httpPermits: 1, normalQueueLimit: 4 },
+      { httpPermits: 1, normalQueueLimit: 8 },
     );
     const tag = await fixture.createSubject('skos:Concept', 'Sea stories');
     const other = await fixture.createSubject('skos:Concept', 'Mountain stories');
@@ -436,7 +436,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     try {
       await reach(busy.reached, 'The ordinary search did not occupy the normal permit', 2_000);
       expect(parentCompilations()).toBe(0);
-      openings = Promise.all([send(1), send(1), send(1)]);
+      openings = Promise.all(Array.from({ length: 8 }, () => send(1)));
       await Bun.sleep(75);
     } finally {
       busy.release();
@@ -450,10 +450,10 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     // One composed opening for the blocker and one shared gate read for the admitted group.
     expect(queries('semantic_book_search_opening_v1')).toHaveLength(1);
     expect(queries('access_opening_admission_v1')).toHaveLength(1);
-    // The borrowers share one native opening and check each durable member and cut at FINAL.
-    expect(queries('stock_book_rank_opening_v1')).toHaveLength(1);
+    // The paid opener commits a complete packet for all eight independently admitted originals.
+    expect(queries('stock_book_rank_opening_v1')).toHaveLength(0);
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
-    expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(2);
+    expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(0);
     expect(
       [...queries(keywordClosingPacket), ...queries(keywordClosingWithContent)].filter(
         ([query]: readonly unknown[]) =>
@@ -463,8 +463,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
           Array.isArray(query.values) &&
           query.values.at(-1) === null,
       ),
-    ).toHaveLength(2);
-    expect(queries('stock_book_rank_retain_and_release_v1')).toHaveLength(1);
+    ).toHaveLength(0);
+    expect(queries('stock_book_rank_retain_and_release_v2')).toHaveLength(1);
+    expect(queries('access_anonymous_permission_formula_v1').length).toBeGreaterThanOrEqual(8);
     expect(plannedOpenings()).toHaveLength(2);
     sql.mockClear();
     const [ordinarySplit, peerSplit, lastSplit] = opened.map(({ response, body, detail }) => {
@@ -474,6 +475,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(body.next).toEqual(expect.any(String));
       return body;
     });
+    expect(new Set(opened.map(({ body }) => body.next)).size).toBe(8);
     await assertLiveRankCut(request.filter);
     const retainedRank = async () =>
       (
@@ -492,16 +494,16 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         )
       ).rows;
     const paid = await retainedRank();
-    expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1, members: 2 }]);
+    expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1, members: 7 }]);
     const crowded = blockAtPit();
     const active = send(10);
     const ordinary: Promise<Awaited<ReturnType<typeof send>>>[] = [];
     let resumed: ReturnType<typeof send>;
     try {
       await reach(crowded.reached, 'The ordinary search did not hold the only permit for continuation', 2_000);
-      ordinary.push(...[11, 12, 13, 14].map((limit) => send(limit)));
+      ordinary.push(...[11, 12, 13, 14, 15, 16, 17, 18].map((limit) => send(limit)));
       await Bun.sleep(75);
-      expect((await send(15)).response.status).toBe(503);
+      expect((await send(19)).response.status).toBe(503);
       expect((await send(2, peerSplit!.next!)).response.status).toBe(503);
       resumed = send(1, peerSplit!.next!);
       expect((await Promise.race(ordinary)).response.status).toBe(503);
@@ -528,7 +530,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     let linked: Promise<Response>;
     try {
       await reach(detailBlock.reached, 'The ordinary search did not hold the only permit for linked Detail', 2_000);
-      detailCompetitors.push(...[11, 12, 13, 14].map((limit) => send(limit)));
+      detailCompetitors.push(...[11, 12, 13, 14, 15, 16, 17, 18].map((limit) => send(limit)));
       await Bun.sleep(75);
       expect((await readDetail(linkedBook)).status).toBe(503);
       expect((await readDetail(first.hits[0]!.key.id, credit!)).status).toBe(503);

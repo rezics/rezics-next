@@ -6465,6 +6465,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         checkBookDisclosure?: BookPageDisclosureCheck,
         bookDisposition?: BookPageDisposition,
         prepareBookPresentation?: BookPagePresentationClose,
+        bookGroup?: import('./stock-book-rank-window.ts').StockBookPageFinal,
       ) =>
         run(async () => {
           const execution = page.deferredBookWindow?.completion.execution ?? page.tail;
@@ -6514,14 +6515,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             return rank;
           };
           const checkPhysical = () => physical(page.queried!, page.m, context, bookScope ? 'seal' : 'current');
+          const shared = page.stockRank && bookGroup;
           const checkDisclosure = async () => {
             if (!checkBookDisclosure) return;
             // Fixed checks: Global ownership, two platform openings, the Global
             // Context floor and the current mounted Access decision.
-            page.m.cost.accessPoints += 5;
-            page.m.cost.inputKeys += 5;
+            const points = 5 * (1 + (shared ? shared.members.length : 0));
+            page.m.cost.accessPoints += points;
+            page.m.cost.inputKeys += points;
             page.m.check();
-            await checkBookDisclosure(page.m.observeClient(page.roleClient!));
+            await (shared ? shared.check : checkBookDisclosure)(page.m.observeClient(page.roleClient!));
           };
           const sealAndObserve = async (
             rank?: BookRankDelta,
@@ -6715,8 +6718,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (page.stockRank) {
               if (!bookScope || !cursorUse || !page.roleClient || !page.bookRankRequestCapture)
                 throw new ConsumerFailure('observation_lost');
-              reservePageWork(page, { points: 8, keys: 17, writes: 1 });
-              stockRank = { prefix: bookScope.prefix, cursor: page.stockRank, capture: page.bookRankRequestCapture };
+              reservePageWork(page, { points: 8, keys: 17 + (shared ? shared.members.length : 0), writes: 1 });
+              stockRank = {
+                prefix: bookScope.prefix,
+                cursor: page.stockRank,
+                capture: page.bookRankRequestCapture,
+                ...(shared ? { members: shared.members } : {}),
+              };
             }
             if (cursorUse && page.roleClient) {
               const released = await custody.releaseBookReference(cursorUse, page.roleClient, context, stockRank);

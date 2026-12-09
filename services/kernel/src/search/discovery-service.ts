@@ -1277,31 +1277,38 @@ function executeDiscoverySearch(
               : config.stockBookRank && bookView && !request.cursor && execution
                 ? (stockRank = coverage.retainStockRank?.(execution.execution, consumed))
                 : undefined;
+          const bookNext = (cursor: BookRankWindowCursor) =>
+            encodeDiscoveryCursor(
+              config.keys,
+              binding,
+              {
+                release: digest,
+                registry: registryDigest(),
+                queried: cursor.queried,
+                after: [],
+                retained: {
+                  kind: 'complete-book-window',
+                  execution: cursor.execution,
+                  consumed: cursor.consumed,
+                },
+              },
+              now,
+            );
           projected.next = exhausted
             ? null
             : home
               ? await home.cursor(homeAfter!)
-              : await encodeDiscoveryCursor(
-                  config.keys,
-                  binding,
-                  admitted.collectionDirectory
-                    ? {
-                        release: digest,
-                        registry: registryDigest(),
-                        queried,
-                        after: directoryNextAfter!,
-                      }
-                    : bookCursor
+              : bookCursor
+                ? await bookNext(bookCursor)
+                : await encodeDiscoveryCursor(
+                    config.keys,
+                    binding,
+                    admitted.collectionDirectory
                       ? {
                           release: digest,
                           registry: registryDigest(),
-                          queried: bookCursor.queried,
-                          after: [],
-                          retained: {
-                            kind: 'complete-book-window',
-                            execution: bookCursor.execution,
-                            consumed: bookCursor.consumed,
-                          },
+                          queried,
+                          after: directoryNextAfter!,
                         }
                       : {
                           release: digest,
@@ -1311,12 +1318,12 @@ function executeDiscoverySearch(
                           retained: { execution: execution!.execution, consumed },
                           ...(repair ? { repair } : {}),
                         },
-                  now,
-                );
-          projected.kinds.next =
+                    now,
+                  );
+          const kindsNext = () =>
             home || remaining.length <= selected.length
               ? null
-              : await encodeSearchCursor(
+              : encodeSearchCursor(
                   config.keys,
                   { ...binding, operation: `${binding.operation}.kinds` },
                   {
@@ -1332,6 +1339,14 @@ function executeDiscoverySearch(
                   },
                   now,
                 );
+          projected.kinds.next = await kindsNext();
+          if (stockRank && context.bookStockRank?.kind === 'open') {
+            const rank = stockRank;
+            context.bookStockRank.share?.retainCursors(async () => ({
+              next: await bookNext(rank),
+              kindsNext: await kindsNext(),
+            }));
+          }
           // The two cursor encoders enforce the same nonempty Search token bound as the page schema.
           await retain(projected, {
             primary: (keys) =>
