@@ -119,7 +119,7 @@ function fixture(controls: {
 test('a bound native Book PIT certifies current identity or exact discard in one request', async () => {
   const f = fixture({
     boundBookPit: true,
-    open: (index) => (index === 2 ? { discarded: true } : pit('pit-' + index)),
+    open: (index) => (index === 2 ? { discarded: true } : { ...pit('pit-' + index), live_uuid: uuid }),
   });
   try {
     const first = f.open();
@@ -130,6 +130,20 @@ test('a bound native Book PIT certifies current identity or exact discard in one
     expect(f.retained.map(({ observation }) => observation)).toEqual([first.observation]);
     expect(f.deleted).toEqual([]);
     expect(f.settled).toEqual([replaced.observation]);
+  } finally {
+    await f.close();
+  }
+});
+
+test('an older bound PIT reply without a live UUID never enters retained custody', async () => {
+  const f = fixture({ boundBookPit: true });
+  try {
+    const attempt = f.open();
+    expect(await attempt.result).toMatchObject({ reason: 'binding_mismatch' });
+    expect(f.calls).toEqual(['POST', 'DELETE']);
+    expect(f.retained).toEqual([]);
+    expect(f.settled).toEqual([attempt.observation]);
+    expect(f.deleted).toEqual(['pit-1']);
   } finally {
     await f.close();
   }

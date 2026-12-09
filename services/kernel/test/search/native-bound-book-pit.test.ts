@@ -11,12 +11,12 @@ test('native bound Book PIT rejects a replaced index before creating any shard r
     return discoveryIndexUuid(search, index);
   };
   const open = (uuid: string) =>
-    search.request<{ pit_id: string; _shards: { total: number; successful: number }; discarded?: true }>(
-      'POST',
-      `/_rezics_book_pit/${index}`,
-      undefined,
-      { query: { index_uuid: uuid, keep_alive_ms: 30_000 } },
-    );
+    search.request<{
+      pit_id: string;
+      _shards: { total: number; successful: number };
+      discarded?: true;
+      live_uuid?: string;
+    }>('POST', `/_rezics_book_pit/${index}`, undefined, { query: { index_uuid: uuid, keep_alive_ms: 30_000 } });
   const rankedIds = async (pit: string) => {
     const { body } = await search.request<{ hits: { hits: { _id: string }[] } }>('POST', '/_search', {
       pit: { id: pit },
@@ -40,6 +40,7 @@ test('native bound Book PIT rejects a replaced index before creating any shard r
     const first = await open(original);
     try {
       expect(first.body._shards).toMatchObject({ total: 2, successful: 2 });
+      expect(first.body.live_uuid).toBe(original);
       expect(await rankedIds(first.body.pit_id)).toEqual(['original']);
     } finally {
       await close(first.body.pit_id);
@@ -62,6 +63,7 @@ test('native bound Book PIT rejects a replaced index before creating any shard r
     expect(await counters()).toEqual([0, 2]);
     const current = await open(replacement);
     try {
+      expect(current.body.live_uuid).toBe(replacement);
       expect(await rankedIds(current.body.pit_id)).toEqual(['replacement']);
     } finally {
       await close(current.body.pit_id);

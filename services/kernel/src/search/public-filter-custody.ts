@@ -2250,6 +2250,7 @@ export function createPublicFilterCustody(
           pit_id: string;
           _shards?: PhysicalPitStats['_shards'] & { skipped: number; failures?: unknown };
           discarded?: true;
+          live_uuid?: string;
         };
         try {
           if (rankedOpen) {
@@ -2297,9 +2298,9 @@ export function createPublicFilterCustody(
               },
             },
           );
-          if (boundBookPit && opened?.discarded === true && Object.keys(opened).length === 1) {
-            discarded = true;
-            throw new Failure('binding_mismatch');
+          if (boundBookPit && opened?.discarded !== undefined) {
+            discarded = opened.discarded === true && Object.keys(opened).length === 1;
+            throw new Failure(discarded ? 'binding_mismatch' : 'observation_lost');
           }
         } catch (error) {
           // An undispatched open or the native exact-deletion receipt proves no PIT is held.
@@ -2345,8 +2346,8 @@ export function createPublicFilterCustody(
               (shards.failures !== undefined && (!Array.isArray(shards.failures) || shards.failures.length !== 0)))
           )
             throw new Failure('observation_lost');
-          if (!boundBookPit && (await checkTarget(consumer, 'afterPit')) !== consumer.incarnation)
-            throw new Failure('binding_mismatch');
+          const live = boundBookPit ? opened.live_uuid : await checkTarget(consumer, 'afterPit');
+          if (live !== consumer.incarnation) throw new Failure('binding_mismatch');
           if (input.claim) {
             const adoptedWork = firstWindow?.adopted(q);
             const retainedWork = firstWindow ? undefined : claimWork?.retained(q);

@@ -83,8 +83,15 @@ final class BoundBookPit extends BaseRestHandler {
                     // Use the same cluster-manager read as the settings route, after native PIT creation.
                     var settings = new GetSettingsRequest().indices(name).names("index.uuid");
                     client.admin().indices().getSettings(settings, ActionListener.wrap(observed -> {
-                        if (observed.getIndexToSettings().size() == 1 && uuid.equals(observed.getSetting(name, "index.uuid"))) {
-                            response.onResponse(pit);
+                        String liveUuid = observed.getSetting(name, "index.uuid");
+                        if (observed.getIndexToSettings().size() == 1 && uuid.equals(liveUuid)) {
+                            try (var body = channel.newBuilder()) {
+                                body.startObject().field("pit_id", pit.getId()).field("live_uuid", liveUuid);
+                                body.startObject("_shards").field("total", pit.getTotalShards())
+                                    .field("successful", pit.getSuccessfulShards()).field("skipped", pit.getSkippedShards())
+                                    .field("failed", pit.getFailedShards()).endObject().endObject();
+                                channel.sendResponse(new BytesRestResponse(RestStatus.OK, body));
+                            }
                         } else {
                             discard(client, channel, response, pit);
                         }
