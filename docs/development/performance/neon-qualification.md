@@ -4427,6 +4427,50 @@ source is identical in the two C runs.
 [First C batch](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/history-position-688e1ff3831d-c.log) ·
 [Focused C rerun](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/history-position-389481f4cb23-c.log)
 
+### Verify the initial-label Source seal in scoped History
+
+`dc5cbde6c66df` moves the ordinary single-label Book's native Source
+seal check into the existing scoped History write. Its original
+associations require the same home, transaction, revision, sealed
+state and PostgreSQL transaction ID. The command callback still
+checks the original in-memory handle and identity. Page dependency
+fallbacks, multiple labels and commands with agent identity History
+keep the separate native verification. The exact receipt and event
+scopes, native outbox position, immediate evaluation of deferred
+constraints and independent COMMIT reply remain required.
+
+The change removes one submitted query on the native initial-label
+path. It leaves the whole Create procedure's one-to-two submission
+target open. On the retained A baseline `8413080026903`, 44 of 51
+traced Create deadlines spent their largest phase in the command
+body. Median body time across those 51 was 887.28 ms. Those traces
+cover timed-out attempts, so they provide neither a successful-route
+latency estimate nor an isolated cost for the removed submission.
+
+The isolated Kernel check pins `dc5cbde6c66df` and selects both
+mounted test files under the same preparation and SQL snapshot.
+C `mxgciyc7-e0c1dfc5` passed seven cases and 186 assertions with
+zero reruns. The ordinary Book used the scoped History seal lookup
+and no standalone check. The blocked Page and multi-label cases
+used the separate check. The HTTP cases covered lost COMMIT
+acknowledgement, known rollback, current parent authority after
+waiting, deferred Source deadline rollback, native first-label
+publication and single-permit replay and admission. PostgreSQL
+reported `fsync`, `synchronous_commit` and `full_page_writes` on.
+All 2,523 SQL analyses were reused. The command took 129.885
+seconds. This selection did not run the compiler, the full
+mounted search stack or the fixed-arrival single-A workload.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 450000 --max-ms 1000000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 bun run --cwd services/kernel check --tests-only \
+  test/semantic/book-canonical-birth.test.ts test/semantic/subjects-http.test.ts -- --test-name-pattern \
+  'authored Book birth|ordinary Subject POST reports|queued creation checks|exhausts its deadline inside a deferred source check|publishes its first label on its original locked point|its replay spend once'
+```
+
+[C native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scoped-seal/c-native.log) ·
+[C exact source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scoped-seal/c-receipt.jsonl)
+
 ### Single-A mix after Search opening and closing changes
 
 ```sh
@@ -10118,17 +10162,7 @@ Worker build took 84.822 seconds. It reused all 2,523 SQL analyses.
 Two SSH interruptions during preparation reattached to the same
 physical run, whose recovered output contained the complete test result.
 
-Bind each live check to its own unchanged verification checkout.
-Keep edits and evidence outside that checkout. Place the next
-independent batch using host pressure, measured preparation,
-and the cache identity for that batch. A owns the matched mixed
-capacity workload and can take native checks outside a reserved
-measurement window. B takes the compatible Web fixture when ready.
-C takes independent Kernel, database and recovery cases. Group
-checks sharing a fixture under one launch and carry forward valid
-receipts for already verified cases. Look beyond slot acquisition at
-each host's recent preparation receipts before assigning another
-heavy batch. Check pressure on the target even when its cache is warm.
+These receipts inform [placement of independent performance checks](../verification.md#placing-independent-performance-checks).
 
 [Cold B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web.log) ·
 [Warm B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/native-web-warm.log) ·
@@ -10143,3 +10177,32 @@ heavy batch. Check pressure on the target even when its cache is warm.
 [C combined diagnostic](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/c-book-composed.log) ·
 [C durable mixed Search journey](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/c-book-durable.log) ·
 [Database launcher checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/merged-search-facets/durability-launcher-unit.log)
+
+#### Rehome the combined Create regression before execution
+
+At `dc5cbde6c66df`, a three-host admission placed the combined
+Kernel check on B `mxgccf56-ccf2049b`. All three configured hosts
+answered. B had eight free ordinary slots and C had three at probe
+time. The existing allocator favoured B by free slots. Once the
+run acquired its slot, I/O pressure delayed preparation. A short
+healthy dwell ended before release and the check never recorded
+command start. The original caller exited on interrupt. An exact
+cleanup reconciliation verified that its supervisor and command
+group had stopped, with no remaining containers or run directory.
+
+C `mxgciyc7-e0c1dfc5` received the original revision and command
+after that cleanup. The exact source took 7.425 seconds to
+transfer and 0.450 seconds to acquire a slot on C. B took 26.531
+and 4.863 seconds respectively for the same steps. The two
+attempts share a test selection. The abandoned attempt had no
+assertions to repeat. The B allocation and cleanup consumed
+about 299 seconds. C prepared in 110.327 seconds, including
+64.049 in host pressure or dwell, 32.234 verifying source and
+7.550 restoring the dependency artifact. These phases favour
+explicit placement using recent preparation and live pressure
+before using slot count as a tie-breaker.
+
+[B preparation log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scoped-seal/native.log) ·
+[B verified cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scoped-seal/b-cleanup.json) ·
+[Pressure observations](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scoped-seal/readiness.jsonl) ·
+[C preparation and assertions](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scoped-seal/c-native.log)

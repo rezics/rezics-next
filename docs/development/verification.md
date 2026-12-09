@@ -138,6 +138,27 @@ completing the healthy dwell (`host-pressure-wait-healthy-dwell`). Sum the two t
 `host-pressure-wait-recovery-hold` receipts. Compare matching source and command classes before calling a
 scheduling or cache change a speedup.
 
+### Placing independent performance checks
+
+Assign the next uncovered assertion before reserving a host. Batch cases that share an exact candidate and
+compatible setup, and carry forward settled receipts for unchanged cases. Place independent batches at the
+same time when host capacity allows. Keep each live check on its own frozen candidate, with documentation
+and further implementation in the working checkout.
+
+Use A for matched single-host capacity and C for focused Kernel, database and recovery batches. Use B for
+compatible Web or browser batches. These are placement preferences based on the available check hosts.
+When A has no scheduled capacity run, it can take an independent native batch. Check live host pressure,
+recent time to command start and exact cache availability before placement. Pin the best eligible host with
+`--allowed-hosts` when those observations favor it. A list of equally eligible hosts lets the runner rank
+them by available slots and memory, without weighting recent preparation time.
+
+Follow the existing physical attempt through transport interruptions. The runner can rehome a staged check
+before slot acquisition. After acquisition, if preparation stalls, compare its reported phase and elapsed
+time with the transfer and preparation cost on an eligible alternative. Move a batch only after the
+original is confirmed to have stopped before command start with verified cleanup. For a direct remote check,
+reconcile the original host and run identity if signalling the caller leaves cleanup uncertain. A native
+command that already reached useful assertions should finish on its host.
+
 ### Evidence and repair
 
 Reuse a result if the relevant source and dependencies, check command, toolchain, generated inputs, fixtures,
