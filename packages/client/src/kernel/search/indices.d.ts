@@ -64,8 +64,11 @@ type SubjectMappingObservation = {
     matchAtoms: boolean;
     activatedAt: string | null;
     ratingCompatible: boolean;
+    searchTextMapping: unknown;
 };
 export declare function readSubjectMapping(search: OpenSearch, prefix: string, generation: number, mode?: 'current' | 'historical'): Promise<SubjectMappingObservation>;
+/** Admit the ordinary Catalogue format and its analyzer on the terminal reader's physical allocation. */
+export declare function readSubjectTerminalTextMapping(search: OpenSearch, index: string, uuid: string, work: SearchRequestWork): Promise<unknown>;
 /** An interrupted rebuild can reuse its checkpoints only for this physical writer format. */
 export declare function subjectRebuildFormatCurrent(search: OpenSearch, prefix: string, generation: number): Promise<boolean>;
 /** Admit the canonical calendar mapping, independently of population readiness. */

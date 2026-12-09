@@ -20,8 +20,8 @@ type Identity = {
 export declare function subjectDetailEligibilityClockSql(): string;
 export type GlobalReadAction = 'subject:read' | 'definitions:read' | 'presentation:read';
 export declare function globalReadEligibility(action: GlobalReadAction): ResourceEligibility;
-/** Read both opening gates and Global Access preparation on one native statement. */
-export declare function openAnonymousBookSearch(actor: Actor, context: AccessContext, groups: readonly ['search', 'search_advanced'], at: Date): Promise<ResourceEligibility>;
+/** Observe the native opening inputs once for the anonymous requests already waiting. */
+export declare function observeAnonymousBookSearchOpening(context: AccessContext, groups: readonly ['search', 'search_advanced'], at: Date): Promise<(actor: Actor, request: AccessContext) => ResourceEligibility>;
 /** Related-read floor for a bounded summary page: visibility alone, one exact subject point each. */
 export declare function relatedReadVisibility(client: ResourceEligibilityVerifyContext<unknown>['client'], ids: readonly string[]): Promise<Readonly<Record<string, boolean>>>;
 /** One ReadDecisions eligibility handle: the same points as related-read verify, declared once for the page. */

@@ -1,12 +1,11 @@
-import type { TextNode } from '@rezics/search-text';
 import type { KeyRing } from '../../tokens/seal.ts';
 export { FactSchema } from './catalogue.ts';
 import type { DiscoverySearch } from '../discovery-service.ts';
 import type { DiscoveryKindDirectoryRead } from '../discovery-kind-directory.ts';
-import type { AccessCheck } from '../../request/access.ts';
+import type { AccessCheck, Resource } from '../../request/access.ts';
 import type { Pool } from 'pg';
 import type { createApp } from '../../http/app.ts';
-import { type AdmissionYield } from '../../http/request.ts';
+import { type Admission, type AdmissionYield } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { createSearchService } from '../service.ts';
 import { type KernelClock } from '../../clock.ts';
@@ -160,6 +159,27 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                 post: {
                     body: {
                         prepareShare?: boolean;
+                        facetPreview?: {
+                            query: {
+                                text?: string | import("@rezics/search-text").TextNode;
+                                textField?: "credited_creator";
+                                creditQualifiers?: {
+                                    property: string;
+                                    value: string;
+                                }[];
+                                filter?: any;
+                                conditions?: any;
+                                kinds?: string[];
+                                languages?: string[];
+                                scope?: {
+                                    kind: "collection" | "realm";
+                                    id: string;
+                                };
+                            };
+                            properties: string[];
+                            keepType: boolean;
+                            deferForCheckedBook?: true;
+                        };
                         representation?: "discovery-v1" | "release-groups-v1";
                         kindPage?: {
                             limit: number;
@@ -173,7 +193,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             subject?: string;
                             order: "popular" | "recent";
                         };
-                        text?: string | TextNode;
+                        text?: string | import("@rezics/search-text").TextNode;
                         textField?: "credited_creator";
                         creditQualifiers?: {
                             property: string;
@@ -246,6 +266,884 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                     headers: unknown;
                     response: {
                         200: {
+                            kinds: {
+                                omitted?: {
+                                    id: string;
+                                    labels: Record<string, string>;
+                                    state: "preparing" | "unavailable";
+                                }[];
+                                next: string | null;
+                                values: {
+                                    id: string;
+                                    labels: Record<string, string>;
+                                    icon: string;
+                                }[];
+                            };
+                            as_of: string;
+                        } | {
+                            items: {
+                                kind: "cluster";
+                                cellId: string;
+                                center: [number, number];
+                                count: number;
+                            }[];
+                            next: string | null;
+                        } | {
+                            status: "preparing" | "ready";
+                            groups: ({
+                                kind: "work";
+                                id: string;
+                                work: {
+                                    id: string;
+                                    type: string;
+                                    kind: string;
+                                    base: {
+                                        id: string;
+                                        kind: string;
+                                        kindLabel: {
+                                            value: string;
+                                            language: string;
+                                        };
+                                        title: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                        image: {
+                                            media: string;
+                                            width: number;
+                                            height: number;
+                                            placeholder: {
+                                                thumbhash: string;
+                                                color: string;
+                                            };
+                                            variants: {
+                                                format: "avif" | "webp";
+                                                width: number;
+                                            }[];
+                                            focalPoint: {
+                                                x: number;
+                                                y: number;
+                                            } | null;
+                                            credit: {
+                                                rightsHolder: string;
+                                                via: {
+                                                    name: string;
+                                                    url: string;
+                                                };
+                                                license: string;
+                                                obligations: string[];
+                                            };
+                                            aspect: {
+                                                width: number;
+                                                height: number;
+                                            };
+                                        } | null;
+                                        url: {
+                                            id: string;
+                                            label: {
+                                                value: string;
+                                                language: string;
+                                            } | null;
+                                        };
+                                    };
+                                    labels: Record<string, string>;
+                                    summary: {
+                                        id: string;
+                                        type: string;
+                                        types: string[];
+                                        label: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                        creativeWork: boolean;
+                                        cover: {
+                                            media: string;
+                                            width: number;
+                                            height: number;
+                                            placeholder: {
+                                                thumbhash: string;
+                                                color: string;
+                                            };
+                                            variants: {
+                                                format: "avif" | "webp";
+                                                width: number;
+                                            }[];
+                                            focalPoint: {
+                                                x: number;
+                                                y: number;
+                                            } | null;
+                                            credit: {
+                                                rightsHolder: string;
+                                                via: {
+                                                    name: string;
+                                                    url: string;
+                                                };
+                                                license: string;
+                                                obligations: string[];
+                                            };
+                                        } | null;
+                                    } | null;
+                                    geo?: {
+                                        versionId: string;
+                                        distanceMeters?: number;
+                                    };
+                                    descriptions?: Record<string, string>;
+                                    facts?: Record<string, ({
+                                        kind: "item";
+                                        id: string;
+                                        labels: Record<string, string>;
+                                    } | {
+                                        kind: "time";
+                                        year: number;
+                                        month?: number;
+                                        day?: number;
+                                    } | {
+                                        kind: "quantity";
+                                        amount: string;
+                                        unit: string;
+                                    } | {
+                                        kind: "code";
+                                        value: string;
+                                    })[]>;
+                                    figure: {
+                                        questionId: string;
+                                        populationId: string;
+                                        scale: {
+                                            min: number;
+                                            max: number;
+                                            displayStep: number;
+                                        };
+                                        count: number;
+                                        state: "insufficient_data" | "ready" | "updating";
+                                        mean: number | null;
+                                        score: number | null;
+                                    };
+                                    matchEvidence?: {
+                                        state: "absent";
+                                    } | {
+                                        state: "unsupported";
+                                    } | {
+                                        state: "unavailable";
+                                    } | {
+                                        state: "current";
+                                        source: {
+                                            id: string;
+                                            revision: number;
+                                        };
+                                        query: string;
+                                        reasons: {
+                                            field: "alias" | "description" | "title";
+                                            language: string;
+                                            text: string;
+                                            spans: {
+                                                start: number;
+                                                end: number;
+                                            }[];
+                                        }[];
+                                    };
+                                };
+                                releases: {
+                                    id: string;
+                                    type: string;
+                                    kind: string;
+                                    base: {
+                                        id: string;
+                                        kind: string;
+                                        kindLabel: {
+                                            value: string;
+                                            language: string;
+                                        };
+                                        title: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                        image: {
+                                            media: string;
+                                            width: number;
+                                            height: number;
+                                            placeholder: {
+                                                thumbhash: string;
+                                                color: string;
+                                            };
+                                            variants: {
+                                                format: "avif" | "webp";
+                                                width: number;
+                                            }[];
+                                            focalPoint: {
+                                                x: number;
+                                                y: number;
+                                            } | null;
+                                            credit: {
+                                                rightsHolder: string;
+                                                via: {
+                                                    name: string;
+                                                    url: string;
+                                                };
+                                                license: string;
+                                                obligations: string[];
+                                            };
+                                            aspect: {
+                                                width: number;
+                                                height: number;
+                                            };
+                                        } | null;
+                                        url: {
+                                            id: string;
+                                            label: {
+                                                value: string;
+                                                language: string;
+                                            } | null;
+                                        };
+                                    };
+                                    labels: Record<string, string>;
+                                    summary: {
+                                        id: string;
+                                        type: string;
+                                        types: string[];
+                                        label: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                        creativeWork: boolean;
+                                        cover: {
+                                            media: string;
+                                            width: number;
+                                            height: number;
+                                            placeholder: {
+                                                thumbhash: string;
+                                                color: string;
+                                            };
+                                            variants: {
+                                                format: "avif" | "webp";
+                                                width: number;
+                                            }[];
+                                            focalPoint: {
+                                                x: number;
+                                                y: number;
+                                            } | null;
+                                            credit: {
+                                                rightsHolder: string;
+                                                via: {
+                                                    name: string;
+                                                    url: string;
+                                                };
+                                                license: string;
+                                                obligations: string[];
+                                            };
+                                        } | null;
+                                    } | null;
+                                    geo?: {
+                                        versionId: string;
+                                        distanceMeters?: number;
+                                    };
+                                    descriptions?: Record<string, string>;
+                                    facts?: Record<string, ({
+                                        kind: "item";
+                                        id: string;
+                                        labels: Record<string, string>;
+                                    } | {
+                                        kind: "time";
+                                        year: number;
+                                        month?: number;
+                                        day?: number;
+                                    } | {
+                                        kind: "quantity";
+                                        amount: string;
+                                        unit: string;
+                                    } | {
+                                        kind: "code";
+                                        value: string;
+                                    })[]>;
+                                    figure: {
+                                        questionId: string;
+                                        populationId: string;
+                                        scale: {
+                                            min: number;
+                                            max: number;
+                                            displayStep: number;
+                                        };
+                                        count: number;
+                                        state: "insufficient_data" | "ready" | "updating";
+                                        mean: number | null;
+                                        score: number | null;
+                                    };
+                                    matchEvidence?: {
+                                        state: "absent";
+                                    } | {
+                                        state: "unsupported";
+                                    } | {
+                                        state: "unavailable";
+                                    } | {
+                                        state: "current";
+                                        source: {
+                                            id: string;
+                                            revision: number;
+                                        };
+                                        query: string;
+                                        reasons: {
+                                            field: "alias" | "description" | "title";
+                                            language: string;
+                                            text: string;
+                                            spans: {
+                                                start: number;
+                                                end: number;
+                                            }[];
+                                        }[];
+                                    };
+                                }[];
+                                next: string | null;
+                            } | {
+                                kind: "release";
+                                id: string;
+                                release: {
+                                    id: string;
+                                    type: string;
+                                    kind: string;
+                                    base: {
+                                        id: string;
+                                        kind: string;
+                                        kindLabel: {
+                                            value: string;
+                                            language: string;
+                                        };
+                                        title: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                        image: {
+                                            media: string;
+                                            width: number;
+                                            height: number;
+                                            placeholder: {
+                                                thumbhash: string;
+                                                color: string;
+                                            };
+                                            variants: {
+                                                format: "avif" | "webp";
+                                                width: number;
+                                            }[];
+                                            focalPoint: {
+                                                x: number;
+                                                y: number;
+                                            } | null;
+                                            credit: {
+                                                rightsHolder: string;
+                                                via: {
+                                                    name: string;
+                                                    url: string;
+                                                };
+                                                license: string;
+                                                obligations: string[];
+                                            };
+                                            aspect: {
+                                                width: number;
+                                                height: number;
+                                            };
+                                        } | null;
+                                        url: {
+                                            id: string;
+                                            label: {
+                                                value: string;
+                                                language: string;
+                                            } | null;
+                                        };
+                                    };
+                                    labels: Record<string, string>;
+                                    summary: {
+                                        id: string;
+                                        type: string;
+                                        types: string[];
+                                        label: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                        creativeWork: boolean;
+                                        cover: {
+                                            media: string;
+                                            width: number;
+                                            height: number;
+                                            placeholder: {
+                                                thumbhash: string;
+                                                color: string;
+                                            };
+                                            variants: {
+                                                format: "avif" | "webp";
+                                                width: number;
+                                            }[];
+                                            focalPoint: {
+                                                x: number;
+                                                y: number;
+                                            } | null;
+                                            credit: {
+                                                rightsHolder: string;
+                                                via: {
+                                                    name: string;
+                                                    url: string;
+                                                };
+                                                license: string;
+                                                obligations: string[];
+                                            };
+                                        } | null;
+                                    } | null;
+                                    geo?: {
+                                        versionId: string;
+                                        distanceMeters?: number;
+                                    };
+                                    descriptions?: Record<string, string>;
+                                    facts?: Record<string, ({
+                                        kind: "item";
+                                        id: string;
+                                        labels: Record<string, string>;
+                                    } | {
+                                        kind: "time";
+                                        year: number;
+                                        month?: number;
+                                        day?: number;
+                                    } | {
+                                        kind: "quantity";
+                                        amount: string;
+                                        unit: string;
+                                    } | {
+                                        kind: "code";
+                                        value: string;
+                                    })[]>;
+                                    figure: {
+                                        questionId: string;
+                                        populationId: string;
+                                        scale: {
+                                            min: number;
+                                            max: number;
+                                            displayStep: number;
+                                        };
+                                        count: number;
+                                        state: "insufficient_data" | "ready" | "updating";
+                                        mean: number | null;
+                                        score: number | null;
+                                    };
+                                    matchEvidence?: {
+                                        state: "absent";
+                                    } | {
+                                        state: "unsupported";
+                                    } | {
+                                        state: "unavailable";
+                                    } | {
+                                        state: "current";
+                                        source: {
+                                            id: string;
+                                            revision: number;
+                                        };
+                                        query: string;
+                                        reasons: {
+                                            field: "alias" | "description" | "title";
+                                            language: string;
+                                            text: string;
+                                            spans: {
+                                                start: number;
+                                                end: number;
+                                            }[];
+                                        }[];
+                                    };
+                                };
+                                workLink: "conflicting" | "missing" | "unavailable" | "unknown" | "unproven";
+                            })[];
+                            next: string | null;
+                            as_of: string;
+                        } | {
+                            status: "preparing" | "ready";
+                            children: {
+                                id: string;
+                                type: string;
+                                kind: string;
+                                base: {
+                                    id: string;
+                                    kind: string;
+                                    kindLabel: {
+                                        value: string;
+                                        language: string;
+                                    };
+                                    title: {
+                                        value: string;
+                                        language: string;
+                                    } | null;
+                                    image: {
+                                        media: string;
+                                        width: number;
+                                        height: number;
+                                        placeholder: {
+                                            thumbhash: string;
+                                            color: string;
+                                        };
+                                        variants: {
+                                            format: "avif" | "webp";
+                                            width: number;
+                                        }[];
+                                        focalPoint: {
+                                            x: number;
+                                            y: number;
+                                        } | null;
+                                        credit: {
+                                            rightsHolder: string;
+                                            via: {
+                                                name: string;
+                                                url: string;
+                                            };
+                                            license: string;
+                                            obligations: string[];
+                                        };
+                                        aspect: {
+                                            width: number;
+                                            height: number;
+                                        };
+                                    } | null;
+                                    url: {
+                                        id: string;
+                                        label: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                    };
+                                };
+                                labels: Record<string, string>;
+                                summary: {
+                                    id: string;
+                                    type: string;
+                                    types: string[];
+                                    label: {
+                                        value: string;
+                                        language: string;
+                                    } | null;
+                                    creativeWork: boolean;
+                                    cover: {
+                                        media: string;
+                                        width: number;
+                                        height: number;
+                                        placeholder: {
+                                            thumbhash: string;
+                                            color: string;
+                                        };
+                                        variants: {
+                                            format: "avif" | "webp";
+                                            width: number;
+                                        }[];
+                                        focalPoint: {
+                                            x: number;
+                                            y: number;
+                                        } | null;
+                                        credit: {
+                                            rightsHolder: string;
+                                            via: {
+                                                name: string;
+                                                url: string;
+                                            };
+                                            license: string;
+                                            obligations: string[];
+                                        };
+                                    } | null;
+                                } | null;
+                                geo?: {
+                                    versionId: string;
+                                    distanceMeters?: number;
+                                };
+                                descriptions?: Record<string, string>;
+                                facts?: Record<string, ({
+                                    kind: "item";
+                                    id: string;
+                                    labels: Record<string, string>;
+                                } | {
+                                    kind: "time";
+                                    year: number;
+                                    month?: number;
+                                    day?: number;
+                                } | {
+                                    kind: "quantity";
+                                    amount: string;
+                                    unit: string;
+                                } | {
+                                    kind: "code";
+                                    value: string;
+                                })[]>;
+                                figure: {
+                                    questionId: string;
+                                    populationId: string;
+                                    scale: {
+                                        min: number;
+                                        max: number;
+                                        displayStep: number;
+                                    };
+                                    count: number;
+                                    state: "insufficient_data" | "ready" | "updating";
+                                    mean: number | null;
+                                    score: number | null;
+                                };
+                                matchEvidence?: {
+                                    state: "absent";
+                                } | {
+                                    state: "unsupported";
+                                } | {
+                                    state: "unavailable";
+                                } | {
+                                    state: "current";
+                                    source: {
+                                        id: string;
+                                        revision: number;
+                                    };
+                                    query: string;
+                                    reasons: {
+                                        field: "alias" | "description" | "title";
+                                        language: string;
+                                        text: string;
+                                        spans: {
+                                            start: number;
+                                            end: number;
+                                        }[];
+                                    }[];
+                                };
+                            }[];
+                            next: string | null;
+                            as_of: string;
+                        } | {
+                            viewer: "anonymous" | "signed-in";
+                            action: "allowed" | "disabled" | "unavailable";
+                            reason: "oversized" | "private_context" | "ready" | "unavailable" | "unsupported";
+                            document: {
+                                text: string;
+                                syntax?: "advanced";
+                                filter: string | null;
+                                languages: string[];
+                                sort: string | null;
+                                textField?: "credited_creator";
+                                creditQualifiers?: {
+                                    property: string;
+                                    value: string;
+                                }[];
+                                spoilerThreshold?: number;
+                            } | null;
+                            parameters: string | null;
+                            selections: {
+                                value: string;
+                                language: string;
+                            }[];
+                        } | {
+                            subjects: {
+                                id: string;
+                                type: string;
+                                kind: string;
+                                base: {
+                                    id: string;
+                                    kind: string;
+                                    kindLabel: {
+                                        value: string;
+                                        language: string;
+                                    };
+                                    title: {
+                                        value: string;
+                                        language: string;
+                                    } | null;
+                                    image: {
+                                        media: string;
+                                        width: number;
+                                        height: number;
+                                        placeholder: {
+                                            thumbhash: string;
+                                            color: string;
+                                        };
+                                        variants: {
+                                            format: "avif" | "webp";
+                                            width: number;
+                                        }[];
+                                        focalPoint: {
+                                            x: number;
+                                            y: number;
+                                        } | null;
+                                        credit: {
+                                            rightsHolder: string;
+                                            via: {
+                                                name: string;
+                                                url: string;
+                                            };
+                                            license: string;
+                                            obligations: string[];
+                                        };
+                                        aspect: {
+                                            width: number;
+                                            height: number;
+                                        };
+                                    } | null;
+                                    url: {
+                                        id: string;
+                                        label: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                    };
+                                };
+                                labels: Record<string, string>;
+                                summary: {
+                                    id: string;
+                                    type: string;
+                                    types: string[];
+                                    label: {
+                                        value: string;
+                                        language: string;
+                                    } | null;
+                                    creativeWork: boolean;
+                                    cover: {
+                                        media: string;
+                                        width: number;
+                                        height: number;
+                                        placeholder: {
+                                            thumbhash: string;
+                                            color: string;
+                                        };
+                                        variants: {
+                                            format: "avif" | "webp";
+                                            width: number;
+                                        }[];
+                                        focalPoint: {
+                                            x: number;
+                                            y: number;
+                                        } | null;
+                                        credit: {
+                                            rightsHolder: string;
+                                            via: {
+                                                name: string;
+                                                url: string;
+                                            };
+                                            license: string;
+                                            obligations: string[];
+                                        };
+                                    } | null;
+                                } | null;
+                                matchEvidence: {
+                                    state: "absent";
+                                } | {
+                                    state: "unsupported";
+                                } | {
+                                    state: "unavailable";
+                                } | {
+                                    state: "current";
+                                    source: {
+                                        id: string;
+                                        revision: number;
+                                    };
+                                    query: string;
+                                    reasons: {
+                                        field: "alias" | "description" | "title";
+                                        language: string;
+                                        text: string;
+                                        spans: {
+                                            start: number;
+                                            end: number;
+                                        }[];
+                                    }[];
+                                };
+                                geo?: {
+                                    versionId: string;
+                                    distanceMeters?: number;
+                                };
+                                descriptions?: Record<string, string>;
+                                facts?: Record<string, ({
+                                    kind: "item";
+                                    id: string;
+                                    labels: Record<string, string>;
+                                } | {
+                                    kind: "time";
+                                    year: number;
+                                    month?: number;
+                                    day?: number;
+                                } | {
+                                    kind: "quantity";
+                                    amount: string;
+                                    unit: string;
+                                } | {
+                                    kind: "code";
+                                    value: string;
+                                })[]>;
+                                figure: {
+                                    questionId: string;
+                                    populationId: string;
+                                    scale: {
+                                        min: number;
+                                        max: number;
+                                        displayStep: number;
+                                    };
+                                    count: number;
+                                    state: "insufficient_data" | "ready" | "updating";
+                                    mean: number | null;
+                                    score: number | null;
+                                };
+                            }[];
+                            kinds?: {
+                                values: {
+                                    value: string;
+                                    label: {
+                                        value: string;
+                                        language: string;
+                                    };
+                                    icon: string | null;
+                                    count?: {
+                                        value: number;
+                                        exact: boolean;
+                                    };
+                                }[];
+                                next: string | null;
+                            };
+                            next: string | null;
+                            as_of: string;
+                            freshness?: {
+                                state: "catching-up" | "current" | "unavailable";
+                            };
+                            emptyRecovery?: {
+                                status: "preparing" | "ready" | "unavailable";
+                                alternatives: {
+                                    query: string;
+                                    label: string;
+                                }[];
+                                actions: ({
+                                    kind: "edit-query";
+                                } | {
+                                    kind: "remove-type";
+                                } | {
+                                    kind: "remove-kind";
+                                    value: string;
+                                } | {
+                                    kind: "remove-facet";
+                                    property: string;
+                                    value: string;
+                                } | {
+                                    kind: "remove-range";
+                                    property: string;
+                                })[];
+                            };
+                            facetPreview?: {
+                                status: 200;
+                                data: {
+                                    facets: {
+                                        property: string;
+                                        next: string | null;
+                                        values: {
+                                            value: string;
+                                            labels: Record<string, string>;
+                                        }[];
+                                    }[];
+                                    as_of: string;
+                                };
+                            } | {
+                                status: number;
+                                error: {
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    type: string;
+                                    title: string;
+                                    status: number;
+                                    code: string;
+                                    retryable: boolean;
+                                };
+                                retryAfter?: string;
+                            };
+                        } | {
                             spaceEntries?: {
                                 reader: string | null;
                                 rows: {
@@ -1271,856 +2169,34 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                 })[];
                             };
                             bookDisclosureChecked?: true;
-                        } | {
-                            kinds: {
-                                omitted?: {
-                                    id: string;
-                                    labels: Record<string, string>;
-                                    state: "preparing" | "unavailable";
-                                }[];
-                                next: string | null;
-                                values: {
-                                    id: string;
-                                    labels: Record<string, string>;
-                                    icon: string;
-                                }[];
-                            };
-                            as_of: string;
-                        } | {
-                            items: {
-                                kind: "cluster";
-                                cellId: string;
-                                center: [number, number];
-                                count: number;
-                            }[];
-                            next: string | null;
-                        } | {
-                            subjects: {
-                                id: string;
-                                type: string;
-                                kind: string;
-                                base: {
-                                    id: string;
-                                    kind: string;
-                                    kindLabel: {
-                                        value: string;
-                                        language: string;
-                                    };
-                                    title: {
-                                        value: string;
-                                        language: string;
-                                    } | null;
-                                    image: {
-                                        media: string;
-                                        width: number;
-                                        height: number;
-                                        placeholder: {
-                                            thumbhash: string;
-                                            color: string;
-                                        };
-                                        variants: {
-                                            format: "avif" | "webp";
-                                            width: number;
-                                        }[];
-                                        focalPoint: {
-                                            x: number;
-                                            y: number;
-                                        } | null;
-                                        credit: {
-                                            rightsHolder: string;
-                                            via: {
-                                                name: string;
-                                                url: string;
-                                            };
-                                            license: string;
-                                            obligations: string[];
-                                        };
-                                        aspect: {
-                                            width: number;
-                                            height: number;
-                                        };
-                                    } | null;
-                                    url: {
-                                        id: string;
-                                        label: {
+                            facetPreview?: {
+                                status: 200;
+                                data: {
+                                    facets: {
+                                        property: string;
+                                        next: string | null;
+                                        values: {
                                             value: string;
-                                            language: string;
-                                        } | null;
-                                    };
-                                };
-                                labels: Record<string, string>;
-                                summary: {
-                                    id: string;
-                                    type: string;
-                                    types: string[];
-                                    label: {
-                                        value: string;
-                                        language: string;
-                                    } | null;
-                                    creativeWork: boolean;
-                                    cover: {
-                                        media: string;
-                                        width: number;
-                                        height: number;
-                                        placeholder: {
-                                            thumbhash: string;
-                                            color: string;
-                                        };
-                                        variants: {
-                                            format: "avif" | "webp";
-                                            width: number;
-                                        }[];
-                                        focalPoint: {
-                                            x: number;
-                                            y: number;
-                                        } | null;
-                                        credit: {
-                                            rightsHolder: string;
-                                            via: {
-                                                name: string;
-                                                url: string;
-                                            };
-                                            license: string;
-                                            obligations: string[];
-                                        };
-                                    } | null;
-                                } | null;
-                                matchEvidence: {
-                                    state: "absent";
-                                } | {
-                                    state: "unsupported";
-                                } | {
-                                    state: "unavailable";
-                                } | {
-                                    state: "current";
-                                    source: {
-                                        id: string;
-                                        revision: number;
-                                    };
-                                    query: string;
-                                    reasons: {
-                                        field: "alias" | "description" | "title";
-                                        language: string;
-                                        text: string;
-                                        spans: {
-                                            start: number;
-                                            end: number;
+                                            labels: Record<string, string>;
                                         }[];
                                     }[];
+                                    as_of: string;
                                 };
-                                geo?: {
-                                    versionId: string;
-                                    distanceMeters?: number;
-                                };
-                                descriptions?: Record<string, string>;
-                                facts?: Record<string, ({
-                                    kind: "item";
-                                    id: string;
-                                    labels: Record<string, string>;
-                                } | {
-                                    kind: "time";
-                                    year: number;
-                                    month?: number;
-                                    day?: number;
-                                } | {
-                                    kind: "quantity";
-                                    amount: string;
-                                    unit: string;
-                                } | {
-                                    kind: "code";
-                                    value: string;
-                                })[]>;
-                                figure: {
-                                    questionId: string;
-                                    populationId: string;
-                                    scale: {
-                                        min: number;
-                                        max: number;
-                                        displayStep: number;
-                                    };
-                                    count: number;
-                                    state: "insufficient_data" | "ready" | "updating";
-                                    mean: number | null;
-                                    score: number | null;
-                                };
-                            }[];
-                            kinds?: {
-                                values: {
-                                    value: string;
-                                    label: {
-                                        value: string;
-                                        language: string;
-                                    };
-                                    icon: string | null;
-                                    count?: {
-                                        value: number;
-                                        exact: boolean;
-                                    };
-                                }[];
-                                next: string | null;
-                            };
-                            next: string | null;
-                            as_of: string;
-                            freshness?: {
-                                state: "catching-up" | "current" | "unavailable";
-                            };
-                            emptyRecovery?: {
-                                status: "preparing" | "ready" | "unavailable";
-                                alternatives: {
-                                    query: string;
-                                    label: string;
-                                }[];
-                                actions: ({
-                                    kind: "edit-query";
-                                } | {
-                                    kind: "remove-type";
-                                } | {
-                                    kind: "remove-kind";
-                                    value: string;
-                                } | {
-                                    kind: "remove-facet";
-                                    property: string;
-                                    value: string;
-                                } | {
-                                    kind: "remove-range";
-                                    property: string;
-                                })[];
-                            };
-                        } | {
-                            status: "preparing" | "ready";
-                            groups: ({
-                                kind: "work";
-                                id: string;
-                                work: {
-                                    id: string;
-                                    type: string;
-                                    kind: string;
-                                    base: {
-                                        id: string;
-                                        kind: string;
-                                        kindLabel: {
-                                            value: string;
-                                            language: string;
-                                        };
-                                        title: {
-                                            value: string;
-                                            language: string;
-                                        } | null;
-                                        image: {
-                                            media: string;
-                                            width: number;
-                                            height: number;
-                                            placeholder: {
-                                                thumbhash: string;
-                                                color: string;
-                                            };
-                                            variants: {
-                                                format: "avif" | "webp";
-                                                width: number;
-                                            }[];
-                                            focalPoint: {
-                                                x: number;
-                                                y: number;
-                                            } | null;
-                                            credit: {
-                                                rightsHolder: string;
-                                                via: {
-                                                    name: string;
-                                                    url: string;
-                                                };
-                                                license: string;
-                                                obligations: string[];
-                                            };
-                                            aspect: {
-                                                width: number;
-                                                height: number;
-                                            };
-                                        } | null;
-                                        url: {
-                                            id: string;
-                                            label: {
-                                                value: string;
-                                                language: string;
-                                            } | null;
-                                        };
-                                    };
-                                    labels: Record<string, string>;
-                                    summary: {
-                                        id: string;
-                                        type: string;
-                                        types: string[];
-                                        label: {
-                                            value: string;
-                                            language: string;
-                                        } | null;
-                                        creativeWork: boolean;
-                                        cover: {
-                                            media: string;
-                                            width: number;
-                                            height: number;
-                                            placeholder: {
-                                                thumbhash: string;
-                                                color: string;
-                                            };
-                                            variants: {
-                                                format: "avif" | "webp";
-                                                width: number;
-                                            }[];
-                                            focalPoint: {
-                                                x: number;
-                                                y: number;
-                                            } | null;
-                                            credit: {
-                                                rightsHolder: string;
-                                                via: {
-                                                    name: string;
-                                                    url: string;
-                                                };
-                                                license: string;
-                                                obligations: string[];
-                                            };
-                                        } | null;
-                                    } | null;
-                                    geo?: {
-                                        versionId: string;
-                                        distanceMeters?: number;
-                                    };
-                                    descriptions?: Record<string, string>;
-                                    facts?: Record<string, ({
-                                        kind: "item";
-                                        id: string;
-                                        labels: Record<string, string>;
-                                    } | {
-                                        kind: "time";
-                                        year: number;
-                                        month?: number;
-                                        day?: number;
-                                    } | {
-                                        kind: "quantity";
-                                        amount: string;
-                                        unit: string;
-                                    } | {
-                                        kind: "code";
-                                        value: string;
-                                    })[]>;
-                                    figure: {
-                                        questionId: string;
-                                        populationId: string;
-                                        scale: {
-                                            min: number;
-                                            max: number;
-                                            displayStep: number;
-                                        };
-                                        count: number;
-                                        state: "insufficient_data" | "ready" | "updating";
-                                        mean: number | null;
-                                        score: number | null;
-                                    };
-                                    matchEvidence?: {
-                                        state: "absent";
-                                    } | {
-                                        state: "unsupported";
-                                    } | {
-                                        state: "unavailable";
-                                    } | {
-                                        state: "current";
-                                        source: {
-                                            id: string;
-                                            revision: number;
-                                        };
-                                        query: string;
-                                        reasons: {
-                                            field: "alias" | "description" | "title";
-                                            language: string;
-                                            text: string;
-                                            spans: {
-                                                start: number;
-                                                end: number;
-                                            }[];
-                                        }[];
-                                    };
-                                };
-                                releases: {
-                                    id: string;
-                                    type: string;
-                                    kind: string;
-                                    base: {
-                                        id: string;
-                                        kind: string;
-                                        kindLabel: {
-                                            value: string;
-                                            language: string;
-                                        };
-                                        title: {
-                                            value: string;
-                                            language: string;
-                                        } | null;
-                                        image: {
-                                            media: string;
-                                            width: number;
-                                            height: number;
-                                            placeholder: {
-                                                thumbhash: string;
-                                                color: string;
-                                            };
-                                            variants: {
-                                                format: "avif" | "webp";
-                                                width: number;
-                                            }[];
-                                            focalPoint: {
-                                                x: number;
-                                                y: number;
-                                            } | null;
-                                            credit: {
-                                                rightsHolder: string;
-                                                via: {
-                                                    name: string;
-                                                    url: string;
-                                                };
-                                                license: string;
-                                                obligations: string[];
-                                            };
-                                            aspect: {
-                                                width: number;
-                                                height: number;
-                                            };
-                                        } | null;
-                                        url: {
-                                            id: string;
-                                            label: {
-                                                value: string;
-                                                language: string;
-                                            } | null;
-                                        };
-                                    };
-                                    labels: Record<string, string>;
-                                    summary: {
-                                        id: string;
-                                        type: string;
-                                        types: string[];
-                                        label: {
-                                            value: string;
-                                            language: string;
-                                        } | null;
-                                        creativeWork: boolean;
-                                        cover: {
-                                            media: string;
-                                            width: number;
-                                            height: number;
-                                            placeholder: {
-                                                thumbhash: string;
-                                                color: string;
-                                            };
-                                            variants: {
-                                                format: "avif" | "webp";
-                                                width: number;
-                                            }[];
-                                            focalPoint: {
-                                                x: number;
-                                                y: number;
-                                            } | null;
-                                            credit: {
-                                                rightsHolder: string;
-                                                via: {
-                                                    name: string;
-                                                    url: string;
-                                                };
-                                                license: string;
-                                                obligations: string[];
-                                            };
-                                        } | null;
-                                    } | null;
-                                    geo?: {
-                                        versionId: string;
-                                        distanceMeters?: number;
-                                    };
-                                    descriptions?: Record<string, string>;
-                                    facts?: Record<string, ({
-                                        kind: "item";
-                                        id: string;
-                                        labels: Record<string, string>;
-                                    } | {
-                                        kind: "time";
-                                        year: number;
-                                        month?: number;
-                                        day?: number;
-                                    } | {
-                                        kind: "quantity";
-                                        amount: string;
-                                        unit: string;
-                                    } | {
-                                        kind: "code";
-                                        value: string;
-                                    })[]>;
-                                    figure: {
-                                        questionId: string;
-                                        populationId: string;
-                                        scale: {
-                                            min: number;
-                                            max: number;
-                                            displayStep: number;
-                                        };
-                                        count: number;
-                                        state: "insufficient_data" | "ready" | "updating";
-                                        mean: number | null;
-                                        score: number | null;
-                                    };
-                                    matchEvidence?: {
-                                        state: "absent";
-                                    } | {
-                                        state: "unsupported";
-                                    } | {
-                                        state: "unavailable";
-                                    } | {
-                                        state: "current";
-                                        source: {
-                                            id: string;
-                                            revision: number;
-                                        };
-                                        query: string;
-                                        reasons: {
-                                            field: "alias" | "description" | "title";
-                                            language: string;
-                                            text: string;
-                                            spans: {
-                                                start: number;
-                                                end: number;
-                                            }[];
-                                        }[];
-                                    };
-                                }[];
-                                next: string | null;
                             } | {
-                                kind: "release";
-                                id: string;
-                                release: {
-                                    id: string;
+                                status: number;
+                                error: {
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                                     type: string;
-                                    kind: string;
-                                    base: {
-                                        id: string;
-                                        kind: string;
-                                        kindLabel: {
-                                            value: string;
-                                            language: string;
-                                        };
-                                        title: {
-                                            value: string;
-                                            language: string;
-                                        } | null;
-                                        image: {
-                                            media: string;
-                                            width: number;
-                                            height: number;
-                                            placeholder: {
-                                                thumbhash: string;
-                                                color: string;
-                                            };
-                                            variants: {
-                                                format: "avif" | "webp";
-                                                width: number;
-                                            }[];
-                                            focalPoint: {
-                                                x: number;
-                                                y: number;
-                                            } | null;
-                                            credit: {
-                                                rightsHolder: string;
-                                                via: {
-                                                    name: string;
-                                                    url: string;
-                                                };
-                                                license: string;
-                                                obligations: string[];
-                                            };
-                                            aspect: {
-                                                width: number;
-                                                height: number;
-                                            };
-                                        } | null;
-                                        url: {
-                                            id: string;
-                                            label: {
-                                                value: string;
-                                                language: string;
-                                            } | null;
-                                        };
-                                    };
-                                    labels: Record<string, string>;
-                                    summary: {
-                                        id: string;
-                                        type: string;
-                                        types: string[];
-                                        label: {
-                                            value: string;
-                                            language: string;
-                                        } | null;
-                                        creativeWork: boolean;
-                                        cover: {
-                                            media: string;
-                                            width: number;
-                                            height: number;
-                                            placeholder: {
-                                                thumbhash: string;
-                                                color: string;
-                                            };
-                                            variants: {
-                                                format: "avif" | "webp";
-                                                width: number;
-                                            }[];
-                                            focalPoint: {
-                                                x: number;
-                                                y: number;
-                                            } | null;
-                                            credit: {
-                                                rightsHolder: string;
-                                                via: {
-                                                    name: string;
-                                                    url: string;
-                                                };
-                                                license: string;
-                                                obligations: string[];
-                                            };
-                                        } | null;
-                                    } | null;
-                                    geo?: {
-                                        versionId: string;
-                                        distanceMeters?: number;
-                                    };
-                                    descriptions?: Record<string, string>;
-                                    facts?: Record<string, ({
-                                        kind: "item";
-                                        id: string;
-                                        labels: Record<string, string>;
-                                    } | {
-                                        kind: "time";
-                                        year: number;
-                                        month?: number;
-                                        day?: number;
-                                    } | {
-                                        kind: "quantity";
-                                        amount: string;
-                                        unit: string;
-                                    } | {
-                                        kind: "code";
-                                        value: string;
-                                    })[]>;
-                                    figure: {
-                                        questionId: string;
-                                        populationId: string;
-                                        scale: {
-                                            min: number;
-                                            max: number;
-                                            displayStep: number;
-                                        };
-                                        count: number;
-                                        state: "insufficient_data" | "ready" | "updating";
-                                        mean: number | null;
-                                        score: number | null;
-                                    };
-                                    matchEvidence?: {
-                                        state: "absent";
-                                    } | {
-                                        state: "unsupported";
-                                    } | {
-                                        state: "unavailable";
-                                    } | {
-                                        state: "current";
-                                        source: {
-                                            id: string;
-                                            revision: number;
-                                        };
-                                        query: string;
-                                        reasons: {
-                                            field: "alias" | "description" | "title";
-                                            language: string;
-                                            text: string;
-                                            spans: {
-                                                start: number;
-                                                end: number;
-                                            }[];
-                                        }[];
-                                    };
+                                    title: string;
+                                    status: number;
+                                    code: string;
+                                    retryable: boolean;
                                 };
-                                workLink: "conflicting" | "missing" | "unavailable" | "unknown" | "unproven";
-                            })[];
-                            next: string | null;
-                            as_of: string;
-                        } | {
-                            status: "preparing" | "ready";
-                            children: {
-                                id: string;
-                                type: string;
-                                kind: string;
-                                base: {
-                                    id: string;
-                                    kind: string;
-                                    kindLabel: {
-                                        value: string;
-                                        language: string;
-                                    };
-                                    title: {
-                                        value: string;
-                                        language: string;
-                                    } | null;
-                                    image: {
-                                        media: string;
-                                        width: number;
-                                        height: number;
-                                        placeholder: {
-                                            thumbhash: string;
-                                            color: string;
-                                        };
-                                        variants: {
-                                            format: "avif" | "webp";
-                                            width: number;
-                                        }[];
-                                        focalPoint: {
-                                            x: number;
-                                            y: number;
-                                        } | null;
-                                        credit: {
-                                            rightsHolder: string;
-                                            via: {
-                                                name: string;
-                                                url: string;
-                                            };
-                                            license: string;
-                                            obligations: string[];
-                                        };
-                                        aspect: {
-                                            width: number;
-                                            height: number;
-                                        };
-                                    } | null;
-                                    url: {
-                                        id: string;
-                                        label: {
-                                            value: string;
-                                            language: string;
-                                        } | null;
-                                    };
-                                };
-                                labels: Record<string, string>;
-                                summary: {
-                                    id: string;
-                                    type: string;
-                                    types: string[];
-                                    label: {
-                                        value: string;
-                                        language: string;
-                                    } | null;
-                                    creativeWork: boolean;
-                                    cover: {
-                                        media: string;
-                                        width: number;
-                                        height: number;
-                                        placeholder: {
-                                            thumbhash: string;
-                                            color: string;
-                                        };
-                                        variants: {
-                                            format: "avif" | "webp";
-                                            width: number;
-                                        }[];
-                                        focalPoint: {
-                                            x: number;
-                                            y: number;
-                                        } | null;
-                                        credit: {
-                                            rightsHolder: string;
-                                            via: {
-                                                name: string;
-                                                url: string;
-                                            };
-                                            license: string;
-                                            obligations: string[];
-                                        };
-                                    } | null;
-                                } | null;
-                                geo?: {
-                                    versionId: string;
-                                    distanceMeters?: number;
-                                };
-                                descriptions?: Record<string, string>;
-                                facts?: Record<string, ({
-                                    kind: "item";
-                                    id: string;
-                                    labels: Record<string, string>;
-                                } | {
-                                    kind: "time";
-                                    year: number;
-                                    month?: number;
-                                    day?: number;
-                                } | {
-                                    kind: "quantity";
-                                    amount: string;
-                                    unit: string;
-                                } | {
-                                    kind: "code";
-                                    value: string;
-                                })[]>;
-                                figure: {
-                                    questionId: string;
-                                    populationId: string;
-                                    scale: {
-                                        min: number;
-                                        max: number;
-                                        displayStep: number;
-                                    };
-                                    count: number;
-                                    state: "insufficient_data" | "ready" | "updating";
-                                    mean: number | null;
-                                    score: number | null;
-                                };
-                                matchEvidence?: {
-                                    state: "absent";
-                                } | {
-                                    state: "unsupported";
-                                } | {
-                                    state: "unavailable";
-                                } | {
-                                    state: "current";
-                                    source: {
-                                        id: string;
-                                        revision: number;
-                                    };
-                                    query: string;
-                                    reasons: {
-                                        field: "alias" | "description" | "title";
-                                        language: string;
-                                        text: string;
-                                        spans: {
-                                            start: number;
-                                            end: number;
-                                        }[];
-                                    }[];
-                                };
-                            }[];
-                            next: string | null;
-                            as_of: string;
-                        } | {
-                            viewer: "anonymous" | "signed-in";
-                            action: "allowed" | "disabled" | "unavailable";
-                            reason: "oversized" | "private_context" | "ready" | "unavailable" | "unsupported";
-                            document: {
-                                text: string;
-                                syntax?: "advanced";
-                                filter: string | null;
-                                languages: string[];
-                                sort: string | null;
-                                textField?: "credited_creator";
-                                creditQualifiers?: {
-                                    property: string;
-                                    value: string;
-                                }[];
-                                spoilerThreshold?: number;
-                            } | null;
-                            parameters: string | null;
-                            selections: {
-                                value: string;
-                                language: string;
-                            }[];
+                                retryAfter?: string;
+                            };
                         };
                         400: Response | {
                             type: unknown;
@@ -2230,7 +2306,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
             $facets: {
                 post: {
                     body: {
-                        text?: string | TextNode;
+                        text?: string | import("@rezics/search-text").TextNode;
                         textField?: "credited_creator";
                         creditQualifiers?: {
                             property: string;
@@ -2348,7 +2424,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
     };
 }, import("elysia").DefaultEphemeral, {
     derive: {
-        readonly admission: import("../../http/admission.ts").Admission;
+        readonly admission: Admission;
         readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
@@ -2361,8 +2437,8 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
             readonly components: import("../../tokens/session.ts").SessionComponent[];
             record(component: import("../../tokens/session.ts").SessionComponent): void;
         };
-        readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
-        readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
+        readonly authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
+        readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
     };
     schema: {};
     schemas: {};
@@ -3153,7 +3229,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         }>;
     }, "/v1/subjects/$suggest">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
-            readonly admission: import("../../http/admission.ts").Admission;
+            readonly admission: Admission;
             readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
@@ -3166,8 +3242,8 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                 readonly components: import("../../tokens/session.ts").SessionComponent[];
                 record(component: import("../../tokens/session.ts").SessionComponent): void;
             };
-            readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
-            readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
+            readonly authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
+            readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
         };
     }>>) => import("elysia/types").MaybePromise<void>;
     readonly path: string;
@@ -3185,7 +3261,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
     params: {};
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
-    readonly admission: import("../../http/admission.ts").Admission;
+    readonly admission: Admission;
     readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
@@ -3198,8 +3274,8 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         readonly components: import("../../tokens/session.ts").SessionComponent[];
         record(component: import("../../tokens/session.ts").SessionComponent): void;
     };
-    readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
-    readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
+    readonly authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
+    readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<{
     subjects: {
         id: string;
@@ -3528,7 +3604,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
     };
 }, import("elysia").DefaultEphemeral, {
     derive: {
-        readonly admission: import("../../http/admission.ts").Admission;
+        readonly admission: Admission;
         readonly runWritePreflight: (request: Request) => Promise<void>;
         readonly job: {
             deadline: number;
@@ -3541,8 +3617,8 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
             readonly components: import("../../tokens/session.ts").SessionComponent[];
             record(component: import("../../tokens/session.ts").SessionComponent): void;
         };
-        readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
-        readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
+        readonly authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
+        readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
     };
     schema: {};
     schemas: {};
@@ -3981,7 +4057,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         };
     }, {}, "/v1/subjects/:id/knowledgeDocuments">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
-            readonly admission: import("../../http/admission.ts").Admission;
+            readonly admission: Admission;
             readonly runWritePreflight: (request: Request) => Promise<void>;
             readonly job: {
                 deadline: number;
@@ -3994,8 +4070,8 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                 readonly components: import("../../tokens/session.ts").SessionComponent[];
                 record(component: import("../../tokens/session.ts").SessionComponent): void;
             };
-            readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
-            readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
+            readonly authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
+            readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
         };
     }>>) => import("elysia/types").MaybePromise<void>;
     readonly path: string;
@@ -4013,7 +4089,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
     };
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
-    readonly admission: import("../../http/admission.ts").Admission;
+    readonly admission: Admission;
     readonly runWritePreflight: (request: Request) => Promise<void>;
     readonly job: {
         deadline: number;
@@ -4026,8 +4102,8 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         readonly components: import("../../tokens/session.ts").SessionComponent[];
         record(component: import("../../tokens/session.ts").SessionComponent): void;
     };
-    readonly authorize: (resource: import("../../request/access.ts").Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
-    readonly authorizeCommand: (resource: import("../../request/access.ts").Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
+    readonly authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
+    readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<import("elysia").ElysiaStatus<200, {
     state: "ready";
     documents: {

@@ -1,6 +1,5 @@
 import canonicalize from 'canonicalize';
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
-import type { TextNode } from '@rezics/search-text';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { executeCatalogueSearch } from './catalogue-search.ts';
 import { hasPublicBookSearchShape } from '../request.ts';
@@ -9,10 +8,18 @@ import type { KeyRing } from '../../tokens/seal.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { TextDiagnosticSchema } from './text-diagnostic.ts';
 export { FactSchema } from './catalogue.ts';
-import { FILTER_LIMITS } from '@rezics/filter';
 import { createCatalogueResponseAdapter, searchResponse, type SearchHttpResponse } from './catalogue.ts';
 import { releaseGroupsResponse, releaseChildrenResponse, releaseResponse } from './releases.ts';
-import { facetResponse } from './facets.ts';
+import {
+  facetPreviewProblem,
+  facetPreviewRequestSchema,
+  facetPreviewResponseSchema,
+  facetRequestSchema,
+  facetResponse,
+  searchTextSchema,
+  selectFacetPreview,
+  type FacetPreviewResponse,
+} from './facets.ts';
 import { suggestResponse } from './suggest.ts';
 import { prepareQueryShare, unavailableQueryShare } from '../query-share.ts';
 import { QueryShareSchema } from './query-share-schemas.ts';
@@ -29,7 +36,7 @@ import {
 } from '../discovery-http.ts';
 import { createNativeSuggestionWorkContextReader } from '../suggestion-context-native.ts';
 import { activeRelease, createActiveRelationReleaseObserver } from '../../semantic/definitions.ts';
-import type { AccessCheck } from '../../request/access.ts';
+import type { AccessCheck, Actor, Resource } from '../../request/access.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { Compile } from 'typebox/compile';
@@ -41,7 +48,13 @@ import { noteKernelSearchMode } from '../../telemetry.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { createApp } from '../../http/app.ts';
-import { actionCatalogue, requiresNativeAdmission, type AdmissionYield } from '../../http/request.ts';
+import {
+  actionCatalogue,
+  requiresNativeAdmission,
+  type Admission,
+  type AdmissionYield,
+  type JobContext,
+} from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { globalReadEligibility, observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
@@ -49,6 +62,7 @@ import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.t
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
 import type { GroupedReleaseSearchRequest } from '../service-contract.ts';
+import type { FacetRequest } from '../facets.ts';
 import { LIST_CURSOR_BOUNDS } from '../../tokens/list-cursor.ts';
 import { systemClock, type KernelClock } from '../../clock.ts';
 import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
@@ -91,23 +105,6 @@ const geoClusterSearchFields = new Set([
   'spoilerThreshold',
 ]);
 const bookSearchOpeningGroups = ['search', 'search_advanced'] as const;
-// Validate recursive operands and the aggregate work limits in shared Search admission.
-const searchTextSchema = t.Union([
-  t.String(),
-  t.Unsafe<TextNode>({
-    type: 'object',
-    additionalProperties: true,
-    required: ['kind'],
-    properties: {
-      kind: { enum: ['term', 'phrase', 'and', 'or', 'not'] },
-      value: { type: 'string', maxLength: 512 },
-      child: { type: 'object', additionalProperties: true },
-      children: { type: 'array', minItems: 2, maxItems: 64, items: { type: 'object', additionalProperties: true } },
-    },
-    description:
-      'A structured text expression. Leaves have a value, negation has a child, and conjunctions and disjunctions have children.',
-  }),
-]);
 function unauthorized() {
   return memoizedValue(unauthorized, () => problemSchema('authentication_required', 'invalid_credentials'));
 }
@@ -122,9 +119,9 @@ function resource() {
 function subjectSearchResponse() {
   return memoizedValue(subjectSearchResponse, () =>
     t.Union([
-      searchResponse(),
+      t.Object({ ...searchResponse().properties, facetPreview: t.Optional(facetPreviewResponseSchema) }, object),
       geoClusterPageSchema,
-      DiscoveryPageSchema(),
+      t.Object({ ...DiscoveryPageSchema().properties, facetPreview: t.Optional(facetPreviewResponseSchema) }, object),
       DiscoveryKindDirectorySchema(),
       releaseGroupsResponse(),
       releaseChildrenResponse(),
@@ -134,6 +131,20 @@ function subjectSearchResponse() {
 }
 function emptyRecoveryCheck() {
   return memoizedValue(emptyRecoveryCheck, () => Compile(EmptyRecoverySchema));
+}
+
+function hasFacetScope(filter: unknown, scope: NonNullable<FacetRequest['scope']>): boolean {
+  if (filter === null || typeof filter !== 'object') return false;
+  if ('and' in filter && Array.isArray(filter.and))
+    return filter.and.some((child: unknown) => hasFacetScope(child, scope));
+  const leaf = (filter as Record<string, unknown>)[scope.kind];
+  return (
+    leaf !== null &&
+    typeof leaf === 'object' &&
+    'id' in leaf &&
+    typeof leaf.id === 'string' &&
+    leaf.id.toLowerCase() === scope.id.toLowerCase()
+  );
 }
 
 export function searchRoutes<App>(
@@ -169,6 +180,46 @@ export function searchRoutes<App>(
     if (!actionCatalogueApp) throw new Error('Search route action catalogue is not mounted');
     return access({ actions: actionCatalogue(actionCatalogueApp) });
   };
+  function readFacets(
+    body: FacetRequest,
+    {
+      admission,
+      job,
+      actor,
+      authorize,
+    }: {
+      admission: Admission;
+      job: JobContext;
+      actor: Actor;
+      authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>;
+    },
+    admit?: () => Promise<void>,
+  ) {
+    return admission.run('normal', job, async (permit) => {
+      if (admit) await admit();
+      const check = await authorize(
+        {
+          ...resource(),
+          ...(includeEligibility ? { eligibility: globalReadEligibility('subject:read') } : {}),
+        },
+        permit,
+      );
+      if (
+        !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
+          deadlineError: () => new ProblemError('deadline_exceeded'),
+        }))
+      )
+        throw new ProblemError('forbidden');
+      if (!search) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+      const scopeAccess = routeAccess();
+      return searchHttpExecute(body, () =>
+        search.facets(searchHttpPrincipal(actor), body, clock().getTime(), {
+          deadline: job.deadline,
+          ...(scopeAccess ? { scope: { access: scopeAccess, actor, deadline: job.deadline, routeKey } } : {}),
+        }),
+      );
+    });
+  }
   const catalogueResponses = createCatalogueResponseAdapter({ pool, routeKey });
   const { fill } = catalogueResponses;
   type BookGroupOpening = true | Awaited<ReturnType<typeof observeAnonymousBookSearchOpening>>;
@@ -254,6 +305,7 @@ export function searchRoutes<App>(
         body: t.Object(
           {
             prepareShare: t.Optional(t.Boolean()),
+            facetPreview: t.Optional(facetPreviewRequestSchema),
             representation: t.Optional(t.Union([t.Literal('discovery-v1'), t.Literal('release-groups-v1')])),
             kindPage: t.Optional(
               t.Object(
@@ -354,7 +406,14 @@ export function searchRoutes<App>(
           security: [{ bearerAuth: [] }, {}],
         },
       },
-      async ({ body: { emptyRecovery: recoveryPreference, ...body }, authorize, admission, job, actor, set }) => {
+      async ({
+        body: { emptyRecovery: recoveryPreference, facetPreview, ...body },
+        authorize,
+        admission,
+        job,
+        actor,
+        set,
+      }) => {
         const admitSearchGroup = (group: 'search' | 'search_advanced') =>
           admitGroup({
             pool,
@@ -365,6 +424,44 @@ export function searchRoutes<App>(
             deadline: job.deadline,
             clock,
           });
+        async function withFacetPreview<Page extends DiscoveryHttpPage | SearchHttpResponse>(page: Page) {
+          if (!facetPreview || body.geo !== undefined) return page;
+          const discoveryPage = 'hits' in page;
+          const count = discoveryPage ? page.hits.length : page.subjects.length;
+          if (count === 0 && (body.cursor !== undefined || page.next !== null)) return page;
+          if (page.next !== null && (page.next.length === 0 || page.next === body.cursor)) return page;
+          const scope = facetPreview.query.scope;
+          const applicability = discoveryPage
+            ? page.applicability
+            : scope?.kind === 'realm' && hasFacetScope(body.filter, scope)
+              ? ({ type: 'all', statement: 'all' } as const)
+              : undefined;
+          if (!applicability) return page;
+          if (
+            facetPreview.deferForCheckedBook &&
+            actor.kind === 'anonymous' &&
+            !scope &&
+            discoveryPage &&
+            page.bookDisclosureChecked
+          )
+            return page;
+          const facets = selectFacetPreview(facetPreview, applicability);
+          if (facets.length === 0) return page;
+          set.headers['cache-control'] = 'private, no-store';
+          let result: FacetPreviewResponse;
+          try {
+            if (scope && !hasFacetScope(body.filter, scope))
+              throw new ProblemError('invalid_request', { errors: [{ pointer: '/scope', code: 'invalid_format' }] });
+            const data = await readFacets({ ...facetPreview.query, facets }, { authorize, admission, job, actor }, () =>
+              admitSearchGroup('search_advanced'),
+            );
+            result = { status: 200, data };
+          } catch (error) {
+            job.signal?.throwIfAborted();
+            result = await facetPreviewProblem(error);
+          }
+          return { ...page, facetPreview: result };
+        }
         const geoClusters = body.geoClusters;
         const { emptyRecoveryActions: _emptyRecoveryActions, geoClusters: _geoClusters, ...nativeBody } = body;
         const openBookGroups = () => admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
@@ -880,58 +977,20 @@ export function searchRoutes<App>(
         if (body.representation === 'discovery-v1') {
           const page = await mixed(true);
           // This page passed Discovery's wire validation before serialization. The route type describes its JSON body.
-          if ('hits' in page) return Response.json(page) as unknown as typeof page;
+          if ('hits' in page) {
+            const response = await withFacetPreview(page);
+            return Response.json(response) as unknown as typeof response;
+          }
           return page;
         }
         if (body.representation === 'release-groups-v1') return grouped();
-        return catalogue();
+        return withFacetPreview(await catalogue());
       },
     )
     .post(
       customMethod('/v1/subjects', 'facets'),
       {
-        body: t.Object(
-          {
-            text: t.Optional(searchTextSchema),
-            textField: t.Optional(t.Literal('credited_creator')),
-            creditQualifiers: t.Optional(
-              t.Array(
-                t.Object(
-                  {
-                    property: t.String({ minLength: 1, maxLength: 256 }),
-                    value: t.String({ minLength: 1, maxLength: 256 }),
-                  },
-                  object,
-                ),
-                { minItems: 1, maxItems: 4 },
-              ),
-            ),
-            filter: t.Optional(t.Any()),
-            conditions: t.Optional(t.Any()),
-            kinds: t.Optional(
-              t.Array(t.String({ minLength: 1, maxLength: 128 }), { minItems: 1, maxItems: FILTER_LIMITS.in }),
-            ),
-            languages: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 8 })),
-            scope: t.Optional(
-              t.Object(
-                { kind: t.Union([t.Literal('realm'), t.Literal('collection')]), id: t.String({ format: 'uuid' }) },
-                object,
-              ),
-            ),
-            facets: t.Array(
-              t.Object(
-                {
-                  property: t.String(),
-                  size: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
-                  cursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-                },
-                object,
-              ),
-              { minItems: 1, maxItems: 8 },
-            ),
-          },
-          object,
-        ),
+        body: facetRequestSchema,
         response: {
           200: facetResponse,
           400: problemSchema('invalid_request'),
@@ -950,31 +1009,7 @@ export function searchRoutes<App>(
           security: [{ bearerAuth: [] }, {}],
         },
       },
-      async ({ body, authorize, admission, job, actor }) => {
-        return admission.run('normal', job, async (permit) => {
-          const check = await authorize(
-            {
-              ...resource(),
-              ...(includeEligibility ? { eligibility: globalReadEligibility('subject:read') } : {}),
-            },
-            permit,
-          );
-          if (
-            !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
-              deadlineError: () => new ProblemError('deadline_exceeded'),
-            }))
-          )
-            throw new ProblemError('forbidden');
-          if (!search) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-          const scopeAccess = routeAccess();
-          return searchHttpExecute(body, () =>
-            search.facets(searchHttpPrincipal(actor), body, clock().getTime(), {
-              deadline: job.deadline,
-              ...(scopeAccess ? { scope: { access: scopeAccess, actor, deadline: job.deadline, routeKey } } : {}),
-            }),
-          );
-        });
-      },
+      ({ body, authorize, admission, job, actor }) => readFacets(body, { authorize, admission, job, actor }),
     )
     .get(
       customMethod('/v1/subjects', 'suggest'),

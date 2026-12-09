@@ -113,6 +113,7 @@ type Row = PopulationBinding & {
     inserted_start: string | null;
     started_page: string | null;
     finished_page: string | null;
+    stock_retained?: boolean;
     heads: Head[];
     own_homes: number;
     own_book_baseline_lookup: boolean;

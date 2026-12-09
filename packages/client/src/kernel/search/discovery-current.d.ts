@@ -25,6 +25,19 @@ export declare function currentDiscoveryPrimaryCandidates(registry: DiscoveryReg
     conceptFilter?: ConceptFilterExecution;
 }): Promise<readonly boolean[]>;
 export type DiscoverySubjectRefusal = 'relation_unproven' | 'text_unproven' | 'subject_home_position_changed' | 'subject_anchor_changed' | 'subject_values_changed';
+export type SubjectHomePositionObservation = Readonly<{
+    partition: number;
+    openingPosition: string;
+    original?: Readonly<{
+        epoch: number;
+        position: string;
+    }>;
+    closing: Readonly<{
+        epoch?: number;
+        position: string;
+        bookUnchangedSince?: string;
+    }>;
+}>;
 /** Membership/summary checking only. Whole-query exclusion/order safety must bracket this operation
  * through the canonical native Source and consumer; returned candidates alone never certify a page.
  */
@@ -49,7 +62,7 @@ type CurrentCandidateContext = DiscoveryReadContext & {
     }>;
     retainBookCandidateClose?(check: BookPageDisclosureCheck): void;
     currentBookTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
-    observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
+    observeSubjectRefusal?(reason: DiscoverySubjectRefusal, home?: SubjectHomePositionObservation): void;
 };
 export declare function currentDiscoveryCandidates<Candidate extends DiscoveryCandidate | DiscoveryEngineHit>(registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>, candidates: readonly Candidate[], filter: DiscoveryFilterDocument | undefined, release: FilterRelease, context: CurrentCandidateContext, disclosure?: Pick<SearchDisclosureApplication, 'checkHits' | 'discloseOwnerHits'>): Promise<Map<Candidate, DiscoveryUnionHit>>;
 export {};

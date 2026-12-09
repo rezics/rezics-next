@@ -44,6 +44,20 @@ export type FacetState =
     };
 export type FacetResponse = { status: number; data?: unknown; error?: unknown; response?: { headers: Headers } };
 
+/** An embedded preview carries the same result or problem as the standalone HTTP action. */
+export function readEmbeddedFacetResponse(value: unknown): FacetResponse | undefined {
+  if (!value || typeof value !== 'object' || !('status' in value) || typeof value.status !== 'number') return;
+  if (value.status === 200 && 'data' in value) return { status: 200, data: value.data };
+  if (value.status < 400 || value.status > 599 || !Number.isInteger(value.status) || !('error' in value)) return;
+  const retryAfter = 'retryAfter' in value ? value.retryAfter : undefined;
+  if (retryAfter !== undefined && (typeof retryAfter !== 'string' || /[\r\n\0]/.test(retryAfter))) return;
+  return {
+    status: value.status,
+    error: value.error,
+    ...(retryAfter === undefined ? {} : { response: { headers: new Headers({ 'retry-after': retryAfter }) } }),
+  };
+}
+
 export function problemCode(problem: unknown): string | undefined {
   if (!problem || typeof problem !== 'object') return;
   if ('code' in problem && typeof problem.code === 'string') return problem.code;

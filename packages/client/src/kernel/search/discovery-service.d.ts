@@ -2,7 +2,7 @@ import { type FilterRelease } from '@rezics/filter';
 import { type TextNode } from './text.ts';
 import type { PublicFilterSource } from '../semantic/index.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { type BookPageSummaryReader, type DiscoverySubjectRefusal } from './discovery-current.ts';
+import { type BookPageSummaryReader, type DiscoverySubjectRefusal, type SubjectHomePositionObservation } from './discovery-current.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { type MixedDiscoveryRequest } from './discovery-request.ts';
 import type { DiscoveryPage, DiscoveryReadContext, DiscoveryRegistry, DiscoveryOwnerRegistry, DiscoveryOmittedKind, DiscoveryUnionHit, DiscoveryEngineHit, DiscoveryEngineResult, DiscoveryKey } from './discovery.ts';
@@ -75,7 +75,7 @@ type DiscoveryConfiguration = {
     }>): Promise<ConceptFilterExecution | undefined>;
     /** The installed text matcher only consumes public names, aliases and descriptions. */
     currentTextProjection?: 'terms';
-    observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
+    observeSubjectRefusal?(reason: DiscoverySubjectRefusal, home?: SubjectHomePositionObservation): void;
     currentTextMatches?: (physicalTarget: string, subject: IndexedSubject, query: TextNode) => Promise<RelationFacetMatch>;
     currentBookTextMatches?: (physicalTarget: string, subjects: readonly IndexedSubject[], query: TextNode) => Promise<readonly RelationFacetMatch[]>;
     readBookPageSummaries?: BookPageSummaryReader;

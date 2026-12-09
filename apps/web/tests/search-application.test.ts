@@ -229,7 +229,7 @@ test.each([
   expect(options).toEqual([]);
 });
 
-test('filtered Book windows request visible facet options and retain native refusal', async () => {
+test('filtered Book windows use applicable facet previews and retain native refusal', async () => {
   const keyword = '01a1a000-0000-7000-8000-000000000821';
   const request: SearchRequestParams = {
     query: 'Atlas',
@@ -238,10 +238,28 @@ test('filtered Book windows request visible facet options and retain native refu
     facetValues: { 'schema:keywords': [keyword] },
     ranges: { 'schema:wordCount': { unit: '1', gte: 90_000 } },
   };
-  const searches: NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>[] = [];
+  const searches: (NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]> & {
+    facetPreview?: { query: Omit<FacetRequest, 'facets'>; properties: string[]; keepType: boolean };
+  })[] = [];
   const options: FacetRequest[] = [];
+  let standalone = 0;
   let refuse = false;
   let proved = false;
+  const reply = (body: FacetRequest) => {
+    options.push(body);
+    if (refuse) return { status: 403, error: { code: 'forbidden' } };
+    return {
+      status: 200,
+      data: {
+        as_of: discoveryExample.as_of,
+        facets: body.facets.map(({ property }) => ({
+          property,
+          next: null,
+          values: property === 'schema:keywords' ? [{ value: keyword, labels: { en: 'Sea stories' } }] : [],
+        })),
+      },
+    };
+  };
   const app = createSearchApplication({
     readRelease: async () => bundledRelease,
     requestLanguages: () => ['en'],
@@ -251,6 +269,11 @@ test('filtered Book windows request visible facet options and retain native refu
           $search: {
             async post(body: (typeof searches)[number]) {
               searches.push(body);
+              const preview = body.facetPreview;
+              const visible = preview?.properties.slice(0, 8) ?? [];
+              const facets = (
+                preview?.keepType || visible.length === 1 ? visible : visible.filter((p) => p !== 'type')
+              ).map((property) => ({ property, size: 10 }));
               return {
                 status: 200,
                 data: {
@@ -259,25 +282,15 @@ test('filtered Book windows request visible facet options and retain native refu
                   applicability: { type: 'all', statement: 'all' },
                   next: body.cursor ? null : 'book-cursor',
                   ...(proved ? { bookDisclosureChecked: true } : {}),
+                  ...(preview && { facetPreview: reply({ ...preview.query, facets }) }),
                 },
               };
             },
           },
           $facets: {
             async post(body: FacetRequest) {
-              options.push(body);
-              if (refuse) return { status: 403, error: { code: 'forbidden' } };
-              return {
-                status: 200,
-                data: {
-                  as_of: discoveryExample.as_of,
-                  facets: body.facets.map(({ property }) => ({
-                    property,
-                    next: null,
-                    values: property === 'schema:keywords' ? [{ value: keyword, labels: { en: 'Sea stories' } }] : [],
-                  })),
-                },
-              };
+              standalone++;
+              return reply(body);
             },
           },
         },
@@ -297,10 +310,12 @@ test('filtered Book windows request visible facet options and retain native refu
   const visible = options[2]!.facets;
   expect(visible).toContainEqual({ property: 'type', size: 10 });
   expect(options[0]!.facets).toEqual(visible.filter(({ property }) => property !== 'type'));
+  expect(standalone).toBe(0);
 
   refuse = true;
   const denied = await app.read({ ...request, cursor: 'book-cursor', deferBookFacets: true }, { signal });
   expect(options).toHaveLength(4);
+  expect(standalone).toBe(1);
   expect(denied.recovery).toMatchObject({ status: 'denied' });
   expect(denied.discovery).toBeUndefined();
 
@@ -319,5 +334,6 @@ test('filtered Book windows request visible facet options and retain native refu
   }
   const document = await app.read(request, { signal });
   expect(options).toHaveLength(5);
+  expect(standalone).toBe(1);
   expect(document.recovery).toMatchObject({ status: 'denied' });
 });

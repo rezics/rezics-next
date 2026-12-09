@@ -132,12 +132,10 @@ async function verifyNativeSearch() {
     const html = await page.text();
     await stack.refreshKernelRequests();
     const webSearch = stack.kernelRequests().filter(({ fixtureRequest }) => !fixtureRequest);
-    for (const [url, responseStatus] of [
-      ['/v1/subjects:search', 200],
-      ['/v1/subjects:facets', 403],
-    ] as const) {
-      expect(webSearch).toContainEqual(expect.objectContaining({ url, responseStatus, authorization: null }));
-    }
+    expect(webSearch.filter(({ url }) => url === '/v1/subjects:search')).toEqual([
+      expect.objectContaining({ responseStatus: 200, authorization: null }),
+    ]);
+    expect(webSearch.some(({ url }) => url === '/v1/subjects:facets')).toBe(false);
     const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1];
     expect(main).toBeDefined();
     const rendered = main!.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');

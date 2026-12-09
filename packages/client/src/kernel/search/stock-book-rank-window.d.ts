@@ -50,6 +50,16 @@ export type StockBookRankRetention = Readonly<{
     capture: string;
     members?: readonly StockBookRankMember[];
 }>;
+/** Native Source already resolved the exact owner rows and marked the page finished.
+ * Keep the stock-specific eligibility and custody checks on those same rows. */
+export declare function stockBookRankFinalRetention(stock: StockBookRankRetention, use: CustodyUse): {
+    readonly retained: boolean;
+    confirm(): void;
+    statement(final: string, sourceValues: readonly unknown[]): {
+        text: string;
+        values: unknown[];
+    };
+};
 export declare function stockBookRankReferenceClose({ prefix, cursor, capture, members }: StockBookRankRetention, use: CustodyUse, deadline: number): {
     name: string;
     text: string;

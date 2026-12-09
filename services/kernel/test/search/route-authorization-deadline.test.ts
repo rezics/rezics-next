@@ -10,6 +10,7 @@ import { isBookViewRequest } from '../../src/search/discovery-request.ts';
 import { authoritativeTimeValue, type AuthoritativeTime } from '../../src/command/command.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/book-detail-admission.ts';
+import type { FacetRequest } from '../../src/search/facets.ts';
 
 function fixture(options: { allowed?: boolean; lateCheckout?: boolean; stalledCheck?: boolean } = {}) {
   let checkouts = 0;
@@ -121,6 +122,126 @@ test('an expired current check remains deadline_exceeded; current true and false
   const denied = fixture({ allowed: false });
   expect(await denied.request()).toMatchObject({ status: 403, body: { code: 'forbidden' } });
   expect([denied.checks, denied.serviceCalls]).toEqual([1, 0]);
+});
+
+test('a mounted Search facet preview opens the current facet gate after Search and preserves its disposition', async () => {
+  const at = '2026-12-03T00:00:00.000Z';
+  const languages = ['es', 'en'];
+  const trace: string[] = [];
+  let advancedOpen = true;
+  let next: string | null = null;
+  let applicability: NonNullable<DiscoveryPage['applicability']> = { type: 'none', statement: 'partial' };
+  let fail = false;
+  const pool = {
+    options: {},
+    async connect() {
+      return {
+        async query(input: string | { text: string; values?: unknown[] }) {
+          const sql = typeof input === 'string' ? input : input.text;
+          if (!sql.includes('access.exposure_opening') || typeof input === 'string') return { rows: [] };
+          const advanced = input.values?.includes('search_advanced') === true;
+          trace.push(advanced ? 'facet gate' : 'search gate');
+          return { rows: [[at, !advanced || advancedOpen ? 't' : 'f']] };
+        },
+        release() {},
+      };
+    },
+  } as unknown as Pool;
+  const access: Access = {
+    async authenticate() {
+      throw new Error('Unexpected authentication');
+    },
+    async authorize() {
+      return true;
+    },
+  };
+  const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32)]]) };
+  const app = searchRoutes(createApp({ pool, access, tokens, requestDeadlineMs: 1_000 }), {
+    pool,
+    access,
+    tokens,
+    routeKey: new Uint8Array(32),
+    async discovery(_principal, request) {
+      expect(request).not.toHaveProperty('facetPreview');
+      trace.push('search');
+      return { hits: [], kinds: { values: [], next: null }, as_of: at, next, applicability };
+    },
+    search: {
+      async facets(principal: string, request: FacetRequest) {
+        expect(principal).toBe('anonymous');
+        expect(request).toEqual({ text: 'Atlas', languages, facets: [{ property: 'schema:inLanguage', size: 10 }] });
+        trace.push('facets');
+        if (fail) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '3' } });
+        return { facets: [{ property: 'schema:inLanguage', values: [], next: null }], as_of: at };
+      },
+    } as unknown as SearchService,
+  });
+  app.compile();
+  async function request(cursor?: string) {
+    const response = await app.handle(
+      new Request('http://kernel.test/v1/subjects:search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          representation: 'discovery-v1',
+          text: 'Atlas',
+          languages,
+          cursor,
+          emptyRecovery: false,
+          facetPreview: {
+            query: { text: 'Atlas', languages },
+            properties: ['schema:inLanguage', 'type'],
+            keepType: true,
+          },
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    return response.json();
+  }
+
+  expect(await request()).toMatchObject({
+    hits: [],
+    next: null,
+    facetPreview: {
+      status: 200,
+      data: { facets: [{ property: 'schema:inLanguage', values: [], next: null }], as_of: at },
+    },
+  });
+  expect(trace.splice(0)).toEqual(['search gate', 'search', 'facet gate', 'facets']);
+
+  advancedOpen = false;
+  expect(await request()).toMatchObject({
+    hits: [],
+    next: null,
+    facetPreview: {
+      status: 403,
+      error: { code: 'platform_closed', status: 403, effect_status: 'not_applicable' },
+    },
+  });
+  expect(trace.splice(0)).toEqual(['search gate', 'search', 'facet gate']);
+
+  advancedOpen = true;
+  fail = true;
+  expect(await request()).toMatchObject({
+    hits: [],
+    next: null,
+    facetPreview: {
+      status: 503,
+      error: { code: 'index_not_ready', status: 503 },
+      retryAfter: '3',
+    },
+  });
+  expect(trace.splice(0)).toEqual(['search gate', 'search', 'facet gate', 'facets']);
+
+  expect(await request('retained')).not.toHaveProperty('facetPreview');
+  next = 'retained';
+  expect(await request()).not.toHaveProperty('facetPreview');
+  next = null;
+  applicability = { type: 'none', statement: 'unknown' };
+  expect(await request()).not.toHaveProperty('facetPreview');
+  expect(trace).toEqual(['search gate', 'search', 'search gate', 'search', 'search gate', 'search']);
 });
 
 test('the mounted anonymous Book result closes both gates and current subject access after projection', async () => {

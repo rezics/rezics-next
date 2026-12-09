@@ -86963,7 +86963,8 @@
                                           "additionalProperties": false,
                                           "properties": {
                                             "amount": {
-                                              "type": "number"
+                                              "maxLength": 127,
+                                              "type": "string"
                                             },
                                             "kind": {
                                               "const": "quantity",
@@ -87298,7 +87299,8 @@
                                           "additionalProperties": false,
                                           "properties": {
                                             "amount": {
-                                              "type": "number"
+                                              "maxLength": 127,
+                                              "type": "string"
                                             },
                                             "kind": {
                                               "const": "quantity",
@@ -90303,7 +90305,8 @@
                                     "additionalProperties": false,
                                     "properties": {
                                       "amount": {
-                                        "type": "number"
+                                        "maxLength": 127,
+                                        "type": "string"
                                       },
                                       "kind": {
                                         "const": "quantity",
@@ -94468,7 +94471,8 @@
                                       "additionalProperties": false,
                                       "properties": {
                                         "amount": {
-                                          "type": "number"
+                                          "maxLength": 127,
+                                          "type": "string"
                                         },
                                         "kind": {
                                           "const": "quantity",
@@ -126626,7 +126630,8 @@
                                               "additionalProperties": false,
                                               "properties": {
                                                 "amount": {
-                                                  "type": "number"
+                                                  "maxLength": 127,
+                                                  "type": "string"
                                                 },
                                                 "kind": {
                                                   "const": "quantity",
@@ -126772,7 +126777,8 @@
                                               "additionalProperties": false,
                                               "properties": {
                                                 "amount": {
-                                                  "type": "number"
+                                                  "maxLength": 127,
+                                                  "type": "string"
                                                 },
                                                 "kind": {
                                                   "const": "quantity",
@@ -133041,7 +133047,8 @@
                                                   "additionalProperties": false,
                                                   "properties": {
                                                     "amount": {
-                                                      "type": "number"
+                                                      "maxLength": 127,
+                                                      "type": "string"
                                                     },
                                                     "kind": {
                                                       "const": "quantity",
@@ -133187,7 +133194,8 @@
                                                   "additionalProperties": false,
                                                   "properties": {
                                                     "amount": {
-                                                      "type": "number"
+                                                      "maxLength": 127,
+                                                      "type": "string"
                                                     },
                                                     "kind": {
                                                       "const": "quantity",
@@ -135583,7 +135591,8 @@
                                                 "additionalProperties": false,
                                                 "properties": {
                                                   "amount": {
-                                                    "type": "number"
+                                                    "maxLength": 127,
+                                                    "type": "string"
                                                   },
                                                   "kind": {
                                                     "const": "quantity",
@@ -135729,7 +135738,8 @@
                                                 "additionalProperties": false,
                                                 "properties": {
                                                   "amount": {
-                                                    "type": "number"
+                                                    "maxLength": 127,
+                                                    "type": "string"
                                                   },
                                                   "kind": {
                                                     "const": "quantity",
@@ -334531,7 +334541,8 @@
                                           "additionalProperties": false,
                                           "properties": {
                                             "amount": {
-                                              "type": "number"
+                                              "maxLength": 127,
+                                              "type": "string"
                                             },
                                             "kind": {
                                               "const": "quantity",
@@ -334914,7 +334925,8 @@
                                           "additionalProperties": false,
                                           "properties": {
                                             "amount": {
-                                              "type": "number"
+                                              "maxLength": 127,
+                                              "type": "string"
                                             },
                                             "kind": {
                                               "const": "quantity",
@@ -710446,6 +710458,155 @@
                     "maxItems": 8,
                     "type": "array"
                   },
+                  "facetPreview": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "deferForCheckedBook": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "keepType": {
+                        "type": "boolean"
+                      },
+                      "properties": {
+                        "items": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 9,
+                        "minItems": 1,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "query": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "conditions": {},
+                          "creditQualifiers": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "property": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "property",
+                                "value"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 4,
+                            "minItems": 1,
+                            "type": "array"
+                          },
+                          "filter": {},
+                          "kinds": {
+                            "items": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "maxItems": 64,
+                            "minItems": 1,
+                            "type": "array"
+                          },
+                          "languages": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "maxItems": 8,
+                            "minItems": 1,
+                            "type": "array"
+                          },
+                          "scope": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "realm",
+                                  "collection"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ],
+                            "type": "object"
+                          },
+                          "text": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "additionalProperties": true,
+                                "description": "A structured text expression. Leaves have a value, negation has a child, and conjunctions and disjunctions have children.",
+                                "properties": {
+                                  "child": {
+                                    "additionalProperties": true,
+                                    "type": "object"
+                                  },
+                                  "children": {
+                                    "items": {
+                                      "additionalProperties": true,
+                                      "type": "object"
+                                    },
+                                    "maxItems": 64,
+                                    "minItems": 2,
+                                    "type": "array"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "term",
+                                      "phrase",
+                                      "and",
+                                      "or",
+                                      "not"
+                                    ]
+                                  },
+                                  "value": {
+                                    "maxLength": 512,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "textField": {
+                            "const": "credited_creator",
+                            "type": "string"
+                          }
+                        },
+                        "required": [],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "query",
+                      "properties",
+                      "keepType"
+                    ],
+                    "type": "object"
+                  },
                   "filter": {},
                   "geo": {
                     "additionalProperties": false,
@@ -711040,6 +711201,180 @@
                           ],
                           "type": "object"
                         },
+                        "facetPreview": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "data": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "as_of": {
+                                      "format": "date-time",
+                                      "type": "string"
+                                    },
+                                    "facets": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "next": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "property": {
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "items": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "labels": {
+                                                  "patternProperties": {
+                                                    "^.*$": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "type": "object"
+                                                },
+                                                "value": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "value",
+                                                "labels"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "type": "array"
+                                          }
+                                        },
+                                        "required": [
+                                          "property",
+                                          "next",
+                                          "values"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "type": "array"
+                                    }
+                                  },
+                                  "required": [
+                                    "facets",
+                                    "as_of"
+                                  ],
+                                  "type": "object"
+                                },
+                                "status": {
+                                  "const": 200,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "data"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "error": {
+                                  "additionalProperties": true,
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "detail": {
+                                      "maxLength": 512,
+                                      "type": "string"
+                                    },
+                                    "effect_status": {
+                                      "enum": [
+                                        "not_applicable",
+                                        "not_applied",
+                                        "applied",
+                                        "unknown"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "errors": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "code": {
+                                            "enum": [
+                                              "required",
+                                              "unknown_field",
+                                              "invalid_type",
+                                              "invalid_format",
+                                              "out_of_range",
+                                              "unsupported"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "pointer": {
+                                            "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "pointer",
+                                          "code"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 16,
+                                      "type": "array"
+                                    },
+                                    "request_id": {
+                                      "type": "string"
+                                    },
+                                    "retryable": {
+                                      "type": "boolean"
+                                    },
+                                    "status": {
+                                      "maximum": 599,
+                                      "minimum": 400,
+                                      "type": "integer"
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "title",
+                                    "status",
+                                    "code",
+                                    "retryable",
+                                    "effect_status",
+                                    "request_id"
+                                  ],
+                                  "type": "object"
+                                },
+                                "retryAfter": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "maximum": 599,
+                                  "minimum": 400,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "error"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
                         "freshness": {
                           "additionalProperties": false,
                           "properties": {
@@ -711448,7 +711783,8 @@
                                           "additionalProperties": false,
                                           "properties": {
                                             "amount": {
-                                              "type": "number"
+                                              "maxLength": 127,
+                                              "type": "string"
                                             },
                                             "kind": {
                                               "const": "quantity",
@@ -712341,6 +712677,180 @@
                           ],
                           "type": "object"
                         },
+                        "facetPreview": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "data": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "as_of": {
+                                      "format": "date-time",
+                                      "type": "string"
+                                    },
+                                    "facets": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "next": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "property": {
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "items": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "labels": {
+                                                  "patternProperties": {
+                                                    "^.*$": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "type": "object"
+                                                },
+                                                "value": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "value",
+                                                "labels"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "type": "array"
+                                          }
+                                        },
+                                        "required": [
+                                          "property",
+                                          "next",
+                                          "values"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "type": "array"
+                                    }
+                                  },
+                                  "required": [
+                                    "facets",
+                                    "as_of"
+                                  ],
+                                  "type": "object"
+                                },
+                                "status": {
+                                  "const": 200,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "data"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "error": {
+                                  "additionalProperties": true,
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "detail": {
+                                      "maxLength": 512,
+                                      "type": "string"
+                                    },
+                                    "effect_status": {
+                                      "enum": [
+                                        "not_applicable",
+                                        "not_applied",
+                                        "applied",
+                                        "unknown"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "errors": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "code": {
+                                            "enum": [
+                                              "required",
+                                              "unknown_field",
+                                              "invalid_type",
+                                              "invalid_format",
+                                              "out_of_range",
+                                              "unsupported"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "pointer": {
+                                            "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "pointer",
+                                          "code"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 16,
+                                      "type": "array"
+                                    },
+                                    "request_id": {
+                                      "type": "string"
+                                    },
+                                    "retryable": {
+                                      "type": "boolean"
+                                    },
+                                    "status": {
+                                      "maximum": 599,
+                                      "minimum": 400,
+                                      "type": "integer"
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "title",
+                                    "status",
+                                    "code",
+                                    "retryable",
+                                    "effect_status",
+                                    "request_id"
+                                  ],
+                                  "type": "object"
+                                },
+                                "retryAfter": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "maximum": 599,
+                                  "minimum": 400,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "error"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
                         "freshness": {
                           "additionalProperties": false,
                           "properties": {
@@ -712625,7 +713135,8 @@
                                               "additionalProperties": false,
                                               "properties": {
                                                 "amount": {
-                                                  "type": "number"
+                                                  "maxLength": 127,
+                                                  "type": "string"
                                                 },
                                                 "kind": {
                                                   "const": "quantity",
@@ -718785,7 +719296,8 @@
                                                     "additionalProperties": false,
                                                     "properties": {
                                                       "amount": {
-                                                        "type": "number"
+                                                        "maxLength": 127,
+                                                        "type": "string"
                                                       },
                                                       "kind": {
                                                         "const": "quantity",
@@ -719512,7 +720024,8 @@
                                                   "additionalProperties": false,
                                                   "properties": {
                                                     "amount": {
-                                                      "type": "number"
+                                                      "maxLength": 127,
+                                                      "type": "string"
                                                     },
                                                     "kind": {
                                                       "const": "quantity",
@@ -720256,7 +720769,8 @@
                                                   "additionalProperties": false,
                                                   "properties": {
                                                     "amount": {
-                                                      "type": "number"
+                                                      "maxLength": 127,
+                                                      "type": "string"
                                                     },
                                                     "kind": {
                                                       "const": "quantity",
@@ -721033,7 +721547,8 @@
                                           "additionalProperties": false,
                                           "properties": {
                                             "amount": {
-                                              "type": "number"
+                                              "maxLength": 127,
+                                              "type": "string"
                                             },
                                             "kind": {
                                               "const": "quantity",

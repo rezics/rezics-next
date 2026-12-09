@@ -49,7 +49,7 @@ export declare function enforceSourceFence(tx: CommandTransaction, plan: SourceF
 export declare function fencedIds(client: Pick<PoolClient, 'query'>, routeKey: Uint8Array, rows: readonly {
     id: string;
     source: CandidateSource | null;
-}[], requireActiveOwner?: boolean): Promise<Set<string>>;
+}[], requireActiveOwner?: boolean | 'in-fence-read'): Promise<Set<string>>;
 type ProvenanceRow = {
     route: number;
     subject_id: string;

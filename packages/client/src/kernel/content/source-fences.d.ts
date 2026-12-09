@@ -12,6 +12,9 @@ export type SourceFence = SourceFenceTuple & Readonly<{
     takenDownAt?: string;
     takedownId?: string;
 }>;
+export declare class SourceFenceHomeUnavailableError extends Error {
+    constructor();
+}
 /**
  * Internal fact read, never a permission check. The caller computes routes with
  * tupleRoute using its stable route key and owns the independently anchored
@@ -20,3 +23,5 @@ export type SourceFence = SourceFenceTuple & Readonly<{
 export declare function readFences(client: Pick<PoolClient, 'query'>, tuples: readonly SourceFenceTuple[]): Promise<readonly SourceFence[]>;
 /** The caller already owns the physical snapshot and any required home observations. */
 export declare function readFencesInSnapshot(client: Pick<PoolClient, 'query'>, tuples: readonly SourceFenceTuple[]): Promise<readonly SourceFence[]>;
+/** Prove each exact tuple's active home in the caller's already-held snapshot. */
+export declare function readActiveFencesInSnapshot(client: Pick<PoolClient, 'query'>, tuples: readonly SourceFenceTuple[]): Promise<readonly SourceFence[]>;

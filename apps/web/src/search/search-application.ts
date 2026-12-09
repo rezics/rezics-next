@@ -4,8 +4,16 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
 import { bookCatalogueSearchRequest, isFilteredBookSearch, realmSearchRequest } from './search-request';
 import { applicableRefinementProperties, refinementProperties, type RefinementApplicability } from './refinement/model';
-import { readFacetPage, facetProblem, refinementKey, type FacetState, type RequestedFacet } from './refinement/request';
-import { scopedRefinementRequests } from './refinement/scoped-refinement';
+import {
+  readEmbeddedFacetResponse,
+  readFacetPage,
+  facetProblem,
+  facetRequest,
+  refinementKey,
+  type FacetState,
+  type RequestedFacet,
+} from './refinement/request';
+import { scopedFacetQuery, scopedRefinementRequests } from './refinement/scoped-refinement';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { conditionMetadata } from './condition-editor-model';
 import {
@@ -177,7 +185,7 @@ async function readSearch(
         ? { ...body, emptyRecovery: false as const }
         : body
       : undefined;
-  const earlyRequest = bookRequest ?? filteredBookRequest;
+  const earlyRequest = bookRequest ?? (data.deferBookFacets === true ? filteredBookRequest : undefined);
   let definitionsSettled = false;
   const definitions = (async () => {
     try {
@@ -192,7 +200,18 @@ async function readSearch(
     earlyRequest && hasSearch
       ? await readSearchOutcome(earlyRequest, sendSearch, signal, bookRequest ? 'subjects' : 'request')
       : undefined;
-  const assembly = { adapters, data, context, queryState, languages, hasSearch, body, kernel, sendSearch };
+  const assembly = {
+    adapters,
+    data,
+    context,
+    queryState,
+    languages,
+    hasSearch,
+    body,
+    filteredBookRequest,
+    kernel,
+    sendSearch,
+  };
   if (
     data.deferBookFacets &&
     filteredBookRequest &&
@@ -230,6 +249,7 @@ async function assemblePage(
     languages,
     hasSearch,
     body,
+    filteredBookRequest,
     kernel,
     sendSearch,
   }: {
@@ -240,6 +260,7 @@ async function assemblePage(
     languages: string[];
     hasSearch: boolean;
     body: ReturnType<typeof scopedRefinementRequests>['search'] | undefined;
+    filteredBookRequest?: ReturnType<typeof scopedRefinementRequests>['search'] | undefined;
     kernel: () => KernelClient;
     sendSearch: Parameters<typeof readSearchOutcome>[1];
   },
@@ -258,6 +279,24 @@ async function assemblePage(
     : { years: [], properties: [] };
   const refinementTypes = knownType ?? (data.facetValues.type?.length ? data.facetValues.type : selectedSemanticKinds);
   const roster = release && !data.geo ? refinementProperties(release, refinementTypes) : [];
+  const valueFacets = roster.filter((entry) => entry.mode === 'values' || entry.mode === 'types');
+  const orderedFacets = [
+    ...valueFacets.filter((entry) => entry.property === RESOURCE_LANGUAGE_PROPERTY),
+    ...valueFacets.filter((entry) => entry.property !== RESOURCE_LANGUAGE_PROPERTY),
+  ];
+  const keepType = requiresCurrentReader || Boolean(data.facetValues.type?.length);
+  const facetQuery = (() => {
+    if (!body || !orderedFacets.length || data.geo) return;
+    try {
+      return scopedFacetQuery(withoutResourceLanguageSelection(queryState), adapters.requestLanguages(data.locale));
+    } catch {
+      return;
+    }
+  })();
+  const facetPreview =
+    facetQuery && (data.representation !== 'subjects-v1' || realmCatalogue)
+      ? { query: facetQuery, properties: orderedFacets.slice(0, 9).map(({ property }) => property), keepType }
+      : undefined;
   const realmRatingUnavailable = data.sort === 'rating' && data.ratingPopulation !== undefined;
   const runSearch = hasSearch || body !== undefined;
   const searchPromise = runSearch
@@ -269,20 +308,23 @@ async function assemblePage(
           return earlyOutcome;
         }
         if (!body) return { recovery: { status: 'invalid' } as SearchRecoveryState };
+        const preview = facetPreview ? { facetPreview } : {};
         if (realmCatalogue || data.geo) {
           const request = {
             ...realmSearchRequest(queryState, adapters.requestLanguages(data.locale)),
             ...(properties.length ? { properties } : {}),
+            ...preview,
           };
           return readSearchOutcome(request, sendSearch, signal, 'subjects');
         }
+        if (filteredBookRequest) return readSearchOutcome({ ...filteredBookRequest, ...preview }, sendSearch, signal);
         const request = {
           ...body,
           ...(!hasSearch || !properties.length ? {} : { properties }),
           ...(!hasSearch ? { limit: 1 } : {}),
         };
         if (data.representation !== 'subjects-v1') {
-          return readSearchOutcome(request, sendSearch, signal);
+          return readSearchOutcome({ ...request, ...preview }, sendSearch, signal);
         }
         const { representation: _representation, kindPage: _metadata, kindCountLeaf: _counts, ...legacy } = request;
         return readSearchOutcome(legacy, sendSearch, signal);
@@ -298,13 +340,7 @@ async function assemblePage(
       : (realmCatalogue || data.geo) && outcome?.recovery.status === 'ready'
         ? ({ type: 'all', statement: 'all' } satisfies RefinementApplicability)
         : undefined;
-  const eligibleFacets = applicableRefinementProperties(roster, applicability).filter(
-    (entry) => entry.mode === 'values' || entry.mode === 'types',
-  );
-  const requestedFacets = [
-    ...eligibleFacets.filter((entry) => entry.property === RESOURCE_LANGUAGE_PROPERTY),
-    ...eligibleFacets.filter((entry) => entry.property !== RESOURCE_LANGUAGE_PROPERTY),
-  ]
+  const requestedFacets = applicableRefinementProperties(orderedFacets, applicability)
     .slice(0, 8)
     .map(({ property }) => ({ property, size: 10 }));
   let facetResult: FacetState | undefined;
@@ -319,37 +355,46 @@ async function assemblePage(
     outcome &&
     'bookDisclosureChecked' in outcome &&
     outcome.bookDisclosureChecked === true;
-  if (body && (discovery?.status === 'ready' || (realmCatalogue && result !== undefined)) && requestedFacets.length) {
+  if (
+    facetQuery &&
+    (discovery?.status === 'ready' || (realmCatalogue && result !== undefined)) &&
+    requestedFacets.length
+  ) {
     // The type picker uses released definitions. Native type options only back an existing type facet selection.
     // Keep the current admission request and the same remaining properties in the bounded public batch.
     const options =
-      !requiresCurrentReader && requestedFacets.length > 1 && !data.facetValues.type?.length
+      !keepType && requestedFacets.length > 1
         ? requestedFacets.filter(({ property }) => property !== 'type')
         : requestedFacets;
     try {
-      const optionRequest = scopedRefinementRequests(
-        withoutResourceLanguageSelection(queryState),
-        adapters.requestLanguages(data.locale),
-        options,
-      );
-      if (optionRequest.facets && canDefer) deferred = options;
-      else if (optionRequest.facets)
-        facetResult = await readFacetPage(optionRequest.facets, (request) =>
-          kernel().subjects.$facets.post(request, {
-            ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
-            fetch: { signal, cache: 'no-store' },
-          }),
-        ).catch((error): FacetState => {
-          if (signal.aborted) throw error;
-          if (isPlatformClosedError(error))
-            return {
-              status: 'refused',
-              code: 'platform_closed',
-              httpStatus: error.status,
-              problem: facetProblem(error.problem),
-            };
-          return { status: 'unavailable', code: error instanceof Error ? error.name : 'transport_error' };
-        });
+      if (canDefer) deferred = options;
+      else {
+        const embedded =
+          outcome && 'facetPreview' in outcome && outcome.facetPreview !== undefined
+            ? readEmbeddedFacetResponse(outcome.facetPreview)
+            : undefined;
+        if (outcome && 'facetPreview' in outcome && !embedded) {
+          facetResult = { status: 'invalid', code: 'invalid_facet_response' };
+        } else
+          facetResult = await readFacetPage(facetRequest(facetQuery, options), (request) =>
+            embedded
+              ? Promise.resolve(embedded)
+              : kernel().subjects.$facets.post(request, {
+                  ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
+                  fetch: { signal, cache: 'no-store' },
+                }),
+          ).catch((error): FacetState => {
+            if (signal.aborted) throw error;
+            if (isPlatformClosedError(error))
+              return {
+                status: 'refused',
+                code: 'platform_closed',
+                httpStatus: error.status,
+                problem: facetProblem(error.problem),
+              };
+            return { status: 'unavailable', code: error instanceof Error ? error.name : 'transport_error' };
+          });
+      }
     } catch (error) {
       if (signal.aborted) throw error;
       facetResult = { status: 'invalid', code: error instanceof Error ? error.name : 'invalid_facet_request' };

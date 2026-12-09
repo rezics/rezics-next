@@ -38,6 +38,7 @@ export type SearchOutcome = {
   discovery?: DiscoveryState;
   result?: LegacySearchPage;
   bookDisclosureChecked?: true;
+  facetPreview?: unknown;
 };
 
 export type SuggestionRecoveryFailure =
@@ -173,32 +174,38 @@ export async function readSearchOutcome(
       }
       return { recovery };
     }
+    const rawPage = response.data;
+    const wrapped = rawPage && typeof rawPage === 'object' && 'facetPreview' in rawPage ? rawPage : undefined;
+    const { facetPreview, ...unwrapped } = wrapped ?? {};
+    const pageBody = wrapped ? unwrapped : rawPage;
+    const preview = wrapped ? { facetPreview } : {};
     if (responseFormat === 'request' && request.representation === 'discovery-v1') {
-      const page = parseDiscoveryPage(response.data);
+      const page = parseDiscoveryPage(pageBody);
       if (page && request.cursor && page.hits.length === 0 && page.next === null)
         return { recovery: { status: 'exhausted', asOf: page.as_of } };
       if (page && page.hits.length === 0 && page.next !== null)
         return { recovery: { status: 'sparse', asOf: page.as_of } };
       if (page && usefulPage(page.hits.length, page.next, request.cursor)) {
         const checked =
-          response.data &&
-          typeof response.data === 'object' &&
-          'bookDisclosureChecked' in response.data &&
-          response.data.bookDisclosureChecked === true;
+          pageBody &&
+          typeof pageBody === 'object' &&
+          'bookDisclosureChecked' in pageBody &&
+          pageBody.bookDisclosureChecked === true;
         return {
           recovery: { status: 'ready' },
           discovery: { status: 'ready', page },
           ...(checked ? { bookDisclosureChecked: true as const } : {}),
+          ...preview,
         };
       }
     } else {
-      const result = parseLegacySearchPage(response.data);
+      const result = parseLegacySearchPage(pageBody);
       if (result && request.cursor && result.subjects.length === 0 && result.next === null)
         return { recovery: { status: 'exhausted', asOf: result.as_of } };
       if (result && result.subjects.length === 0 && result.next !== null)
         return { recovery: { status: 'sparse', asOf: result.as_of } };
       if (result && usefulPage(result.subjects.length, result.next, request.cursor))
-        return { recovery: { status: 'ready' }, result };
+        return { recovery: { status: 'ready' }, result, ...preview };
     }
     return { recovery: { status: 'unavailable' } };
   } catch (error) {

@@ -41,4 +41,5 @@ export declare const REVIEW_DISCOVERY_EVENTS: {
         }>;
     }>;
 };
+export type ReviewDiscoveryProgress = Static<(typeof REVIEW_DISCOVERY_EVENTS)[typeof REVIEW_DISCOVERY_PROGRESS]>;
 export {};

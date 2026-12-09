@@ -19,6 +19,37 @@ function semanticFacetFilter(state: SearchLoaderDeps, searchFilter: string | und
   return clauses.length === 1 ? clauses[0] : { and: clauses };
 }
 
+/** Facet operands share the discovery text and languages but retain their own semantic filter. */
+export function scopedFacetQuery(
+  state: SearchLoaderDeps,
+  fallbackLanguages: string[],
+): Omit<FacetRequest, 'facets'> | undefined {
+  if (state.geo) return;
+  const search = discoveryRequest(state, fallbackLanguages);
+  return facetQuery(state, search);
+}
+
+function facetQuery(
+  state: SearchLoaderDeps,
+  search: ReturnType<typeof discoveryRequest>,
+): Omit<FacetRequest, 'facets'> | undefined {
+  let filter: FilterDocument | undefined;
+  try {
+    filter = semanticFacetFilter(state, state.filter);
+  } catch {
+    // A discovery-only clause may have no representation in a Catalogue facet.
+    return;
+  }
+  return {
+    ...(search.text ? { text: search.text } : {}),
+    ...(filter ? { filter } : {}),
+    ...(state.kinds?.length ? { kinds: [...state.kinds] } : {}),
+    ...(state.resourceScope ? { scope: state.resourceScope } : {}),
+    ...(filter && state.resourceScope ? { conditions: filter } : {}),
+    languages: search.languages,
+  };
+}
+
 /** Keep the result-kind selection separate while carrying every semantic predicate into facet discovery. */
 export function scopedRefinementRequests(
   state: SearchLoaderDeps,
@@ -27,26 +58,6 @@ export function scopedRefinementRequests(
 ): { search: ReturnType<typeof discoveryRequest>; facets?: FacetRequest } {
   const search = discoveryRequest(state, fallbackLanguages);
   if (!requested.length || state.geo) return { search };
-  let filter: FilterDocument | undefined;
-  try {
-    filter = semanticFacetFilter(state, state.filter);
-  } catch {
-    // Search can admit discovery-only clauses that the catalogue facet operation cannot express.
-    // Keep the result request intact and leave its facet controls unavailable for this visit.
-    return { search };
-  }
-  return {
-    search,
-    facets: facetRequest(
-      {
-        ...(search.text ? { text: search.text } : {}),
-        ...(filter ? { filter } : {}),
-        ...(state.kinds?.length ? { kinds: [...state.kinds] } : {}),
-        ...(state.resourceScope ? { scope: state.resourceScope } : {}),
-        ...(filter && state.resourceScope ? { conditions: filter } : {}),
-        languages: search.languages,
-      },
-      requested,
-    ),
-  };
+  const query = facetQuery(state, search);
+  return query ? { search, facets: facetRequest(query, requested) } : { search };
 }
