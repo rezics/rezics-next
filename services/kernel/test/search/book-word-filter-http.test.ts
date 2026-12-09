@@ -356,7 +356,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const firstQuery = sql.mock.calls.length;
     const initial = await send(10);
     const firstQueryNames = sql.mock.calls.slice(firstQuery).map(([query]: readonly unknown[]) => {
-      if (query && typeof query === 'object' && 'name' in query) return query.name;
+      if (query && typeof query === 'object' && 'name' in query && typeof query.name === 'string') return query.name;
     });
     const firstQueries = sql.mock.calls.slice(firstQuery).map(([query]: readonly unknown[]) => {
       if (typeof query === 'string') return query;
