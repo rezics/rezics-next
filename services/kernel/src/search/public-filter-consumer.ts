@@ -55,6 +55,7 @@ import {
   closeExhaustedBookFirstWindow,
   completeBookContinuationWindow,
   completeStableBookFirstWindow,
+  completeStableStockBookFirstWindow,
   pageControls,
   sealExhaustedBookFirstWindow,
   singlePageControls,
@@ -6545,8 +6546,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 writes: 0,
               });
             }
-            if (page.stockRank) {
-              if (!page.roleClient) throw new ConsumerFailure('observation_lost');
+            const deferred = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
+            const firstWindow = deferred && 'claim' in deferred ? deferred : undefined;
+            const deferWork = Boolean(
+              fenceUse &&
+              firstWindow?.completion.exhausted &&
+              page.finalPrefix?.consumed === firstWindow.completion.raw,
+            );
+            const stockFirstWindow =
+              page.stockRank &&
+              firstWindow &&
+              !deferWork &&
+              page.stockRank.queried === page.queried &&
+              firstWindow.claim.bootstrap === page.stockRank.queried.snapshot.observation;
+            if (page.stockRank && !page.roleClient) throw new ConsumerFailure('observation_lost');
+            if (page.stockRank && !stockFirstWindow) {
               const locked = await pageSql(
                 page,
                 { points: 1, keys: 2, writes: 0 },
@@ -6558,19 +6572,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               if (locked.rowCount !== 1) throw new ConsumerFailure('observation_lost');
             }
             if (writeContinuation && !(await writeContinuation())) return 'first-window-unsealed';
-            const deferred = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
-            const firstWindow = deferred && 'claim' in deferred ? deferred : undefined;
-            const deferWork = Boolean(
-              fenceUse &&
-              firstWindow?.completion.exhausted &&
-              page.finalPrefix?.consumed === firstWindow.completion.raw,
-            );
             const sealed = firstWindow
               ? (
                   await pageSql<ControlRow>(
                     page,
                     { points: 10, keys: 21, writes: deferWork ? 2 : 4 },
-                    deferWork ? sealExhaustedBookFirstWindow : completeStableBookFirstWindow,
+                    stockFirstWindow
+                      ? completeStableStockBookFirstWindow
+                      : deferWork
+                        ? sealExhaustedBookFirstWindow
+                        : completeStableBookFirstWindow,
                     () => [
                       ...completionValues(
                         page,
@@ -6619,6 +6630,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   ],
                   page.roleClient,
                 );
+            if (sealed?.stock_observation_missing) throw new ConsumerFailure('observation_lost');
             if (!sealed) return 'first-window-unsealed';
             if (firstWindow && (sealed.id !== page.id || (deferWork ? !sealed.observation_xmin : !sealed.saved)))
               throw new ConsumerFailure('observation_lost');
