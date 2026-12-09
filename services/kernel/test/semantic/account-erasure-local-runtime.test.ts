@@ -297,13 +297,18 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
     const deadline = Date.now() + 150_000;
     for (;;) {
       const completion = await f.db.admin.query(
-        `SELECT p.state,w.status FROM semantic.erasure_progress p
+        `SELECT p.state,w.status,EXISTS (
+          SELECT FROM dbos.operation_outputs o WHERE o.workflow_uuid=w.workflow_uuid
+           AND o.function_name='semantic.erasure.custody.step' AND o.error IS NULL
+           AND o.output::jsonb->'json'->>'state'='pending'
+           AND o.output::jsonb->'json'->>'reason' IN ('source-progress','producer-contract-unavailable')
+        ) AS observed_pending FROM semantic.erasure_progress p
         JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
         WHERE p.route=$1 AND p.account_id=$2`,
         [routeOf(author.accountId), author.accountId],
       );
-      if (completion.rows[0]?.state === 'pending-shared-custody' && completion.rows[0]?.status === 'SUCCESS') break;
-      if (Date.now() > deadline) throw new Error('Default Semantic local work did not converge');
+      if (completion.rows[0]?.state === 'pending-shared-custody' && completion.rows[0]?.observed_pending) break;
+      if (Date.now() > deadline) throw new Error('Default Semantic worker did not observe pending shared custody');
       await Bun.sleep(20);
     }
     const progress = await readSemanticErasure(f.db.pool, author.accountId);
@@ -326,7 +331,7 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
         name: 'semantic.erasure.local',
         queue_name: 'effects',
         queue_partition_key: `semantic_erasure_local:${Math.floor(routeOf(author.accountId)! / 16)}`,
-        status: 'SUCCESS',
+        status: 'PENDING',
       },
     ]);
     // Native delivery checkpoints and open-work receipts must come from the normal registered relay, even
@@ -444,9 +449,7 @@ test('indexed native local cleanup resumes committed pages and remains idle pend
     });
     expect(await readSemanticErasure(f.db.pool, author.accountId)).toEqual(progress);
   } finally {
-    // Access's separate coordinator intentionally remains active until every participant ACKs. This crash/replay
-    // fixture waits for the actual local workflow's SUCCESS, never for global completion during cleanup.
-    // The unchanged WorkModule lifecycle cases separately exercise shared startup, stop and drain.
+    // The same workflow still owns pending custody after local replay. Stop only the fixture's worker.
     await worker.crash();
   }
 }, 900_000);
