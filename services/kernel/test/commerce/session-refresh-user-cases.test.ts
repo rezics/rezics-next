@@ -122,7 +122,7 @@ test('order and expiry parents stay on workflows and delegate refresh children w
 });
 
 for (const truth of ['pending full refund without balance', 'dispute without withdrawal'] as const) {
-  test(`live obsolete ${truth} A loses native authority after newer unchanged paid B admission`, async () => {
+  test(`live obsolete ${truth} A loses native authority after a newer paid B records provider metadata`, async () => {
     const { order, session, entitlement } = await paid();
     const before = await f.state(order.id);
     const transactions = await f.transactions(order.id);
@@ -146,8 +146,9 @@ for (const truth of ['pending full refund without balance', 'dispute without wit
       await b.submit();
       await f.finish(b.id);
       const admitted = await f.state(order.id);
-      // This must survive the business no-op. A DBOS cancellation/result discard is insufficient.
-      expect(await f.receipts(b.child)).toHaveLength(0);
+      // B records the current refund or dispute observation without changing the ledger or benefit.
+      const currentReceipts = await f.receipts(b.child);
+      expect(currentReceipts).toHaveLength(1);
       expect(f.reads(b.child)[0]?.observedAt).toBe(captured.observedAt);
       hold.release();
       await hold.released();
@@ -157,8 +158,13 @@ for (const truth of ['pending full refund without balance', 'dispute without wit
       expect(await f.transactions(order.id)).toEqual(transactions);
       expect(await f.receipts(a.child)).toHaveLength(0);
       expect((await f.state(order.id)).revision).toBe(admitted.revision);
-      expect(admitted.revision).toBeGreaterThan(before.revision);
-      expect(await f.ownReceiptEvents(order.id, admitted.revision)).toHaveLength(1);
+      expect(admitted.revision).toBe(before.revision + 3);
+      expect(await f.ownReceiptEvents(order.id, admitted.revision - 1)).toEqual([
+        { command_kind: 'commerce.checkout.refresh', idempotency_key: expect.any(String) },
+      ]);
+      expect(await f.ownReceiptEvents(order.id, admitted.revision)).toEqual([
+        { command_kind: 'commerce.checkout.apply', idempotency_key: currentReceipts[0]!.idempotency_key },
+      ]);
     } finally {
       hold.release();
     }
