@@ -230,21 +230,16 @@ Pin with `test/work/sdk-workflow-selection.test.ts` (ties, full/short/empty page
 serialized restart, previous-key deletion, concurrent insert/completion, later pending recovery, fresh and upgraded
 schema) plus the growth file. Existing `sdk-retirement-fence.test.ts` remains the native retirement producer.
 
-## Bounded legacy membership child discovery
+## Workflow status and step reads
 
-`WorkClient.discoverLegacyLeaveChild(workflowId)` resolves a strict `realm:leave:<realm-id>:<member-id>` locator to
-the newest retained `community.leave` workflow's `accounts.membership` child with the same realm, member and
-reservation. It returns the child workflow ID or `null`; callers can then use the normal indexed status and step reads.
-The existing `listWorkflowSteps` legacy fallback remains the compatibility path and retains its linear diagnostic.
+Work callers use the actual workflow ID returned or derived by the owning command. The SDK gets status by
+workflow ID and lists steps by that same key. The historical Realm leave alias and its two expression indexes
+have been removed from WorkClient construction. Fresh databases install the SDK's current indexes directly.
+Current workflow custody, execution and recovery use their native IDs.
 
-`createWorkClient` installs both indexes idempotently before returning, under a PostgreSQL advisory transaction lock.
-The native indexes are `dbos.work_legacy_leave_parent_input_identity` for
-`realmId/memberAccountId/reservationId` and `dbos.work_legacy_leave_child_input_identity` for
-`principal.id/memberAccountId/reservationId`. Both use fixed-width digests of the original extracted texts so
-large retained values fit the indexes. Startup replaces the older variable-width definitions under the same names.
-Discovery is one SQL statement and rechecks every original text before accepting a match. The growth fixture holds
-the matching parent and child count at one while growing unrelated status, input and step history. Repeated matches,
-digest collisions and parsing larger inputs add work beyond that fixture's constant-row claim.
+`test/work/growth-work-client.test.ts` checks status and both pages of the selected workflow's steps while
+unrelated workflow status, inputs, outputs and step history grow at 64, 512 and 4,096 units. It also checks an
+absent ID and the former alias against an existing history population.
 
 # Native workflow writer retirement
 

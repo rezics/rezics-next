@@ -1,12 +1,11 @@
 import { DBOSClient } from '@dbos-inc/dbos-sdk';
-import { Pool, type PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { KernelExecutionContract } from '../command/execution-contract.ts';
 import { DBOS_SCHEMA, WORK_APPLICATION, type WorkIntent as ContractIntent } from './contract/vocabulary.ts';
 export { DBOS_SCHEMA, WORK_APPLICATION };
 export type WorkIntent = ContractIntent;
 export type WorkClient = DBOSClient & {
     close(): Promise<void>;
-    discoverLegacyLeaveChild(workflowId: string): Promise<string | null>;
     readonly executionContract?: KernelExecutionContract;
 };
 /** Private service composition binding. Matching URLs or a structural client do not enroll. */

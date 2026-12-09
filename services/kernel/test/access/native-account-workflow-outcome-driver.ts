@@ -371,9 +371,6 @@ async function buildHost() {
   });
   fenceClient = Object.assign(client, {
     close: () => client.destroy(),
-    async discoverLegacyLeaveChild(_workflowId: string): Promise<string | null> {
-      throw new Error('Fence fixture does not discover legacy leave children');
-    },
   });
   fenceEffects = [];
   backgroundPages = new Promise<void>((resolve) => {
