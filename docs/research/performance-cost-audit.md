@@ -598,6 +598,25 @@ deleting the Collection. The next shared invocation records each
 growth case independently of the privacy case.
 [Source readiness and stale revision receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-composed-1f215f43d2da4cdc154eade4f603fc380120f62e.log)
 
+B `mxfidgll-21d74d3f` ran all six selected cases at
+`67e254015ad2c`. The privacy case applied the current mutation
+and reached the retained cursor read. The fixture issued a
+one-item cursor and replayed it with a two-item limit, receiving
+`invalid_cursor`. Revision `82b2a9c26f648` keeps the original
+limit. This correction has no native receipt yet.
+
+The unrelated-Subject, Zone-population and duplicate-driver
+cases reached the direct subject target and received
+`semantic_not_ready` after successful membership page setup.
+The Collection-degree and filtered-window cases exhausted the
+fixture's 100 native Source turns during growth. The invocation
+produced no complete 64/512/4,096 membership series. The next
+decisive check is a small mounted Source and direct-target sample
+that identifies the pending native dependency before staging
+another large population. The resource metadata and owned-list
+receipt above still applies.
+[All reached assertions and failures](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/zone-growth/native-source-ready-67e254015ad2cd09e0513a1b37333a1fa18acf18.log)
+
 ```sh
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run.sh 495ef9c3e4259
 bash .temp/neon-performance-audit/neon-direct-batch/zone-growth/run-repaired.sh 739be91f0aacb
