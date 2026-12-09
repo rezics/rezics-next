@@ -8,6 +8,10 @@ Both arms used the 750/150/100 scheduled mix, durable PostgreSQL
 and both publishers. The release target remains 750/150/100
 correct per second. The earlier 741.85 Detail/s was measured
 in an isolated Detail fixture with four local listeners.
+The current single-arm A diagnostic at `3bc9d061037ec` returned
+87.45/8.85/1.30 timely correct originals per second under that
+mix, using a fresh isolated seed and the canonical grader.
+[Current single-A result](#current-single-listener-a-diagnostic) ·
 [Matched single-A result](#matched-a-result-for-book-dispatch-queue-charges) ·
 [Historical workload differences](#historical-detail-and-mixed-baselines) ·
 [Proposal decisions and progress](neon-proposals.md) ·
@@ -8735,6 +8739,79 @@ bun scripts/remote-check.ts --allowed-hosts b --bind-source --estimate-ms 620000
 [Exact fixture and inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/opening-drain/inputs-b.log) ·
 [B source and command receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/opening-drain/native-b.jsonl) ·
 [All four cells](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/refresh-cadence/opening-drain/workspace-78ff3f6eaa97/.temp/refresh-cadence/refresh-results.json)
+
+### Direct compiled Subject and Context dispatch
+
+`64e5c1521b57d` sends the compiled Detail holder and two Summary
+statements through the existing native transport. This preserves
+their declared SQL, parameter encoder, decoder, prepared plan
+names and current snapshots. An isolated driver trace reached
+the Reylo type-catalogue check before the first execution of all
+three previous calls. The direct transport issued the result
+statement on each of the three first calls. This is a physical
+submission difference at the cold query boundary. The prior
+transport can reuse a live schema witness during warm use.
+
+The same commit applies direct transport to the current non-Global
+base release, Community binding, owner eligibility and cold
+extension body. The latter still verifies the extension digest.
+The active extension pointer had no schema probe in the compiled
+metadata and keeps its existing dispatch. Withdrawal, absence,
+historical reads and current/retained release selection retain their
+original owner boundaries.
+
+The isolated PostgreSQL 19 control on the same committed tree used
+the actual generated bindings and returned identical release head,
+Community, owner and extension rows. Cold exchanges fell from nine
+to five as type-catalogue checks fell from four to zero. Both warm
+arms used five. The mounted active extension path used seven
+exchanges with a cold body and six when cached, including snapshot
+setup and cleanup. Missing and withdrawn Contexts returned the
+expected refusal before later probes. The four selected Context
+cases and eleven Definition cases passed. PostgreSQL used fsync,
+synchronous commit and full-page writes throughout.
+
+```sh
+bun test --cwd services/kernel test/semantic/summary-prepared-batch.test.ts test/semantic/summary-language-proof.test.ts
+```
+
+The targeted local run passed five cases and 95 assertions. Its
+wire test sent one Parse and two distinct Bind/Execute pairs for
+the same requested-language plan. The summary shape assertion now
+accounts for the previously installed exact representative seek
+when no saved slots exist. The first run failed that assertion
+because it still required identical complete SQL. A C attempt
+remained paused before host admission. It was cancelled before
+dispatch so the mounted Detail and List cases can share the already
+migrated local Context fixture, using independent database clones.
+
+Mounted candidate tests passed both Detail cases and the selected
+Global List values case, preserving the current hidden/retracted
+decisions. The first local fixture used an incorrect database URL.
+Its cleanup interrupted outstanding cases. The replacement reused
+the analyzed schema and the passing Detail case. The queued Detail
+case passed with the repository's 60-second test timeout after the
+raw five-second default expired. Two other failures reproduced at
+the parent `9637af9446b2e` under the matched local schema. The Book
+List closing test observed zero calls to its expected guarded query,
+and the Context erasure case refused the fixture's grant. Those
+receipts leave the two checks open. The scoped compiled-dispatch
+change passed the native comparison and 18 mounted cases across
+Definitions, Context, Detail and List. The full mixed and remaining
+hot-statement acceptance stays open.
+
+[C placement output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/compiled-subject-context/detail-list-c.jsonl) ·
+[Native exchange comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/probe.log) ·
+[Pinned tree](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/source.txt) ·
+[Local mounted commands](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/recover.sh) ·
+[Context tests](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/custom-relation-types.log) ·
+[Definition tests](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/definitions.log) ·
+[Detail admission](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/first-attempt/subjects-http.log) ·
+[Queued Detail and withdrawal](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/subjects-http-60s.log) ·
+[Candidate List](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/list-presentation-privacy.log) ·
+[Stock List](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/stock-list-presentation.log) ·
+[Candidate Context erasure](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/account-erasure.log) ·
+[Stock Context erasure](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/stock-account-erasure.log)
 
 ### Release shared ingress reservations after disconnect
 
