@@ -8493,6 +8493,29 @@ Reaching the two-to-three budget further requires a combined
 native rank exchange with the estimator, evidence and postflight proof,
 and compatible opening and closing physical metadata observations.
 
+The full mapping and the scoped text-field mapping are the only
+overlapping reads in the nine-call foreground census. They can
+share a concrete index metadata response after the opening stats
+confirm its native UUID and the analyzer definition is stable for
+that allocation. Matching the generation name alone is insufficient
+because a recreated index can retain that name. Even if the shared
+metadata read is free, eight calls remain.
+
+The proof has three externally separated exchanges. Opening checks
+the strict Subject generation inventory and the native reader, then
+the Semantic Source START precedes ranking. Ranking needs the exact
+estimator, ranked evidence and reader postflight. After hydration,
+FINAL requires a fresh strict inventory and UUID before the Semantic
+Source FINAL. A bounded engine-side transport could group the existing
+native actions into those three exchanges. That would save transport
+waits while retaining the native work. A guarded reader could also
+remove duplicate counting if its iterator and provenance bounds match
+the existing admission rule. The installed Book guard uses its own
+grant and result contract. Under the current mixed bottleneck, use
+existing receipts for Catalogue until a candidate can test the entire
+native cut. A one-call metadata saving gives no single-A capacity
+credit.
+
 `71cb9d4d01356` reads the opening active home and bounded raw Subject
 key page in one native statement, including an explicit owner-only row
 for an empty active home. The existing independent closing observation,
@@ -8808,6 +8831,47 @@ remaining readers.
 [Parent cleanup comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/stock/local-cleanup.log) ·
 [Exact mounted command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/run.sh)
 
+#### Retain Context custody through directory repair
+
+`9e353cb9379fd` gives the nonempty home acknowledgement and the
+refresh marker the directory's existing platform write basis. A
+minimization can commit between the source capture and its
+acknowledgement, so the acknowledgement checks the live disposition
+in its own home transaction. It uses one guarded pending-flag
+update in place of two mutually exclusive writes. An unchanged flag
+retains its existing native row version. An actual change to a
+retained row rebinds the disposition, Source commit, basis and
+outbox event in the same transaction. An empty acknowledgement
+keeps its existing basis-free command.
+
+The focused PostgreSQL 19 fixture at `e3d6df1aa6910` passed 33
+assertions. A real receiving minimizer marked the old copies
+pending. Directory repair restored the live creator's label,
+omitted the erased owner's roles and proved that the current row
+version and all four custody records agreed. The original assertion
+had counted repeated roles for the same surviving creator as
+different accounts. The correction leaves the native role records
+intact.
+
+The broader run at `9e353cb9379fd` reached three crash boundaries
+in the actual default worker, before the candidate write and at the
+minimized and resolved inbox transitions. It did not reproduce the
+original Context custody refusal. The fourth boundary timed out
+after 120 seconds at 1,119 of 4,096 homes, with no pending locator
+in the observed home. The full fixture recorded 42 assertions and
+took 238.21 seconds. Its final cleanup and custody assertions are
+still open. At the observed progress rate, reaching the last home
+alone would take about 7.3 minutes in this fixture. Another
+identical run cannot reach it within the installed wait. Each
+empty home still establishes its native seal and retained
+end-of-source witness before the Account cursor advances. A
+cheaper traversal must retain those witnesses and prove its
+contiguous checkpoint across a lost result and a late locator.
+
+[Focused custody result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/focused/custody.log) ·
+[Worker recovery and timeout](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/cleanup.log) ·
+[Migration, durability and exact commands](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/run.sh)
+
 ### Warm background refresh control
 
 B `mxfw5hv8-3229f3c2` at `78ff3f6eaa97e` ran the warm refresh
@@ -8941,6 +9005,23 @@ receipts leave the two checks open. The scoped compiled-dispatch
 change passed the native comparison and 18 mounted cases across
 Definitions, Context, Detail and List. The full mixed and remaining
 hot-statement acceptance stays open.
+
+`2cf915c807ca9` also sends the exact raw and prefix Context directory
+candidate statements directly on the existing Source snapshot.
+Both keep the generated parameter and result codecs. The bounded
+owner-batch case checks the named native dispatch and concealment
+after a concurrent owner change, with 25 assertions. The earlier
+test double omitted the PostgreSQL array-row format and mistook
+an embedded current-owner predicate for the separate grant query.
+The corrected double distinguishes those statements. Four mounted
+cases passed 62 assertions on the same source, covering native
+denial, revoked authority, persistence across delete and restore,
+viewer-bound continuation and multilingual prefix deduplication.
+The selected cases establish exact results on this route. This
+batch did not measure a change in mixed throughput.
+
+[Native directory result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/compiled/directory.log) ·
+[Bounded owner batches](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/context-directory-custody/compiled/owner-batches.log)
 
 [C placement output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/compiled-subject-context/detail-list-c.jsonl) ·
 [Native exchange comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-p1-definitions/probe.log) ·
