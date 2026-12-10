@@ -108,7 +108,8 @@ async function createGrowthThreads(fixture: NativeDocumentAuthoringFixture, from
             body: fromPlainText(`Unrelated growth fixture ${index + 1}`, 'blocks'),
             licence: 'MIT',
             subjectIds: [],
-            boardId: fixture.boardId,
+            placeId: fixture.realmId,
+            kind: 'discussion',
             visibility: 'published',
           }),
         },
@@ -300,7 +301,7 @@ describe('native document authoring', () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto(`${fixture.stack.web}/en/audiences/${fixture.boardId}/new`, {
+    await page.goto(`${fixture.stack.web}/en/discussions/new/${fixture.realmId}`, {
       waitUntil: 'domcontentloaded',
     });
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
@@ -598,7 +599,7 @@ describe('native document authoring', () => {
       if (revisionId && revisionId !== original.revisionId) await observe(`${postPath}/revisions/${revisionId}`);
       await observe(`${postPath}/revision-headers?limit=20`);
       await observe(`/v1/threads/${threadId}`);
-      await observe(`/v1/audiences/${fixture.boardId}`);
+      await observe(`/v1/publication-places/${fixture.realmId}/threads?kind=discussion`);
       await observe(`/v1/realms/${fixture.realmId}`);
       await observe(`/v1/spaces/${fixture.spaceId}`);
       throw new Error(

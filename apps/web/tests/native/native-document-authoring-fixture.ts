@@ -3,18 +3,15 @@ import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const globalContext = '00000000-0000-8000-8000-000000000000';
-const boardOwner = 'document-board-owner';
-const creationActions = ['space:create', 'realm:create', 'subject:create'];
-const boardOwnerScopes = [
+const realmOwner = 'document-realm-owner';
+const creationActions = ['space:create', 'realm:create'];
+const realmOwnerScopes = [
   ...creationActions,
   'space:manage',
   'context:read',
   'realm:read',
   'realm:manage',
   'realm:participate',
-  'subject:read',
-  'board:create',
-  'board:read',
 ];
 
 type Account = Awaited<ReturnType<NativeWebStack['authPersona']>>;
@@ -31,11 +28,7 @@ async function write(
   actor: string | Account,
   path: string,
   body: unknown,
-  {
-    method = 'POST',
-    ifMatch,
-    status = method === 'POST' ? 201 : 200,
-  }: { method?: 'POST' | 'PUT'; ifMatch?: string; status?: number } = {},
+  { ifMatch, status = 201 }: { ifMatch?: string; status?: number } = {},
 ): Promise<ApiObject> {
   const headers = new Headers({
     'content-type': 'application/json',
@@ -46,11 +39,11 @@ async function write(
   return requireStatus(
     await stack.kernel(
       path,
-      { method, headers, body: JSON.stringify(body) },
+      { method: 'POST', headers, body: JSON.stringify(body) },
       typeof actor === 'string' ? actor : undefined,
     ),
     status,
-    `${method} ${path}`,
+    `POST ${path}`,
   );
 }
 
@@ -59,7 +52,6 @@ export type NativeDocumentAuthoringFixture = {
   auth: NativeAuthStack;
   spaceId: string;
   realmId: string;
-  boardId: string;
   alice: Account;
   aliceHandle: string;
   bob: Account;
@@ -68,7 +60,7 @@ export type NativeDocumentAuthoringFixture = {
 };
 
 export async function seedDocumentHistory(fixture: NativeDocumentAuthoringFixture) {
-  const { stack, boardId } = fixture;
+  const { stack, realmId } = fixture;
   const licence = 'LicenseRef-rezics-terms';
   const originalText = 'Unicode 雪 café authored whitespace  bold';
   const created = await write(stack, 'alice', '/v1/threads', {
@@ -76,7 +68,8 @@ export async function seedDocumentHistory(fixture: NativeDocumentAuthoringFixtur
     body: fromPlainText(originalText, 'blocks'),
     licence,
     subjectIds: [],
-    boardId,
+    placeId: realmId,
+    kind: 'discussion',
     visibility: 'published',
   });
   const thread = created.thread as { id: string; firstPost: { id: string; revisionId: string } };
@@ -91,14 +84,14 @@ export async function seedDocumentHistory(fixture: NativeDocumentAuthoringFixtur
   return { threadId: thread.id, postId };
 }
 
-/** Create a published discussion board and its posting grant through native production APIs. */
+/** Create a public Realm with its native discussion publication policy. */
 export async function createNativeDocumentAuthoringFixture(): Promise<NativeDocumentAuthoringFixture> {
   const stack = await startNativeWebStack();
   const auth = await startAuthStack(stack);
   const [alice, bob, owner, editor] = await Promise.all([
     stack.authPersona('alice'),
     stack.authPersona('bob'),
-    stack.authPersona(boardOwner),
+    stack.authPersona(realmOwner),
     stack.authPersona('editor'),
   ]);
 
@@ -109,29 +102,7 @@ export async function createNativeDocumentAuthoringFixture(): Promise<NativeDocu
     valid: '(,)',
   });
   // The ordinary Space and Realm owner roles authorize the remaining fixture writes.
-  const creator = await stack.authPersona(boardOwner, boardOwnerScopes);
-
-  const schemeResponse = await write(stack, creator, '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Native document authoring scheme' },
-  });
-  const scheme = schemeResponse.subject as { id: string };
-  if (!scheme?.id) throw new Error('Native scheme response did not contain its subject id');
-
-  const conceptResponse = await write(stack, creator, '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Native document authoring' },
-    statements: {
-      'skos:inScheme': [
-        {
-          property: { id: 'skos:inScheme' },
-          value: { type: 'value', content: scheme.id },
-        },
-      ],
-    },
-  });
-  const concept = conceptResponse.subject as { id: string };
-  if (!concept?.id) throw new Error('Native concept response did not contain its subject id');
+  const creator = await stack.authPersona(realmOwner, realmOwnerScopes);
 
   const spaceResponse = await write(stack, creator, '/v1/spaces', {
     title: 'Native document authoring space',
@@ -145,43 +116,14 @@ export async function createNativeDocumentAuthoringFixture(): Promise<NativeDocu
     visibility: 'public',
     contextId: globalContext,
   });
-  const realm = realmResponse.realm as { realmId: string; headRevisionId: string };
-  if (!realm?.realmId || !realm.headRevisionId) throw new Error('Native realm response was incomplete');
+  const realm = realmResponse.realm as { realmId: string };
+  if (!realm?.realmId) throw new Error('Native Realm response did not contain its id');
 
-  const updatedRealmBody = await write(
-    stack,
-    creator,
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId: scheme.id },
-    {
-      method: 'PUT',
-      ifMatch: realm.headRevisionId,
-    },
-  );
-  const updatedRealm = updatedRealmBody.realm as { headRevisionId: string };
-  if (!updatedRealm?.headRevisionId) throw new Error('Native realm scheme response was incomplete');
-
-  const boardResponse = await write(stack, creator, `/v1/realms/${realm.realmId}/audiences`, {
-    conceptId: concept.id,
-    title: 'Native document authoring',
-    visibility: 'published',
-    purpose: 'discussion',
-  });
-  const board = boardResponse.board as {
-    id: string;
-    route: number;
-    realmId: string;
-    visibility: string;
-    purpose: string;
-  };
-  if (!board?.id || !Number.isInteger(board.route)) throw new Error('Native board response was incomplete');
-  if (board.realmId !== realm.realmId || board.visibility !== 'published' || board.purpose !== 'discussion')
-    throw new Error('Native fixture did not create a published discussion board in the requested Realm');
   const growthWriters = [
     { persona: 'alice', accountId: alice.accountId },
     { persona: 'bob', accountId: bob.accountId },
     { persona: 'editor', accountId: editor.accountId },
-    { persona: boardOwner, accountId: owner.accountId },
+    { persona: realmOwner, accountId: owner.accountId },
   ];
 
   const accountsResponse = await stack.kernel(
@@ -201,7 +143,6 @@ export async function createNativeDocumentAuthoringFixture(): Promise<NativeDocu
     auth,
     spaceId: space.spaceId,
     realmId: realm.realmId,
-    boardId: board.id,
     alice,
     aliceHandle: aliceAccount.handle,
     bob,
