@@ -9156,6 +9156,55 @@ bun scripts/check-run.ts --hosts "$hosts_file" --workspace "$candidate" --cwd . 
 [Exact correlated chunk ownership](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-ownership/attributed-chunks.txt) ·
 [Ownership graph](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-ownership/first-screen-attribution.json.gz)
 
+#### Defer the Thread writing editor
+
+`f5bb228fac1c7` loads the preferred rich editor when the Thread composer
+or inline editor opens. The composer retains its editable plain-text
+field and focus transfer during startup. Inline editing displays a
+loading state. Independent document display and validation still
+reference ProseMirror and Tiptap.
+
+B `mxgit5f3-1a4eba6b` used the production build and passed all six
+Home and Book Library visits. The compiled entry's static closure
+fell from 865 chunks and 4,781,306 raw bytes to 860 chunks and
+4,292,596 raw bytes, a reduction of 488,710 bytes. The preferred editor
+was present in the build and absent from that closure. Chromium had
+no timing-buffer overflow or successful same-origin script missing
+from the timing ledger. Home Search retained focus and dismissed the
+Recent panel with Escape on the same URL.
+
+| Route | Script entries per visit | Encoded JS before hydration | Total encoded JS | Median hydration | Median LCP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home | 968 | 8,519,612 B | 8,519,799 B | 11,581 ms | 1,432 ms |
+| Book Library | 877 | 6,113,150 B | 6,113,337 B | 9,210 ms | 1,072 ms |
+
+These are complete candidate timings under the same throttled preview
+conditions used by the earlier runs. The earlier partial resource
+timings cannot quantify the browser's change in transferred bytes.
+Both first-screen budgets remain open.
+
+The combined command exited 1. Its two document-authoring cases
+stopped before testing the editor or revision history when the
+fixture requested the retired `board:create` scope. The passing
+first-screen case and both returned artifacts retain their results.
+`f8ebf2fb85231` switches the authoring fixture to the current public
+Realm publication policy and Thread contract. The targeted follow-up
+selects the browser editing journey and reuses the B asset result.
+The separate growth case has no new valid result.
+
+```sh
+bun scripts/check-run.ts --hosts "$hosts_file" --workspace "$candidate" --cwd . \
+  --source-revision "$revision" --env-file "$env_file" \
+  --returns .temp/first-screen-attribution.json.gz \
+  --returns .temp/first-screen-browser-resources.json.gz -- \
+  bun apps/web/scripts/check.ts --host tests/native/first-screen-asset-budget.host.test.ts \
+  tests/native/native-document-authoring.host.test.ts
+```
+
+[B combined output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-composer-batch/b-prepared.log) ·
+[Complete browser timings](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-composer-batch/first-screen-browser-resources.json.gz) ·
+[Compiled asset ownership](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-composer-batch/first-screen-attribution.json.gz)
+
 ### Restored stock Book route and continuation evidence
 
 C `mxfw34qi-fc25ebab` at `b0cb289c9001e` passed the mounted
