@@ -813,13 +813,7 @@ async function adoptOwnedKernelAnalysisCache(
   incomingDatabaseUrl: string | undefined,
 ): Promise<ReyloAnalysisPreparation | undefined> {
   const databaseUrl = process.env.DATABASE_URL;
-  if (
-    incomingDatabaseUrl !== undefined ||
-    !container ||
-    socketDirectory ||
-    !databaseUrl ||
-    !ownedTcpTemplateUrl(databaseUrl)
-  )
+  if (incomingDatabaseUrl || !container || socketDirectory || !databaseUrl || !ownedTcpTemplateUrl(databaseUrl))
     return undefined;
   const { schemaDumps } = await import('../../../../services/kernel/scripts/database.ts');
   const { prepareReyloAnalysisCache } = await import('../../../../services/kernel/scripts/reylo-cache.ts');
