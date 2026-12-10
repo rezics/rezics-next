@@ -9190,7 +9190,12 @@ first-screen case and both returned artifacts retain their results.
 `f8ebf2fb85231` switches the authoring fixture to the current public
 Realm publication policy and Thread contract. The targeted follow-up
 selects the browser editing journey and reuses the B asset result.
-The separate growth case has no new valid result.
+C `mxh9ozeo-258c69c0` built the pinned Worker and brought up the native
+stack. The private browser stopped before authoring because its full
+Chromium 1255 executable was absent. A preflight confirmed the
+executable on A and B. The selected follow-up moved to B and kept
+the same authoring selector. The separate growth case has no new
+valid result.
 
 ```sh
 bun scripts/check-run.ts --hosts "$hosts_file" --workspace "$candidate" --cwd . \

@@ -159,6 +159,9 @@ bun -e 'import { answeringHosts, readHosts } from "./scripts/remote-check.ts"; c
 ```
 
 The probe reports eligible hosts in placement order. The check still acquires its own slot.
+For browser batches, also verify the pinned Playwright executable on the selected host.
+Native private-browser fixtures can require the full Chromium executable even when the
+headless shell serves ordinary browser checks.
 When reusing a receipt, compare the candidate's affected executable inputs before scheduling
 another cold preparation. Use the interval between placement and command start for independent
 source or evidence work.
