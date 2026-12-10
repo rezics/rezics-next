@@ -10724,6 +10724,17 @@ bun apps/web/scripts/focused.ts -- bun test apps/web/tests/native/search-stack.h
 
 #### Place native checks by readiness and reusable inputs
 
+The prepared browser batches passed an empty `DATABASE_URL` to request
+owned PostgreSQL. The native stack started that database but treated the
+empty setting as an external connection during SQL analysis selection.
+The B browser run and C editor follow-up both logged an isolated live
+analysis clone. `64eaf9b0e6b97` lets an empty setting take the existing
+owned TCP cache path, which still verifies the derived schema and
+toolchain. Nonempty external connections and socket-owned databases
+retain their separate preparation. The already running C editor check
+uses the prior source. The cache change requires its own live timing
+receipt before assigning any preparation saving.
+
 For the next Detail increment, one frozen B batch combines distinct-key
 holder reads, queued same-key reads, current Related and Source withdrawal,
 and redirects with causal anchors. The unchanged durable Create, Search
