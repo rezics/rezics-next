@@ -446,6 +446,19 @@ never returns a partial count/slot summary. Existing admission refusals remain t
 Decision: keep reaction-summary failure lane-local and retryable by withholding the whole Following page, so mixed
 source positions cannot skip a content card or expose partial viewer state.
 
+The [native discussion and vote journey](../services/kernel/test/content/discussion-vote-journey.test.ts)
+opens the exact edited reply, visits its off-page parent and returns with the same cursor. It records a successful
+write acknowledgement separately from the first subsequent reader response that contains the acknowledged revision.
+A stalled count or viewer query must let another reader finish. A refused exact post read remains retryable.
+
+For two accounts, the journey sets, changes and clears votes on one reply, then on two different posts. It retries
+each original key and checks the actor slot, receipt and committed event before allowing aggregate delivery.
+Under `REZICS_DISCUSSION_TIMING=1`, personal visibility runs from the vote acknowledgement through the actor's
+next read. Public visibility starts at the first vote acknowledgement for each target, includes deliberate relay lag
+and retry checks, and ends when the guest observes the correct total. Recovery runs from relay resume through both
+workflow results and source checkpoints. These elapsed times include handler dispatch, polling and process messaging.
+The controlled two-event backlog measures recovery behavior only.
+
 ### Cost: Content reaction summaries
 
 Let `P` be emitted rows (at most 20), `T` the distinct eligible Content target IDs among those rows, `B` the existing raw candidate reservation (160), and `K=7` the installed `REACTION_KINDS` count.
