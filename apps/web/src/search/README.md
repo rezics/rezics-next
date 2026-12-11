@@ -287,6 +287,11 @@ A focused Retry or terminal More recovers onto a still-present current action wi
 discovery region, only for the current owner and only while the reader has not moved; unactivated loads do not take
 focus.
 
+The selected-kind chips and kind picker read released descriptions through the same
+`@rezics/definitions/bundled-display` projection. A results visit needs the display strings and their
+language tags. Loading the complete definition release and calculating a digest for those chips would
+delay every first result, including queries without kind selections.
+
 General Search owns a `#search` or `#search-filters` fragment on the current host. Its query string uses the
 installed, bounded Search grammar and leaves the host's own query and continuation intact. Legacy
 `/{locale}/search` redirects to the same header panel on localized Home with its query preserved. Specialized
