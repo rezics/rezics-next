@@ -6029,13 +6029,13 @@ respectively. Mean active HTTP database sessions were 3.26, 3.65
 and 5.61. These samples identify longer shared holder occupancy
 in addition to the admission refusals. The trace measures the
 covered primary Detail groups and first-page Search grants. It
-does not assign the extra time to one SQL or one runtime stage.
+leaves the additional time unattributed at the SQL or runtime-stage level.
 
 The Create offer acknowledged 106 durable writes, including the
 20 late successes. Both physical indexes contained all 106
 documents and the replay matched the original response. During
 the offer Discovery peaked at 35 pending positions and 640 ms
-oldest; Subject peaked at 28 and 810 ms. At client drain the
+oldest. Subject peaked at 28 and 810 ms. At client drain the
 queues held 61 and 59 positions, at 719 ms oldest. Both reached
 zero 2.70 seconds later. Independent one-second samples and the
 client-drain snapshot are reported separately.
@@ -6043,11 +6043,16 @@ client-drain snapshot are reported separately.
 The full window stopped before starting k6. After the prior
 drain and replay the next starting-line query did not find both
 queues empty. The fixture threw before keeping the rejected
-queue sample. Its source and count remain unverified. All
+queue sample. During the 3.44 seconds from the native Create
+cohort cut to the last arm's native before cut, 44 of 105
+acknowledged birth homes advanced by 173 total positions. The
+home of the replayed Book stayed at the same position. The cuts
+establish continued cohort work. Exact pending positions at
+the rejected starting line remain unknown. All
 20,000 full-window requests stayed unissued and the test exited
 1. The three completed windows retain their exact ledger and
-native cuts. This run cannot measure the three-way interaction
-or qualify overall capacity. The next full offer uses the
+native cuts. Three-way interaction and overall capacity remain
+unverified. The next full offer uses the
 standard single-window fixture with visibility probes restored
 on `cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8`.
 
@@ -6059,7 +6064,10 @@ for route attribution and run the pending standard offer alone.
 [A exact-source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/mixed-a/26751686d2e64e6cc265a3ccc1be424062804cb8/native-a.jsonl) ·
 [Scheduled outcomes and queue grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/mixed-a/26751686d2e64e6cc265a3ccc1be424062804cb8/attribution.json) ·
 [Holder and session times](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/mixed-a/26751686d2e64e6cc265a3ccc1be424062804cb8/resource-attribution.json) ·
-[Standard full offer command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a.sh)
+[Native Create cohort cut](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/mixed-a/26751686d2e64e6cc265a3ccc1be424062804cb8/artifacts/candidate/windows/detail-create/native-create-births.json) ·
+[Native cut before the blocked offer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/mixed-a/26751686d2e64e6cc265a3ccc1be424062804cb8/artifacts/candidate/windows/full/native-before.json) ·
+[Standard full offer command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a.sh) ·
+[C fallback command when A is unavailable](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/run-mix-c.sh)
 
 ### Recheck a settled Book cut within the retained request
 
@@ -10093,11 +10101,26 @@ check passed. Applying the migration in isolated PostgreSQL
 produced the index definition in the schema snapshot. The down
 migration restored the original index set, and reapplying it
 reported identical definitions.
+
+B `mxj2gnbv-c4876aa1` installed the corrected schema and
+failed three test files. Its moderation file stopped at fixture
+setup because the receipt key configuration was absent. The
+isolated follow-up compiled SQL against the migrated template
+and ran the same mounted cases on two physical index layouts.
+The configured statement moderation case passed on both. The
+compacted author candidate was missing from the list on both,
+and the first scope-leaf case required a live Auth clock on both.
+These two test failures reproduce with the original indexes.
+The remaining failed scope-leaf cases from the B suite have no
+separate matched control in this qualification.
 [Isolated plans and WAL](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/trial.log) ·
 [Exact result comparisons](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/parity.log) ·
 [Probe command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/run.sh) ·
 [Migration parity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/migration.log) ·
-[C preflight failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/native-c.log)
+[C preflight failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/native-c.log) ·
+[B selected kernel checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/native-local.log) ·
+[Mounted index comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/mounted-comparison.tsv) ·
+[Mounted comparison command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/mounted-compare.sh)
 
 #### Keep the independent latest-statement and exact-slot keys
 
