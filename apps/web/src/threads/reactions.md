@@ -34,6 +34,12 @@ cannot admit a write. Standalone prepared fixtures without a QueryClient retain 
 existing CSRF-header contract. Hydration and personal readiness still gate controls; anonymous readers keep the
 same sign-in return URL. Thread/post kinds and Subject's restricted kinds keep their existing one-slot semantics.
 
+A current thread reading page can confirm the member’s own slot before every post has a projected public total.
+The member can vote with that slot (including an explicit empty slot), the same current reader and revision, and
+both admitted set and clear operations. While totals are unavailable, the arrows show only the member's own
+choice. The public score stays unknown, including during optimistic changes. Missing private state cannot admit
+a command. This path adds no request per post and does not change count freshness or replay requirements.
+
 Mounted commands capture the current session reader with their CSRF token. The server prepares that command's
 session once and compares the supplied reader with the identity recorded by the same preparation before making a
 native request. The reader is only a mismatch fence; the native credential and CSRF/origin checks remain authoritative.

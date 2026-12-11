@@ -814,7 +814,9 @@ export function ThreadReadingPost({
     (composedViewerCurrent &&
       threadPageOperation(composed, target, `${target.kind}.set_reaction`, post) === 'available' &&
       threadPageOperation(composed, target, `${target.kind}.clear_reaction`, post) === 'available');
-  const reactionsAvailable = reactionFieldsAvailable && (!composed || composed.currentness.reactions === 'current');
+  const countsAvailable = reactionFieldsAvailable && (!composed || composed.currentness.reactions === 'current');
+  // The member slot can be known before any public total exists. A private vote never establishes a score.
+  const privateVote = signedIn && composed?.viewer.kind === 'account' && canReact && reactionViewerAvailable;
   const [editing, setEditing] = useState(false);
   const [editSelectionLocked, setEditSelectionLocked] = useState(false);
   const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
@@ -1296,10 +1298,11 @@ export function ThreadReadingPost({
           layout="detail"
           origin={{ key: String(lifetime.id), isCurrent: () => current() }}
           reaction={
-            reactionsAvailable
+            countsAvailable || privateVote
               ? {
                   target,
-                  counts,
+                  counts: countsAvailable ? counts : {},
+                  completeCounts: countsAvailable,
                   value,
                   onMutation,
                   personalReady: personalReady && canReact && reactionViewerAvailable,
