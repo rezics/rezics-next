@@ -68,7 +68,7 @@ test('the production route rereads three native windows, retries Previous, close
       expect(init?.cache).toBe('no-store');
       const response = (data: unknown, status = 200) =>
         Response.json(data, { status, headers: { [SESSION_HEADER]: 'native-session' } });
-      if (url.pathname === '/v1/audiences/board-one/moderation-history') {
+      if (url.pathname === '/v1/publication-places/board-one/moderation-history') {
         const cursor = url.searchParams.get('cursor') ?? undefined;
         reads.push(cursor);
         expect(url.searchParams.get('limit')).toBe('20');
@@ -100,7 +100,7 @@ test('the production route rereads three native windows, retries Previous, close
               targetContext: { state: 'concealed' },
             });
       }
-      expect(url.pathname).toBe('/v1/audiences/board-one/reports');
+      expect(url.pathname).toBe('/v1/publication-places/board-one/reports');
       expect(url.searchParams.get('targetKind')).toBe('post');
       expect(url.searchParams.get('order')).toBe('oldest');
       expect(url.searchParams.get('status')).toBe('pending');
@@ -127,7 +127,7 @@ test('the production route rereads three native windows, retries Previous, close
     history: createMemoryHistory({
       initialEntries: [
         workbenchQueueHref(
-          workbenchSearch({ board: 'board-one', cursor: originalQueueCursor, targetKind: 'post', order: 'oldest' }),
+          workbenchSearch({ place: 'board-one', cursor: originalQueueCursor, targetKind: 'post', order: 'oldest' }),
         ),
       ],
     }),
@@ -139,9 +139,9 @@ test('the production route rereads three native windows, retries Previous, close
   window.document.body.append(host);
   const root = createRoot(host);
   async function click(label: string) {
-    const control = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === label && !button.disabled,
-    );
+    const control = [
+      ...host.querySelectorAll<HTMLElement>('button:not(:disabled), [data-shell-context-navigation] a'),
+    ].find((button) => button.textContent === label);
     expect(control).toBeDefined();
     await act(async () => {
       control!.focus();
@@ -196,6 +196,7 @@ test('the production route rereads three native windows, retries Previous, close
     expect(router.state.location.search.targetKind).toBe('post');
     expect(router.state.location.search.order).toBe('oldest');
     expect(window.document.activeElement?.id).toBe('workbench-queue-reports');
+    expect(window.document.activeElement?.tagName).toBe('H1');
     expect(exactReads).toBe(2);
     await click(m.moderation_workbench_previous());
     expect(router.state.location.search.cursor).toBe(originalQueueCursor);
@@ -209,7 +210,7 @@ test('the production route rereads three native windows, retries Previous, close
 
 test('history admission bounds predecessors, retains failed targets and resets on scope or reader replacement', () => {
   const windows = new WorkbenchHistoryWindows();
-  let search = workbenchSearch({ board: 'board-one', history: true, cursor: 'queue-kept' });
+  let search = workbenchSearch({ place: 'board-one', history: true, cursor: 'queue-kept' });
   let visit = '0';
   const page = (state: 'ready' | 'unavailable' = 'ready', revision = 0): WorkbenchRead => ({
     state: 'ready',

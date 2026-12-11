@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router';
+import { Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  CreatorCenter,
+  CreatorDrafts,
+  type StudioSection,
   createPostDocumentPort,
   createStudioAccountPort,
   hostedFailure,
@@ -26,11 +29,14 @@ import {
   type HostedTarget,
 } from '../studio';
 import {
+  type OwnDraftPageData,
   ownDraftBrowserWritingReader,
   ownDraftNativeCommandTransport,
   ownDraftNativeReader,
   useOwnDraftVisit,
 } from '../threads';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -78,28 +84,63 @@ export default function StudioVisit({
       />
     );
   }
-  if (search.books) {
-    return <StudioBooksVisit source={source} accountId={accountId} cursor={search.cursor ?? null} locale={locale} />;
-  }
+  const section = search.books
+    ? 'works'
+    : (search.section ?? (search.postId || search.cursor || search.draftCursor ? 'editor' : 'overview'));
+  const account =
+    section === 'works' || section === 'history' ? null : (
+      <StudioAccountVisit
+        source={source}
+        accountId={accountId}
+        csrfToken={csrfToken}
+        locale={locale}
+        cursor={search.cursor ?? null}
+        draftCursor={search.draftCursor ?? null}
+        resumePostId={search.postId ?? null}
+        mode={section}
+      />
+    );
+  if (section === 'editor' || section === 'create') return <StudioCanvas>{account}</StudioCanvas>;
   return (
-    <StudioAccountVisit
-      source={source}
-      accountId={accountId}
-      csrfToken={csrfToken}
-      locale={locale}
-      cursor={search.cursor ?? null}
-      draftCursor={search.draftCursor ?? null}
-      resumePostId={search.postId ?? null}
-    />
+    <CreatorCenter section={section}>
+      {account}
+      {section !== 'drafts' ? (
+        <StudioBooksVisit
+          source={source}
+          accountId={accountId}
+          cursor={search.cursor ?? null}
+          locale={locale}
+          section={section}
+        />
+      ) : null}
+    </CreatorCenter>
+  );
+}
+
+function StudioCanvas({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mx-auto w-full max-w-screen-2xl px-4 py-6">
+      <nav className="mb-3 flex flex-wrap items-center gap-x-5" aria-label={m.studio_account_sections()}>
+        <Link className="studio-skip min-h-10" to="/studio" search={{}}>
+          {m.rw_studio_overview()}
+        </Link>
+        <Link className="studio-skip min-h-10" to="/studio" search={{ books: '1' }}>
+          {m.studio_account_open_books()}
+        </Link>
+      </nav>
+      {children}
+    </div>
   );
 }
 
 function StudioBooksVisit({
+  section,
   source,
   accountId,
   cursor,
   locale,
 }: {
+  section: Exclude<StudioSection, 'drafts'>;
   source: HistoricalReaderSource | null;
   accountId: string | null;
   cursor: string | null;
@@ -116,10 +157,15 @@ function StudioBooksVisit({
     void next.load();
     return next.dispose;
   }, [source, accountId, cursor]);
-  return visit ? <HostedBookInventory visit={visit} locale={locale} /> : <StudioPreparing />;
+  return visit ? (
+    <HostedBookInventory visit={visit} locale={locale} section={section} historyNative={hostedBookNative} />
+  ) : (
+    <p role="status">{m.studio_books_loading()}</p>
+  );
 }
 
 type AccountWorkspaceState =
+  | { state: 'listed'; page: OwnDraftPageData; current: () => boolean }
   | { state: 'loading'; cursor: string | null }
   | { state: 'failed'; cursor: string | null; message: string }
   | {
@@ -130,6 +176,7 @@ type AccountWorkspaceState =
     };
 
 function StudioAccountVisit({
+  mode,
   source,
   accountId,
   csrfToken,
@@ -138,6 +185,7 @@ function StudioAccountVisit({
   draftCursor,
   resumePostId,
 }: {
+  mode: 'overview' | 'drafts' | 'create' | 'editor';
   source: HistoricalReaderSource | null;
   accountId: string | null | undefined;
   csrfToken: string | null;
@@ -195,6 +243,10 @@ function StudioAccountVisit({
         setLoaded({ state: 'failed', cursor: requestedCursor, message: m.own_drafts_unavailable({}, { locale }) });
         return;
       }
+      if (mode === 'overview' || mode === 'drafts') {
+        setLoaded({ state: 'listed', page, current: isCurrent });
+        return;
+      }
       const identity = { ...visit.identity, accountId, authnEpoch: page.viewer.authnEpoch };
       const port = createStudioAccountPort({
         identity,
@@ -237,7 +289,7 @@ function StudioAccountVisit({
         documents: { items: documents, nextCursor: page.next },
         publications: { items: [], nextCursor: null },
         ...(initialSelection ? { initialSelection } : {}),
-        canCreateDraft: Boolean(visit.commands),
+        canCreateDraft: Boolean(visit.commands?.create),
         nativeDrafts: true,
         canPublish: Boolean(visit.commands),
       };
@@ -270,6 +322,7 @@ function StudioAccountVisit({
     attempt,
     csrfToken,
     locale,
+    mode,
     requestedCursor,
     resumePostId,
     router,
@@ -281,23 +334,36 @@ function StudioAccountVisit({
     visit.reader,
   ]);
 
+  const waiting = !visit.active || !source || !accountId || !loaded || loaded.state === 'loading';
+  useLoadingFeedback(waiting, attempt > 0 ? 'activity' : 'cover');
+  if (waiting) {
+    return (
+      <div role="status" className="grid gap-3">
+        <span className="sr-only">{m.own_drafts_loading()}</span>
+        {attempt === 0 ? <Skeleton className="h-24 w-full" /> : null}
+      </div>
+    );
+  }
+  if (loaded.state === 'listed') {
+    if (!loaded.current()) return <p role="alert">{m.studio_account_visit_closed()}</p>;
+    return (
+      <CreatorDrafts page={loaded.page} canCreate={Boolean(visit.commands?.create)} overview={mode === 'overview'} />
+    );
+  }
+  if (loaded.state === 'failed')
+    return (
+      <div role="alert" className="studio-stack">
+        <p>{loaded.message}</p>
+        <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+          {m.own_drafts_retry({}, { locale })}
+        </Button>
+      </div>
+    );
   return (
     <>
-      {!visit.active || !source || !accountId || !loaded || loaded.state === 'loading' ? <StudioPreparing /> : null}
-      {loaded?.state === 'failed' ? (
-        <StudioMessage message={loaded.message}>
-          <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
-            {m.own_drafts_retry({}, { locale })}
-          </Button>
-        </StudioMessage>
-      ) : null}
-      {loaded?.state === 'ready' ? (
-        <>
-          {loaded.preparing ? <p role="status">{m.own_drafts_preparing({}, { locale })}</p> : null}
-          {loaded.resumeIssue ? <p role="alert">{loaded.resumeIssue}</p> : null}
-          <StudioWorkspace {...loaded.workspace} />
-        </>
-      ) : null}
+      {loaded.preparing ? <p role="status">{m.own_drafts_preparing({}, { locale })}</p> : null}
+      {loaded.resumeIssue ? <p role="alert">{loaded.resumeIssue}</p> : null}
+      <StudioWorkspace {...loaded.workspace} startCreating={mode === 'create'} />
     </>
   );
 }
@@ -517,9 +583,9 @@ function BookStudioVisit({
   }, [owner, book, source, accountId, csrfToken, locale]);
   if (workspace)
     return (
-      <div className="mx-auto w-full max-w-screen-2xl px-4 py-6">
+      <StudioCanvas>
         <StudioWorkspace {...workspace} publicationTools={<BookPublicationTools owner={owner} locale={locale} />} />
-      </div>
+      </StudioCanvas>
     );
   if (!result || result.ok || result.error.kind !== 'unavailable') return <StudioResultMessage result={result} />;
   return (

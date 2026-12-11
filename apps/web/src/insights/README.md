@@ -1,0 +1,70 @@
+# Operational insights
+
+A reviewer can see which discussion reports need a decision. An author can check when a particular Book was
+released or withdrawn and inspect that exact publication. These are private workspaces under the
+[Realm and Studio placement decision](../../../../ref/web/rezics-structure.md#data-that-changes-a-decision).
+They store no new events, audience measurements, draft activity, progress or visits.
+
+## Decisions and coverage
+
+Both addresses take `days=7` (default) or `days=28`. The server records the start of the read. The selected
+period ends at midnight UTC on that date, exclusive. The preceding period is equally long and ends at the
+selected start. Both starts are inclusive. The server projects at most 56 complete days of relevant rows.
+Changing the period reuses this observation. Refresh rereads the selected scope. The dated list opens exact
+items in the selected period. The clock and pending queue are independent of the period filter.
+
+A measure with a continuation is a lower bound on currently disclosed records. An empty partial result displays
+Unknown. Only a terminal, successfully checked population can display zero. Coverage describes records visible to
+this reader at this read. A later event, index delay, decision, removal or loss of access can change the next
+observation. No history is inferred by differencing counts. The two native Realm reads have separate snapshots.
+
+- **Realm** enters through Manage Realm with discussion report advice. `/insights/realms/{realmId}` checks an
+  active exact Realm and reads the [discussion report queue](../../../../services/kernel/src/content/README.md)
+  with that Realm as the publication place. Global, reviews, reports about the Realm itself and appeals are
+  excluded. Kernel applies `moderation:read_reports`, Realm disclosure and per-target inspection. Setup and
+  roster permissions confer no admission. The newest page counts distinct filings by creation time, how many
+  of those are still pending and moderator action or dismissal by decision time, including decisions on earlier
+  filings. Withdrawals never count as moderator decisions. A separate oldest-first pending page gives a current
+  queue count and the first eligible report's time and age. An empty sparse page never identifies an oldest
+  case. Workbench links retain Realm, place, status and order. Each destination checks access again. Return to
+  Manage Realm → Moderation or View Realm.
+- **Studio** enters at `/insights/studio`. The [owner inventory](../studio/README.md#hosted-author-inventory)
+  supplies a Book picker with independent native home coverage, viewer, epoch and opaque continuation.
+  `catalogueId` selects one exact owner observation and [author history](../../../../services/kernel/src/content/hosted-chapters.md#author-history).
+  Only publication revisions count. The four newest changes in the 56-day span each get one first-slot
+  outline read pinned to the exact catalogue, publication and source revision. A nonempty outline confirms a
+  release. Only an empty terminal initial page confirms withdrawal. Other changes count toward publication
+  changes and make each affected breakdown partial. `revisionId` opens the exact author outline with independently
+  checked metadata, one read-only page and a way back to the same Book and period. Withheld slots have no title
+  or target. Studio owns editing. New releases and withdrawals do not relabel old immutable revisions.
+
+## Lifetime and cost
+
+Both routes require sign-in, forbid public caching and indexing and put no private payload in loader data.
+The server prepares one session and passes one authenticated client, a shared ten-second deadline and cancellation
+through native calls. Server input cannot select an acting account. The client checks the actual reader origin
+against the original browser session and matches the response scope. Locale, route, session replacement (including
+the same account), failed session and page departure retire the old observation. A refresh keeps approved rows
+while pending. Denial or failed replacement removes them. Retry repeats the exact request, and a rejected
+continuation offers an explicit restart. No evidence, reporter identity, chapter body or native command enters
+the analytics result.
+
+- Realm costs one identity GET and two report GETs, each capped at 20 raw candidates plus the native
+  lookahead. Both seek by route, discussion board, creation time and report ID in opposite directions. No
+  refill or enrichment runs. Duplicate report IDs within a page invalidate it. A filing and decision can each
+  contribute one event, giving at most 40 dated rows. Pending observations are never added to filings.
+- Studio costs one owner page per picker action, at most 20 books. Book comparison costs one exact owner
+  read, one 20-row history seek by route, catalogue, descending creation time and revision ID, plus at most
+  four first-slot reads. The existing decoder rejects mixed catalogues and duplicate revisions. A version
+  request costs one owner read, one exact metadata read and one outline page of at most 20 entries.
+  All bounds include the additional native authorization and source checks in their respective owner contracts.
+  Web keeps one applied result and at most one in-flight replacement. No new indexes or maintenance jobs exist.
+
+## Acceptance
+
+Run `bun run --cwd apps/web test src/insights/activity.test.ts src/insights/native.test.ts src/insights/visit.test.ts src/insights/view.test.tsx`
+after integrating the workspace navigation host, entry points and generated routes and messages. In Storybook,
+use Studio → Insights → Operational activity at phone390 and desktop1280. Check sparse and confirmed empty
+results, both period controls, exact links, withdrawal and a withheld chapter. On the integrated routes, delay a
+refresh, switch accounts, revoke access and use Back. Only an admitted current reader can see the rows, titles
+and private actions. Verify queue return, Book selection and explicit Studio and Realm workspace returns.

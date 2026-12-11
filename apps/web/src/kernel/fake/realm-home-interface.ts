@@ -221,7 +221,7 @@ function fixtureThread(suffix: number, title: string, text: string, date: string
   } satisfies ReadingPageResponse['thread'];
 }
 
-const recentDiscussions = [
+export const interfaceRealmDiscussionThreads = [
   thread,
   fixtureThread(
     50,
@@ -230,10 +230,6 @@ const recentDiscussions = [
     '2026-10-29',
     '507cf54f3ed5e6bbe55fa4eb3d908eaf372df1ce630817c498d724e60be782e4',
   ),
-];
-
-export const interfaceRealmDiscussionThreads = [
-  ...recentDiscussions,
   fixtureThread(
     53,
     'Reading The Little Prince again as an adult',
@@ -256,6 +252,10 @@ export const interfaceRealmDiscussionThreads = [
     'cfc07c9e2b52245c2e4bdda5f24cc8ef06ccffa253bf2328bceb684200a96648',
   ),
 ];
+
+export const newestRealmDiscussions = interfaceRealmDiscussionThreads.toSorted((left, right) =>
+  right.createdAt.localeCompare(left.createdAt),
+);
 
 function workSummary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(interfaceWork.labels, languages))[0] ?? [
@@ -285,9 +285,9 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
     presentation,
     discussions: {
       state: 'current',
-      complete: true,
+      complete: newestRealmDiscussions.length <= 3,
       pinRevision: '0',
-      threads: recentDiscussions.map((discussion) => ({
+      threads: newestRealmDiscussions.slice(0, 3).map((discussion) => ({
         thread: discussion,
         pinned: false,
         target: { kind: 'thread', id: discussion.id, boardId: discussionPolicyId },

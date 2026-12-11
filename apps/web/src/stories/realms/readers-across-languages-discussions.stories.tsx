@@ -1,0 +1,91 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { interfaceRealmId, newestRealmDiscussions } from '../../kernel/fake/realm-home-interface';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { threadLocation } from '../../threads/thread-href';
+import { PageStory, pageReady, type PageStoryContext } from '../page';
+
+const home = `/realms/${interfaceRealmId}`;
+const path = `${home}/discussions`;
+const fourth = newestRealmDiscussions[3]!;
+let current: PageStoryContext | undefined;
+
+function capture(context: PageStoryContext) {
+  current = context;
+  return () => {
+    if (current === context) current = undefined;
+  };
+}
+
+const meta = {
+  title: 'Realms/Realm - Readers Across Languages/Discussions',
+  id: 'realms-readers-across-languages-discussions',
+  parameters: { layout: 'fullscreen' },
+  render: () => <PageStory visitor="Signed Out" path={path} />,
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Newest: Story = {
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const list = within(await canvas.findByRole('region', { name: m.rw_discover_all() }));
+    await expect(list.getAllByRole('listitem')).toHaveLength(newestRealmDiscussions.length);
+    await expect(canvas.getByRole('link', { name: m.character_person_characters() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}${home}?view=categories`,
+    );
+    await expect(list.getByRole('link', { name: fourth.title })).toHaveAttribute(
+      'href',
+      threadLocation(getLocale(), fourth),
+    );
+  },
+};
+
+export const ContinueFromHome: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={home} onReady={capture} />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const feed = within(await canvas.findByRole('region', { name: m.realm_board_recent() }));
+    await expect(feed.queryByRole('link', { name: fourth.title })).toBeNull();
+    await userEvent.click(feed.getByRole('link', { name: m.rw_discover_all() }));
+    const opener = await canvas.findByRole('link', { name: fourth.title });
+    await userEvent.click(opener);
+    await expect(await canvas.findByRole('heading', { level: 1, name: fourth.title })).toBeVisible();
+    current!.router.history.back();
+    await waitFor(() => expect(canvas.getByRole('link', { name: fourth.title })).toHaveFocus());
+    await userEvent.click(canvas.getByRole('link', { name: m.board_sort_hot() }));
+    await waitFor(() =>
+      expect(canvas.getByRole('link', { name: m.board_sort_hot() })).toHaveAttribute('aria-current', 'page'),
+    );
+  },
+};
+
+export const SparseHot: Story = {
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={`${path}?sort=hot&cursor=sparse`} />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByText(m.board_threads_page_empty())).toBeVisible();
+    const next = canvas.getByRole('link', { name: m.threads_next_page() });
+    await expect(next).toHaveAttribute('href', expect.stringContaining('?sort=hot&cursor=older'));
+    await userEvent.click(next);
+    await expect(await canvas.findByRole('list', { name: m.rw_discover_all() })).toBeVisible();
+  },
+};
+
+export const ExpiredHot: Story = {
+  render: () => <PageStory visitor="Signed Out" path={`${path}?sort=hot&cursor=expired`} />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const restart = await canvas.findByRole('link', { name: m.board_directory_restart() });
+    await expect(restart).toHaveAttribute('href', `/${getLocale()}${path}?sort=hot`);
+    await userEvent.click(restart);
+    await expect(await canvas.findByRole('list', { name: m.rw_discover_all() })).toBeVisible();
+  },
+};

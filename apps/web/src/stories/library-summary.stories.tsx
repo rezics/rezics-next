@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PersonalLibraryPage } from '../library/entries-page';
 import type { PersonalLibraryView } from '../library/entries-read';
 import type { ShelfSummaryState } from '../library/shelf-summary-observation';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { AppShell } from '../shell/shell';
 import { PatternStory } from './page';
 
 const meta = {
@@ -32,7 +33,7 @@ const zero: ShelfSummaryState = {
 function render(summary: ShelfSummaryState, page = empty) {
   return (
     <PatternStory visitor="Signed In" path="/library">
-      <div className="mx-auto max-w-7xl p-4 sm:p-8">
+      <AppShell>
         <PersonalLibraryPage
           page={page}
           locale={getLocale()}
@@ -45,7 +46,7 @@ function render(summary: ShelfSummaryState, page = empty) {
           }}
           summary={{ page: summary, retry: () => {} }}
         />
-      </div>
+      </AppShell>
     </PatternStory>
   );
 }
@@ -54,7 +55,18 @@ export const ReadyZeroFirstUse: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.library_empty_title())).toBeVisible();
-    await expect(canvas.getByRole('navigation', { name: m.library_summary_heading() })).toBeVisible();
+    await expect(canvas.getAllByRole('link', { name: m.library_browse() })).toHaveLength(1);
+    const trigger = await canvas.findByRole('button', {
+      name: `${m.library_shelf_address_state()} ${m.library_state_all()}`,
+    });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const options = await within(document.body).findByRole('navigation', { name: m.library_shelf_address_state() });
+    await expect(within(options).getAllByRole('link')).toHaveLength(6);
+    await expect(options.querySelector('a[aria-current="page"]')).toHaveTextContent(m.library_state_all());
+    await expect(options.querySelector('a[href$="/library/collections"]')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
   },
 };
 export const Preparing: Story = { render: () => render({ state: 'preparing' }) };

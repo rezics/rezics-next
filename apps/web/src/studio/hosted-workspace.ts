@@ -49,6 +49,9 @@ function publicationRecord(id: string, book: HostedBook): PublicationRecord {
           {
             occurrenceId: placement.occurrenceId,
             title: placement.title,
+            ...(book.defaultLanguages?.[placement.occurrenceId]
+              ? { bodyLanguage: book.defaultLanguages[placement.occurrenceId]! }
+              : {}),
             document: {
               postId: placement.target.postId,
               revisionId: placement.target.revisionId,

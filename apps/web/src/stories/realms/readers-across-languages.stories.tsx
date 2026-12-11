@@ -71,7 +71,11 @@ export const Home: Story = {
     await expect(actions.at(-1)?.querySelector('[data-slot="menu-entry-icon"]')).toBeVisible();
     await userEvent.keyboard('{Escape}');
     const feed = within(view.getByRole('region', { name: m.realm_board_recent() }));
-    await expect(feed.getAllByRole('listitem')).toHaveLength(2);
+    await expect(feed.getAllByRole('listitem')).toHaveLength(3);
+    await expect(feed.getByRole('link', { name: m.rw_discover_all() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}${realmPath}/discussions`,
+    );
     await expect(feed.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
     const row = feed.getByRole('heading', { name: interfaceThreadTitle }).closest('li')!;
     await expect(within(row).getByRole('button', { name: m.report_more() })).toBeVisible();
@@ -120,7 +124,15 @@ export const Categories: Story = {
   play: async (context) => {
     const view = await realmHome(context);
     const categories = within(await view.findByRole('region', { name: m.character_person_characters() }));
-    await expect(await categories.findByRole('link', { name: 'The fox' })).toBeVisible();
+    const character = await categories.findByRole('link', { name: 'The fox' });
+    await expect(character).toHaveAttribute('href', expect.stringContaining('/discussion'));
+    const latest = within(view.getByRole('region', { name: m.rw_discover_latest() }));
+    await expect(latest.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
+    await expect(latest.getByRole('link', { name: m.rw_discover_all() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}${realmPath}/discussions`,
+    );
+    await expect(categories.queryByRole('link', { name: interfaceThreadTitle })).toBeNull();
     await expect(view.queryByRole('region', { name: m.realm_published_heading() })).toBeNull();
     await expect(view.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute('aria-current', 'page');
     await expect(await view.findByRole('button', { name: m.realm_join() })).toBeVisible();

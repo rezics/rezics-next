@@ -413,7 +413,7 @@ test(
         };
         await open(collectionsId);
         const frameUrl = page.url();
-        const selector = page.getByRole(width === 390 ? 'link' : 'menuitem', {
+        const selector = page.getByRole('dialog', { name: own.library_nav_selector }).getByRole('link', {
           name: collection.collection.title,
           exact: true,
         });
@@ -449,9 +449,13 @@ test(
             ).__rezicsStoryContext?.url === url,
           `/${locale}/library`,
         );
-        await page.getByRole('button', { name: own.library_nav_selector, exact: true }).click();
         const unavailable = listed.collections[0];
-        await page.getByRole(width === 390 ? 'link' : 'menuitem', { name: unavailable.title, exact: true }).click();
+        if (width === 390) await page.locator('[data-library-navigation] button').click();
+        const shortcuts =
+          width === 390
+            ? page.getByRole('dialog', { name: own.library_nav_selector })
+            : page.locator('[data-library-navigation]');
+        await shortcuts.getByRole('link', { name: unavailable.title, exact: true }).click();
         await page
           .getByRole('note')
           .filter({ hasText: `/${locale}/collections/${unavailable.id}` })

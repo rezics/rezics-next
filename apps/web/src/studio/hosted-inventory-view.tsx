@@ -1,0 +1,192 @@
+import { useMemo, useSyncExternalStore } from 'react';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../paraglide/messages.js';
+import { localizeHref, type Locale } from '../paraglide/runtime.js';
+import type { StudioSection } from './creator-center';
+import type { HostedBookNative, HostedOwnerBook, HostedOwnerInventory } from './hosted-contract';
+import { HostedHistoryDisclosure } from './hosted-history-view';
+import { type HostedInventoryVisit, hostedOwnerBookHref } from './hosted-inventory';
+import { workbenchCopy } from './workbench-copy';
+
+type InventoryProps = {
+  visit: HostedInventoryVisit;
+  locale: Locale;
+  section?: Exclude<StudioSection, 'drafts'>;
+  historyNative?: Pick<HostedBookNative, 'listHistory'>;
+};
+
+function BookRow({
+  book,
+  page,
+  visit,
+  section,
+  locale,
+  historyNative,
+}: InventoryProps & {
+  book: HostedOwnerBook;
+  page: HostedOwnerInventory;
+}) {
+  const options = { locale };
+  const href = hostedOwnerBookHref(book, page.viewer);
+  const history = useMemo(
+    () =>
+      section === 'history' && historyNative
+        ? {
+            native: historyNative,
+            accountId: page.viewer.accountId,
+            catalogueId: book.catalogueId,
+            isCurrent: visit.isCurrent,
+          }
+        : null,
+    [book, page, visit, section, historyNative],
+  );
+  const visibility =
+    book.postVisibility === 'draft'
+      ? m.studio_books_draft({}, options)
+      : book.postVisibility === 'protected'
+        ? m.studio_books_protected({}, options)
+        : m.studio_books_published({}, options);
+  return (
+    <li className="grid min-w-0 gap-2 py-4 wrap-anywhere">
+      <a
+        aria-label={book.title === '' ? m.studio_books_open({ id: book.catalogueId }, options) : undefined}
+        className="w-fit max-w-full font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        href={localizeHref(href, options)}
+      >
+        {book.title ?? m.studio_books_open({ id: book.catalogueId }, options)}
+      </a>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <span>{m.rw_studio_catalogue({ visibility }, options)}</span>
+        <span>
+          {book.publicationId === null ? m.rw_studio_no_release({}, options) : m.rw_studio_release_record({}, options)}
+        </span>
+        <span>
+          {m.rw_studio_created({}, options)}{' '}
+          <time dateTime={book.createdAt}>{new Date(book.createdAt).toLocaleDateString(locale)}</time>
+        </span>
+      </div>
+      {section === 'works' ? (
+        <div className="flex flex-wrap gap-x-5 text-sm">
+          <a
+            className="studio-skip min-h-10"
+            href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}
+          >
+            {m.studio_root_append_entry({}, options)}
+          </a>
+          <a className="studio-skip min-h-10" href={localizeHref(`${href}&points=1`, options)}>
+            {m.studio_draft_point_entry({}, options)}
+          </a>
+          <a
+            className="studio-skip min-h-10"
+            href={localizeHref(`/insights/studio?catalogueId=${encodeURIComponent(book.catalogueId)}`, options)}
+          >
+            {m.rw_insights_title({}, options)}
+          </a>
+        </div>
+      ) : null}
+      {history ? <HostedHistoryDisclosure binding={history} /> : null}
+    </li>
+  );
+}
+
+/** A preview and two tasks share the same bounded owner page and its exact continuation. */
+export function HostedBookInventory(props: InventoryProps) {
+  const { visit, locale, section = 'works' } = props;
+  const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  const page = state.kind === 'ready' ? state.page : state.kind === 'loading' ? state.previous : null;
+  const initial = state.kind === 'loading' && !page && !state.retry;
+  useLoadingFeedback(state.kind === 'loading', initial ? 'cover' : 'activity');
+  const options = { locale };
+  const overview = section === 'overview';
+  const reopen = localizeHref(section === 'history' ? `/studio?section=${section}` : '/studio?books=1', options);
+  const empty =
+    page?.scope.crossHome === 'complete' &&
+    state.kind === 'ready' &&
+    state.cursor === null &&
+    page.nextCursor === null &&
+    !page.items.length;
+  return (
+    <section className="studio-stack" aria-labelledby="studio-books-heading" aria-busy={state.kind === 'loading'}>
+      <div className="studio-section-heading">
+        <h2 className="text-lg font-semibold" id="studio-books-heading">
+          {m.studio_books_heading({}, options)}
+        </h2>
+        {overview ? (
+          <a className="studio-skip min-h-10 text-sm" href={reopen}>
+            {m.studio_account_open_books({}, options)}
+          </a>
+        ) : null}
+      </div>
+      {initial ? (
+        <div role="status" className="grid gap-3">
+          <span className="sr-only">{m.studio_books_loading({}, options)}</span>
+          <Skeleton className="h-5 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
+        </div>
+      ) : null}
+      {state.kind === 'ended' ? (
+        <p role="alert">{m.studio_books_ended({}, options)}</p>
+      ) : state.kind === 'failed' ? (
+        <div className="studio-stack" role="alert">
+          <p>
+            {state.error.kind === 'unavailable' ? m.studio_books_service_unavailable({}, options) : state.error.message}
+          </p>
+          {state.error.kind === 'unavailable' ? (
+            <Button type="button" variant="outline" onClick={() => void visit.load()}>
+              {m.studio_books_retry({}, options)}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {page ? (
+        <>
+          <p className="studio-help" role="status">
+            {page.scope.crossHome === 'complete'
+              ? m.studio_books_complete({}, options)
+              : page.scope.crossHome === 'partial'
+                ? m.studio_books_partial({}, options)
+                : m.studio_books_same_home({}, options)}
+          </p>
+          {page.items.length ? (
+            <>
+              {section === 'history' ? <p className="studio-help">{m.rw_studio_record_help({}, options)}</p> : null}
+              <ol className="min-w-0 divide-y border-t">
+                {(overview ? page.items.slice(0, 3) : page.items).map((book) => (
+                  <BookRow key={book.catalogueId} {...props} section={section} book={book} page={page} />
+                ))}
+              </ol>
+            </>
+          ) : (
+            <p>{empty ? m.studio_books_empty({}, options) : m.studio_books_empty_page({}, options)}</p>
+          )}
+          {empty && section === 'works' ? (
+            <div className="grid gap-2">
+              <p className="studio-help">{m.rw_studio_start_book({}, options)}</p>
+              <a className="studio-skip min-h-10 w-fit" href={localizeHref('/studio?section=create', options)}>
+                {workbenchCopy[locale].newDraft}
+              </a>
+            </div>
+          ) : null}
+          {page.nextCursor !== null && (!overview || !page.items.length) ? (
+            <Button
+              type="button"
+              variant="outline"
+              aria-disabled={state.kind === 'loading'}
+              onClick={() => void visit.next()}
+            >
+              {state.kind === 'loading' ? m.studio_books_loading({}, options) : m.studio_books_more({}, options)}
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+      {!overview &&
+      (state.kind === 'ended' || state.kind === 'failed' || (page && page.scope.crossHome !== 'complete')) ? (
+        <a className="studio-skip min-h-10" href={reopen}>
+          {m.studio_books_reopen({}, options)}
+        </a>
+      ) : null}
+    </section>
+  );
+}

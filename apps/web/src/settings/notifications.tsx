@@ -29,7 +29,7 @@ import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { useSettingsCurrent, useSettingsReadCurrent, useSettingsDisposal } from './settings-session-owner';
 import type { NotificationPreferenceKind } from './notification-target';
 
-const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-7';
+const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-11';
 
 type NotificationFocusAction = 'restore' | 'apply' | 'keep-current' | 'retry' | 'reload';
 type NotificationFocusRequest = {
@@ -382,7 +382,7 @@ export function NotificationsCard({
                       </Field>
                     </FieldLabel>
                     <Button
-                      className="h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere"
+                      className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
                       type="submit"
                       form={formId}
                       size="sm"
