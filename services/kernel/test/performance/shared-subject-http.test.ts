@@ -8,7 +8,8 @@ import {
 } from '../community/community-driver.ts';
 import { aliasProperty, correctCharacter, readCharacter } from '../community/character-journey.ts';
 import { replayJourneys, scoreJourneys, type Journey, type Observation } from './support/scheduled-journeys.ts';
-import { settleJourneyEffects, sharedSubjectClient } from './support/shared-subject.ts';
+import { settleJourneyEffects } from './support/settle-journey-effects.ts';
+import { sharedSubjectClient } from './support/shared-subject.ts';
 
 afterAll(closeCommunityDrivers);
 

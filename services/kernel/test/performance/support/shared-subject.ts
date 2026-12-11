@@ -4,41 +4,12 @@ import classics from '../../../../../fixtures/literature/classics.json';
 import type { Account, Command, CommunityDriver, Fixture, Realm } from '../../../../../specs/community-driver.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
-import { queryCommunityDatabase } from '../../community/community-driver.ts';
+import { settleJourneyEffects } from './settle-journey-effects.ts';
 import { characterRequest, createCharacterWork } from '../../community/character-journey.ts';
 
 type Post = { id: string; revisionId: string; sha256: string };
 type Thread = { id: string; firstPost: Post };
 type Revision = { revisionId: string };
-
-// Only the effects and links cursors and their user work must drain between phases.
-// Ordinary scheduled maintenance keeps running. Count it independently, including failures.
-export async function settleJourneyEffects() {
-  const until = Date.now() + 90_000;
-  for (;;) {
-    const [status] = await queryCommunityDatabase<{
-      behind: number;
-      pending: number;
-      maintenance: number;
-      failed: number;
-    }>(`WITH outstanding AS (
-      SELECT status, queue_name FROM dbos.workflow_status WHERE status <> 'SUCCESS'
-    )
-    SELECT (
-      SELECT count(*)::integer FROM core.partition p
-      CROSS JOIN (VALUES ('effects'::text), ('semantic_links'::text)) AS c(name)
-      LEFT JOIN core.consumer_checkpoint k ON k.partition_no=p.partition_no AND k.consumer=c.name
-      WHERE p.position > COALESCE(k.position,0)
-    ) AS behind,
-    count(*) FILTER (WHERE queue_name IS DISTINCT FROM 'maintenance' AND status <> 'DELAYED')::integer AS pending,
-    count(*) FILTER (WHERE queue_name = 'maintenance')::integer AS maintenance,
-    count(*) FILTER (WHERE status IN ('ERROR','MAX_RECOVERY_ATTEMPTS_EXCEEDED','CANCELLED'))::integer AS failed
-    FROM outstanding`);
-    if (status && !status.failed && !status.behind && !status.pending) return status;
-    if (status?.failed || Date.now() >= until) throw new Error(`Unsettled journey work ${JSON.stringify(status)}`);
-    await Bun.sleep(100);
-  }
-}
 
 export function sharedSubjectClient(driver: CommunityDriver, people: Fixture) {
   const { owner, member, subjectOwner } = people;
