@@ -7,7 +7,6 @@ the [task index](README.md). Never replay old queues or treat a stopped check as
 | Owner | Evidence to reconcile | Smallest useful new check if still missing |
 | --- | --- | --- |
 | [Content](../../goals/content.md) and Studio | CI-BOOK-01 and STUDIO-BOOK-CATALOGUE-BIND already cover stale preparation, activation and public discovery. | Check that a sealed, ordered release retains historical chapter identity across account homes and a later source restriction. |
-| [Search](../../goals/search.md) | Restrict earlier broad Search proposals to admitted Book, Series and Edition discovery. | Delay a committed visibility reduction and verify that stale results cannot disclose the withdrawn Book. |
 | [Imports](../../goals/imports.md) and [Semantic](../../goals/semantic.md) | Use on-demand contributions. Discard the old requirement for a bulk four-provider run. | Take one selected record through a cited proposal, an independent current read and eligible Book discovery. Check correction resubmission only if rejection loses its evidence. |
 | [Accounts](../../goals/accounts.md) and community | Compare the ordinary membership fixture with the mounted Realm receipt in CI-QA-03. | Exercise the uncovered membership transition through Website credentials and read the resulting authority as each participant. |
 | [Web](../../goals/web.md) and [Library](../../goals/library.md) | Compare current Collection previews with the earlier oversized cover report. | On phone and desktop, check long titles, missing covers and the next usable control in the same card grid. |

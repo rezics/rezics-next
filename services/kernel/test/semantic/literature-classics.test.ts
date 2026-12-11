@@ -7,6 +7,7 @@ import type {
   Json,
   Labels,
   Part,
+  SemanticDriver,
   Statement,
   StatementInput,
   Subject,
@@ -32,7 +33,17 @@ function publicationYear(book: Classic) {
   return { time: `+${book.year}-00-00T00:00:00Z`, precision: 9, calendarmodel: gregorian };
 }
 
-function bookInput(book: Classic, author: string, characters: readonly string[], topics: readonly string[] = []) {
+function classifications(book: Classic, ids?: ReadonlyMap<string, string>) {
+  const statements: Record<string, StatementInput[]> = {};
+  for (const concept of Object.values(classics.concepts)) {
+    if (!concept.works.includes(book.id)) continue;
+    const target = ids ? ids.get(concept.id)! : concept.id;
+    (statements[concept.property] ??= []).push(cited(concept.property, target, book.source));
+  }
+  return statements;
+}
+
+function bookInput(book: Classic, author: string, characters: readonly string[], ids?: ReadonlyMap<string, string>) {
   return {
     type: bookType,
     labels: book.title,
@@ -41,8 +52,10 @@ function bookInput(book: Classic, author: string, characters: readonly string[],
       'schema:author': [cited('schema:author', author, book.source)],
       'schema:datePublished': [cited('schema:datePublished', publicationYear(book), book.source)],
       'schema:inLanguage': [cited('schema:inLanguage', book.language, book.source)],
-      [appearanceProperty]: characters.map((id) => cited(appearanceProperty, id, book.source)),
-      ...(topics.length ? { 'schema:keywords': topics.map((id) => cited('schema:keywords', id, book.source)) } : {}),
+      ...(characters.length
+        ? { [appearanceProperty]: characters.map((id) => cited(appearanceProperty, id, book.source)) }
+        : {}),
+      ...classifications(book, ids),
     },
   };
 }
@@ -81,13 +94,29 @@ test('all shared classics use released Book facts and sourced Character relation
   }
 });
 
-test('native readers recover the classic work, its cast, and exact sourced Character relationships', async () => {
+async function expectReverseWorks(driver: SemanticDriver, id: string, property: string, expected: string[]) {
+  const path = `/v1/subjects/${id}/links?${new URLSearchParams({ property, type: bookType, limit: '12' })}`;
+  const deadline = performance.now() + 15_000;
+  for (;;) {
+    const result = await driver.request('anonymous', 'GET', path);
+    expectStatus(result, 200, `reverse ${property}`);
+    const ids = (result.body.links as { subject: string }[]).map(({ subject }) => subject);
+    if (ids.length >= expected.length || performance.now() >= deadline) {
+      expect(ids.sort()).toEqual(expected.toSorted());
+      expect(result.body.next).toBeNull();
+      return;
+    }
+    await Bun.sleep(50);
+  }
+}
+
+test('readers find four classics by family ID across a rename, distinct schemes and genres, and recover sourced cast relationships', async () => {
   const book = classics.works.find(({ key }) => key === 'les-miserables')!;
   const { createSemanticDriver } = await import('./outcome-driver.ts');
   const driver = await createSemanticDriver(undefined, { strictCleanup: true });
   const key = () => ({ 'Idempotency-Key': `"${randomUUID()}"` });
 
-  async function create(input: { type: string; labels: Labels }) {
+  async function create(input: { type: string; labels: Labels; statements?: Record<string, StatementInput[]> }) {
     const result = await driver.request('editor', 'POST', '/v1/subjects', input, key());
     expectStatus(result, 201, `create ${input.labels.en ?? input.type}`);
     return (result.body.subject as Subject).id;
@@ -153,9 +182,18 @@ test('native readers recover the classic work, its cast, and exact sourced Chara
   }
 
   try {
-    const author = await create({ type: 'schema:Person', labels: book.author.label });
-    const topics = [];
-    for (const label of book.topics) topics.push(await create({ type: 'skos:Concept', labels: { en: label } }));
+    // Bind each reviewed fixture identity once to its native ID, independently of its labels.
+    const ids = new Map<string, string>();
+    for (const scheme of classics.schemes)
+      ids.set(scheme.id, await create({ type: 'skos:ConceptScheme', labels: scheme.labels }));
+    const createConcept = (labels: Labels, scheme: string) =>
+      create({
+        type: 'skos:Concept',
+        labels,
+        statements: { 'skos:inScheme': [cited('skos:inScheme', scheme, classics.classificationSource)] },
+      });
+    for (const concept of Object.values(classics.concepts))
+      ids.set(concept.id, await createConcept(concept.labels, ids.get(concept.scheme)!));
 
     const propertySamples = ['wdt:P22', 'wdt:P25', 'wdt:P26', 'wdt:P3373', 'rezics:characterRival'];
     const samples = propertySamples.map((property) =>
@@ -163,12 +201,59 @@ test('native readers recover the classic work, its cast, and exact sourced Chara
         (relation) => relation.property === property && (property !== 'wdt:P26' || relation.spoiler),
       )!,
     );
-    const byFixtureId = new Map<string, string>();
     const requiredCharacters = new Set(samples.flatMap(({ from, to }) => [from, to]));
     for (const { id, label } of book.characters)
-      if (requiredCharacters.has(id)) byFixtureId.set(id, await create({ type: characterType, labels: label }));
-    const cast = [...byFixtureId.values()];
-    const bookId = await create(bookInput(book, author, cast, topics));
+      if (requiredCharacters.has(id)) ids.set(id, await create({ type: characterType, labels: label }));
+    const cast = [...requiredCharacters].map((id) => ids.get(id)!);
+    for (const work of classics.works) {
+      const author = await create({ type: 'schema:Person', labels: work.author.label });
+      ids.set(work.author.id, author);
+      ids.set(work.id, await create(bookInput(work, author, work === book ? cast : [], ids)));
+    }
+    const author = ids.get(book.author.id)!;
+    const bookId = ids.get(book.id)!;
+    const { familyRelationships: family, historicalFiction: history } = classics.concepts;
+    const familyId = ids.get(family.id)!;
+    const historyId = ids.get(history.id)!;
+    const works = classics.works.map(({ id }) => ids.get(id)!);
+    expect(works).toHaveLength(4);
+    const warAndPeace = classics.works.find(({ key }) => key === 'war-and-peace')!;
+
+    // A second scheme uses the same labels on a different work. Neither ID selects the other.
+    const otherScheme = await create({ type: 'skos:ConceptScheme', labels: { en: 'Independent reading topics' } });
+    const namesake = await createConcept(family.labels, otherScheme);
+    const otherWork = await create({
+      type: bookType,
+      labels: { en: 'Independent reader' },
+      statements: { 'schema:keywords': [snak('schema:keywords', namesake)] },
+    });
+    await expectReverseWorks(driver, namesake, 'schema:keywords', [otherWork]);
+    await expectReverseWorks(driver, familyId, 'schema:keywords', works);
+    await expectReverseWorks(driver, historyId, 'schema:genre', [ids.get(warAndPeace.id)!]);
+    await expectReverseWorks(driver, historyId, 'schema:keywords', []);
+    await expectReverseWorks(driver, familyId, 'schema:genre', []);
+    for (const [id, scheme] of [
+      [familyId, ids.get(family.scheme)!],
+      [namesake, otherScheme],
+      [historyId, ids.get(history.scheme)!],
+    ] as const) {
+      const membership = await readRelations(id, 'skos:inScheme');
+      expect(membership.map(({ summary }) => summary.id)).toEqual([scheme]);
+    }
+
+    const labels = { en: 'Family ties', 'zh-Hant': '親情與家庭' };
+    const renamed = await driver.request(
+      'editor',
+      'PATCH',
+      `/v1/subjects/${familyId}/terms`,
+      { labels },
+      { ...key(), 'If-Match': '"1"' },
+    );
+    expectStatus(renamed, 200, 'rename family in two languages');
+    const revised = await driver.request('anonymous', 'GET', `/v1/subjects/${familyId}`);
+    expectStatus(revised, 200, 'read renamed family');
+    expect(revised.body.subject).toMatchObject({ id: familyId, labels });
+    await expectReverseWorks(driver, familyId, 'schema:keywords', works);
 
     const workRead = await driver.request('anonymous', 'GET', `/v1/subjects/${bookId}`);
     expectStatus(workRead, 200, 'read classic book');
@@ -177,7 +262,14 @@ test('native readers recover the classic work, its cast, and exact sourced Chara
     expect(readable.statements['schema:author']?.[0]?.value.content).toBe(author);
     expect(readable.statements['schema:inLanguage']?.[0]?.value.content).toBe(book.language);
     expect(readable.statements['schema:datePublished']?.[0]?.value.content).toEqual(publicationYear(book));
-    expect(readable.statements['schema:keywords']?.map((row) => row.value.content).sort()).toEqual(topics.sort());
+    const keywords = readable.statements['schema:keywords']!;
+    const expected = classifications(book, ids)['schema:keywords']!;
+    expect(keywords.map((row) => row.value.content).sort()).toEqual(expected.map((row) => row.value.content).sort());
+    expectCitation(
+      keywords.find((row) => row.value.content === familyId)!,
+      book.source,
+    );
+    expect(workRead.body.related).toMatchObject({ [familyId]: { labels } });
     expectCitation(readable.statements['schema:author']![0]!, book.source);
     const authorRead = await driver.request('anonymous', 'GET', `/v1/subjects/${author}`);
     expectStatus(authorRead, 200, 'read classic author');
@@ -192,8 +284,8 @@ test('native readers recover the classic work, its cast, and exact sourced Chara
     }
 
     for (const relation of samples) {
-      const holder = byFixtureId.get(relation.from)!;
-      const target = byFixtureId.get(relation.to)!;
+      const holder = ids.get(relation.from)!;
+      const target = ids.get(relation.to)!;
       const statement = relationship(relation, target);
       const statementId = await adopt(holder, statement);
       const row = await waitForRelationship(holder, relation.property, statementId);
