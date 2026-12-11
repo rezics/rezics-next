@@ -16,6 +16,7 @@ import { subjectPageMessages } from '../../features/pages/route-support';
 import { projectReadingDocument } from '../../features/pages/reading-overview';
 import definitions from '../../kernel/recorded/definitions-release.json';
 import { classicSubjectRead } from '../../kernel/fixtures/classic-books';
+import { reviewSubjectRead } from '../../kernel/fixtures/collection-showcase';
 import { PageVisitBinding } from '../../subject/page-visit-binding';
 import type { SampleBookWork } from '../../zones/previews/books';
 
@@ -40,7 +41,7 @@ const profileId = profileDigest(profile);
 export function sampleBookOverview(work: SampleBookWork, locale: string): SubjectPageData {
   const id = work.subjectId;
   const plan = planReads(platformRegistry, document as CompositionDocument, { subject: id, context });
-  const read = classicSubjectRead(id, locale, context.id);
+  const read = reviewSubjectRead(id, locale) ?? classicSubjectRead(id, locale, context.id);
   return {
     subject: id,
     context,

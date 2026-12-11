@@ -85,8 +85,10 @@ Add an external addon or service when a proven review or test requirement needs 
 
 ## Collection size and layout
 
-For a collection that grows with account activity, membership or catalogue size, publish a sparse scenario and a
-large scenario in the same story family. Choose hundreds of distinct records for the large scenario and exercise
+In the default browsing story, populate the ordinary visible shelves, grids and lists with distinct records.
+Give each overflowing shelf enough items to reach its continuation at the supported desktop width. Show empty
+and sparse collections as separate states. For a collection that grows with account activity, membership or
+catalogue size, publish a sparse scenario and a large scenario in the same story family. Choose hundreds of distinct records for the large scenario and exercise
 several real page boundaries. Use the normal route or component and a contract-shaped producer fixture. The
 producer returns the requested window and a working continuation. Include varied row text, long identifiers,
 optional fields and the partial final page when those states affect the layout.

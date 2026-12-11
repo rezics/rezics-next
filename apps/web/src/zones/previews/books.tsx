@@ -8,6 +8,13 @@ import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import classics from '../../../../../fixtures/literature/classics.json';
 import { BookCard, bookCoverProps } from '../../books/book-card';
+import {
+  reviewArchiveBooks,
+  reviewBooks,
+  reviewCover,
+  reviewId,
+  type ReviewItem,
+} from '../../kernel/fixtures/collection-showcase';
 import { DiscoveryHome, type DiscoveryHomeData } from './discovery-home';
 import { SampleCataloguePage, type SampleCatalogue } from './sample-catalogue';
 import {
@@ -35,7 +42,7 @@ const topics: Record<string, string> = {
 type SampleBookCover = NonNullable<NonNullable<SubjectRead['summary']>['cover']>;
 export type SampleBookWork = SampleWork & { subjectId: string; cover: SampleBookCover | null };
 
-const works = classics.works.map((work): SampleBookWork => {
+const classicWorks = classics.works.map((work): SampleBookWork => {
   const cover: SampleBookCover | null = work.cover
     ? {
         media: work.cover.media,
@@ -68,12 +75,51 @@ const redChamber = 'dream-of-the-red-chamber';
 const warAndPeace = 'war-and-peace';
 const lesMiserables = 'les-miserables';
 const ulysses = 'ulysses';
+const atlas = reviewId(1);
+const garden = reviewId(2);
+const trains = reviewId(3);
+const repairs = reviewId(4);
+const islands = reviewId(5);
+const lighthouse = reviewId(6);
+const letters = reviewId(7);
+const missingCover = reviewId(8);
+
+const reviewTopics: Readonly<Record<string, readonly string[]>> = {
+  [atlas]: ['city', 'society'],
+  [garden]: ['family', 'city'],
+  [trains]: ['society'],
+  [repairs]: ['city', 'society'],
+  [islands]: ['society'],
+  [lighthouse]: ['society'],
+  [letters]: ['family'],
+};
+
+function reviewWork(entry: ReviewItem, intents: readonly string[]): SampleBookWork {
+  const cover = reviewCover(entry);
+  return {
+    id: entry.id,
+    subjectId: entry.id,
+    title: entry.labels.en!,
+    creator: entry.creator?.label ?? '',
+    summary: entry.description,
+    intent: intents[0] ?? '',
+    intents,
+    category: intents.map((topic) => topics[topic]).join(' · '),
+    modes: [],
+    cover,
+    ...(cover ? { art: coverSrc(cover.media, 'webp', 320) } : {}),
+  };
+}
+
+const fictionalWorks = reviewBooks.map((entry) => reviewWork(entry, reviewTopics[entry.id] ?? []));
+const archiveWorks = reviewArchiveBooks.map((entry) => reviewWork(entry, []));
+const works = [...classicWorks, ...fictionalWorks, ...archiveWorks];
 const byId = new Map(works.map((work) => [work.id, work]));
 const topicOptions = Object.entries(topics).map(([id, label]) => ({ id, label }));
 const catalogue = {
   path: 'works',
   title: 'All Books',
-  description: 'Browse classic novels by title, author or topic.',
+  description: 'Browse books by title, author or topic.',
   works,
   intent: { label: 'Topic', options: topicOptions },
 } satisfies SampleCatalogue;
@@ -94,30 +140,76 @@ function bookEntries(...ids: string[]): SampleEntry[] {
   return sampleEntries(ids.map((id) => byId.get(id)!));
 }
 
-lists.set('works/new', { title: 'New to this Zone', entries: bookEntries(ulysses, warAndPeace) });
+function readingEntry(id: string, note: string): SampleEntry {
+  return { work: byId.get(id)!, note };
+}
+
+const fictionReading = [
+  readingEntry(atlas, 'Start with the apprentice’s first chart of the harbour.'),
+  readingEntry(garden, 'Read the opening letter before the sisters return to the garden.'),
+  readingEntry(trains, 'Begin with the first passenger and compare how the next one remembers the summer.'),
+  readingEntry(repairs, 'Follow the first object brought to the repair shop.'),
+  readingEntry(islands, 'Start with the borrowed book that gives the translator her first clue.'),
+  readingEntry(lighthouse, 'Begin with the keeper’s first night on duty.'),
+  readingEntry(letters, 'Read the opening letter as an introduction to the family.'),
+  readingEntry(missingCover, 'Keep this title on the list while its catalogue record is being completed.'),
+];
+
+lists.set('works/new', {
+  title: 'New to this Zone',
+  entries: bookEntries(
+    ulysses,
+    warAndPeace,
+    atlas,
+    garden,
+    trains,
+    repairs,
+    islands,
+    lighthouse,
+    letters,
+    missingCover,
+    ...archiveWorks.slice(0, 2).map(({ id }) => id),
+  ),
+});
 lists.set('works/updates', {
   title: 'Explore the contents',
   entries: [
-    { work: byId.get(redChamber)!, note: '120 chapters in the Cheng–Jia edition' },
-    { work: byId.get(ulysses)!, note: '18 episodes in the 1922 novel' },
+    readingEntry(redChamber, '120 chapters in the Cheng–Jia edition'),
+    readingEntry(ulysses, '18 episodes in the 1922 novel'),
+    readingEntry(warAndPeace, 'The four volumes follow the families through the Napoleonic wars.'),
+    readingEntry(lesMiserables, 'The five volumes begin with Fantine and end with Jean Valjean.'),
+    ...fictionReading,
   ],
 });
 lists.set(chapterPath, {
   title: 'A chapter at a time',
   entries: [
-    { work: byId.get(ulysses)!, note: 'Start with Telemachus, the first of 18 episodes.' },
-    { work: byId.get(lesMiserables)!, note: 'Start with Fantine, the first of five volumes.' },
+    readingEntry(ulysses, 'Start with Telemachus, the first of 18 episodes.'),
+    readingEntry(lesMiserables, 'Start with Fantine, the first of five volumes.'),
+    ...fictionReading.slice(0, 7),
   ],
 });
 lists.set('works/finished', {
   title: 'Completed works',
-  entries: bookEntries(redChamber, warAndPeace, lesMiserables, ulysses),
+  entries: bookEntries(
+    redChamber,
+    warAndPeace,
+    lesMiserables,
+    ulysses,
+    letters,
+    lighthouse,
+    islands,
+    repairs,
+    garden,
+    atlas,
+    ...archiveWorks.slice(2, 4).map(({ id }) => id),
+  ),
 });
 lists.set(collectionPath, {
   title: 'Families and their cities',
   description:
-    'Three novels about households shaped by the places around them, from the Jia estate to the streets of Paris and Dublin.',
-  entries: bookEntries(redChamber, lesMiserables, ulysses),
+    'Six stories about households shaped by the places around them, from the Jia estate and the streets of Paris to a railway garden and a harbour repair shop.',
+  entries: bookEntries(redChamber, lesMiserables, ulysses, garden, repairs, letters),
 });
 lists.set(guidePath, {
   title: 'Explore the classics',
@@ -142,6 +234,8 @@ const featured = [
   feature(redChamber, guidePath),
   feature(warAndPeace, 'works/finished'),
   feature(lesMiserables, collectionPath),
+  feature(atlas, 'works/new'),
+  feature(garden, 'works/updates'),
 ];
 const categories = [
   ...topicOptions.map(({ id }) => shelf(`works/${id}`)),
@@ -326,7 +420,12 @@ function BookHomeSections({ visit, zone }: { visit: SampleVisit; zone: SampleZon
               {chapters.title}
             </BookHomeLink>
           </h2>
-          <BookReadingEntries list={chapters} visit={visit} path={chapterPath} headingLevel={3} />
+          <BookReadingEntries
+            list={{ ...chapters, entries: chapters.entries.slice(0, 4) }}
+            visit={visit}
+            path={chapterPath}
+            headingLevel={3}
+          />
         </section>
         <section aria-labelledby="book-home-guide" className="books-home-guide">
           <h2 id="book-home-guide">
@@ -394,9 +493,11 @@ function BookDetail({
         <ArrowLeft data-icon="inline-start" aria-hidden="true" />
         {back.label}
       </Button>
-      <p className="text-muted-foreground mb-4 text-sm">
-        {work.creator} · {work.category}
-      </p>
+      {(work.creator || work.category) && (
+        <p className="text-muted-foreground mb-4 text-sm">
+          {[work.creator, work.category].filter(Boolean).join(' · ')}
+        </p>
+      )}
       {renderOverview ? (
         renderOverview(work)
       ) : (

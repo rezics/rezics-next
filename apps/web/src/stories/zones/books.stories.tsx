@@ -28,7 +28,8 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Browse the Books Zone sample catalogue and open the shared Book overview for a selected work.',
+        component:
+          'Browse a populated Books Zone, page through its catalogue and open the shared Book overview for a selected work.',
       },
     },
   },
@@ -59,13 +60,17 @@ export const HomeReadingDiscovery: Story = {
     await userEvent.click(featured.getByRole('button', { name: 'Next slide' }));
     await expect(await featured.findByRole('heading', { name: 'War and Peace' })).toBeVisible();
 
+    const shelf = canvas.getByRole('region', { name: 'New to this Zone' });
+    await expect(shelf.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(12);
+    await expect(shelf.scrollWidth).toBeGreaterThan(shelf.clientWidth);
+
     const topicLinks = within(await canvas.findByRole('navigation', { name: 'Browse by topic' }));
     const reading = canvas.getByRole('region', { name: 'A chapter at a time' });
     expect(reading.querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', '5:7');
     expect(within(reading).getByRole('heading', { name: 'Ulysses', level: 3 })).toBeVisible();
     const selection = canvas.getByRole('region', { name: 'Families and their cities' });
     const covers = Array.from(selection.querySelectorAll('[data-slot="cover"]'));
-    expect(covers).toHaveLength(3);
+    expect(covers).toHaveLength(6);
     for (const cover of covers) {
       await expect(cover).toHaveAttribute('data-ratio', '5:7');
       await expect(cover.getBoundingClientRect().height).toBeLessThanOrEqual(168);
@@ -76,7 +81,7 @@ export const HomeReadingDiscovery: Story = {
     await userEvent.click(topicLinks.getByRole('link', { name: 'City life' }));
     await canvas.findByRole('heading', { name: 'City life', level: 1 });
     const results = within(canvas.getByRole('list', { name: 'Book results' }));
-    expect(results.getAllByRole('listitem')).toHaveLength(2);
+    expect(results.getAllByRole('listitem')).toHaveLength(5);
     expect(results.getByRole('heading', { name: 'Les Misérables', level: 2 })).toBeVisible();
     await userEvent.click(results.getByRole('link', { name: 'Les Misérables' }));
     await canvas.findByRole('heading', { name: 'Les Misérables', level: 1 });
@@ -112,6 +117,7 @@ export const IndexBookReturn: Story = {
     const zonePath = `/${getLocale()}/zones/preview/books`;
     await heading('All Books');
     const results = within(canvas.getByRole('list', { name: 'Book results' }));
+    expect(canvas.queryByRole('navigation', { name: 'Result pages' })).not.toBeInTheDocument();
     const book = results.getByRole('link', { name: title });
     expect(results.getByRole('listitem').querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', '5:7');
     expect(book).toHaveAttribute('href', `${zonePath}/works/book/dream-of-the-red-chamber?q=chamber`);
@@ -132,6 +138,49 @@ export const IndexBookReturn: Story = {
     await heading('Books');
   },
 };
+export const CataloguePageReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { path: 'works' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('244 results');
+    const pageLinks = () => within(canvas.getByRole('navigation', { name: 'Result pages' }));
+    const results = () => within(canvas.getByRole('list', { name: 'Book results' }));
+    const titles = () =>
+      results()
+        .getAllByRole('link')
+        .map((link) => link.textContent!);
+
+    const first = titles();
+    await expect(first).toHaveLength(12);
+    await expect(first).toContain('The Atlas of Quiet Harbours');
+    await expect(first).toContain('A Map Still Unfolding');
+
+    await userEvent.click(pageLinks().getByRole('button', { name: 'Next page' }));
+    await waitFor(() =>
+      expect(pageLinks().getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'),
+    );
+    await expect(titles()).toHaveLength(12);
+    await expect(titles().filter((title) => first.includes(title))).toHaveLength(0);
+
+    await userEvent.click(pageLinks().getByRole('button', { name: 'Page 21' }));
+    await waitFor(() =>
+      expect(pageLinks().getByRole('button', { name: 'Page 21' })).toHaveAttribute('aria-current', 'page'),
+    );
+    await expect(pageLinks().queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
+    const last = titles();
+    await expect(last).toHaveLength(4);
+    const title = last[0]!;
+    await userEvent.click(results().getByRole('link', { name: title }));
+    await canvas.findByRole('heading', { name: title, level: 1 });
+    await userEvent.click(canvas.getByRole('link', { name: 'Back to Books catalogue' }));
+    await waitFor(() => {
+      expect(titles()).toEqual(last);
+      expect(results().getByRole('link', { name: title }).closest('li')).toHaveFocus();
+    });
+  },
+};
+
 export const HomeTabCarousel: Story = {
   tags: ['!dev', 'interaction'],
   decorators: [
@@ -154,6 +203,7 @@ export const HomeTabCarousel: Story = {
     await userEvent.click(tabs.getByRole('tab', { name: 'Completed works' }));
     const completed = within(await canvas.findByRole('tabpanel', { name: 'Completed works' }));
     const row = completed.getByRole('region', { name: 'Completed works' });
+    await expect(row.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(12);
     const next = completed.getByRole('button', { name: 'Next books' });
     await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'false'));
     await expect(next).toHaveAttribute('aria-controls', row.id);
@@ -163,8 +213,12 @@ export const HomeTabCarousel: Story = {
 
     await userEvent.click(tabs.getByRole('tab', { name: 'Contents' }));
     const contentsPanel = within(await canvas.findByRole('tabpanel', { name: 'Contents' }));
-    const contents = within(contentsPanel.getByRole('region', { name: 'Contents' }));
-    await expect(contentsPanel.getByRole('button', { name: 'Next books' })).toHaveAttribute('aria-disabled', 'true');
+    const contentsRow = contentsPanel.getByRole('region', { name: 'Contents' });
+    await expect(contentsRow.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(12);
+    await waitFor(() =>
+      expect(contentsPanel.getByRole('button', { name: 'Next books' })).toHaveAttribute('aria-disabled', 'false'),
+    );
+    const contents = within(contentsRow);
     const title = 'Dream of the Red Chamber';
     await userEvent.click(contents.getByRole('link', { name: title }));
     const results = within(await canvas.findByRole('list', { name: 'Book results' }));

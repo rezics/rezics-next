@@ -8,9 +8,9 @@ the collection selection are independent URL parameters.
 
 Books uses the shared carousel with a standalone portrait cover beside the title, author and synopsis at phone
 and desktop widths. Its catalogue shortcut leads to All Books. The four tabs use the shared `CoverRow`, with
-responsive tiles up to 7 rem wide. Below the tabs, compact topic links open scoped
-catalogues, a themed selection pairs three covers at the same maximum width with its editorial rationale, and the
-reading sections distinguish chapter entry notes from the classics guide. The reusable
+responsive tiles up to 7 rem wide. The default, contents and completed shelves each show 12 distinct books.
+Below the tabs, compact topic links open scoped catalogues, a themed selection pairs six covers with its
+editorial rationale, and the reading sections distinguish chapter entry notes from the classics guide. The reusable
 [`BookCard`](../../books/book-card.tsx) keeps a 5:7 cover frame in both tiles and compact reading rows. Scoped work visits
 return to the issuing list or home section. The preview catalogue uses the shared filter form, numbered navigation
 and result window. The preview supplies the normalized selection and return fragment.
@@ -26,8 +26,11 @@ Each sample sets light and dark palettes for the whole shell content pane, inclu
 the centred grid. Cards have their own surface fill and use focus outlines for keyboard navigation.
 The shell header and left rail use the existing site palette. [Reddit community](https://www.reddit.com/r/SoraNoOtoshimono/)
 
-The Books preview uses sourced classic works. The other discovery homes use fictional fixtures. All run inside the Web
-application shell on development-only preview routes. The Zone Directory and Realm Directory stories also exercise
+The Books preview combines four sourced classics with 240 fictional subjects from the shared collection showcase
+fixture. The first catalogue page includes the classics and individually authored fictional books. The archive
+fills the later pages, including a partial final page, and each title opens its own Book overview. These fixtures
+also supply long and multilingual titles and optional artwork and author data. The other discovery homes use
+fictional fixtures. All run inside the Web application shell on development-only preview routes. The Zone Directory and Realm Directory stories also exercise
 the installed directory reads in their Public Home and Catalogue cases.
 
 ## Navigation
