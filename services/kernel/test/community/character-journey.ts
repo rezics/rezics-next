@@ -95,18 +95,21 @@ export async function selectStatement(
   property = aliasProperty,
 ) {
   const path = `/v1/subjects/${characterId}`;
+  const start = performance.now();
   await characterRequest(driver, {
     method: 'POST',
     path: `${path}/candidates/${candidate}:accept`,
     actor: reviewer,
     body: { context, expected_head: null },
   });
+  const accepted = performance.now();
   const query = new URLSearchParams({ context, property });
   const list = await characterRequest<{ adoption: { head: number } | null }>(driver, {
     method: 'GET',
     path: `${path}/candidates?${query}`,
     actor: reviewer,
   });
+  const listed = performance.now();
   await characterRequest(driver, {
     method: 'POST',
     path: `${path}:adopt`,
@@ -119,6 +122,7 @@ export async function selectStatement(
       expected_head: list.adoption?.head ?? null,
     },
   });
+  return { acceptMs: accepted - start, listMs: listed - accepted, adoptMs: performance.now() - listed };
 }
 
 export async function proposeAlias(driver: CommunityDriver, characterId: string, editor: Account, pair = 0) {

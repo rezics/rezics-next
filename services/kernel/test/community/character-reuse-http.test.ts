@@ -63,12 +63,28 @@ test('a visitor can read a cited Character before two independent Realms adopt i
     }),
   );
   const verifyWork = async () => {
+    const start = performance.now(),
+      before = observer.records.length;
     const links = await characterRequest<{ links: { subject: string }[] }>(driver, {
       actor: null,
       method: 'GET',
       path: `${subjectPath}/links?property=schema%3Acharacter&limit=2`,
     });
+    const found = performance.now(),
+      middle = observer.records.length;
     expect(links.links.map((link) => link.subject)).toEqual([workId]);
+    const work = await readCharacter(driver, links.links[0]!.subject);
+    const opened = performance.now();
+    expect(work.statements['schema:character']?.map(({ value }) => value.content)).toEqual([characterId]);
+    console.info(
+      'character-link',
+      JSON.stringify({
+        lookupMs: found - start,
+        lookupSql: middle - before,
+        openMs: opened - found,
+        openSql: observer.records.length - middle,
+      }),
+    );
   };
   await verifyWork();
   const openPage = async () => {
@@ -92,6 +108,8 @@ test('a visitor can read a cited Character before two independent Realms adopt i
         includeInFeed: false,
       }));
     const samples: number[][] = [];
+    const pageStatements: Record<string, number> = {};
+
     for (let i = 0; i < 12; i++) {
       const offset = observer.records.length;
       const start = performance.now();
@@ -117,9 +135,17 @@ test('a visitor can read a cited Character before two independent Realms adopt i
         performance.now() - pageStart,
         observer.records.length - pageOffset,
       ]);
+      // Keep source names only. Never record a statement's parameters, viewer or cursor.
+      for (const { statement } of observer.records.slice(pageOffset)) {
+        const source = /\/\*file='([^']+)'\*\//.exec(statement)?.[1];
+        const name = source
+          ? decodeURIComponent(source)
+          : (/^\s*(begin|commit|rollback|set)\b/i.exec(statement)?.[1]?.toUpperCase() ?? 'inline');
+        pageStatements[name] = (pageStatements[name] ?? 0) + 1;
+      }
       expect(entry).toEqual(original);
     }
-    console.info('character-reuse', JSON.stringify({ adoptionCount: realms.length, samples }));
+    console.info('character-reuse', JSON.stringify({ adoptionCount: realms.length, samples, pageStatements }));
   };
   await sample();
   const adopt = async (title: string) => {
@@ -228,7 +254,8 @@ test('a visitor can read a cited Character before two independent Realms adopt i
       method: 'GET',
       path: `${subjectPath}/revisions/${revision}`,
     });
-  expect(await explain()).toMatchObject({
+  const proposedReading = await measured(explain);
+  expect(proposedReading.result).toMatchObject({
     revision: { kind: 'propose', revision },
     change: { candidate, reading: { selected: false, decision: null, rank: null } },
   });
@@ -274,7 +301,15 @@ test('a visitor can read a cited Character before two independent Realms adopt i
       after,
     }),
   );
-  expect(await explain()).toMatchObject({
+  const currentReading = await measured(explain);
+  console.info(
+    'character-history',
+    JSON.stringify({
+      before: { ms: proposedReading.ms, sql: proposedReading.sql },
+      after: { ms: currentReading.ms, sql: currentReading.sql },
+    }),
+  );
+  expect(currentReading.result).toMatchObject({
     change: { candidate, reading: { selected: true, decision: { verdict: 'accept' }, rank: 'preferred' } },
   });
   const history = await characterRequest<{ candidates: Candidate[] }>(driver, {

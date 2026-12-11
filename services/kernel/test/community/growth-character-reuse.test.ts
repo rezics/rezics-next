@@ -4,6 +4,8 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { adjustReferenceCount, communities, references } from './character-populations.ts';
+import { bootstrapProfile } from '../../src/presentation/profiles.ts';
+import { platformProfile } from '../../src/presentation/setup.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { checkGrowth, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
 import { closeCommunityDrivers, communityFixtureRuntime, createCommunityDriver, worker } from './community-driver.ts';
@@ -90,6 +92,7 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
   const driver = await createCommunityDriver();
   const { owner, subjectOwner } = await driver.provision();
   const { system } = communityFixtureRuntime();
+  await bootstrapProfile(system.database.pool, platformProfile());
   const { characterId, workId, statementId } = await createCharacterWork(driver, subjectOwner);
   const first = await adoptCharacter(driver, owner, characterId, 'Reading club');
   const second = await adoptCharacter(driver, owner, characterId, 'Character archive');
@@ -119,6 +122,21 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
         `/links?property=${encodeURIComponent(property)}&limit=1`,
       );
       expect(links.map(({ subject }) => subject)).toEqual([workId]);
+      const response = await app.handle(
+        new Request('https://content.test/v1/pages:read', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ target: { subject: characterId }, languages: ['zh-Hant'] }),
+        }),
+      );
+      expect(response.status).toBe(200);
+      const page = (await response.json()) as {
+        reads: Record<string, { status: number; body?: { subject?: typeof subject } }>;
+      };
+      const current = Object.values(page.reads).find(
+        ({ status, body }) => status === 200 && body?.subject?.id === characterId,
+      );
+      expect(current?.body?.subject?.statements[aliasProperty]).toEqual(subject.statements[aliasProperty]);
     };
     const count = async (from: string, id: string) =>
       (await db.admin.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${from}`, [id])).rows[0]!.n;
