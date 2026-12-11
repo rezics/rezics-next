@@ -9,6 +9,8 @@ import {
 } from '../../src/content/conversation-activity.ts';
 import type { Envelope } from '../../src/events/log.ts';
 import { deliverThread } from './support/feed-delivery.ts';
+import { exerciseSubjectWatches } from './support/subject-watch-page.ts';
+import watches from '../../src/content/watch-selected.sql';
 import { validateContentDocument } from '../../src/content/document.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -30,7 +32,14 @@ const pageSize = 20;
 const homeWidth = 7;
 const staleContinuationRows = 65;
 const adjacentRows = 4096;
-const axes = ['unrelated-content', 'selected-history', 'account-authority', 'repair-backlog', 'other-follows'] as const;
+const axes = [
+  'unrelated-content',
+  'selected-history',
+  'account-authority',
+  'repair-backlog',
+  'other-follows',
+  'watch-history',
+] as const;
 type Axis = (typeof axes)[number];
 type Population = {
   subjectIds: string[];
@@ -87,6 +96,7 @@ let selectedThreadIds: string[] = [];
 let representedHomePartitions: number[] = [];
 let activityAt = '';
 let staleThreadIds: string[] = [];
+let project: (envelopes: readonly Envelope[]) => Promise<void>;
 
 beforeAll(async () => {
   base = await createReactionRelayBase();
@@ -117,7 +127,7 @@ beforeAll(async () => {
   // Deliver the committed openings to one inbox and project only the two native
   // consumers read here. No unrelated runner traffic overlaps a capture.
   const effects = [createConversationActivityEffect(database.pool), createSubjectThreadEffect(database.pool)];
-  const project = async (envelopes: readonly Envelope[]) => {
+  project = async (envelopes) => {
     for (const { events } of envelopes)
       for (const event of events)
         for (const effect of effects) if (effect.types.includes(event.type)) await effect.run(event);
@@ -164,6 +174,7 @@ beforeAll(async () => {
   );
 
   const startThread = selected.at(-1)!;
+  await world.command('PUT', `/v1/threads/${startThread.id}/watch`, undefined, base.author, 204);
   sourceRoute = routeOf(startThread.id)!;
   const firstReply = await world.reply(startThread, world.base.author, new Date(start + 41_000).toISOString());
   await project(firstReply.envelopes);
@@ -323,6 +334,14 @@ async function seedAdjacentRows(population: Population) {
     [routeOf(neighboringBoard), neighboringBoard, targets, population.transactionIds.slice(0, targets.length)],
   );
   await database.admin.query('ANALYZE access.resource_role_grant');
+  // A popular thread on this exact route should not require walking other subscribers.
+  const watcherRoute = routeOf(world.base.author.accountId)!;
+  await database.admin.query(
+    `INSERT INTO content.thread_watch (route, thread_id, watcher_account_id, watch_id, created_at)
+     SELECT $1, $2, item.watcher, item.id, '2000-01-01T00:00:00Z'
+     FROM unnest($3::uuid[], $4::uuid[]) AS item(watcher,id)`,
+    [watcherRoute, selected.at(-1)!.id, targets.map(() => newId(watcherRoute)), targets.map(() => newId(watcherRoute))],
+  );
 }
 
 async function grow(axis: Axis, population: Population, start: number, scale: number): Promise<void> {
@@ -407,6 +426,15 @@ async function grow(axis: Axis, population: Population, start: number, scale: nu
          FROM unnest($3::uuid[], $4::uuid[]) AS item(subject_id, transaction_id)`,
       [routeOf(boardId), boardId, ids, transactions],
     );
+  } else if (axis === 'watch-history') {
+    const watcher = world.base.author.accountId;
+    const watcherRoute = routeOf(watcher)!;
+    await database.admin.query(
+      `INSERT INTO content.thread_watch (route, thread_id, watcher_account_id, watch_id, created_at)
+       SELECT $1, item.thread_id, $2, item.id, '2000-01-01T00:00:00Z'
+       FROM unnest($3::uuid[], $4::uuid[]) AS item(thread_id,id)`,
+      [watcherRoute, watcher, ids, ids.map(() => newId(watcherRoute))],
+    );
   } else if (axis === 'other-follows') {
     const reader = world.base.other.accountId;
     await database.admin.query(
@@ -426,6 +454,7 @@ async function grow(axis: Axis, population: Population, start: number, scale: nu
   else if (axis === 'selected-history') await database.admin.query('ANALYZE content.conversation_activity_episode');
   else if (axis === 'account-authority') await database.admin.query('ANALYZE access.resource_grant');
   else if (axis === 'other-follows') await database.admin.query('ANALYZE library.follow');
+  else if (axis === 'watch-history') await database.admin.query('ANALYZE content.thread_watch');
   else await database.admin.query('ANALYZE content.conversation_activity_board_frontier');
 }
 
@@ -498,6 +527,24 @@ function assertIndexedSnapshots(capture: Capture): void {
     ).toBe(true);
   }
 
+  const watchKeys = capture.statements.flatMap((sql, index) => (sql === watches.sql ? [index] : []));
+  expect(watchKeys).toHaveLength(2);
+  for (const nodes of plansFor(capture, watchKeys)) {
+    expect(
+      nodes.some((node) => {
+        const condition = String(node['Index Cond'] ?? '');
+        return (
+          node['Relation Name'] === 'thread_watch' &&
+          /Index/.test(String(node['Node Type'])) &&
+          /route/.test(condition) &&
+          /thread_id/.test(condition) &&
+          /watcher_account_id/.test(condition)
+        );
+      }),
+      'both private watch observations use the full identity index',
+    ).toBe(true);
+  }
+
   const subjectPageStatements = capture.statements.flatMap((sql, statement) =>
     /(?:FROM|JOIN)\s+content\.subject_thread\b/i.test(sql) ? [statement] : [],
   );
@@ -546,7 +593,7 @@ function statementShape(capture: Capture) {
 }
 
 function selectedPlan(sql: string) {
-  return /\bcontent\.(?:conversation_activity_episode|conversation_activity_board_frontier|subject_thread)\b|\blibrary\.follow\b/i.test(
+  return /\bcontent\.(?:conversation_activity_episode|conversation_activity_board_frontier|subject_thread|thread_watch)\b|\blibrary\.follow\b/i.test(
     sql,
   );
 }
@@ -613,6 +660,7 @@ function assertBoundedGrowth(axis: Axis, samples: readonly Sample[]): void {
       'content.conversation_activity_board_frontier',
       'content.thread',
       'content.subject_thread',
+      'content.thread_watch',
       'library.follow',
     ]) {
       expect(sample.cost.relations[name]?.rows, axis + ' rows for ' + name).toBe(first.cost.relations[name]?.rows);
@@ -653,7 +701,7 @@ async function measureVisit(visit: number) {
 }
 
 test.serial(
-  'complete Home, Following and Subject conversation pages stay bounded across five independent histories',
+  'complete Home, Following and Subject conversation pages stay bounded across six independent histories',
   async () => {
     const cold = await measureVisit(0);
     const { home, following, firstPage } = cold.value;
@@ -881,4 +929,27 @@ test.serial(
     }
   },
   300_000,
+);
+
+test.serial(
+  'Subject watch checks retain viewer isolation, ordering and current Following visibility',
+  async () => {
+    const ordered = selected
+      .slice(-pageSize)
+      .reverse()
+      .map(({ id }) => id);
+    await exerciseSubjectWatches(
+      world,
+      subjectId,
+      ordered,
+      async () => {
+        const oldest = selected[0]!;
+        const reply = await world.reply(oldest, base.author, new Date(Date.parse(world.start) + 60_000).toISOString());
+        await project(reply.envelopes);
+        return oldest.id;
+      },
+      async () => (await readFeed('following')).value.feedItems.map(({ key }: { key: { id: string } }) => key.id),
+    );
+  },
+  180_000,
 );
