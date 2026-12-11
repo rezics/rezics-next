@@ -110,6 +110,18 @@ async function diagnostics(page: Page) {
       longestTask: Math.max(0, ...tasks.map((t) => t.duration)),
       focus: focus?.tagName,
       linkedAnchor: !!location.hash && !!document.getElementById(location.hash.slice(1)),
+      views: [
+        ...new Set(
+          Array.from(
+            document.querySelectorAll<HTMLAnchorElement>('a[href*="/subjects/"]'),
+            (node) => node.pathname.split('/')[5],
+          ).filter((v) => v && /^[a-z-]{1,30}$/u.test(v)),
+        ),
+      ].slice(0, 20),
+      account: !!document.querySelector('#account-menu-button'),
+      following: document.querySelectorAll('[data-feed-source="following"]').length,
+      selectedVotes: document.querySelectorAll('[data-slot="reaction-vote-button"][aria-pressed="true"]').length,
+      sources: document.querySelectorAll('[data-slot="source-property"]').length,
     };
   });
 }
@@ -155,7 +167,7 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 300_000, async () => {
       views,
       visits: matrix ? 2 : 1,
       windows: matrix ? 2 : 1,
-      following: matrix,
+      following: true,
     }),
   );
   await prepareNativeAuthMessages();
@@ -183,10 +195,11 @@ async function openView(page: Page, id: string, name: string) {
   const link = page.locator(`a[href*="/subjects/${id}/"][href*="/${name}"]`);
   const shown = link.filter({ visible: true }).first();
   if (!(await shown.isVisible())) {
-    const overflow = page.locator('[data-slot="subject-other-views"]:not([open])').filter({ has: link });
+    const overflow = page.locator('details:not([open])').filter({ has: link, visible: true });
     if (await overflow.count()) await overflow.first().locator(':scope > summary').click();
   }
   await shown.click();
+  await page.waitForURL((url) => url.pathname.endsWith('/' + name));
 }
 
 async function readCharacter(page: Page, view: View, visit: number) {
@@ -282,98 +295,88 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
   });
 }
 
-for (const view of views) {
-  const name = `${view.device} ${view.member ? 'member' : 'guest'}`;
-  for (const journey of ['W1', 'F2'] as const) {
-    nativeTest(
-      `${journey} ${name} follows the same Character and its discussion`,
-      600_000,
-      async () => {
-        const failures: string[] = [];
-        for (const [index, window] of (journey === 'F2' ? windows : [windows[0]!]).entries()) {
-          const context = await contextFor(view);
-          try {
-            for (let visit = 1; visit <= (matrix ? 2 : 1); visit++) {
+// One lifecycle owns the native services. Keep unrelated attempts observable even when a previous route fails.
+nativeTest(
+  'the same Character, thread and vote survive public and member navigation',
+  matrix ? 2_400_000 : 900_000,
+  async () => {
+    const failures: string[] = [];
+    const attempt = async (name: string, run: () => Promise<void>) => {
+      try {
+        await run();
+      } catch (error) {
+        const failure = error instanceof Error ? error.message.slice(0, 480) : 'failure';
+        failures.push(name + ': ' + failure);
+        console.info('linked-reading-failure', JSON.stringify({ name, failure }));
+      }
+    };
+    const withPages = async (
+      view: View,
+      name: string,
+      read: (page: Page, visit: number) => Promise<void>,
+      visits = matrix ? 2 : 1,
+    ) => {
+      await attempt(name + ' session', async () => {
+        const context = await contextFor(view);
+        try {
+          for (let visit = 1; visit <= visits; visit++) {
+            await attempt(name + ' visit ' + visit, async () => {
               const page = await instrument(context);
               const errors: string[] = [];
               page.on('pageerror', (error) => errors.push(error.name));
               try {
-                if (journey === 'F2') await readReply(page, view, visit, window, index);
-                else await readCharacter(page, view, visit);
+                await read(page, visit);
                 expect(errors).toEqual([]);
-              } catch (error) {
-                failures.push(
-                  `${journey} ${visit}/${index}: ${error instanceof Error ? error.message.slice(0, 240) : 'failure'}`,
-                );
               } finally {
                 await page.close();
               }
-            }
-          } finally {
-            await context.close();
-          }
-        }
-        expect(failures).toEqual([]);
-      },
-      lifecycle,
-    );
-  }
-
-  if (view.member) {
-    nativeTest(
-      `R ${name} sets, changes and clears one visible reply vote`,
-      180_000,
-      async () => {
-        const context = await contextFor(view);
-        try {
-          const page = await instrument(context);
-          const target = windows.at(-1)!;
-          await open(page, target.path);
-          await ready(page, true);
-          await voteOnReply(stack, page, target.target.id, view.device);
-        } finally {
-          await context.close();
-        }
-      },
-      lifecycle,
-    );
-  }
-}
-
-// Keep the additional private feed and inbox population separate from public Character and thread timings.
-if (matrix) {
-  let inbox: ReturnType<typeof prepareFollowing> | undefined;
-  for (const view of views.filter(({ member }) => member)) {
-    nativeTest(
-      `F1 ${view.device} member returns to the active Following card after a thread vote`,
-      480_000,
-      async () => {
-        const published = await (inbox ??= prepareFollowing(stack, fixture));
-        const context = await contextFor(view);
-        const failures: string[] = [];
-        try {
-          for (const visit of [1, 2]) {
-            const page = await instrument(context);
-            const trial = { ...view, journey: 'F1', visit };
-            const step = (name: string, run: () => Promise<void>) => timed(page, trial, name, run);
-            try {
-              await step('open-home', async () => {
-                await open(page, '/en');
-                await ready(page, true);
-              });
-              await followAndReturn(stack, page, published, view.device, visit, step);
-            } catch (error) {
-              failures.push(`F1 ${visit}: ${error instanceof Error ? error.message.slice(0, 240) : 'failure'}`);
-            } finally {
-              await page.close();
-            }
+            });
           }
         } finally {
           await context.close();
         }
-        expect(failures).toEqual([]);
-      },
-      lifecycle,
-    );
-  }
-}
+      });
+    };
+    for (const view of views) {
+      const name = view.device + (view.member ? ' member' : ' guest');
+      await withPages(view, 'W1 ' + name, (page, visit) => readCharacter(page, view, visit));
+      for (const [index, window] of windows.entries()) {
+        await withPages(view, 'F2 ' + name + ' history ' + index, (page, visit) =>
+          readReply(page, view, visit, window, index),
+        );
+      }
+      if (view.member) {
+        await withPages(
+          view,
+          'R ' + name,
+          async (page) => {
+            const target = windows.at(-1)!;
+            await open(page, target.path);
+            await ready(page, true);
+            await timed(page, { ...view, journey: 'R' }, 'set-change-clear', () =>
+              voteOnReply(stack, page, target.target.id, view.device),
+            );
+          },
+          1,
+        );
+      }
+    }
+    // Populate the private feed after all public and discussion timings.
+    await attempt('F1 inbox', async () => {
+      const published = await prepareFollowing(stack, fixture);
+      for (const view of views.filter(({ member }) => member)) {
+        await withPages(view, 'F1 ' + view.device, async (page, visit) => {
+          const trial = { ...view, journey: 'F1', visit };
+          const step = (name: string, run: () => Promise<void>) => timed(page, trial, name, run);
+          await step('open-home', async () => {
+            await open(page, '/en');
+            await ready(page, true);
+          });
+          await followAndReturn(stack, page, published, view.device, visit, step);
+        });
+      }
+    });
+    expect(failures).toEqual([]);
+  },
+  lifecycle,
+);
