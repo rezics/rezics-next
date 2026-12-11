@@ -10,6 +10,7 @@ import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { SubjectRedirectError } from '../semantic/merges.ts';
 import { readSubjectReference } from '../semantic/references.ts';
+import { postContextPresentation } from './author-item-context.ts';
 import { feedExcerpt } from './feed-summary.ts';
 import { ContentNotFoundError, readSubjectThread, type ContentReadDependencies, type ThreadView } from './reads.ts';
 import type { ReadContext } from './model.ts';
@@ -65,6 +66,15 @@ export type ReviewDiscoveryHydration = Readonly<{
   partition: number;
   position: bigint;
   reviews: readonly (ReviewDiscoverySummary & { revisionId: string })[];
+}>;
+
+/** Internal ordering keys only. Keep PostgreSQL microseconds across ties and continuations. */
+export type RecentReviewKey = Readonly<{ publishedAt: string; threadId: string }>;
+export type RecentReviewCandidate = RecentReviewKey & Readonly<{ workId: string }>;
+export type RecentReview = RecentReviewCandidate & Readonly<{ authorId: string; excerpt: string }>;
+export type RecentReviewSource = Readonly<{
+  recentCandidates(after: RecentReviewKey | null, limit: number): Promise<readonly RecentReviewCandidate[]>;
+  hydrateRecent(candidates: readonly RecentReviewCandidate[]): Promise<readonly RecentReview[]>;
 }>;
 
 export type ReviewDiscoveryPageKey = Readonly<{ route: number; id: string }>;
@@ -703,6 +713,7 @@ async function hydrateCandidate(
   dependencies: ContentReadDependencies,
   currentContext: ReadContext,
   value: Candidate,
+  recent?: RecentReviewCandidate,
 ): Promise<HydratedReview | null> {
   if (
     !value.subjectId ||
@@ -768,7 +779,22 @@ async function hydrateCandidate(
     !post.body
   )
     return null;
-  const excerpt = feedExcerpt(post);
+  let excerpt: string | undefined;
+  if (recent) {
+    if (
+      thread.publishedAt !== recent.publishedAt ||
+      value.subjectId !== recent.workId ||
+      post.id !== value.firstPostId ||
+      post.authorId !== thread.authorId ||
+      post.subjectIds.length !== 1 ||
+      post.subjectIds[0] !== recent.workId
+    )
+      return null;
+    // Examine the whole opening, including marks after the excerpt boundary.
+    const presentation = postContextPresentation(post);
+    if (!presentation?.excerpt || presentation.spoiler) return null;
+    excerpt = presentation.excerpt;
+  } else excerpt = feedExcerpt(post);
   return {
     id: thread.id,
     subjectId: value.subjectId,
@@ -874,8 +900,12 @@ async function reobserveOutput(
 export function createReviewDiscoverySource(
   dependencies: ContentReadDependencies,
   makeAnonymousContext: () => ReadContext,
-): NativeReviewDiscoverySource {
-  async function readCurrent(partition: number, ids: readonly string[]) {
+): NativeReviewDiscoverySource & RecentReviewSource {
+  async function readCurrent(
+    partition: number,
+    ids: readonly string[],
+    recent?: ReadonlyMap<string, RecentReviewCandidate>,
+  ) {
     if (ids.length === 0) {
       const positions = await source.readEmptyPositions([partition]);
       return { position: positions.get(partition)!, hydrated: new Map<string, VersionedReview>() };
@@ -902,7 +932,9 @@ export function createReviewDiscoverySource(
     const observedCut = native.state.cut;
     const hydrated = new Map<string, VersionedReview>();
     for (const item of native.candidates) {
-      const value = await hydrateCandidate(dependencies, context, item);
+      const requested = recent?.get(item.id);
+      if (recent && !requested) continue;
+      const value = await hydrateCandidate(dependencies, context, item, requested);
       if (value)
         hydrated.set(value.id, indexHydrated(value, item, native.depSet.byReview.get(item.id) ?? [], native.state.cut));
     }
@@ -1133,7 +1165,57 @@ export function createReviewDiscoverySource(
     },
   });
 
-  const source: NativeReviewDiscoverySource = {
+  const source: NativeReviewDiscoverySource & RecentReviewSource = {
+    async recentCandidates(after, limit) {
+      if (!Number.isInteger(limit) || limit < 1 || limit > REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES + 1)
+        throw new RangeError('Invalid recent review seek size');
+      const { deadline } = checkedContext(makeAnonymousContext);
+      return withReadTransaction(
+        dependencies.pool,
+        async (client) => {
+          const result = await client.query<RecentReviewCandidate>(
+            `SELECT t.thread_id::text AS "threadId", t.review_subject_id::text AS "workId",
+                    to_char(t.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt"
+             FROM content.thread t
+             WHERE t.kind = 'review' AND t.review_live AND t.availability = 'available'
+               AND t.visibility = 'published' AND t.published_at IS NOT NULL
+               AND (t.published_at < $1::timestamptz OR (t.published_at = $1 AND t.thread_id > $2::uuid))
+             ORDER BY t.published_at DESC, t.thread_id ASC LIMIT $3`,
+            [after?.publishedAt ?? 'infinity', after?.threadId ?? null, limit],
+          );
+          return result.rows;
+        },
+        deadline,
+      );
+    },
+    async hydrateRecent(candidates) {
+      if (candidates.length > REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES)
+        throw new RangeError('Too many recent review candidates');
+      const byHome = new Map<number, Map<string, RecentReviewCandidate>>();
+      for (const row of candidates) {
+        const route = routeOf(row.threadId);
+        if (route === null) throw new TypeError('Invalid recent review thread');
+        const home = partitionOf(route);
+        const group = byHome.get(home) ?? new Map<string, RecentReviewCandidate>();
+        group.set(row.threadId, row);
+        byHome.set(home, group);
+      }
+      const reviews: RecentReview[] = [];
+      for (const [home, group] of byHome) {
+        const { hydrated } = await readCurrent(home, [...group.keys()], group);
+        for (const [id, value] of hydrated) {
+          if (!value.excerpt) continue;
+          reviews.push({
+            threadId: id,
+            publishedAt: group.get(id)!.publishedAt,
+            workId: value.subjectId,
+            authorId: value.authorId,
+            excerpt: value.excerpt,
+          });
+        }
+      }
+      return reviews;
+    },
     async readEmptyFirstPages(partitions) {
       const requested = emptyReviewHomes(partitions);
       if (!requested.length) return new Map();
