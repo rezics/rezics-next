@@ -144,12 +144,13 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
       for (const [op, path] of [
         ['point', postPath],
         ['reading-member', threadPath + '/reading-page'],
+        ['reading-guest', threadPath + '/reading-page'],
         ['locate', postsPath + '/' + child.id + '/location'],
         ['direct', destination],
       ] as const) {
         const trace = observeSql(pool);
         try {
-          const current = await request('trace-' + op, 'GET', path, secondReader);
+          const current = await request('trace-' + op, 'GET', path, op === 'reading-guest' ? {} : secondReader);
           const buyerReads = trace.records.filter(({ statement }) =>
             statement.includes("content_post->'benefit'"),
           ).length;
@@ -157,6 +158,10 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
             expect(current.value?.replies.items).toHaveLength(20);
             // Two list observations, each with initial and final proofs for all 21 selected posts.
             expect(buyerReads).toBe(84);
+          }
+          if (op === 'reading-guest') {
+            expect(current.value?.replies.items).toHaveLength(20);
+            expect(buyerReads).toBe(0);
           }
           const selected = trace.records.filter(({ statement }) => statement === chain.sql);
           const openingReads = selected.filter(
