@@ -287,8 +287,9 @@ export async function loadThreadPage(
     };
     return client.threads({ id: data.id })['reading-page'].get({ ...options, fetch: { cache: 'no-store', signal } });
   };
-  let readingPageRead = data.expectedSlug === undefined ? readReadingPage() : undefined;
-  if (data.expectedSlug !== undefined) {
+  // An explicit caller cursor can be stale. Redirect old titles before consuming that cursor.
+  // Ordinary opens and exact replies get a current title from the admitted reading page itself.
+  if (data.expectedSlug !== undefined && data.cursor !== undefined) {
     const threadResult = await client.threads({ id: data.id }).get({
       ...(authorization ? { headers: { authorization } } : {}),
       fetch: { cache: 'no-store', signal },
@@ -299,8 +300,7 @@ export async function loadThreadPage(
     if (!sameThreadSlug(data.expectedSlug, thread.thread.title))
       return { redirect: { id: thread.thread.id, title: threadTitle(thread.thread) } };
   }
-  readingPageRead ??= readReadingPage();
-  const readingPageResult = await readingPageRead;
+  const readingPageResult = await readReadingPage();
   signal.throwIfAborted();
   if (readingPageResult.status === 400 && problemCode(readingPageResult.error) === 'invalid_cursor')
     throw new ThreadPageCursorError('invalid_cursor');

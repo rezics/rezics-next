@@ -152,6 +152,7 @@ async function timed(
         elapsed,
         document,
         requests: requests.length,
+        threadReads: requests.filter((r) => r.method === 'GET' && /^\/v1\/threads\/[^/?]+(?:\?|$)/.test(r.url)).length,
         locations: requests.filter((r) => r.url.split('?')[0]?.endsWith('/location')).length,
         readingPages: requests.filter((r) => r.url.split('?')[0]?.endsWith('/reading-page')).length,
         failures: requests.filter((r) => (r.responseStatus ?? 0) >= 400).map((r) => r.responseStatus),
