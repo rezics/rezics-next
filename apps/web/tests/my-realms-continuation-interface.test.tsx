@@ -100,7 +100,9 @@ function rowsIn(markup: string) {
 }
 
 function continuation(markup: string, locale: Locale, expectedCursor: string) {
-  const nav = markup.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/u)?.[0];
+  const nav = markup
+    .match(/<nav\b[^>]*>[\s\S]*?<\/nav>/gu)
+    ?.find((html) => html.includes(`aria-label="${m.realms_heading({}, { locale })}"`));
   expect(nav).toBeDefined();
   expect(nav).toContain(`aria-label="${m.realms_heading({}, { locale })}"`);
   const links = [...(nav ?? '').matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gu)];
@@ -134,6 +136,7 @@ test('all eight installed catalogs supply the sparse-page message without a no-m
     expect(copy.trim().length).toBeGreaterThan(0);
     expect(copy).not.toBe(catalog.realms_empty);
     expect(m.realm_list_details_sparse_page_empty({}, { locale: locale as keyof typeof catalogs })).toBe(copy);
+    expect(catalog.rw_directory_joined_on.match(/\{date\}/gu)).toHaveLength(1);
     expect(catalog.prq_previous.trim().length).toBeGreaterThan(0);
     expect(m.prq_previous({}, { locale: locale as keyof typeof catalogs })).toBe(catalog.prq_previous);
     expect(catalog.realms_first_page.trim().length).toBeGreaterThan(0);
@@ -174,9 +177,15 @@ test('populated supplied pages preserve current identity and advice with continu
       rows.forEach((row, index) => {
         const realm = populated.realms[index]!;
         expect(row).toContain(`>${realm.name}</h2>`);
-        expect(row).toContain(
-          `<p class="text-sm leading-relaxed text-muted-foreground">${realm.current.description}</p>`,
+        expect(row).toContain(`>${realm.current.description}</p>`);
+        const membership = realm.current.viewer.membership;
+        if (membership.state !== 'member') throw new Error('Expected the recorded membership.');
+        const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+          new Date(membership.since),
         );
+        expect(row).toContain(m.rw_directory_joined_on({ date }, { locale }));
+        expect(row).not.toContain(membership.reservationId);
+        expect(row).not.toContain(membership.transactionId);
         if (realm.current.actions.enter.state === 'available') expect(row).toContain(`/realms/${realm.realmId}`);
         else expect(row).not.toContain(`/realms/${realm.realmId}`);
         if (realm.current.actions.manage.state === 'available')
@@ -193,7 +202,7 @@ test('populated supplied pages preserve current identity and advice with continu
       expect(markup).not.toMatch(/\b\d+ (?:members|followers)\b/iu);
       if (next) continuation(markup, locale, next);
       else {
-        expect(markup).not.toMatch(/<nav\b/iu);
+        expect(markup).not.toContain(`<nav aria-label="${m.realms_heading({}, { locale })}"`);
         expect(markup).not.toContain(m.realms_more({}, { locale }));
       }
     }
@@ -220,9 +229,7 @@ test('long supplied text and multiple instances keep distinct current identities
       expect(heading).not.toBeNull();
       const id = heading![1]!;
       expect(heading![2]).toBe(longPage.realms[index % 20]!.name);
-      expect(row).toContain(
-        `<p class="text-sm leading-relaxed text-muted-foreground">${longPage.realms[index % 20]!.current.description}</p>`,
-      );
+      expect(row).toContain(`>${longPage.realms[index % 20]!.current.description}</p>`);
       return id;
     });
     expect(new Set(ids).size).toBe(40);

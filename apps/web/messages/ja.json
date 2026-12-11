@@ -9432,6 +9432,7 @@
   "my_realms_open": "Realmを開く",
   "my_realms_page_description": "参加中のコミュニティに戻り、利用できる操作を確認したり、退会するコミュニティを選んだりできます。",
   "my_realms_read_only": "このページでセッションが有効になるまで、退会できません。",
+  "rw_directory_joined_on": "{date} に参加",
   "my_realms_standing_label": "現在のメンバー状態",
   "my_realms_standing_none": "現在メンバーではありません。",
   "my_realms_standing_unavailable": "現在の状態を確認できませんでした。",

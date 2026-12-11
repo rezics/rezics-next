@@ -9432,6 +9432,7 @@
   "my_realms_open": "Ouvrir le Realm",
   "my_realms_page_description": "Retrouvez vos communautés, consultez les actions disponibles ou choisissez une communauté à quitter.",
   "my_realms_read_only": "Vous ne pouvez pas quitter tant que votre session n’est pas active sur cette page.",
+  "rw_directory_joined_on": "Membre depuis le {date}",
   "my_realms_standing_label": "Statut actuel",
   "my_realms_standing_none": "Vous n’êtes actuellement pas membre.",
   "my_realms_standing_unavailable": "Le statut actuel n’a pas pu être confirmé.",

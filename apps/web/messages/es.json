@@ -9432,6 +9432,7 @@
   "my_realms_open": "Abrir Realm",
   "my_realms_page_description": "Vuelve a tus comunidades, revisa las acciones disponibles o elige una comunidad que quieras dejar.",
   "my_realms_read_only": "No puedes salir hasta que tu sesión esté activa en esta página.",
+  "rw_directory_joined_on": "Miembro desde el {date}",
   "my_realms_standing_label": "Estado actual",
   "my_realms_standing_none": "No eres miembro actualmente.",
   "my_realms_standing_unavailable": "No se pudo confirmar el estado actual.",

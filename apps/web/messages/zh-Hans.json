@@ -9455,6 +9455,7 @@
   "my_realms_open": "打开 Realm",
   "my_realms_page_description": "返回你加入的社区，查看可用操作，或选择要退出的社区。",
   "my_realms_read_only": "在此页面的会话生效之前，你不能退出。",
+  "rw_directory_joined_on": "{date} 加入",
   "my_realms_standing_label": "当前成员状态",
   "my_realms_standing_none": "你目前不是成员。",
   "my_realms_standing_unavailable": "无法确认当前状态。",

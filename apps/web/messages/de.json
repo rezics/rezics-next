@@ -9432,6 +9432,7 @@
   "my_realms_open": "Realm öffnen",
   "my_realms_page_description": "Kehre zu deinen Communitys zurück, sieh dir verfügbare Aktionen an oder wähle eine Mitgliedschaft zum Verlassen aus.",
   "my_realms_read_only": "Du kannst erst verlassen, wenn deine Sitzung auf dieser Seite aktiv ist.",
+  "rw_directory_joined_on": "Mitglied seit {date}",
   "my_realms_standing_label": "Aktueller Mitgliedsstatus",
   "my_realms_standing_none": "Du bist derzeit kein Mitglied.",
   "my_realms_standing_unavailable": "Der aktuelle Mitgliedsstatus konnte nicht bestätigt werden.",
