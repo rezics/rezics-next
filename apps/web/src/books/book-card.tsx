@@ -55,8 +55,15 @@ export function BookCard({
       cover={cover}
       {...(density ? { density } : {})}
       title={book.title}
+      compactTitle
       headingLevel={headingLevel}
-      secondary={book.author}
+      secondary={
+        book.author ? (
+          <span className="line-clamp-1" title={book.author}>
+            {book.author}
+          </span>
+        ) : null
+      }
     />
   );
 }

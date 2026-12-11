@@ -70,6 +70,8 @@ export interface CoverCardProps {
   cover: Omit<CoverProps, 'size' | 'maxBlockSize'>;
   title: string;
   titleLang?: string;
+  /** Reserve two lines for a compact cover caption and keep the full title available. */
+  compactTitle?: boolean;
   /** Match the surrounding page hierarchy. Cover cards default to level 3. */
   headingLevel?: ContentItemHeadingLevel;
   /** The link's accessible name when it says more than the title does ("Continue <title>"); it must contain the title. */
@@ -105,6 +107,7 @@ export function CoverCard({
   cover,
   title,
   titleLang,
+  compactTitle = false,
   headingLevel = 3,
   linkLabel,
   secondary,
@@ -136,6 +139,7 @@ export function CoverCard({
   const titleClass = credit
     ? 'block text-base leading-snug font-semibold wrap-anywhere'
     : 'block w-full justify-center text-center text-xs leading-snug font-semibold wrap-anywhere';
+  const caption = compactTitle ? <span className="line-clamp-2 min-h-[2lh]">{title}</span> : title;
   const image = (
     <Cover
       {...cover}
@@ -196,7 +200,7 @@ export function CoverCard({
           variant="ghost"
           aria-pressed={selected}
           aria-label={title}
-          title={small ? title : undefined}
+          title={small || compactTitle ? title : undefined}
           onClick={(event) => onSelectedChange?.(!selected, event)}
           className="absolute inset-0 z-10 size-full cursor-pointer rounded-none hover:bg-transparent focus-visible:ring-0 active:translate-y-0"
         />
@@ -229,20 +233,20 @@ export function CoverCard({
           className={selectable || href === undefined ? titleClass : 'min-w-0'}
         >
           {selectable || href === undefined ? (
-            title
+            caption
           ) : (
             <ContentItemTitleLink
               as={Link}
               href={href}
               lang={titleLang}
               aria-label={linkLabel}
-              title={small ? title : undefined}
+              title={small || compactTitle ? title : undefined}
               onClick={onClick}
               data-slot="cover-card-title"
               // Anchor the stretched link to the tile even inside a row's independent controls.
               className={`${titleClass} static! outline-none ${credit ? 'underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
             >
-              {title}
+              {caption}
             </ContentItemTitleLink>
           )}
         </ContentItemHeading>

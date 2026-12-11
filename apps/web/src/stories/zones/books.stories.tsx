@@ -12,8 +12,9 @@ const SampleBookOverview = lazy(() =>
 );
 
 // The editorial preview is a separate destination with its own Storybook providers.
+const loadEditorialSettings = () => import('./editorial-settings');
 const EditorialZoneSettings = lazy(() =>
-  import('./editorial-settings').then(({ EditorialZoneSettings }) => ({ default: EditorialZoneSettings })),
+  loadEditorialSettings().then(({ EditorialZoneSettings }) => ({ default: EditorialZoneSettings })),
 );
 
 const preview = createBooksPreview((work) => (
@@ -65,8 +66,9 @@ export const HomeReadingDiscovery: Story = {
     await expect(await featured.findByRole('heading', { name: 'War and Peace' })).toBeVisible();
 
     const shelf = canvas.getByRole('region', { name: 'New to this Zone' });
-    await expect(shelf.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(12);
-    await expect(shelf.scrollWidth).toBeGreaterThan(shelf.clientWidth);
+    const phone = shelf.ownerDocument.defaultView!.innerWidth < 640;
+    await expect(shelf.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(phone ? 6 : 24);
+    await expect(getComputedStyle(shelf).overflowY).toBe('visible');
 
     const topicLinks = within(await canvas.findByRole('navigation', { name: 'Browse by topic' }));
     const reading = canvas.getByRole('region', { name: 'A chapter at a time' });
@@ -79,13 +81,17 @@ export const HomeReadingDiscovery: Story = {
       await expect(cover).toHaveAttribute('data-ratio', '5:7');
       await expect(cover.getBoundingClientRect().height).toBeLessThanOrEqual(168);
     }
+    const longTitle = within(selection).getByRole('link', { name: /^Letters from Beyond the Last Tide/ });
+    const caption = longTitle.querySelector('span')!;
+    await expect(getComputedStyle(caption).webkitLineClamp).toBe('2');
+    await expect(caption.scrollHeight).toBeGreaterThan(caption.clientHeight);
     expect(within(selection).getByRole('heading', { name: 'Dream of the Red Chamber', level: 3 })).toBeVisible();
     expect(canvas.queryByRole('heading', { name: 'REZICS Desktop' })).not.toBeInTheDocument();
 
     await userEvent.click(topicLinks.getByRole('link', { name: 'City life' }));
     await canvas.findByRole('heading', { name: 'City life', level: 1 });
     const results = within(canvas.getByRole('list', { name: 'Book results' }));
-    expect(results.getAllByRole('listitem')).toHaveLength(5);
+    expect(results.getAllByRole('listitem')).toHaveLength(12);
     expect(results.getByRole('heading', { name: 'Les Misérables', level: 2 })).toBeVisible();
     await userEvent.click(results.getByRole('link', { name: 'Les Misérables' }));
     await canvas.findByRole('heading', { name: 'Les Misérables', level: 1 });
@@ -147,7 +153,7 @@ export const CataloguePageReturn: Story = {
   args: { path: 'works' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('244 results');
+    await canvas.findByText('508 results');
     const pageLinks = () => within(canvas.getByRole('navigation', { name: 'Result pages' }));
     const results = () => within(canvas.getByRole('list', { name: 'Book results' }));
     const titles = () =>
@@ -167,9 +173,9 @@ export const CataloguePageReturn: Story = {
     await expect(titles()).toHaveLength(12);
     await expect(titles().filter((title) => first.includes(title))).toHaveLength(0);
 
-    await userEvent.click(pageLinks().getByRole('button', { name: 'Page 21' }));
+    await userEvent.click(pageLinks().getByRole('button', { name: 'Page 43' }));
     await waitFor(() =>
-      expect(pageLinks().getByRole('button', { name: 'Page 21' })).toHaveAttribute('aria-current', 'page'),
+      expect(pageLinks().getByRole('button', { name: 'Page 43' })).toHaveAttribute('aria-current', 'page'),
     );
     await expect(pageLinks().queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
     const last = titles();
@@ -186,49 +192,48 @@ export const CataloguePageReturn: Story = {
 };
 
 export const HomeTabCarousel: Story = {
+  name: 'Book shelf pagination',
   tags: ['!dev', 'interaction'],
-  decorators: [
-    (Story) => (
-      <div className="mx-auto max-w-[28rem]">
-        <Story />
-      </div>
-    ),
-  ],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const tabs = within(await canvas.findByRole('tablist', { name: 'Discover' }));
-    expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'New to this Zone',
-      'Contents',
-      'Read by chapter',
-      'Completed works',
-    ]);
+    const labels = ['New to this Zone', 'Contents', 'Read by chapter', 'Completed works'];
+    expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(labels);
+    const phone = canvasElement.ownerDocument.defaultView!.innerWidth < 640;
+    const pageSize = phone ? 6 : 24;
 
-    await userEvent.click(tabs.getByRole('tab', { name: 'Completed works' }));
-    const completed = within(await canvas.findByRole('tabpanel', { name: 'Completed works' }));
-    const row = completed.getByRole('region', { name: 'Completed works' });
-    await expect(row.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(12);
-    const next = completed.getByRole('button', { name: 'Next books' });
-    await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'false'));
-    await expect(next).toHaveAttribute('aria-controls', row.id);
-    next.focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(row.scrollLeft).toBeGreaterThan(8));
+    for (const label of labels) {
+      await userEvent.click(tabs.getByRole('tab', { name: label }));
+      const panel = within(await canvas.findByRole('tabpanel', { name: label }));
+      const grid = panel.getByRole('region', { name: label });
+      const books = () => within(grid).getAllByRole('listitem');
+      await waitFor(() => expect(books()).toHaveLength(pageSize));
+      await expect(new Set(books().map((book) => Math.round(book.getBoundingClientRect().top))).size).toBe(
+        phone ? 2 : 3,
+      );
+      await expect(grid.scrollHeight).toBeLessThanOrEqual(grid.clientHeight + 1);
+      await expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth + 1);
+      const first = books().map((book) => book.textContent);
+      const next = panel.getByRole('button', { name: 'Next books' });
+      await expect(next).toHaveAttribute('aria-controls', grid.id);
+      next.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(grid).toHaveAttribute('data-discovery-page', '2'));
+      await expect(books()).toHaveLength(pageSize);
+      await expect(books().filter((book) => first.includes(book.textContent))).toHaveLength(0);
+      await expect(next).toHaveFocus();
+      await userEvent.click(panel.getByRole('button', { name: 'Previous books' }));
+      await waitFor(() => expect(grid).toHaveAttribute('data-discovery-page', '1'));
+    }
 
     await userEvent.click(tabs.getByRole('tab', { name: 'Contents' }));
-    const contentsPanel = within(await canvas.findByRole('tabpanel', { name: 'Contents' }));
-    const contentsRow = contentsPanel.getByRole('region', { name: 'Contents' });
-    await expect(contentsRow.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(12);
-    await waitFor(() =>
-      expect(contentsPanel.getByRole('button', { name: 'Next books' })).toHaveAttribute('aria-disabled', 'false'),
-    );
-    const contents = within(contentsRow);
+    const contents = within(await canvas.findByRole('region', { name: 'Contents' }));
     const title = 'Dream of the Red Chamber';
     await userEvent.click(contents.getByRole('link', { name: title }));
     const results = within(await canvas.findByRole('list', { name: 'Book results' }));
     expect(results.getAllByRole('listitem')).toHaveLength(1);
-    expect(results.getByRole('heading', { name: title, level: 2 })).toBeVisible();
-    expect(results.getByRole('link', { name: title })).toBeVisible();
+    await userEvent.click(results.getByRole('link', { name: title }));
+    await canvas.findByRole('heading', { name: title, level: 1 });
   },
 };
 export const SerialUpdates: Story = {
@@ -262,6 +267,12 @@ export const Settings: Story = {
 
 export const SettingsReadingJourney: Story = {
   ...Settings,
+  loaders: [
+    async () => {
+      await loadEditorialSettings();
+      return {};
+    },
+  ],
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

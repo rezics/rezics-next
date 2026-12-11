@@ -582,3 +582,106 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+[data-discovery-paged] {
+  --discovery-grid-columns: 2;
+  --discovery-grid-rows: 3;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+[data-discovery-paged='covers'] {
+  --discovery-grid-columns: 3;
+  --discovery-grid-rows: 2;
+}
+
+[data-discovery-page] {
+  min-width: 0;
+  padding: 0.25rem;
+}
+
+.discovery-grid-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 0.55rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.discovery-grid-controls button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.zone-sample [data-discovery-paged] ul.zone-discovery-cards {
+  grid-template-columns: repeat(var(--discovery-grid-columns), minmax(0, 1fr));
+}
+
+.zone-discovery-card [data-content-item-slot='title'],
+[data-discovery-paged] .zone-discovery-card [data-content-item-slot='preview'] p,
+.zone-discovery-slide-info h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@container (width < 22rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 2;
+  }
+}
+
+@container (width < 39rem) {
+  [data-discovery-paged='cards'] .zone-discovery-card {
+    flex-direction: column;
+    align-items: start;
+    justify-content: start;
+    gap: 0.65rem;
+    padding: 0.8rem;
+  }
+
+  [data-discovery-paged='cards'] .zone-discovery-mark {
+    width: 2.5rem;
+  }
+
+  [data-discovery-paged='cards'] .zone-discovery-card [data-content-item-slot='title'] {
+    min-block-size: 2lh;
+    font-size: 0.875rem;
+  }
+}
+
+@container (min-width: 36rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 5;
+  }
+}
+
+@container (min-width: 48rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 6;
+    --discovery-grid-rows: 3;
+  }
+}
+
+@container (min-width: 52rem) {
+  [data-discovery-paged='cards'] {
+    --discovery-grid-columns: 3;
+  }
+}
+
+@container (min-width: 58rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 8;
+  }
+}
+
+@container (min-width: 72rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 10;
+  }
+}

@@ -12,8 +12,23 @@
   --book-home-cover-width: 7rem;
 }
 
-.zone-sample[data-sample-zone='books'] [data-slot='cover-row'] > * {
-  max-inline-size: var(--book-home-cover-width);
+.books-discovery-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(var(--discovery-grid-columns), minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.45cqi, 1rem);
+}
+
+.books-discovery-grid > li {
+  justify-self: center;
+  inline-size: min(100%, var(--book-home-cover-width));
+}
+
+.zone-sample[data-sample-zone='books'] [data-slot='list-row'] [data-content-item-slot='title'] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .books-home-topics,

@@ -30,6 +30,7 @@ import {
   type SampleVisit,
   type SampleWork,
 } from './sample-page';
+import { DiscoveryGrid } from './discovery-grid';
 import './discovery-home.css';
 
 type Feature = { work: SampleWork; destination: SampleDestination };
@@ -372,13 +373,24 @@ function BrowseTabs({
   param = 'tab',
   label = 'Discover',
   renderWorks,
+  paged = false,
 }: Pick<DiscoveryHomeData, 'tabs' | 'catalogue'> & {
   visit: SampleVisit;
   param?: 'tab' | 'collection';
   label?: string;
   renderWorks?: RenderTabWorks | undefined;
+  paged?: boolean | undefined;
 }) {
   const router = useRouter();
+  const pageParam = `${param}Page`;
+  const rawPage = visit.query.get(pageParam) ?? '';
+  const page = /^[1-9][0-9]{0,4}$/.test(rawPage) ? Number(rawPage) : 1;
+  function goToPage(next: number) {
+    const query = new URLSearchParams(visit.query);
+    if (next === 1) query.delete(pageParam);
+    else query.set(pageParam, String(next));
+    void router.navigate({ href: visit.href('', query), resetScroll: false, hashScrollIntoView: false });
+  }
   const value = tabs.find((tab) => tab.id === visit.query.get(param))?.id ?? tabs[0].id;
   return (
     <Tabs
@@ -387,6 +399,7 @@ function BrowseTabs({
       onValueChange={(id) => {
         if (typeof id !== 'string' || id === value) return;
         const query = new URLSearchParams(visit.query);
+        query.delete(pageParam);
         if (id === tabs[0].id) query.delete(param);
         else query.set(param, id);
         void router.navigate({ href: visit.href('', query), resetScroll: false, hashScrollIntoView: false });
@@ -395,14 +408,28 @@ function BrowseTabs({
       <TabsList aria-label={label}>
         {tabs.map((tab) => (
           <TabsTrigger key={tab.id} value={tab.id}>
-            {tab.label}
+            <span className="line-clamp-2 wrap-anywhere">{tab.label}</span>
           </TabsTrigger>
         ))}
       </TabsList>
       {tabs.map((tab) => (
         <TabsContent key={tab.id} value={tab.id}>
-          {renderWorks ? (
-            renderWorks(tab.works.slice(0, 12), tab.label, (work) => workHref(visit, tab, catalogue, work))
+          {paged || renderWorks ? (
+            <DiscoveryGrid
+              kind={renderWorks ? 'covers' : 'cards'}
+              label={tab.label}
+              works={tab.works}
+              requestedPage={page}
+              onPageChange={goToPage}
+            >
+              {(works) =>
+                renderWorks ? (
+                  renderWorks(works, tab.label, (work) => workHref(visit, tab, catalogue, work))
+                ) : (
+                  <Cards shelf={{ ...tab, works }} visit={visit} catalogue={catalogue} limit={works.length} />
+                )
+              }
+            </DiscoveryGrid>
           ) : (
             <Cards shelf={tab} visit={visit} catalogue={catalogue} limit={12} />
           )}
@@ -463,10 +490,12 @@ function CollectionFeature({
   feature,
   visit,
   catalogue,
+  paged,
 }: {
   feature: NonNullable<DiscoveryHomeData['collection']>;
   visit: SampleVisit;
   catalogue: string;
+  paged?: boolean | undefined;
 }) {
   const headingId = useId();
   return (
@@ -474,7 +503,14 @@ function CollectionFeature({
       <div className="zone-discovery-collection-heading">
         <FeatureTitle heading={feature} headingId={headingId} />
       </div>
-      <BrowseTabs tabs={feature.tabs} visit={visit} catalogue={catalogue} param="collection" label={feature.title} />
+      <BrowseTabs
+        tabs={feature.tabs}
+        visit={visit}
+        catalogue={catalogue}
+        param="collection"
+        label={feature.title}
+        paged={paged}
+      />
     </section>
   );
 }
@@ -484,12 +520,14 @@ export function DiscoveryHome({
   visit,
   renderFeatureCover,
   renderTabWorks,
+  pagedTabs,
   children,
 }: {
   data: DiscoveryHomeData;
   visit: SampleVisit;
   renderFeatureCover?: RenderFeatureCover;
   renderTabWorks?: RenderTabWorks;
+  pagedTabs?: boolean;
   children?: ReactNode;
 }) {
   const { title, catalogue, featured, daily, overview, categories, spotlight, collection, tabs } = data;
@@ -501,13 +539,15 @@ export function DiscoveryHome({
       <h1 className="sr-only">{title}</h1>
       <FeatureCarousel featured={featured} categories={categories} visit={visit} renderCover={renderFeatureCover} />
       <DailyAndPromo daily={daily} overview={overview} visit={visit} />
-      <BrowseTabs tabs={tabs} visit={visit} catalogue={catalogue} renderWorks={renderTabWorks} />
+      <BrowseTabs tabs={tabs} visit={visit} catalogue={catalogue} renderWorks={renderTabWorks} paged={pagedTabs} />
       {children ?? (
         <>
           {categories.slice(0, 2).map(shelf)}
           {spotlight && <Spotlight feature={spotlight} visit={visit} catalogue={catalogue} />}
           {categories.slice(2).map(shelf)}
-          {collection && <CollectionFeature feature={collection} visit={visit} catalogue={catalogue} />}
+          {collection && (
+            <CollectionFeature feature={collection} visit={visit} catalogue={catalogue} paged={pagedTabs} />
+          )}
         </>
       )}
     </div>

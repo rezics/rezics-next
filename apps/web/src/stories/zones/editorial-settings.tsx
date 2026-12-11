@@ -55,8 +55,13 @@ function SettingsSection({
   children: ReactNode;
   initiallyOpen?: boolean;
 }) {
+  const [open, setOpen] = useState(initiallyOpen);
   return (
-    <details open={initiallyOpen} className="group rounded-xl border border-border bg-card">
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="group rounded-xl border border-border bg-card"
+    >
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <span className="flex-1">{title}</span>
         {summary && <span className="text-sm font-normal text-muted-foreground">{summary}</span>}

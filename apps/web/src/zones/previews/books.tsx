@@ -2,7 +2,7 @@ import type { SubjectRead } from '@rezics/client';
 import type { ContentItemHeadingLevel } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Cover } from '@rezics/ui/cover';
-import { CoverRow, type CoverDensity } from '@rezics/ui/cover-card';
+import type { CoverDensity } from '@rezics/ui/cover-card';
 import { ArrowLeft, ArrowRight, LibraryBig } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
@@ -15,8 +15,10 @@ import {
   reviewId,
   type ReviewItem,
 } from '../../kernel/fixtures/collection-showcase';
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { zoneBookFixtures } from './books-fixtures';
 import { DiscoveryHome, type DiscoveryHomeData } from './discovery-home';
-import { SampleCataloguePage, type SampleCatalogue } from './sample-catalogue';
+import { SampleCataloguePage, samplePageWindow, type SampleCatalogue } from './sample-catalogue';
 import {
   rememberSectionHeading,
   sampleEntries,
@@ -113,7 +115,8 @@ function reviewWork(entry: ReviewItem, intents: readonly string[]): SampleBookWo
 
 const fictionalWorks = reviewBooks.map((entry) => reviewWork(entry, reviewTopics[entry.id] ?? []));
 const archiveWorks = reviewArchiveBooks.map((entry) => reviewWork(entry, []));
-const works = [...classicWorks, ...fictionalWorks, ...archiveWorks];
+const additionalWorks = zoneBookFixtures.map(({ entry, topics }) => reviewWork(entry, topics));
+const works = [...classicWorks, ...fictionalWorks, ...additionalWorks, ...archiveWorks];
 const byId = new Map(works.map((work) => [work.id, work]));
 const topicOptions = Object.entries(topics).map(([id, label]) => ({ id, label }));
 const catalogue = {
@@ -144,6 +147,12 @@ function readingEntry(id: string, note: string): SampleEntry {
   return { work: byId.get(id)!, note };
 }
 
+function generatedEntries(shelf: (typeof zoneBookFixtures)[number]['shelf'], includeNotes = false): SampleEntry[] {
+  return zoneBookFixtures
+    .filter((fixture) => fixture.shelf === shelf)
+    .map(({ entry, note }) => ({ work: byId.get(entry.id)!, ...(includeNotes ? { note } : {}) }));
+}
+
 const fictionReading = [
   readingEntry(atlas, 'Start with the apprentice’s first chart of the harbour.'),
   readingEntry(garden, 'Read the opening letter before the sisters return to the garden.'),
@@ -157,19 +166,10 @@ const fictionReading = [
 
 lists.set('works/new', {
   title: 'New to this Zone',
-  entries: bookEntries(
-    ulysses,
-    warAndPeace,
-    atlas,
-    garden,
-    trains,
-    repairs,
-    islands,
-    lighthouse,
-    letters,
-    missingCover,
-    ...archiveWorks.slice(0, 2).map(({ id }) => id),
-  ),
+  entries: [
+    ...bookEntries(ulysses, warAndPeace, atlas, garden, trains, repairs, islands, lighthouse, letters, missingCover),
+    ...generatedEntries('new'),
+  ],
 });
 lists.set('works/updates', {
   title: 'Explore the contents',
@@ -179,6 +179,7 @@ lists.set('works/updates', {
     readingEntry(warAndPeace, 'The four volumes follow the families through the Napoleonic wars.'),
     readingEntry(lesMiserables, 'The five volumes begin with Fantine and end with Jean Valjean.'),
     ...fictionReading,
+    ...generatedEntries('contents', true),
   ],
 });
 lists.set(chapterPath, {
@@ -187,23 +188,26 @@ lists.set(chapterPath, {
     readingEntry(ulysses, 'Start with Telemachus, the first of 18 episodes.'),
     readingEntry(lesMiserables, 'Start with Fantine, the first of five volumes.'),
     ...fictionReading.slice(0, 7),
+    ...generatedEntries('chapter', true),
   ],
 });
 lists.set('works/finished', {
   title: 'Completed works',
-  entries: bookEntries(
-    redChamber,
-    warAndPeace,
-    lesMiserables,
-    ulysses,
-    letters,
-    lighthouse,
-    islands,
-    repairs,
-    garden,
-    atlas,
-    ...archiveWorks.slice(2, 4).map(({ id }) => id),
-  ),
+  entries: [
+    ...bookEntries(
+      redChamber,
+      warAndPeace,
+      lesMiserables,
+      ulysses,
+      letters,
+      lighthouse,
+      islands,
+      repairs,
+      garden,
+      atlas,
+    ),
+    ...generatedEntries('finished'),
+  ],
 });
 lists.set(collectionPath, {
   title: 'Families and their cities',
@@ -444,6 +448,13 @@ function BookListPage({ list, visit }: { list: SampleList; visit: SampleVisit })
   const back = homePaths.has(visit.path)
     ? { label: 'Back to home', href: visit.href('', visit.query, sampleSectionAnchor(visit.path)) }
     : undefined;
+  const { page, pages, rows: entries } = samplePageWindow(list.entries, visit.query.get('page'));
+  const hrefForPage = (number: number) => {
+    const query = new URLSearchParams(visit.query);
+    if (number === 1) query.delete('page');
+    else query.set('page', String(number));
+    return visit.href(visit.path, query);
+  };
   return (
     <div className="zone-sample-reading">
       <SampleHeading
@@ -452,10 +463,22 @@ function BookListPage({ list, visit }: { list: SampleList; visit: SampleVisit })
         {...(back ? { back } : {})}
       />
       {list.entries.some((entry) => entry.note) ? (
-        <BookReadingEntries list={list} visit={visit} path={visit.path} headingLevel={2} />
+        <BookReadingEntries list={{ ...list, entries }} visit={visit} path={visit.path} headingLevel={2} />
       ) : (
-        <BookCatalogueResults entries={list.entries.map(({ work }) => ({ work, href: scopedBookHref(visit, work) }))} />
+        <BookCatalogueResults entries={entries.map(({ work }) => ({ work, href: scopedBookHref(visit, work) }))} />
       )}
+      <CataloguePageNavigation
+        page={page}
+        pages={pages}
+        hrefForPage={hrefForPage}
+        labels={{
+          navigation: 'Result pages',
+          previous: 'Previous page',
+          next: 'Next page',
+          page: (number) => `Page ${number}`,
+        }}
+        className="mt-4 justify-start"
+      />
     </div>
   );
 }
@@ -524,16 +547,13 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
               <Cover {...bookCoverProps(sampleBook(work))} size="fill" decorative priority={priority} />
             )}
             renderTabWorks={(works, label, hrefFor) => (
-              <CoverRow
-                ratio="5:7"
-                label={label}
-                layout="container"
-                navigation={{ previous: 'Previous books', next: 'Next books', placement: 'before' }}
-              >
+              <ul role="list" aria-label={label} className="books-discovery-grid">
                 {works.map((work) => (
-                  <SampleBookCard key={work.id} work={work} href={hrefFor(work)} />
+                  <li key={work.id} className="min-w-0">
+                    <SampleBookCard work={work} href={hrefFor(work)} />
+                  </li>
                 ))}
-              </CoverRow>
+              </ul>
             )}
           >
             <BookHomeSections visit={visit} zone={zone} />

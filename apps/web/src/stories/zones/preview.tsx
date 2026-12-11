@@ -10,7 +10,7 @@ import {
   useLocation,
 } from '@tanstack/react-router';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../paraglide/runtime.js';
 import { ApplicationShell } from '../../routes/__root';
 import { AnonymousSessionContext, exposureQuery } from '../../session/query';
@@ -123,9 +123,11 @@ export function zonePreviewState(path: string, heading: string, search = '', tex
   };
 }
 
-export function discoveryHomePlay(heading: string, spotlight: string, collection: string) {
+export function discoveryHomePlay(heading: string, spotlight: string, collection: string, paged = false) {
   return async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
+    const phone = canvasElement.ownerDocument.defaultView!.innerWidth < 640;
+    const firstCount = paged ? (phone ? 6 : 9) : 12;
     await expect(await main.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
     const rankList = within(main.getByRole('tablist', { name: 'Discover' }));
     const rankTabs = rankList.getAllByRole('tab');
@@ -135,8 +137,11 @@ export function discoveryHomePlay(heading: string, spotlight: string, collection
       const name = tab.textContent!;
       await userEvent.click(tab);
       const panel = within(await main.findByRole('tabpanel', { name }));
-      const cards = panel.getAllByRole('listitem');
-      expect(cards).toHaveLength(12);
+      const cards = await waitFor(() => {
+        const visible = panel.getAllByRole('listitem');
+        expect(visible).toHaveLength(firstCount);
+        return visible;
+      });
       for (const card of cards) {
         expect(card).toHaveAttribute('data-discovery-card', 'row');
         expect(within(card).getByRole('link')).toHaveAccessibleName(within(card).getByRole('heading').textContent!);
@@ -151,6 +156,21 @@ export function discoveryHomePlay(heading: string, spotlight: string, collection
     }
     expect(selections.size).toBe(4);
     await userEvent.click(rankTabs[0]!);
+    if (paged) {
+      const name = rankTabs[0]!.textContent!;
+      const panel = within(await main.findByRole('tabpanel', { name }));
+      const grid = panel.getByRole('region', { name });
+      const cards = within(grid).getAllByRole('listitem');
+      await expect(new Set(cards.map((card) => Math.round(card.getBoundingClientRect().top))).size).toBe(3);
+      await expect(grid.scrollHeight).toBeLessThanOrEqual(grid.clientHeight + 1);
+      await expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth + 1);
+      await expect(getComputedStyle(within(cards[0]!).getByRole('heading')).webkitLineClamp).toBe('2');
+      await userEvent.click(panel.getByRole('button', { name: 'Next items' }));
+      await waitFor(() => expect(grid).toHaveAttribute('data-discovery-page', '2'));
+      await expect(within(grid).getAllByRole('listitem')).toHaveLength(12 - firstCount);
+      await userEvent.click(panel.getByRole('button', { name: 'Previous items' }));
+      await waitFor(() => expect(grid).toHaveAttribute('data-discovery-page', '1'));
+    }
 
     const feature = within(main.getByRole('region', { name: spotlight }));
     expect(feature.getAllByRole('listitem')).toHaveLength(6);
@@ -160,7 +180,7 @@ export function discoveryHomePlay(heading: string, spotlight: string, collection
     for (const tab of [groupedTabs[0]!, groupedTabs[1]!]) {
       await userEvent.click(tab);
       const panel = within(await grouped.findByRole('tabpanel', { name: tab.textContent! }));
-      expect(panel.getAllByRole('listitem')).toHaveLength(12);
+      await waitFor(() => expect(panel.getAllByRole('listitem')).toHaveLength(firstCount));
     }
     await userEvent.click(groupedTabs[0]!);
     await expect(rankTabs[0]!).toHaveAttribute('aria-selected', 'true');
