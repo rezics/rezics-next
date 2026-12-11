@@ -68,7 +68,7 @@ function nativeCover(value: unknown): value is NonNullable<Exclude<SubjectSummar
   return true;
 }
 
-function nativeSummary(value: unknown, id: string, type: string): value is Exclude<SubjectSummary, null> {
+export function nativeSummary(value: unknown, id: string, type: string): value is Exclude<SubjectSummary, null> {
   return (
     isRecord(value) &&
     nativeId(value.id) &&

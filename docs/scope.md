@@ -1,8 +1,10 @@
 # First public scope
 
-Which user-facing systems the first public release contains, who owns each, and what is deferred. The evidence is
-[the system inventory](research/system-inventory.md); systems built but not polished stay closed behind platform
-grants. An owner is the Goal that dispatches the system's work; collaborators own their own modules.
+For the product model and a walkthrough of one character shared by two communities, see [How REZICS works](README.md).
+
+This page identifies which systems the first public release includes, who owns each, and what is deferred.
+The [system inventory](research/system-inventory.md) records the evidence. Systems that still need polish stay
+closed behind platform grants. The owning Goal dispatches the work. Collaborators own their own modules.
 
 **Closed; inactive by default** marks every system or portion kept behind platform grants. It is excluded from
 the first public release and receives no proactive research, implementation, polishing, acceptance expansion or
