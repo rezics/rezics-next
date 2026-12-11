@@ -18,6 +18,7 @@ import {
 } from '../../src/community/membership.ts';
 import { enqueueRealmJoin, enqueueRealmLeave, enqueueRealmRemoval } from '../../src/community/join.ts';
 import { createPool, withConnection } from '../../src/database/pool.ts';
+import { removeMembershipFollow } from '../../src/library/follows.ts';
 import { accessCheck, type Access, type AccountActor } from '../../src/request/access.ts';
 import { withRequestDeadline } from '../../src/request/deadline.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -180,13 +181,16 @@ beforeAll(async () => {
     }),
   });
   roleReader = membership.roleReader;
-  runtime = await composeWork([createAccountsWorkModule({ realm: membership, access, authorize })], {
-    databaseUrl: url,
-    pool,
-    client,
-    env: { KERNEL_ROUTE_KEY: routeKey },
-    receiptKeys: testReceiptKeys(),
-  });
+  runtime = await composeWork(
+    [createAccountsWorkModule({ realm: membership, access, authorize, removeMembershipFollow })],
+    {
+      databaseUrl: url,
+      pool,
+      client,
+      env: { KERNEL_ROUTE_KEY: routeKey },
+      receiptKeys: testReceiptKeys(),
+    },
+  );
   await runtime.launch();
 }, 120_000);
 
@@ -677,7 +681,7 @@ function command(value: unknown): CommandResult {
 function ports() {
   return createMembershipWorkPorts(
     { pool, env: { KERNEL_ROUTE_KEY: routeKey } },
-    { realm: membership, access, authorize },
+    { realm: membership, access, authorize, removeMembershipFollow },
   );
 }
 
