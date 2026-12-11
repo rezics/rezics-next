@@ -2378,7 +2378,10 @@ dedicated Realms as additional feed sources. Within the feed, opening discussion
 direct quotations link to their existing details. A Realm with multiple subjects contributes directly
 referenced content through the ordinary Subject index. Questions lists classified openings for the same
 Subject. A reader can ask from that Subject with the selected publication place and return to Questions
-after posting.
+after posting. Opening a question preserves its Subject, publication choice and cursor. The Thread return
+focuses that question’s primary link in the current window, or the Questions region if the row is gone.
+The [Thread reader](../apps/web/src/threads/README.md#accepted-answers) owns the gated answer preview and
+announces selection after confirming the exact reply revision.
 
 Quotations uses current direct work and speaker relations on the general Subject page. A selected Context
 can still expose quotations through its declared relations. Source references, speaker and credited creator

@@ -6,6 +6,7 @@ import { settledWithin } from './lifecycle.ts';
 import { readInbox } from './native-notifications-fixture.ts';
 import {
   canonicalQuestionUrl,
+  expectQuestionReturnFocus,
   findQuestionThread,
   openAnsweredThread,
   type AnsweredThreadEntry,
@@ -69,7 +70,7 @@ async function waitForReplySubmission(
 async function readAnsweredBoardEvidence(
   stack: NativeWebStack,
   window: URL,
-  placeId: string,
+  subjectId: string,
   threadId: string,
   reply: Reply,
 ) {
@@ -86,36 +87,23 @@ async function readAnsweredBoardEvidence(
     }
   }
 
-  const sort = window.searchParams.get('sort');
-  const firstPage = new URLSearchParams({ kind: 'discussion', sort: sort === 'hot' ? sort : 'newest' });
-  const filteredPage = new URLSearchParams(firstPage);
-  filteredPage.set('questionStatus', 'answered');
-  const path = `/v1/publication-places/${placeId}/threads`;
-  const [filtered, unfiltered, selection] = await Promise.all([
-    read(`${path}?${filteredPage}`, 'alice'),
-    read(`${path}?${firstPage}`, 'alice'),
+  const cursor = window.searchParams.get('communityCursor');
+  const query = new URLSearchParams({ kind: 'question', limit: '20', ...(cursor ? { cursor } : {}) });
+  const [questions, selection] = await Promise.all([
+    read(`/v1/subjects/${subjectId}/community?${query}`, 'alice'),
     read(`/v1/threads/${threadId}/accepted-answer`),
   ]);
   const describeWindow = ({ status, value }: Awaited<ReturnType<typeof read>>) => {
-    const rows =
-      Array.isArray(value?.threads) && Array.isArray(value?.pinnedThreads)
-        ? [...value.threads, ...value.pinnedThreads]
-        : undefined;
-    const question = Array.isArray(value?.questions)
-      ? (value.questions as Json[]).find((item) => item?.threadId === threadId)?.status
-      : undefined;
+    const rows = Array.isArray(value?.entries) ? (value.entries as Json[]) : undefined;
     return {
       status,
-      exactRow: rows?.some((thread: { id?: string }) => thread.id === threadId) ?? null,
-      question:
-        question === 'answered' || question === 'unaccepted' || question === 'no-public-replies' ? question : null,
+      exactRow: rows?.some((row) => row.kind === 'question' && (row.thread as Json)?.id === threadId) ?? null,
       hasNext: typeof value?.next === 'string' ? true : value?.next === null ? false : null,
     };
   };
   const answer = selection.value?.answer as Json | null | undefined;
   return {
-    filtered: describeWindow(filtered),
-    unfilteredFirstPage: describeWindow(unfiltered),
+    questions: describeWindow(questions),
     publicSelection: {
       status: selection.status,
       exactHistoricalAnswer: answer?.postId === reply.id && answer.revisionId === reply.revisionId,
@@ -137,6 +125,7 @@ export async function answerQuestionAndReturn({
   aliceId,
   bobId,
   placeId,
+  subjectId,
   question,
   input,
   stage,
@@ -150,6 +139,7 @@ export async function answerQuestionAndReturn({
   aliceId: string;
   bobId: string;
   placeId: string;
+  subjectId: string;
   question: Question;
   input: QuestionJourneyInput;
   stage: (name: string) => void;
@@ -232,8 +222,15 @@ export async function answerQuestionAndReturn({
   await asker.reload({ waitUntil: 'domcontentloaded' });
   await hydrated(asker);
   await expect(replyRow(asker, other.id)).toContainText(neighbor);
+  const confirmation = asker.getByRole('status').and(asker.locator('[data-slot="thread-answer-confirmation"]'));
+  await expect(confirmation).toBeEmpty();
+  const liveRegion = await confirmation.elementHandle();
   await activate(replyRow(asker, reply.id).getByRole('button', { name: 'Accept as answer', exact: true }));
-  await expect(asker.locator('[data-slot="thread-answer-confirmation"]')).toHaveText('Answer accepted.');
+  stage('announce-confirmed-answer');
+  await expect(confirmation).toHaveText('Answer accepted.');
+  if (!(await confirmation.evaluate((node, original) => node === original, liveRegion)))
+    throw new Error('Acceptance replaced the live region instead of announcing in the mounted status');
+  await liveRegion.dispose();
   const exactRevisionPath = `/en/posts/${reply.id}/revisions/${reply.revisionId}`;
   const chosenLink = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
   const chosen = new URL((await chosenLink.getAttribute('href')) ?? '/', asker.url());
@@ -347,7 +344,7 @@ export async function answerQuestionAndReturn({
       recordAnsweredBoardEntry({
         gaps,
         documentStatuses,
-        ...(matchedBoard ? { native: await readAnsweredBoardEvidence(stack, window, placeId, threadId, reply) } : {}),
+        ...(matchedBoard ? { native: await readAnsweredBoardEvidence(stack, window, subjectId, threadId, reply) } : {}),
       });
       throw error;
     })
@@ -356,7 +353,7 @@ export async function answerQuestionAndReturn({
   const resultTarget = new URL((await result.getAttribute('href')) ?? '/', questionsWindow);
   const subjectReturn = resultTarget.searchParams.get('subjectReturn');
   const expected = new URL(questionsWindow);
-  expected.hash = 'subject-community-feed';
+  expected.hash = `subject-question-${threadId}`;
   if (
     resultTarget.origin !== originalQuestions.origin ||
     !resultTarget.pathname.split('/').includes(threadId) ||
@@ -375,6 +372,9 @@ export async function answerQuestionAndReturn({
     record: recordAnsweredThreadEntry,
   });
   stage('answered-selected-revision-link');
+  await expect(acceptedCard(asker)).toHaveAccessibleName('Accepted answer');
+  await expect(acceptedCard(asker)).toContainText(original);
+  await expect(acceptedCard(asker)).not.toContainText(edited);
   const answer = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
   await expect(answer).toBeVisible();
   const exact = new URL((await answer.getAttribute('href')) ?? '/', asker.url());
@@ -389,17 +389,30 @@ export async function answerQuestionAndReturn({
   const revisionBody = revisionPage.locator('[data-slot="post-reading-body"]');
   await revisionBody.getByText(original, { exact: true }).waitFor();
   await expect(revisionBody.getByText(edited, { exact: true })).toHaveCount(0);
+  await expect(revisionBody.getByText(neighbor, { exact: true })).toHaveCount(0);
   stage('answered-exact-thread-return');
   await asker.goBack({ waitUntil: 'domcontentloaded' });
   await hydrated(asker);
   await expect(replyRow(asker, reply.id).getByText(edited, { exact: true })).toBeVisible();
   stage('subject-questions-window-return');
   const back = asker.locator('[data-slot="thread-subject-return"]');
+  await expect(back).toHaveAccessibleName('Return to the previous view');
   await expect(back).toHaveAttribute('href', subjectReturn);
   await activate(back);
   await expect.poll(() => canonicalQuestionUrl(asker.url())).toBe(canonicalQuestionUrl(expected.href));
+  await hydrated(asker);
   await expect(result).toBeVisible();
+  stage('subject-questions-visible-return-focus');
+  await expectQuestionReturnFocus(result);
+  if (!input.touch) {
+    await asker.keyboard.press('Shift+Tab');
+    await expect(result).not.toBeFocused();
+    await asker.keyboard.press('Tab');
+    await expectQuestionReturnFocus(result);
+  }
   return {
+    subjectReturn,
+    focusedQuestion: threadId,
     threadId,
     openingPostId,
     reply,
