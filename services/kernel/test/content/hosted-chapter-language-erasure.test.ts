@@ -2,9 +2,9 @@ import { expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { readHostedLanguageNamespaceBinding } from '../../src/content/hosted-chapter-language-namespace.ts';
-import { accountDeletionRuntime, deletePersona, drainEffects } from '../support/account-deletion.ts';
+import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { eraseAccountAuthoredItem } from '../../src/content/account-erasure-authored.ts';
-import { routeOf, partitionOf } from '../../src/route/route.ts';
+import { routeOf } from '../../src/route/route.ts';
 
 setDefaultTimeout(240_000);
 
@@ -74,11 +74,13 @@ test('native account cleanup redacts private language facts without changing a p
     );
     const authorId = owner.native.author.actor.accountId;
     const deletion = accountDeletionRuntime(owner.native.system);
-    await deletePersona(
+    const committed = await deletePersona(
       { version: 1, pool: owner.native.pool, auth: deletion.auth },
       { accountId: authorId, bearer: owner.native.author.bearer },
     );
-    await drainEffects(owner.native.pool, partitionOf(routeOf(authorId)!));
+    // This fixture has no effects relay. The Auth action reads the durable
+    // erasure status before returning. Deliver the actual Content item twice.
+    expect(committed.accountId).toBe(authorId);
     await eraseAccountAuthoredItem({ pool: owner.native.pool }, authorId, 'post', catalogueId);
     await eraseAccountAuthoredItem({ pool: owner.native.pool }, authorId, 'post', catalogueId);
     const drafts = await owner.native.pool.query<{ title: string | null; title_redacted: boolean; target: unknown }>(
