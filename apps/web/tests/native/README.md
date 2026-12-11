@@ -29,12 +29,11 @@ bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profil
   tests/native/native-profile-collection-withdrawal.host.test.ts
 ```
 
-### Deferred persisted Back observation
+### Persisted Back observation
 
-The named Collections loader reads current publication on entry. Its mounted query disables automatic refetch on
-mount, focus and reconnect. The Books ISBN intake explicitly rereads on a persisted return. These source paths
-leave the behavior of a restored Collections document open. [Named Profile loader](../../src/routes/@{$handle}_.$view.tsx) ·
-[ISBN return handling](../../src/books/catalogue/isbn-intake-view.tsx)
+The [Profile return handler](../../src/accounts/public-profile/collection-windows/return.ts) withdraws both
+readings before a persisted departure and runs the current route loader on restoration. Only a native return
+can establish what the browser actually restored and displayed.
 
 The [persisted Back case](./native-profile-collection-bfcache.host.test.ts) uses the 18C Profile and Collection
 fixture helpers with one owner login and one independent anonymous context in the same case-owned full Chromium
@@ -64,9 +63,11 @@ bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profil
 
 Record a verdict per original document. A stale row, preview or Next control that remains visible or actionable
 reproduces stale presentation on a confirmed restore. With the controls satisfied, absence of those surfaces at
-the first rendered observation and after settling clears the exercised document. A cold return, a missing event
-or a different document leaves the BFCache question open. The case records this as `INCONCLUSIVE` and exits
-nonzero. It includes `notRestoredReasons` when Chromium supplies it.
+the first rendered observation and after settling clears the exercised document. Settlement requires the original
+document to show the hydrated Profile overview at its exact address with the owner's heading and no pending Profile
+read. A cold return, a missing event or a different document leaves the BFCache question open. The case records
+this as `INCONCLUSIVE` and exits nonzero. Each Back captures Chromium's `Page.backForwardCacheNotUsed` reasons
+alongside navigation timing's `notRestoredReasons` when supplied, including across a server redirect.
 Retain event-time markup as a diagnostic and use the rendered or actionable state to establish exposure. Keep
 this receipt separate from cold Back evidence.
 
