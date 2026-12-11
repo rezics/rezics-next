@@ -57,7 +57,7 @@ import {
 } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
-import { canShareBookGlobalOpening, withBookGlobalPeerRead } from '../../access/global-read-preparation.ts';
+import { canShareBookGlobalRead, withBookGlobalPeerRead } from '../../access/global-read-preparation.ts';
 import { globalReadEligibility, observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
 import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
@@ -727,7 +727,7 @@ export function searchRoutes<App>(
                 });
             if (!allowed) throw new ProblemError('forbidden');
           };
-          if (deferCheck && canShareBookGlobalOpening(check)) deferCheck(verify);
+          if (deferCheck && canShareBookGlobalRead(check)) deferCheck(verify);
           else await verify();
           return { needsAdvanced, check };
         }
@@ -763,15 +763,23 @@ export function searchRoutes<App>(
           const checkBook = (client: Parameters<AccessCheck>[0], includePeers = false) =>
             withCurrentExposureGroups(client, bookSearchOpeningGroups, clock, async (groups, time) => {
               if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
-              if (!(await check(client, time))) throw new ProblemError('forbidden');
-              if (includePeers && share) {
+              const checkLeader = async () => {
+                if (!(await check(client, time))) throw new ProblemError('forbidden');
+              };
+              const peers = includePeers ? share?.peers : undefined;
+              if (peers) {
                 const current = new Set<string>();
-                const peers = async () => {
-                  for (const peer of share.peers) if (await peer.check(client, time)) current.add(peer.member.id);
+                const shareLeader = peers.length > 0 && canShareBookGlobalRead(check);
+                if (!shareLeader) await checkLeader();
+                const checkGroup = async () => {
+                  if (shareLeader) await checkLeader();
+                  for (const peer of peers) if (await peer.check(client, time)) current.add(peer.member.id);
                 };
-                if (share.peers.length > 1) await withBookGlobalPeerRead(client, time, peers);
-                else await peers();
+                if (shareLeader || peers.length > 1) await withBookGlobalPeerRead(client, time, checkGroup);
+                else await checkGroup();
                 authorized = current;
+              } else {
+                await checkLeader();
               }
               bookDisclosure.state = 'checked';
             });

@@ -583,7 +583,6 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(openingPeers).toBeGreaterThan(lateObserved);
     expect(openingPeers).toBeLessThan(preparedThrough);
     expect(closing.filter((name) => name === bookGlobalAccess || name === bookGlobalPeerAccess)).toEqual([
-      bookGlobalAccess,
       bookGlobalPeerAccess,
     ]);
     const closingClient = observedClient(queries(retainedFinal)[0]![0]);

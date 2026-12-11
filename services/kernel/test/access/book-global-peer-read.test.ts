@@ -4,7 +4,7 @@ import { deadlineClient } from '../../src/access/deadline.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import type { ResourceEligibility } from '../../src/access/eligibility.ts';
 import {
-  canShareBookGlobalOpening,
+  canShareBookGlobalRead,
   checkBookGlobalRead,
   installBookGlobalAuthorizer,
   installBookGlobalRead,
@@ -44,7 +44,7 @@ test('Book peers share a native cut only on the FINAL client and compare their o
   expect(observe).toHaveBeenCalledTimes(2);
 });
 
-test('Book opening sharing follows only the native subject-read authorizer', async () => {
+test('Book Global observation sharing follows only the native subject-read authorizer', async () => {
   const native: Access = {
     async authenticate() {
       throw new Error('Unexpected authentication');
@@ -68,9 +68,9 @@ test('Book opening sharing follows only the native subject-read authorizer', asy
   const context = {} as AccessContext;
   const forwarded = deriveAccess(native, {});
   const custom = deriveAccess(forwarded, { authorize: async () => false });
-  expect(canShareBookGlobalOpening(await accessCheck(forwarded, actor, 'subject:read', resource, context))).toBe(true);
+  expect(canShareBookGlobalRead(await accessCheck(forwarded, actor, 'subject:read', resource, context))).toBe(true);
   expect(
-    canShareBookGlobalOpening(await accessCheck(deriveAccess(custom, {}), actor, 'subject:read', resource, context)),
+    canShareBookGlobalRead(await accessCheck(deriveAccess(custom, {}), actor, 'subject:read', resource, context)),
   ).toBe(false);
-  expect(canShareBookGlobalOpening(await accessCheck(forwarded, actor, 'thread:read', resource, context))).toBe(false);
+  expect(canShareBookGlobalRead(await accessCheck(forwarded, actor, 'thread:read', resource, context))).toBe(false);
 });

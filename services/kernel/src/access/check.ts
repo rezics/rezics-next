@@ -15,7 +15,7 @@ import type {
 import { commandTime } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import { accessRoot } from './derived-access.ts';
-import { retainBookGlobalOpeningCheck } from './global-read-preparation.ts';
+import { retainBookGlobalCheck } from './global-read-preparation.ts';
 import { AccessUnavailableError } from './unavailable.ts';
 export { AuthenticationError } from './contract/authentication.ts';
 export type * from '../request/access.ts';
@@ -100,7 +100,7 @@ export async function accessCheck(
   const evidence = access.prepare ? await access.prepare(actor, action, resource, context) : null;
   const check: AccessCheck = (client, time = commandTime(client)) =>
     access.authorize(client, actor, action, resource, evidence, time);
-  retainBookGlobalOpeningCheck(access, actor, action, resource, check);
+  retainBookGlobalCheck(access, actor, action, resource, check);
   const work = nativePreparedAccessCheckWork(access, actor, action, resource, evidence, ({ client, time }) =>
     check(client, time),
   );

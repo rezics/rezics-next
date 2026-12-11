@@ -33,9 +33,9 @@ type BookPeerRead = {
 };
 const bookPeerReads = new WeakMap<AccessClient, BookPeerRead>();
 const bookGlobalAuthorizers = new WeakSet<Access['authorize']>();
-const bookGlobalOpeningChecks = new WeakSet<AccessCheck>();
+const bookGlobalChecks = new WeakSet<AccessCheck>();
 
-/** Only the installed native authorizer can use the Book opening packet. */
+/** Only the installed native authorizer can share a Book Global observation. */
 export function installBookGlobalAuthorizer(authorize: Access['authorize']): void {
   bookGlobalAuthorizers.add(authorize);
 }
@@ -44,7 +44,7 @@ export function inheritBookGlobalAuthorizer(source: Access['authorize'], bound: 
   if (bookGlobalAuthorizers.has(source)) bookGlobalAuthorizers.add(bound);
 }
 
-export function retainBookGlobalOpeningCheck(
+export function retainBookGlobalCheck(
   access: Access,
   actor: Actor,
   action: string,
@@ -57,11 +57,11 @@ export function retainBookGlobalOpeningCheck(
     bookGlobalAuthorizers.has(access.authorize) &&
     bookGlobalRead(resource.eligibility)
   )
-    bookGlobalOpeningChecks.add(check);
+    bookGlobalChecks.add(check);
 }
 
-export function canShareBookGlobalOpening(check: AccessCheck): boolean {
-  return bookGlobalOpeningChecks.has(check);
+export function canShareBookGlobalRead(check: AccessCheck): boolean {
+  return bookGlobalChecks.has(check);
 }
 
 /** The Semantic owner supplies only its current Global Context and the evaluator's native deadline. */
