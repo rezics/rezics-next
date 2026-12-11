@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.16"
+    "version": "1.0.17"
   },
   "generator": {
     "name": "@neverblink/linkml",
