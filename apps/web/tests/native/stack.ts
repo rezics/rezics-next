@@ -91,7 +91,10 @@ export type NativeKernelRequest = {
   responseStatus?: number;
   discovery?: {
     elapsedMs?: number;
-    stages: Pick<DiscoveryServingObservation, 'stage' | 'result' | 'generation'>[];
+    stages: Pick<
+      DiscoveryServingObservation,
+      'stage' | 'result' | 'generation' | 'generationState' | 'captureRole' | 'witness'
+    >[];
   };
   validLabelUndoRevision?: boolean;
   /** Direct fixture API traffic is excluded from browser/BFF transport observations. */
@@ -1450,9 +1453,17 @@ async function startStack(): Promise<
                   spaceEntryActions: viewerActions,
                   facetAccess: composeSearchAccess(),
                   ...(observeDiscovery && {
-                    observeServing({ stage, result, generation }) {
+                    observeServing({ stage, result, generation, generationState, captureRole, witness }) {
                       const stages = accessRequest.getStore()?.discovery?.stages;
-                      if (stages && stages.length < 32) stages.push({ stage, result, generation });
+                      if (stages && stages.length < 32)
+                        stages.push({
+                          stage,
+                          result,
+                          generation,
+                          ...(generationState && { generationState }),
+                          ...(captureRole && { captureRole }),
+                          ...(witness && { witness }),
+                        });
                     },
                   }),
                 },

@@ -24,6 +24,31 @@ let auth: NativeAuthStack;
 let subjectId: string;
 let compressed: ReturnType<typeof startCompressedPreview>;
 
+async function discoverySample(locale: keyof typeof titles, phase?: string) {
+  const response = await stack.kernel('/v1/subjects:search', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(discoveryRequest(searchLoaderDeps({ q: titles[locale] }), requestLanguages(locale))),
+  });
+  const body = (await response.json()) as { hits?: { key: { id: string } }[] };
+  const ready = response.ok && body.hits?.some((hit) => hit.key.id === subjectId) === true;
+  if (phase) {
+    const sample = (await stack.sampleKernelRequests()).findLast((request) => request.url === '/v1/subjects:search');
+    console.info(
+      'search-startup-discovery',
+      JSON.stringify({
+        phase,
+        locale,
+        ready,
+        status: response.status,
+        problem: problemCode(body),
+        ...sample?.discovery,
+      }),
+    );
+  }
+  return ready;
+}
+
 // The search fixture is ready only once the ordinary public page and the discovery index agree on its identity.
 nativeBeforeAll(lifecycle, 720_000, async () => {
   if (matrix) await prepareNativeAuthMessages();
@@ -46,23 +71,42 @@ nativeBeforeAll(lifecycle, 720_000, async () => {
   }
   const pending = new Set(Object.keys(titles) as (keyof typeof titles)[]);
   const deadline = performance.now() + 180_000;
+  let attempts = 0;
   while (pending.size && performance.now() < deadline) {
+    attempts++;
     for (const locale of pending) {
-      const discovery = await stack.kernel('/v1/subjects:search', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(discoveryRequest(searchLoaderDeps({ q: titles[locale] }), requestLanguages(locale))),
-      });
-      const body = (await discovery.json()) as { hits?: { key: { id: string } }[] };
-      if (discovery.ok && body.hits?.some((hit) => hit.key.id === subjectId)) pending.delete(locale);
+      if (await discoverySample(locale, attempts % 20 === 1 ? 'preparation' : undefined)) pending.delete(locale);
     }
     if (pending.size) await Bun.sleep(500);
   }
-  console.info('search-startup-ready', JSON.stringify({ pending: [...pending] }));
+  console.info('search-startup-ready', JSON.stringify({ attempts, pending: [...pending] }));
   expect([...pending]).toEqual([]);
-  const home = await stack.request('/en');
-  expect(home.status).toBe(200);
-  expect((await home.text()).includes('data-feed-id=')).toBe(true);
+  // The public feed and Discovery projections advance independently. A missing feed is recorded as a failed
+  // Home sample without suppressing the independent Books or signed-in Search actions.
+  const feedDeadline = performance.now() + 30_000;
+  for (let i = 0; ; i++) {
+    const start = (await stack.sampleKernelRequests()).length;
+    const home = await stack.request('/en');
+    const html = await home.text();
+    const ready = home.ok && html.includes('data-feed-id=');
+    const done = ready || performance.now() >= feedDeadline;
+    if (!i || done) {
+      const feed = (await stack.sampleKernelRequests()).slice(start).find((r) => r.url.startsWith('/v1/feedItems'));
+      console.info(
+        'search-startup-feed',
+        JSON.stringify({
+          attempt: i + 1,
+          status: home.status,
+          ready,
+          catalogue: html.includes('id="home-catalogue"'),
+          feedStatus: feed?.responseStatus,
+          problem: problemCode(feed?.failure?.body),
+        }),
+      );
+    }
+    if (done) break;
+    await Bun.sleep(2000);
+  }
   browser = await chromium.launch();
   lifecycle.register({ label: 'Search Chromium', close: () => browser.close() });
   if (matrix) {
@@ -370,6 +414,7 @@ nativeTest(
     }
     const samples: Record<string, unknown>[] = [];
     console.info('search-startup-plan', JSON.stringify({ trials, repeat: matrix }));
+    let observedLogin = false;
     for (const trial of trials) {
       const phone = trial.device === 'phone';
       const options = {
@@ -382,8 +427,11 @@ nativeTest(
         : await browser.newContext({ ...options, reducedMotion: 'reduce', colorScheme: 'light' });
       try {
         if (trial.member) {
+          if (!observedLogin) await discoverySample(trial.locale, 'before-sign-in');
           const journey = await auth.signIn('alice', { context, sessionOnly: true });
           await journey.continueOnPage().close();
+          if (!observedLogin) await discoverySample(trial.locale, 'after-sign-in');
+          observedLogin = true;
           const source = await context.newPage();
           const cdp = await context.newCDPSession(source);
           await cdp.send('Network.clearBrowserCache');
@@ -395,8 +443,20 @@ nativeTest(
         await context.close();
       }
     }
-    expect(
-      samples
+    await stack.injectKernelFailureOnce({
+      method: 'GET',
+      path: '/v1/feedItems',
+      status: 503,
+      body: JSON.stringify({ code: 'dependency_unavailable' }),
+    });
+    const fallback = await stack.request('/en');
+    const html = await fallback.text();
+    const publicRecovery =
+      fallback.ok && html.includes('id="home-catalogue"') && !html.includes('data-feed-source="continue"');
+    console.info('search-startup-recovery', JSON.stringify({ status: fallback.status, publicRecovery }));
+    expect({
+      publicRecovery,
+      failed: samples
         .filter((entry) => !entry.ok)
         .map(({ path, device, member, input, visit, stage, compression }) => ({
           path,
@@ -407,7 +467,7 @@ nativeTest(
           stage,
           compression,
         })),
-    ).toEqual([]);
+    }).toEqual({ publicRecovery: true, failed: [] });
   },
   lifecycle,
 );
