@@ -7,15 +7,15 @@ export function DiscoveryGrid({
   kind,
   label,
   works,
-  requestedPage,
+  requestedPage = 1,
   onPageChange,
   children,
 }: {
   kind: 'covers' | 'cards';
   label: string;
   works: readonly SampleWork[];
-  requestedPage: number;
-  onPageChange: (page: number) => void;
+  requestedPage?: number;
+  onPageChange?: ((page: number) => void) | undefined;
   children: (visible: readonly SampleWork[]) => ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -37,13 +37,13 @@ export function DiscoveryGrid({
   }, []);
 
   const pages = Math.max(1, Math.ceil(works.length / pageSize));
-  const page = Math.min(Math.max(1, requestedPage), pages);
+  const page = onPageChange ? Math.min(Math.max(1, requestedPage), pages) : 1;
   const start = (page - 1) * pageSize;
   const items = kind === 'covers' ? 'books' : 'items';
 
   return (
     <div ref={host} data-discovery-paged={kind} data-page-size={pageSize}>
-      {pages > 1 && (
+      {onPageChange && pages > 1 && (
         <div className="discovery-grid-controls" role="group" aria-label={`${label} pages`}>
           <Button
             type="button"

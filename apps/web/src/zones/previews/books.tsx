@@ -17,7 +17,8 @@ import {
 } from '../../kernel/fixtures/collection-showcase';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { zoneBookFixtures } from './books-fixtures';
-import { DiscoveryHome, type DiscoveryHomeData } from './discovery-home';
+import { BookChapterActivity, BookTopicCarousel } from './books-home-sections';
+import { BrowseTabs, DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData } from './discovery-home';
 import { SampleCataloguePage, samplePageWindow, type SampleCatalogue } from './sample-catalogue';
 import {
   rememberSectionHeading,
@@ -39,6 +40,10 @@ const topics: Record<string, string> = {
   society: 'Society',
   war: 'War',
   city: 'City life',
+  journeys: 'Journeys and discovery',
+  literary: 'Literary fiction',
+  history: 'Historical fiction',
+  coastal: 'Coastal life',
 };
 
 type SampleBookCover = NonNullable<NonNullable<SubjectRead['summary']>['cover']>;
@@ -87,12 +92,12 @@ const letters = reviewId(7);
 const missingCover = reviewId(8);
 
 const reviewTopics: Readonly<Record<string, readonly string[]>> = {
-  [atlas]: ['city', 'society'],
+  [atlas]: ['city', 'society', 'coastal'],
   [garden]: ['family', 'city'],
-  [trains]: ['society'],
+  [trains]: ['society', 'journeys'],
   [repairs]: ['city', 'society'],
-  [islands]: ['society'],
-  [lighthouse]: ['society'],
+  [islands]: ['society', 'journeys', 'coastal'],
+  [lighthouse]: ['society', 'journeys', 'coastal'],
   [letters]: ['family'],
 };
 
@@ -130,6 +135,96 @@ const allBooks = { path: catalogue.path, label: catalogue.title };
 const chapterPath = 'works/short';
 const collectionPath = 'collections/way-home';
 const guidePath = 'guides/read-classics';
+const coastalPath = 'collections/by-the-water';
+const discoverySection = 'discovery';
+const completedSection = 'completed';
+const serialSection = 'serials';
+const reviewsSection = 'reviews';
+
+const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const countFormat = new Intl.NumberFormat('en');
+const formatDate = (date: string) => dateFormat.format(new Date(date));
+type Fixture = (typeof zoneBookFixtures)[number];
+const fixtureById = new Map(zoneBookFixtures.map((fixture) => [fixture.entry.id, fixture]));
+const workForFixture = (fixture: Fixture) => byId.get(fixture.entry.id)!;
+const growth = (fixture: Fixture) => (fixture.readers - fixture.previousReaders) / fixture.previousReaders;
+const compareDates = (a: string, b: string) => b.localeCompare(a);
+const serials = zoneBookFixtures.flatMap((fixture) =>
+  fixture.serial ? [{ fixture, work: workForFixture(fixture), serial: fixture.serial }] : [],
+);
+const completedSerials = serials.filter(({ serial }) => serial.completedOn);
+const newSerials = serials
+  .filter(({ serial }) => !serial.completedOn)
+  .sort((a, b) => compareDates(a.serial.startedOn, b.serial.startedOn))
+  .slice(0, 6);
+const latestChapters = serials
+  .flatMap(({ work, serial }) => serial.chapters.map((chapter) => ({ work, chapter })))
+  .sort((a, b) => compareDates(a.chapter.publishedOn, b.chapter.publishedOn))
+  .slice(0, 6);
+const ranked = rankedDiscoveryTabs('works', {
+  trending: zoneBookFixtures
+    .filter((fixture) => fixture.readers >= 80 && fixture.previousReaders >= 35 && growth(fixture) > 0)
+    .sort((a, b) => growth(b) - growth(a))
+    .map(workForFixture),
+  popular: zoneBookFixtures.toSorted((a, b) => b.readers - a.readers).map(workForFixture),
+  new: zoneBookFixtures.toSorted((a, b) => compareDates(a.listedOn, b.listedOn)).map(workForFixture),
+  updated: serials
+    .toSorted((a, b) => compareDates(a.serial.chapters[0].publishedOn, b.serial.chapters[0].publishedOn))
+    .map(({ work }) => work),
+});
+const completedTabs = [
+  {
+    id: 'recent',
+    label: 'Recently Completed',
+    works: completedSerials.toSorted((a, b) => compareDates(a.serial.completedOn!, b.serial.completedOn!)),
+  },
+  {
+    id: 'top-rated',
+    label: 'Top-Rated Completed',
+    works: completedSerials
+      .filter(({ fixture }) => fixture.ratings >= 20)
+      .sort((a, b) => b.fixture.rating - a.fixture.rating || b.fixture.ratings - a.fixture.ratings),
+  },
+  {
+    id: 'popular-completed',
+    label: 'Popular Completed',
+    works: completedSerials.toSorted((a, b) => b.fixture.readers - a.fixture.readers),
+  },
+] as const;
+const completedShelf = ({ id, label, works }: (typeof completedTabs)[number]) => ({
+  id,
+  label,
+  works: works.map(({ work }) => work),
+  destination: { path: 'works/finished', label: 'Completed works' },
+});
+const completedTabShelves = [
+  completedShelf(completedTabs[0]),
+  completedShelf(completedTabs[1]),
+  completedShelf(completedTabs[2]),
+] as const;
+
+function discoveryNote(work: SampleWork, tab: string) {
+  const fixture = fixtureById.get(work.id);
+  if (!fixture) return undefined;
+  const { serial } = fixture;
+  switch (tab) {
+    case 'trending':
+      return `+${Math.round(growth(fixture) * 100)}% this week`;
+    case 'popular':
+    case 'popular-completed':
+      return `${countFormat.format(fixture.readers)} readers · 7 days`;
+    case 'new':
+      return `Added ${formatDate(fixture.listedOn)}`;
+    case 'updated':
+      return serial ? `Ch. ${serial.chapters[0].number} · ${formatDate(serial.chapters[0].publishedOn)}` : undefined;
+    case 'recent':
+      return serial?.completedOn ? `Finished ${formatDate(serial.completedOn)}` : undefined;
+    case 'top-rated':
+      return `${fixture.rating.toFixed(1)} · ${fixture.ratings} ratings`;
+    default:
+      return undefined;
+  }
+}
 
 const lists = new Map<string, SampleList>();
 for (const { id, label } of topicOptions) {
@@ -215,6 +310,11 @@ lists.set(collectionPath, {
     'Six stories about households shaped by the places around them, from the Jia estate and the streets of Paris to a railway garden and a harbour repair shop.',
   entries: bookEntries(redChamber, lesMiserables, ulysses, garden, repairs, letters),
 });
+lists.set(coastalPath, {
+  title: 'Lives shaped by the coast',
+  description: 'Harbours, island dictionaries and the patient work of keeping a light visible from the water.',
+  entries: bookEntries(atlas, islands, lighthouse, trains),
+});
 lists.set(guidePath, {
   title: 'Explore the classics',
   description:
@@ -245,6 +345,7 @@ const categories = [
   ...topicOptions.map(({ id }) => shelf(`works/${id}`)),
   shelf(chapterPath),
   shelf(collectionPath),
+  shelf(coastalPath),
   shelf(guidePath),
 ];
 const home = {
@@ -260,13 +361,19 @@ const home = {
   },
   categories,
   tabs: [
-    { ...shelf('works/new'), id: 'new', label: 'New to this Zone' },
-    { ...shelf('works/updates'), id: 'updates', label: 'Contents' },
-    { ...shelf(chapterPath), id: 'short', label: 'Read by chapter' },
-    { ...shelf('works/finished'), id: 'finished', label: 'Completed works' },
+    { ...ranked[0], destination: allBooks },
+    { ...ranked[1], destination: allBooks },
+    { ...ranked[2], destination: shelf('works/new').destination },
+    { ...ranked[3], destination: shelf('works/updates').destination },
   ],
 } satisfies DiscoveryHomeData;
-const homePaths = new Set([...categories, ...featured].map(({ destination }) => destination.path));
+const homePaths = new Set([
+  ...[...categories, ...featured].map(({ destination }) => destination.path),
+  discoverySection,
+  completedSection,
+  serialSection,
+  reviewsSection,
+]);
 
 function bookDetailPath(work: SampleWork): string {
   return `works/book/${work.id}`;
@@ -372,51 +479,128 @@ function BookHomeLink({ visit, path, children }: { visit: SampleVisit; path: str
       onClick={rememberSectionHeading}
       className="inline-flex min-h-11 items-center gap-2"
     >
-      {children}
+      <span className="line-clamp-2 wrap-anywhere">{children}</span>
       <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
     </a>
   );
 }
 
+function BookDiscoveryGrid({
+  works,
+  tab,
+  visit,
+  section,
+}: {
+  works: readonly SampleWork[];
+  tab: { id: string; label: string };
+  visit: SampleVisit;
+  section: string;
+}) {
+  return (
+    <ul className="books-discovery-grid" role="list" aria-label={tab.label}>
+      {works.map((work) => {
+        const note = discoveryNote(work, tab.id);
+        return (
+          <li key={work.id}>
+            <SampleBookCard work={work} href={scopedBookHref(visit, work, section)} />
+            {note && <p className="books-grid-note">{note}</p>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function BookHomeCollection({ visit, path, list }: { visit: SampleVisit; path: string; list: SampleList }) {
+  return (
+    <section aria-label={list.title} className="books-home-selection">
+      <div className="min-w-0 space-y-2">
+        <h2>
+          <BookHomeLink visit={visit} path={path}>
+            {list.title}
+          </BookHomeLink>
+        </h2>
+        <p>{list.description}</p>
+      </div>
+      <ul role="list" className="books-home-selection-covers">
+        {list.entries.map(({ work }) => (
+          <li key={work.id} className="min-w-0">
+            <SampleBookCard work={work} href={scopedBookHref(visit, work, path)} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const sampleReviews = [
+  {
+    work: byId.get(atlas)!,
+    reviewer: 'Iris Lin',
+    title: 'A map of the people who leave',
+    excerpt:
+      'The shifting coastline could have been a trick. Instead, it makes every departure feel like a small piece of public history.',
+  },
+  {
+    work: byId.get(garden)!,
+    reviewer: 'Tomas Bell',
+    title: 'The letters carry the neighbourhood',
+    excerpt:
+      'The sisters remember the railway garden differently. The longer I read, the less I wanted either of them to be right.',
+  },
+  {
+    work: byId.get(trains)!,
+    reviewer: 'Nadia Cho',
+    title: 'Seven versions of the same summer',
+    excerpt:
+      'The third passenger made me go back to the first account. The contradictions are where the train really starts to move.',
+  },
+] as const;
+
 function BookHomeSections({ visit, zone }: { visit: SampleVisit; zone: SampleZone }) {
-  const collection = zone.pages.get(collectionPath)!.list!;
   const chapters = zone.pages.get(chapterPath)!.list!;
   const guide = zone.pages.get(guidePath)!.list!;
+  const carouselTopics = zone.home.categories
+    .filter(({ destination }) => topicOptions.some(({ id }) => destination.path === `works/${id}`))
+    .map(({ destination, works }) => {
+      const cover = works.find((work) => byId.get(work.id)?.cover);
+      return {
+        id: sampleSectionAnchor(destination.path),
+        label: destination.label,
+        href: visit.href(destination.path, visit.query),
+        count: works.length,
+        cover: cover ? <Cover {...bookCoverProps(sampleBook(cover))} size="xs" decorative /> : undefined,
+      };
+    });
   return (
     <>
-      <nav aria-labelledby="book-home-topics" className="books-home-topics">
-        <h2 id="book-home-topics">Browse by topic</h2>
-        <ul role="list" className="flex min-w-0 flex-wrap gap-2">
-          {zone.home.categories
-            .filter(({ destination }) => topicOptions.some(({ id }) => destination.path === `works/${id}`))
-            .map(({ destination: { path, label } }) => (
-              <li key={path}>
-                <BookHomeLink visit={visit} path={path}>
-                  {label}
-                </BookHomeLink>
-              </li>
-            ))}
-        </ul>
-      </nav>
-
-      <section aria-labelledby="book-home-selection" className="books-home-selection">
-        <div className="min-w-0 space-y-2">
-          <h2 id="book-home-selection">
-            <BookHomeLink visit={visit} path={collectionPath}>
-              {collection.title}
-            </BookHomeLink>
-          </h2>
-          <p>{collection.description}</p>
-        </div>
-        <ul role="list" className="books-home-selection-covers">
-          {collection.entries.map(({ work }) => (
-            <li key={work.id} className="min-w-0">
-              <SampleBookCard work={work} href={scopedBookHref(visit, work, collectionPath)} />
-            </li>
-          ))}
-        </ul>
-      </section>
-
+      <BookTopicCarousel topics={carouselTopics} />
+      <div id={sampleSectionAnchor(serialSection)} tabIndex={-1}>
+        <BookChapterActivity
+          serials={newSerials}
+          chapters={latestChapters}
+          hrefFor={(work) => scopedBookHref(visit, work, serialSection)}
+          formatDate={formatDate}
+          visit={visit}
+        />
+      </div>
+      <BrowseTabs
+        tabs={completedTabShelves}
+        visit={visit}
+        catalogue={catalogue.path}
+        param="completed"
+        label="Completed books"
+        id={sampleSectionAnchor(completedSection)}
+        showMore={false}
+        renderWorks={(works, tab) => (
+          <BookDiscoveryGrid works={works} tab={tab} visit={visit} section={completedSection} />
+        )}
+      />
+      <div className="books-home-collections">
+        {[collectionPath, coastalPath].map((path) => (
+          <BookHomeCollection key={path} path={path} visit={visit} list={zone.pages.get(path)!.list!} />
+        ))}
+      </div>
       <div className="books-home-reading">
         <section aria-labelledby="book-home-chapters" className="min-w-0 space-y-2">
           <h2 id="book-home-chapters">
@@ -438,8 +622,44 @@ function BookHomeSections({ visit, zone }: { visit: SampleVisit; zone: SampleZon
             </BookHomeLink>
           </h2>
           <p>{guide.description}</p>
+          <ul role="list">
+            {guide.entries.slice(0, 3).map(({ work, note }) => (
+              <li key={work.id}>
+                <a href={scopedBookHref(visit, work, guidePath)} className="books-row-title line-clamp-2 wrap-anywhere">
+                  {work.title}
+                </a>
+                {note && <p className="books-row-meta">{note}</p>}
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
+
+      <section
+        id={sampleSectionAnchor(reviewsSection)}
+        tabIndex={-1}
+        aria-labelledby="books-review-heading"
+        className="books-home-reviews"
+      >
+        <h2 id="books-review-heading">Reader reviews</h2>
+        <ul role="list">
+          {sampleReviews.map(({ work, reviewer, title, excerpt }) => (
+            <li key={work.id}>
+              <article>
+                <h3 className="line-clamp-2 wrap-anywhere">{title}</h3>
+                <p className="books-row-meta">{reviewer}</p>
+                <p className="books-review-excerpt">{excerpt}</p>
+                <a
+                  href={scopedBookHref(visit, work, reviewsSection)}
+                  className="books-row-title line-clamp-2 wrap-anywhere"
+                >
+                  {work.title}
+                </a>
+              </article>
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }
@@ -546,14 +766,10 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
             renderFeatureCover={(work, priority) => (
               <Cover {...bookCoverProps(sampleBook(work))} size="fill" decorative priority={priority} />
             )}
-            renderTabWorks={(works, label, hrefFor) => (
-              <ul role="list" aria-label={label} className="books-discovery-grid">
-                {works.map((work) => (
-                  <li key={work.id} className="min-w-0">
-                    <SampleBookCard work={work} href={hrefFor(work)} />
-                  </li>
-                ))}
-              </ul>
+            showMore={false}
+            discoveryId={sampleSectionAnchor(discoverySection)}
+            renderTabWorks={(works, tab) => (
+              <BookDiscoveryGrid works={works} tab={tab} visit={visit} section={discoverySection} />
             )}
           >
             <BookHomeSections visit={visit} zone={zone} />
@@ -595,11 +811,17 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
     home,
     pages,
     menu: [
-      { label: 'Browse', links: [allBooks, ...home.tabs.map(({ destination }) => destination)] },
+      {
+        label: 'Browse',
+        links: [
+          allBooks,
+          ...['works/new', 'works/updates', chapterPath, 'works/finished'].map((path) => shelf(path).destination),
+        ],
+      },
       { label: 'Topics', links: topicOptions.map(({ id }) => shelf(`works/${id}`).destination) },
       {
         label: 'Reading lists',
-        links: [shelf(guidePath).destination, shelf(collectionPath).destination],
+        links: [shelf(guidePath).destination, shelf(collectionPath).destination, shelf(coastalPath).destination],
       },
     ],
   };

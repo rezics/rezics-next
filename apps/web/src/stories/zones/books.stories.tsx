@@ -65,12 +65,16 @@ export const HomeReadingDiscovery: Story = {
     await userEvent.click(featured.getByRole('button', { name: 'Next slide' }));
     await expect(await featured.findByRole('heading', { name: 'War and Peace' })).toBeVisible();
 
-    const shelf = canvas.getByRole('region', { name: 'New to this Zone' });
-    const phone = shelf.ownerDocument.defaultView!.innerWidth < 640;
-    await expect(shelf.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(phone ? 6 : 24);
+    const shelf = canvas.getByRole('region', { name: 'Trending' });
+    const columns = Number(getComputedStyle(shelf).getPropertyValue('--discovery-grid-columns'));
+    await expect(shelf.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(columns * 2);
     await expect(getComputedStyle(shelf).overflowY).toBe('visible');
 
     const topicLinks = within(await canvas.findByRole('navigation', { name: 'Browse by topic' }));
+    const firstTopic = topicLinks.getByRole('link', { name: /^Family relationships/ });
+    const start = firstTopic.getBoundingClientRect().left;
+    await userEvent.click(topicLinks.getByRole('button', { name: 'Next topics' }));
+    await waitFor(() => expect(firstTopic.getBoundingClientRect().left).toBeLessThan(start));
     const reading = canvas.getByRole('region', { name: 'A chapter at a time' });
     expect(reading.querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', '5:7');
     expect(within(reading).getByRole('heading', { name: 'Ulysses', level: 3 })).toBeVisible();
@@ -88,7 +92,7 @@ export const HomeReadingDiscovery: Story = {
     expect(within(selection).getByRole('heading', { name: 'Dream of the Red Chamber', level: 3 })).toBeVisible();
     expect(canvas.queryByRole('heading', { name: 'REZICS Desktop' })).not.toBeInTheDocument();
 
-    await userEvent.click(topicLinks.getByRole('link', { name: 'City life' }));
+    await userEvent.click(topicLinks.getByRole('link', { name: /^City life/ }));
     await canvas.findByRole('heading', { name: 'City life', level: 1 });
     const results = within(canvas.getByRole('list', { name: 'Book results' }));
     expect(results.getAllByRole('listitem')).toHaveLength(12);
@@ -100,7 +104,7 @@ export const HomeReadingDiscovery: Story = {
     await waitFor(() => expect(returned.getByRole('link', { name: 'Les Misérables' }).closest('li')).toHaveFocus());
     await userEvent.click(canvas.getByRole('link', { name: 'Back to home' }));
     const city = within(await canvas.findByRole('navigation', { name: 'Browse by topic' })).getByRole('link', {
-      name: 'City life',
+      name: /^City life/,
     });
     await waitFor(() => expect(city).toHaveFocus());
 
@@ -192,48 +196,54 @@ export const CataloguePageReturn: Story = {
 };
 
 export const HomeTabCarousel: Story = {
-  name: 'Book shelf pagination',
+  name: 'Home discovery and serial fiction',
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const tabs = within(await canvas.findByRole('tablist', { name: 'Discover' }));
-    const labels = ['New to this Zone', 'Contents', 'Read by chapter', 'Completed works'];
-    expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(labels);
-    const phone = canvasElement.ownerDocument.defaultView!.innerWidth < 640;
-    const pageSize = phone ? 6 : 24;
+    const discovery = within(await canvas.findByRole('tablist', { name: 'Discover' }));
+    const completed = within(canvas.getByRole('tablist', { name: 'Completed books' }));
+    const discoveryLabels = ['Trending', 'Popular', 'New', 'Updated'];
+    const completedLabels = ['Recently Completed', 'Top-Rated Completed', 'Popular Completed'];
+    expect(discovery.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(discoveryLabels);
+    expect(completed.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(completedLabels);
 
-    for (const label of labels) {
-      await userEvent.click(tabs.getByRole('tab', { name: label }));
-      const panel = within(await canvas.findByRole('tabpanel', { name: label }));
-      const grid = panel.getByRole('region', { name: label });
-      const books = () => within(grid).getAllByRole('listitem');
-      await waitFor(() => expect(books()).toHaveLength(pageSize));
-      await expect(new Set(books().map((book) => Math.round(book.getBoundingClientRect().top))).size).toBe(
-        phone ? 2 : 3,
-      );
-      await expect(grid.scrollHeight).toBeLessThanOrEqual(grid.clientHeight + 1);
-      await expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth + 1);
-      const first = books().map((book) => book.textContent);
-      const next = panel.getByRole('button', { name: 'Next books' });
-      await expect(next).toHaveAttribute('aria-controls', grid.id);
-      next.focus();
-      await userEvent.keyboard('{Enter}');
-      await waitFor(() => expect(grid).toHaveAttribute('data-discovery-page', '2'));
-      await expect(books()).toHaveLength(pageSize);
-      await expect(books().filter((book) => first.includes(book.textContent))).toHaveLength(0);
-      await expect(next).toHaveFocus();
-      await userEvent.click(panel.getByRole('button', { name: 'Previous books' }));
-      await waitFor(() => expect(grid).toHaveAttribute('data-discovery-page', '1'));
+    for (const [tabs, labels] of [
+      [discovery, discoveryLabels],
+      [completed, completedLabels],
+    ] as const) {
+      const firstBooks = new Set<string>();
+      for (const label of labels) {
+        await userEvent.click(tabs.getByRole('tab', { name: label }));
+        const panel = within(await canvas.findByRole('tabpanel', { name: label }));
+        const grid = panel.getByRole('region', { name: label });
+        const books = within(grid).getAllByRole('listitem');
+        const columns = Number(getComputedStyle(grid).getPropertyValue('--discovery-grid-columns'));
+        expect(books).toHaveLength(columns * 2);
+        expect(new Set(books.map((book) => Math.round(book.getBoundingClientRect().top))).size).toBe(2);
+        expect(grid.scrollHeight).toBeLessThanOrEqual(grid.clientHeight + 1);
+        expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth + 1);
+        expect(panel.queryByRole('button', { name: 'Next books' })).not.toBeInTheDocument();
+        firstBooks.add(within(books[0]!).getByRole('link').textContent!);
+      }
+      expect(firstBooks.size).toBeGreaterThan(1);
     }
-
-    await userEvent.click(tabs.getByRole('tab', { name: 'Contents' }));
-    const contents = within(await canvas.findByRole('region', { name: 'Contents' }));
-    const title = 'Dream of the Red Chamber';
-    await userEvent.click(contents.getByRole('link', { name: title }));
-    const results = within(await canvas.findByRole('list', { name: 'Book results' }));
-    expect(results.getAllByRole('listitem')).toHaveLength(1);
-    await userEvent.click(results.getByRole('link', { name: title }));
+    expect(discovery.getByRole('tab', { name: 'Updated' })).toHaveAttribute('aria-selected', 'true');
+    const updates = within(canvas.getByRole('region', { name: 'Updated' }));
+    const title = updates.getAllByRole('link')[0]!.textContent!;
+    await userEvent.click(updates.getByRole('link', { name: title }));
     await canvas.findByRole('heading', { name: title, level: 1 });
+    await userEvent.click(canvas.getByRole('link', { name: 'Back to Books home' }));
+
+    const activity = within(await canvas.findByRole('tablist', { name: 'Serial fiction' }));
+    await userEvent.click(activity.getByRole('tab', { name: 'Latest Chapters' }));
+    const chapters = within(await canvas.findByRole('tabpanel', { name: 'Latest Chapters' }));
+    await userEvent.click(chapters.getAllByRole('button', { name: /^Ch\./ })[0]!);
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    expect(dialog.getByRole('heading')).toBeVisible();
+    expect(dialog.getByRole('link', { name: 'Book details' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(canvasElement.ownerDocument.querySelector('[role="dialog"]')).not.toBeInTheDocument());
+    expect(canvas.getByRole('region', { name: 'Reader reviews' })).toBeVisible();
   },
 };
 export const SerialUpdates: Story = {

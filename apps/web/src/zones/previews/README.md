@@ -30,11 +30,16 @@ the centred grid. Cards have their own surface fill and use focus outlines for k
 The shell header and left rail use the existing site palette. [Reddit community](https://www.reddit.com/r/SoraNoOtoshimono/)
 
 The Books preview combines four sourced classics, 240 fictional subjects from the shared collection showcase,
-and 264 generated Book Zone titles. Each tab has 75–78 works and can fill two consecutive batches even at
-the widest grid size. The generated entries include 112 original typographic covers, varied titles and optional
-artwork and author data. The catalogue and full shelves page their results. Every title opens its own Book overview. The other discovery homes use
-fictional fixtures. All run inside the Web application shell on development-only preview routes. The Zone Directory and Realm Directory stories also exercise
-the installed directory reads in their Public Home and Catalogue cases.
+and 264 generated Book Zone titles. The homepage follows the featured carousel and daily pick with a two-row
+discovery grid, topic carousel, serial activity, two-row completed grid, thematic lists, reading guides and
+reader reviews. Discovery tabs sort by seven-day reading growth, seven-day readers, catalogue entry date or
+latest chapter publication. Completed tabs filter by serial completion before sorting by completion date,
+rating or seven-day readers. Chapter events can be read in place, and the catalogue and full shelves page their
+results. The generated fixtures include 112 original typographic covers and provide dated chapters, ratings,
+readership, long titles and sparse cover and author data. Every title opens its own Book overview. The other
+discovery homes use fictional fixtures. All run inside the Web application shell on development-only preview
+routes. The Zone Directory and Realm Directory stories also exercise the installed directory reads in their
+Public Home and Catalogue cases.
 
 ## Navigation
 
