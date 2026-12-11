@@ -848,6 +848,45 @@ for (const revoke of [false, true]) {
   }, 120_000);
 }
 
+test('a future group role cannot authorize an earlier protected membership or cause an unbounded retry', async () => {
+  const installed = await install(0x23b0);
+  const { managerId, memberId, realmId, route } = installed;
+  consent.set(managerId, scopes);
+  const pending = await accept(installed, managerId, memberId);
+  const principal = { kind: 'realm' as const, id: realmId };
+  const input = {
+    kind: 'membership' as const,
+    principal,
+    memberAccountId: memberId,
+    role: 'member' as const,
+    authorization: pending.authorization,
+  };
+  const carrier = await membership.authorize(input.authorization, input);
+  const { value } = await ports().reserve({ accountId: memberId, principal, key: crypto.randomUUID() });
+  await admin.query(
+    `INSERT INTO access.resource_role_grant
+     (route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
+     VALUES ($1,$2,'identity',$2,'member','community.realm.member',
+             tstzrange(clock_timestamp()+interval '30 days', NULL, '[)'),gen_random_uuid())`,
+    [route, realmId],
+  );
+  const reads = consentReads.length;
+  await expect(membership.publish(carrier, input, value, crypto.randomUUID())).rejects.toMatchObject({
+    code: expect.stringMatching(/^(23P01|23505)$/),
+    constraint: expect.stringMatching(/^resource_role_grant_(pkey|open)$/),
+  });
+  expect(consentReads.slice(reads).filter((id) => id === managerId)).toHaveLength(2);
+  expect(await memberRows(realmId, memberId)).toEqual([]);
+  expect(
+    (
+      await admin.query(
+        `SELECT 1 FROM core.receipt WHERE principal_id=$1 AND command_kind='community.realm.membership'`,
+        [managerId],
+      )
+    ).rows,
+  ).toEqual([]);
+}, 120_000);
+
 test('the sealed workflow path authorizes with the actor restoreInitiator returns over a committed operation row, never one built from the seal', async () => {
   const installed = await install(0x2340, 'public');
   consent.set(installed.memberId, scopes);

@@ -460,6 +460,15 @@ be read. A `realm_ban` denial applies to `realm:participate` even when the Realm
 current command to target that exact Realm. `updateRealm` calls it after moving the head
 when the new visibility is protected, in the same transaction as `realm.updated`.
 
+A protected join mints its command time before restoring current consent. A competing
+join with a later time can install the shared group role first. On the first collision
+with the exact role interval or open key during that installation, the command rolls
+back and starts a new attempt at a fresh time under its original deadline. The retry
+must restore the initiator, authorize the operation, and verify the ban, reservation
+and transition proof again. A second conflict or lost authority refuses publication.
+[Membership checks](../../test/community/membership.test.ts) exercise reverse commit
+order, consent loss, a future interval and exact receipt replay.
+
 The native membership `roleReader.work` and `roleReader.batchWork` implement Access's
 optional six-axis work producer contract at the existing role SQL dispatches. They
 support routed pairs at finite ISO instants; batch supports unique pairs for at most
