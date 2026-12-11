@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { revealSubjectView } from '../open-view';
 import { useCallback } from 'react';
 import {
   fieldnotes,
@@ -82,6 +83,9 @@ const slot = ({ canvasElement }: { canvasElement: HTMLElement }, name: string) =
   canvasElement.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
 const subjectTabs = (context: { canvasElement: HTMLElement }) =>
   within(scope(context).getByRole('navigation', { name: m.subject_views() }));
+
+const secondaryLink = (context: { canvasElement: HTMLElement }, view: 'gallery' | 'releases' | 'details') =>
+  slot(context, 'view-tabs').querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
 
 export const Rich: Story = {
   globals: english,
@@ -170,7 +174,7 @@ export const Sparse: Story = {
     await expect(canvas.queryByRole('link', { name: m.editor_open_link() })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('region', { name: m.subject_gallery() })).not.toBeInTheDocument();
     await expect(canvas.queryByRole('region', { name: m.agent_links() })).not.toBeInTheDocument();
-    await userEvent.click(subjectTabs(context).getByRole('link', { name: m.subject_gallery() }));
+    await userEvent.click(await revealSubjectView(secondaryLink(context, 'gallery')));
     await expect(await canvas.findByText(m.subject_gallery_empty())).toBeVisible();
   },
 };
@@ -215,11 +219,8 @@ export const ReleaseHistory: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);
-    const tabs = () => subjectTabs(context);
-    await userEvent.click(await tabs().findByRole('link', { name: m.subject_releases() }));
-    await waitFor(() =>
-      expect(tabs().getByRole('link', { name: m.subject_releases() })).toHaveAttribute('aria-current', 'page'),
-    );
+    await userEvent.click(await revealSubjectView(secondaryLink(context, 'releases')));
+    await waitFor(() => expect(secondaryLink(context, 'releases')).toHaveAttribute('aria-current', 'page'));
     const current = await canvas.findByRole('link', { name: fieldnotesCurrent.label });
     await expect(current).toHaveAttribute('href', subjectHref(fieldnotesCurrent, getLocale()).href);
     await expect(canvas.getByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
@@ -245,7 +246,7 @@ export const WithheldCurrentRelease: Story = {
     await canvas.findByRole('heading', { name: fieldnotes.label, level: 1 });
     await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: m.editor_open_link() })).toBeVisible();
-    await userEvent.click(subjectTabs(context).getByRole('link', { name: m.subject_releases() }));
+    await userEvent.click(await revealSubjectView(secondaryLink(context, 'releases')));
     await expect(await canvas.findByRole('link', { name: 'Fieldnotes Ridge Walk' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: fieldnotesCurrent.label })).not.toBeInTheDocument();
   },
@@ -276,13 +277,11 @@ export const CanonicalDetailsTab: Story = {
     const tabs = () => subjectTabs(context);
     const overview = await tabs().findByRole('link', { name: m.subject_overview() });
     await expect(overview).toHaveAttribute('aria-current', 'page');
-    const details = tabs().getByRole('link', { name: m.subject_details() });
+    const details = await revealSubjectView(secondaryLink(context, 'details'));
     await expect(details).toHaveAttribute('href', subjectViewHref(fieldnotes, getLocale(), 'details'));
     details.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() =>
-      expect(tabs().getByRole('link', { name: m.subject_details() })).toHaveAttribute('aria-current', 'page'),
-    );
+    await waitFor(() => expect(secondaryLink(context, 'details')).toHaveAttribute('aria-current', 'page'));
     await expect(await canvas.findByRole('link', { name: fieldnotesExternalLinks[1]! })).toBeVisible();
     await userEvent.click(tabs().getByRole('link', { name: m.subject_overview() }));
     await waitFor(() =>

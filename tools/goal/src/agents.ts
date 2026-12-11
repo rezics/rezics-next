@@ -6,6 +6,8 @@ import { codexAdapter } from './agents/codex.ts';
 import { claudeAdapter } from './agents/claude.ts';
 import { passthroughAdapter } from './agents/passthrough.ts';
 
+export { DEFAULT_CODEX_MODEL } from './agents/codex.ts';
+
 export type AgentLaunchOptions = {
   profile: Profile;
   pool: Pool;

@@ -1200,13 +1200,12 @@ async function mountedSettingsExample(
   }
 }
 
-test('actual null-CSRF Settings composition retains reloads, disabled writers and independently owned managed inventory', async () => {
+test('read-only Settings keeps reloads, exposes one section and leaves the managed inventory in Accounts', async () => {
   await mountedSettingsExample(async ({ host, render, click }) => {
     const client = new QueryClient();
     client.setQueryData(sessionQuery.queryKey, { ...identity, csrfToken: null });
     client.setQueryData(exposureQuery.queryKey, []);
     let reads = 0;
-    let inventoryReads = 0;
     let writes = 0;
     const preferenceIO = {
       read: async () => {
@@ -1222,17 +1221,6 @@ test('actual null-CSRF Settings composition retains reloads, disabled writers an
         return { ok: false, reason: 'unavailable' };
       },
     };
-    const managedAccountsIO: import('../src/settings/managed-accounts-read').ManagedAccountsIO = async () => {
-      inventoryReads++;
-      return {
-        ok: true,
-        page: {
-          account: { id: 'alice', kind: 'actor', displayName: 'Alice', handle: null },
-          organizations: { state: 'ready', items: [], next: null },
-          responsibilities: { items: [], next: null },
-        },
-      };
-    };
     const route = createRootRoute({
       component: () =>
         createElement(SettingsPageView, {
@@ -1240,7 +1228,6 @@ test('actual null-CSRF Settings composition retains reloads, disabled writers an
           csrfToken: null,
           content: settingsContent,
           preferenceIO,
-          managedAccountsIO,
         }),
     });
     const router = createRouter({
@@ -1272,13 +1259,18 @@ test('actual null-CSRF Settings composition retains reloads, disabled writers an
       await act(async () => {
         await router.navigate({ hash: 'account' });
       });
-      expect(inventoryReads).toBe(1); // StrictMode and null CSRF leave Account's own read owner usable.
+      expect(host.querySelector('[data-slot="managed-accounts"]')).toBeNull();
+      expect(host.querySelector('a[href$="/accounts"]')).not.toBeNull();
+      expect(host.querySelector('header bdi')?.textContent).toBe('alice');
+      expect(host.querySelectorAll('[data-settings-panel]:not([hidden])')).toHaveLength(1);
+      expect(host.querySelector('[data-settings-panel="reading"]')?.hasAttribute('inert')).toBe(true);
       expect(host.querySelector('#settings-account-heading')).not.toBeNull();
       await act(async () => {
         await router.navigate({ hash: 'reading' });
       });
       expect(host.querySelector('#settings-reading-heading')).not.toBeNull();
-      expect(inventoryReads).toBe(1);
+      expect(host.querySelector('[data-settings-panel="notifications"]')).toBe(notices);
+      expect(host.querySelector('[aria-current="location"]')?.getAttribute('href')).toBe('#reading');
       expect(writes).toBe(0);
       await act(async () => {
         client.setQueryData(sessionQuery.queryKey, { ...identity, subject: 'bob', csrfToken: null });
@@ -1287,6 +1279,8 @@ test('actual null-CSRF Settings composition retains reloads, disabled writers an
       });
       expect(reads).toBe(1);
       expect(host.querySelector('[data-settings-panel]')).toBeNull();
+      expect(host.querySelector('[data-settings-sections]')).toBeNull();
+      expect(host.querySelector('header bdi')).toBeNull();
       expect(host.querySelector('#display')).not.toBeNull();
       expect(writes).toBe(0);
     } finally {

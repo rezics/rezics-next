@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
+import { contributionPage } from '../src/stories/account/profile/fixtures';
 import recordedPage from '../src/kernel/recorded/agent-page-reader.json';
 import { startDevServer } from './support/dev-server';
 import {
@@ -49,40 +50,17 @@ function listSlot(view: ContributionWindowView): string {
 }
 
 function pagePayload(view?: ContributionWindowView): Record<string, unknown> {
-  const payload = structuredClone(recordedPage) as unknown as Record<string, unknown>;
-  delete payload.status;
-  if (!view) return payload;
-
-  const document = record(payload.document);
-  const content = document.content as Record<string, unknown>[];
-  const selectedType = view === 'posts' ? 'AccountPosts' : 'AccountThreads';
-  document.content = content.flatMap((node) => {
-    const type = node.type;
-    if (type !== 'AccountPosts' && type !== 'AccountThreads' && type !== 'AccountCollections') return [node];
-    if (type !== selectedType) return [];
-    const props = record(node.props);
-    props.paged = true;
-    props.limit = 20;
-    if (view === 'reviews' || view === 'discussion') props.threadKind = view === 'reviews' ? 'review' : 'discussion';
-    return [node];
-  });
-
-  const reads = record(payload.reads);
-  const key = view === 'posts' ? 'r11' : 'r12';
-  const result = record(reads[key]);
-  const body = record(result.body);
-  body[listField(view)] = [contributionRow(view, 0)];
-  body.next = contributionCursor(view, 1);
-  if (view === 'reviews' || view === 'discussion') {
-    const profileRead = record(reads.r1);
-    const profileBody = record(profileRead.body);
-    const accounts = profileBody.accounts as Record<string, unknown>[];
-    const profile = record(accounts[0]);
-    const publication = record(profile.publicViews);
-    publication.posts = true;
-    publication.reviews = true;
+  const page = contributionPage(view === 'discussion' ? 'reviews' : view);
+  if (view) {
+    if (view === 'discussion') {
+      const threads = page.document.content.find((node) => node.type === 'AccountThreads')!;
+      threads.props.threadKind = 'discussion';
+    }
+    const field = listField(view);
+    const result = Object.values(page.reads).find(({ body }) => body && typeof body === 'object' && field in body)!;
+    result.body = { [field]: [contributionRow(view, 0)], next: contributionCursor(view, 1) };
   }
-  return payload;
+  return { ...page, account: accountId };
 }
 
 function contributionRow(view: ContributionWindowView, page: number): Record<string, unknown> {

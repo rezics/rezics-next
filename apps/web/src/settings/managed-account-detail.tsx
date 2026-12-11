@@ -244,7 +244,7 @@ export function ManagedAccountDetailCard({
     <ContentSection className="min-w-0 max-w-full wrap-anywhere">
       <ContentSectionHeader className="min-w-0">
         <a
-          className="flex w-fit max-w-full items-center py-2 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          className="flex min-h-11 w-fit max-w-full items-center py-2 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           href={backHref}
           onClick={onBack}
         >

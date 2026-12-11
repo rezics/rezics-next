@@ -35,7 +35,7 @@ async function preview(record: CollectionBrowseRecord) {
   return renderToString(createElement(RouterProvider, { router }));
 }
 
-test('Personal Library and Collection discovery use one useful navigation row and real bounded previews', async () => {
+test('Personal Library and Collection discovery use distinct shortcuts and real bounded previews', async () => {
   const entries = libraryNavigationEntries(
     { collectionId: 'pinned' },
     {
@@ -61,18 +61,11 @@ test('Personal Library and Collection discovery use one useful navigation row an
     ],
     'en',
   );
-  expect(entries.tabs.map((entry) => entry.id)).toEqual([
-    'pinned',
-    'hidden',
-    'everything',
-    'reading',
-    'tracked',
-    'continue',
-    'collections',
-  ]);
-  expect(entries.tabs[0]?.current).toBe(true);
-  expect(entries.tabs[1]?.href).toBeUndefined();
-  expect(entries.overflow.map((entry) => entry.id)).toEqual(['other']);
+  expect(entries.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections', 'everything']);
+  expect(entries.pinned.map((entry) => entry.id)).toEqual(['pinned', 'hidden']);
+  expect(entries.pinned[0]?.current).toBe(true);
+  expect(entries.pinned[1]?.href).toBeUndefined();
+  expect(entries.overflow.map((entry) => entry.id)).toEqual(['reading', 'other']);
   const html = await preview(collection);
   expect(html.match(/data-slot="cover-card"/g)).toHaveLength(3);
   expect(html.indexOf('>First</a>')).toBeLessThan(html.indexOf('>Second</a>'));

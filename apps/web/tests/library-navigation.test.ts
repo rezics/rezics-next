@@ -44,9 +44,7 @@ function expectSelectorName(navigation: string, visibleTitle: string): string[] 
   return labelIds!;
 }
 
-test('Collection outer page keeps a visible reachable All Collections destination with nine pins at390 without hiding unknown or unavailable pins', () => {
-  // The CollectionsNinePins story checks the open selector's visibility at the review viewport.
-  // Here, cover native targets in each responsive group, including a partial signed pin page.
+test('desktop rail shows eight shortcuts, keeps unavailable identities and offers one All Collections link', () => {
   for (const unavailableIndex of [0, 3, 8]) {
     const pins: LibraryPinsRead = {
       state: 'loaded',
@@ -63,11 +61,7 @@ test('Collection outer page keeps a visible reachable All Collections destinatio
       })),
     };
     const before = structuredClone(pins);
-    const { tabs, overflow } = libraryNavigationEntries('collections', pins, [], 'en');
-    const pinEntries = [...tabs, ...overflow].filter((entry) => entry.pin);
-
-    expect(tabs.filter((entry) => entry.pin)).toHaveLength(8);
-    expect(overflow.filter((entry) => entry.pin)).toHaveLength(1);
+    const { primary, pinned: pinEntries } = libraryNavigationEntries('collections', pins, [], 'en');
     expect(pinEntries.map((entry) => entry.id)).toEqual(pins.pins.map((pin) => pin.collectionId));
     expect(pinEntries[unavailableIndex]).toMatchObject({
       label: m.library_pin_unavailable(),
@@ -79,7 +73,7 @@ test('Collection outer page keeps a visible reachable All Collections destinatio
       href: '/en/collections/collection-7',
       pin: { available: true },
     });
-    expect(tabs.filter((entry) => entry.id === 'collections')).toEqual([
+    expect(primary.filter((entry) => entry.id === 'collections')).toEqual([
       {
         id: 'collections',
         label: m.library_nav_all_collections(),
@@ -92,13 +86,60 @@ test('Collection outer page keeps a visible reachable All Collections destinatio
     const html = renderToStaticMarkup(
       createElement(LibraryNavigation, { current: 'collections', pins, collections: [], locale: 'en' }),
     );
-    const phone = html.match(/<div\b[^>]*data-library-navigation-phone[\s\S]*?<\/div>/)?.[0];
-    expect(phone).toBeDefined();
-    expect(phone!.match(/data-library-pin=/g)).toHaveLength(3);
-    expectSelectorName(html, m.library_nav_all_collections());
+    expect(html.match(/data-library-pin=/g)).toHaveLength(8);
+    expect(html.match(/href="\/en\/library\/collections"/g)).toHaveLength(1);
+    expect(html).not.toContain('overflow-x-auto');
+    expectSelectorName(html, m.library_more());
     expect(html).toContain(m.library_nav_all_collections());
     expect(html).not.toContain(`href="/en/collections/collection-${unavailableIndex}"`);
   }
+});
+
+test('a deep active location stays on that one personal link and never crosses to another destination', () => {
+  for (const [current, currentHref] of [
+    ['tracked', '/en/library?state=planned&layout=list&cursor=private'],
+    ['continue', '/en/library/continue?cursor=private#book'],
+    ['collections', '/en/library/collections?layout=previews&cursor=private'],
+  ] as const) {
+    const html = renderToStaticMarkup(
+      createElement(LibraryNavigation, {
+        current,
+        currentHref,
+        pins: { state: 'closed' },
+        collections: [],
+        locale: 'en',
+      }),
+    );
+    expect(html.match(/cursor=private/g)).toHaveLength(1);
+    expect(html).toContain(`href="${currentHref.replaceAll('&', '&amp;')}"`);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  }
+});
+
+test('only an explicit pin promotes a state Collection, and an unavailable pin cannot regain a link from the directory', () => {
+  const reading = { id: 'reading', membershipKind: 'dynamic', builtinKind: 'state', builtinLabels: { en: 'Reading' } };
+  const liked = { id: 'liked', membershipKind: 'dynamic', builtinKind: 'liked' };
+  const collections = [reading, liked, reading];
+  const initial = libraryNavigationEntries('tracked', { state: 'closed' }, collections, 'en');
+  expect(initial.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections', 'liked']);
+  expect(initial.overflow.map((entry) => entry.id)).toEqual(['reading']);
+  expect(initial.tools.map((entry) => entry.id)).toEqual(['insights', 'goals', 'logs', 'follow-counts']);
+  const pins: LibraryPinsRead = {
+    state: 'loaded',
+    revision: 2,
+    next: null,
+    pins: [
+      { collectionId: reading.id, target: { ...reading, membershipKind: 'dynamic' } },
+      { collectionId: liked.id, target: null },
+    ],
+  };
+  const model = libraryNavigationEntries({ collectionId: reading.id }, pins, collections, 'en', true);
+  expect(model.pinned.map((entry) => entry.id)).toEqual(['reading', 'liked']);
+  expect(model.pinned[0]).toMatchObject({ current: true, href: '/en/collections/reading' });
+  expect(model.pinned[1]?.href).toBeUndefined();
+  expect(model.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections']);
+  expect(model.overflow).toEqual([]);
+  expect(model.tools.map((entry) => entry.id)).toContain('progress');
 });
 
 test('Shared Library selector accessible name includes actual selected visible title without losing navigation focus or private pin semantics', () => {
@@ -123,9 +164,8 @@ test('Shared Library selector accessible name includes actual selected visible t
         const html = renderToStaticMarkup(
           createElement(LibraryNavigation, { current, collections, locale, pins: { state: 'closed' } }),
         );
-        const phone = html.match(/<div\b[^>]*data-library-navigation-phone[\s\S]*?<\/div>/)?.[0];
-        expect(phone).toBeDefined();
-        expectSelectorName(html, title);
+        expectSelectorName(html, typeof current === 'object' ? title : m.library_more());
+        if (typeof current === 'string') expect(html).toContain(title);
         expect(html.match(/<button\b/g)).toHaveLength(1);
       }
     }
@@ -158,15 +198,12 @@ test('selected overflow and unavailable pins retain actual titles, current desti
     const html = renderToStaticMarkup(
       createElement(LibraryNavigation, { current, pins, collections: [], locale: 'en' }),
     );
-    const desktop = html.match(/<div\b[^>]*data-library-navigation-desktop[\s\S]*?<\/div>/)?.[0];
-    const phone = html.match(/<div\b[^>]*data-library-navigation-phone[\s\S]*?<\/div>/)?.[0];
-    expect(desktop).toBeDefined();
-    expect(phone).toBeDefined();
+    expect(html).not.toContain('data-shell-context-navigation');
     const labelIds = expectSelectorName(html, title);
     expect(new Set(labelIds).size).toBe(2);
     expect(html.match(/<button\b/g)).toHaveLength(1);
-    const { tabs, overflow } = libraryNavigationEntries(current, pins, [], 'en');
-    const selected = [...tabs, ...overflow].filter((entry) => entry.current);
+    const { primary, pinned, tools, overflow } = libraryNavigationEntries(current, pins, [], 'en');
+    const selected = [...primary, ...pinned, ...tools, ...overflow].filter((entry) => entry.current);
     expect(selected).toHaveLength(1);
     expect(selected[0]).toMatchObject({ id: collectionId, label: title });
     expect(selected[0]!.href).toBe(
@@ -200,11 +237,11 @@ test('Collection overflow keeps every real Library destination and unavailable p
     for (const locale of locales) {
       setLocale(locale, { reload: false });
       const current = { collectionId: collectionRecording.collection.id };
-      const { tabs, overflow } = libraryNavigationEntries(current, pins, collections, locale);
+      const { primary, pinned, tools, overflow } = libraryNavigationEntries(current, pins, collections, locale);
       const entries = libraryNavigationMenuEntries(current, pins, collections, locale);
       const links = entries.filter((entry) => entry.type === 'link');
-      const expected = [...tabs, ...overflow].filter((entry) => entry.href);
-      expect(links).toHaveLength(expected.length + 2);
+      const expected = [...primary, ...pinned, ...tools, ...overflow].filter((entry) => entry.href);
+      expect(links).toHaveLength(expected.length);
       for (const entry of expected)
         expect(links).toContainEqual({ type: 'link', label: entry.label, href: entry.href, current: entry.current });
       expect(links.filter((entry) => entry.current)).toEqual([

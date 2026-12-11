@@ -1,6 +1,29 @@
 # Public profile page binding
 
-Decision: Account and Agent list assembly consumes the page-owned `AccountProfilePort`, installed explicitly by
+## Reading a profile
+
+At `/@handle`, lead with identity, biography, public links and the published previews. Keep Overview,
+Posts and Discussion together only when a second activity destination is available. The strip uses page
+links with a current page. A complete preview can still lead to contribution search when the overview
+defines that view, the account publishes posts and the reader has search access. Search adds no total.
+
+Keep Reviews, Collections, Realms and other offered reading destinations in a wrapping list after the
+public content. Use one column on phones. Preserve each view's own exact or lower-bound count. Realms
+requires explicit publication and Collections navigation requires the current operation grant. A named
+page outside the strip keeps its profile return link and shows the other destinations together. The
+full native overview and publication decisions still govern direct visits. Switching views starts a new
+list. Back to an existing contribution retains its exact address, selection and focus recovery.
+
+Follow opens the shared account dialog for signed-out readers and returns to the same localized profile
+address, including query and fragment. Private management actions occupy their own row under the identity.
+Only the overview mounts [staff navigation](../staff-navigation/README.md), separately from both public
+links and the reader's preferences. Keep the current reader and target checks on each private control.
+Withdrawal removes the affected links and counts together. Navigation uses the already resolved overview,
+with no additional account, row or Realm reads.
+
+## Page application
+
+Account and Agent list assembly consumes the page-owned `AccountProfilePort`, installed explicitly by
 `PublicProfilePage` through `AccountPageApplication` and the Accounts-owned `accountProfilePageBinding`.
 No global setter or load-time registration selects the adapter. The ordinary Subject composition has no named
 profile route or private action cohort; public profile routes and their stories install the live binding.
