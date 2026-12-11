@@ -24,7 +24,7 @@ import { withFollowWork } from '../follow-operation-bounds.ts';
 import { countRoute } from './follow-count-runtime.ts';
 import { requireFollowCountHealth, withFollowCountReadConnection } from './follow-count-observation.ts';
 
-/** Only composition supplies foreign behavior. Account and Space observations
+/** Only composition supplies foreign behavior. Account and Realm observations
  * retain the exact borrowed client and native instant used before the migration. */
 export interface NativeFollowCountReadPorts {
   account(
@@ -37,7 +37,7 @@ export interface NativeFollowCountReadPorts {
     minimumAuthnEpoch: bigint;
   }> | null>;
   accountForAgent(pool: Pool, id: string): Promise<string | null>;
-  spaceExists(client: AccessClient, id: string, at: string): Promise<boolean>;
+  realmExists(client: AccessClient, id: string, at: string): Promise<boolean>;
   within<T>(deadline: number, work: () => Promise<T>): Promise<T>;
   destination(pool: Pool, target: FollowCountTarget): Promise<CountDestination>;
   isUnavailable(error: unknown): boolean;
@@ -67,8 +67,8 @@ export function createNativeFollowCountReads(
     accountState(id, deadline) {
       return read(deadline, async (tx) => (await ports.account(tx, countRoute(id), id))?.state ?? null);
     },
-    spaceExists(id, time, deadline) {
-      return read(deadline, (tx) => ports.spaceExists(tx, id, authoritativeTimeValue(time)));
+    realmExists(id, time, deadline) {
+      return read(deadline, (tx) => ports.realmExists(tx, id, authoritativeTimeValue(time)));
     },
     async management(owner, action, id, time, deadline) {
       const check = await accessCheck(access, owner, action, { route: countRoute(id), id }, { pool, deadline });

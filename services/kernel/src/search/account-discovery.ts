@@ -506,7 +506,9 @@ class DiscoveryBookHomesBusy extends Error {}
 
 function bookSettlementChanged(copyCount: number): SearchUnavailableError {
   return new SearchUnavailableError(
-    copyCount > 1 ? 'Discovery Book copy changed before settlement' : 'Discovery write intent changed before settlement',
+    copyCount > 1
+      ? 'Discovery Book copy changed before settlement'
+      : 'Discovery write intent changed before settlement',
   );
 }
 
@@ -1453,7 +1455,7 @@ export function createDiscoveryProjection(options: {
         `SELECT owner FROM search.discovery_population
         WHERE partition_no=0 AND prefix=$1 AND generation=$2
         AND owner=ANY($3::text[])`,
-        [target.prefix, target.generation, ['collection', 'review', 'space']],
+        [target.prefix, target.generation, ['collection', 'review', 'realm']],
       );
       return new Set(result.rows.map(({ owner }) => owner));
     }).catch((error) => {

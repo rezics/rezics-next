@@ -159,7 +159,7 @@ test('actual private account creator library and editor route families are disal
         '/collections/published?labels=favourites&cursor=next',
         '/realms',
         '/realms/book-club',
-        '/spaces/book-club',
+        '/realms/by-address/book-club',
         '/zones/book-club/reading',
         '/offers/offer',
         '/editions?cursor=next',

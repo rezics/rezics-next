@@ -7,7 +7,7 @@ import type { MemberPageRead, RealmMembersSource } from '../community/members/so
 import { m } from '../paraglide/messages.js';
 import { PatternStory } from './page';
 import { AppShell } from '../shell/shell';
-import { requestRealmMemberAddition } from '../community/space';
+import { requestRealmMemberAddition } from '../community/realm-page-model';
 import { Button } from '@rezics/ui/shadcn/button';
 
 const realmId = '01a1a000-0000-7000-8000-000000000021';

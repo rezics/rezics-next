@@ -90,19 +90,11 @@ export async function createNativeEditionFixture(
   );
   let boardId: string;
   if (options?.home === 'realm') {
-    const space = await command<{ space: { spaceId: string } }>(
-      request,
-      'POST',
-      '/v1/spaces',
-      { title: `Native edition home ${suffix}` },
-      201,
-    );
     const realm = await command<{ realm: { realmId: string; headRevisionId: string } }>(
       request,
       'POST',
       '/v1/realms',
       {
-        spaceId: space.space.spaceId,
         title: `Native edition realm ${suffix}`,
         visibility: 'public',
         contextId: GLOBAL_CONTEXT,

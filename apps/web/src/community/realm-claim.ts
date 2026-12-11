@@ -6,7 +6,6 @@ type NativeRealm = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['realm
 export type RealmClaimSnapshot = Pick<
   NativeRealm,
   | 'realmId'
-  | 'spaceId'
   | 'contextId'
   | 'headRevisionId'
   | 'ownershipState'
@@ -61,7 +60,6 @@ export function realmClaimSnapshot(realm: NativeRealm): RealmClaimSnapshot | nul
   if (
     realm.state !== 'active' ||
     !realm.realmId ||
-    !realm.spaceId ||
     !realm.contextId ||
     !realm.headRevisionId ||
     (realm.ownershipState !== 'owned' && realm.ownershipState !== 'orphaned') ||
@@ -72,19 +70,9 @@ export function realmClaimSnapshot(realm: NativeRealm): RealmClaimSnapshot | nul
       : realm.orphanedAt !== null || realm.claimEligibleAt !== null)
   )
     return null;
-  const {
-    realmId,
-    spaceId,
-    contextId,
-    headRevisionId,
-    ownershipState,
-    orphanedAt,
-    claimEligibleAt,
-    governanceReadOnly,
-  } = realm;
+  const { realmId, contextId, headRevisionId, ownershipState, orphanedAt, claimEligibleAt, governanceReadOnly } = realm;
   return {
     realmId,
-    spaceId,
     contextId,
     headRevisionId,
     ownershipState,

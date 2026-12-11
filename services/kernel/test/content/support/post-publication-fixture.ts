@@ -100,9 +100,8 @@ export async function postPublicationFixture() {
   }
   try {
     await bootstrapRelease(pool, bundledRelease);
-    const { space } = await command('/v1/spaces', { title: 'Publication' });
     const { realm } = await command('/v1/realms', {
-      spaceId: space.spaceId,
+
       title: 'Publication',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

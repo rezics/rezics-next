@@ -49,7 +49,7 @@ export function readContentEditionMechanicalSaleAuthority(
 }
 
 /** Current seller restoration uses the actual Auth configuration and two independent actions.
- * The request actor remains the buyer for every parent/Realm/Space read. */
+ * The request actor remains the buyer for every parent/Realm read. */
 export async function prepareContentEditionSale(
   deps: Dependencies,
   editionId: string,
@@ -110,7 +110,7 @@ async function prepareNativeContentEditionSale(
   if (!readConsent) throw new AccessUnavailableError('overloaded');
   // Durable identities admit exactly one action/resource. Request adapters may
   // compose additional actions, so use the mounted native evaluator for the
-  // publisher's separately restored Realm, Space and Content Source formulas.
+  // publisher's separately restored Realm and Content Source formulas.
   const publisher = { ...deps, access: deps.editionPublisherAccess ?? deps.access };
   const restorer = createInitiatorRestorer({
     pool: deps.pool,

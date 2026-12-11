@@ -10,7 +10,7 @@ import type {
 import { available, image, revisionId } from '../src/kernel/fake/community';
 
 const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
-const window = new Window({ url: 'https://site.test/en/spaces/quiet-novel-club-appearance' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/quiet-novel-club-appearance' });
 for (const [key, value] of Object.entries({
   window,
   document: window.document,

@@ -36,7 +36,9 @@ export async function joinQuestionRealm({
 }: RealmQuestionBrowser) {
   const origin = new URL(web).origin;
   const realmPath = `/en/realms/${fixture.realmId}`;
-  const homePath = fixture.spaceAddress ? `/en/spaces/${encodeURIComponent(fixture.spaceAddress)}` : realmPath;
+  const homePath = fixture.spaceAddress
+    ? `/en/realms/by-address/${encodeURIComponent(fixture.spaceAddress)}`
+    : realmPath;
   stage('Open the public Realm directory and its exact community card');
   const directory = await page.goto(new URL('/en/realms/directory', origin).href, { waitUntil: 'domcontentloaded' });
   if (directory?.status() !== 200) throw new Error(`Realm directory returned HTTP ${directory?.status() ?? 0}`);

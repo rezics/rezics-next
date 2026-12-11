@@ -9,7 +9,7 @@ setDefaultTimeout(180_000);
 let driver: Awaited<ReturnType<typeof createCommunityDriver>>;
 let fixture: Awaited<ReturnType<typeof driver.provision>>;
 type Account = typeof fixture.member;
-type Realm = { realmId: string; spaceId: string; headRevisionId: string; title: string };
+type Realm = { realmId: string; headRevisionId: string; title: string };
 let snapshotSql: string;
 
 async function request(
@@ -32,10 +32,8 @@ async function request(
 }
 
 async function realm(visibility: 'public' | 'protected', title: string): Promise<Realm> {
-  const space = await request('POST', '/v1/spaces', fixture.owner, 201, { body: { title: `${title} Space` } });
-  const spaceId = (space.value.space as { spaceId: string }).spaceId;
   const created = await request('POST', '/v1/realms', fixture.owner, 201, {
-    body: { spaceId, title, visibility, contextId: fixture.contextId },
+    body: { title, visibility, contextId: fixture.contextId },
   });
   return created.value.realm as Realm;
 }
@@ -56,14 +54,14 @@ async function addMember(target: Realm, member: Account) {
   ).toEqual([{ role: 'member' }]);
 }
 
-async function followRows(member: Account, spaceId: string) {
+async function followRows(member: Account, realmId: string) {
   return queryCommunityDatabase('SELECT * FROM library.follow WHERE account_id = $1 AND target_id = $2', [
     member.id,
-    spaceId,
+    realmId,
   ]);
 }
 
-async function followEffects(member: Account, spaceId: string) {
+async function followEffects(member: Account, realmId: string) {
   return queryCommunityDatabase<{ receipts: unknown[]; events: unknown[] }>(
     `SELECT
        (SELECT coalesce(jsonb_agg(r ORDER BY idempotency_key), '[]'::jsonb) FROM core.receipt r
@@ -72,7 +70,7 @@ async function followEffects(member: Account, spaceId: string) {
        (SELECT coalesce(jsonb_agg(e ORDER BY partition_no, position, event_seq), '[]'::jsonb) FROM core.outbox e
          WHERE type = 'com.rezics.library.follow.updated.v1' AND subject = $1::text
            AND data ->> 'targetId' = $2::text) AS events`,
-    [member.id, spaceId],
+    [member.id, realmId],
   );
 }
 
@@ -251,12 +249,12 @@ test('departure revokes protected access before release and a ban clears only th
       const hidden = await refusal('GET', path!, fixture.outsider, 404, secrets);
       expect(hidden).toEqual(await refusal('GET', unknown!, fixture.outsider, 404, secrets));
     }
-    if (kind === 'ban-explicit') await request('PUT', `/v1/follows/${target.spaceId}`, member, 200);
-    const following = await followRows(member, target.spaceId);
+    if (kind === 'ban-explicit') await request('PUT', `/v1/follows/${target.realmId}`, member, 200);
+    const following = await followRows(member, target.realmId);
     expect(following).toMatchObject([
-      { target_type: 'space', state: 'following', reason: kind === 'ban-explicit' ? 'explicit' : 'membership' },
+      { target_type: 'realm', state: 'following', reason: kind === 'ban-explicit' ? 'explicit' : 'membership' },
     ]);
-    const effects = await followEffects(member, target.spaceId);
+    const effects = await followEffects(member, target.realmId);
     const interval = await queryCommunityDatabase<{ reservation_id: string }>(
       `SELECT reservation_id FROM community.realm_member WHERE realm_id = $1 AND account_id = $2 AND upper_inf(valid)`,
       [target.realmId, member.id],
@@ -291,17 +289,17 @@ test('departure revokes protected access before release and a ban clears only th
       ),
     ).toEqual([]);
     if (kind === 'ban') {
-      expect(await followRows(member, target.spaceId)).toEqual([]);
+      expect(await followRows(member, target.realmId)).toEqual([]);
       const { receipts, events } = effects[0]!;
       const after = [{ receipts, events: [...events, expect.any(Object)] }];
-      expect(await followEffects(member, target.spaceId)).toEqual(after);
+      expect(await followEffects(member, target.realmId)).toEqual(after);
       expect((await ban()).value.ban).toEqual(removed.value.ban);
       await driver.settle();
-      expect(await followRows(member, target.spaceId)).toEqual([]);
-      expect(await followEffects(member, target.spaceId)).toEqual(after);
+      expect(await followRows(member, target.realmId)).toEqual([]);
+      expect(await followEffects(member, target.realmId)).toEqual(after);
     } else {
-      expect(await followRows(member, target.spaceId)).toEqual(following);
-      expect(await followEffects(member, target.spaceId)).toEqual(effects);
+      expect(await followRows(member, target.realmId)).toEqual(following);
+      expect(await followEffects(member, target.realmId)).toEqual(effects);
     }
     if (kind === 'moderator') {
       // Leaving membership preserves the moderator role's independent read grant.
@@ -312,26 +310,24 @@ test('departure revokes protected access before release and a ban clears only th
       const hidden = await refusal('GET', path!, member, 404, secrets);
       expect(hidden).toEqual(await refusal('GET', unknown!, member, 404, secrets));
     }
-    const host = await request('GET', `/v1/spaces/${target.spaceId}`, member, 200);
-    expect(host.value.space).toMatchObject({ realmId: null });
   }
 });
 
-test('an explicit Space unfollow survives join rejoin owner add and retries', async () => {
+test('an explicit Realm unfollow survives join rejoin owner add and retries', async () => {
   const target = await realm('public', 'Unfollow precedence');
   const member = fixture.member;
   const membership = `/v1/realms/${target.realmId}/membership`;
-  const unfollowed = await request('DELETE', `/v1/follows/${target.spaceId}`, member, 200);
-  expect(unfollowed.value.follow).toMatchObject({ targetId: target.spaceId, state: 'unfollowed', reason: 'explicit' });
+  const unfollowed = await request('DELETE', `/v1/follows/${target.realmId}`, member, 200);
+  expect(unfollowed.value.follow).toMatchObject({ targetId: target.realmId, state: 'unfollowed', reason: 'explicit' });
   await driver.settle();
-  const stored = await followRows(member, target.spaceId);
-  const effects = await followEffects(member, target.spaceId);
+  const stored = await followRows(member, target.realmId);
+  const effects = await followEffects(member, target.realmId);
   expect(effects).toMatchObject([{ receipts: [], events: [expect.any(Object)] }]);
   const unchanged = async () => {
     await driver.settle();
-    expect(await followRows(member, target.spaceId)).toEqual(stored);
-    expect(await followEffects(member, target.spaceId)).toEqual(effects);
-    const read = await request('GET', `/v1/follows/${target.spaceId}`, member, 200);
+    expect(await followRows(member, target.realmId)).toEqual(stored);
+    expect(await followEffects(member, target.realmId)).toEqual(effects);
+    const read = await request('GET', `/v1/follows/${target.realmId}`, member, 200);
     expect(read.value.follow).toEqual(unfollowed.value.follow);
   };
   await request('POST', membership, member, 202);
@@ -362,22 +358,22 @@ test('an explicit Space unfollow survives join rejoin owner add and retries', as
     ),
   ).toEqual([{ account_id: banned.id }]);
   await refusal('POST', membership, banned, 403, [target.title]);
-  expect(await followRows(banned, target.spaceId)).toEqual([]);
-  expect(await followEffects(banned, target.spaceId)).toEqual([{ receipts: [], events: [] }]);
+  expect(await followRows(banned, target.realmId)).toEqual([]);
+  expect(await followEffects(banned, target.realmId)).toEqual([{ receipts: [], events: [] }]);
 
   const control = fixture.moderator;
-  expect(await followRows(control, target.spaceId)).toEqual([]);
-  expect(await followEffects(control, target.spaceId)).toEqual([{ receipts: [], events: [] }]);
+  expect(await followRows(control, target.realmId)).toEqual([]);
+  expect(await followEffects(control, target.realmId)).toEqual([{ receipts: [], events: [] }]);
   const controlKey = JSON.stringify(crypto.randomUUID());
   const controlJoin = await request('POST', membership, control, 202, { key: controlKey });
   await driver.settle();
-  expect(await followRows(control, target.spaceId)).toMatchObject([
-    { target_type: 'space', state: 'following', reason: 'membership' },
+  expect(await followRows(control, target.realmId)).toMatchObject([
+    { target_type: 'realm', state: 'following', reason: 'membership' },
   ]);
-  const implied = await followEffects(control, target.spaceId);
+  const implied = await followEffects(control, target.realmId);
   expect(implied).toEqual([{ receipts: [expect.any(Object)], events: [expect.any(Object)] }]);
   const replay = await request('POST', membership, control, 202, { key: controlKey });
   expect(replay.value).toEqual(controlJoin.value);
   await driver.settle();
-  expect(await followEffects(control, target.spaceId)).toEqual(implied);
+  expect(await followEffects(control, target.realmId)).toEqual(implied);
 });

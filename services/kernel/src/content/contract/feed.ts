@@ -19,8 +19,8 @@ export const FEED_DISCOVERY_CANDIDATES_PER_RESULT = 6;
 export const FEED_DISCOVERY_FIXED_CANDIDATES = 3;
 export const FEED_ACCOUNT_BATCH_LIMIT = 100;
 export const FEED_AUTHOR_KEYS_PER_CANDIDATE = 3;
-export const FEED_SPACE_FIXED_KEYS = 4;
-export const FEED_SPACE_BOARD_KEYS_PER_CANDIDATE = 1;
+export const FEED_REALM_FIXED_KEYS = 4;
+export const FEED_REALM_BOARD_KEYS_PER_CANDIDATE = 1;
 export const FEED_CURSOR_BYTES = 32_768;
 export const FEED_KIND_MAX = 256;
 
@@ -37,13 +37,13 @@ export type FeedAccountActor = Readonly<{
 export type FeedAnonymousActor = Readonly<{ kind: 'anonymous' }>;
 export type FeedActor = FeedAccountActor | FeedAnonymousActor;
 
-export type FeedSelection = Readonly<{ spaceId?: string; ratingQuestionId?: string }>;
+export type FeedSelection = Readonly<{ realmId?: string; ratingQuestionId?: string }>;
 export type FeedReadQuery = Readonly<{
   stream?: FeedStream;
   limit?: number;
   cursor?: string;
   kind?: string;
-  spaceId?: string;
+  realmId?: string;
   ratingQuestionId?: string;
 }>;
 
@@ -88,7 +88,7 @@ export type FeedContinuationQuery = Readonly<{
   limit: number;
   view: 'FULL';
   cursor?: string;
-  spaceId?: string;
+  realmId?: string;
   kind?: string;
 }>;
 
@@ -214,14 +214,14 @@ export type FeedAccountDestination = { kind: 'account'; id: string; title: strin
 export type FeedThreadDestination = { kind: 'thread'; id: string; title: string | null };
 export type FeedCollectionDestination = { kind: 'collection'; id: string; title: string | null };
 export type FeedPostDestination = { kind: 'post'; id: string; title: string | null; threadId: string; postId: string };
-export type FeedSpaceDestination = { kind: 'space'; id: string; title: string | null; address: string };
+export type FeedRealmDestination = { kind: 'realm'; id: string; title: string | null; address: string | null };
 export type FeedDestination =
   | FeedSubjectDestination
   | FeedAccountDestination
   | FeedThreadDestination
   | FeedCollectionDestination
   | FeedPostDestination
-  | FeedSpaceDestination;
+  | FeedRealmDestination;
 
 type FeedRow<
   Source extends string,
@@ -259,15 +259,14 @@ export type FeedItem =
   | FeedRow<'discovery', FeedKey<'content', 'review'>, FeedDiscoveryReviewSummary, FeedThreadDestination>
   | FeedRow<
       'discovery',
-      FeedKey<'content', 'space'>,
+      FeedKey<'community', 'realm'>,
       {
         id: string;
         title: string;
-        address: string;
+        address: string | null;
         summary?: string;
-        realm?: { id: string; title: string | null } | null;
       },
-      FeedSpaceDestination
+      FeedRealmDestination
     >
   | FeedRow<
       'continue',
@@ -325,7 +324,7 @@ export type FeedViewerFollows =
       state: 'current';
       rows: readonly Readonly<{
         targetId: string;
-        targetType: 'collection' | 'space';
+        targetType: 'collection' | 'realm';
         following: boolean;
         actions: Readonly<{ follow: boolean; unfollow: boolean }>;
       }>[];
@@ -384,8 +383,8 @@ export type FeedLaneLoad = Readonly<{
   }>;
 }>;
 
-export type FeedSpaceSession = Readonly<{
-  spaceId: string;
+export type FeedRealmSession = Readonly<{
+  realmId: string;
   finish(): Promise<void>;
 }>;
 
@@ -417,7 +416,7 @@ export type FeedDiscoveryPort = Readonly<{
     limit: number;
     languages: readonly string[];
     kind?: string;
-    spaceId?: string;
+    realmId?: string;
     cursor?: string;
     deadline: number;
     publishedHomeOrder?: true;
@@ -434,7 +433,7 @@ export type FeedFollowingPort = Readonly<{
     boundary: string;
     cursor?: string;
     deadline: number;
-    space?: FeedSpaceSession;
+    realm?: FeedRealmSession;
   }): Promise<FeedLaneLoad>;
 }>;
 
@@ -463,14 +462,13 @@ export type FeedCursorPort = Readonly<{
   ): Promise<FeedPosition>;
 }>;
 
-export type FeedSpacePort = Readonly<{
-  open(actor: FeedActor, spaceId: string, deadline: number, asOf: string): Promise<FeedSpaceSession>;
+export type FeedRealmPort = Readonly<{
+  open(actor: FeedActor, realmId: string, deadline: number): Promise<FeedRealmSession>;
   openPopulation(
     actor: FeedActor,
-    space: FeedSpaceSession,
+    realm: FeedRealmSession,
     deadline: number,
-    asOf: string,
-  ): Promise<FeedSpaceSession | undefined>;
+  ): Promise<FeedRealmSession | undefined>;
 }>;
 
 export type FeedQuestionPort = Readonly<{
@@ -544,7 +542,7 @@ export type FeedApplicationPorts = Readonly<{
   question: FeedQuestionPort;
   admission: FeedAdmissionPort;
   cursor: FeedCursorPort;
-  space: FeedSpacePort;
+  realm: FeedRealmPort;
   finish: FeedFinishPort;
   classifyFailure(error: unknown): FeedSourceState;
   refuse(code: FeedRefusalCode): never;

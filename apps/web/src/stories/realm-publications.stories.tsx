@@ -5,7 +5,7 @@ import { sessionQuery } from '../session/query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
 import { RealmShelf, type RealmShelfTransport } from '../session/community-application';
-import type { PublishedSubject, RealmBoard, RealmHome } from '../community/space';
+import type { PublishedSubject, RealmBoard, RealmHome } from '../community/realm-page-model';
 import boardsRecording from '../kernel/recorded/realm-boards.json';
 import publicationsRecording from '../kernel/recorded/realm-publications.json';
 import subjectsRecording from '../kernel/recorded/realm-subjects.json';
@@ -100,10 +100,9 @@ const prepare: PublicationPrepare = async ({ realmId, subjectId }) => {
     preparation: {
       realm: {
         realmId,
-        spaceId: realmId,
+
         contextId: realmId,
         title: { state: 'available', value: realmRecording.realm.title },
-        hostTitle: { state: 'available', value: realmRecording.realm.title },
       },
       subject: {
         originalId: subjectId,

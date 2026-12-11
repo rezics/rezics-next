@@ -1,8 +1,8 @@
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
-import type { SetupCommand, SetupFailure, SetupSnapshot } from '../src/community/space-setup';
-import type { SetupTransport } from '../src/community/space-setup-form';
+import type { SetupCommand, SetupFailure, SetupSnapshot } from '../src/community/realm-setup';
+import type { SetupTransport } from '../src/community/realm-setup-form';
 import type { BoardChoiceSource } from '../src/community/setup-board-picker';
 
 // Actual canonical view and callbacks with explicit transport fixtures. Authored UNRUN.
@@ -45,9 +45,9 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-const { SpaceSetupForm, emptySetup } = await import('../src/community/space-setup-form');
-const { SpaceSetupCallerLifetimeContext, standaloneSpaceSetupLifetime } =
-  await import('../src/community/space-setup-lifetime');
+const { RealmSetupForm, emptySetup } = await import('../src/community/realm-setup-form');
+const { RealmSetupCallerLifetimeContext, standaloneRealmSetupLifetime } =
+  await import('../src/community/realm-setup-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
 const { localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 
@@ -59,15 +59,9 @@ const boardId = id(6);
 const longTitle = 'Reading across languages — ' + 'UnbrokenCommunityTitle'.repeat(18);
 const saved: SetupSnapshot = {
   kind: 'ready',
-  space: {
-    id: id(1),
-    head: id(7),
-    title: longTitle,
-    summary: 'A supplied Space summary.',
-    address: 'reading-together',
-    realmId: id(2),
-  },
+
   realm: {
+    address: 'reading-together',
     id: id(2),
     head: id(8),
     title: 'Evening readers',
@@ -101,16 +95,16 @@ async function tick(milliseconds = 0) {
 async function mount(
   initial: SetupSnapshot | SetupFailure,
   transport: SetupTransport,
-  caller = standaloneSpaceSetupLifetime(),
+  caller = standaloneRealmSetupLifetime(),
   dir: 'ltr' | 'rtl' = 'ltr',
 ) {
   setLocale('en', { reload: false });
   host.dir = dir;
   const route = createRootRoute({
     component: () => (
-      <SpaceSetupCallerLifetimeContext.Provider value={caller}>
-        <SpaceSetupForm initial={initial} transport={transport} boardChoices={source} />
-      </SpaceSetupCallerLifetimeContext.Provider>
+      <RealmSetupCallerLifetimeContext.Provider value={caller}>
+        <RealmSetupForm initial={initial} transport={transport} boardChoices={source} />
+      </RealmSetupCallerLifetimeContext.Provider>
     ),
   });
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/realms/new'] }) });
@@ -156,7 +150,7 @@ function directlyVisible(text: string) {
   for (const node of nodes) expect(node.closest('details')).toBeNull();
 }
 function noResult() {
-  expect(host.textContent).not.toContain(m.space_setup_complete());
+  expect(host.textContent).not.toContain(m.realm_setup_complete());
   expect(host.querySelector(`a[href*="/audiences/"]`)).toBeNull();
 }
 afterEach(async () => {
@@ -195,13 +189,13 @@ test('Finish Space setup summary and optional guidance hierarchy: current step, 
   expect(host.querySelector('input')?.required).toBe(true);
   expect(host.querySelector('textarea')?.required).toBe(false);
   expect(host.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
-  expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.space_setup_identity());
-  expect(host.querySelector('h2')?.textContent).toBe(m.space_setup_identity());
+  expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.realm_setup_identity());
+  expect(host.querySelector('h2')?.textContent).toBe(m.realm_setup_identity());
   const details = host.querySelector('details')!;
   const summary = details.querySelector('summary')!;
-  expect(summary.textContent).toBe(m.space_setup_details_heading());
+  expect(summary.textContent).toBe(m.realm_setup_details_heading());
   expect(details.open).toBe(false);
-  expect(details.textContent).toContain(m.space_setup_identity_hint());
+  expect(details.textContent).toContain(m.realm_setup_identity_hint());
   expect(summary.hasAttribute('role')).toBe(false);
   expect(summary.hasAttribute('tabindex')).toBe(false);
   expect(summary.className).toContain('focus-visible:outline');
@@ -211,9 +205,9 @@ test('Finish Space setup summary and optional guidance hierarchy: current step, 
   expect(details.open).toBe(true);
   await click(summary);
   expect(details.open).toBe(false);
-  directlyVisible(m.space_setup_saved_hint());
-  directlyVisible(m.space_setup_title_hint());
-  expect(host.textContent).toContain(m.space_setup_not_saved());
+  directlyVisible(m.realm_setup_saved_hint());
+  directlyVisible(m.realm_setup_title_hint());
+  expect(host.textContent).toContain(m.realm_setup_not_saved());
   expect(host.textContent).not.toContain(saved.space!.title);
   expect(commands).toBe(0);
   expect(reads).toBe(0);
@@ -230,31 +224,31 @@ test('supplied saved title uses the shared heading; Realm warning, missing choic
     },
   });
   const title = host.querySelector('h3[data-content-item-slot="title"]')!;
-  expect(button(m.space_setup_scheme()).disabled).toBe(false);
-  expect(button(m.space_setup_board()).disabled).toBe(false);
+  expect(button(m.realm_setup_scheme()).disabled).toBe(false);
+  expect(button(m.realm_setup_board()).disabled).toBe(false);
   expect(title.textContent).toBe(longTitle);
   expect(title.closest('article')?.textContent).toContain(saved.space!.summary);
   expect(title.closest('a')).toBeNull();
-  await click(button(m.space_setup_realm()));
-  expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.space_setup_realm());
+  await click(button(m.realm_setup_realm()));
+  expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.realm_setup_realm());
   expect(window.document.activeElement).toBe(host.querySelector('section h2'));
-  expect(host.querySelector('details')?.textContent).toContain(m.space_setup_realm_hint());
-  directlyVisible(m.space_setup_authority());
-  directlyVisible(m.space_setup_protected_hint());
-  expect(button(m.space_setup_continue()).disabled).toBe(false);
+  expect(host.querySelector('details')?.textContent).toContain(m.realm_setup_realm_hint());
+  directlyVisible(m.realm_setup_authority());
+  directlyVisible(m.realm_setup_protected_hint());
+  expect(button(m.realm_setup_continue()).disabled).toBe(false);
   await edit(host.querySelector<HTMLInputElement>('input:not([type="search"])')!, 'Evening readers, updated');
-  expect(button(m.space_setup_save_settings()).disabled).toBe(true);
+  expect(button(m.realm_setup_save_settings()).disabled).toBe(true);
   const advanced = [...host.querySelectorAll('details')].find((node) =>
-    node.textContent?.includes(m.space_setup_reference()),
+    node.textContent?.includes(m.realm_setup_reference()),
   );
   expect(advanced?.open).toBe(true);
   expect(advanced?.querySelector('input')?.value).toBe(context.id);
   expect(advanced?.querySelector('input')?.maxLength).toBe(36);
   await click(button(m.setup_context_use_current()));
-  expect(button(m.space_setup_save_settings()).disabled).toBe(false);
+  expect(button(m.realm_setup_save_settings()).disabled).toBe(false);
   expect(commands).toHaveLength(0);
-  await click(button(m.space_setup_back()));
-  expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.space_setup_identity());
+  await click(button(m.realm_setup_back()));
+  expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.realm_setup_identity());
 });
 
 test('ordinary setup finishes at the accepted Realm and retries the same uncertain create command', async () => {
@@ -289,24 +283,24 @@ test('ordinary setup finishes at the accepted Realm and retries the same uncerta
     },
   });
   expect([...host.querySelectorAll('nav button')].map((node) => node.textContent?.trim())).toEqual([
-    m.space_setup_identity(),
-    m.space_setup_realm(),
+    m.realm_setup_identity(),
+    m.realm_setup_realm(),
   ]);
   await edit(host.querySelector('input')!, 'Reading Space');
   await submit();
   await edit(host.querySelector('input')!, 'reading-space');
   await submit();
-  expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.space_setup_realm());
+  expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.realm_setup_realm());
   await edit(host.querySelector('input:not([type="search"])')!, 'Reading Realm');
   const advanced = [...host.querySelectorAll('details')].find((node) =>
-    node.textContent?.includes(m.space_setup_reference()),
+    node.textContent?.includes(m.realm_setup_reference()),
   )!;
   if (!advanced.open) await click(advanced.querySelector('summary')!);
   await edit(advanced.querySelector('input')!, context.id);
-  await click(button(m.space_setup_resolve()));
+  await click(button(m.realm_setup_resolve()));
   await submit();
   expect(host.querySelector(`a[href*="/realms/${saved.realm!.id}"]`)).toBeNull();
-  const retry = button(m.space_setup_retry());
+  const retry = button(m.realm_setup_retry());
   retry.focus();
   retry.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await click(retry);
@@ -320,7 +314,7 @@ test('ordinary setup finishes at the accepted Realm and retries the same uncerta
   const open = [...host.querySelectorAll('a')].find((node) => node.textContent?.trim() === m.my_realms_open())!;
   expect(open.getAttribute('href')).toBe(`/realms/${saved.realm!.id}`);
   expect(host.querySelector('form')).toBeNull();
-  expect(host.textContent).not.toContain(m.space_setup_saved_hint());
+  expect(host.textContent).not.toContain(m.realm_setup_saved_hint());
 });
 
 test('result keeps supplied context, placement and visibility with independent Open board and home destinations in RTL', async () => {
@@ -337,7 +331,7 @@ test('result keeps supplied context, placement and visibility with independent O
     undefined,
     'rtl',
   );
-  await click(button(m.space_setup_board()));
+  await click(button(m.realm_setup_board()));
   await tick(280);
   await edit(host.querySelector<HTMLInputElement>('input:not([type="search"])')!, longTitle);
   const radio =
@@ -356,18 +350,18 @@ test('result keeps supplied context, placement and visibility with independent O
     visibility: 'published',
     purpose: 'discussion',
   });
-  const result = host.querySelector(`article[aria-label="${m.space_setup_complete()}"]`)!;
+  const result = host.querySelector(`article[aria-label="${m.realm_setup_complete()}"]`)!;
   expect(result.querySelector('h3[data-content-item-slot="title"]')?.textContent).toBe(longTitle);
-  for (const text of [saved.space!.title, saved.realm!.title, context.label, topic.label, m.space_setup_public()])
+  for (const text of [saved.space!.title, saved.realm!.title, context.label, topic.label, m.realm_setup_public()])
     expect(result.textContent).toContain(text);
   const open = result.querySelector<HTMLAnchorElement>('[data-content-item-slot="actions"] a')!;
-  expect(open.textContent?.trim()).toBe(m.space_setup_open_board());
+  expect(open.textContent?.trim()).toBe(m.realm_setup_open_board());
   expect(open.getAttribute('href')).toBe(localizeUrl(new URL(`/audiences/${boardId}`, 'https://site.test')).pathname);
   const home = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
-    (node) => node.textContent?.trim() === m.space_setup_home(),
+    (node) => node.textContent?.trim() === m.realm_setup_home(),
   )!;
   expect(home.getAttribute('href')).toBe(
-    localizeUrl(new URL('/spaces/reading-together', 'https://site.test')).pathname,
+    localizeUrl(new URL('/realms/by-address/reading-together', 'https://site.test')).pathname,
   );
   for (const control of [open, home]) {
     expect(control.className).toContain('min-h-11');
@@ -391,18 +385,18 @@ test('paused setup preserves the entered draft and explicit uncertain retry repl
   await mount(emptySetup, transport);
   await edit(host.querySelector('input')!, 'Keep this entered title');
   await click(button(m.editor_cancel()));
-  expect(host.querySelector('h2')?.textContent).toBe(m.space_setup_paused());
-  directlyVisible(m.space_setup_paused_hint());
-  directlyVisible(m.space_setup_saved_hint());
+  expect(host.querySelector('h2')?.textContent).toBe(m.realm_setup_paused());
+  directlyVisible(m.realm_setup_paused_hint());
+  directlyVisible(m.realm_setup_saved_hint());
   expect(host.querySelector('form')).toBeNull();
   expect(commands).toHaveLength(0);
-  await click(button(m.space_setup_resume()));
+  await click(button(m.realm_setup_resume()));
   expect(host.querySelector('input')?.value).toBe('Keep this entered title');
   await submit();
-  directlyVisible(m.space_setup_unavailable());
+  directlyVisible(m.realm_setup_unavailable());
   expect(commands).toHaveLength(1);
   expect(host.querySelector('fieldset')?.disabled).toBe(true);
-  await click(button(m.space_setup_retry()));
+  await click(button(m.realm_setup_retry()));
   expect(commands).toHaveLength(2);
   expect(commands[1]).toBe(commands[0]);
   expect(Object.isFrozen(commands[0])).toBe(true);
@@ -426,20 +420,20 @@ test('denied, invalid and stale results stay visible with explicit manual refres
   });
   await edit(host.querySelector('input')!, 'updated-address');
   await submit();
-  directlyVisible(m.space_setup_denied());
+  directlyVisible(m.realm_setup_denied());
   expect(reads).toBe(0);
   noResult();
-  await click(button(m.space_setup_refresh()));
+  await click(button(m.realm_setup_refresh()));
   expect(reads).toBe(1);
   reason = 'invalid';
   await submit();
-  directlyVisible(m.space_setup_invalid());
+  directlyVisible(m.realm_setup_invalid());
   noResult();
   reason = 'conflict';
   await submit();
-  directlyVisible(m.space_setup_conflict());
+  directlyVisible(m.realm_setup_conflict());
   expect(reads).toBe(1);
-  await click(button(m.space_setup_refresh()));
+  await click(button(m.realm_setup_refresh()));
   expect(reads).toBe(2);
   noResult();
 });
@@ -462,7 +456,7 @@ test('retirement removes supplied private identity and rejects a late command re
     },
   });
   await edit(host.querySelector('input')!, 'pending-address');
-  const oldSubmit = button(m.space_setup_save_address());
+  const oldSubmit = button(m.realm_setup_save_address());
   await submit();
   await act(async () => {
     caller.retire();
@@ -470,7 +464,7 @@ test('retirement removes supplied private identity and rejects a late command re
   expect(host.textContent).not.toContain(longTitle);
   expect(host.textContent).not.toContain(saved.realm!.title);
   expect(host.querySelectorAll('button, a, input, details')).toHaveLength(0);
-  expect(host.querySelector('[role="status"]')?.textContent).toBe(m.space_setup_unavailable());
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(m.realm_setup_unavailable());
   await act(async () => {
     resolve({ kind: 'space', space: { ...saved.space!, title: 'Late private title' } });
   });
@@ -499,14 +493,14 @@ test('current denied rights retain explicit recovery without a writable or succe
       return denied;
     },
   });
-  directlyVisible(m.space_setup_denied());
+  directlyVisible(m.realm_setup_denied());
   expect(host.querySelector('fieldset')?.disabled).toBe(true);
   expect(host.querySelector('input')).toBeNull();
   expect(host.querySelector('h3')?.textContent).toBe(longTitle);
-  await click(button(m.space_setup_board()));
-  directlyVisible(m.space_setup_denied());
-  expect(button(m.space_setup_create_board()).disabled).toBe(true);
-  await click(button(m.space_setup_refresh()));
+  await click(button(m.realm_setup_board()));
+  directlyVisible(m.realm_setup_denied());
+  expect(button(m.realm_setup_create_board()).disabled).toBe(true);
+  await click(button(m.realm_setup_refresh()));
   expect(reads).toBe(1);
   expect(writes).toBe(0);
   noResult();
@@ -518,14 +512,14 @@ test('a withheld Context name remains unavailable in a supplied creation result 
     choice: async () => ({ kind: 'failure', reason: 'denied', status: 403 }),
     command: async () => ({ kind: 'board', id: boardId }),
   });
-  await click(button(m.space_setup_board()));
+  await click(button(m.realm_setup_board()));
   await tick(280);
   await edit(host.querySelector<HTMLInputElement>('input:not([type="search"])')!, 'A supplied board title');
   await click(host.querySelector<HTMLElement>('[role="radio"]')!);
   await submit();
-  const result = host.querySelector(`article[aria-label="${m.space_setup_complete()}"]`)!;
+  const result = host.querySelector(`article[aria-label="${m.realm_setup_complete()}"]`)!;
   expect(result.querySelector('h3')?.textContent).toBe('A supplied board title');
-  expect(result.textContent).toContain(m.space_setup_details_name_unavailable());
+  expect(result.textContent).toContain(m.realm_setup_details_name_unavailable());
   expect(result.textContent).not.toContain(context.label);
   expect(result.textContent).not.toContain(context.id);
   expect(result.querySelector('a')?.getAttribute('href')).toBe(
@@ -547,11 +541,11 @@ test('an unavailable initial read exposes recovery and required fields while kee
       return unavailable;
     },
   });
-  directlyVisible(m.space_setup_unavailable());
+  directlyVisible(m.realm_setup_unavailable());
   expect(host.querySelector('input')?.required).toBe(true);
-  expect(button(m.space_setup_create_space()).disabled).toBe(true);
+  expect(button(m.realm_setup_create_space()).disabled).toBe(true);
   expect(host.querySelector('h3')).toBeNull();
-  await click(button(m.space_setup_refresh()));
+  await click(button(m.realm_setup_refresh()));
   expect(reads).toBe(1);
   expect(writes).toBe(0);
   noResult();

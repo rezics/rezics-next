@@ -13,7 +13,7 @@ import { withFollowDiscoveryReadConnection } from './follow-discovery-read-conne
 
 export type FollowDiscoveryTarget = Readonly<{
   targetId: string;
-  targetType: 'subject' | 'collection' | 'space';
+  targetType: 'subject' | 'collection' | 'realm';
   source: string;
 }>;
 export type FollowDiscoveryRow = FollowDiscoveryTarget &
@@ -42,7 +42,7 @@ export async function readFollowDiscovery(
     targets.some(
       (target) =>
         routeOf(target.targetId) === null ||
-        !['subject', 'collection', 'space'].includes(target.targetType) ||
+        !['subject', 'collection', 'realm'].includes(target.targetType) ||
         typeof target.source !== 'string' ||
         target.source.length > 1024,
     ) ||

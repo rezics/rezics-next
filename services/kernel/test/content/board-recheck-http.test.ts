@@ -146,21 +146,11 @@ async function fixture(
       [routeOf(author), author],
     );
     if (!existingRealm) {
-      const spaceRevision = newId(boardRoute);
+
       await client.query(
-        `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-      VALUES ($1,$2,'active',$3,$4,$5)`,
-        [boardRoute, space, spaceRevision, at, moderator],
-      );
-      await client.query(
-        `INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author)
-      VALUES ($1,$2,$3,'Read Space','',$4,$5)`,
-        [boardRoute, space, spaceRevision, at, moderator],
-      );
-      await client.query(
-        `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-    VALUES ($1,$2,$3,'active',$4,$5,$6,$7,$8)`,
-        [boardRoute, realm, space, realmVisibility, GLOBAL_CONTEXT, realmRevision, at, moderator],
+        `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+    VALUES ($1,$2,'active',$3,$4,$5,$6,$7)`,
+        [boardRoute, realm,  realmVisibility, GLOBAL_CONTEXT, realmRevision, at, moderator],
       );
       await client.query(
         `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)

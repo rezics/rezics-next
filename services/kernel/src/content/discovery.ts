@@ -21,7 +21,7 @@ export type DiscoverySourceFact = Readonly<Omit<DiscoveryDelta, 'change'>>;
 function fact(row: SourceRow): DiscoverySourceFact {
   return {
     realmId: row.realm_id,
-    spaceId: row.space_id,
+
     realmEpoch: row.realm_epoch,
     boardId: row.board_id,
     threadId: row.thread_id,
@@ -62,7 +62,7 @@ export async function appendDiscoveryStart(
     thread_id: input.threadId,
     board_id: input.boardId,
     realm_id: input.binding.realmId,
-    space_id: input.binding.spaceId,
+
     realm_epoch: input.binding.realmEpoch,
     at: authoritativeTimeValue(input.time),
   });
@@ -120,7 +120,7 @@ export function prepareDiscoverySourceApply(
     (appliedVersion !== null && BigInt(appliedVersion) >= BigInt(source.sourceVersion))
   )
     return null;
-  for (const key of ['threadId', 'sourceRoute', 'boardId', 'realmId', 'spaceId', 'realmEpoch', 'creationDay'] as const)
+  for (const key of ['threadId', 'sourceRoute', 'boardId', 'realmId', 'realmEpoch', 'creationDay'] as const)
     if (delta[key] !== source[key]) return null;
   if (delta.sourceVersion === source.sourceVersion && delta.contributing !== source.contributing) return null;
   return Object.freeze({ source: Object.freeze({ ...source }), previousVersion: appliedVersion });

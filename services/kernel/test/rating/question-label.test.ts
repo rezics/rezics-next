@@ -32,11 +32,9 @@ test('native curator captions preserve measurement, exact wording, bounded histo
       if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
       return response.json();
     };
-    const space = (await json(await call('POST', '/v1/spaces', fixture.owner, { title: 'Caption space' }), 201)).space;
     const realmId = (
       await json(
         await call('POST', '/v1/realms', fixture.owner, {
-          spaceId: space.spaceId,
           title: 'Translation captions',
           visibility: 'protected',
           contextId: fixture.contextId,
@@ -206,13 +204,9 @@ test.serial(
       await json(
         await call('PATCH', `/v1/accounts/${author.accountId}`, authorActor, { displayName: 'Private caption author' }),
       );
-      const space = (
-        await json(await call('POST', '/v1/spaces', fixture.owner, { title: 'Caption observations' }), 201)
-      ).space;
       const realmId = (
         await json(
           await call('POST', '/v1/realms', fixture.owner, {
-            spaceId: space.spaceId,
             title: 'Caption observation Realm',
             visibility: 'protected',
             contextId: fixture.contextId,

@@ -234,21 +234,14 @@ export async function createAgentProfileDriver(): Promise<AgentProfileDriver> {
       await command(staff, '/v1/grants', {
         resource: { route: 0, id: '00000000-0000-8000-8000-000000000000' },
         subject: { kind: 'account', id: alice.accountId },
-        actions: ['space:create', 'realm:create', 'subject:create'],
+        actions: ['realm:create', 'subject:create'],
         valid: '(,)',
       }),
       'Grant parent creation',
     );
-    const space = (
-      await json(
-        await command(alice.credential, '/v1/spaces', { title: 'Profile community', summary: '' }),
-        'Create Space',
-      )
-    ).space;
     const realm = (
       await json(
         await command(alice.credential, '/v1/realms', {
-          spaceId: space.spaceId,
           title: 'Profile community',
           summary: '',
           visibility: 'public',

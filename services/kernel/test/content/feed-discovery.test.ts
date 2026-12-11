@@ -7,7 +7,7 @@ import type { DiscoveryUnionHit } from '../../src/search/discovery.ts';
 const subjectId = '00000000-0000-7000-8000-000000000001';
 const collectionId = '00000000-0000-7000-8000-000000000002';
 const reviewId = '00000000-0000-7000-8000-000000000003';
-const spaceId = '00000000-0000-7000-8000-000000000004';
+const realmId = '00000000-0000-7000-8000-000000000004';
 const subject: DiscoveryUnionHit = {
   key: { owner: 'semantic', kind: 'schema:Book', route: 0, id: subjectId },
   summary: {
@@ -84,54 +84,53 @@ const review: DiscoveryUnionHit = {
     },
   },
 };
-const space: DiscoveryUnionHit = {
-  key: { owner: 'community', kind: 'space', route: 0, id: spaceId },
+const realm: DiscoveryUnionHit = {
+  key: { owner: 'community', kind: 'realm', route: 0, id: realmId },
   summary: {
-    kind: 'space',
+    kind: 'realm',
     value: {
-      id: spaceId,
+      id: realmId,
       title: 'Quiet room',
       address: 'quiet-room',
       summary: 'A quiet reading room.',
-      realm: { id: '00000000-0000-7000-8000-000000000005', title: 'Atlas Realm' },
     },
   },
 };
 
 test('native public summaries map to closed feed identities and canonical destinations without reads', () => {
-  const items = [subject, account, collection, review, space].map((hit) => feedDiscoveryItem(hit));
+  const items = [subject, account, collection, review, realm].map((hit) => feedDiscoveryItem(hit));
   expect(items.map((item) => item.key)).toEqual([
     subject.key,
     account.key,
     { owner: 'commerce', kind: 'collection', route: 0, id: collectionId },
     review.key,
-    { owner: 'content', kind: 'space', route: 0, id: spaceId },
+    { owner: 'community', kind: 'realm', route: 0, id: realmId },
   ]);
   expect(items.map((item) => item.destination)).toEqual([
     { kind: 'subject', id: subjectId, title: null },
     { kind: 'account', id: subjectId, title: 'reader' },
     { kind: 'collection', id: collectionId, title: 'Reading shelf' },
     { kind: 'thread', id: reviewId, title: 'A careful reread' },
-    { kind: 'space', id: spaceId, title: 'Quiet room', address: 'quiet-room' },
+    { kind: 'realm', id: realmId, title: 'Quiet room', address: 'quiet-room' },
   ]);
   expect(items.map((item) => item.id)).toEqual([
     `discovery:semantic:${subjectId}`,
     `discovery:accounts:${subjectId}`,
     `discovery:commerce:${collectionId}`,
     `discovery:content:${reviewId}`,
-    `discovery:content:${spaceId}`,
+    `discovery:community:${realmId}`,
   ]);
   expect(items[2]?.summary).toEqual(collection.summary.value);
   expect(items[3]?.summary).toEqual(review.summary.value);
-  expect(items[4]?.summary).toEqual(space.summary.value);
+  expect(items[4]?.summary).toEqual(realm.summary.value);
 });
 
 test('mismatched public owner, kind, route or summary identity cannot become a fallback card', () => {
   const invalid = [
     { ...collection, key: { ...collection.key, owner: 'community' } },
     { ...review, key: { ...review.key, kind: 'thread' } },
-    { ...space, key: { ...space.key, id: collectionId } },
-    { ...space, key: { ...space.key, route: 1 } },
+    { ...realm, key: { ...realm.key, id: collectionId } },
+    { ...realm, key: { ...realm.key, route: 1 } },
     { ...subject, key: account.key },
     { ...account, key: subject.key },
     { ...subject, key: { ...subject.key, kind: 'schema:Movie' } },
@@ -167,18 +166,18 @@ test('Search enrichment stays outside the closed Home response', () => {
       },
     },
     {
-      ...space,
+      ...realm,
       summary: {
-        kind: 'space',
+        kind: 'realm',
         value: {
-          ...space.summary.value,
-          presentation: { identity: { kind: 'space', id: spaceId, name: 'Quiet room' }, avatar: { state: 'none' } },
+          ...realm.summary.value,
+          presentation: { identity: { kind: 'realm', id: realmId, name: 'Quiet room' }, avatar: { state: 'none' } },
         },
       },
     },
   ];
   for (const [index, hit] of enriched.entries()) {
-    const original = [account, review, space][index]!;
+    const original = [account, review, realm][index]!;
     const item = feedDiscoveryItem(hit);
     expect(item.summary).toEqual(original.summary.value);
     expect(Value.Check(FeedItemSchema(), item)).toBe(true);

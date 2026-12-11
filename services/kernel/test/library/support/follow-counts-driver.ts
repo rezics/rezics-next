@@ -16,6 +16,8 @@ import {
   type CountKey,
 } from '../../../src/library/follow-count-source.ts';
 import { deliverFollowCount } from '../../../src/library/follow-count-target.ts';
+import { requireFollowCountHealth } from '../../../src/library/adapters/follow-count-observation.ts';
+import { FollowCountUnavailableError } from '../../../src/library/contract/index.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { drainEffects } from '../../support/account-deletion.ts';
 import { costOf, withoutCatalogStatements } from '../../support/growth.ts';
@@ -73,7 +75,7 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
     const deps = { pool, client };
     const captures = new Map<string, CountKey>();
     const fixtures: CountFixture[] = [];
-    const revocations = new Map<CountFixture, { path: string; body: unknown }>();
+    const revocations = new Map<CountFixture, { by: Principal; path: string; body: unknown }>();
     const populations = new Map<CountFixture, Map<string, number>>();
     let principalSequence = 0;
     let dependencyLock: PoolClient | undefined;
@@ -163,7 +165,7 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
         };
         let target: CountTarget;
         let targetAccountId: string | null = null;
-        let revoke: { path: string; body: unknown } | undefined;
+        let revoke: { by: Principal; path: string; body: unknown } | undefined;
         if (kind === 'collection') {
           target = await collection(manager);
           const resource = { route: route(target.targetId), id: target.targetId };
@@ -173,25 +175,28 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
             actions: ['collection:update'],
             valid: '(,)',
           };
-          await json(await write(steward, 'POST', '/v1/grants', body), 201);
-          revoke = { path: '/v1/grants:revoke', body };
-        } else if (kind === 'space') {
-          await grant(PLATFORM_RESOURCE, manager.accountId, ['space:create']);
-          const created = await json<{ space: { spaceId: string } }>(
-            await write(manager, 'POST', '/v1/spaces', {
-              title: 'Native Follow count Space',
+          await grant(resource, manager.accountId, ['access:grant']);
+          await json(await write(manager, 'POST', '/v1/grants', body), 201);
+          revoke = { by: manager, path: '/v1/grants:revoke', body };
+        } else if (kind === 'realm') {
+          await grant(PLATFORM_RESOURCE, manager.accountId, ['realm:create']);
+          const created = await json<{ realm: { realmId: string } }>(
+            await write(manager, 'POST', '/v1/realms', {
+              title: 'Native Follow count Realm',
+              visibility: 'public',
+              contextId: PLATFORM_RESOURCE.id,
             }),
             201,
           );
-          target = { targetType: 'space', targetId: created.space.spaceId };
+          target = { targetType: 'realm', targetId: created.realm.realmId };
           const body = {
             resource: { route: route(target.targetId), id: target.targetId },
             subject: { kind: 'account', id: granted.accountId },
-            role: 'community.space.owner',
+            role: 'community.realm.owner',
             valid: '(,)',
           };
-          await json(await write(steward, 'POST', '/v1/roleGrants', body), 201);
-          revoke = { path: '/v1/roleGrants:revoke', body };
+          await json(await write(manager, 'POST', '/v1/roleGrants', body), 201);
+          revoke = { by: manager, path: '/v1/roleGrants:revoke', body };
         } else if (kind === 'ordinary') {
           const subject = await world.native.subject('schema:Book');
           target = { targetType: 'subject', targetId: subject.id };
@@ -226,7 +231,7 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
             valid: '(,)',
           };
           await json(await write(steward, 'POST', '/v1/grants', body), 201);
-          revoke = { path: '/v1/grants:revoke', body };
+          revoke = { by: steward, path: '/v1/grants:revoke', body };
         }
         const fixture: CountFixture = {
           target,
@@ -247,7 +252,7 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
       async revokeManagement(fixture) {
         const revoke = revocations.get(fixture);
         if (!revoke) throw new Error('No native management grant was installed for this fixture');
-        await json(await write(steward, 'POST', revoke.path, revoke.body));
+        await json(await write(revoke.by, 'POST', revoke.path, revoke.body));
       },
       async accountState(accountId, state) {
         if (state === 'deleted') {
@@ -292,6 +297,21 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
           /* native bounded continuation */
         }
         await deliverFollowCount(deps, keyOf(as, target));
+        const deadline = Date.now() + 60_000;
+        await world.native.resume();
+        try {
+          for (;;) {
+            try {
+              await requireFollowCountHealth(pool, deadline);
+              break;
+            } catch (cause) {
+              if (!(cause instanceof FollowCountUnavailableError) || Date.now() >= deadline) throw cause;
+              await Bun.sleep(100);
+            }
+          }
+        } finally {
+          await world.native.hold();
+        }
       },
       async accountSignal(accountId) {
         const event = await reader.query(
@@ -450,8 +470,8 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
           const path =
             fixture.target.targetType === 'collection'
               ? `/v1/collections/${fixture.target.targetId}`
-              : fixture.target.targetType === 'space'
-                ? `/v1/spaces/${fixture.target.targetId}`
+              : fixture.target.targetType === 'realm'
+                ? `/v1/realms/${fixture.target.targetId}`
                 : `/v1/subjects/${fixture.target.targetId}`;
           const response = await request(null, path);
           responses.push({ path, status: response.status, body: await response.json() });

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { Account, Command, CommunityDriver, Realm, Space } from '../../../../specs/community-driver.ts';
+import type { Account, Command, CommunityDriver, Realm } from '../../../../specs/community-driver.ts';
 import { createCurrentConsentReader } from '../../../auth/src/current-consent.ts';
 import { createInitiatorRestorer } from '../../src/access/durable-initiator.ts';
 import { ResourceAccessWriteDeniedError } from '../../src/access/resource-denials.ts';
@@ -41,11 +41,7 @@ async function call(method: Command['method'], path: string, actor: Account, bod
 }
 
 async function createRealm(): Promise<Realm> {
-  const host = await call('POST', '/v1/spaces', fixture.owner, { title: 'Ownership continuity host' });
-  expect(host.response.status).toBe(201);
-  const space: Space = host.value.space;
   const result = await call('POST', '/v1/realms', fixture.owner, {
-    spaceId: space.spaceId,
     title: 'Ownership continuity Realm',
     visibility: 'public',
     contextId: fixture.contextId,

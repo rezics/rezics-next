@@ -7,7 +7,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Access } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 
-/** The native reader owns both Realm/Space rounds and all optional source checks.
+/** The native reader owns both Realm rounds and all optional source checks.
  * A home consumes that protocol once, without a second presentation authority.
  */
 export async function readRealmHomePresentation(

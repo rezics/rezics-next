@@ -36,8 +36,6 @@ beforeAll(async () => {
   db.pool.options.connectionTimeoutMillis = 10_000;
   const route = probeRoute;
   const realmId = newId(route);
-  const spaceId = newId(route);
-  const spaceRevision = newId(route);
   const realmRevision = newId(route);
   managerId = newId(route);
   const memberId = newId(0x2140);
@@ -56,21 +54,12 @@ beforeAll(async () => {
   const connection = await db.admin.connect();
   try {
     await connection.query('BEGIN');
-    await connection.query(
-      `INSERT INTO community.space (route, space_id, state, head_revision_id, created_at, creator)
-       VALUES ($1,$2,'active',$3,$4,$5)`,
-      [route, spaceId, spaceRevision, created, managerId],
-    );
-    await connection.query(
-      `INSERT INTO community.space_revision (route, space_id, revision_id, predecessor, title, summary, created_at, author)
-       VALUES ($1,$2,$3,NULL,'Host','',$4,$5)`,
-      [route, spaceId, spaceRevision, created, managerId],
-    );
+
     await connection.query(
       `INSERT INTO community.realm
-         (route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
-       VALUES ($1,$2,$3,'active','protected',$4,$5,$6,$7)`,
-      [route, realmId, spaceId, GLOBAL_CONTEXT, realmRevision, created, managerId],
+         (route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator)
+       VALUES ($1, $2, 'active', 'protected', $3, $4, $5, $6)`,
+      [route, realmId, GLOBAL_CONTEXT, realmRevision, created, managerId],
     );
     await connection.query(
       `INSERT INTO community.realm_revision
@@ -152,7 +141,6 @@ test('publish, terminal reads and role proofs stay within their bound as Realms 
     hotPartition,
     hotShare: 1,
     rows({ route, ordinal }) {
-      const spaceId = newId(route);
       const realmId = newId(route);
       const revisionId = newId(route);
       const accountId = newId(route);
@@ -162,33 +150,11 @@ test('publish, terminal reads and role proofs stay within their bound as Realms 
       const position = base + ordinal * 100 + 1;
       const value = { realmId, accountId };
       return {
-        'community.space': [
-          {
-            route,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: revisionId,
-            created_at: '2020-01-01 00:00:00+00',
-            creator: accountId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route,
-            space_id: spaceId,
-            revision_id: revisionId,
-            predecessor: null,
-            title: 'Neighbour',
-            summary: '',
-            created_at: '2020-01-01 00:00:00+00',
-            author: accountId,
-          },
-        ],
         'community.realm': [
           {
             route,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'public',
             context_id: GLOBAL_CONTEXT,

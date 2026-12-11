@@ -2,8 +2,8 @@ import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, createElement, type ReactNode } from 'react';
 import type { KernelClient } from '@rezics/client';
-import type { SetupFailure, SetupSnapshot } from '../src/community/space-setup';
-import type { SpaceSetupInitialAdmission } from '../src/community/space-setup-lifetime';
+import type { SetupFailure, SetupSnapshot } from '../src/community/realm-setup';
+import type { RealmSetupInitialAdmission } from '../src/community/realm-setup-lifetime';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -161,6 +161,7 @@ function makeKernelClient() {
         return response({
           realm: {
             realmId,
+            address: null,
             headRevisionId: id(9),
             title: 'Saved Realm',
             summary: '',
@@ -327,16 +328,16 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, dehydrate, hydrate } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
-const actions = await import('../src/community/space-actions');
+const actions = await import('../src/community/realm-actions');
 const { Route } = await import('../src/routes/realms/new');
-const { SpaceSetupEntry, SpaceSetupPage } = await import('../src/community/space-setup-page');
-const { spaceSetupSessionSource } = await import('../src/community/space-setup-lifetime');
+const { RealmSetupEntry, RealmSetupPage } = await import('../src/community/realm-setup-page');
+const { realmSetupSessionSource } = await import('../src/community/realm-setup-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
 
 const routeLoader = Route.options.loader as unknown as (input: {
   context: { queryClient: InstanceType<typeof QueryClient> };
   deps: { spaceId?: string };
-}) => Promise<{ initial: SetupSnapshot | SetupFailure; admission: SpaceSetupInitialAdmission }>;
+}) => Promise<{ initial: SetupSnapshot | SetupFailure; admission: RealmSetupInitialAdmission }>;
 const host = window.document.createElement('main') as unknown as HTMLElement;
 window.document.body.append(host);
 let root: ReturnType<typeof createRoot> | undefined;
@@ -491,19 +492,19 @@ test('production route admission survives JSON and independent QueryClient hydra
   await mountApp(
     browserClient,
     <>
-      <SpaceSetupPage initial={transferred.initial} admission={transferred.admission} spaceId={spaceId} />
-      <SpaceSetupEntry spaceId={spaceId} />
+      <RealmSetupPage initial={transferred.initial} admission={transferred.admission} spaceId={spaceId} />
+      <RealmSetupEntry spaceId={spaceId} />
     </>,
   );
   await tick(20);
   expect(host.textContent).toContain('Saved Space');
   expect(host.textContent).toContain('Saved Realm');
-  expect(host.textContent).toContain(m.space_setup_entry());
+  expect(host.textContent).toContain(m.realm_setup_entry());
   expect(contextExactReads).toContain(contextId);
   expect([...host.querySelectorAll<HTMLInputElement>('input')].some((input) => input.disabled)).toBe(true);
   expect(spaceWrites).toHaveLength(0);
 
-  await click(m.space_setup_realm());
+  await click(m.realm_setup_realm());
   const contextSearch = host.querySelector<HTMLInputElement>('input[type="search"]');
   expect(contextSearch).not.toBeNull();
   await act(async () => {
@@ -516,19 +517,19 @@ test('production route admission survives JSON and independent QueryClient hydra
   expect(contextDirectoryReads).toHaveLength(2);
   expect(contextDirectoryReads[1]!.query.cursor).toBe('context-next');
 
-  await click(m.space_setup_scheme());
+  await click(m.realm_setup_scheme());
   await tick(280);
   expect(schemeReads).toHaveLength(1);
   expect(schemeReads[0]!.body.limit).toBe(20);
-  await click(m.space_setup_board_choice_next());
+  await click(m.realm_setup_board_choice_next());
   expect(schemeReads).toHaveLength(2);
   expect(schemeReads[1]!.body.cursor).toBe('scheme-next');
 
-  await click(m.space_setup_board());
+  await click(m.realm_setup_board());
   await tick(280);
   expect(conceptReads).toHaveLength(1);
   expect(conceptReads[0]!.query.limit).toBe(20);
-  await click(m.space_setup_board_choice_next());
+  await click(m.realm_setup_board_choice_next());
   expect(conceptReads).toHaveLength(2);
   expect(conceptReads[1]!.query.cursor).toBe('concept-next');
   expect(spaceWrites).toHaveLength(0);
@@ -552,7 +553,7 @@ test('actual-reader mismatch and explicit credentials stay unbound through the p
   expect(JSON.stringify(mismatched)).not.toContain('different-server-bearer');
   await mountApp(
     expectedClient,
-    <SpaceSetupPage initial={mismatched.initial} admission={mismatched.admission} spaceId={spaceId} />,
+    <RealmSetupPage initial={mismatched.initial} admission={mismatched.admission} spaceId={spaceId} />,
   );
   expect(host.textContent).not.toContain('Different reader Space');
   await unmountApp();
@@ -565,13 +566,13 @@ test('actual-reader mismatch and explicit credentials stay unbound through the p
   delete missingOrigin.reader;
   await mountApp(
     matchingClient,
-    <SpaceSetupPage initial={missingOrigin} admission={matching.admission} spaceId={spaceId} />,
+    <RealmSetupPage initial={missingOrigin} admission={matching.admission} spaceId={spaceId} />,
   );
   expect(host.textContent).not.toContain('Saved Space');
   await unmountApp();
 
   const credentialsBeforeExplicitRead = sessionPreparations;
-  const explicit = await actions.readSpaceSetup({
+  const explicit = await actions.readRealmSetup({
     data: { spaceId },
     headers: { authorization: 'Bearer explicit-reader' },
   });
@@ -580,12 +581,12 @@ test('actual-reader mismatch and explicit credentials stay unbound through the p
   expect(preparedAuthorizations.at(-1)).toBe('Bearer explicit-reader');
 
   activeRequest = makeRequest();
-  const choice = await actions.resolveSpaceSetupChoice({ data: { kind: 'context', id: contextId } });
+  const choice = await actions.resolveRealmSetupChoice({ data: { kind: 'context', id: contextId } });
   expect(choice.reader).toEqual({ kind: 'session', subject: replacementSubject });
-  const directory = await actions.searchSpaceSetupContexts({ data: { query: '', cursor: 'context-next' } });
+  const directory = await actions.searchRealmSetupContexts({ data: { query: '', cursor: 'context-next' } });
   expect(directory.reader).toEqual({ kind: 'session', subject: replacementSubject });
   expect(contextDirectoryReads.at(-1)?.query.cursor).toBe('context-next');
-  const board = await actions.readSpaceSetupBoardChoices({
+  const board = await actions.readRealmSetupBoardChoices({
     data: { kind: 'concept', query: '', schemeId, cursor: 'concept-next', locale: 'en' },
   });
   expect(board.reader).toEqual({ kind: 'session', subject: replacementSubject });
@@ -604,10 +605,10 @@ test('session observation retires pending Context work on equal replacement, err
   contextDirectoryDeferred = pending;
   await mountApp(
     browser,
-    <SpaceSetupPage initial={transferred.initial} admission={transferred.admission} spaceId={spaceId} />,
+    <RealmSetupPage initial={transferred.initial} admission={transferred.admission} spaceId={spaceId} />,
   );
 
-  const source = spaceSetupSessionSource(browser);
+  const source = realmSetupSessionSource(browser);
   const query = browser.getQueryCache().find({ queryKey: sessionQuery.queryKey })!;
   const initialRevision = source.snapshot();
   await tick();
@@ -616,7 +617,7 @@ test('session observation retires pending Context work on equal replacement, err
   query.setState({ fetchStatus: 'idle' });
   expect(source.snapshot()).toBe(initialRevision);
 
-  await click(m.space_setup_realm());
+  await click(m.realm_setup_realm());
   const search = host.querySelector<HTMLInputElement>('input[type="search"]');
   expect(search).not.toBeNull();
   await act(async () => {
@@ -683,7 +684,7 @@ test('an accepted creation keeps its immutable uncertain retry and returned iden
   const transferred = JSON.parse(loaderJson) as typeof loader;
   const browser = new QueryClient();
   hydrate(browser, JSON.parse(JSON.stringify(dehydrate(serverClient))));
-  await mountApp(browser, <SpaceSetupPage initial={transferred.initial} admission={transferred.admission} />);
+  await mountApp(browser, <RealmSetupPage initial={transferred.initial} admission={transferred.admission} />);
 
   const title = host.querySelector<HTMLInputElement>('input');
   expect(title).not.toBeNull();
@@ -697,14 +698,14 @@ test('an accepted creation keeps its immutable uncertain retry and returned iden
   expect(spaceWrites).toHaveLength(1);
   const first = spaceWrites[0]!;
   expect(first.key).not.toBeNull();
-  expect(host.textContent).toContain(m.space_setup_retry());
+  expect(host.textContent).toContain(m.realm_setup_retry());
 
   failNextSpaceRead = true;
-  await click(m.space_setup_retry());
+  await click(m.realm_setup_retry());
   expect(spaceWrites).toHaveLength(2);
   expect(spaceWrites[1]).toEqual(first);
   expect(host.textContent).toContain('Connected creation title');
-  expect(host.textContent).toContain(m.space_setup_unavailable());
+  expect(host.textContent).toContain(m.realm_setup_unavailable());
   expect(spaceReads).toHaveLength(1);
 });
 
@@ -719,9 +720,9 @@ test('a queued Context read and a late response cannot publish after caller reti
   contextDirectoryDeferred = pending;
   await mountApp(
     browser,
-    <SpaceSetupPage initial={transferred.initial} admission={transferred.admission} spaceId={spaceId} />,
+    <RealmSetupPage initial={transferred.initial} admission={transferred.admission} spaceId={spaceId} />,
   );
-  await click(m.space_setup_realm());
+  await click(m.realm_setup_realm());
   const search = host.querySelector<HTMLInputElement>('input[type="search"]');
   expect(search).not.toBeNull();
   await act(async () => {
@@ -741,13 +742,13 @@ test('a queued Context read and a late response cannot publish after caller reti
   hydrate(anotherBrowser, JSON.parse(JSON.stringify(dehydrate(anotherServerClient))));
   await mountApp(
     anotherBrowser,
-    <SpaceSetupPage
+    <RealmSetupPage
       initial={JSON.parse(JSON.stringify(anotherLoader.initial))}
       admission={JSON.parse(JSON.stringify(anotherLoader.admission))}
       spaceId={spaceId}
     />,
   );
-  await click(m.space_setup_realm());
+  await click(m.realm_setup_realm());
   const secondSearch = host.querySelector<HTMLInputElement>('input[type="search"]');
   expect(secondSearch).not.toBeNull();
   await act(async () => {

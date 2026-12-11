@@ -373,7 +373,7 @@ async function recordBoardRealm(input: {
   const { origin, accountId } = input;
   const token = await libraryToken(
     accountId,
-    'access:grant context:create context:read space:create space:manage realm:create realm:read realm:join realm:participate',
+    'access:grant context:create context:read realm:create realm:read realm:join realm:participate',
   );
   const send = async (method: 'GET' | 'POST', path: string, body?: unknown): Promise<JsonObject> => {
     const key = JSON.stringify(Bun.randomUUIDv7());
@@ -395,7 +395,7 @@ async function recordBoardRealm(input: {
   await send('POST', '/v1/grants', {
     resource: { route: 0, id: '00000000-0000-8000-8000-000000000000' },
     subject: { kind: 'account', id: accountId },
-    actions: ['context:create', 'space:create', 'realm:create'],
+    actions: ['context:create', 'realm:create'],
     valid: '(,)',
   });
   const created = async (path: string, body: unknown, field: string, idField: string): Promise<string> => {
@@ -404,15 +404,10 @@ async function recordBoardRealm(input: {
     return value;
   };
   const contextId = await created('/v1/contexts', { labels: { en: 'Reading circles' } }, 'context', 'id');
-  const spaceId = await created(
-    '/v1/spaces',
-    { title: 'Little Prince Readers', summary: 'Readers of one short book.' },
-    'space',
-    'spaceId',
-  );
+
   const realmId = await created(
     '/v1/realms',
-    { spaceId, title: 'Little Prince Readers', summary: 'Readers of one short book.', visibility: 'public', contextId },
+    { title: 'Little Prince Readers', summary: 'Readers of one short book.', visibility: 'public', contextId },
     'realm',
     'realmId',
   );

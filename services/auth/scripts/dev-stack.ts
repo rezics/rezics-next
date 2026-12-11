@@ -315,7 +315,7 @@ function developmentShowcaseWalk(): boolean {
   return !importCatalogueWalk() && !ordinaryAuthWalk() && !firstPublicWebWalk();
 }
 
-export const firstPublicWebOwnerActions = ['board:create', 'space:create', 'realm:create', 'zone:create'] as const;
+export const firstPublicWebOwnerActions = ['board:create', 'realm:create', 'zone:create'] as const;
 const firstPublicWebExposureScopes = ['exposure:open', 'exposure:close'] as const;
 
 export function firstPublicWebGrantorRegistration() {

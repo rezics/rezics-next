@@ -373,7 +373,6 @@ export async function createNativePublicationFixture() {
         '/v1/realms',
         owner,
         {
-          spaceId: realm.spaceId,
           contextId: realm.contextId,
           title: `Native population ${randomUUID()}`,
           visibility: 'protected',

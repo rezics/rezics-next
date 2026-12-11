@@ -106,7 +106,7 @@ const approvalReceipt = {
 };
 const source: RealmClaimSnapshot = {
   realmId,
-  spaceId: id(50),
+
   contextId: id(51),
   headRevisionId: id(52),
   ownershipState: 'orphaned',
@@ -170,7 +170,7 @@ mock.module('../src/community/realm-claim-review-actions', () => ({
     return pending.promise;
   },
 }));
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   readRealmClaimState: () => {
     throw new Error('Unexpected native read');
   },

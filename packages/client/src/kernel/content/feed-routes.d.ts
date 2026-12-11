@@ -7332,7 +7332,7 @@ export declare function feedRoutes(app: ReturnType<typeof definitionRoutes>, dep
         limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
         cursor: import("typebox").TOptional<import("typebox").TString>;
         kind: import("typebox").TOptional<import("typebox").TString>;
-        spaceId: import("typebox").TOptional<import("typebox").TString>;
+        realmId: import("typebox").TOptional<import("typebox").TString>;
         ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
     }>;
     response: {
@@ -7663,7 +7663,7 @@ export declare function feedRoutes(app: ReturnType<typeof definitionRoutes>, dep
             limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
             cursor: import("typebox").TOptional<import("typebox").TString>;
             kind: import("typebox").TOptional<import("typebox").TString>;
-            spaceId: import("typebox").TOptional<import("typebox").TString>;
+            realmId: import("typebox").TOptional<import("typebox").TString>;
             ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
         }>;
         response: {
@@ -7824,7 +7824,7 @@ export declare function feedRoutes(app: ReturnType<typeof definitionRoutes>, dep
         limit?: number;
         cursor?: string;
         kind?: string;
-        spaceId?: string;
+        realmId?: string;
         ratingQuestionId?: string;
     };
     params: {};
@@ -7862,7 +7862,7 @@ export declare function feedRoutes(app: ReturnType<typeof definitionRoutes>, dep
         limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
         cursor: import("typebox").TOptional<import("typebox").TString>;
         kind: import("typebox").TOptional<import("typebox").TString>;
-        spaceId: import("typebox").TOptional<import("typebox").TString>;
+        realmId: import("typebox").TOptional<import("typebox").TString>;
         ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
     }>;
     response: {
@@ -8193,7 +8193,7 @@ export declare function feedRoutes(app: ReturnType<typeof definitionRoutes>, dep
                 limit?: string;
                 cursor?: string;
                 kind?: string;
-                spaceId?: string;
+                realmId?: string;
                 ratingQuestionId?: string;
             } & {
                 [key: string]: unknown;
@@ -8307,7 +8307,7 @@ export declare function feedRoutes(app: ReturnType<typeof definitionRoutes>, dep
             limit?: string;
             cursor?: string;
             kind?: string;
-            spaceId?: string;
+            realmId?: string;
             ratingQuestionId?: string;
         };
         params: {};

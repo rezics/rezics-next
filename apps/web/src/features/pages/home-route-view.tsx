@@ -9,12 +9,12 @@ import {
   readPrivateHomePage,
   readPublicHomePage,
   readHomeKinds,
-  readHomeSpaceChoice,
+  readHomeRealmChoice,
   readHomeQuestions,
 } from './home-queries';
 import { HomeFeedConsumer } from './home-feed';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
-import type { HomeSpaceRequest } from './home-feed-spaces';
+import type { HomeRealmRequest } from './home-feed-realms';
 import { homeFeedViewer, type FeedInput } from './home-feed-read';
 
 export function Home() {
@@ -47,9 +47,9 @@ export function Home() {
       readHomeKinds({ data: { locale, ...(cursor === undefined ? {} : { cursor }) }, signal }),
     [locale],
   );
-  const readSpace = useCallback(
-    (input: HomeSpaceRequest, signal: AbortSignal) =>
-      readHomeSpaceChoice({
+  const readRealm = useCallback(
+    (input: HomeRealmRequest, signal: AbortSignal) =>
+      readHomeRealmChoice({
         data: { locale, ...(subject ? { viewer: subject } : {}), ...input },
         signal,
       }),
@@ -93,7 +93,7 @@ export function Home() {
         signedOut={settledSession?.state === 'signed-out'}
         read={read}
         readKinds={readKinds}
-        readSpace={readSpace}
+        readRealm={readRealm}
         readQuestions={readQuestions}
         readQuestion={readQuestion}
         origin={loaded.origin}

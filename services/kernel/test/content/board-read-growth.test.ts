@@ -160,29 +160,17 @@ async function createConcept(
 
 async function createBoardHost(schemeId: string): Promise<BoardHost> {
   const route = homeRoute;
-  const spaceId = newId(route);
-  const spaceRevisionId = newId(route);
+
   const realmId = newId(route);
   const realmRevisionId = newId(route);
   const client = await db.admin.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      `INSERT INTO community.space(route, space_id, state, head_revision_id, created_at, creator)
-       VALUES ($1, $2, 'active', $3, $4, $5)`,
-      [route, spaceId, spaceRevisionId, growthTime, actor.accountId],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision(route, space_id, revision_id, predecessor, address, title, summary,
-                                             created_at, author)
-       VALUES ($1, $2, $3, NULL, NULL, 'Growth host', '', $4, $5)`,
-      [route, spaceId, spaceRevisionId, growthTime, actor.accountId],
-    );
-    await client.query(
-      `INSERT INTO community.realm(route, realm_id, space_id, state, visibility, context_id, head_revision_id,
+      `INSERT INTO community.realm(route, realm_id, state, visibility, context_id, head_revision_id,
                                    created_at, creator)
-       VALUES ($1, $2, $3, 'active', 'public', $4, $5, $6, $7)`,
-      [route, realmId, spaceId, GLOBAL_CONTEXT, realmRevisionId, growthTime, actor.accountId],
+       VALUES ($1, $2, 'active', 'public', $3, $4, $5, $6)`,
+      [route, realmId,  GLOBAL_CONTEXT, realmRevisionId, growthTime, actor.accountId],
     );
     await client.query(
       `INSERT INTO community.realm_revision(route, realm_id, revision_id, predecessor, title, summary, visibility,
@@ -269,8 +257,7 @@ function boardHistory(
     hotShare: 0.5,
     rows: ({ ordinal, route: placedRoute, hot }) => {
       const route = hot ? target.route : placedRoute;
-      const spaceId = newId(route);
-      const spaceRevisionId = newId(route);
+
       const realmId = newId(route);
       const realmRevisionId = newId(route);
       const boardId = newId(route);
@@ -279,34 +266,12 @@ function boardHistory(
       const accountId = newId(route);
       const at = new Date(Date.UTC(2020, 0, 1) + ordinal * 1000);
       return {
-        'community.space': [
-          {
-            route,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: at,
-            creator: actor.accountId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            address: null,
-            title: 'Unrelated growth host',
-            summary: '',
-            created_at: at,
-            author: actor.accountId,
-          },
-        ],
+
         'community.realm': [
           {
             route,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'public',
             context_id: GLOBAL_CONTEXT,

@@ -20,7 +20,6 @@ import {
 import { withManagementReadConnection } from './management-read-connection.ts';
 import { realmParticipationAnchor } from './participation.ts';
 import { allowRealmRead, realmReadEligibility } from './realm-read.ts';
-import { spaceReadEligibility } from './space-read.ts';
 import type { RealmContext, RealmDependencies } from './realm.ts';
 import bindingRead from './container-lifecycle-binding.sql';
 import lockClaim from './realm-claim-approval-lock.sql';
@@ -51,7 +50,10 @@ export function withdrawRealmClaim(
   const route = routeOf(realmId);
   if (route === null || routeOf(requestId) !== route) throw notFound();
   const resource = { route, id: realmId };
-  const reads = new WeakMap<AuthoritativeTime, { realm: AccessCheck; space: AccessCheck; spaceId: string }>();
+  const reads = new WeakMap<
+    AuthoritativeTime,
+    { realm: AccessCheck; binding: NonNullable<Awaited<ReturnType<typeof bindingRead.run>>> }
+  >();
   const binding = { ...resource, subject: null };
   const access = deriveAccess(deps.access, {
     async prepare(principal, action, target, preparation) {
@@ -62,7 +64,6 @@ export function withdrawRealmClaim(
         bindingRead.run(client, { ...binding, at }),
       );
       if (!located) throw notFound();
-      const space = { route, id: located.space_id };
       const evidence = await deps.access.prepare?.(principal, action, target, preparation);
       reads.set(attempt.time, {
         realm: await accessCheck(
@@ -72,14 +73,7 @@ export function withdrawRealmClaim(
           { ...resource, eligibility: realmReadEligibility(resource) },
           preparation,
         ),
-        space: await accessCheck(
-          deps.access,
-          principal,
-          'space:read',
-          { ...space, eligibility: spaceReadEligibility(space) },
-          preparation,
-        ),
-        spaceId: space.id,
+        binding: located,
       });
       return evidence;
     },
@@ -95,9 +89,8 @@ export function withdrawRealmClaim(
         if (!prepared) return false;
         const current = await bindingRead.run(client, { ...binding, at: authoritativeTimeValue(time) });
         if (
-          current?.space_id !== prepared.spaceId ||
-          !(await allowRealmRead(prepared.realm, client, time)) ||
-          !(await prepared.space(client, time))
+          canonicalize(current) !== canonicalize(prepared.binding) ||
+          !(await allowRealmRead(prepared.realm, client, time))
         )
           throw notFound();
         return true;
@@ -132,7 +125,7 @@ export function withdrawRealmClaim(
       const claim = await lockClaim.run(tx, key);
       if (claim?.account_id !== actor.accountId) throw notFound();
       const current = await bindingRead.run(tx, { ...binding, at });
-      if (!current || current.space_id !== reads.get(command.time)?.spaceId) throw notFound();
+      if (!current || canonicalize(current) !== canonicalize(reads.get(command.time)?.binding)) throw notFound();
       if (
         realm.ownership_state !== 'orphaned' ||
         !realm.eligible ||

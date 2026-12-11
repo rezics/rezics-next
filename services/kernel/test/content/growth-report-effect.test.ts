@@ -77,12 +77,8 @@ beforeAll(async () => {
       'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } }],
     },
   });
-  const space = await command<{ space: { spaceId: string } }>('POST', '/v1/spaces', {
-    title: 'Report effect fixture space',
-    summary: 'Report effect fixture space',
-  });
   const realm = await command<{ realm: { realmId: string; headRevisionId: string } }>('POST', '/v1/realms', {
-    spaceId: space.space.spaceId,
+
     title: 'Report effect fixture realm',
     summary: 'Report effect fixture realm',
     visibility: 'public',

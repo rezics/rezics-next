@@ -11,7 +11,7 @@ export function followingTargetKind(follow: MineFollow): string {
       ? m.library_following_kind_collection()
       : follow.targetType === 'zone'
         ? m.library_following_kind_zone()
-        : m.library_following_kind_space();
+        : m.library_following_kind_realm();
 }
 
 export function followingKind(follow: MineFollow): string {

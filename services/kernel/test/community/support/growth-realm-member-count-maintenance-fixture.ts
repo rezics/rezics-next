@@ -100,29 +100,13 @@ export async function openMemberCountFixture() {
   }
 
   function realmRows(realmId: string, creator: string): ReturnType<NonNullable<Population['rows']>> {
-    const spaceId = newId(route);
     const revision = newId(route);
     return {
-      'community.space': [
-        { route, space_id: spaceId, state: 'active', head_revision_id: revision, created_at: created, creator },
-      ],
-      'community.space_revision': [
-        {
-          route,
-          space_id: spaceId,
-          revision_id: revision,
-          predecessor: null,
-          title: 'Host',
-          summary: '',
-          created_at: created,
-          author: creator,
-        },
-      ],
       'community.realm': [
         {
           route,
           realm_id: realmId,
-          space_id: spaceId,
+
           state: 'active',
           visibility: 'public',
           context_id: GLOBAL_CONTEXT,
@@ -146,7 +130,6 @@ export async function openMemberCountFixture() {
         },
       ],
       'access.resource_initialization': [
-        { route, resource_id: spaceId, resource_type: 'community.space', creator_id: creator, initialized_at: created },
         { route, resource_id: realmId, resource_type: 'community.realm', creator_id: creator, initialized_at: created },
       ],
     };

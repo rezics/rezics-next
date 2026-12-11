@@ -15,11 +15,8 @@ import { storyAccountId } from './identities';
 // These supply no native producer, workflow or browser verification evidence.
 const id = (suffix: number) => `01a1a800-0000-7000-8000-${String(suffix).padStart(12, '0')}`;
 export const interfaceRealmId = id(2);
-export const interfaceSpaceId = id(1);
-export const interfaceSpaceAddress = 'readers-realm';
-export const interfaceSpaceTitle = 'The Evening Reading Room';
+export const interfaceRealmAddress = 'readers-realm';
 export const interfaceRealmTitle = 'Readers Across Languages';
-export const interfaceGlobalTitle = 'The Open Reading Space';
 export const interfaceThreadTitle = 'Which translation stayed with you?';
 export const interfaceBoardId = id(11);
 export const interfaceBoardTitle = 'Reading together';
@@ -62,7 +59,6 @@ const banner = {
 const description = 'Read slowly, compare translations, and make room for another interpretation.';
 const presentation = {
   realmId: interfaceRealmId,
-  spaceId: interfaceSpaceId,
   contextId: id(7),
   name: interfaceRealmTitle,
   description,
@@ -331,7 +327,7 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
     realm: {
       ...metadata,
       realmId: interfaceRealmId,
-      spaceId: interfaceSpaceId,
+      address: interfaceRealmAddress,
       contextId: id(7),
       visibility: 'public',
       title: interfaceRealmTitle,
@@ -342,14 +338,6 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
       governanceReadOnly: false,
       votes: {},
       presentation: { avatarMediaId: image.id, bannerMediaId: bannerImage.id, rules: null },
-    },
-    space: {
-      ...metadata,
-      spaceId: interfaceSpaceId,
-      realmId: interfaceRealmId,
-      address: interfaceSpaceAddress,
-      title: interfaceSpaceTitle,
-      summary: 'A shared place for reading notes, thoughtful reviews, and conversations across languages.',
     },
     presentation,
     discussions: {
@@ -452,7 +440,6 @@ export function interfaceInventory(cursor: string | null): MyRealmsNativePage | 
           avatar,
           banner,
           destination: { kind: 'realm', realmId: interfaceRealmId },
-          spaceId: interfaceSpaceId,
           viewer: { readability: 'allowed', membership, participation: 'allowed' },
           actions,
         },
@@ -520,7 +507,7 @@ export const routes: FakeRoute[] = [
   },
   ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
     method,
-    path: `/v1/follows/${interfaceSpaceId}`,
+    path: `/v1/follows/${interfaceRealmId}`,
     story: ({ request }) => {
       const fixture = participationFixture;
       if (!fixture || !request.headers.has('authorization')) return;
@@ -531,7 +518,7 @@ export const routes: FakeRoute[] = [
       const following = fixture.following;
       if (method === 'GET' && fixture.followReadsUntilJoined > 0 && --fixture.followReadsUntilJoined === 0)
         fixture.following = true;
-      return { status: 200, follow: { targetId: interfaceSpaceId, state: following ? 'following' : 'unfollowed' } };
+      return { status: 200, follow: { targetId: interfaceRealmId, state: following ? 'following' : 'unfollowed' } };
     },
   })),
   {
@@ -568,36 +555,19 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/spaceAddresses\/(readers-realm|readers-global)$/,
-    story: ({ match }) => ({ status: 200, spaceId: match?.[1] === 'readers-global' ? id(31) : interfaceSpaceId }),
+    path: `/v1/realmAddresses/${interfaceRealmAddress}`,
+    story: () => ({ status: 200, realmId: interfaceRealmId }),
   },
   {
     method: 'GET',
-    path: `/v1/spaces/${interfaceSpaceId}`,
-    story: ({ request }) => {
-      const signedIn = request.headers.has('authorization');
-      return {
-        status: 200,
-        space: interfaceRealmHome(false).space,
-        community: {
-          ...presentation,
-          join: signedIn ? { membership: 'member', action: 'leave' } : { membership: 'unknown', action: 'sign-in' },
-        },
-      };
-    },
-  },
-  {
-    method: 'GET',
-    path: `/v1/spaces/${id(31)}`,
-    story: () => ({
+    path: `/v1/realms/${interfaceRealmId}/presentation`,
+    story: ({ request }) => ({
       status: 200,
-      space: {
-        ...metadata,
-        spaceId: id(31),
-        realmId: null,
-        address: 'readers-global',
-        title: interfaceGlobalTitle,
-        summary: 'An open meeting place for readers. This Space has no Realm catalogue or discussion boards attached.',
+      community: {
+        ...presentation,
+        join: request.headers.has('authorization')
+          ? { membership: 'member', action: 'leave' }
+          : { membership: 'unknown', action: 'sign-in' },
       },
     }),
   },

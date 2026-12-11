@@ -125,10 +125,7 @@ async function grant(account: Account, resource: string, actions: string[]) {
   status(granted, 201);
 }
 async function makeRealm(contextId = contextA, visibility = 'protected'): Promise<Realm> {
-  const space = await write('/v1/spaces', { title: 'Native Realm page host' });
-  status(space, 201);
   const created = await write('/v1/realms', {
-    spaceId: record(space.body.space).spaceId,
     title: 'Actual protected editorial Realm',
     visibility,
     contextId,
@@ -318,7 +315,6 @@ beforeAll(async () => {
   outsider = await driver.fixtures.person('realm_page_outsider');
   unscoped = await driver.fixtures.person('realm_page_unscoped', { scopes: ['presentation:read', 'realm:read'] });
   await driver.fixtures.grantAccount(publisher, [
-    'space:create',
     'realm:create',
     'presentation:publish',
     'presentation:activate',

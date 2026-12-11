@@ -7,27 +7,27 @@ import { useMemo } from 'react';
 import { useSession } from '../../session/query';
 import { personalRead } from '../../session/reading-policy';
 import { CommunityReaderStatus, useCurrentCommunityRoutePage } from '../../community/current-route-page';
-import { realmPageQuery } from '../../community/space-queries';
-import { SpacePage } from '../../session/community-application';
+import { realmPageQuery } from '../../community/realm-queries';
+import { RealmPage } from '../../session/community-application';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ClosedErrorPage } from '../../shell/closed';
-import { spacePageHead } from '../../community/space-head';
-import type { SpacePageData } from '../../community/space';
+import { realmPageHead } from '../../community/realm-head';
+import type { RealmPageData } from '../../community/realm-page-model';
 import {
-  awaitSpacePageRead,
-  captureSpacePageAdmission,
-  isObsoleteSpacePageRead,
-  ObsoleteSpacePageReadError,
-  releaseSpacePageRead,
-  spacePageQueryResultIsCurrent,
-  spacePageReadWasCancelled,
-  spacePageReadResultWasReplaced,
-  SpacePageLifetimeHost,
-  type SpacePageAdmission,
-  type SpacePageTarget,
-} from '../../community/space-page-lifetime';
+  awaitRealmPageRead,
+  captureRealmPageAdmission,
+  isObsoleteRealmPageRead,
+  ObsoleteRealmPageReadError,
+  releaseRealmPageRead,
+  realmPageQueryResultIsCurrent,
+  realmPageReadWasCancelled,
+  realmPageReadResultWasReplaced,
+  RealmPageLifetimeHost,
+  type RealmPageAdmission,
+  type RealmPageTarget,
+} from '../../community/realm-page-lifetime';
 
-type RealmLoaderData = { page: SpacePageData; admission: SpacePageAdmission };
+type RealmLoaderData = { page: RealmPageData; admission: RealmPageAdmission };
 
 export const Route = createFileRoute('/realms/$id')({
   staticData: { publicCache: true },
@@ -36,9 +36,9 @@ export const Route = createFileRoute('/realms/$id')({
   loader: ({ params, context, abortController, location }) =>
     readCommunityRoute(context.queryClient, context.credentialMode, async (credentialMode) => {
       const locale = getLocale();
-      const target: SpacePageTarget = { kind: 'realm', id: params.id };
+      const target: RealmPageTarget = { kind: 'realm', id: params.id };
       const signal = abortController.signal;
-      let original = captureSpacePageAdmission(context.queryClient, {
+      let original = captureRealmPageAdmission(context.queryClient, {
         target,
         locale,
         credentialMode,
@@ -46,51 +46,51 @@ export const Route = createFileRoute('/realms/$id')({
       });
       for (let attempt = 0; attempt < 2; attempt++) {
         if (signal.aborted || getLocale() !== locale) {
-          releaseSpacePageRead(original);
-          throw new ObsoleteSpacePageReadError();
+          releaseRealmPageRead(original);
+          throw new ObsoleteRealmPageReadError();
         }
         const query = realmPageQuery(params.id, locale, credentialMode, original);
         try {
-          let result = await awaitSpacePageRead(original, context.queryClient.ensureQueryData(query));
-          if (signal.aborted || getLocale() !== locale) throw new ObsoleteSpacePageReadError();
+          let result = await awaitRealmPageRead(original, context.queryClient.ensureQueryData(query));
+          if (signal.aborted || getLocale() !== locale) throw new ObsoleteRealmPageReadError();
           if (
             result.admission.readId !== original.readId ||
-            !spacePageQueryResultIsCurrent(original, context.queryClient, query.queryKey, result)
+            !realmPageQueryResultIsCurrent(original, context.queryClient, query.queryKey, result)
           )
-            result = await awaitSpacePageRead(original, context.queryClient.fetchQuery({ ...query, staleTime: 0 }));
-          if (signal.aborted || getLocale() !== locale) throw new ObsoleteSpacePageReadError();
+            result = await awaitRealmPageRead(original, context.queryClient.fetchQuery({ ...query, staleTime: 0 }));
+          if (signal.aborted || getLocale() !== locale) throw new ObsoleteRealmPageReadError();
           if (
             result.admission.readId !== original.readId ||
-            !spacePageQueryResultIsCurrent(original, context.queryClient, query.queryKey, result)
+            !realmPageQueryResultIsCurrent(original, context.queryClient, query.queryKey, result)
           )
-            throw new ObsoleteSpacePageReadError();
+            throw new ObsoleteRealmPageReadError();
           const { located, admission } = result;
           if (located.kind === 'redirect') {
-            if (!spacePageQueryResultIsCurrent(original, context.queryClient, query.queryKey, result))
-              throw new ObsoleteSpacePageReadError();
-            releaseSpacePageRead(original);
+            if (!realmPageQueryResultIsCurrent(original, context.queryClient, query.queryKey, result))
+              throw new ObsoleteRealmPageReadError();
+            releaseRealmPageRead(original);
             const fragment = new URL(location.publicHref, 'https://rezics.invalid').hash;
             throw redirect({
-              href: `/${locale}/spaces/${encodeURIComponent(located.address)}${location.searchStr}${fragment}`,
+              href: `/${locale}/realms/by-address/${encodeURIComponent(located.address)}${location.searchStr}${fragment}`,
               statusCode: 307,
               ...(credentialMode === 'session' ? { headers: { 'Cache-Control': 'private, no-store' } } : {}),
             });
           }
           const data = { page: located.page, admission } satisfies RealmLoaderData;
-          if (!spacePageQueryResultIsCurrent(original, context.queryClient, query.queryKey, result))
-            throw new ObsoleteSpacePageReadError();
-          releaseSpacePageRead(original, true);
+          if (!realmPageQueryResultIsCurrent(original, context.queryClient, query.queryKey, result))
+            throw new ObsoleteRealmPageReadError();
+          releaseRealmPageRead(original, true);
           return data;
         } catch (error) {
-          const cancelled = spacePageReadWasCancelled(original, context.queryClient);
-          const replaced = spacePageReadResultWasReplaced(original, context.queryClient);
-          releaseSpacePageRead(original);
-          if (!isObsoleteSpacePageRead(error) && !cancelled) throw error;
+          const cancelled = realmPageReadWasCancelled(original, context.queryClient);
+          const replaced = realmPageReadResultWasReplaced(original, context.queryClient);
+          releaseRealmPageRead(original);
+          if (!isObsoleteRealmPageRead(error) && !cancelled) throw error;
           if (attempt > 0 || signal.aborted || getLocale() !== locale || replaced) {
-            if (cancelled && !signal.aborted) throw new ObsoleteSpacePageReadError();
+            if (cancelled && !signal.aborted) throw new ObsoleteRealmPageReadError();
             throw error;
           }
-          original = captureSpacePageAdmission(context.queryClient, {
+          original = captureRealmPageAdmission(context.queryClient, {
             target,
             locale,
             credentialMode,
@@ -98,10 +98,10 @@ export const Route = createFileRoute('/realms/$id')({
           });
         }
       }
-      throw new ObsoleteSpacePageReadError();
+      throw new ObsoleteRealmPageReadError();
     }),
   head: ({ loaderData, params }) =>
-    spacePageHead(
+    realmPageHead(
       loaderData?.admission.credentialMode === 'anonymous' ? loaderData.page : undefined,
       getLocale(),
       `/realms/${encodeURIComponent(params.id)}`,
@@ -136,19 +136,19 @@ function RealmRoute() {
   return (
     <>
       <CommunityReaderStatus status={current.status} refetch={sessionPage.refetch} />
-      <SpacePageLifetimeHost
+      <RealmPageLifetimeHost
         page={current.page}
         admission={current.admission}
         target={current.request.target}
         locale={locale}
         credentialMode={current.request.credentialMode}
       >
-        <SpacePage
+        <RealmPage
           page={current.page}
           realmTabs
           onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
         />
-      </SpacePageLifetimeHost>
+      </RealmPageLifetimeHost>
     </>
   );
 }

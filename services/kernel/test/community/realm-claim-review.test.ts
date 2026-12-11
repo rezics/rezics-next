@@ -40,11 +40,7 @@ async function request(method: string, path: string, bearer: string, body?: unkn
   );
 }
 async function realm(early = false) {
-  const host = await request('POST', '/v1/spaces', owner().bearer, { title: 'Claim review host' });
-  expect(host.status).toBe(201);
-  const { space } = await host.json();
   const created = await request('POST', '/v1/realms', owner().bearer, {
-    spaceId: space.spaceId,
     title: 'Private operational source',
     summary: 'Never reveal this text',
     visibility: 'protected',
@@ -95,7 +91,7 @@ beforeAll(async () => {
     PLATFORM_RESOURCE.route,
     PLATFORM_RESOURCE.id,
     owner().actor.accountId,
-    ['space:create', 'realm:create'],
+    ['realm:create'],
   );
   await reviewGrant();
 });

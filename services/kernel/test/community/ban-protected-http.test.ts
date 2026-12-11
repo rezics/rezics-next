@@ -1,14 +1,6 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import type {
-  Account,
-  CommunityDriver,
-  Fixture,
-  Method,
-  Realm,
-  Space,
-  Thread,
-} from '../../../../specs/community-driver.ts';
+import type { Account, CommunityDriver, Fixture, Method, Realm, Thread } from '../../../../specs/community-driver.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import {
   closeCommunityDrivers,
@@ -55,13 +47,8 @@ async function publicBody(response: Response) {
   );
 }
 async function community(visibility: 'public' | 'protected') {
-  const { space } = await json<{ space: Space }>(
-    await call('POST', '/v1/spaces', fixture.owner, { title: 'Ban host' }),
-    201,
-  );
   let { realm } = await json<{ realm: Realm }>(
     await call('POST', '/v1/realms', fixture.owner, {
-      spaceId: space.spaceId,
       title: 'Ban Realm',
       visibility,
       contextId: fixture.contextId,
@@ -118,7 +105,7 @@ async function community(visibility: 'public' | 'protected') {
     201,
   );
   await driver.settle();
-  return { space, realm, board, thread };
+  return { realm, board, thread };
 }
 const realmPath = (realm: Realm) => `/v1/realms/${realm.realmId}`;
 const ban = (realm: Realm, target: Account, actor = fixture.owner) =>
@@ -170,10 +157,6 @@ async function hidden(c: Awaited<ReturnType<typeof community>>) {
     expect(missingRequest).toEqual(expect.any(String));
     expect(deniedBody).toEqual(missingBody);
   }
-  const { space } = await json<{ space: { realmId: string | null } }>(
-    await call('GET', `/v1/spaces/${c.space.spaceId}`, fixture.member),
-  );
-  expect(space.realmId).toBeNull();
 }
 
 test.serial(
@@ -232,8 +215,8 @@ test.serial(
     const following = () =>
       queryCommunityDatabase(
         `SELECT reason FROM library.follow
-          WHERE account_id=$1 AND target_type='space' AND target_id=$2 AND state='following'`,
-        [fixture.member.id, c.space.spaceId],
+          WHERE account_id=$1 AND target_type='realm' AND target_id=$2 AND state='following'`,
+        [fixture.member.id, c.realm.realmId],
       );
     const ownMembership = () => call('GET', `${realmPath(c.realm)}/members/me`, fixture.member);
     expect((await ownMembership()).status).toBe(404);
@@ -288,10 +271,6 @@ test.serial(
     expect(await following()).toEqual([{ reason: 'membership' }]);
     expect((await ownMembership()).status).toBe(200);
     for (const [path] of reads(c)) expect((await call('GET', path, fixture.member)).status).toBe(200);
-    const { space } = await json<{ space: { realmId: string | null } }>(
-      await call('GET', `/v1/spaces/${c.space.spaceId}`, fixture.member),
-    );
-    expect(space.realmId).toBe(c.realm.realmId);
   },
   120_000,
 );
@@ -357,7 +336,7 @@ test.serial(
     );
     await json(await ban(c.realm, fixture.member));
     await driver.settle();
-    for (const path of [...reads(c).map(([path]) => path), `/v1/spaces/${c.space.spaceId}`]) {
+    for (const path of reads(c).map(([path]) => path)) {
       const banned = await call('GET', path, fixture.member);
       const anonymous = await call('GET', path, null);
       expect(banned.status).toBe(200);

@@ -18,7 +18,7 @@ import { ZoneDirectoryCard } from '../src/zones/directory/card';
 
 const realm: RealmDiscoveryEntry = {
   realmId: '0192f3a0-6c1e-7b2a-a005-000000000001',
-  spaceId: '0192f3a0-6c1e-7b2a-a005-000000000002',
+
   name: 'Local Gardeners',
   description: 'Share nearby growing advice and seasonal harvests. '.repeat(2),
   avatar: {
@@ -43,7 +43,7 @@ const realm: RealmDiscoveryEntry = {
 };
 const initialsRealm: RealmDiscoveryEntry = {
   realmId: '0192f3a0-6c1e-7b2a-a005-000000000004',
-  spaceId: '0192f3a0-6c1e-7b2a-a005-000000000005',
+
   name: 'Open Gardeners',
   description: '',
   avatar: null,
@@ -69,7 +69,7 @@ test('Realm discovery composes supplied cards as shared ContentItem rows with na
   expect(rows.every((row) => row.includes('data-discovery-card="row"'))).toBe(true);
   expect(rows[0]).toContain(`<a `);
   expect(rows[0]).toContain(`href="/en/realms/${encodeURIComponent(realm.realmId)}"`);
-  expect(rows[0]).not.toContain(`/spaces/${realm.spaceId}`);
+  expect(rows[0]).not.toContain(`/realms/by-address/${realm.spaceId}`);
   expect(rows[0]).toContain('<h3 ');
   expect(rows[0]).toContain('data-slot="realm-discovery-title"');
   expect(rows[0]).toContain('data-content-item-slot="preview"');

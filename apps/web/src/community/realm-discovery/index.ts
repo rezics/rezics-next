@@ -5,7 +5,6 @@ export type RealmDiscoverySort = 'all' | 'popular' | 'trending';
 
 export type RealmDiscoveryEntry = Readonly<{
   realmId: string;
-  spaceId: string;
   name: string;
   description: string;
   avatar: RealmPresentationImage | null;

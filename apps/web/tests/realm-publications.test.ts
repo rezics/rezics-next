@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { BOARD_ROW_LIMIT, COVER_ROW_LIMIT, loadRealmShelfPage, loadSpacePage } from '../src/community/space';
+import { BOARD_ROW_LIMIT, COVER_ROW_LIMIT, loadRealmShelfPage, loadRealmPage } from '../src/community/realm-page-model';
 import { changePublication, type PublicationChange } from '../src/community/publication-controls';
 import { loadSubjectPage } from '../src/features/pages/subject';
 import { validatePageRealm } from '../src/features/pages/view-cursor';
@@ -8,7 +8,7 @@ import { validatePageRealm } from '../src/features/pages/view-cursor';
 const id = (value: number) => `01a1a000-0000-7000-8000-${String(value).padStart(12, '0')}`;
 const realmId = id(2);
 const subjectId = id(40);
-const request = () => new Request('https://site.example/en/spaces/atlas');
+const request = () => new Request('https://site.example/en/realms/by-address/atlas');
 function clientFor(handle: (request: Request) => Promise<Response> | Response) {
   return createKernelClient('https://kernel.example', {
     fetch: Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => handle(new Request(input, init)), {
@@ -69,7 +69,7 @@ test('later boards and publications keep separate bounded native continuations, 
       next: null,
     });
   });
-  const home = await loadSpacePage(client, request(), {}, { address: 'atlas' }, 'anonymous');
+  const home = await loadRealmPage(client, request(), {}, { address: 'atlas' }, 'anonymous');
   expect(home.realm?.boardNext).toBe('board-window');
   expect(home.realm?.publicationNext).toBe('publication-window');
   expect(home.realm?.credentialMode).toBe('anonymous');

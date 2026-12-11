@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
-import type { RealmHome } from '../src/community/space';
+import type { RealmHome } from '../src/community/realm-page-model';
 import { subjectHref } from '../src/subject/subject-href';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 import publicationsRecording from '../src/kernel/recorded/realm-publications.json';
@@ -24,9 +24,9 @@ mock.module('../src/session/query', () => ({
   useSession: () => currentSession,
 }));
 
-const { SpacePage } = await import('../src/session/community-application');
-const { loadSpacePage, loadRealmMembership } = await import('../src/community/space');
-const { readSetup } = await import('../src/community/space-setup');
+const { RealmPage } = await import('../src/session/community-application');
+const { loadRealmPage, loadRealmMembership } = await import('../src/community/realm-page-model');
+const { readSetup } = await import('../src/community/realm-setup');
 const { realmMembershipQuery } = await import('../src/community/realm-membership-queries');
 const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
 const { m } = await import('../src/paraglide/messages.js');
@@ -34,7 +34,7 @@ const { m } = await import('../src/paraglide/messages.js');
 function client() {
   return createKernelClient('http://kernel.local', { fetch: createStoryRecordedKernelFetch() });
 }
-const request = new Request('https://site.example.test/en/spaces/atlas-member');
+const request = new Request('https://site.example.test/en/realms/by-address/atlas-member');
 
 test('The default Space home shows one community identity with participation and boards, and exposes management only after native viewer admission', async () => {
   const recorded = createStoryRecordedKernelFetch();
@@ -56,7 +56,7 @@ test('The default Space home shows one community identity with participation and
       return recorded(request);
     },
   });
-  const page = await loadSpacePage(native, request, {}, { address: 'atlas-member' }, 'anonymous');
+  const page = await loadRealmPage(native, request, {}, { address: 'atlas-member' }, 'anonymous');
   if (!page.realm) throw new Error('The common native Space fixture lost its Realm');
   const previous = currentSession;
   try {
@@ -79,7 +79,7 @@ test('The default Space home shows one community identity with participation and
         queries.setQueryData(realmMembershipQuery(page.realm.id, persona).queryKey, membership);
         queries.setQueryData(['exposure', 'anonymous'], ['personal_library']);
       }
-      const root = createRootRoute({ component: () => createElement(SpacePage, { page }) });
+      const root = createRootRoute({ component: () => createElement(RealmPage, { page }) });
       const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
       await router.load();
       try {
@@ -90,7 +90,7 @@ test('The default Space home shows one community identity with participation and
         expect([...html.matchAll(/data-slot="realm-home-presentation"/g)]).toHaveLength(1);
         expect(html).toContain(`>${page.realm.presentation?.value?.name ?? page.realm.title}</h1>`);
         const identity = html.split('data-slot="realm-home-presentation"')[1]!.split('id="realm-boards-heading"')[0]!;
-        expect(identity).not.toContain(m.space_follow_label());
+        expect(identity).not.toContain(m.realm_follow_label());
         expect(identity).toContain(persona === 'anonymous' ? m.realm_join() : m.realm_joined());
         for (const board of page.realm.boards) expect(html).toContain(board.title ?? m.threads_untitled());
         expect(html).toContain(m.realm_published_heading());
@@ -101,7 +101,7 @@ test('The default Space home shows one community identity with participation and
           m.realm_bans_forbidden(),
           m.container_lifecycle_space(),
           m.container_lifecycle_realm(),
-          m.space_setup_entry(),
+          m.realm_setup_entry(),
         ])
           expect(html).not.toContain(label);
         // Private admission is established after hydration, including for a genuinely permitted manager.
@@ -118,7 +118,7 @@ test('The default Space home shows one community identity with participation and
 test('the genuine member Space home renders boards, publications and current controls with optional authority unavailable', async () => {
   const kernel = client();
   // This traverses the real recorded-fake discovery, including helper modules without HTTP routes.
-  const page = await loadSpacePage(kernel, request, {}, { address: 'atlas-member' }, 'anonymous');
+  const page = await loadRealmPage(kernel, request, {}, { address: 'atlas-member' }, 'anonymous');
   if (!page.realm) throw new Error('The recorded member Space lost its Realm');
   const viewer = await loadRealmMembership(kernel, page.realm.id, { headers: { authorization: 'Bearer member' } });
   expect(viewer.state).toBe('member');
@@ -126,7 +126,7 @@ test('the genuine member Space home renders boards, publications and current con
 
   const queries = new QueryClient();
   queries.setQueryData(realmMembershipQuery(page.realm.id, 'story-viewer').queryKey, viewer);
-  const root = createRootRoute({ component: () => createElement(SpacePage, { page }) });
+  const root = createRootRoute({ component: () => createElement(RealmPage, { page }) });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
   await router.load();
   try {
@@ -148,7 +148,7 @@ test('the genuine member Space home renders boards, publications and current con
 
 test('required board unavailability remains a failed Space load rather than an empty or cached home', async () => {
   await expect(
-    loadSpacePage(client(), request, {}, { address: 'atlas-boards-unavailable' }, 'anonymous'),
+    loadRealmPage(client(), request, {}, { address: 'atlas-boards-unavailable' }, 'anonymous'),
   ).rejects.toThrow('Kernel community read failed');
 });
 
@@ -199,9 +199,9 @@ test('initial and continued Realm shelves retain one exact selector on each loca
       { preconnect: fetch.preconnect },
     ),
   });
-  const page = await loadSpacePage(kernel, request, {}, { address: 'atlas-member' }, 'anonymous');
+  const page = await loadRealmPage(kernel, request, {}, { address: 'atlas-member' }, 'anonymous');
   if (!page.realm) throw new Error('The recorded member Space lost its Realm');
-  const { loadRealmShelfPage } = await import('../src/community/space');
+  const { loadRealmShelfPage } = await import('../src/community/realm-page-model');
   const initialReads = calls.length;
   const later = await loadRealmShelfPage(
     kernel,

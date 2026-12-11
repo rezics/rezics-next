@@ -21,7 +21,7 @@ const meta = {
       },
     },
   },
-  render: () => <PageStory visitor="Signed Out" path="/spaces/readers-realm" />,
+  render: () => <PageStory visitor="Signed Out" path="/realms/by-address/readers-realm" />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -55,7 +55,7 @@ async function inspectEntry({ canvasElement }: { canvasElement: HTMLElement }) {
   const overlay = readSearchOverlay(url.hash);
   await expect(overlay).toBeDefined();
   const deps = searchLoaderDeps(parseSearch(overlay!.search));
-  await expect(url.pathname).toBe(`/${getLocale()}/spaces/readers-realm`);
+  await expect(url.pathname).toBe(`/${getLocale()}/realms/by-address/readers-realm`);
   await expect(deps.resourceScope?.kind).toBe('realm');
   await expect(deps.ratingPopulation).toBeUndefined();
   await expect(deps.cursor).toBeUndefined();
@@ -159,7 +159,7 @@ const prepareUnreadableRealm = preparedSource('unreadable');
 export const LongLocalizedName: Story = {
   name: 'Long community name · German',
   render: () => (
-    <PageStory visitor="Signed Out" path="/spaces/readers-realm" prepareFixture={prepareLongLocalizedName} />
+    <PageStory visitor="Signed Out" path="/realms/by-address/readers-realm" prepareFixture={prepareLongLocalizedName} />
   ),
   globals: { locale: 'de' },
   play: async (context) => {
@@ -172,7 +172,9 @@ export const LongLocalizedName: Story = {
 
 export const UnreadableRealm: Story = {
   name: 'Space with no readable Realm',
-  render: () => <PageStory visitor="Signed Out" path="/spaces/readers-realm" prepareFixture={prepareUnreadableRealm} />,
+  render: () => (
+    <PageStory visitor="Signed Out" path="/realms/by-address/readers-realm" prepareFixture={prepareUnreadableRealm} />
+  ),
   play: async ({ canvasElement }) => {
     const region = await catalogue(canvasElement);
     await expect(await within(region).findByText(m.realm_catalogue_unavailable())).toBeVisible();

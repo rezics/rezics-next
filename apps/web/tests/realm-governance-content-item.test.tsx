@@ -47,7 +47,7 @@ const claimReceipt: RealmClaimApprovalReceipt = {
 };
 const claimSnapshot: RealmClaimSnapshot = {
   realmId,
-  spaceId: '01a1a000-0000-7000-8000-000000000021',
+
   contextId: '01a1a000-0000-7000-8000-000000000022',
   headRevisionId: '01a1a000-0000-7000-8000-000000000023',
   ownershipState: 'orphaned',

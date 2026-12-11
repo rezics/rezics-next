@@ -312,7 +312,7 @@ test('Book enrollment can prepare an allocated catalogue that omits an unrelated
   const producers: DiscoveryProducerEntry = {
     subjects: {} as DiscoveryProducerEntry['subjects'],
     accounts: {} as DiscoveryProducerEntry['accounts'],
-    ownerAdapters: { collection: unavailable, review: unavailable, space: unavailable },
+    ownerAdapters: { collection: unavailable, review: unavailable, realm: unavailable },
     metadataProducers: {
       review: { readiness: async () => 'preparing' } as NonNullable<
         DiscoveryProducerEntry['metadataProducers']['review']
@@ -365,7 +365,7 @@ test('Book candidate coverage resolves its exact allocation and requires a match
   const producers: DiscoveryProducerEntry = {
     subjects: {} as DiscoveryProducerEntry['subjects'],
     accounts: {} as DiscoveryProducerEntry['accounts'],
-    ownerAdapters: { collection: unavailable, review: unavailable, space: unavailable },
+    ownerAdapters: { collection: unavailable, review: unavailable, realm: unavailable },
     metadataProducers: {
       review: { readiness: async () => 'ready' } as NonNullable<DiscoveryProducerEntry['metadataProducers']['review']>,
     },

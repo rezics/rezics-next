@@ -155,9 +155,8 @@ async function createCommunity(
   if (!realm?.realmId) throw new Error('Native Realm creation did not return its native identity');
 
   const fixture: NativeRealmFixture = {
-    spaceId: space.spaceId,
     address: options.address,
-    spaceTitle: options.spaceTitle,
+
     realmId: realm.realmId,
     realmTitle: options.realmTitle,
   };
@@ -276,21 +275,21 @@ export async function createNativeRealmsSpacesFixture(stack: NativeWebStack): Pr
   const longRealmTitle = Array.from({ length: 3 }, () => longSegment).join(' · ');
   const publicRealm = await createCommunity(stack, 'native-community-owner', {
     address: `native-open-${crypto.randomUUID().slice(0, 8)}`,
-    spaceTitle: longSpaceTitle,
+
     realmTitle: longRealmTitle,
     visibility: 'public',
     board: true,
   });
   const protectedRealm = await createCommunity(stack, 'native-community-owner', {
     address: `native-protected-${crypto.randomUUID().slice(0, 8)}`,
-    spaceTitle: 'Invitation-only Space',
+
     realmTitle: 'Invitation-only Realm',
     visibility: 'protected',
     board: true,
   });
   const emptyRealm = await createCommunity(stack, 'native-community-owner', {
     address: `native-empty-${crypto.randomUUID().slice(0, 8)}`,
-    spaceTitle: 'Quiet Space',
+
     realmTitle: 'Quiet Realm',
     visibility: 'public',
     board: false,

@@ -671,7 +671,7 @@ async function readSelectedPlace(
   return realm
     ? {
         state: 'current',
-        witness: JSON.stringify([realm.realmId, realm.spaceId, realm.visibility, realm.headRevisionId]),
+        witness: JSON.stringify([realm.realmId, realm.visibility, realm.headRevisionId]),
         securityRevision: realm.headRevisionId,
       }
     : { state: 'withheld' };

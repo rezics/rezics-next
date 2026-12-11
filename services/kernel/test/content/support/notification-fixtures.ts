@@ -174,8 +174,7 @@ async function createBoard(
   const board = await provisionNativeDiscussionBoard(system.kernel, nativeOperator(system), {
     label: `${label} notification`,
     realmVisibility,
-    creatorAccountId: nativeOperator(system).actor.accountId,
-    grantor: nativeGrantor(system),
+
   });
   return { id: board.id, realmId: board.realmId, sourceIds: board.sourceIds };
 }
@@ -216,8 +215,7 @@ export async function createNotificationFixture(options: { growth?: boolean } = 
       system,
       'realmowner',
       personaScopes(
-        'space:create',
-        'space:manage',
+
         'realm:create',
         'realm:manage',
         'realm:participate',

@@ -6,7 +6,7 @@ import realm from '../kernel/recorded/realm.json';
  */
 export const communityCurrentClaim: RealmClaimSnapshot = {
   realmId: realm.realm.realmId,
-  spaceId: realm.realm.spaceId,
+
   contextId: realm.realm.contextId,
   headRevisionId: realm.realm.headRevisionId,
   ownershipState: 'owned',

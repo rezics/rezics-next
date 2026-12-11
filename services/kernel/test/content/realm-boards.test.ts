@@ -51,8 +51,7 @@ const growingRelations = new Set([
   'access.resource_grant',
   'access.resource_role_grant',
   'community.realm_member',
-  'community.space',
-  'community.space_revision',
+
   'community.realm',
   'community.realm_revision',
   'content.board',
@@ -158,22 +157,11 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.response.status).toBe(201);
 }
 
-async function createSpace(title: string) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: title + ' summary' },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space as { spaceId: string };
-}
-
 async function createRealm(visibility: 'public' | 'protected', title: string): Promise<Realm> {
-  const space = await createSpace(title + ' host');
   const result = await call('POST', '/v1/realms', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: { spaceId: space.spaceId, title, summary: title + ' summary', visibility, contextId: GLOBAL_CONTEXT },
+    body: {  title, summary: title + ' summary', visibility, contextId: GLOBAL_CONTEXT },
   });
   expect(result.response.status).toBe(201);
   return result.value.realm as Realm;
@@ -441,7 +429,7 @@ beforeAll(async () => {
   nonmember = await person('boards_nonmember', scopes);
   await bootstrapGovernance(db.pool, governance.accountId);
   await bootstrapRelease(db.pool, bundledRelease);
-  await grant(owner.accountId, ['realm:create', 'space:create', 'subject:create']);
+  await grant(owner.accountId, ['realm:create',  'subject:create']);
   schemeId = await createSubject('skos:ConceptScheme');
   otherSchemeId = await createSubject('skos:ConceptScheme');
   conceptId = await createSubject('skos:Concept', schemeId);
@@ -651,8 +639,7 @@ test.serial('a settled protected Realm member reads its boards, threads and post
     rows({ route }) {
       const unrelatedBoardId = newId(route);
       const unrelatedRealmId = newId(route);
-      const spaceId = newId(route);
-      const spaceRevisionId = newId(route);
+
       const realmRevisionId = newId(route);
       const accountId = newId(route);
       const unrelatedThreadId = newId(route);
@@ -668,33 +655,12 @@ test.serial('a settled protected Realm member reads its boards, threads and post
           reservationId: newId(route),
           transactionId,
         }),
-        'community.space': [
-          {
-            route,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: new Date('2020-06-01T00:00:00Z'),
-            creator: accountId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            title: 'Unrelated protected-read growth host',
-            summary: '',
-            created_at: new Date('2020-06-01T00:00:00Z'),
-            author: accountId,
-          },
-        ],
+
         'community.realm': [
           {
             route,
             realm_id: unrelatedRealmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'public',
             context_id: GLOBAL_CONTEXT,
@@ -972,8 +938,7 @@ test.serial(
       hotPartition: partitionOf(route),
       hotShare: 1,
       rows({ ordinal, route: threadRoute }) {
-        const spaceId = newId(route);
-        const spaceRevisionId = newId(route);
+
         const realmId = newId(route);
         const realmRevisionId = newId(route);
         const boardId = newId(route);
@@ -992,33 +957,12 @@ test.serial(
             reservationId,
             transactionId,
           }),
-          'community.space': [
-            {
-              route,
-              space_id: spaceId,
-              state: 'active',
-              head_revision_id: spaceRevisionId,
-              created_at: createdAt,
-              creator: owner.accountId,
-            },
-          ],
-          'community.space_revision': [
-            {
-              route,
-              space_id: spaceId,
-              revision_id: spaceRevisionId,
-              predecessor: null,
-              title: 'Unrelated board host',
-              summary: '',
-              created_at: createdAt,
-              author: owner.accountId,
-            },
-          ],
+
           'community.realm': [
             {
               route,
               realm_id: realmId,
-              space_id: spaceId,
+
               state: 'active',
               visibility: 'public',
               context_id: GLOBAL_CONTEXT,

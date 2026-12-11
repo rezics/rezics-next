@@ -93,15 +93,8 @@ test('native parent and isolated worker retain current board sale authority and 
     }),
     201,
   );
-  const space = await value<{ space: { spaceId: string } }>(
-    call(author.bearer, '/v1/spaces', 'POST', {
-      title: 'Authority home',
-    }),
-    201,
-  );
   const realm = await value<{ realm: { realmId: string; headRevisionId: string } }>(
     call(author.bearer, '/v1/realms', 'POST', {
-      spaceId: space.space.spaceId,
       title: 'Authority Realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

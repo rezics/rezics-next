@@ -1,15 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { syncSubjectListing } from '../../src/library/listing.ts';
-import type { AccountActor } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { createSubject, subjectTarget } from '../../src/semantic/subject.ts';
 import fullSubjectRead from '../../src/semantic/read-subject.sql';
 import { capture, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
 
@@ -39,19 +37,12 @@ const scopes = [
   'published_log:create',
   'published_log:read',
   'subject:read',
-  'space:create',
-  'space:manage',
-  'space:read',
+  'subject:create',
+  'realm:create',
+  'realm:manage',
+  'realm:read',
   'exposure:open',
 ];
-const actor: AccountActor = {
-  kind: 'account',
-  accountId: accounts.owner,
-  clientId: 'full-views',
-  scopes,
-  requestedBy: null,
-  authnEpoch: 1,
-};
 function request(
   method: string,
   path: string,
@@ -78,18 +69,11 @@ async function json(response: Response, status = 200) {
 }
 const viewPath = (path: string, view: string) => `${path}${path.includes('?') ? '&' : '?'}view=${view}`;
 async function subject(label = 'Embedded book', language = 'en') {
-  const key = randomUUID();
-  return (
-    await createSubject(db.pool, {
-      actor,
-      target: subjectTarget(routeKey, actor.accountId, key),
-      idempotencyKey: key,
-      digest: createHash('sha256').update(key).digest(),
-      item: { type: 'schema:Book', labels: { [language]: label } },
-      release: { digest: bundledDigest, release: bundledRelease },
-      authorize: async () => true,
-    })
-  ).subject.id;
+  const created = await json(
+    await request('POST', '/v1/subjects', { type: 'schema:Book', labels: { [language]: label } }),
+    201,
+  );
+  return created.subject.id as string;
 }
 async function fixture() {
   const subjectId = await subject();
@@ -180,6 +164,11 @@ beforeAll(async () => {
     );
   }
   await bootstrapGovernance(db.pool, accounts.owner);
+  await db.admin.query(
+    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
+    VALUES (0,$1,$2,'realm:create','(,)'::tstzrange,$3)`,
+    [GLOBAL_CONTEXT, accounts.owner, randomUUID()],
+  );
   for (const group of ['collections', 'personal_library', 'reading_progress'])
     await json(await request('POST', `/v1/platform/exposure/${group}:open`));
 });
@@ -496,75 +485,71 @@ test('version subjects have independent authorization and sessions without a ver
   expect(plain.progressSession).not.toHaveProperty('versionSubject');
 });
 
-test('Space follow summaries use the readable current Space name and conceal denied names', async () => {
-  await db.admin.query(
-    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-    VALUES (0,$1,$2,'space:create','(,)'::tstzrange,$3)`,
-    [GLOBAL_CONTEXT, accounts.owner, randomUUID()],
-  );
-  const space = (await json(await request('POST', '/v1/spaces', { title: 'Named Space' }), 201)).space;
-  await json(await request('PUT', `/v1/follows/${space.spaceId}`));
-  const path = viewPath(`/v1/follows/${space.spaceId}`, 'FULL');
+test('Realm follow summaries use the readable current Realm name and conceal denied names', async () => {
+  const realm = (await json(await request('POST', '/v1/realms', { title: 'Named Realm', visibility: 'public', contextId: GLOBAL_CONTEXT }), 201)).realm;
+  await json(await request('PUT', `/v1/follows/${realm.realmId}`));
+  const path = viewPath(`/v1/follows/${realm.realmId}`, 'FULL');
   const full = await json(await request('GET', path));
   expect(full.follow.target).toEqual({
-    id: space.spaceId,
-    type: 'space',
-    label: 'Named Space',
+    id: realm.realmId,
+    type: 'realm',
+    label: 'Named Realm',
   });
-  expect(full.follow.destination).toEqual({ kind: 'unavailable' });
-  expect(full.follow.actions).toEqual({ status: 'unavailable' });
+  expect(full.follow.destination).toEqual({ kind: 'realm', realmId: realm.realmId, address: null });
+  expect(full.follow.actions).toMatchObject({ status: 'available', resourceType: 'community.realm' });
   await db.admin.query(
     `INSERT INTO access.resource_denial
     (route, resource_id, subject_id, subject_role, action, reason, valid, transaction_id)
-    VALUES ($1,$2,$3,'','space:read','resource','(,)'::tstzrange,$4)`,
-    [routeOf(space.spaceId), space.spaceId, accounts.owner, randomUUID()],
+    VALUES ($1,$2,$3,'','realm:read','resource','(,)'::tstzrange,$4)`,
+    [routeOf(realm.realmId), realm.realmId, accounts.owner, randomUUID()],
   );
   const hidden = await json(await request('GET', path));
   expect(hidden.follow.target).toBeNull();
   expect(hidden.follow.destination).toEqual({ kind: 'unavailable' });
   expect(hidden.follow.actions).toEqual({ status: 'unavailable' });
-  expect(JSON.stringify(hidden)).not.toContain('Named Space');
+  expect(JSON.stringify(hidden)).not.toContain('Named Realm');
 });
 
-test('FULL Following opens mixed destinations and refreshes a changed Space address', async () => {
-  const followed = await fixture();
-  await db.admin.query(
-    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-    VALUES (0,$1,$2,'space:create','(,)'::tstzrange,$3)`,
-    [GLOBAL_CONTEXT, accounts.owner, randomUUID()],
+test('FULL Following opens mixed destinations and refreshes a changed Realm address', async () => {
+  const subjectId = await subject();
+  const { collection } = await json(
+    await request('POST', '/v1/collections', { title: 'Books', visibility: 'public' }),
+    201,
   );
-  const space = (await json(await request('POST', '/v1/spaces', { title: 'Following home' }), 201)).space;
-  await json(await request('PUT', `/v1/follows/${space.spaceId}`));
+  await json(await request('PUT', `/v1/follows/${subjectId}`));
+  await json(await request('PUT', `/v1/follows/${collection.id}`));
+  const realm = (await json(await request('POST', '/v1/realms', { title: 'Following home', visibility: 'public', contextId: GLOBAL_CONTEXT }), 201)).realm;
+  await json(await request('PUT', `/v1/follows/${realm.realmId}`));
   const firstAddress = `following-${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   const first = await json(
-    await request('PUT', `/v1/spaces/${space.spaceId}/address`, { address: firstAddress }, 'owner', {
-      'if-match': JSON.stringify(space.headRevisionId),
+    await request('PUT', `/v1/realms/${realm.realmId}/address`, { address: firstAddress }, 'owner', {
+      'if-match': JSON.stringify(realm.headRevisionId),
     }),
   );
   const secondAddress = `following-${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   await json(
-    await request('PUT', `/v1/spaces/${space.spaceId}/address`, { address: secondAddress }, 'owner', {
-      'if-match': JSON.stringify(first.space.headRevisionId),
+    await request('PUT', `/v1/realms/${realm.realmId}/address`, { address: secondAddress }, 'owner', {
+      'if-match': JSON.stringify(first.realm.headRevisionId),
     }),
   );
 
   const response = await request('GET', '/v1/follows?view=FULL&limit=100');
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   const page = await json(response);
-  const subjectRow = page.follows.find((row: { targetId: string }) => row.targetId === followed.subjectId);
-  const collectionRow = page.follows.find((row: { targetId: string }) => row.targetId === followed.collection.id);
-  const spaceRow = page.follows.find((row: { targetId: string }) => row.targetId === space.spaceId);
-  expect(subjectRow.target).toEqual(summary(followed.subjectId));
-  expect(collectionRow.target).toEqual({ id: followed.collection.id, type: 'collection', label: 'Books' });
-  expect(spaceRow).toMatchObject({
-    target: { id: space.spaceId, type: 'space', label: 'Following home' },
-    destination: { kind: 'space', spaceId: space.spaceId, address: secondAddress },
+  const subjectRow = page.follows.find((row: { targetId: string }) => row.targetId === subjectId);
+  const collectionRow = page.follows.find((row: { targetId: string }) => row.targetId === collection.id);
+  const realmRow = page.follows.find((row: { targetId: string }) => row.targetId === realm.realmId);
+  expect(subjectRow.target).toEqual(summary(subjectId));
+  expect(collectionRow.target).toEqual({ id: collection.id, type: 'collection', label: 'Books' });
+  expect(realmRow).toMatchObject({
+    target: { id: realm.realmId, type: 'realm', label: 'Following home' },
+    destination: { kind: 'realm', realmId: realm.realmId, address: secondAddress },
     actions: {
       status: 'available',
-      resourceType: 'community.space',
-      resourceId: space.spaceId,
+      resourceType: 'community.realm',
+      resourceId: realm.realmId,
       viewerActions: expect.arrayContaining([
-        expect.objectContaining({ action: 'space:read', operations: expect.any(Array) }),
+        expect.objectContaining({ action: 'realm:read', operations: expect.any(Array) }),
       ]),
     },
   });

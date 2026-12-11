@@ -36,7 +36,7 @@ export function followCountsSearch(input: unknown): FollowCountsSearch {
   if (input.targetType === undefined && input.targetId === undefined) return {};
   if (
     typeof input.targetType !== 'string' ||
-    !['subject', 'collection', 'space'].includes(input.targetType) ||
+    !['subject', 'collection', 'realm'].includes(input.targetType) ||
     typeof input.targetId !== 'string' ||
     !uuid.test(input.targetId)
   )

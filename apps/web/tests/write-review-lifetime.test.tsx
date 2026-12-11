@@ -148,7 +148,7 @@ const { sessionQuery } = await import('../src/session/query');
 const { fingerprintReviewCsrf } = await import('../src/subject/write-review-lifetime');
 const { WriteReviewAction } = await import('../src/subject/write-review');
 const { subjectPublicationHref } = await import('../src/features/pages/subject-community-navigation');
-const { readMyRealmsPageForReview } = await import('../src/community/space-actions');
+const { readMyRealmsPageForReview } = await import('../src/community/realm-actions');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 

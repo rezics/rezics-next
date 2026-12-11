@@ -116,8 +116,8 @@ export async function prepareDiscoveryMutation(
       if (!source?.realm_id) return noEffect<DiscoveryOperationReference | null>(null);
       const epoch = source.realm_epoch === null ? await readRealmDiscoveryEpoch(tx, source.realm_id) : null;
       const realmEpoch = source.realm_epoch ?? epoch?.realm_epoch;
-      const spaceId = source.space_id ?? epoch?.space_id;
-      if (!realmEpoch || !spaceId) throw new Error('Discovery source binding unavailable');
+
+      if (!realmEpoch) throw new Error('Discovery source binding unavailable');
       const previous = await read.run(tx, { route, intent, generation: '0' });
       if (previous && previous.phase !== 'aborted') return noEffect(reference(previous));
       const generation = String(BigInt(previous?.generation ?? '0') + 1n);
@@ -133,7 +133,7 @@ export async function prepareDiscoveryMutation(
         thread_id: source.thread_id,
         board_id: source.board_id,
         realm_id: source.realm_id,
-        space_id: spaceId,
+
         realm_epoch: realmEpoch,
         transaction_id: transactionId,
       });
@@ -198,8 +198,7 @@ export function discoveryMutationAuthorization(
           !!binding &&
             !!currentBoard &&
             currentBoard.realm_id === row.realm_id &&
-            binding.realmEpoch === row.realm_epoch &&
-            binding.spaceId === row.space_id,
+            binding.realmEpoch === row.realm_epoch,
         );
       }
       return proof;
@@ -281,7 +280,7 @@ export async function applyDiscoveryMutation(
           data: {
             realmId: restored.realm_id,
             realmEpoch: restored.realm_epoch,
-            spaceId: restored.space_id,
+
             boardId: restored.board_id,
             threadId: restored.thread_id,
             sourceRoute: restored.route,

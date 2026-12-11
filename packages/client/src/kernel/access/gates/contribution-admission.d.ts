@@ -1,18 +1,18 @@
 import type { AccessClient } from '../../request/access.ts';
-export { CHECKIN_GLOBAL_XP_GATE, CHECKIN_SPACE_XP_GATE } from './catalogue.ts';
+export { CHECKIN_GLOBAL_XP_GATE, CHECKIN_REALM_XP_GATE } from './catalogue.ts';
 export declare const CONTRIBUTION_PROGRESS_GATE = "contribution_progress";
 export type CheckInXpScope = Readonly<{
     kind: 'global';
 } | {
-    kind: 'space';
-    spaceId: string;
+    kind: 'realm';
+    realmId: string;
 }>;
 /** The first-post trial uses the collocated native Account and its exact Global grant. */
 export declare function lockNativeContributionAdmission(client: AccessClient, input: Readonly<{
     accountId: string;
     node: string;
 }>): Promise<boolean>;
-/** Read the scope's platform admission. The consumer separately checks the exact Space's authority. */
+/** Read the scope's platform admission. The consumer separately checks the exact Realm's authority. */
 export declare function readNativeCheckInAdmission(client: AccessClient, input: Readonly<{
     accountId: string;
     scope: CheckInXpScope;

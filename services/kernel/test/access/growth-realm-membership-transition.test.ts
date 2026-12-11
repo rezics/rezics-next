@@ -67,23 +67,13 @@ async function setup() {
   const deletion = accountDeletionRuntime(system);
   const persona = await deletion.person();
   const actor = { id: persona.accountId, bearer: persona.bearer };
-  const { space } = await body<{ space: { spaceId: string } }>(
-    await driver.request({
-      actor: fixture.owner,
-      method: 'POST',
-      path: '/v1/spaces',
-      key: JSON.stringify(key()),
-      body: { title: 'Transition host' },
-    }),
-    201,
-  );
   const { realm } = await body<{ realm: { realmId: string } }>(
     await driver.request({
       actor: fixture.owner,
       method: 'POST',
       path: '/v1/realms',
       key: JSON.stringify(key()),
-      body: { spaceId: space.spaceId, title: 'Transition Realm', visibility: 'public', contextId: fixture.contextId },
+      body: { title: 'Transition Realm', visibility: 'public', contextId: fixture.contextId },
     }),
     201,
   );
@@ -146,7 +136,6 @@ async function setup() {
     persona,
     actor,
     realm,
-    space,
     input,
     membership,
     inverse,
@@ -699,16 +688,6 @@ test.serial(
     const state = await setup();
     const realms = [state.realm.realmId];
     for (let n = 1; n < 34; n++) {
-      const { space } = await body<{ space: { spaceId: string } }>(
-        await state.driver.request({
-          actor: state.fixture.owner,
-          method: 'POST',
-          path: '/v1/spaces',
-          key: JSON.stringify(key()),
-          body: { title: `Legacy host ${n}` },
-        }),
-        201,
-      );
       const { realm } = await body<{ realm: { realmId: string } }>(
         await state.driver.request({
           actor: state.fixture.owner,
@@ -716,7 +695,6 @@ test.serial(
           path: '/v1/realms',
           key: JSON.stringify(key()),
           body: {
-            spaceId: space.spaceId,
             title: `Legacy membership ${n}`,
             visibility: 'public',
             contextId: state.fixture.contextId,

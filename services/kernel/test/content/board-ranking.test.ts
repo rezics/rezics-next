@@ -29,8 +29,7 @@ const growingRelations = new Set([
   'access.resource_grant',
   'access.resource_role_grant',
   'community.realm_member',
-  'community.space',
-  'community.space_revision',
+
   'community.realm',
   'community.realm_revision',
   'content.board',
@@ -239,8 +238,7 @@ function growthPopulation(activeRank: number): Population {
       const boardId = newId(boardRoute);
       const subjectId = newId(boardRoute);
       const accountId = newId(boardRoute);
-      const spaceId = newId(boardRoute);
-      const spaceRevisionId = newId(boardRoute);
+
       const realmId = newId(boardRoute);
       const realmRevisionId = newId(boardRoute);
       const reservationId = newId(boardRoute);
@@ -294,33 +292,12 @@ function growthPopulation(activeRank: number): Population {
             transaction_id: transactionId,
           },
         ],
-        'community.space': [
-          {
-            route: boardRoute,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: at,
-            creator: accountId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route: boardRoute,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            title: 'Other ranked-board host',
-            summary: '',
-            created_at: at,
-            author: accountId,
-          },
-        ],
+
         'community.realm': [
           {
             route: boardRoute,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'public',
             context_id: GLOBAL_CONTEXT,

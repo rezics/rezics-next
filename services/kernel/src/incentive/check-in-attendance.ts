@@ -3,7 +3,7 @@ import { GLOBAL_CHECK_IN_SCOPE_ID, type CheckInTrackKey } from '../progression/c
 import type { AccessClient } from '../request/access.ts';
 
 export function checkInScopeId(scope: CheckInXpScope): string {
-  return scope.kind === 'global' ? GLOBAL_CHECK_IN_SCOPE_ID : scope.spaceId;
+  return scope.kind === 'global' ? GLOBAL_CHECK_IN_SCOPE_ID : scope.realmId;
 }
 
 export async function currentCheckInKey(

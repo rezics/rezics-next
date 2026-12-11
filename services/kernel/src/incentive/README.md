@@ -31,31 +31,31 @@ require the recipient's current direct grants from their respective owners.
 Use the same trial settings on relay-enabled workers sharing the Kernel database. All of those workers advance the
 same durable effects checkpoint. Unset `KERNEL_FIRST_POST_TRIAL` to leave the trial closed on an ordinary host.
 
-## Global and Space Check-in
+## Global and Realm Check-in
 
 Check-in is a signed-in Account destination. Opening the page, signing in, posting, browsing Home or a feed, and
 joining a discussion have no attendance or XP effects. A deliberate attendance request records the current UTC
-calendar day in Global or one exact Space. Check-in itself earns zero XP. The page uses the ordinary current Realm
-membership listing to choose a Space. A Space request checks current native Space authority.
+calendar day in Global or one exact Realm. Check-in itself earns zero XP. The page uses the ordinary current Realm
+membership listing to choose a Realm. A Realm request checks current native Realm authority.
 
-The existing More menu on a joined Space Home can open Check-in with that exact Space selected. The URL supplies
-the Space identity. Web re-reads the current viewer's exact Space and Realm membership before displaying the
-selection, even when the Space is outside the current picker page. Web rechecks membership for scoped
+The existing More menu on a joined Realm Home can open Check-in with that exact Realm selected. The URL supplies
+the Realm identity. Web re-reads the current viewer's exact Realm and Realm membership before displaying the
+selection, even when the Realm is outside the current picker page. Web rechecks membership for scoped
 attendance, claims and history. Opening Check-in is read-only and each XP scope still requires its own grant.
-The Web Space panel uses the viewer's current platform exposure before requesting XP. Missing Space XP admission
+The Web Realm panel uses the viewer's current platform exposure before requesting XP. Missing Realm XP admission
 leaves attendance available without an XP read. Kernel checks the current grant on each direct XP operation.
 
-`gate:checkin_global_xp` and `gate:checkin_space_xp` are independent direct platform grants. Both are closed by
+`gate:checkin_global_xp` and `gate:checkin_realm_xp` are independent direct platform grants. Both are closed by
 default. A broad grant and the other scope's grant confer no authority. Kernel uses these gates in every
-environment. They govern the separate XP read and claim endpoints. Ordinary Account and Space authority still
-applies. A Space claim also checks current authority to read the exact Realm's contribution evidence.
+environment. They govern the separate XP read and claim endpoints. Ordinary Account and Realm authority still
+applies. A Realm claim also checks current authority to read the exact Realm's contribution evidence.
 
 The first Global task recognizes a sourced catalogue proposal independently adopted into the current Global
-selection. The Space task recognizes an independently adopted proposal in the chosen Space's Realm Context when
-that Realm also independently published the same Subject at or after the adoption. Each exact Space decides its
-own Subject publication, including when it uses a shared Context. Space qualification requires a publication with
+selection. The Realm task recognizes an independently adopted proposal in the chosen Realm's Context when
+that Realm also independently published the same Subject at or after the adoption. Each exact Realm decides its
+own Subject publication, including when it uses a shared Context. Realm qualification requires a publication with
 the native direct-account command witness introduced with Check-in. One candidate may receive independent awards in
-Global and in a Space that separately qualified it. A members-only decision remains in its Space. The contributor
+Global and in a Realm that separately qualified it. A members-only decision remains in its Realm. The contributor
 pastes a Subject link or ID on Check-in. Kernel identifies the eligible adoption and candidate from native
 records for the authenticated author. Raw publication, votes, attendance, self-approval and a replayed candidate
 supply no new XP evidence. See the [Semantic adoption contract](../semantic/README.md) and
@@ -68,20 +68,20 @@ its native publication. Self readback returns the amount, level and completion s
 cited contribution's identity and text are excluded from readback. Achievement, Economy, ordinary publication and
 the earlier private first-post trial keep their own authority.
 
-On Check-in the contributor can open recent XP for Global or the selected Space. The optional history read uses
+On Check-in the contributor can open recent XP for Global or the selected Realm. The optional history read uses
 the same current self, scope and exact platform-grant checks as progress. One history is displayed at a time.
 Rows contain the UTC date, signed XP, event kind and, for a correction, its reason. Award, action and contribution
 identities stay private to their owners.
 
 Attendance retains one row per Account and scope. Reads use keyed lookups for the requested scope. A claim scans
 the latest 64 revisions of the exact Subject and considers only sourced candidates still selected in the chosen
-Context. It returns at most 32 qualifying sources internally and checks one current publication head for a Space.
+Context. It returns at most 32 qualifying sources internally and checks one current publication head for a Realm.
 Older contributions on a busy Subject can fall outside this first task's claim window. The daily entry and
 scope aggregate commit together. An Account tombstone closes new writes and runs bounded deletion pages by
 Account key separately from other reward owners.
 
 For pilot appraisal, sample rewarded and unrewarded work against the same correctness, relevance and use criteria.
-Compare 30-day retained qualifying contributions per eligible active contributor by scope and Space size alongside
+Compare 30-day retained qualifying contributions per eligible active contributor by scope and Realm size alongside
 reviewer time, newcomer participation and correction load. Review clustered reciprocal approvals, near-duplicates
 and bursts together with actual source and moderator evidence. Native distinct approval, source identity and daily
 limits prevent common duplicates and self-approval. Votes and raw volume are supporting diagnostics. A flag calls

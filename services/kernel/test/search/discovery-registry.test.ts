@@ -80,7 +80,7 @@ const registryWithCollection = createDiscoveryRegistry({
       },
     },
     review: { readiness: 'unavailable' },
-    space: { readiness: 'unavailable' },
+    realm: { readiness: 'unavailable' },
   },
 });
 const accountKey: DiscoveryKey = { owner: 'accounts', kind: 'account', route, id: nativeId };

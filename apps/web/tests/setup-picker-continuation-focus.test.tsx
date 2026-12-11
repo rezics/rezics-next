@@ -111,7 +111,7 @@ test('keyboard Board Next focuses its admitted sparse page and preserves the cho
   await paint(<SetupBoardPicker kind="scheme" source={source} value={choice} disabled={false} onChange={() => {}} />);
   await tick(280);
   await edit('draft query');
-  await activateKeyboard(button(m.space_setup_board_choice_next()));
+  await activateKeyboard(button(m.realm_setup_board_choice_next()));
   next.resolve({ schemes: [], next: null });
   await tick();
   expect(window.document.activeElement).toBe(host.querySelector('[role="region"]'));
@@ -149,7 +149,7 @@ test('Context Next, retry and restart keep focus on admitted pages and ignore a 
   await edit('draft query');
   await activateKeyboard(button(m.setup_context_next()));
   expect(window.document.activeElement).toBe(host.querySelector('[role="region"]'));
-  await activateKeyboard(button(m.space_setup_retry()));
+  await activateKeyboard(button(m.realm_setup_retry()));
   expect(window.document.activeElement).toBe(host.querySelector('[role="region"]'));
   await activateKeyboard(button(m.setup_context_restart()));
   expect(window.document.activeElement).toBe(host.querySelector('[role="region"]'));

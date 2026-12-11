@@ -140,7 +140,7 @@ export async function dismissReport(deps: ReportDependencies, actor: Actor, id: 
   const route = routeOf(id)!;
   const targetRoute = routeOf(reference.target_id)!;
   const nativeTarget =
-    reference.target_kind === 'space' || reference.target_kind === 'realm'
+    reference.target_kind === 'realm'
       ? ({ kind: reference.target_kind, id: reference.target_id } as const)
       : null;
   const nativeRead = nativeTarget
@@ -411,7 +411,7 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
           });
         return;
       }
-      if (target.kind === 'space' || target.kind === 'realm' || target.kind === 'account') return;
+      if (target.kind === 'realm' || target.kind === 'account') return;
       const chosen = await atPartition(pool, route, false, (client) =>
         decision.run(client, {
           route,

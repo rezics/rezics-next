@@ -5,7 +5,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { useSession } from '../session/query';
-import type { MyRealmsPage } from './space';
+import type { MyRealmsPage } from './realm-page-model';
 import { MyRealmsPageView } from './my-realms-page';
 import { MyRealmsCurrentControllerHost } from './my-realms-current/controller';
 import { myRealmsQuery } from './realm-membership-queries';
@@ -85,7 +85,7 @@ export function MyRealmsCallerHost({
     return (
       <div className="space-y-6">
         <Link to="/realms/new" className="inline-flex items-center text-primary underline underline-offset-4">
-          {m.space_setup_heading()}
+          {m.realm_setup_heading()}
         </Link>
         <MyRealmsCurrentControllerHost page={initial.page} owner={currentOwner}>
           {(controller) => (
@@ -153,7 +153,7 @@ function MyRealmsAdmittedPage({
   return (
     <div ref={root} className="space-y-6">
       <Link to="/realms/new" className="inline-flex items-center text-primary underline underline-offset-4">
-        {m.space_setup_heading()}
+        {m.realm_setup_heading()}
       </Link>
       <MyRealmsCurrentControllerHost page={page} owner={owner}>
         {(controller) => (

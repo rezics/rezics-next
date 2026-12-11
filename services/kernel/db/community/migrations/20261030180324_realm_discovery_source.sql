@@ -45,8 +45,8 @@ CREATE TABLE community.realm_discovery_board (
 CREATE FUNCTION community.fence_realm_discovery_epoch() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF (NEW.visibility, NEW.state, NEW.space_id) IS DISTINCT FROM
-     (OLD.visibility, OLD.state, OLD.space_id) THEN
+  IF (NEW.visibility, NEW.state) IS DISTINCT FROM
+     (OLD.visibility, OLD.state) THEN
     NEW.discovery_generation := OLD.discovery_generation + 1;
   END IF;
   RETURN NEW;
@@ -56,20 +56,7 @@ CREATE TRIGGER realm_discovery_generation BEFORE UPDATE ON community.realm
 FOR EACH ROW EXECUTE FUNCTION community.fence_realm_discovery_epoch();
 
 
--- A Space carries at most one Realm in the same route (the unique native slot).
--- State changes invalidate that binding atomically, without a descendant scan.
-CREATE FUNCTION community.fence_space_realm_discovery() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  IF NEW.state IS DISTINCT FROM OLD.state THEN
-    UPDATE community.realm SET discovery_epoch = discovery_epoch + 1,
-      discovery_epoch_started_at = clock_timestamp(), discovery_generation = discovery_generation + 1
-    WHERE route = NEW.route AND space_id = NEW.space_id;
-  END IF;
-  RETURN NEW;
-END;
-$$;
-CREATE TRIGGER space_realm_discovery_generation AFTER UPDATE ON community.space
-FOR EACH ROW EXECUTE FUNCTION community.fence_space_realm_discovery();
+
+
 
 -- migrate:down

@@ -20,7 +20,6 @@ import type {
 } from './ban-review-page-schemas.ts';
 import { PublicationCursorError } from './publication.ts';
 import { realmReadEligibility } from './realm-read.ts';
-import { spaceReadEligibility } from './space-read.ts';
 import sourceRead from './ban-review-page-source.sql';
 import windowRead from './ban-review-page-window.sql';
 import selectedRead from './ban-review-page-selected.sql';
@@ -189,7 +188,6 @@ export async function readBanReviewPage(
       mintReadTime(client, deps.clock),
     );
     try {
-      const host = { route, id: source.spaceId };
       const realm = await accessCheck(
         deps.access,
         actor,
@@ -197,29 +195,20 @@ export async function readBanReviewPage(
         { ...resource, eligibility: realmReadEligibility(resource) },
         { ...accessContext, time },
       );
-      const space = await accessCheck(
-        deps.access,
-        actor,
-        'space:read',
-        { ...host, eligibility: spaceReadEligibility(host) },
-        { ...accessContext, time },
-      );
       return await snapshot(async (client) => {
-        // The ordinary readers own these decisions, including protected ban
-        // precedence. A moderator label never supplies either read permission.
-        if (!(await realm(client, time)) || !(await space(client, time))) return { state: 'concealed' };
+        // The ordinary Realm reader owns this decision, including protected ban
+        // precedence. A moderator label never supplies read permission.
+        if (!(await realm(client, time))) return { state: 'concealed' };
         const current = await sourceRead.run(client, { route, realm_id: realmId, at: authoritativeTimeValue(time) });
         if (!equal(source, current)) throw changed();
         const titles = await contextRead.run(client, {
           route,
           realm_id: realmId,
           realm_head: source.realmHead,
-          space_id: source.spaceId,
-          space_head: source.spaceHead,
         });
         if (!titles) throw changed();
         bounded(titles, BAN_REVIEW_LIMITS.contextBytes);
-        return { state: 'available', ...titles, spaceId: source.spaceId };
+        return { state: 'available', ...titles };
       });
     } catch (error) {
       if (error instanceof ProblemError && error.code === 'not_found') return { state: 'concealed' };
@@ -253,7 +242,7 @@ export async function readBanReviewPage(
     } finally {
       releaseOperationalTime(initialAccess.time);
     }
-    const epochs = (source: Source) => [source.realmVersion, source.spaceVersion, source.sourceEpoch];
+    const epochs = (source: Source) => [source.realmVersion, source.sourceEpoch];
     if (
       continuation?.ok &&
       (continuation.epoch !== initial.epoch || !equal(continuation.after.slice(2), epochs(initial.source)))

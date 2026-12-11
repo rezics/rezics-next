@@ -13,8 +13,7 @@ import { transferableOwner, type OwnerTransfer } from './owner-transfer.ts';
 
 export function resourceLabel(type: string) {
   if (type === 'library.collection') return m.library_following_kind_collection();
-  if (type === 'community.realm') return m.space_realm_heading();
-  if (type === 'community.space') return m.library_following_kind_space();
+  if (type === 'community.realm') return m.realm_resource_label();
   return m.access_resource();
 }
 

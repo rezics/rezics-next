@@ -60,11 +60,7 @@ async function request(
   );
 }
 async function createRealm() {
-  const spaceResponse = await request('POST', '/v1/spaces', { title: 'Continuity host' });
-  expect(spaceResponse.status).toBe(201);
-  const { space } = (await spaceResponse.json()) as { space: { spaceId: string } };
   const response = await request('POST', '/v1/realms', {
-    spaceId: space.spaceId,
     title: 'Continuity community',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,
@@ -96,7 +92,7 @@ beforeAll(async () => {
     PLATFORM_RESOURCE.route,
     PLATFORM_RESOURCE.id,
     owner().actor.accountId,
-    ['space:create', 'realm:create'],
+    ['realm:create'],
   );
   at = new Date().toISOString();
   await system.clock.setCommandTime(at);
@@ -471,23 +467,12 @@ test('default committed-erasure succession uses the original root instant and re
   at = new Date().toISOString();
   await system.clock.setCommandTime(at);
   await seedGovernanceAuthority(system.database.pool, PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, person.accountId, [
-    'space:create',
     'realm:create',
   ]);
-  const spaceResponse = await request(
-    'POST',
-    '/v1/spaces',
-    { title: 'Erasure succession host' },
-    undefined,
-    person.bearer,
-  );
-  expect(spaceResponse.status).toBe(201);
-  const { space } = await spaceResponse.json();
   const realmResponse = await request(
     'POST',
     '/v1/realms',
     {
-      spaceId: space.spaceId,
       title: 'Erasure succession Realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
@@ -529,23 +514,12 @@ test('native erasure segment rolls grants and continuity back together and repla
   at = new Date().toISOString();
   await system.clock.setCommandTime(at);
   await seedGovernanceAuthority(system.database.pool, PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, person.accountId, [
-    'space:create',
     'realm:create',
   ]);
-  const spaceResponse = await request(
-    'POST',
-    '/v1/spaces',
-    { title: 'Native succession host' },
-    undefined,
-    person.bearer,
-  );
-  expect(spaceResponse.status).toBe(201);
-  const { space } = await spaceResponse.json();
   const realmResponse = await request(
     'POST',
     '/v1/realms',
     {
-      spaceId: space.spaceId,
       title: 'Native succession Realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

@@ -31,7 +31,7 @@ export const REPORT_EVENTS = {
         Type.Literal('thread'),
         Type.Literal('post'),
         Type.Literal('subject'),
-        Type.Literal('space'),
+
         Type.Literal('realm'),
         Type.Literal('account'),
       ]),
@@ -48,7 +48,7 @@ export const REPORT_EVENTS = {
         Type.Literal('thread'),
         Type.Literal('post'),
         Type.Literal('subject'),
-        Type.Literal('space'),
+
         Type.Literal('realm'),
         Type.Literal('account'),
       ]),

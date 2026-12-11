@@ -77,29 +77,17 @@ export type TerminalGrowthFixture = {
   close(): Promise<void>;
 };
 
-async function seedRealm(database: GrowthDatabase, realmId: string, spaceId: string, ownerId: string): Promise<void> {
-  const spaceRevisionId = newId(route);
+async function seedRealm(database: GrowthDatabase, realmId: string, ownerId: string): Promise<void> {
   const realmRevisionId = newId(route);
   const transactionId = newId(route);
   const client = await database.admin.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      `INSERT INTO community.space (route, space_id, state, head_revision_id, created_at, creator)
-       VALUES ($1, $2, 'active', $3, $4, $5)`,
-      [route, spaceId, spaceRevisionId, at, ownerId],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision
-         (route, space_id, revision_id, predecessor, title, summary, created_at, author)
-       VALUES ($1, $2, $3, NULL, 'Terminal growth host', '', $4, $5)`,
-      [route, spaceId, spaceRevisionId, at, ownerId],
-    );
-    await client.query(
       `INSERT INTO community.realm
-         (route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
-       VALUES ($1, $2, $3, 'active', 'public', $4, $5, $6, $7)`,
-      [route, realmId, spaceId, GLOBAL_CONTEXT.id, realmRevisionId, at, ownerId],
+         (route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator)
+       VALUES ($1, $2, 'active', 'public', $3, $4, $5, $6)`,
+      [route, realmId, GLOBAL_CONTEXT.id, realmRevisionId, at, ownerId],
     );
     await client.query(
       `INSERT INTO community.realm_revision
@@ -110,8 +98,8 @@ async function seedRealm(database: GrowthDatabase, realmId: string, spaceId: str
     await client.query(
       `INSERT INTO access.resource_initialization
          (route, resource_id, resource_type, creator_id, initialized_at)
-       VALUES ($1, $2, 'community.space', $3, $4), ($1, $5, 'community.realm', $3, $4)`,
-      [route, spaceId, ownerId, at, realmId],
+       VALUES ($1, $2, 'community.realm', $3, $4)`,
+      [route, realmId, ownerId, at],
     );
     await client.query(
       `INSERT INTO access.resource_role_grant
@@ -170,8 +158,7 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
       [newId(route)],
     );
     const realmId = newId(route);
-    const spaceId = newId(route);
-    await seedRealm(database, realmId, spaceId, voters.owner);
+    await seedRealm(database, realmId, voters.owner);
 
     let roleReader: AccessRealmRoleReader = async () => null;
     const production = await createProductionAccess({

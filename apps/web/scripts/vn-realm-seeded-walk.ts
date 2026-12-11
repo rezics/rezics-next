@@ -25,7 +25,6 @@ type Origins = { web: string; issuer: string; kernel: string };
 type Work = { id: string; source: string; externalId: string };
 type Identities = {
   realmId: string;
-  spaceId: string;
   boardId: string;
   threadId: string;
   works: Work[];
@@ -202,20 +201,10 @@ async function provisionRealm(
   bearer: string,
   works: Work[],
 ): Promise<Omit<Identities, 'discoveryListed'>> {
-  const space = requireOk(
-    await kernel(stack, 'POST', '/v1/spaces', {
-      bearer,
-      body: { title: 'Visual Novels', summary: 'Public visual-novel Realm for the seeded catalogue walk' },
-    }),
-    'space create',
-    201,
-  ).space as Json;
-  const spaceId = asId(space.spaceId, 'space');
   let realm = requireOk(
     await kernel(stack, 'POST', '/v1/realms', {
       bearer,
       body: {
-        spaceId,
         title: 'Visual Novels',
         summary: 'Seeded visual-novel catalogue and discussion',
         visibility: 'public',
@@ -291,7 +280,6 @@ async function provisionRealm(
   }
   return {
     realmId,
-    spaceId,
     boardId: asId(board.id, 'board'),
     threadId: asId(thread.id, 'thread'),
     works,
@@ -541,7 +529,6 @@ const { bearer, identities, discoveryListed } = await withWalkResources(async (o
     const current = requireOk(await kernel(stack, 'GET', `/v1/realms/${realmId}`), 'seeded realm').realm as Json;
     created = {
       realmId,
-      spaceId: asId(current.spaceId, 'seeded space'),
       boardId: asId(showcaseBoard?.id, 'seeded board'),
       threadId: asId(
         (community?.thread as Json | undefined)?.threadId ?? (community?.thread as Json | undefined)?.id,
@@ -579,7 +566,6 @@ const { bearer, identities, discoveryListed } = await withWalkResources(async (o
   evidence.native.push({
     identities: {
       realmId: identities.realmId,
-      spaceId: identities.spaceId,
       boardId: identities.boardId,
       threadId: identities.threadId,
       discoveryListed,

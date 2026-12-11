@@ -252,28 +252,12 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
-    'com.rezics.community.space.address-activated.v1': EventClassification;
-    'com.rezics.community.space.address-changed.v1': EventClassification;
-    'com.rezics.community.space.address-claim-accepted.v1': EventClassification;
-    'com.rezics.community.space.address-claim-pending.v1': EventClassification;
-    'com.rezics.community.space.address-reservation-skipped.v1': EventClassification;
-    'com.rezics.community.space.address-reserved.v1': EventClassification;
-    'com.rezics.community.space.created.v1': Readonly<{
-        kind: 'non-personal';
-        roles: readonly [];
-    }>;
-    'com.rezics.community.space.updated.v1': Readonly<{
-        kind: 'non-personal';
-        roles: readonly [];
-    }>;
-    'com.rezics.community.space.removed.v1': Readonly<{
-        kind: 'non-personal';
-        roles: readonly [];
-    }>;
-    'com.rezics.community.space.restored.v1': Readonly<{
-        kind: 'non-personal';
-        roles: readonly [];
-    }>;
+    'com.rezics.community.realm.address-activated.v1': EventClassification;
+    'com.rezics.community.realm.address-changed.v1': EventClassification;
+    'com.rezics.community.realm.address-claim-accepted.v1': EventClassification;
+    'com.rezics.community.realm.address-claim-pending.v1': EventClassification;
+    'com.rezics.community.realm.address-reservation-skipped.v1': EventClassification;
+    'com.rezics.community.realm.address-reserved.v1': EventClassification;
     'com.rezics.community.realm.removed.v1': Readonly<{
         kind: 'non-personal';
         roles: readonly [];

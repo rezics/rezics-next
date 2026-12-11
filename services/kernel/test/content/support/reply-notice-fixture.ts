@@ -6,7 +6,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import type { CloudEvent, Envelope } from '../../../src/events/log.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../../support/growth.ts';
-import { createNativeContentSystemWithWriteRateOverrides, nativeGrantor, nativeOperator } from './native-system.ts';
+import { createNativeContentSystemWithWriteRateOverrides, nativeOperator } from './native-system.ts';
 import { seedGovernanceAuthority } from './disclosure-fixtures.ts';
 import { grantResource, installRealmMember, provisionNativeDiscussionBoard } from './native-board-host.ts';
 
@@ -42,11 +42,9 @@ export async function replyNoticeFixture() {
     db = growth;
     instrumentNativePool(system.database.pool, growth);
     const operator = nativeOperator(system);
-    const grantor = nativeGrantor(system);
     const board = await provisionNativeDiscussionBoard(system.kernel, operator, {
       label: 'Reply notice',
-      creatorAccountId: operator.actor.accountId,
-      grantor,
+
     });
     const recipient = system.actors.author;
     const actor = system.actors.other;

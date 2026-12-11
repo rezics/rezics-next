@@ -33,7 +33,7 @@ function fixture() {
       },
     },
   };
-  const parent: RealmObservation<Anchor> = { signature: 'realm-space-binding', anchors: [{ epoch: 1, position: 2 }] };
+  const parent: RealmObservation<Anchor> = { signature: 'realm-binding', anchors: [{ epoch: 1, position: 2 }] };
   const subject: RealmObservation<Anchor> = { signature: 'exact-terminal', anchors: [{ epoch: 3, position: 4 }] };
   const calls: { realm: string; subject: string; deadline: number; actor: Context['actor'] }[] = [];
   let parentAfter = parent;
@@ -121,7 +121,7 @@ function fixture() {
       now = value;
     },
     moveParent() {
-      parentAfter = { ...parent, signature: 'replacement-space' };
+      parentAfter = { ...parent, signature: 'replacement-realm-head' };
     },
     redirectSubject() {
       subjectAfter = { ...subject, signature: 'redirected-subject' };

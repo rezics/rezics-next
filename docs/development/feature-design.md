@@ -21,7 +21,7 @@ verification are available. Both use shared icons. Context or type-specific acti
 Subject cards and detail pages report the Subject. A Subject opened inside a Zone keeps that identity and copies
 the canonical Subject link. A discussion or review reports its thread, and a reply reports its exact post. A Realm
 uses the same menu from its directory card and on either route to its home. Those menus report the Realm.
-A card or home that presents a Space reports that Space. Zones and Collections use the shared menu with their
+Zones and Collections use the shared menu with their
 admitted copy destinations.
 
 Use the [shared disclosure controls](../../packages/ui/README.md#form-fields) for content that opens in place.
@@ -99,7 +99,7 @@ Verify the initial load and a change of reading scope separately.
   Resolve disagreements against the evidence.
 - Keep a capability matrix with separate specified, backend implemented, interface exposed and tested columns.
   Classify competitor capabilities as available through configuration, missing generic capability or out of scope.
-- Show what the design renders and costs at realistic upper bounds. Include hundreds of Realms and Spaces per person,
+- Show what the design renders and costs at realistic upper bounds. Include hundreds of Realms per person,
   200,000 kinds, thousands of follows, millions of Collection items and every applicable scoring Context. Use scalable
   navigation and ranking in place of a block, tab or section per Realm, kind or Context.
 - Before implementation, the product owner records cardinalities, product limits, step bounds and exact index keys

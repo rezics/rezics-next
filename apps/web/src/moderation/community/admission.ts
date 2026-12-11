@@ -12,7 +12,7 @@ import { communityReportTarget, type CommunityReportTarget } from '../reports-re
 export type ReportQueueTarget = CommunityReportTarget | { kind: 'board'; id: string };
 
 const queueAdviceTimeout = 10_000;
-const queueResourceType = { board: 'content.board', space: 'community.space', realm: 'community.realm' } as const;
+const queueResourceType = { board: 'content.board', realm: 'community.realm' } as const;
 
 export type CommunityModerationAdvice<Target extends ReportQueueTarget = CommunityReportTarget> = {
   targets: Target[];

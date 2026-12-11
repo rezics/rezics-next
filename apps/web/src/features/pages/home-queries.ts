@@ -11,11 +11,11 @@ import { readDiscoveryKindDirectory, type DiscoveryKindsState } from '../../sear
 import { readDirectoryDescriptor } from '../catalogue/type-directory-client';
 import {
   homeFeedId,
-  homeSpaceAddress,
-  readHomeSpace,
-  type HomeSpaceRequest,
-  type HomeSpaceResult,
-} from './home-feed-spaces';
+  homeRealmAddress,
+  readHomeRealm,
+  type HomeRealmRequest,
+  type HomeRealmResult,
+} from './home-feed-realms';
 import { homeFeedKind } from './home-feed-kinds';
 import {
   homeQuestionId,
@@ -35,7 +35,7 @@ function localeInput(locale: unknown): string {
 function feedInput(input: FeedInput & { locale: string }) {
   localeInput(input.locale);
   homeFeedKind(input.kind);
-  homeFeedId(input.spaceId);
+  homeFeedId(input.realmId);
   homeFeedId(input.ratingQuestionId);
   if (
     !['home', 'following'].includes(input.stream) ||
@@ -84,7 +84,7 @@ export const readPublicHomePage = createServerFn({ method: 'GET' })
   .validator((input: Omit<FeedInput, 'stream'> & { locale: string }) => feedInput({ ...input, stream: 'home' }))
   .handler(({ data }) =>
     loadPublicHomeFeed(kernelClient(data.locale), data.cursor, data.kind, getRequest().signal, {
-      ...(data.spaceId === undefined ? {} : { spaceId: data.spaceId }),
+      ...(data.realmId === undefined ? {} : { realmId: data.realmId }),
       ...(data.ratingQuestionId === undefined ? {} : { ratingQuestionId: data.ratingQuestionId }),
     }),
   );
@@ -110,7 +110,7 @@ export const readPrivateHomePage = createServerFn({ method: 'GET' })
         kernelClient(data.locale),
         {
           stream: data.stream,
-          ...(data.spaceId === undefined ? {} : { spaceId: data.spaceId }),
+          ...(data.realmId === undefined ? {} : { realmId: data.realmId }),
           ...(data.ratingQuestionId === undefined ? {} : { ratingQuestionId: data.ratingQuestionId }),
           ...(data.kind === undefined ? {} : { kind: data.kind }),
           ...(data.cursor === undefined ? {} : { cursor: data.cursor }),
@@ -178,27 +178,27 @@ export const readHomeKinds = createServerFn({ method: 'GET', strict: false })
   });
 
 /** Exact Home metadata stays out of shared query caches and hydration, including viewer-derived Realm. */
-export const readHomeSpaceChoice = createServerFn({ method: 'GET' })
-  .validator((input: HomeSpaceRequest & { locale: string; viewer?: string }) => {
+export const readHomeRealmChoice = createServerFn({ method: 'GET' })
+  .validator((input: HomeRealmRequest & { locale: string; viewer?: string }) => {
     localeInput(input.locale);
     if (input.viewer !== undefined && (typeof input.viewer !== 'string' || !input.viewer || input.viewer.length > 256))
       throw new Error('Invalid viewer');
-    if (input.spaceId !== undefined) {
-      homeFeedId(input.spaceId);
-      if (input.address !== undefined) throw new Error('Invalid Space request');
+    if (input.realmId !== undefined) {
+      homeFeedId(input.realmId);
+      if (input.address !== undefined) throw new Error('Invalid Realm request');
     } else if (typeof input.address !== 'string' || !input.address || input.address.length > 2048)
-      throw new Error('Invalid Space address');
+      throw new Error('Invalid Realm address');
     return input;
   })
-  .handler(async ({ data }): Promise<HomeSpaceResult> => {
+  .handler(async ({ data }): Promise<HomeRealmResult> => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const request = getRequest();
-    let input: HomeSpaceRequest;
+    let input: HomeRealmRequest;
     try {
       input =
-        data.spaceId === undefined
-          ? { address: homeSpaceAddress(data.address, new URL(request.url).origin) }
-          : { spaceId: data.spaceId };
+        data.realmId === undefined
+          ? { address: homeRealmAddress(data.address, new URL(request.url).origin) }
+          : { realmId: data.realmId };
     } catch {
       return { status: 'invalid' };
     }
@@ -210,7 +210,7 @@ export const readHomeSpaceChoice = createServerFn({ method: 'GET' })
         authorization = viewerCredential(request) ?? undefined;
         if (!authorization || sessionSubject(request) !== data.viewer) return { status: 'auth' };
       }
-      return readHomeSpace(kernelClient(data.locale), input, authorization, request.signal);
+      return readHomeRealm(kernelClient(data.locale), input, authorization, request.signal);
     } catch {
       return { status: 'unavailable' };
     }

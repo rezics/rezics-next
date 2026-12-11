@@ -1,6 +1,6 @@
 # Realm ban management lifetime
 
-`SpacePage` supplies `page.realm.id` to its default `RealmBansPanel`. The Panel still renders the original
+`RealmPage` supplies `page.realm.id` to its default `RealmBansPanel`. The Panel still renders the original
 `RealmBansControl`; its callbacks call `space-actions`'s `readRealmBans`, `resolveRealmBanTarget` and
 `changeRealmBan`. Those original server functions validate inputs and use `loadRealmBans`,
 `loadRealmBanTarget` and `writeRealmBan` with the generated native client. No replacement authority or transport

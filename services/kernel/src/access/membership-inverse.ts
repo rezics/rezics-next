@@ -288,7 +288,7 @@ export function createMembershipInverseCommands(config: {
     async release(
       input: MembershipRelease,
       cleanup?: {
-        spaceId: string;
+        realmId: string;
         publicationTransactionId: string;
         removeFollow(tx: CommandTransaction): Promise<CommandEvent | null>;
       },
@@ -344,7 +344,7 @@ export function createMembershipInverseCommands(config: {
                 principal: identity.principal,
                 reservationId,
                 ...(cleanup
-                  ? { spaceId: cleanup.spaceId, publicationTransactionId: cleanup.publicationTransactionId }
+                  ? { realmId: cleanup.realmId, publicationTransactionId: cleanup.publicationTransactionId }
                   : {}),
               },
         },

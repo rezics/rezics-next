@@ -40,7 +40,7 @@ let protectedRealm: Realm;
 type Person = { accountId: string; bearer: string };
 type Realm = {
   realmId: string;
-  spaceId: string;
+  address: string | null;
   state: string;
   visibility: string;
   contextId: string;
@@ -122,18 +122,7 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.value).toEqual({ grant: body });
 }
 
-async function createSpace(title: string) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: `${title} summary` },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space as { spaceId: string; headRevisionId: string };
-}
-
 async function createRealm(
-  spaceId: string,
   visibility: 'public' | 'protected',
   contextId = classificationContext.id,
   title = `${visibility} Realm`,
@@ -141,13 +130,12 @@ async function createRealm(
   return call('POST', '/v1/realms', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: { spaceId, title, summary: `${title} summary`, visibility, contextId },
+    body: { title, summary: `${title} summary`, visibility, contextId },
   });
 }
 
 async function snapshot() {
   const result = await admin.query(`SELECT
-    (SELECT count(*)::integer FROM community.space) AS spaces,
     (SELECT count(*)::integer FROM community.realm) AS realms,
     (SELECT count(*)::integer FROM community.realm_revision) AS revisions,
     (SELECT count(*)::integer FROM access.resource_initialization) AS initialized,
@@ -252,9 +240,13 @@ afterAll(async () => {
 });
 
 test.serial(
-  'a Space owner granted realm:create creates a protected Realm with a classification Context and reads its head',
+  'an account granted realm:create creates a protected Realm with a classification Context and reads its head',
   async () => {
-    await grant(owner.accountId, ['realm:create', 'space:create']);
+    const actions = actionCatalogue(kernel);
+    expect(actions.has('realm:create')).toBe(true);
+    expect(actions.has('space:create')).toBe(false);
+    expect(kernel.routes.some(({ path }) => path.startsWith('/v1/spaces'))).toBe(false);
+    await grant(owner.accountId, ['realm:create']);
     await grant(contextAuthor.accountId, ['context:create']);
 
     const context = await call('POST', '/v1/contexts', {
@@ -268,12 +260,11 @@ test.serial(
     expect(classificationContext.kind).toBe('community');
     expect(classificationContext.labels).toEqual({ en: 'Editorial classification' });
 
-    const space = await createSpace('Realm host');
-    const created = await createRealm(space.spaceId, 'protected', classificationContext.id, 'Owner Realm');
+    const created = await createRealm('protected', classificationContext.id, 'Owner Realm');
     expect(created.response.status).toBe(201);
     protectedRealm = created.value.realm as Realm;
     expect(typeof protectedRealm.realmId).toBe('string');
-    expect(protectedRealm.spaceId).toBe(space.spaceId);
+    expect(protectedRealm.address).toBeNull();
     expect(protectedRealm.state).toBe('active');
     expect(protectedRealm.visibility).toBe('protected');
     expect(protectedRealm.contextId).toBe(classificationContext.id);
@@ -296,8 +287,7 @@ test.serial(
 test.serial(
   'anonymous reads a public Realm, while a protected Realm is the same 404 as a missing one for anonymous and for a non-member',
   async () => {
-    const publicSpace = await createSpace('Public Realm host');
-    const created = await createRealm(publicSpace.spaceId, 'public', classificationContext.id, 'Public Realm');
+    const created = await createRealm('public', classificationContext.id, 'Public Realm');
     expect(created.response.status).toBe(201);
     const realm = created.value.realm as Realm;
 
@@ -319,61 +309,69 @@ test.serial(
   },
 );
 
-test.serial(
-  'second Realm creation, non-owner updates, an unknown Context and stale-head updates are denied without writes',
-  async () => {
-    // account:suspend is not mounted on this kernel, so this file leaves that case out.
-    let before = await snapshot();
-    const second = await createRealm(protectedRealm.spaceId, 'public', classificationContext.id, 'Second Realm');
-    expect(second.response.status).toBe(403);
-    expect(second.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
-    expect(second.value).not.toHaveProperty('realm');
-    expect(await snapshot()).toEqual(before);
+test.serial('a claimed address obeys current Realm read authority', async () => {
+  const address = 'owner-realm-address';
+  const claimed = await call('PUT', `/v1/realms/${protectedRealm.realmId}/address`, {
+    bearer: owner.bearer,
+    key: crypto.randomUUID(),
+    headers: { 'if-match': JSON.stringify(protectedRealm.headRevisionId) },
+    body: { address },
+  });
+  expect(claimed.response.status).toBe(200);
+  protectedRealm = claimed.value.realm as Realm;
+  expect(protectedRealm.address).toBe(address);
+  const path = `/v1/realmAddresses/${address}`;
+  expect((await call('GET', path)).response.status).toBe(404);
+  expect((await call('GET', path, { bearer: unrelated.bearer })).response.status).toBe(404);
+  const resolved = await call('GET', path, { bearer: owner.bearer });
+  expect(resolved.response.status).toBe(200);
+  expect(resolved.value).toEqual({ realmId: protectedRealm.realmId });
+});
 
-    before = await snapshot();
-    const unauthorized = await call('PATCH', `/v1/realms/${protectedRealm.realmId}`, {
-      bearer: unrelated.bearer,
-      key: crypto.randomUUID(),
-      headers: { 'if-match': JSON.stringify(protectedRealm.headRevisionId) },
-      body: { title: 'Unrelated edit' },
-    });
-    expect(unauthorized.response.status).toBe(403);
-    expect(unauthorized.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
-    expect(unauthorized.value).not.toHaveProperty('realm');
-    expect(JSON.stringify(unauthorized.value)).not.toContain('Unrelated edit');
-    expect(await snapshot()).toEqual(before);
+test.serial('non-owner updates, an unknown Context and stale-head updates are denied without writes', async () => {
+  // account:suspend is not mounted on this kernel, so this file leaves that case out.
+  let before = await snapshot();
+  const unauthorized = await call('PATCH', `/v1/realms/${protectedRealm.realmId}`, {
+    bearer: unrelated.bearer,
+    key: crypto.randomUUID(),
+    headers: { 'if-match': JSON.stringify(protectedRealm.headRevisionId) },
+    body: { title: 'Unrelated edit' },
+  });
+  expect(unauthorized.response.status).toBe(403);
+  expect(unauthorized.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
+  expect(unauthorized.value).not.toHaveProperty('realm');
+  expect(JSON.stringify(unauthorized.value)).not.toContain('Unrelated edit');
+  expect(await snapshot()).toEqual(before);
 
-    const unreadableSpace = await createSpace('Unreadable Context host');
-    before = await snapshot();
-    const unreadable = await createRealm(unreadableSpace.spaceId, 'public', newId(28), 'Unreadable Context Realm');
-    expect(unreadable.response.status).toBe(403);
-    expect(unreadable.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
-    expect(unreadable.value).not.toHaveProperty('realm');
-    expect(await snapshot()).toEqual(before);
+  before = await snapshot();
+  const unreadable = await createRealm('public', newId(28), 'Unreadable Context Realm');
+  expect(unreadable.response.status).toBe(403);
+  expect(unreadable.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
+  expect(unreadable.value).not.toHaveProperty('realm');
+  expect(await snapshot()).toEqual(before);
 
-    const current = await call('PATCH', `/v1/realms/${protectedRealm.realmId}`, {
-      bearer: owner.bearer,
-      key: crypto.randomUUID(),
-      headers: { 'if-match': JSON.stringify(protectedRealm.headRevisionId) },
-      body: { summary: 'Owner moved the head' },
-    });
-    expect(current.response.status).toBe(200);
-    const moved = (current.value as { realm: Realm }).realm;
-    expect(moved.headRevisionId).not.toBe(protectedRealm.headRevisionId);
-    expect(moved.predecessor).toBe(protectedRealm.headRevisionId);
+  const current = await call('PATCH', `/v1/realms/${protectedRealm.realmId}`, {
+    bearer: owner.bearer,
+    key: crypto.randomUUID(),
+    headers: { 'if-match': JSON.stringify(protectedRealm.headRevisionId) },
+    body: { summary: 'Owner moved the head' },
+  });
+  expect(current.response.status).toBe(200);
+  const moved = (current.value as { realm: Realm }).realm;
+  expect(moved.headRevisionId).not.toBe(protectedRealm.headRevisionId);
+  expect(moved.predecessor).toBe(protectedRealm.headRevisionId);
 
-    before = await snapshot();
-    const stale = await call('PATCH', `/v1/realms/${protectedRealm.realmId}`, {
-      bearer: owner.bearer,
-      key: crypto.randomUUID(),
-      headers: { 'if-match': JSON.stringify(protectedRealm.headRevisionId) },
-      body: { title: 'Stale leaked title' },
-    });
-    expect(stale.response.status).toBe(412);
-    expect(stale.value).toMatchObject({ code: 'precondition_failed', effect_status: 'not_applied' });
-    expect(stale.value).not.toHaveProperty('realm');
-    expect(JSON.stringify(stale.value)).not.toContain('Stale leaked title');
-    expect(JSON.stringify(stale.value)).not.toContain(moved.headRevisionId);
-    expect(await snapshot()).toEqual(before);
-  },
-);
+  before = await snapshot();
+  const stale = await call('PATCH', `/v1/realms/${protectedRealm.realmId}`, {
+    bearer: owner.bearer,
+    key: crypto.randomUUID(),
+    headers: { 'if-match': JSON.stringify(protectedRealm.headRevisionId) },
+    body: { title: 'Stale leaked title' },
+  });
+  expect(stale.response.status).toBe(412);
+  expect(stale.value).toMatchObject({ code: 'precondition_failed', effect_status: 'not_applied' });
+  expect(stale.value).not.toHaveProperty('realm');
+  expect(JSON.stringify(stale.value)).not.toContain('Stale leaked title');
+  expect(JSON.stringify(stale.value)).not.toContain(moved.headRevisionId);
+  expect(await snapshot()).toEqual(before);
+});

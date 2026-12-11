@@ -80,7 +80,7 @@ type Options = {
   authorize?: MembershipAuthorization;
   access?: Access;
   realm?: RealmMembershipCommands;
-  removeMembershipFollow?: (tx: CommandTransaction, accountId: string, spaceId: string) => Promise<CommandEvent | null>;
+  removeMembershipFollow?: (tx: CommandTransaction, accountId: string, realmId: string) => Promise<CommandEvent | null>;
   sessionRevocation?: CommittedSessionRevocationWorkflow;
 };
 
@@ -249,7 +249,7 @@ function membershipWorkPorts(
       if (!removeFollow) throw new RealmMembershipUnavailableError();
       return inverse.release(input, {
         ...removal,
-        removeFollow: (tx) => removeFollow(tx, input.accountId, removal.spaceId),
+        removeFollow: (tx) => removeFollow(tx, input.accountId, removal.realmId),
       });
     },
   };

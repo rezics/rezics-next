@@ -6,10 +6,10 @@ import { withConnection } from '../../database/pool.ts';
 import type { Access, Actor } from '../../request/access.ts';
 import { mintReadTime, authoritativeTimeValue } from '../../command/command.ts';
 import { routeOf } from '../../route/route.ts';
-import { readSpace, spaceReadEligibility } from '../space-read.ts';
+import { allowRealmRead, readRealmSettingsHead, realmReadEligibility } from '../realm-read.ts';
 
-/** Space/Realm disclosure is prepared anew before each native read, including final disclosure. */
-export async function observeLibrarySpaceSummary(
+/** Realm disclosure is prepared anew before each native read, including final disclosure. */
+export async function observeLibraryRealmSummary(
   deps: { pool: Pool; access: Access; clock?: KernelClock },
   actor: Actor,
   id: string,
@@ -24,18 +24,18 @@ export async function observeLibrarySpaceSummary(
     const check = await accessCheck(
       deps.access,
       actor,
-      'space:read',
+      'realm:read',
       {
         ...identity,
-        eligibility: spaceReadEligibility(identity),
+        eligibility: realmReadEligibility(identity),
       },
       { pool: deps.pool, deadline, ...(work ? { work } : {}) },
     );
     return withConnection(deps.pool, async (connection) => {
       const client = deadlineClient(connection, deadline);
       const time = await mintReadTime(client, deps.clock);
-      if (!(await check(client, time))) return null;
-      const value = await readSpace(client, id, authoritativeTimeValue(time));
+      if (!(await allowRealmRead(check, client, time))) return null;
+      const value = await readRealmSettingsHead(client, id, authoritativeTimeValue(time));
       return value ? { id, type, label: value.title ?? '' } : null;
     });
   }

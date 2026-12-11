@@ -111,7 +111,7 @@ export function homeFeedItemPresentation(
     ),
     preview: (
       <>
-        {kind === 'collection' || kind === 'space' ? (
+        {kind === 'collection' || kind === 'realm' ? (
           <HomePublicOwnerContext item={item} locale={locale} />
         ) : (
           <FeedCardPreview key={origin?.key} item={item} locale={locale} />

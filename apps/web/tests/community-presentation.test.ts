@@ -312,7 +312,7 @@ function nativeSource() {
           space: { spaceId: realm.realm.spaceId, realmId, state: 'active' },
           community: {
             realmId,
-            spaceId: realm.realm.spaceId,
+
             contextId: realm.realm.contextId,
             name: realm.realm.title,
             description: realm.realm.summary,
@@ -346,7 +346,8 @@ function nativeSource() {
             securityRevision: '1',
           },
         });
-      if (path === `/v1/audiences/${revisionId}`) return Response.json({ board: { id: revisionId, realmId: boardRealm } });
+      if (path === `/v1/audiences/${revisionId}`)
+        return Response.json({ board: { id: revisionId, realmId: boardRealm } });
       throw new Error(`Unexpected native request ${request.method} ${path}`);
     },
   });
@@ -497,7 +498,7 @@ test('actual Realm appearance management Page uses current route/native admissio
   const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
   const { available, appearancePath, appearanceAddress, appearanceSpaceId } =
     await import('../src/kernel/fake/community');
-  const { locateRealm, loadSpacePage } = await import('../src/community/space');
+  const { locateRealm, loadRealmPage } = await import('../src/community/realm-page-model');
   const { RealmAppearanceSettings } = await import('../src/community/realm-presentation-settings');
   const { createElement } = await import('react');
   const { renderToString } = await import('react-dom/server');
@@ -505,9 +506,9 @@ test('actual Realm appearance management Page uses current route/native admissio
   const story = await Bun.file(new URL('../src/stories/realm-presentation-page.stories.tsx', import.meta.url)).text();
   expect(story).toContain('<PageStory visitor="Signed In" path={appearancePath} />');
   expect(story).not.toMatch(/PatternStory|fixtureAdapter|realmAppearance=/);
-  const route = await Bun.file(new URL('../src/routes/spaces/$address.tsx', import.meta.url)).text();
-  expect(route).toContain('<SpacePage page={page} />');
-  const page = await Bun.file(new URL('../src/community/space-page.tsx', import.meta.url)).text();
+  const route = await Bun.file(new URL('../src/routes/realms/by-address/$address.tsx', import.meta.url)).text();
+  expect(route).toContain('<RealmPage page={page} />');
+  const page = await Bun.file(new URL('../src/community/realm-page.tsx', import.meta.url)).text();
   expect(page).toContain('<RealmAppearancePanel realmId={page.realm.id} />');
 
   const recorded = createStoryRecordedKernelFetch();
@@ -526,7 +527,7 @@ test('actual Realm appearance management Page uses current route/native admissio
     kind: 'redirect',
     address: appearanceAddress,
   });
-  const loaded = await loadSpacePage(client, request, {}, { address: appearanceAddress }, 'anonymous');
+  const loaded = await loadRealmPage(client, request, {}, { address: appearanceAddress }, 'anonymous');
   expect(loaded.space.id).toBe(appearanceSpaceId);
   expect(loaded.realm?.id).toBe(available.realmId);
   requests.length = 0;
@@ -574,7 +575,7 @@ test('management host ownership read admits the configured native owner without 
   const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
   const { available, appearancePath, appearanceAddress, appearanceSpaceId } =
     await import('../src/kernel/fake/community');
-  const { loadSpacePage } = await import('../src/community/space');
+  const { loadRealmPage } = await import('../src/community/realm-page-model');
   const { readRealmClaim } = await import('../src/community/realm-claim-native');
   const { nativeContainerLifecycleAdapter } = await import('../src/community/container-lifecycle-native');
   const requests: Request[] = [];
@@ -588,10 +589,10 @@ test('management host ownership read admits the configured native owner without 
   });
   const url = `https://site.test/en${appearancePath}`;
   const owner = 'Bearer recorded-story-token';
-  const page = await loadSpacePage(client, new Request(url), {}, { address: appearanceAddress }, 'anonymous');
+  const page = await loadRealmPage(client, new Request(url), {}, { address: appearanceAddress }, 'anonymous');
   const continuity = {
     realmId: available.realmId,
-    spaceId: appearanceSpaceId,
+
     contextId: available.contextId,
     headRevisionId: available.head,
     ownershipState: 'owned',
@@ -700,7 +701,7 @@ test('The default admitted community management journey resolves a same-site ima
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/spaces/quiet-novel-club' });
+  const window = new Window({ url: 'https://site.test/en/realms/by-address/quiet-novel-club' });
   const globals = {
     window,
     document: window.document,
@@ -735,8 +736,8 @@ test('The default admitted community management journey resolves a same-site ima
   const commands: RealmAppearanceCommand[] = [];
   const releases: (() => void)[] = [];
   let holdNext = false;
-  const actions = { ...(await import('../src/community/space-actions')) };
-  mock.module('../src/community/space-actions', () => ({
+  const actions = { ...(await import('../src/community/realm-actions')) };
+  mock.module('../src/community/realm-actions', () => ({
     ...actions,
     readRealmAppearanceSettings: async () => readRealmAppearance(native.client, 'Bearer manager', realmId),
     resolveRealmAppearanceChoice: async ({ data }: { data: Parameters<RealmAppearanceAdapter['select']>[0] }) => {
@@ -761,7 +762,7 @@ test('The default admitted community management journey resolves a same-site ima
       return changeRealmAppearance(data, native.client, 'Bearer manager');
     },
     // Other management operations are denied, so only actual native appearance admission exposes Manage.
-    readSpaceSetup: async () => ({ kind: 'failure', reason: 'denied', status: 403 }),
+    readRealmSetup: async () => ({ kind: 'failure', reason: 'denied', status: 403 }),
     readRealmBans: async () => ({ state: 'forbidden' }),
     readContainerLifecycle: async () => ({ kind: 'refused', status: 403, code: 'forbidden' }),
     readRealmClaimState: async () => ({ kind: 'unavailable' }),
@@ -772,14 +773,14 @@ test('The default admitted community management journey resolves a same-site ima
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
-  const { SpacePage } = await import('../src/session/community-application');
-  const { loadSpacePage } = await import('../src/community/space');
+  const { RealmPage } = await import('../src/session/community-application');
+  const { loadRealmPage } = await import('../src/community/realm-page-model');
   const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale, localizeUrl } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
   const recorded = createKernelClient('https://kernel.test', { fetch: createStoryRecordedKernelFetch() });
-  const page = await loadSpacePage(
+  const page = await loadRealmPage(
     recorded,
     new Request(window.location.href),
     {},
@@ -796,10 +797,10 @@ test('The default admitted community management journey resolves a same-site ima
     csrfToken: 'manager-csrf',
   });
   queries.setQueryData(exposureQuery.queryKey, []);
-  const route = createRootRoute({ component: () => h(SpacePage, { page }) });
+  const route = createRootRoute({ component: () => h(RealmPage, { page }) });
   const router = createRouter({
     routeTree: route,
-    history: createMemoryHistory({ initialEntries: ['/en/spaces/quiet-novel-club'] }),
+    history: createMemoryHistory({ initialEntries: ['/en/realms/by-address/quiet-novel-club'] }),
   });
   await router.load();
   const host = window.document.createElement('main') as unknown as HTMLElement;
@@ -1007,7 +1008,7 @@ test('The default admitted community management journey resolves a same-site ima
   } finally {
     await act(async () => root.unmount());
     queries.clear();
-    mock.module('../src/community/space-actions', () => actions);
+    mock.module('../src/community/realm-actions', () => actions);
     mock.module('../src/kernel/query', () => query);
     for (const [key, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

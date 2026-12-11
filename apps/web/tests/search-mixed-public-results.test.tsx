@@ -184,7 +184,7 @@ test('one mixed native page renders the five kinds in order with current summari
   expect(html).toContain('/en/collections/00000000-0000-4000-8000-000000000811');
   expect(html).toContain('/en/threads/00000000-0000-4000-8000-000000000811/notes-on-the-atlas');
   expect(html).toContain('/en/subjects/00000000-0000-4000-8000-000000000813/');
-  expect(html).toContain('/en/spaces/mira-reading-room');
+  expect(html).toContain('/en/realms/by-address/mira-reading-room');
   expect(html).toContain('A current public collection.');
   expect(html).toContain('A current description for this release.');
   expect(html).toContain('Fantasy');

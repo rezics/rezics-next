@@ -56,14 +56,14 @@ export declare function resolveFirstBookDiscoveryOwners(producers: DiscoveryOwne
     ownerAdapters: Readonly<{
         collection: import("./discovery-api.ts").DiscoveryAdapterSlot<import("./discovery-api.ts").DiscoveryOwnerAdapter<'collection', 'commerce'>>;
         review: import("./discovery-api.ts").DiscoveryAdapterSlot<import("./discovery-api.ts").DiscoveryOwnerAdapter<'review', 'content'>>;
-        space: import("./discovery-api.ts").DiscoveryAdapterSlot<import("./discovery-api.ts").DiscoveryOwnerAdapter<'space', 'content'>>;
+        realm: import("./discovery-api.ts").DiscoveryAdapterSlot<import("./discovery-api.ts").DiscoveryOwnerAdapter<'realm', 'content'>>;
     }>;
     metadataProducers: Readonly<Partial<Record<import("./discovery-api.ts").DiscoveryOwnerKind, Readonly<{
         kind: DiscoveryMetadataKind;
         owner: 'commerce' | 'content';
         pageCapabilityWitness?: 'none';
         populationInvalidationPending?(): Promise<boolean>;
-        readiness(purpose?: 'population'): Promise<'ready' | 'preparing' | 'unavailable' | import("../community/space-discovery-dependencies.ts").SpaceDiscoveryDependencyReadiness>;
+        readiness(purpose?: 'population'): Promise<'ready' | 'preparing' | 'unavailable' | import("../community/realm-discovery-dependencies.ts").RealmDiscoveryDependencyReadiness>;
         page(partition: number, after: Readonly<{
             route: number;
             id: string;

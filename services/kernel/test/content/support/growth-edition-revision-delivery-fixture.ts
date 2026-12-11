@@ -183,16 +183,10 @@ export async function growthEditionRevisionDeliveryFixture() {
         201,
       )
     ).subject.id;
-    const spaceId = (
-      await value<{ space: { spaceId: string } }>(
-        wire(publisher, '/v1/spaces', 'POST', { title: 'Delivery space' }),
-        201,
-      )
-    ).space.spaceId;
     const realm = (
       await value<{ realm: { realmId: string; headRevisionId: string } }>(
         wire(publisher, '/v1/realms', 'POST', {
-          spaceId,
+
           title: 'Protected delivery realm',
           visibility: 'protected',
           contextId: GLOBAL_CONTEXT,
@@ -436,14 +430,14 @@ export async function growthEditionRevisionDeliveryFixture() {
         200,
       );
     }
-    async function containerState(kind: 'realms' | 'spaces', id: string) {
+    async function containerState(kind: 'realms', id: string) {
       return value<{ container: { version: string; headRevisionId: string } }>(
         wire(publisher, `/v1/${kind}/${id}/lifecycle`),
         200,
       );
     }
     async function containerChange(
-      kind: 'realms' | 'spaces',
+      kind: 'realms',
       id: string,
       operation: 'removal' | 'restoration',
       current: { version: string; headRevisionId: string },
@@ -472,7 +466,6 @@ export async function growthEditionRevisionDeliveryFixture() {
       buyer,
       outsider,
       realmId: realm.realmId,
-      spaceId,
       boardId,
       subjectId,
       selected,

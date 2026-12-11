@@ -14,7 +14,6 @@ import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { realmParticipationAnchor } from './participation.ts';
 import { realmReadEligibility } from './realm-read.ts';
-import { spaceReadEligibility } from './space-read.ts';
 import bindingRead from './container-lifecycle-binding.sql';
 import continuityRead from './realm-continuity-read.sql';
 import exactRead from './realm-claim-status-read.sql';
@@ -109,11 +108,10 @@ export const readOwnRealmClaimPage: ReadOwnRealmClaimPage = async (deps, actor, 
   };
 
   try {
-    // This point locates the native host; it supplies no permission. Release its
+    // This point locates the native Realm; it supplies no permission. Release its
     // checkout before Access prepares current identity, roles and source anchors.
     const located = await snapshot(source);
     const admitted = async () => {
-      const host = { route, id: located.binding.space_id };
       const accessContext = { pool: deps.pool, deadline: context.deadline };
       const read = await accessCheck(
         deps.access,
@@ -129,18 +127,10 @@ export const readOwnRealmClaimPage: ReadOwnRealmClaimPage = async (deps, actor, 
         realmParticipationAnchor(resource).resource,
         accessContext,
       );
-      const space = await accessCheck(
-        deps.access,
-        actor,
-        'space:read',
-        { ...host, eligibility: spaceReadEligibility(host) },
-        accessContext,
-      );
       return snapshot(async (client, time) => {
         const current = await source(client, time);
         if (canonicalize(current) !== canonicalize(located)) throw unavailable();
-        if (!(await read(client, time)) || !(await participate(client, time)) || !(await space(client, time)))
-          throw new ProblemError('not_found');
+        if (!(await read(client, time)) || !(await participate(client, time))) throw new ProblemError('not_found');
         const ownershipState =
           current.continuity.ownership_state === 'orphaned'
             ? 'orphaned'

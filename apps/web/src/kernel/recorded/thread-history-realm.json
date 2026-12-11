@@ -1,7 +1,7 @@
 {
   "realm": {
     "realmId": "01a1892f-38cc-7216-ac34-89581d8f1059",
-    "spaceId": "01a1892f-3777-750a-b4aa-89582037e6f0",
+    "address": null,
     "state": "active",
     "visibility": "public",
     "contextId": "00000000-0000-8000-8000-000000000000",

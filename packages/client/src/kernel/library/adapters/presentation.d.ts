@@ -9,7 +9,7 @@ import type { ContributionAttribution } from '../../access/contract/index.ts';
 import type { SubjectSummary, IdentityMapping } from '../../semantic/contract/index.ts';
 import type { LibrarySemanticObservationCapability, LibrarySemanticSummaryObservation } from '../contract/semantic-observation.ts';
 import type { createResourcePublicEligibility } from '../../access/adapters/index.ts';
-import type { CurrentAccountEligibilityCapability, CurrentObservation, LibraryAccountSummary, LibraryTargetSummary, FollowingSpaceProjection, LibraryCursorCapability, SubjectIdentityCapability, SubjectReferenceObservation, WorkDimensions } from '../contract/index.ts';
+import type { CurrentAccountEligibilityCapability, CurrentObservation, LibraryAccountSummary, LibraryTargetSummary, FollowingRealmProjection, LibraryCursorCapability, SubjectIdentityCapability, SubjectReferenceObservation, WorkDimensions } from '../contract/index.ts';
 export type LibraryPresentationDependencies = {
     routeKey: Uint8Array;
     pool: Pool;
@@ -51,7 +51,7 @@ export type NativeLibraryPresentationPorts = {
     observeSubjects(context: SummaryContext, ids: readonly string[]): Promise<import('../contract/semantic-observation.ts').LibrarySemanticObservationResult<LibrarySemanticSummaryObservation>>;
     observeAccount(pool: Pool, id: string, deadline: number): Promise<CurrentObservation<LibraryAccountSummary | null>>;
     observeAttributions(pool: Pool, ids: readonly string[], deadline: number): Promise<CurrentObservation<ReadonlyMap<string, ContributionAttribution>>>;
-    observeSpace(deps: {
+    observeRealm(deps: {
         pool: Pool;
         access: Access;
         clock?: KernelClock;
@@ -130,7 +130,7 @@ export declare function createNativeLibraryPresentation(ports: NativeLibraryPres
         follow?: true;
         withholdChangedSource?: true;
         nativeFollowTargets?: readonly import('../contract/index.ts').NativeFollowTargetAdapter[];
-        followingSpaces?: (actor: Actor, ids: readonly string[], deadline: number) => Promise<ReadonlyMap<string, FollowingSpaceProjection>>;
+        followingRealms?: (actor: Actor, ids: readonly string[], deadline: number) => Promise<ReadonlyMap<string, FollowingRealmProjection>>;
     }): Promise<import("../contract/presentation.ts").LibraryEmbedding<T, SubjectSummary, ContributionAttribution>>;
 };
 export type NativeLibraryPresentation = ReturnType<typeof createNativeLibraryPresentation>;

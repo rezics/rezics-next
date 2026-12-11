@@ -17,7 +17,7 @@ first-paint edge and the failed-journey retry that reads standing without resend
 
 Membership command attempts keep their original action, idempotency key and CSRF token. A later explicit retry keeps
 that immutable intent; it never substitutes the replacement token. The retry itself must have a current caller and
-current native standing. Results, refresh rounds, leave checks, MyRealms/Space-follow invalidations and router
+current native standing. Results, refresh rounds, leave checks, My Realms and Realm follow invalidations and router
 invalidations all stop when that caller retires. An obsolete leave command with no observed result remains uncertain;
 an obsolete accepted response cannot start a refresh cycle, and an obsolete failure cannot be described as refusal or
 success. Retirement cannot establish whether the remote command was applied.
@@ -29,7 +29,7 @@ standing settlement can complete the accepted UI; uncertain retry reuses the sam
 
 An accepted current command keeps the existing four-read settlement cycle at delays 0, 500, 1500 and 3000 ms. An
 authority transition retires that cycle without restarting it. A fresh standing read is required before current
-controls or Board admission are exposed again. None of these reads changes Space following.
+controls or Board admission are exposed again. None of these reads changes Realm following.
 
 Native Home commands store acknowledgement on the original attempt together with the visit's source identity. A
 same-source admitted refresh may complete once when that membership result follows the acknowledgement; a first paint

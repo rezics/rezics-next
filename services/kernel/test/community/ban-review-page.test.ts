@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import type { Account, CommunityDriver, Fixture, Method, Realm, Space } from '../../../../specs/community-driver.ts';
+import type { Account, CommunityDriver, Fixture, Method, Realm } from '../../../../specs/community-driver.ts';
 import type { BanReviewPage } from '../../src/community/ban-review-page-schemas.ts';
 import pageWindow from '../../src/community/ban-review-page-window.sql';
 import identities from '../../src/access/public-identity-page.sql';
@@ -34,13 +34,8 @@ async function json<T>(response: Response, status = 200): Promise<T> {
   return body as T;
 }
 async function realm() {
-  const { space } = await json<{ space: Space }>(
-    await call('POST', '/v1/spaces', fixture.owner, { title: 'Ban host' }),
-    201,
-  );
   const { realm } = await json<{ realm: Realm }>(
     await call('POST', '/v1/realms', fixture.owner, {
-      spaceId: space.spaceId,
       title: 'Operational bans',
       visibility: 'protected',
       contextId: fixture.contextId,
@@ -70,7 +65,7 @@ test.serial(
       items: [],
       next: null,
       selected: { state: 'not-requested' },
-      context: { state: 'available', realmTitle: 'Operational bans', spaceTitle: 'Ban host' },
+      context: { state: 'available', realmTitle: 'Operational bans' },
       viewer: {
         accountId: fixture.owner.id,
         unban: { state: 'permitted', operationId: 'realm.unban', reauthorizes: true },

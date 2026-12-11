@@ -59,7 +59,7 @@ export async function readCurrentRestorationConflict(
       },
     );
     if (!candidate.value) return null;
-    // Release original home before any board/subject/Realm/Space preparation.
+    // Release original home before any board/subject/Realm preparation.
     // The index row is data only. Ordinary reads retain all current source and
     // ancestor fences and independently check the actual request actor's scopes.
     const { original, id } = candidate.value;

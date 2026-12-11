@@ -54,7 +54,7 @@ test('the generated router marks only the public page routes for shared caching'
     '/',
     '/search',
     '/realms/$id',
-    '/spaces/$address',
+    '/realms/by-address/$address',
     '/audiences/$id',
     '/threads/$id_/$slug',
     '/subjects/$id_/$slug',

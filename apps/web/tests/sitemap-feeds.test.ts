@@ -173,7 +173,7 @@ test('sitemapFeeds loads every registered feed including board, thread, Realm an
     boards: `/audiences/${id}`,
     threads: threadHref({ id, title: 'A discussion?' }),
     realms: `/realms/${id}`,
-    spaces: '/spaces/sample-space',
+    spaces: '/realms/by-address/sample-space',
   };
   endpointCalls.length = 0;
   for (const feed of feeds) {
@@ -371,7 +371,7 @@ test('default Community feeds consume actual tagged native canonical destination
   const { feed: realms } = await import('../src/sitemap/feeds/realms.ts');
   const { feed: spaces } = await import('../src/sitemap/feeds/spaces.ts');
   type RealmPage = Kernel['~Routes']['v1']['sitemap']['realms']['get']['response'][200];
-  type SpacePage = Kernel['~Routes']['v1']['sitemap']['spaces']['get']['response'][200];
+  type RealmPage = Kernel['~Routes']['v1']['sitemap']['spaces']['get']['response'][200];
   const carriedAddress = 'current space/空?#%';
   const standaloneAddress = 'standalone space/空?#%';
   const realmId = keyedId(20);
@@ -386,7 +386,7 @@ test('default Community feeds consume actual tagged native canonical destination
     ],
     next: 'opaque-source-cursor',
   };
-  const spacePage: SpacePage = {
+  const realmPage: RealmPage = {
     items: [{ id: keyedId(3), address: standaloneAddress, lastModified }],
     next: 'opaque-source-cursor',
   };
@@ -459,8 +459,8 @@ test('default Community feeds consume actual tagged native canonical destination
   }
 
   try {
-    await verify(realms, realmPage, [`/spaces/${encodeURIComponent(carriedAddress)}`, `/realms/${realmId}`]);
-    await verify(spaces, spacePage, [`/spaces/${encodeURIComponent(standaloneAddress)}`]);
+    await verify(realms, realmPage, [`/realms/by-address/${encodeURIComponent(carriedAddress)}`, `/realms/${realmId}`]);
+    await verify(spaces, realmPage, [`/realms/by-address/${encodeURIComponent(standaloneAddress)}`]);
   } finally {
     feedResponse = undefined;
   }

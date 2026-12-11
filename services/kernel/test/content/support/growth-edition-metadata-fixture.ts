@@ -131,21 +131,12 @@ export async function editionMetadataFixture() {
       201,
     );
     const subjectId = concept.subject.id;
-    const { space } = await checked<{ space: { spaceId: string } }>(
-      creator,
-      '/v1/spaces',
-      'POST',
-      {
-        title: 'Edition home',
-      },
-      201,
-    );
     const { realm } = await checked<{ realm: { realmId: string; headRevisionId: string } }>(
       creator,
       '/v1/realms',
       'POST',
       {
-        spaceId: space.spaceId,
+
         title: 'Edition realm',
         visibility: 'public',
         contextId: GLOBAL_CONTEXT,
@@ -403,7 +394,6 @@ export async function editionMetadataFixture() {
       subjectId,
       boardId: board.id,
       realmId: realm.realmId,
-      spaceId: space.spaceId,
       draft,
       published,
       withdrawn,

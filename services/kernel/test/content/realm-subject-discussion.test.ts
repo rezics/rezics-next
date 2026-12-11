@@ -7,12 +7,8 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
   const world = await realmBoardWorld();
   try {
     const character = await world.subject('wd:Q95074');
-    const { space } = await world.checked('POST', '/v1/spaces', {
-      title: 'Character discussions',
-      summary: 'Talk about the cast',
-    });
     const create = {
-      spaceId: space.spaceId,
+
       title: 'Character discussions',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
@@ -107,17 +103,14 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
     });
     await world.checked('POST', '/v1/threads', { ...opening, placeId: GLOBAL_CONTEXT, kind: 'review' }, 400);
 
-
     const anonymous = await world.kernel.handle(new Request('http://kernel.test' + path));
     expect(anonymous.status).toBe(200);
     expect(await anonymous.json()).toMatchObject({
       entry: { state: 'current', actions: { createThread: 'sign-in' } },
     });
 
-    const { space: privateSpace } = await world.checked('POST', '/v1/spaces', { title: 'Private cast' });
     const { realm: privateRealm } = await world.checked('POST', '/v1/realms', {
       ...create,
-      spaceId: privateSpace.spaceId,
       visibility: 'protected',
     });
     const outsider = await world.person();

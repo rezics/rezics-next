@@ -63,8 +63,8 @@ unknown and requires explicit migration/readiness, never a fabricated timestamp.
 
 ## HTTP contract
 
-`GET /v1/libraryContinue?limit&cursor&view&spaceId` has operation ID `library_continue.list` and a closed query.
-Only `limit`, `cursor`, optional `view=BASIC|FULL` and optional UUID `spaceId` are accepted. The shared paging
+`GET /v1/libraryContinue?limit&cursor&view&realmId` has operation ID `library_continue.list` and a closed query.
+Only `limit`, `cursor`, optional `view=BASIC|FULL` and optional UUID `realmId` are accepted. The shared paging
 default is 20 and maximum 100, with integer minimum 1. Unknown `accountId`, state/status/type selectors, `filter`,
 `orderBy`, direction, search, unknown view values and every other parameter return `400 invalid_request`. Continue does not reuse
 the fixed status-tab shelf query or require status tabs as product navigation.
@@ -96,18 +96,18 @@ Access, language, deadline and route key, before the final Source/disclosure/ver
 sessions, absence, ordering and readiness remain the same for both views. No per-row hydration or header endpoint
 is required. View does not change the native cursor binding; BASIC and FULL may continue the same query.
 
-`spaceId` retains Content's accepted [Home selection contract](research/home-and-list-items.md#concrete-home-specification-for-adoption):
+`realmId` retains Content's accepted [Home selection contract](research/home-and-list-items.md#concrete-home-specification-for-adoption):
 selection is exact and conjunctive. The existing
-[`openSpaceSubjectPopulation`](../services/kernel/src/content/feed-subject-scope.ts) intersects the owner's eligible
-subjects with the selected current readable Space/Realm's native publication population and rechecks that population
-before delivery. It grants no subject disclosure or owner readiness. Malformed or repeated `spaceId` is rejected;
-selected-space failures remain failures. This reconciliation adds no Space policy or selectors.
+[`openRealmSubjectPopulation`](../services/kernel/src/content/feed-subject-scope.ts) intersects the owner's eligible
+subjects with the selected current readable Realm's native publication population and rechecks that population
+before delivery. It grants no subject disclosure or owner readiness. Malformed or repeated `realmId` is rejected;
+selected Realm failures remain failures. The existing Realm read protects each selected population.
 
 The Web adapter's generated `KernelClient.libraryContinue.get` uses one `{ limit: 6, view: 'FULL', cursor? }`
 request. Missing, null, withheld, mismatched or malformed supplied summaries remain unavailable presentation,
 never successful empty results. The fake's retained entry/session summaries are illustrative DTO inputs, not
 native Continue responses or evidence of Source readiness. The fake uses only exact supplied summary IDs and
-fields; unrecorded headers stay null, and unrecorded Space population or signed pagination stays unavailable rather
+fields; unrecorded headers stay null, and unrecorded Realm population or signed pagination stays unavailable rather
 than simulated. Web owns the existing Progress route captures; exact native recordings
 remain unavailable until supplied by that owner. PatternStory plus AppShell Continue presentations at `/library/continue` map supplied recorded sessions and constructed empty, no-progress, unavailable, preparing, unknown and denied states for shared-shell review; they are not the actual route or native proof.
 

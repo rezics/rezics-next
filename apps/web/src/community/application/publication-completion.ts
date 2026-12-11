@@ -7,8 +7,8 @@ import {
   type RealmCompletionFocus,
 } from '../realm-community/completion';
 import type { PublicationChange } from '../publication-controls';
-import type { RealmHome, PublishedSubject } from '../space';
-import type { useShelfList } from '../space-queries';
+import type { RealmHome, PublishedSubject } from '../realm-page-model';
+import type { useShelfList } from '../realm-queries';
 import type { CommunityRealmReading, CommunityVisitApplication, RealmShelfTransport } from '../contract/visit';
 
 /** Acknowledgement alone cannot complete a command: the selected shelf must admit and commit its refresh. */

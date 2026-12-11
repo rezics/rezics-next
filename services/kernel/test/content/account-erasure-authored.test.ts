@@ -277,12 +277,8 @@ beforeAll(async () => {
   growth = await openGrowthDatabase(url);
   configureTestReceiptKeys(growth.pool);
   growth.pool.options.max = 1; // Every cross-partition checkout must be released.
-  const { space } = await http<{ space: { spaceId: string } }>('other', 'POST', '/v1/spaces', {
-    title: 'Erasure space',
-    summary: '',
-  });
   const { realm } = await http<{ realm: { realmId: string; headRevisionId: string } }>('other', 'POST', '/v1/realms', {
-    spaceId: space.spaceId,
+
     title: 'Erasure realm',
     summary: '',
     visibility: 'public',

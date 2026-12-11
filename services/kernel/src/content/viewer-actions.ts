@@ -9,7 +9,7 @@ import containers from './viewer-actions-containers.sql';
 import editions from './viewer-actions-edition.sql';
 
 // Native chain() admits the selected post and at most 32 reply ancestors.
-// Each of 100 references has one thread and at most one Realm, Space, creator and subject.
+// Each of 100 references has one thread and at most one Realm, creator and subject.
 export const CONTENT_VIEWER_REFERENCE_LIMIT = 100;
 export const CONTENT_VIEWER_CHAIN_LIMIT = 33;
 export const CONTENT_VIEWER_POST_LIMIT = CONTENT_VIEWER_REFERENCE_LIMIT * CONTENT_VIEWER_CHAIN_LIMIT;
@@ -36,7 +36,6 @@ type Container = {
   id: string;
   realm_id: string | null;
   realm_public: boolean | null;
-  space_id: string | null;
   unbanned: boolean;
 };
 type Evidence = { id: string; type: string; public: boolean };
@@ -85,7 +84,7 @@ function resource(kind: Kind): ViewerActionResource {
       // Foreign authority preparation finishes before the endpoint holds its RR client.
       const decisions = await prepareReadDecisions(access, {
         actor,
-        actions: new Set(['thread:read', 'post:read', 'realm:read', 'space:read', 'subject:read']),
+        actions: new Set(['thread:read', 'post:read', 'realm:read', 'subject:read']),
         context: { pool, deadline },
       });
       return {
@@ -154,7 +153,7 @@ function resource(kind: Kind): ViewerActionResource {
             rows.flatMap((row) => row.posts.filter((post) => !(row.state === 'published' && post.selected))),
           );
           let editionEvidence: Evidence[] = [];
-          let spaces = new Set<string>();
+
           const subjects = new Set<string>();
           if (kind === 'edition') {
             const subjectIds = unique(rows.flatMap((row) => (row.subject_id ? [row.subject_id] : [])));
@@ -182,14 +181,6 @@ function resource(kind: Kind): ViewerActionResource {
               );
               for (const id of permitted) subjects.add(id);
             }
-            spaces = await allowed(
-              decisions,
-              client,
-              time,
-              'space:read',
-              'community.space',
-              readableParents.flatMap((row) => (row.space_id ? [{ id: row.space_id, public: true }] : [])),
-            );
           }
           const creators = new Set(editionEvidence.filter((row) => !row.public).map((row) => row.id));
           return Object.fromEntries(
@@ -203,9 +194,7 @@ function resource(kind: Kind): ViewerActionResource {
                 return [];
               if (
                 kind === 'edition' &&
-                (!creators.has(row.creator_id!) ||
-                  !subjects.has(row.subject_id!) ||
-                  (parent.space_id && !spaces.has(parent.space_id)))
+                (!creators.has(row.creator_id!) || !subjects.has(row.subject_id!))
               )
                 return [];
               // Editions have authenticated read authority; draft metadata is available

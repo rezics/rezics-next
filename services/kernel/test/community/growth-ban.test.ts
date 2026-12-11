@@ -49,7 +49,7 @@ let scopes: string[] = [];
 let classificationContext: { id: string };
 
 type Person = { accountId: string; bearer: string };
-type Realm = { realmId: string; spaceId: string; headRevisionId: string };
+type Realm = { realmId: string; headRevisionId: string };
 type Call = { bearer?: string | undefined; body?: unknown; key?: string; headers?: Record<string, string> };
 
 function workerStream(stream: ReadableStream<Uint8Array> | number | undefined): ReadableStream<Uint8Array> {
@@ -181,25 +181,15 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.value).toEqual({ grant: body });
 }
 
-async function createSpace(title: string) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: `${title} summary` },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space as { spaceId: string };
-}
-
-async function createRealm(spaceId: string, visibility: 'public' | 'protected', title: string): Promise<Realm> {
+async function createRealm(visibility: 'public' | 'protected', title: string): Promise<Realm> {
   const result = await call('POST', '/v1/realms', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: { spaceId, title, summary: `${title} summary`, visibility, contextId: classificationContext.id },
+    body: { title, summary: `${title} summary`, visibility, contextId: classificationContext.id },
   });
   expect(result.response.status).toBe(201);
   const realm = result.value.realm as { realmId: string };
-  return { ...realm, spaceId } as Realm;
+  return realm as Realm;
 }
 
 beforeAll(async () => {
@@ -281,7 +271,7 @@ beforeAll(async () => {
   owner = await person('realm_ban_owner');
   await bootstrapGovernance(pool, governance.accountId);
   await bootstrapRelease(pool, bundledRelease);
-  await grant(owner.accountId, ['context:create', 'realm:create', 'space:create', 'subject:create']);
+  await grant(owner.accountId, ['context:create', 'realm:create', 'subject:create']);
   const context = await call('POST', '/v1/contexts', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
@@ -317,8 +307,7 @@ async function moderator(realm: Realm, name: string) {
   return actor;
 }
 async function fixture(title: string) {
-  const space = await createSpace(title);
-  const realm = await createRealm(space.spaceId, 'public', title);
+  const realm = await createRealm('public', title);
   return { realm, path: `/v1/realms/${realm.realmId}/bans` };
 }
 async function ban(path: string, actor: Person, account: Person, key = crypto.randomUUID()) {
@@ -349,8 +338,7 @@ test.serial(
         const realmId = newId(route),
           accountId = newId(route),
           transactionId = newId(route);
-        const spaceId = newId(route),
-          revisionId = newId(route);
+        const revisionId = newId(route);
         const createdAt = '2020-01-01 00:00:00+00';
         const at = '2020-01-01T00:00:00.000Z';
         const position = positionBase + ordinal * 100 + 1;
@@ -440,33 +428,12 @@ test.serial(
               recorded_at: createdAt,
             },
           ],
-          'community.space': [
-            {
-              route,
-              space_id: spaceId,
-              state: 'active',
-              head_revision_id: revisionId,
-              created_at: createdAt,
-              creator: owner.accountId,
-            },
-          ],
-          'community.space_revision': [
-            {
-              route,
-              space_id: spaceId,
-              revision_id: revisionId,
-              predecessor: null,
-              title: 'Neighbour',
-              summary: '',
-              created_at: createdAt,
-              author: owner.accountId,
-            },
-          ],
+
           'community.realm': [
             {
               route,
               realm_id: realmId,
-              space_id: spaceId,
+
               state: 'active',
               visibility: 'public',
               context_id: classificationContext.id,

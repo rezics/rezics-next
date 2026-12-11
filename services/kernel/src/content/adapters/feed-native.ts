@@ -1,7 +1,6 @@
 import type { Actor } from '../../request/access.ts';
 import { AuthenticationError } from '../../access/contract/authentication.ts';
 import { ProblemError } from '../../http/problem-error.ts';
-import { readRealm } from '../../community/realm-read.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/contract/global-context.ts';
 import {
   ContentNotFoundError,
@@ -31,8 +30,8 @@ import { feedDiscoveryItem, homeDiscoverySelection } from '../feed-discovery.ts'
 import { createFollowingCollectionCurators } from './feed-collection-curators.ts';
 import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
-import { openFollowingSpace, type FollowingSpace } from '../feed-space.ts';
-import { openSpaceSubjectPopulation, type SpaceSubjectPopulation } from '../feed-subject-scope.ts';
+import { openFollowingRealm, type FollowingRealm } from '../feed-realm.ts';
+import { openRealmSubjectPopulation, type RealmSubjectPopulation } from '../feed-subject-scope.ts';
 import { prepareRealmCategoryMatch } from '../realm-category-match.ts';
 import type { FeedDependencies, FeedProducerCapabilities } from './feed-capabilities.ts';
 export type { FeedDependencies } from './feed-capabilities.ts';
@@ -142,14 +141,13 @@ export function createNativeFeedPorts(
   const content = { ...deps, access: deps.contentAccess };
   const contextSources = new Map<string, Readonly<{ thread: ThreadView; post?: PostEntry }>>();
   const activitySources = new Map<string, ActivityRef>();
-  const spacePlacements = new Map<string, { realmId: string; spaceId: string }>();
   const categoryMatches = new Map<string, NonNullable<Awaited<ReturnType<typeof prepareRealmCategoryMatch>>>>();
   const contextWitnesses = new Map<string, string>();
   let contextReferences: Array<FeedContentContextReference & { source: 'discovery' | 'following' }> = [];
   let initialActivity: Awaited<ReturnType<ReturnType<typeof createConversationActivityBatch>['select']>> = [];
   let conversation = createConversationActivityBatch(deps.pool);
-  let space: FollowingSpace | undefined;
-  let spacePopulation: SpaceSubjectPopulation | undefined;
+  let realm: FollowingRealm | undefined;
+  let realmPopulation: RealmSubjectPopulation | undefined;
 
   async function supported(activity: ActivityRef, actor: Actor, deadline: number): Promise<boolean> {
     const status = (await producers.checkCurrentFollowSupport(actor, { targets: [activity.target] }, deadline))[0]
@@ -182,7 +180,7 @@ export function createNativeFeedPorts(
     summaries: ReadonlyMap<string, FeedPublicSummary | null>,
     threads: ReadonlyMap<string, ThreadView | null>,
     authors: Map<string, string>,
-    followingSpace?: FollowingSpace,
+    followingRealm?: FollowingRealm,
   ): Promise<FeedItem | null> {
     if (!(await supported(activity, actor, deadline))) return null;
     const object = activity.object;
@@ -210,17 +208,8 @@ export function createNativeFeedPorts(
         if (thread.placeId !== match.realmId) return null;
         categoryMatches.set(activity.id, match);
       }
-      if (followingSpace && followingSpace.realmId !== thread.placeId) return null;
-      if (activity.target.type === 'space') {
-        if (followingSpace) {
-          if (activity.target.id !== followingSpace.spaceId) return null;
-        } else {
-          if (thread.placeId === GLOBAL_CONTEXT) return null;
-          const realm = await readRealm(content, actor, thread.placeId, { deadline });
-          if (!realm || realm.spaceId !== activity.target.id) return null;
-          spacePlacements.set(activity.id, { realmId: realm.realmId, spaceId: realm.spaceId });
-        }
-      }
+      if (followingRealm && followingRealm.realmId !== thread.placeId) return null;
+      if (activity.target.type === 'realm' && activity.target.id !== thread.placeId) return null;
       let entry = thread.firstPost;
       let postAt = thread.createdAt;
       if (object.kind === 'post') {
@@ -268,7 +257,8 @@ export function createNativeFeedPorts(
         ...(object.kind === 'post' ? { post: entry } : {}),
       });
     } else if (object.owner === 'semantic') {
-      if (followingSpace && object.realmId !== followingSpace.realmId) return null;
+      if (followingRealm && object.realmId !== followingRealm.realmId) return null;
+      if (activity.target.type === 'realm' && activity.target.id !== object.realmId) return null;
       const publication = await producers.readPublication(object.realmId, object.id, actor, deadline);
       if (!publication || publication.publicationId !== object.publicationId) return null;
       const summary = summaries.get(object.id);
@@ -282,7 +272,7 @@ export function createNativeFeedPorts(
         destination: { kind: 'subject', id: summary.id, title: summary.label?.value ?? null },
       };
     } else {
-      if (followingSpace) return null;
+      if (followingRealm) return null;
       const collection = await producers.readCollection(actor, object.id, deadline);
       if (collection.id !== object.id || collection.visibility !== 'public' || collection.title === null) return null;
       item = followingCurators.retain(
@@ -334,7 +324,7 @@ export function createNativeFeedPorts(
               limit: input.limit,
               languages: [...input.languages],
               filter,
-              ...(input.spaceId === undefined ? {} : { spaceId: input.spaceId }),
+              ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
               ...(input.cursor ? { cursor: input.cursor } : {}),
             };
             const context = {
@@ -342,7 +332,7 @@ export function createNativeFeedPorts(
               actor,
               deadline: input.deadline,
               ...(input.publishedHomeOrder && { publishedHomeOrder: true as const }),
-              ...(spacePopulation ? { spacePopulation } : {}),
+              ...(realmPopulation ? { realmPopulation } : {}),
             };
             const retained = deps.feedDiscovery ? await deps.feedDiscovery(principal, request, context) : undefined;
             try {
@@ -449,7 +439,7 @@ export function createNativeFeedPorts(
           page.activities.map(async (activity) => {
             try {
               return {
-                item: await hydrate(activity, actor, input.deadline, summaries, threads, authorIds, space),
+                item: await hydrate(activity, actor, input.deadline, summaries, threads, authorIds, realm),
               };
             } catch (error) {
               if (
@@ -513,7 +503,7 @@ export function createNativeFeedPorts(
         return encodeFeedCursor(
           deps.tokens,
           feedBinding(live, query.stream ?? 'home', query.limit ?? 20, languages, query.kind, {
-            ...(query.spaceId === undefined ? {} : { spaceId: query.spaceId }),
+            ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
             ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
           }),
           position,
@@ -525,7 +515,7 @@ export function createNativeFeedPorts(
         return decodeFeedCursor(
           deps.tokens,
           feedBinding(live, query.stream ?? 'home', query.limit ?? 20, languages, query.kind, {
-            ...(query.spaceId === undefined ? {} : { spaceId: query.spaceId }),
+            ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
             ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
           }),
           cursor,
@@ -533,21 +523,19 @@ export function createNativeFeedPorts(
         );
       },
     },
-    space: {
-      async open(actor, spaceId, deadline, asOf) {
-        space = await openFollowingSpace(deps, asPlatformActor(actor, liveActor()), spaceId, deadline, asOf);
-        return space;
+    realm: {
+      async open(actor, realmId, deadline) {
+        realm = await openFollowingRealm(deps, asPlatformActor(actor, liveActor()), realmId, deadline);
+        return realm;
       },
-      async openPopulation(actor, selected, deadline, asOf) {
-        if (selected.spaceId === undefined) return undefined;
-        spacePopulation = await openSpaceSubjectPopulation(
+      async openPopulation(actor, selected, deadline) {
+        realmPopulation = await openRealmSubjectPopulation(
           deps,
           asPlatformActor(actor, liveActor()),
-          selected.spaceId,
+          selected.realmId,
           deadline,
-          asOf,
         );
-        return { spaceId: selected.spaceId, finish: () => spacePopulation!.finish() };
+        return { realmId: selected.realmId, finish: () => realmPopulation!.finish() };
       },
     },
     finish: {
@@ -878,10 +866,7 @@ export function createNativeFeedPorts(
             const activity = activitySources.get(item.id);
             if (activity?.target.type === 'realm_category')
               return (await categoryCurrent(item, live, deadline)) && (await supported(activity, live, deadline));
-            const placement = spacePlacements.get(item.id);
-            if (!placement) return true;
-            const realm = await readRealm(content, live, placement.realmId, { deadline });
-            return realm?.spaceId === placement.spaceId;
+            return activity?.target.type !== 'realm' || (await supported(activity, live, deadline));
           }),
         );
         return current.filter((_, index) => stillFollowing[index]);

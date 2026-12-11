@@ -2,7 +2,7 @@ WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :created_at::timestamptz AS after_at,
          :report_id::uuid AS after_id, :oldest::boolean AS oldest, :limit::integer AS page_limit
 ), kinds(target_kind) AS (
-  VALUES ('subject'::text), ('space'::text), ('realm'::text)
+  VALUES ('subject'::text), ('realm'::text)
 )
 SELECT candidate.* FROM kinds
 CROSS JOIN LATERAL (

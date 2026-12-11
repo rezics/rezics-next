@@ -14,7 +14,7 @@ const meta = {
   id: 'pages-library-following-kind-navigation',
   component: MineFollowingPageView,
   parameters: { layout: 'fullscreen' },
-  args: { page: { signedIn: true, follows: [], next: null, kindUnavailable: true }, kind: 'space' },
+  args: { page: { signedIn: true, follows: [], next: null, kindUnavailable: true }, kind: 'realm' },
 } satisfies Meta<typeof MineFollowingPageView>;
 export default meta;
 type Story = StoryObj<typeof meta>;

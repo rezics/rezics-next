@@ -22,7 +22,7 @@ export function homeDiscoverySelection(kind: string | undefined): {
 export function feedDiscoveryItem(hit: DiscoveryUnionHit): Extract<FeedItem, { source: 'discovery' }> {
   const { key, summary } = hit;
   if (routeOf(key.id) !== key.route || key.id !== summary.value.id) throw new ProblemError('dependency_unavailable');
-  const owner = summary.kind === 'collection' ? 'commerce' : summary.kind === 'space' ? 'content' : key.owner;
+  const owner = summary.kind === 'collection' ? 'commerce' : key.owner;
   const common = {
     id: `discovery:${owner}:${key.id}`,
     source: 'discovery' as const,
@@ -96,22 +96,21 @@ export function feedDiscoveryItem(hit: DiscoveryUnionHit): Extract<FeedItem, { s
         destination: { kind: 'thread', id: key.id, title },
       };
     }
-    case 'space': {
-      if (key.owner !== 'community' || key.kind !== 'space' || key.id !== summary.value.id)
+    case 'realm': {
+      if (key.owner !== 'community' || key.kind !== 'realm' || key.id !== summary.value.id)
         throw new ProblemError('dependency_unavailable');
-      const { id, title, address, summary: description, realm } = summary.value;
+      const { id, title, address, summary: description } = summary.value;
       return {
         ...common,
-        key: { owner: 'content', kind: 'space', route: key.route, id: key.id },
+        key: { owner: 'community', kind: 'realm', route: key.route, id: key.id },
         summary: {
           id,
           title,
           address,
           ...(description === undefined ? {} : { summary: description }),
-          ...(realm === undefined ? {} : { realm }),
         },
         destination: {
-          kind: 'space',
+          kind: 'realm',
           id: key.id,
           title,
           address,

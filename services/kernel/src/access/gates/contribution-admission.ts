@@ -4,26 +4,26 @@ import { readNativeAccountStates } from '../account-authority.ts';
 import { AccessUnavailableError } from '../unavailable.ts';
 import {
   CHECKIN_GLOBAL_XP_GATE,
-  CHECKIN_SPACE_XP_GATE,
+  CHECKIN_REALM_XP_GATE,
   GLOBAL_CONTEXT,
   readExplicitExposureGrant,
 } from './catalogue.ts';
 
-export { CHECKIN_GLOBAL_XP_GATE, CHECKIN_SPACE_XP_GATE } from './catalogue.ts';
+export { CHECKIN_GLOBAL_XP_GATE, CHECKIN_REALM_XP_GATE } from './catalogue.ts';
 export const CONTRIBUTION_PROGRESS_GATE = 'contribution_progress';
 
-export type CheckInXpScope = Readonly<{ kind: 'global' } | { kind: 'space'; spaceId: string }>;
+export type CheckInXpScope = Readonly<{ kind: 'global' } | { kind: 'realm'; realmId: string }>;
 
 type ContributionGate =
   | typeof CONTRIBUTION_PROGRESS_GATE
   | typeof CHECKIN_GLOBAL_XP_GATE
-  | typeof CHECKIN_SPACE_XP_GATE;
-type ScopedContributionGate = Readonly<{ gate: ContributionGate; spaceRoute?: number }>;
+  | typeof CHECKIN_REALM_XP_GATE;
+type ScopedContributionGate = Readonly<{ gate: ContributionGate; realmRoute?: number }>;
 
 function checkInGate(scope: CheckInXpScope): ScopedContributionGate | null {
   if (scope.kind === 'global') return { gate: CHECKIN_GLOBAL_XP_GATE };
-  const spaceRoute = routeOf(scope.spaceId);
-  return spaceRoute === null ? null : { gate: CHECKIN_SPACE_XP_GATE, spaceRoute };
+  const realmRoute = routeOf(scope.realmId);
+  return realmRoute === null ? null : { gate: CHECKIN_REALM_XP_GATE, realmRoute };
 }
 
 function isActiveActor(account: { state: string; kind: string; fenced: boolean } | undefined): boolean {
@@ -63,7 +63,7 @@ async function lockNativeContributionGate(
     ScopedContributionGate,
 ): Promise<boolean> {
   const authorityRoutes = [GLOBAL_CONTEXT.route, ...(input.sourceRoutes ?? [])];
-  if (input.spaceRoute !== undefined) authorityRoutes.push(input.spaceRoute);
+  if (input.realmRoute !== undefined) authorityRoutes.push(input.realmRoute);
   if (!(await lockNativeActiveActor(client, { accountId: input.accountId, node: input.node, authorityRoutes })))
     return false;
   const grant = await client.query(
@@ -87,7 +87,7 @@ export function lockNativeContributionAdmission(
   return lockNativeContributionGate(client, { ...input, gate: CONTRIBUTION_PROGRESS_GATE });
 }
 
-/** Read the scope's platform admission. The consumer separately checks the exact Space's authority. */
+/** Read the scope's platform admission. The consumer separately checks the exact Realm's authority. */
 export async function readNativeCheckInAdmission(
   client: AccessClient,
   input: Readonly<{ accountId: string; scope: CheckInXpScope }>,
@@ -105,7 +105,7 @@ export async function lockNativeCheckInAccount(
 ): Promise<boolean> {
   const scoped = checkInGate(input.scope);
   if (!scoped) return false;
-  const authorityRoutes = scoped.spaceRoute === undefined ? [] : [scoped.spaceRoute];
+  const authorityRoutes = scoped.realmRoute === undefined ? [] : [scoped.realmRoute];
   return lockNativeActiveActor(client, { accountId: input.accountId, authorityRoutes });
 }
 

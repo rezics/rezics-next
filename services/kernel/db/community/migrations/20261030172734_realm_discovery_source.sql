@@ -9,8 +9,8 @@ LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
     NEW.discovery_epoch_started_at := NEW.created_at;
-  ELSIF (NEW.visibility, NEW.state, NEW.space_id) IS DISTINCT FROM
-        (OLD.visibility, OLD.state, OLD.space_id) THEN
+  ELSIF (NEW.visibility, NEW.state) IS DISTINCT FROM
+        (OLD.visibility, OLD.state) THEN
     NEW.discovery_epoch := OLD.discovery_epoch + 1;
     IF NEW.head_revision_id IS DISTINCT FROM OLD.head_revision_id THEN
       -- Native visibility changes append this exact revision at command T.

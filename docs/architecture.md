@@ -155,8 +155,7 @@ transaction, authority and retention invariants match.
 ### Content identity, publication and routed presentation
 
 The content owner assigns the identity of a work, release, document or post. A route, publication or new
-presentation continues to address that identity. Community Spaces and Realms and the separate Zone resource
-share routed site capabilities. Each retains its own source, lifecycle and access rules.
+presentation continues to address that identity. Realms and Zones share routed site capabilities. Each product owns its resource identities, lifecycle and Access actions.
 
 A Realm publication records which content is admitted in that venue and which venue rules apply. A Zone route
 selects a configured document over its admitted catalogue scope or mounted Collection. A scoped route resolves

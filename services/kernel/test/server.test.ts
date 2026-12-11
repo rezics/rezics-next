@@ -326,12 +326,7 @@ test('the production API admits trusted content and leaves effects to the native
     api = await startServer(readConfig(runtimeEnv));
     expect(DBOS.isInitialized()).toBe(dbosBeforeApi);
 
-    const spaceResponse = await prepare('/v1/spaces', 'POST', {
-      title: 'Production API space',
-      summary: 'Content composition fixture',
-    });
     const realmResponse = await prepare('/v1/realms', 'POST', {
-      spaceId: spaceResponse.value.space.spaceId,
       title: 'Production API realm',
       summary: 'Content composition fixture',
       visibility: 'public',

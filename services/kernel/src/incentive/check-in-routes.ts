@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { Static } from 'typebox';
 import {
   CHECKIN_GLOBAL_XP_GATE,
-  CHECKIN_SPACE_XP_GATE,
+  CHECKIN_REALM_XP_GATE,
   lockNativeCheckInAccount,
   lockNativeCheckInAdmission,
   readNativeCheckInAdmission,
@@ -13,13 +13,8 @@ import { readNativeAccountStates } from '../access/account-authority.ts';
 import { accessCheck } from '../access/check.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { realmReadEligibility } from '../community/access-capabilities.ts';
-import {
-  lockActiveCheckInSpace,
-  readCheckInPublicationTime,
-  readCheckInRealm,
-} from '../community/check-in-publication.ts';
+import { readCheckInPublicationTime, readCheckInRealm } from '../community/check-in-publication.ts';
 import { allowRealmRead } from '../community/realm-read.ts';
-import { spaceReadEligibility } from '../community/space-read.ts';
 import {
   withBoundedCommandConnection,
   withBoundedReadConnection,
@@ -39,7 +34,7 @@ import { checkInScopeId, currentCheckInKey, readCheckIn, recordCheckIn } from '.
 import { readCheckInSubjectEvidence } from './check-in-evidence.ts';
 
 const globalScope = { kind: 'global' } as const;
-const spaceScope = (spaceId: string) => ({ kind: 'space', spaceId }) as const;
+const realmScope = (realmId: string) => ({ kind: 'realm', realmId }) as const;
 const closed = { additionalProperties: false } as const;
 const security = [{ bearerAuth: [] }];
 const checkInWriteRate = defineRateLimit({ family: 'write', units: 1 });
@@ -58,7 +53,7 @@ const xpState = t.Object(
       closed,
     ),
     task: t.Object(
-      { id: t.Union([t.Literal('catalogue_adoption'), t.Literal('space_publication')]), completed: t.Boolean() },
+      { id: t.Union([t.Literal('catalogue_adoption'), t.Literal('realm_publication')]), completed: t.Boolean() },
       closed,
     ),
   },
@@ -85,7 +80,7 @@ const xpHistory = t.Object(
   closed,
 );
 const claimBody = t.Object({ subjectId: t.String({ format: 'uuid' }) }, closed);
-const spaceParams = t.Object({ spaceId: t.String({ format: 'uuid' }) }, closed);
+const realmParams = t.Object({ realmId: t.String({ format: 'uuid' }) }, closed);
 const failure = {
   400: problemSchema('invalid_request'),
   401: problemSchema('authentication_required', 'invalid_credentials'),
@@ -104,7 +99,7 @@ const failure = {
 function detail(operationId: string, kind: CheckInXpScope['kind'], xp = false, write = false) {
   return {
     operationId,
-    'x-exposure': xp ? `gate:${kind === 'global' ? CHECKIN_GLOBAL_XP_GATE : CHECKIN_SPACE_XP_GATE}` : 'public',
+    'x-exposure': xp ? `gate:${kind === 'global' ? CHECKIN_GLOBAL_XP_GATE : CHECKIN_REALM_XP_GATE}` : 'public',
     'x-action': 'account:read',
     'x-authority-resource-types': ['access.account'],
     'x-account-authority': 'self',
@@ -132,7 +127,7 @@ function representedXp(scope: CheckInXpScope, value: Awaited<ReturnType<typeof r
   return {
     progress: value.progress,
     task: {
-      id: scope.kind === 'global' ? ('catalogue_adoption' as const) : ('space_publication' as const),
+      id: scope.kind === 'global' ? ('catalogue_adoption' as const) : ('realm_publication' as const),
       completed: value.completedSubjectId !== null,
     },
   };
@@ -144,7 +139,7 @@ function routedResource(id: string): Resource {
   return { id, route };
 }
 
-/** The Global and Space routes have independent native exposure declarations. */
+/** The Global and Realm routes have independent native exposure declarations. */
 export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; access(): Access }): CheckInRoutes {
   async function perform(scope: CheckInXpScope, request: Request, action: Action, permit: AdmissionYield) {
     const { actor, job, authorize } = request;
@@ -152,44 +147,29 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
     if (actor.requestedBy !== null) throw new ProblemError('forbidden');
     const accountId = actor.accountId;
     const account = routedResource(accountId);
-    const space = scope.kind === 'space' ? routedResource(scope.spaceId) : null;
+    const realm = scope.kind === 'realm' ? routedResource(scope.realmId) : null;
     const xp = action.kind === 'read-xp' || action.kind === 'read-xp-history' || action.kind === 'claim';
     const write = action.kind === 'attend' || action.kind === 'claim';
     try {
       const accountCheck = await authorize(account, permit);
-      const spaceCheck = space
-        ? await accessCheck(
-            access(),
-            actor,
-            'space:read',
-            { ...space, eligibility: spaceReadEligibility(space) },
-            {
-              pool,
-              deadline: job.deadline,
-            },
-          )
-        : null;
-      // Prepare current Realm authority outside the write checkout. The transaction re-locks its exact binding.
-      const boundRealm =
-        space && spaceCheck && action.kind === 'claim'
-          ? await withBoundedReadConnection(pool, job.deadline, async (client) => {
-              if (!(await accountCheck(client)) || !(await spaceCheck(client))) throw new ProblemError('forbidden');
-              return readCheckInRealm(client, space);
-            })
-          : null;
-      const realm = boundRealm && routedResource(boundRealm.realmId);
       const realmCheck = realm
         ? await accessCheck(
             access(),
             actor,
             'realm:read',
             { ...realm, eligibility: realmReadEligibility(realm) },
-            {
-              pool,
-              deadline: job.deadline,
-            },
+            { pool, deadline: job.deadline },
           )
         : null;
+      // Capture the qualifying Context before taking the write locks.
+      const boundRealm =
+        realm && realmCheck && action.kind === 'claim'
+          ? await withBoundedReadConnection(pool, job.deadline, async (client) => {
+              if (!(await accountCheck(client)) || !(await allowRealmRead(realmCheck, client)))
+                throw new ProblemError('forbidden');
+              return readCheckInRealm(client, realm);
+            })
+          : null;
 
       async function run(client: PoolClient) {
         const admission = { accountId, scope };
@@ -204,8 +184,8 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
             : !write || (await lockNativeCheckInAccount(client, admission));
         if (!allowed) throw new ProblemError('forbidden');
         if (!write && xp && !(await readNativeCheckInAdmission(client, admission))) throw new ProblemError('forbidden');
-        if (write && space && !(await lockActiveCheckInSpace(client, space))) throw new ProblemError('forbidden');
-        if (!(await accountCheck(client)) || (spaceCheck && !(await spaceCheck(client))))
+        if (write && realm && !(await readCheckInRealm(client, realm, true))) throw new ProblemError('forbidden');
+        if (!(await accountCheck(client)) || (realmCheck && !(await allowRealmRead(realmCheck, client))))
           throw new ProblemError('forbidden');
         if (!write && !xp) {
           const [current] = await readNativeAccountStates(client, [accountId]);
@@ -228,20 +208,18 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
         if (!(await readCheckIn(client, key)).checkedIn) throw new ProblemError('check_in_ineligible');
         let contextId: string = GLOBAL_SUBJECT_CONTEXT;
         let publishedAt: string | null = null;
-        if (space) {
-          const current = await readCheckInRealm(client, space, true);
+        if (realm) {
+          const current = await readCheckInRealm(client, realm, true);
           if (
             !current ||
             !boundRealm ||
-            !realmCheck ||
             current.realmId !== boundRealm.realmId ||
-            current.contextId !== boundRealm.contextId ||
-            !(await allowRealmRead(realmCheck, client))
+            current.contextId !== boundRealm.contextId
           )
             throw new ProblemError('check_in_ineligible');
           contextId = current.contextId;
           publishedAt = await readCheckInPublicationTime(client, {
-            route: space.route,
+            route: realm.route,
             realmId: current.realmId,
             subjectId: action.subjectId,
             accountId,
@@ -294,14 +272,14 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
     >;
   }
   mountGlobalCheckIn(app, handler);
-  mountSpaceCheckIn(app, handler);
+  mountRealmCheckIn(app, handler);
   mountCheckInXpHistory(app, handler);
   return app as unknown as CheckInRoutes;
 }
 
 type CheckInApp = ReturnType<typeof createApp>;
 type CheckInRoutes = ReturnType<typeof mountGlobalCheckIn> &
-  ReturnType<typeof mountSpaceCheckIn> &
+  ReturnType<typeof mountRealmCheckIn> &
   ReturnType<typeof mountCheckInXpHistory>;
 type CheckInRepresentation<T extends Action> = T['kind'] extends 'read-xp-history'
   ? Static<typeof xpHistory>
@@ -359,48 +337,48 @@ function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler) {
     );
 }
 
-function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler) {
+function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler) {
   return app
     .get(
-      '/v1/checkIn/spaces/:spaceId',
-      { params: spaceParams, response: attendanceResponse, detail: detail('check_in.space_read', 'space') },
+      '/v1/checkIn/realms/:realmId',
+      { params: realmParams, response: attendanceResponse, detail: detail('check_in.realm_read', 'realm') },
       (request) => {
         request.set.headers['cache-control'] = 'private, no-store';
-        return handler(spaceScope(request.params.spaceId), request, { kind: 'read-attendance' });
+        return handler(realmScope(request.params.realmId), request, { kind: 'read-attendance' });
       },
     )
     .post(
-      '/v1/checkIn/spaces/:spaceId',
+      '/v1/checkIn/realms/:realmId',
       {
-        params: spaceParams,
+        params: realmParams,
         body: attendanceBody,
         response: attendanceResponse,
-        detail: detail('check_in.space_attend', 'space', false, true),
+        detail: detail('check_in.realm_attend', 'realm', false, true),
       },
       (request) => {
         request.set.headers['cache-control'] = 'private, no-store';
-        return handler(spaceScope(request.params.spaceId), request, { kind: 'attend' });
+        return handler(realmScope(request.params.realmId), request, { kind: 'attend' });
       },
     )
     .get(
-      '/v1/checkIn/spaces/:spaceId/xp',
-      { params: spaceParams, response: xpResponse, detail: detail('check_in.space_xp_read', 'space', true) },
+      '/v1/checkIn/realms/:realmId/xp',
+      { params: realmParams, response: xpResponse, detail: detail('check_in.realm_xp_read', 'realm', true) },
       (request) => {
         request.set.headers['cache-control'] = 'private, no-store';
-        return handler(spaceScope(request.params.spaceId), request, { kind: 'read-xp' });
+        return handler(realmScope(request.params.realmId), request, { kind: 'read-xp' });
       },
     )
     .post(
-      '/v1/checkIn/spaces/:spaceId/xp',
+      '/v1/checkIn/realms/:realmId/xp',
       {
-        params: spaceParams,
+        params: realmParams,
         body: claimBody,
         response: claimResponse,
-        detail: detail('check_in.space_xp_claim', 'space', true, true),
+        detail: detail('check_in.realm_xp_claim', 'realm', true, true),
       },
       (request) => {
         request.set.headers['cache-control'] = 'private, no-store';
-        return handler(spaceScope(request.params.spaceId), request, {
+        return handler(realmScope(request.params.realmId), request, {
           kind: 'claim',
           subjectId: request.body.subjectId,
         });
@@ -419,15 +397,15 @@ function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler) {
       },
     )
     .get(
-      '/v1/checkIn/spaces/:spaceId/xp/history',
+      '/v1/checkIn/realms/:realmId/xp/history',
       {
-        params: spaceParams,
+        params: realmParams,
         response: historyResponse,
-        detail: detail('check_in.space_xp_history', 'space', true),
+        detail: detail('check_in.realm_xp_history', 'realm', true),
       },
       (request) => {
         request.set.headers['cache-control'] = 'private, no-store';
-        return handler(spaceScope(request.params.spaceId), request, { kind: 'read-xp-history' });
+        return handler(realmScope(request.params.realmId), request, { kind: 'read-xp-history' });
       },
     );
 }

@@ -1,13 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import {
-  BOARD_ROW_LIMIT,
   changeMembership,
   COVER_ROW_LIMIT,
   loadMyRealms,
-  loadSpacePage,
+  loadRealmPage,
   locateRealm,
-} from '../src/community/space';
+} from '../src/community/realm-page-model';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 
@@ -16,7 +15,6 @@ const sessionId = 'a'.repeat(43);
 const csrfToken = 'A'.repeat(22);
 const stamp = '2026-10-26T12:00:00.000Z';
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const space = id(1);
 const realm = id(2);
 
 type Counts = { D: number; K: number };
@@ -41,81 +39,73 @@ function setup(size: number, signedIn: boolean, address: string | null = 'atlas'
           items: Array.from({ length: Math.min(length, limit) }, (_, index) => item(index)),
           next: null,
         });
-      if (url.pathname.startsWith('/v1/spaceAddresses/')) return Response.json({ spaceId: space });
-      if (url.pathname === `/v1/spaces/${space}`)
+      const source = {
+        realmId: realm,
+        address,
+        state: 'active',
+        visibility: 'public',
+        contextId: id(5),
+        headRevisionId: id(6),
+        createdAt: stamp,
+        creator: id(4),
+        predecessor: null,
+        title: 'Atlas',
+        summary: 'Maps',
+        revisionCreatedAt: stamp,
+        author: id(4),
+        ownershipState: 'owned',
+        orphanedAt: null,
+        claimEligibleAt: null,
+        governanceReadOnly: false,
+        votes: {},
+        presentation: { avatarMediaId: null, bannerMediaId: null, rules: null },
+      };
+      if (url.pathname.startsWith('/v1/realmAddresses/')) return Response.json({ realmId: realm });
+      if (url.pathname === `/v1/realms/${realm}`) return Response.json({ realm: source });
+      if (url.pathname === `/v1/realms/${realm}/home`)
         return Response.json({
-          space: {
-            spaceId: space,
+          realm: source,
+          presentation: {
             realmId: realm,
-            state: 'active',
-            headRevisionId: id(3),
-            createdAt: stamp,
-            creator: id(4),
-            predecessor: null,
-            address,
-            title: 'Atlas',
-            summary: 'Maps',
-            revisionCreatedAt: stamp,
-            author: id(4),
+            contextId: source.contextId,
+            name: source.title,
+            description: source.summary,
+            avatar: { state: 'none', value: null },
+            banner: { state: 'none', value: null },
+            rules: { state: 'none', value: null },
+            members: { state: 'unknown', count: null, version: null },
           },
-        });
-      if (url.pathname === `/v1/realms/${realm}`)
-        return Response.json({
-          realm: {
-            realmId: realm,
-            spaceId: space,
-            state: 'active',
-            visibility: 'public',
-            contextId: id(5),
-            boardSchemeId: null,
-            headRevisionId: id(6),
-            createdAt: stamp,
-            creator: id(4),
-            predecessor: null,
-            title: 'Atlas',
-            summary: '',
-            revisionCreatedAt: stamp,
-            author: id(4),
-            votes: {},
+          discussions: { state: 'unavailable' },
+          publications: {
+            items: Array.from({ length: Math.min(size, COVER_ROW_LIMIT) }, (_, index) => {
+              const subjectId = id(2000 + index);
+              return {
+                publication: { realmId: realm, subjectId, publicationId: id(3000 + index) },
+                summary: { id: subjectId, type: 'schema:Book', types: ['schema:Book'], label: null, cover: null },
+              };
+            }),
+            next: null,
           },
-        });
-      if (url.pathname === `/v1/realms/${realm}/audiences`)
-        return page(size, (index) => ({
-          id: id(1000 + index),
-          route: 1,
-          visibility: 'published',
-          securityRevision: '1',
-          createdAt: stamp,
-          title: `Board ${index}`,
-          purpose: 'discussion',
-          availability: 'available',
-        }));
-      if (url.pathname === `/v1/realms/${realm}/publications`)
-        return page(size, (index) => ({
-          realmId: realm,
-          subjectId: id(2000 + index),
-          publicationId: id(3000 + index),
-          subjectRevisionId: null,
-          publishedAt: stamp,
-          verdict: 'adopt',
-        }));
-      if (url.pathname.startsWith('/v1/subjects/'))
-        return Response.json({
-          subject: { id: url.pathname.split('/').pop(), type: 'schema:Book', labels: { en: 'Book' } },
-          related: {},
-          summary: {
-            id: 'x',
-            type: 'schema:Book',
-            types: ['schema:Book'],
-            label: null,
-            creativeWork: true,
-            cover: null,
-          },
+          viewer: { state: 'anonymous' },
+          actions: { state: 'sign-in' },
         });
       if (url.pathname === `/v1/realms/${realm}/members/me`) return Response.json({ state: 'member', since: stamp });
       if (url.pathname === `/v1/realms/${realm}/participation`) return new Response(null, { status: 204 });
       if (url.pathname === '/v1/me/realms')
-        return page(size, (index) => ({ realmId: id(4000 + index), name: `Realm ${index}`, role: 'member' }));
+        return page(size, (index) => {
+          const realmId = id(4000 + index);
+          const unavailable = { state: 'unavailable' };
+          return {
+            realmId,
+            name: `Realm ${index}`,
+            role: 'member',
+            current: {
+              destination: { kind: 'realm', realmId },
+              viewer: { readability: 'allowed', membership: { state: 'member' } },
+              actions: { state: 'current', enter: unavailable, manage: unavailable, leave: unavailable },
+            },
+          };
+        });
       if (url.pathname === `/v1/realms/${realm}/membership`) return Response.json({ workflowId: 'w' }, { status: 202 });
       throw new Error(`unexpected kernel request ${request.method} ${url.pathname}`);
     }) as typeof fetch,
@@ -157,38 +147,29 @@ test('the Realm page reads its fixed set once, however many boards, publications
   for (const signedIn of [false, true])
     for (const size of scales) {
       const { client, env, request, counts, paths } = setup(size, signedIn);
-      const page = await loadSpacePage(client, request('spaces/atlas'), env, { address: 'atlas' }, 'anonymous');
-      expect(page.realm?.boards).toHaveLength(Math.min(size, BOARD_ROW_LIMIT));
-      expect(page.realm?.published).toHaveLength(Math.min(size, COVER_ROW_LIMIT));
-      // The page is always anonymous; personal membership reads belong to the browser after hydration.
-      const bound = 5 + Math.min(size, COVER_ROW_LIMIT);
-      expect({ size, signedIn, reads: paths.length }).toEqual({ size, signedIn, reads: bound });
-      expect(counts).toEqual({ D: 0, K: bound });
-      expect(paths).toEqual([
-        'GET /v1/spaceAddresses/atlas',
-        `GET /v1/spaces/${space}`,
-        `GET /v1/realms/${realm}`,
-        `GET /v1/realms/${realm}/audiences`,
-        `GET /v1/realms/${realm}/publications`,
-        ...Array.from(
-          { length: Math.min(size, COVER_ROW_LIMIT) },
-          (_, index) => `GET /v1/subjects/${id(2000 + index)}`,
-        ),
-      ]);
+      const page = await loadRealmPage(
+        client,
+        request('realms/by-address/atlas'),
+        env,
+        { address: 'atlas' },
+        'anonymous',
+      );
+      expect(page.realm.published).toHaveLength(Math.min(size, COVER_ROW_LIMIT));
+      expect(counts).toEqual({ D: 0, K: 2 });
+      expect(paths).toEqual(['GET /v1/realmAddresses/atlas', `GET /v1/realms/${realm}/home`]);
     }
 });
 
-test('the Realm page of a Space without an address is read from the same fixed set', async () => {
+test('the Realm page without an address is read from the same fixed set', async () => {
   for (const size of scales) {
     const { client, env, request, counts } = setup(size, true, null);
     const located = await locateRealm(client, request(`realms/${realm}`), env, { realmId: realm }, 'anonymous');
     expect(located.kind).toBe('page');
-    // The Realm and Space, then boards, publications and the bounded cover row; no personal standing reads.
-    expect(counts).toEqual({ D: 0, K: 4 + Math.min(size, COVER_ROW_LIMIT) });
+    expect(counts).toEqual({ D: 0, K: 2 });
   }
 });
 
-test('a Realm link of a Space with an address costs two reads', async () => {
+test('a Realm link with an address costs two reads', async () => {
   for (const size of scales) {
     const { client, env, request, counts } = setup(size, true);
     expect(await locateRealm(client, request(`realms/${realm}`), env, { realmId: realm }, 'anonymous')).toEqual({
@@ -212,7 +193,7 @@ test('my Realms is one page read, however many Realms the person has joined', as
 test('joining or leaving is one write', async () => {
   for (const action of ['join', 'leave'] as const) {
     const { client, env, request, counts, paths } = setup(10, true);
-    const outcome = await changeMembership(client, request(`spaces/atlas`, 'POST'), env, {
+    const outcome = await changeMembership(client, request('realms/by-address/atlas', 'POST'), env, {
       realmId: realm,
       action,
       idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',

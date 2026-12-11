@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useId } from 'react';
 import type { SearchPageData } from '../src/search/search';
-import type { SpacePageData } from '../src/community/space';
+import type { RealmPageData } from '../src/community/realm-page-model';
 import { realmCataloguePageSearch } from '../src/community/realm-catalogue-entry';
 import type { SearchLoaderDeps } from '../src/search/search-params';
 import { realmCatalogueSearchLoaderDeps } from '../src/search/search-params';
@@ -85,8 +85,7 @@ const { RealmCatalogueCurrent } = await import('../src/community/realm-catalogue
 const { sessionQuery } = await import('../src/session/query');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 notifyManager.setScheduler((callback) => callback());
-const page: SpacePageData = {
-  space: { id: realm, title: 'Anime', summary: '' },
+const page: RealmPageData = {
   realm: {
     id: realm,
     title: 'Anime',
@@ -115,7 +114,7 @@ afterAll(() => {
   }
 });
 
-for (const path of [`/en/realms/${realm}`, '/en/spaces/anime'])
+for (const path of [`/en/realms/${realm}`, '/en/realms/by-address/anime'])
   test(`direct catalogue entry and continuation stay current at ${path}`, async () => {
     setLocale('en', { reload: false });
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -123,7 +122,7 @@ for (const path of [`/en/realms/${realm}`, '/en/spaces/anime'])
     const parent = createRootRoute({ component: Outlet });
     const route = createRoute({
       getParentRoute: () => parent,
-      path: path.includes('/realms/') ? '/en/realms/$id' : '/en/spaces/$address',
+      path: path.includes('/realms/') ? '/en/realms/$id' : '/en/realms/by-address/$address',
       validateSearch: realmCataloguePageSearch,
       component: () => <RealmCatalogueCurrent page={page} available />,
     });

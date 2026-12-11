@@ -185,7 +185,7 @@ function registry(collection: 'ready' | 'unavailable') {
               },
             },
       review: { readiness: 'unavailable' },
-      space: { readiness: 'unavailable' },
+      realm: { readiness: 'unavailable' },
     },
   });
 }

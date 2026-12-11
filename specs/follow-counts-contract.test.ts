@@ -28,7 +28,7 @@ test('private count binding keeps exact routes marker and closed DTO examples', 
   expect(Object.keys(zero).sort()).toEqual(['followerCount', 'targetId', 'targetType']);
   expect(Object.keys(outgoing)).toEqual(['followingCount']);
   expect(Number.isSafeInteger(zero.followerCount)).toBe(true);
-  const types = ['subject', 'collection', 'space'] satisfies FollowTargetType[];
+  const types = ['subject', 'collection', 'realm'] satisfies FollowTargetType[];
   expect(types).toHaveLength(3);
 });
 

@@ -7,7 +7,6 @@ import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SessionComponent } from '../tokens/session.ts';
 import type { SubjectSummary } from '../semantic/summaries.ts';
-import { spaceReadEligibility } from './space-read.ts';
 import { realmReadEligibility } from './realm-read.ts';
 import type { PublicationDependencies, PublicationReadContext, PublicationVerdict } from './publication.ts';
 import { preparePublicationSubject } from './publication-preparation-subject.ts';
@@ -94,10 +93,8 @@ export const PublicationPreparationSchema = t.Object(
     realm: t.Object(
       {
         realmId: id,
-        spaceId: id,
         contextId: id,
         title: titlePresentation,
-        hostTitle: titlePresentation,
       },
       closed,
     ),
@@ -145,12 +142,7 @@ type Row = NonNullable<Awaited<ReturnType<typeof read.run>>>;
 type Observation = Readonly<{ row: Row; component: SessionComponent }>;
 type Account = Extract<Actor, { kind: 'account' }>;
 
-async function realmChecks(
-  deps: PublicationDependencies,
-  realmId: string,
-  context: PublicationReadContext,
-  spaceId?: string,
-) {
+async function realmChecks(deps: PublicationDependencies, realmId: string, context: PublicationReadContext) {
   const route = routeOf(realmId)!;
   const resource = { route, id: realmId };
   const accessContext = { pool: deps.pool, deadline: context.deadline };
@@ -163,20 +155,7 @@ async function realmChecks(
     { ...resource, eligibility: realmReadEligibility(resource) },
     accessContext,
   );
-  const host = spaceId
-    ? await accessCheck(
-        deps.access,
-        context.actor,
-        'space:read',
-        {
-          route,
-          id: spaceId,
-          eligibility: spaceReadEligibility({ route, id: spaceId }),
-        },
-        accessContext,
-      )
-    : null;
-  return { publish, realm, host };
+  return { publish, realm };
 }
 
 async function observe(
@@ -197,7 +176,6 @@ async function observe(
         throw new CommandUnavailableError(partition.writeState, partition.partitionNo, partition.movedTo);
       const time = await mintReadTime(client, deps.clock);
       if (!(await checks.publish(client, time)) || !(await checks.realm(client, time))) return null;
-      if (checks.host && !(await checks.host(client, time))) return null;
       const row = await read.run(client, {
         route,
         realm: realmId,
@@ -235,7 +213,7 @@ export async function observePublicationPlacement(
   if (context.actor.kind !== 'account' || routeOf(realmId) === null) return null;
   const before = await observe(deps, realmId, subjectId, context, await realmChecks(deps, realmId, context));
   if (!before?.row.publication_id) return null;
-  const checks = await realmChecks(deps, realmId, context, before.row.space_id);
+  const checks = await realmChecks(deps, realmId, context);
   const after = await observe(deps, realmId, subjectId, context, checks);
   if (!after) return null;
   if (!same(before, after)) throw new AccessUnavailableError('contention');
@@ -251,7 +229,7 @@ export async function observePublicationPlacement(
     },
     component: after.component,
     async current() {
-      const freshChecks = await realmChecks(deps, realmId, context, after.row.space_id);
+      const freshChecks = await realmChecks(deps, realmId, context);
       const current = await observe(deps, realmId, subjectId, context, freshChecks);
       return current !== null && same(after, current);
     },
@@ -433,10 +411,8 @@ function response(
   return {
     realm: {
       realmId,
-      spaceId: row.space_id,
       contextId: row.context_id,
       title: titleValue(row.realm_title),
-      hostTitle: titleValue(row.space_title),
     },
     subject: {
       originalId: subjectId,
@@ -490,9 +466,6 @@ function boundedPreparation(preparation: ReturnType<typeof response>) {
     },
     () => {
       if (bounded.realm.title.state === 'available') bounded.realm.title = { state: 'unavailable' };
-    },
-    () => {
-      if (bounded.realm.hostTitle.state === 'available') bounded.realm.hostTitle = { state: 'unavailable' };
     },
   ];
   for (const fallback of fallbacks) {
@@ -551,7 +524,7 @@ export async function readPublicationPreparation(
     // A missing optional display dependency is explicit and carries no stale
     // label, media identifier, descriptor or rights metadata.
   }
-  const checks = await realmChecks(deps, realmId, context, before.row.space_id);
+  const checks = await realmChecks(deps, realmId, context);
   if (!(await subject.current())) throw new AccessUnavailableError('contention');
   if (summaryObservation && !(await summaryObservation.current())) throw new AccessUnavailableError('contention');
   const after = await observe(deps, realmId, subjectId, context, checks);

@@ -1,0 +1,375 @@
+import { Link } from '@tanstack/react-router';
+import { QueryClientContext, useQuery } from '@tanstack/react-query';
+import { useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { personalRead } from '../kernel/query';
+import { useSession } from '../session/query';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { PageHeading } from '../shell/page-heading';
+import { changeRealmSetup, readRealmSetup, resolveRealmSetupChoice, searchRealmSetupContexts } from './realm-actions';
+import { nativeContextChoiceSource } from './setup-context-native';
+import { RealmSetupForm, type SetupTransport } from './realm-setup-form';
+import { setupReaderMatches, type SetupSnapshot, type SetupFailure } from './realm-setup';
+import {
+  RealmSetupCallerLifetime,
+  RealmSetupCallerLifetimeContext,
+  type RealmSetupInitialAdmission,
+  claimRealmSetupInitialSnapshot,
+  realmSetupInitialAdmissionMatchesReader,
+  realmSetupInitialSnapshotMatches,
+  realmSetupSessionSource,
+  realmSetupInitialSnapshotAvailable,
+} from './realm-setup-lifetime';
+
+const noSubscribe = () => () => {};
+const noRevision = () => 0;
+const noHydrationSubscribe = () => () => {};
+const unavailable: SetupFailure = { kind: 'failure', reason: 'unavailable', status: 503 };
+const denied: SetupFailure = { kind: 'failure', reason: 'denied', status: 401 };
+
+function useHydrated() {
+  return useSyncExternalStore(
+    noHydrationSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+function sessionMatches(
+  cached: ReturnType<ReturnType<typeof realmSetupSessionSource>['read']>,
+  expected: { state: string; subject?: string | null | undefined; csrfToken: string | null },
+) {
+  return (
+    !!cached &&
+    cached.state === expected.state &&
+    (cached.subject ?? null) === (expected.subject ?? null) &&
+    (cached.csrfToken ?? null) === expected.csrfToken
+  );
+}
+
+export function RealmSetupPage({
+  initial,
+  admission,
+  realmId,
+}: {
+  initial: SetupSnapshot | SetupFailure;
+  admission?: RealmSetupInitialAdmission;
+  realmId?: string | undefined;
+}) {
+  const { csrfToken, state, subject } = useSession();
+  const hydrated = useHydrated();
+  const locale = getLocale();
+  const queryClient = useContext(QueryClientContext) ?? null;
+  const sessionSource = queryClient ? realmSetupSessionSource(queryClient) : null;
+  const sessionRevision = useSyncExternalStore(
+    sessionSource?.subscribe ?? noSubscribe,
+    sessionSource?.snapshot ?? noRevision,
+    sessionSource?.snapshot ?? noRevision,
+  );
+  const cached = sessionSource?.read();
+  const initialLoaderMatches = realmSetupInitialAdmissionMatchesReader(initial, admission);
+  const initialSessionMatches = realmSetupInitialSnapshotMatches(initial, sessionSource, cached, admission);
+  const sessionDataUpdateCount = sessionSource?.dataUpdateCount() ?? 0;
+  const sessionDataUpdatedAt = sessionSource?.dataUpdatedAt() ?? 0;
+  const sessionObservation = sessionSource?.observation();
+  const cacheMatches = sessionMatches(cached, { state, subject, csrfToken });
+  const readReady =
+    hydrated &&
+    !!queryClient &&
+    cacheMatches &&
+    sessionObservation?.status === 'success' &&
+    state === 'signed-in' &&
+    typeof subject === 'string' &&
+    subject.length > 0;
+  const commandReady = readReady && typeof csrfToken === 'string' && csrfToken.length > 0;
+  const targetRealmId = realmId ?? null;
+  const targetMismatch = !!realmId && initial.kind === 'ready' && initial.realm?.id !== realmId;
+  const initialIdentity = JSON.stringify(initial);
+  const boundary = useMemo(
+    () => ({}),
+    [
+      queryClient,
+      sessionSource,
+      sessionRevision,
+      sessionDataUpdateCount,
+      sessionDataUpdatedAt,
+      state,
+      subject,
+      csrfToken,
+      readReady,
+      commandReady,
+      locale,
+      targetRealmId,
+      initialIdentity,
+    ],
+  );
+  const activeBoundary = useRef(boundary);
+  activeBoundary.current = boundary;
+  const capturedSession = { state, subject, csrfToken };
+  const caller = useMemo(() => {
+    const valid = () => {
+      if (activeBoundary.current !== boundary || targetMismatch) return false;
+      if (!queryClient) return sessionSource === null;
+      if (!sessionSource || realmSetupSessionSource(queryClient) !== sessionSource) return false;
+      const current = sessionSource.read();
+      const observation = sessionSource.observation();
+      return (
+        observation.status === 'success' &&
+        sessionSource.snapshot() === sessionRevision &&
+        sessionSource.dataUpdateCount() === sessionDataUpdateCount &&
+        sessionSource.dataUpdatedAt() === sessionDataUpdatedAt &&
+        observation.errorUpdateCount === sessionObservation?.errorUpdateCount &&
+        observation.errorUpdatedAt === sessionObservation?.errorUpdatedAt &&
+        sessionMatches(current, capturedSession)
+      );
+    };
+    return new RealmSetupCallerLifetime(
+      {
+        targetRealmId,
+        subject: subject ?? null,
+        csrfToken,
+        readReady,
+        commandReady,
+        ready: commandReady,
+        locale,
+        sessionSource,
+        sessionRevision,
+        sessionDataUpdateCount,
+        sessionDataUpdatedAt,
+        sessionErrorUpdateCount: sessionObservation?.errorUpdateCount ?? 0,
+        sessionErrorUpdatedAt: sessionObservation?.errorUpdatedAt ?? 0,
+      },
+      valid,
+      sessionSource?.subscribe,
+    );
+  }, [
+    boundary,
+    queryClient,
+    sessionSource,
+    sessionRevision,
+    sessionDataUpdateCount,
+    sessionDataUpdatedAt,
+    state,
+    subject,
+    csrfToken,
+    readReady,
+    commandReady,
+    locale,
+    targetRealmId,
+    targetMismatch,
+  ]);
+
+  const transport = useMemo<SetupTransport>(() => {
+    let createdRealmId: string | null = null;
+    const readable = () => caller.binding.readReady && caller.current();
+    const writable = () => caller.binding.commandReady && caller.current();
+    const currentFailure = (): SetupFailure => (caller.current() ? denied : unavailable);
+    return {
+      contexts: nativeContextChoiceSource(
+        async (input) => {
+          const ticket = caller.ticket();
+          if (!readable()) return { kind: caller.current() && caller.binding.subject ? 'denied' : 'unavailable' };
+          const result = await searchRealmSetupContexts({
+            data: { query: input.query, ...(input.cursor !== undefined ? { cursor: input.cursor } : {}) },
+            ...(input.signal ? { signal: input.signal } : {}),
+          });
+          return caller.owns(ticket) && setupReaderMatches(result.reader, caller.binding.subject)
+            ? result
+            : { kind: 'unavailable' };
+        },
+        async (id) => {
+          const ticket = caller.ticket();
+          if (!readable()) return currentFailure();
+          const result = await resolveRealmSetupChoice({ data: { kind: 'context', id } });
+          return caller.owns(ticket) && setupReaderMatches(result.reader, caller.binding.subject)
+            ? result
+            : unavailable;
+        },
+        locale,
+      ),
+      command: async (data) => {
+        const ticket = caller.ticket();
+        if (!writable()) return currentFailure();
+        const expectedRealmId = targetRealmId ?? createdRealmId;
+        if (data.step === 'realm' ? expectedRealmId !== null : data.realmId !== expectedRealmId) return denied;
+        const result = csrfToken ? await changeRealmSetup({ data, headers: { 'X-CSRF-Token': csrfToken } }) : denied;
+        if (!caller.owns(ticket)) return unavailable;
+        if (result.kind === 'failure') return result;
+        if (data.step === 'realm') createdRealmId = result.realm.id;
+        else if (result.realm.id !== expectedRealmId) return unavailable;
+        return result;
+      },
+      read: async (id) => {
+        const ticket = caller.ticket();
+        if (!readable()) return currentFailure();
+        const requested = id ?? targetRealmId ?? createdRealmId ?? undefined;
+        if (targetRealmId && requested !== targetRealmId) return denied;
+        if (!targetRealmId && createdRealmId && requested !== createdRealmId) return denied;
+        if (!targetRealmId && !createdRealmId && id) return denied;
+        const result = await readRealmSetup({ data: requested ? { realmId: requested } : {} });
+        if (!caller.owns(ticket) || !setupReaderMatches(result.reader, caller.binding.subject)) return unavailable;
+        const expected = targetRealmId ?? createdRealmId;
+        if (expected && result.kind === 'ready' && result.realm?.id !== expected) return unavailable;
+        return result;
+      },
+      choice: async (kind, id) => {
+        const ticket = caller.ticket();
+        if (!readable()) return currentFailure();
+        const result = await resolveRealmSetupChoice({ data: { kind, id } });
+        if (!caller.owns(ticket) || !setupReaderMatches(result.reader, caller.binding.subject)) return unavailable;
+        if (!('kind' in result) && result.id !== id) return unavailable;
+        return result;
+      },
+    };
+  }, [caller, csrfToken, locale, targetRealmId]);
+
+  useEffect(() => {
+    if (hydrated) claimRealmSetupInitialSnapshot(initial);
+  }, [initial, hydrated]);
+  let formInitial: SetupSnapshot | SetupFailure;
+  if (!hydrated) formInitial = initialLoaderMatches && initialSessionMatches && !targetMismatch ? initial : unavailable;
+  else if (
+    readReady &&
+    initialLoaderMatches &&
+    initialSessionMatches &&
+    !targetMismatch &&
+    realmSetupInitialSnapshotAvailable(initial)
+  )
+    formInitial = initial;
+  else formInitial = targetMismatch ? denied : unavailable;
+
+  return (
+    <article className="mx-auto max-w-5xl space-y-6 text-foreground">
+      <PageHeading>{m.realm_setup_heading()}</PageHeading>
+      <RealmSetupCallerLifetimeContext.Provider value={caller}>
+        <RealmSetupForm key={caller.id} initial={formInitial} transport={transport} />
+      </RealmSetupCallerLifetimeContext.Provider>
+    </article>
+  );
+}
+
+/** Share the current native setup result without adding a second admission read. */
+export function useRealmSetupRead(realmId: string, enabled = true) {
+  const session = useSession();
+  const hydrated = useHydrated();
+  const queryClient = useContext(QueryClientContext) ?? null;
+  const sessionSource = queryClient ? realmSetupSessionSource(queryClient) : null;
+  const sessionRevision = useSyncExternalStore(
+    sessionSource?.subscribe ?? noSubscribe,
+    sessionSource?.snapshot ?? noRevision,
+    sessionSource?.snapshot ?? noRevision,
+  );
+  const cached = sessionSource?.read();
+  const dataUpdateCount = sessionSource?.dataUpdateCount() ?? 0;
+  const dataUpdatedAt = sessionSource?.dataUpdatedAt() ?? 0;
+  const observation = sessionSource?.observation();
+  const matches = sessionMatches(cached, session);
+  const readReady =
+    enabled &&
+    hydrated &&
+    !!queryClient &&
+    matches &&
+    observation?.status === 'success' &&
+    session.state === 'signed-in' &&
+    typeof session.subject === 'string' &&
+    session.subject.length > 0;
+  const boundary = useMemo(
+    () => ({}),
+    [
+      queryClient,
+      sessionSource,
+      sessionRevision,
+      dataUpdateCount,
+      dataUpdatedAt,
+      session.state,
+      session.subject,
+      session.csrfToken,
+      observation?.errorUpdateCount,
+      observation?.errorUpdatedAt,
+      realmId,
+    ],
+  );
+  const activeBoundary = useRef(boundary);
+  activeBoundary.current = boundary;
+  const current = () => {
+    if (!readReady || activeBoundary.current !== boundary || !queryClient || !sessionSource) return false;
+    const latest = sessionSource.read();
+    const latestObservation = sessionSource.observation();
+    return (
+      latestObservation.status === 'success' &&
+      realmSetupSessionSource(queryClient) === sessionSource &&
+      sessionSource.snapshot() === sessionRevision &&
+      sessionSource.dataUpdateCount() === dataUpdateCount &&
+      sessionSource.dataUpdatedAt() === dataUpdatedAt &&
+      latestObservation.errorUpdateCount === observation?.errorUpdateCount &&
+      latestObservation.errorUpdatedAt === observation?.errorUpdatedAt &&
+      sessionMatches(latest, session)
+    );
+  };
+  const queryKey = useMemo(
+    () =>
+      [
+        'realm-setup-entry',
+        realmId,
+        sessionSource?.id ?? null,
+        sessionRevision,
+        dataUpdateCount,
+        dataUpdatedAt,
+        observation?.errorUpdateCount ?? 0,
+        observation?.errorUpdatedAt ?? 0,
+        session.subject ?? null,
+      ] as const,
+    [
+      realmId,
+      sessionSource?.id,
+      sessionRevision,
+      dataUpdateCount,
+      dataUpdatedAt,
+      observation?.errorUpdateCount,
+      observation?.errorUpdatedAt,
+      session.subject,
+    ],
+  );
+  useEffect(() => () => queryClient?.removeQueries({ queryKey, exact: true }), [queryClient, queryKey]);
+  const { data, isError } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      if (!current()) throw new Error('Realm setup entry caller retired');
+      const result = await readRealmSetup({ data: { realmId } });
+      if (!current() || !setupReaderMatches(result.reader, session.subject ?? null))
+        throw new Error('Realm setup entry caller retired');
+      return result;
+    },
+    enabled: personalRead.enabled && readReady,
+    staleTime: 0,
+    retry: false,
+  });
+  return current() && !isError ? data : undefined;
+}
+
+function RealmSetupEntryLink({ realmId, read }: { realmId: string; read: SetupSnapshot | SetupFailure | undefined }) {
+  if (read?.kind !== 'ready' || !Object.values(read.permitted).some(Boolean)) return null;
+  return (
+    <Link
+      to="/realms/new"
+      search={{ realmId }}
+      className="inline-flex items-center text-primary underline underline-offset-4"
+    >
+      {m.realm_setup_entry()}
+    </Link>
+  );
+}
+
+function NativeRealmSetupEntry({ realmId }: { realmId: string }) {
+  const read = useRealmSetupRead(realmId);
+  return <RealmSetupEntryLink realmId={realmId} read={read} />;
+}
+
+/** Home shares its read; standalone entries retain their original guarded native reader. */
+export function RealmSetupEntry(props: { realmId: string; read?: SetupSnapshot | SetupFailure | undefined }) {
+  return 'read' in props ? (
+    <RealmSetupEntryLink realmId={props.realmId} read={props.read} />
+  ) : (
+    <NativeRealmSetupEntry realmId={props.realmId} />
+  );
+}

@@ -642,7 +642,7 @@ test.each(['ordinary', 'exact'] as const)(
     const spaceId = id(700);
     const community = {
       realmId,
-      spaceId,
+
       contextId: id(704),
       name: 'Reading Realm',
       description: '',

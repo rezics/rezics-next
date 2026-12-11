@@ -21,8 +21,7 @@ const { createAccess } = await import('../../src/access/index.ts');
 const { createRealmMembership } = await import('../../src/community/membership.ts');
 const { publish, reject, withdraw } = await import('../../src/community/publication.ts');
 const { createRealm, updateRealm } = await import('../../src/community/realm.ts');
-const { claimSpaceAddress } = await import('../../src/community/space-address.ts');
-const { createSpace, updateSpace } = await import('../../src/community/space.ts');
+const { claimRealmAddress } = await import('../../src/community/realm-address.ts');
 const { createPost, createThread, revisePost } = await import('../../src/content/commands.ts');
 const { EVENT_TYPES: EVENT_TYPESGetter, readBatch } = await import('../../src/events/log.ts');
 const EVENT_TYPES = EVENT_TYPESGetter();
@@ -50,9 +49,6 @@ const mounted = [
   'realm:manage',
   'realm:publish',
   'realm:read',
-  'space:create',
-  'space:manage',
-  'space:read',
   'subject:read',
   'thread:create',
   'thread:read',
@@ -65,15 +61,13 @@ const seenCommunity = [
   'com.rezics.community.realm.membership.terminalized.v1',
   'com.rezics.community.realm.membership.v1',
   'com.rezics.community.realm.updated.v1',
-  'com.rezics.community.space.address-activated.v1',
-  'com.rezics.community.space.address-changed.v1',
-  'com.rezics.community.space.address-claim-accepted.v1',
-  'com.rezics.community.space.address-claim-pending.v1',
-  'com.rezics.community.space.address-reserved.v1',
-  'com.rezics.community.space.created.v1',
-  'com.rezics.community.space.updated.v1',
+  'com.rezics.community.realm.address-activated.v1',
+  'com.rezics.community.realm.address-changed.v1',
+  'com.rezics.community.realm.address-claim-accepted.v1',
+  'com.rezics.community.realm.address-claim-pending.v1',
+  'com.rezics.community.realm.address-reserved.v1',
 ];
-const schemaOnly = ['com.rezics.community.space.address-reservation-skipped.v1'];
+const schemaOnly = ['com.rezics.community.realm.address-reservation-skipped.v1'];
 const contentCreated = [
   'com.rezics.content.post.created.v1',
   'com.rezics.content.revision.created.v1',
@@ -259,51 +253,13 @@ test('community and content commands leave a log readBatch decodes, each emitted
     deadlineNow: () => Date.now(),
   });
   await step('release', () => bootstrapRelease(pool, bundledRelease));
-  await step('grant space', () => f.grant(actor.accountId, root, 'space:create'));
   await step('grant realm', () => f.grant(actor.accountId, root, 'realm:create'));
-
-  const space = await step('create space', () =>
-    createSpace(deps(), actor, { title: 'Host Space', summary: 'A catalogue space' }, context()),
-  );
-  const spaceUpdated = await step('update space', () =>
-    updateSpace(
-      deps(),
-      actor,
-      { spaceId: space.value.spaceId, expectedHead: space.value.revisionId, title: 'Host Space revised' },
-      context(),
-    ),
-  );
-  const claimed = await step('claim address', () =>
-    claimSpaceAddress(
-      deps(),
-      actor,
-      { spaceId: space.value.spaceId, expectedHead: spaceUpdated.value.revisionId, address: 'cataloguealpha' },
-      context(),
-    ),
-  );
-  const moved = await step('claim replacement address', () =>
-    claimSpaceAddress(
-      deps(),
-      actor,
-      { spaceId: space.value.spaceId, expectedHead: claimed.value.revisionId, address: 'cataloguebeta' },
-      context(),
-    ),
-  );
-  await step('accept current address', () =>
-    claimSpaceAddress(
-      deps(),
-      actor,
-      { spaceId: space.value.spaceId, expectedHead: moved.value.revisionId, address: 'cataloguebeta' },
-      context(),
-    ),
-  );
 
   const realm = await step('create realm', () =>
     createRealm(
       deps(),
       actor,
       {
-        spaceId: space.value.spaceId,
         title: 'First Realm',
         summary: 'A community',
         visibility: 'public',
@@ -320,6 +276,31 @@ test('community and content commands leave a log readBatch decodes, each emitted
       context(),
     ),
   );
+  const claimed = await step('claim address', () =>
+    claimRealmAddress(
+      deps(),
+      actor,
+      { realmId: realm.value.realmId, expectedHead: realmUpdated.value.revisionId, address: 'cataloguealpha' },
+      context(),
+    ),
+  );
+  const moved = await step('claim replacement address', () =>
+    claimRealmAddress(
+      deps(),
+      actor,
+      { realmId: realm.value.realmId, expectedHead: claimed.value.revisionId, address: 'cataloguebeta' },
+      context(),
+    ),
+  );
+  await step('accept current address', () =>
+    claimRealmAddress(
+      deps(),
+      actor,
+      { realmId: realm.value.realmId, expectedHead: moved.value.revisionId, address: 'cataloguebeta' },
+      context(),
+    ),
+  );
+
   await step('grant join', () =>
     f.grant(actor.accountId, { route: routeOf(realm.value.realmId)!, id: realm.value.realmId }, 'realm:join'),
   );
@@ -486,12 +467,12 @@ test('community and content commands leave a log readBatch decodes, each emitted
   for (const type of [...seenCommunity, ...schemaOnly, ...contentCreated]) {
     for (const data of payloads.get(type) ?? []) rejectsExtra(type, data);
   }
-  const accepted = payloads.get('com.rezics.community.space.address-claim-accepted.v1') ?? [];
+  const accepted = payloads.get('com.rezics.community.realm.address-claim-accepted.v1') ?? [];
   expect(accepted.some((data) => !Object.hasOwn(data, 'revisionId'))).toBe(true);
   expect(accepted.some((data) => Object.hasOwn(data, 'revisionId'))).toBe(true);
-  const reserved = payloads.get('com.rezics.community.space.address-reserved.v1')?.[0];
+  const reserved = payloads.get('com.rezics.community.realm.address-reserved.v1')?.[0];
   if (!reserved) throw new Error('missing reserved address payload');
-  rejectsExtra('com.rezics.community.space.address-reservation-skipped.v1', reserved);
+  rejectsExtra('com.rezics.community.realm.address-reservation-skipped.v1', reserved);
   const joined = payloads.get('com.rezics.community.realm.membership.v1')?.[0];
   if (!joined) throw new Error('missing membership payload');
   rejectsExtra('com.rezics.community.realm.membership.v1', { ...joined, role: null });

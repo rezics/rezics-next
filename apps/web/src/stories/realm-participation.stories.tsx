@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { useState } from 'react';
 import { RealmParticipationView } from '../community/realm-participation';
 import { refreshRealmMembership } from '../community/realm-membership-queries';
-import type { MemberState } from '../community/space';
+import type { MemberState } from '../community/realm-page-model';
 import { FollowControl } from '../library/follow-control';
 import { m } from '../paraglide/messages.js';
 import { PatternStory } from './page';
@@ -148,7 +148,7 @@ export const IndependentUnfollow: Story = {
   render: () => (
     <>
       <Journey />
-      <section aria-label={m.space_follow_label()}>
+      <section aria-label={m.realm_follow_label()}>
         <FollowControl
           targetId="space-fixture"
           initial={{ state: 'ready', following: true }}

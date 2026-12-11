@@ -51,7 +51,7 @@ describe('moderation HTTP with migrated storage and current Access', () => {
       'realm:publish',
       'realm:participate',
       'realm:join',
-      'space:create',
+
       'realm:create',
       'statement:propose',
       'board:create',
@@ -88,7 +88,7 @@ describe('moderation HTTP with migrated storage and current Access', () => {
       access: fixture.access,
       writeRate: createWriteRateLimiter({ secret: 'moderation-http-fixture-secret-at-least-32-bytes' }),
     });
-    for (const action of ['space:create', 'realm:create'])
+    for (const action of [ 'realm:create'])
       await fixture.grant(fixture.actor, action, PLATFORM_RESOURCE);
     for (const action of ['subject:create', 'subject:read', 'statement:propose'])
       await fixture.grant(fixture.actor, action, { route: 0, id: GLOBAL_CONTEXT });
@@ -158,10 +158,8 @@ describe('moderation HTTP with migrated storage and current Access', () => {
     return result.body.thread;
   }
   async function createRealmBoard(title: string) {
-    const host = await call('POST', '/v1/spaces', { title: `${title} host`, summary: `${title} host` });
-    expect(host.response.status).toBe(201);
     const created = await call('POST', '/v1/realms', {
-      spaceId: host.body.space.spaceId,
+
       title,
       summary: `${title} summary`,
       visibility: 'public',

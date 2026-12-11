@@ -6,7 +6,7 @@ ALTER TABLE search.discovery_population
 ALTER TABLE search.discovery_population
   DROP CONSTRAINT discovery_population_owner_check,
   ADD CONSTRAINT discovery_population_owner_check
-    CHECK (owner IN ('accounts','semantic','collection','review','space'));
+    CHECK (owner IN ('accounts','semantic','collection','review','realm'));
 
 -- migrate:down
 -- Forward only: populated metadata frontiers and review continuation receipts are durable recovery state.

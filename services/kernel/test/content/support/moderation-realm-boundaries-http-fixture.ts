@@ -84,21 +84,12 @@ export async function moderationRealmFixture() {
         201,
       );
     }
-    const { space } = await checked<{ space: { spaceId: string } }>(
-      owner,
-      'POST',
-      '/v1/spaces',
-      {
-        title: 'Moderation boundary Space',
-      },
-      201,
-    );
     let { realm } = await checked<{ realm: Realm }>(
       owner,
       'POST',
       '/v1/realms',
       {
-        spaceId: space.spaceId,
+
         title: 'Protected moderation Realm',
         visibility: 'protected',
         contextId: personas.contextId,

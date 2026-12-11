@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import type { Account, CommunityDriver, Fixture, Realm, Space } from '../../../../specs/community-driver.ts';
+import type { Account, CommunityDriver, Fixture, Realm } from '../../../../specs/community-driver.ts';
 import {
   closeCommunityDrivers,
   createCommunityDriver,
@@ -40,13 +40,8 @@ async function json<T>(response: Response, status = 200): Promise<T> {
 }
 
 async function realm(visibility: 'public' | 'protected' = 'public') {
-  const { space } = await json<{ space: Space }>(
-    await call('POST', '/v1/spaces', fixture.owner, { title: 'Members host' }),
-    201,
-  );
   const { realm } = await json<{ realm: Realm }>(
     await call('POST', '/v1/realms', fixture.owner, {
-      spaceId: space.spaceId,
       title: 'Members Realm',
       visibility,
       contextId: fixture.contextId,
@@ -255,7 +250,7 @@ test.serial(
     const currentRealm = await realm();
     const roster = memberPath(currentRealm);
     const removal = `${roster}/${fixture.member.id}`;
-    const follow = `/v1/follows/${currentRealm.spaceId}`;
+    const follow = `/v1/follows/${currentRealm.realmId}`;
     const inspect = async () =>
       json<{
         viewer: { authority: string };

@@ -28,6 +28,9 @@ import { SHELF_TYPE_DIGEST_ENV } from '../../../src/library/shelf-type-keys.ts';
 import { actionCatalogue } from '../../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
+import { bindExecutionContract } from '../../../src/command/execution-contract.ts';
+import { historyExecutionPort } from '../../../src/history/application/index.ts';
+import { workExecutionPort } from '../../../src/work/selected-runtime.ts';
 import { readWorkerConfig, startWorker } from '../../../src/worker.ts';
 import { createAuthDatabase } from '../../support/auth-database.ts';
 import { dropTestDatabase } from '../../support/drop-test-database.ts';
@@ -442,7 +445,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
         const authorize = access.authorize.bind(access);
         access.authorize = (...args) => {
           const [, , action, resource] = args;
-          if (['collection:update', 'space:manage', 'account:manage'].includes(action))
+          if (['collection:update', 'realm:manage', 'account:manage'].includes(action))
             managementObserver?.({ action, resource: { route: resource.route, id: resource.id } });
           return commandTrace.authorize(action, () => authorize(...args));
         };
@@ -571,7 +574,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
     );
     await expectJson('Suspending fixture persona', suspend, 200);
 
-    workClient = await createWorkClient(databaseUrl);
+    workClient = bindExecutionContract(await createWorkClient(databaseUrl), workExecutionPort(), historyExecutionPort);
     let activeInternalCapture: CapturedStatements | undefined;
     restorePoolInstrumentation = instrumentLibraryPools(
       databaseUrl,

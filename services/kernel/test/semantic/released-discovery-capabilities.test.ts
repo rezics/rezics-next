@@ -146,32 +146,6 @@ test('scoped readonly Alice bearer uses the same native account and cannot write
   );
 }, 120_000);
 
-test('explicit named Space setup preserves native persona identity and independent unprivileged controls', async () => {
-  const body = { title: 'Discovery capability Space', summary: 'Native Global creation grant control' };
-  for (const persona of ['alice', 'bob'] as const)
-    problem(await fixture.request(persona, 'POST', '/v1/spaces', body, discoveryKey()), 403, 'forbidden');
-  const original = { ...fixture.personas.alice };
-  const before = await fixture.inspect<{ action: string; resource_id: string; route: number }>(
-    'SELECT * FROM access.resource_grant WHERE subject_id = $1 ORDER BY action',
-    [original.accountId],
-  );
-  await expect(fixture.setup.spaceCreation('invented' as 'alice')).rejects.toThrow();
-  await fixture.setup.spaceCreation('alice');
-  expect(fixture.personas.alice).toEqual(original);
-  const after = await fixture.inspect<{ action: string; resource_id: string; route: number }>(
-    'SELECT * FROM access.resource_grant WHERE subject_id = $1 ORDER BY action',
-    [original.accountId],
-  );
-  expect(after.rows.filter((row) => row.action !== 'space:create')).toEqual(before.rows);
-  expect(after.rows.filter((row) => row.action === 'space:create')).toMatchObject([
-    { route: 0, resource_id: '00000000-0000-8000-8000-000000000000', action: 'space:create' },
-  ]);
-  const created = status(await fixture.request('alice', 'POST', '/v1/spaces', body, discoveryKey()), 201);
-  expect(created.space).toMatchObject({ ...body, creator: original.accountId, state: 'active' });
-  problem(await fixture.request('bob', 'POST', '/v1/spaces', body, discoveryKey()), 403, 'forbidden');
-  expect(await openings()).toEqual(['collections', 'personal_library', 'reading_progress']);
-}, 120_000);
-
 test('discovery clock follows wall time until frozen and rejects invalid or overflowing advances without mutation', () => {
   const before = Date.now();
   const wall = fixture.clock.now();

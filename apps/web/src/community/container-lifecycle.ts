@@ -1,5 +1,5 @@
 /** Presentation boundary. Native admission and lifecycle policy belong to the kernel. */
-export type ContainerTarget = Readonly<{ kind: 'space' | 'realm'; id: string }>;
+export type ContainerTarget = Readonly<{ kind: 'realm'; id: string }>;
 export type LifecycleAction = 'remove' | 'restore';
 export type LifecycleRevision = { head: string; version: string };
 

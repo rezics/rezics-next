@@ -12,6 +12,7 @@ import { chosenLabels, isRecord, languageList } from './languages';
 export const littlePrinceRealm = {
   ...realmRecording.realm,
   state: 'active',
+  address: 'little-prince-readers',
   visibility: 'public',
   ownershipState: 'owned',
   orphanedAt: null,
@@ -20,21 +21,6 @@ export const littlePrinceRealm = {
   votes: { upvote: 1, downvote: -1 },
   presentation: { avatarMediaId: null, bannerMediaId: null, rules: null },
 } satisfies NativeRealmHomePage['realm'];
-
-export const littlePrinceSpace = {
-  state: 'active',
-  realmId: littlePrinceRealm.realmId,
-  spaceId: littlePrinceRealm.spaceId,
-  address: 'little-prince-readers',
-  title: 'The Little Prince Reading Room',
-  summary: 'Choose an edition, then share a first reading of The Little Prince.',
-  headRevisionId: '01a17ce8-2815-73b8-9de7-69f92d4fcfc3',
-  createdAt: littlePrinceRealm.createdAt,
-  creator: littlePrinceRealm.creator,
-  predecessor: null,
-  revisionCreatedAt: littlePrinceRealm.createdAt,
-  author: littlePrinceRealm.author,
-} satisfies NativeRealmHomePage['space'];
 
 const board = boardRecording.board;
 const thread = { ...threadRecording.thread, placeId: littlePrinceRealm.realmId } as ReadingPageResponse['thread'];
@@ -106,13 +92,11 @@ function publications(languages: readonly string[]): NativeRealmHomePage['public
 }
 
 function home(languages: readonly string[]): NativeRealmHomePage {
-  const { realmId, spaceId, contextId, title, summary } = littlePrinceRealm;
+  const { realmId, contextId, title, summary } = littlePrinceRealm;
   return {
     realm: littlePrinceRealm,
-    space: littlePrinceSpace,
     presentation: {
       realmId,
-      spaceId,
       contextId,
       name: title,
       description: summary,
@@ -121,7 +105,12 @@ function home(languages: readonly string[]): NativeRealmHomePage {
       rules: { state: 'none', value: null },
       members: { state: 'unknown', count: null, version: null },
     },
-    discussions: { state: 'current', complete: true, pinRevision: '0', threads: boards.items[0].recent.threads.map((row) => ({ ...row, pinned: false })) },
+    discussions: {
+      state: 'current',
+      complete: true,
+      pinRevision: '0',
+      threads: boards.items[0].recent.threads.map((row) => ({ ...row, pinned: false })),
+    },
     publications: publications(languages),
     viewer: { state: 'anonymous' },
     actions: { state: 'sign-in' },
@@ -134,13 +123,8 @@ const languagesOf = (request: Request) => new URL(request.url).searchParams.getA
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: `/v1/spaceAddresses/${littlePrinceSpace.address}`,
-    story: () => ({ status: 200, spaceId: littlePrinceSpace.spaceId }),
-  },
-  {
-    method: 'GET',
-    path: `/v1/spaces/${littlePrinceSpace.spaceId}`,
-    story: () => ({ status: 200, space: littlePrinceSpace }),
+    path: `/v1/realmAddresses/${littlePrinceRealm.address}`,
+    story: () => ({ status: 200, realmId: littlePrinceRealm.realmId }),
   },
   {
     method: 'GET',

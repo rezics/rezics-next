@@ -21,8 +21,8 @@ import { getLocale, type Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { subjectViewHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
-import type { RealmHome } from '../space';
-import { useSpacePageLifetime } from '../space-page-lifetime';
+import type { RealmHome } from '../realm-page-model';
+import { useRealmPageLifetime } from '../realm-page-lifetime';
 import { readRealmTags, realmTagAddress, type RealmTagAddress } from './tag-transport';
 
 export type RealmCommunityTag = Readonly<{
@@ -317,7 +317,7 @@ function CurrentRealmTags({
   const client = useQueryClient();
   const session = useSession();
   const admission = useOperationAdmission('realm.thread_tags');
-  const lifetime = useSpacePageLifetime();
+  const lifetime = useRealmPageLifetime();
   const pageCurrent = useSyncExternalStore(
     lifetime?.subscribe ?? standaloneSubscribe,
     lifetime?.current ?? standaloneCurrent,

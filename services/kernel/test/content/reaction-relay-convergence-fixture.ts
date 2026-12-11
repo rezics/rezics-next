@@ -248,12 +248,7 @@ export async function createReactionRelayBase(
       visibility: 'public' | 'protected',
       threadVisibility: 'published' | 'protected' = 'published',
     ): Promise<CreatedRealmTarget> => {
-      const space = await command<{ space: { spaceId: string } }>('POST', '/v1/spaces', {
-        title: `${title} space`,
-        summary: `${title} space summary`,
-      });
       const realm = await command<{ realm: { realmId: string; headRevisionId: string } }>('POST', '/v1/realms', {
-        spaceId: asString(space.space?.spaceId, 'Space id'),
         title,
         summary: `${title} summary`,
         visibility,

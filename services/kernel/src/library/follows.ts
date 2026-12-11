@@ -12,7 +12,7 @@ import {
   type CommandOutcome,
 } from '../command/command.ts';
 import type { KernelClock } from '../clock.ts';
-import { readSpace, spaceReadEligibility } from '../community/space.ts';
+import { allowRealmRead, readRealmSettingsHead, realmReadEligibility } from '../community/realm-read.ts';
 import { withConnection } from '../database/pool.ts';
 import { accessCheck } from '../request/access-check.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
@@ -98,7 +98,7 @@ class UnchangedFollow extends Error {
 
 class MembershipFollowEnded extends Error {}
 
-type MembershipFollowInput = { accountId: string; spaceId: string; stepKey: string };
+type MembershipFollowInput = { accountId: string; realmId: string; stepKey: string };
 type MembershipFollowSource = { realmId: string; reservationId: string };
 
 function followEvent(accountId: string, targetId: string): CommandEvent {
@@ -109,17 +109,17 @@ function followEvent(accountId: string, targetId: string): CommandEvent {
 export async function removeMembershipFollow(
   tx: CommandTransaction,
   accountId: string,
-  spaceId: string,
+  realmId: string,
 ): Promise<CommandEvent | null> {
   const route = routeOf(accountId);
   const command = currentCommand(tx);
-  if (route === null || command.partition !== partitionOf(route) || routeOf(spaceId) === null)
+  if (route === null || command.partition !== partitionOf(route) || routeOf(realmId) === null)
     throw new GrantDeniedError();
   const removed = await followMembershipRemovalPlan(
-    { route, account_id: accountId, target_id: spaceId },
+    { route, account_id: accountId, target_id: realmId },
     authoritativeTimeValue(command.time),
   ).run(tx);
-  return removed?.changed ? followEvent(accountId, spaceId) : null;
+  return removed?.changed ? followEvent(accountId, realmId) : null;
 }
 
 function requireAccount(actor: Actor): AccountActor {
@@ -133,7 +133,7 @@ function asTarget(value: FollowTarget): FollowTarget {
     typeof value.targetId !== 'string' ||
     (value.targetType !== 'subject' &&
       value.targetType !== 'collection' &&
-      value.targetType !== 'space' &&
+      value.targetType !== 'realm' &&
       value.targetType !== 'zone' &&
       value.targetType !== 'realm_category')
   ) {
@@ -189,22 +189,22 @@ export function createFollowCommands(config: FollowDeps) {
       attempt?.time ?? (await withConnection(pool, (client) => mintReadTime(deadlineClient(client, deadline), clock)));
     const route = routeOf(target.targetId);
     if (route === null) return null;
-    if (target.targetType === 'space') {
+    if (target.targetType === 'realm') {
       const identity = { route, id: target.targetId };
       const check = await accessCheck(
         access,
         actor,
-        'space:read',
+        'realm:read',
         {
           ...identity,
-          eligibility: spaceReadEligibility(identity),
+          eligibility: realmReadEligibility(identity),
         },
         context,
       );
       const allowed = await withConnection(pool, async (client) => {
         const db = deadlineClient(client, deadline);
-        if (!(await check(db, time))) return false;
-        return (await readSpace(db, target.targetId, authoritativeTimeValue(time))) !== null;
+        if (!(await allowRealmRead(check, db, time))) return false;
+        return (await readRealmSettingsHead(db, target.targetId, authoritativeTimeValue(time))) !== null;
       });
       return allowed ? target : null;
     }
@@ -231,7 +231,7 @@ export function createFollowCommands(config: FollowDeps) {
   ): Promise<FollowTarget> {
     const candidates: FollowTarget[] =
       typeof input === 'string'
-        ? (['collection', 'subject', 'space', 'zone', 'realm_category'] as const).map((targetType) => ({
+        ? (['collection', 'subject', 'realm', 'zone', 'realm_category'] as const).map((targetType) => ({
             targetId: input,
             targetType,
           }))
@@ -378,7 +378,7 @@ export function createFollowCommands(config: FollowDeps) {
     source: MembershipFollowSource,
   ): Promise<FollowWrite | null>;
   async function followForMembership(input: MembershipFollowInput, source?: MembershipFollowSource) {
-    const { accountId, spaceId, stepKey } = input;
+    const { accountId, realmId, stepKey } = input;
     const deadline = workStepDeadline();
     return withFollowWork(deadline, () =>
       withRequestDeadline(deadline, () =>
@@ -389,13 +389,14 @@ export function createFollowCommands(config: FollowDeps) {
               {
                 kind: 'library.follow.membership',
                 stepKey,
-                input: { accountId, spaceId },
+                input: { accountId, realmId },
                 followOperation: true,
                 deadline,
               },
               async (tx, command) => {
                 const route = routeOf(accountId)!;
                 if (source) {
+                  if (source.realmId !== realmId) throw new MembershipFollowEnded();
                   // The Library command shares the same account row that inverse release locks.
                   const current = await followMembershipReservationPlan({
                     route,
@@ -407,8 +408,8 @@ export function createFollowCommands(config: FollowDeps) {
                 }
                 const changed = await applyFollow(tx, route, {
                   accountId,
-                  targetId: spaceId,
-                  targetType: 'space',
+                  targetId: realmId,
+                  targetType: 'realm',
                   intent: 'implied',
                   reason: 'membership',
                   transactionId: command.transactionId,
@@ -417,13 +418,13 @@ export function createFollowCommands(config: FollowDeps) {
                 if (!changed) {
                   throw new UnchangedFollow();
                 }
-                const follow = await readStoredFollow(tx, route, accountId, spaceId);
+                const follow = await readStoredFollow(tx, route, accountId, realmId);
                 if (!follow) throw new Error('Follow write did not leave a row');
-                return { value: follow, events: [followEvent(accountId, spaceId)] };
+                return { value: follow, events: [followEvent(accountId, realmId)] };
               },
             ),
           accountId,
-          spaceId,
+          realmId,
           deadline,
         ),
       ),

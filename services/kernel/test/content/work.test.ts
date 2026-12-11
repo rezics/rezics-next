@@ -795,10 +795,9 @@ ON CONFLICT (route,media_id) DO UPDATE SET state='uploaded',actual_byte_count=EX
       return (await response.json()) as Record<string, any>;
     };
     const owner = system.actors.other;
-    const { space } = await call('/v1/spaces', { title: 'Work host', summary: '' }, owner.bearer);
     const { realm } = await call(
       '/v1/realms',
-      { spaceId: space.spaceId, title: 'Work Realm', summary: '', visibility: 'public', contextId: GLOBAL_CONTEXT },
+      {  title: 'Work Realm', summary: '', visibility: 'public', contextId: GLOBAL_CONTEXT },
       owner.bearer,
     );
     await grant(system, person.actor.accountId, realm.realmId, ['board:create'], owner.bearer);

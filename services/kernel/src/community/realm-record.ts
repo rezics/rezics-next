@@ -26,7 +26,7 @@ export function realmRecord(row: RealmRow): RealmView {
   return {
     ...realmContinuityView(row),
     realmId: row.realm_id,
-    spaceId: row.space_id,
+    address: row.address,
     state: row.state,
     visibility: row.visibility,
     contextId: row.context_id,

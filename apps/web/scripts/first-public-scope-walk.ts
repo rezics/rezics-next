@@ -754,17 +754,17 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
 }
 
 async function walkW31(ctx: CommunityWalkContext): Promise<unknown> {
-  const { realmId, spaceAddress } = ctx.seed;
+  const { realmId, realmAddress } = ctx.seed;
   const opened = await gotoPage(ctx.page, `${ctx.stack.web}/en/realms/${realmId}`);
-  const expected = spaceAddress ? `/en/spaces/${encodeURIComponent(spaceAddress)}` : `/en/realms/${realmId}`;
+  const expected = realmAddress ? `/en/realms/by-address/${encodeURIComponent(realmAddress)}` : `/en/realms/${realmId}`;
   if (opened.status !== 200 || new URL(opened.url).pathname !== expected)
     throw new Error(`The exact public Realm home returned HTTP ${opened.status} at ${opened.url}`);
-  await ctx.page.getByRole('heading', { name: 'First-public Web Space', exact: true }).waitFor({ state: 'visible' });
+  await ctx.page.getByRole('heading', { name: 'First-public Web Realm', exact: true }).waitFor({ state: 'visible' });
   const current = await kernel(ctx.stack, 'GET', `/v1/realms/${ctx.seed.realmId}`);
   const realm = current.value.realm as Json | undefined;
-  if (current.status !== 200 || realm?.realmId !== ctx.seed.realmId || realm.spaceId !== ctx.seed.spaceId)
-    throw new Error(`The exact public Realm and Space readback was missing (HTTP ${current.status})`);
-  const observed: Json = { opened: opened.url, realmId, spaceId: ctx.seed.spaceId, native: current.status };
+  if (current.status !== 200 || realm?.realmId !== ctx.seed.realmId)
+    throw new Error(`The exact public Realm readback was missing (HTTP ${current.status})`);
+  const observed: Json = { opened: opened.url, realmId, native: current.status };
   return withOwnerPage(ctx, opened.url, observed, async (page, enter) => {
     enter('Open current community management from the public Realm home');
     await page.getByRole('button', { name: 'Manage community', exact: true }).click();

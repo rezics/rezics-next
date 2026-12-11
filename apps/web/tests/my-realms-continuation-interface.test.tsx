@@ -11,7 +11,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { MyRealmsPageView } from '../src/community/my-realms-page';
-import type { MyRealmsPage } from '../src/community/space';
+import type { MyRealmsPage } from '../src/community/realm-page-model';
 import { m } from '../src/paraglide/messages.js';
 import { deLocalizeUrl, localizeUrl, overwriteGetLocale, setLocale } from '../src/paraglide/runtime.js';
 import { ClosedErrorPage } from '../src/shell/closed';

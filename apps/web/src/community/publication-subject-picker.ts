@@ -14,7 +14,7 @@ import {
   type HeaderSuggestionLoader,
 } from '../search/header-search/suggestions';
 import type { PublicationChange, PublicationOutcome } from './publication-controls';
-import type { PublishedSubject } from './space';
+import type { PublishedSubject } from './realm-page-model';
 
 /** Presentation of Search's disclosed response; Search remains the only suggestions producer. */
 export function publicationSubjectSearch(

@@ -8,7 +8,6 @@ export type NativeHttpActor = { bearer: string };
 export type NativeDiscussionBoard = {
   id: string;
   realmId: string;
-  spaceId: string;
   schemeId: string;
   conceptId: string;
   sourceIds: string[];
@@ -100,9 +99,9 @@ export async function grantAccountActions(
   }
 }
 
-/** Space, Realm and subject creation on the Global Context. Fixture creators that provision native
+/** Realm and subject creation on the Global Context. Fixture creators that provision native
  * sources receive these as ordinary receipts, the same way the media fixtures grant them. */
-export const NATIVE_CREATION_ACTIONS = ['space:create', 'realm:create', 'subject:create'] as const;
+export const NATIVE_CREATION_ACTIONS = [ 'realm:create', 'subject:create'] as const;
 
 export async function grantNativeCreationAuthority(
   kernel: NativeHttpKernel,
@@ -119,7 +118,7 @@ function resourceOf(id: string): { route: number; id: string } {
   return { route, id };
 }
 
-/** Space, Realm, scheme, concept and published Board through ordinary HTTP routes. */
+/** Realm, scheme, concept and published Board through ordinary HTTP routes. */
 export async function provisionNativeDiscussionBoard(
   kernel: NativeHttpKernel,
   creator: NativeHttpActor,
@@ -127,37 +126,11 @@ export async function provisionNativeDiscussionBoard(
     label: string;
     origin?: string;
     realmVisibility?: 'public' | 'protected';
-    /** Creator account that receives an ordinary space:manage receipt on the new Space. */
-    creatorAccountId?: string;
-    /** Grantor with `access:grant`; defaults to the Space creator. */
-    grantor?: NativeHttpActor;
+
   },
 ): Promise<NativeDiscussionBoard> {
   const origin = options.origin ?? 'https://content.test';
   const label = options.label;
-  const spaceBody = await expectCreated(
-    await command<{ space: { spaceId: string } }>(
-      kernel,
-      creator,
-      'POST',
-      '/v1/spaces',
-      { title: `${label} space`, summary: `${label} fixture` },
-      origin,
-    ),
-    201,
-    `${label} space creation`,
-  );
-  const spaceId = stringField(jsonObject(spaceBody.space, `${label} space`).spaceId, `${label} space id`);
-  if (options.creatorAccountId)
-    await grantAccountActions(
-      kernel,
-      options.grantor ?? creator,
-      resourceOf(spaceId),
-      options.creatorAccountId,
-      ['space:manage'],
-      origin,
-    );
-
   const realmBody = await expectCreated(
     await command<{ realm: { realmId: string; headRevisionId: string } }>(
       kernel,
@@ -165,7 +138,7 @@ export async function provisionNativeDiscussionBoard(
       'POST',
       '/v1/realms',
       {
-        spaceId,
+
         title: `${label} Realm`,
         summary: `${label} fixture`,
         visibility: 'public',
@@ -257,10 +230,9 @@ export async function provisionNativeDiscussionBoard(
   return {
     id: boardId,
     realmId,
-    spaceId,
     schemeId,
     conceptId,
-    sourceIds: [spaceId, realmId, schemeId, conceptId, boardId],
+    sourceIds: [realmId, schemeId, conceptId, boardId],
   };
 }
 

@@ -587,7 +587,7 @@ export function SubjectCommunityRegion({
   const currentPlace = currentContext
     ? currentContext.place.kind === 'global'
       ? m.prq_global({}, options)
-      : `${m.space_realm_heading({}, options)} · ${currentContext.place.title}`
+      : `${m.realm_resource_label({}, options)} · ${currentContext.place.title}`
     : undefined;
   const returnTo = currentHref
     ? communityRegionReturnTo({

@@ -219,16 +219,7 @@ try {
     (r) => r.status === 200,
   );
   const contextId: string | undefined = contexts?.body?.items?.[0]?.id ?? contexts?.body?.contexts?.[0]?.id;
-  const space = await attempt(
-    'manager: create Space',
-    () =>
-      api('/v1/spaces', {
-        token: managerToken,
-        method: 'POST',
-        body: { title: `Walk Space ${stamp}`, summary: 'Question walk fixture.' },
-      }),
-    (r) => r.status === 201,
-  );
+
   const realm = contextId
     ? await attempt(
         'manager: create public Realm',
@@ -236,12 +227,12 @@ try {
           api('/v1/realms', {
             token: managerToken,
             method: 'POST',
-            body: { spaceId: space?.body?.id, title: `Walk Realm ${stamp}`, visibility: 'public', contextId },
+            body: { title: `Walk Realm ${stamp}`, visibility: 'public', contextId },
           }),
         (r) => r.status === 201,
       )
     : undefined;
-  const realmId: string | undefined = realm?.body?.id;
+  const realmId: string | undefined = realm?.body?.realm?.realmId;
   if (!realmId) throw new Error('no Realm created; later steps need one');
 
   const label = `Walk clarity ${stamp}`;

@@ -113,22 +113,11 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.value).toEqual({ grant: body });
 }
 
-async function createSpace(holder: Person, title: string, key: string = crypto.randomUUID()) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: holder.bearer,
-    key,
-    body: { title, summary: `${title} summary` },
-  });
-  if (result.response.status !== 201) throw new Error(`space create failed: ${JSON.stringify(result.value)}`);
-  return result.value.space as { spaceId: string };
-}
-
-async function createRealm(holder: Person, spaceId: string, title: string) {
+async function createRealm(holder: Person, title: string, key: string = crypto.randomUUID()) {
   const result = await call('POST', '/v1/realms', {
     bearer: holder.bearer,
-    key: crypto.randomUUID(),
+    key,
     body: {
-      spaceId,
       title,
       summary: `${title} summary`,
       visibility: 'public',
@@ -159,7 +148,7 @@ function placedKeys(accountId: string): Placed[] {
   const byPartition = new Map<number, Placed[]>();
   for (let n = 0; n < 200_000; n++) {
     const key = `realm-votes-growth-${n}`;
-    const route = anchorRoute(routeKey, `${accountId}\ncommunity.space.create\n${key}`);
+    const route = anchorRoute(routeKey, `${accountId}\ncommunity.realm.create\n${key}`);
     const partition = partitionOf(route);
     const group = byPartition.get(partition) ?? [];
     group.push({ key, route, partition });
@@ -265,9 +254,8 @@ afterAll(async () => {
 });
 
 test.serial('a new Realm counts upvote as +1 and downvote as -1', async () => {
-  await grant(createHolder.accountId, ['realm:create', 'space:create']);
-  const space = await createSpace(createHolder, 'Vote create host');
-  const realm = await createRealm(createHolder, space.spaceId, 'Counted Realm');
+  await grant(createHolder.accountId, ['realm:create']);
+  const realm = await createRealm(createHolder, 'Counted Realm');
   const route = routeOf(realm.realmId);
   expect(route).not.toBeNull();
   const unknown = newId(route!);
@@ -293,9 +281,8 @@ test.serial('a new Realm counts upvote as +1 and downvote as -1', async () => {
 });
 
 test.serial('a Realm update keeps its votes on the new head', async () => {
-  await grant(updateHolder.accountId, ['realm:create', 'space:create']);
-  const space = await createSpace(updateHolder, 'Vote update host');
-  const created = await createRealm(updateHolder, space.spaceId, 'Updated Realm');
+  await grant(updateHolder.accountId, ['realm:create']);
+  const created = await createRealm(updateHolder, 'Updated Realm');
   const moved = await updateRealm(updateHolder, created, 'Head moved once');
   expect(moved.headRevisionId).not.toBe(created.headRevisionId);
   expect(moved.predecessor).toBe(created.headRevisionId);
@@ -351,12 +338,11 @@ test.serial('a Realm update keeps its votes on the new head', async () => {
 test.serial(
   'readRealmVotes reads many Realms with one statement per partition and stays within its bound as Realms grow',
   async () => {
-    await grant(growthHolder.accountId, ['realm:create', 'space:create']);
+    await grant(growthHolder.accountId, ['realm:create']);
     const placed = placedKeys(growthHolder.accountId);
     const realms: RealmBody[] = [];
     for (const [index, slot] of placed.entries()) {
-      const space = await createSpace(growthHolder, `Vote growth host ${index}`, slot.key);
-      const realm = await createRealm(growthHolder, space.spaceId, `Vote growth Realm ${index}`);
+      const realm = await createRealm(growthHolder, `Vote growth Realm ${index}`, slot.key);
       expect(routeOf(realm.realmId)).toBe(slot.route);
       realms.push(realm);
     }
@@ -383,38 +369,15 @@ test.serial(
         hotPartition: shared,
         hotShare: 1,
         rows: ({ route }) => {
-          const spaceId = newId(route);
           const realmId = newId(route);
           const revisionId = newId(route);
           const at = '2026-10-25T00:00:00.000Z';
           return {
-            'community.space': [
-              {
-                route,
-                space_id: spaceId,
-                state: 'active',
-                head_revision_id: revisionId,
-                created_at: at,
-                creator: growthHolder.accountId,
-              },
-            ],
-            'community.space_revision': [
-              {
-                route,
-                space_id: spaceId,
-                revision_id: revisionId,
-                predecessor: null,
-                title: 'Neighbour',
-                summary: '',
-                created_at: at,
-                author: growthHolder.accountId,
-              },
-            ],
             'community.realm': [
               {
                 route,
                 realm_id: realmId,
-                space_id: spaceId,
+
                 state: 'active',
                 visibility: 'public',
                 context_id: GLOBAL_CONTEXT,

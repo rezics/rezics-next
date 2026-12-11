@@ -2,24 +2,24 @@ import type { CommunityAmbient } from './ambient.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { registerDiscoveryWork } from './discovery-register.ts';
 import {
-  publishNativeSpaceDiscoveryWitness,
-  registerNativeSpaceDiscoveryTupleProducer,
-} from './space-discovery-publisher.ts';
+  publishNativeRealmDiscoveryWitness,
+  registerNativeRealmDiscoveryTupleProducer,
+} from './realm-discovery-publisher.ts';
 import {
-  initializeSpaceDiscoveryDependencies,
-  nextSpaceDiscoveryDependencyInstall,
-} from './space-discovery-dependencies.ts';
+  initializeRealmDiscoveryDependencies,
+  nextRealmDiscoveryDependencyInstall,
+} from './realm-discovery-dependencies.ts';
 import {
-  nextSpaceDiscoveryTupleWitnessWork,
-  repairSpaceDiscoveryTupleWitness,
-} from './space-discovery-source-fences.ts';
+  nextRealmDiscoveryTupleWitnessWork,
+  repairRealmDiscoveryTupleWitness,
+} from './realm-discovery-source-fences.ts';
 import {
-  drainSpaceDiscoveryFrontier,
-  openSpaceDiscoveryFrontier,
-  pendingSpaceDiscoveryFrontiers,
-  type SpaceDiscoveryFrontier,
-} from './space-discovery-frontier.ts';
-import { SPACE_DISCOVERY_INVALIDATED } from './space-discovery-events.ts';
+  drainRealmDiscoveryFrontier,
+  openRealmDiscoveryFrontier,
+  pendingRealmDiscoveryFrontiers,
+  type RealmDiscoveryFrontier,
+} from './realm-discovery-frontier.ts';
+import { REALM_DISCOVERY_INVALIDATED } from './realm-discovery-events.ts';
 import { maintainRealmMemberCounts, nextRealmMemberCountHome } from './member-count.ts';
 import { PARTITIONS, partitionOf } from '../route/route.ts';
 import { registerCommunityAccountErasureWork } from './account-erasure.ts';
@@ -75,11 +75,11 @@ export function registerCommunityWork({ pool, client, clock }: WorkContext): voi
   const follow = DBOS.registerStep(
     async (
       accountId: string,
-      spaceId: string,
+      realmId: string,
       stepKey: string,
       membership: { realmId: string; reservationId: string },
     ) => {
-      await follows.followForMembership({ accountId, spaceId, stepKey }, membership);
+      await follows.followForMembership({ accountId, realmId, stepKey }, membership);
     },
     { name: 'community.join.follow', ...COMMAND_STEP_RETRIES },
   );
@@ -95,7 +95,7 @@ export function registerCommunityWork({ pool, client, clock }: WorkContext): voi
       await enqueueJoin(input, childId);
       const result = await DBOS.retrieveWorkflow<MembershipWorkResult>(childId).getResult();
       if (result?.status !== 'completed') throw new Error('Realm membership did not complete');
-      await follow(input.memberAccountId, input.spaceId, `${DBOS.workflowID!}:follow`, {
+      await follow(input.memberAccountId, input.realmId, `${DBOS.workflowID!}:follow`, {
         realmId: input.realmId,
         reservationId: result.reservationId,
       });
@@ -125,7 +125,7 @@ export function createCommunityWorkModule(ambient: CommunityAmbient): WorkModule
           client: context.client,
         }) as Effect[],
       );
-      await registerSpaceDiscoveryDependencies(context);
+      await registerRealmDiscoveryDependencies(context);
       registerCommunityWork(context);
       // Use the existing maintenance queue and native command segments. DBOS
       // retains partition locators/continuation only; source progress stays native.
@@ -189,96 +189,96 @@ export function createCommunityWorkModule(ambient: CommunityAmbient): WorkModule
   };
 }
 
-const SPACE_DEPENDENCY_UPKEEP = 'community.space-dependencies.upkeep';
+const REALM_DEPENDENCY_UPKEEP = 'community.realm-dependencies.upkeep';
 
 /** A workflow performs at most twenty native pages. Continuations and periodic
  * recovery carry locators only; the durable owner frontier decides completion.
  */
-async function registerSpaceDiscoveryDependencies(context: WorkContext): Promise<void> {
+async function registerRealmDiscoveryDependencies(context: WorkContext): Promise<void> {
   // Register authored provenance before Search starts choosing its physical population.
   // Native upkeep still owns the installation census, tuple repairs and recovery.
   if (!context.drainOriginals) {
     try {
-      await registerNativeSpaceDiscoveryTupleProducer(context.pool);
+      await registerNativeRealmDiscoveryTupleProducer(context.pool);
     } catch (error) {
       if (!(error instanceof CommandUnavailableError)) throw error;
       // A fenced or busy native command can be retried by the existing upkeep.
     }
   }
-  const drain = DBOS.registerStep((key: SpaceDiscoveryFrontier) => drainSpaceDiscoveryFrontier(context.pool, key), {
-    name: 'community.space-dependencies.drain',
+  const drain = DBOS.registerStep((key: RealmDiscoveryFrontier) => drainRealmDiscoveryFrontier(context.pool, key), {
+    name: 'community.realm-dependencies.drain',
     ...COMMAND_STEP_RETRIES,
   });
-  const enqueueFrontier = async (key: SpaceDiscoveryFrontier) => {
+  const enqueueFrontier = async (key: RealmDiscoveryFrontier) => {
     await context.client.enqueue(
       {
-        workflowName: 'community.space-dependencies.continue',
+        workflowName: 'community.realm-dependencies.continue',
         queueName: 'maintenance',
-        workflowID: `space-dependencies:${createHash('sha256').update(`${DBOS.workflowID}:${key.obligation}`).digest('hex')}`,
+        workflowID: `realm-dependencies:${createHash('sha256').update(`${DBOS.workflowID}:${key.obligation}`).digest('hex')}`,
         workflowIDReusePolicy: 'return-existing',
       },
       key,
     );
   };
   const enqueue = DBOS.registerStep(enqueueFrontier, {
-    name: 'community.space-dependencies.enqueue',
+    name: 'community.realm-dependencies.enqueue',
     ...COMMAND_STEP_RETRIES,
   });
   DBOS.registerWorkflow(
-    async (key: SpaceDiscoveryFrontier) => {
+    async (key: RealmDiscoveryFrontier) => {
       for (let page = 0; page < 20; page++) {
         if ((await drain(key)) !== 'draining') return;
       }
       await enqueue(key);
     },
-    { name: 'community.space-dependencies.continue' },
+    { name: 'community.realm-dependencies.continue' },
   );
   context.addEffects([
     {
-      name: 'community_space_dependency_frontiers',
-      types: [SPACE_DISCOVERY_INVALIDATED],
+      name: 'community_realm_dependency_frontiers',
+      types: [REALM_DISCOVERY_INVALIDATED],
       async run(event) {
-        const key = await openSpaceDiscoveryFrontier(context.pool, event);
+        const key = await openRealmDiscoveryFrontier(context.pool, event);
         if (key) await enqueueFrontier(key);
       },
     },
   ]);
   const initialize = DBOS.registerStep(
     async () => {
-      const partition = await nextSpaceDiscoveryDependencyInstall(context.pool);
+      const partition = await nextRealmDiscoveryDependencyInstall(context.pool);
       if (partition === null) return false;
-      await initializeSpaceDiscoveryDependencies(context.pool, partition);
+      await initializeRealmDiscoveryDependencies(context.pool, partition);
       return true;
     },
-    { name: 'community.space-dependencies.initialize', ...COMMAND_STEP_RETRIES },
+    { name: 'community.realm-dependencies.initialize', ...COMMAND_STEP_RETRIES },
   );
   const repairTupleWitness = DBOS.registerStep(
     async () => {
-      const locator = await nextSpaceDiscoveryTupleWitnessWork(context.pool);
+      const locator = await nextRealmDiscoveryTupleWitnessWork(context.pool);
       if (!locator) return false;
-      await repairSpaceDiscoveryTupleWitness(context.pool, partitionOf(locator.route), locator.spaceId);
+      await repairRealmDiscoveryTupleWitness(context.pool, partitionOf(locator.route), locator.realmId);
       return true;
     },
-    { name: 'community.space-dependencies.tuple-witness', ...COMMAND_STEP_RETRIES },
+    { name: 'community.realm-dependencies.tuple-witness', ...COMMAND_STEP_RETRIES },
   );
-  const recover = DBOS.registerStep(() => pendingSpaceDiscoveryFrontiers(context.pool), {
-    name: 'community.space-dependencies.recover',
+  const recover = DBOS.registerStep(() => pendingRealmDiscoveryFrontiers(context.pool), {
+    name: 'community.realm-dependencies.recover',
     ...COMMAND_STEP_RETRIES,
   });
-  const publishNativeWitness = DBOS.registerStep(() => publishNativeSpaceDiscoveryWitness(context.pool), {
-    name: 'community.space-dependencies.publish-native-witness',
+  const publishNativeWitness = DBOS.registerStep(() => publishNativeRealmDiscoveryWitness(context.pool), {
+    name: 'community.realm-dependencies.publish-native-witness',
     ...COMMAND_STEP_RETRIES,
   });
   const continueInitialization = DBOS.registerStep(
     async () => {
       await context.client.enqueue({
-        workflowName: SPACE_DEPENDENCY_UPKEEP,
+        workflowName: REALM_DEPENDENCY_UPKEEP,
         queueName: 'maintenance',
-        workflowID: `space-dependencies:init:${createHash('sha256').update(DBOS.workflowID!).digest('hex')}`,
+        workflowID: `realm-dependencies:init:${createHash('sha256').update(DBOS.workflowID!).digest('hex')}`,
         workflowIDReusePolicy: 'return-existing',
       });
     },
-    { name: 'community.space-dependencies.initialize-next', ...COMMAND_STEP_RETRIES },
+    { name: 'community.realm-dependencies.initialize-next', ...COMMAND_STEP_RETRIES },
   );
   DBOS.registerWorkflow(
     async () => {
@@ -292,12 +292,12 @@ async function registerSpaceDiscoveryDependencies(context: WorkContext): Promise
       }
       await continueInitialization();
     },
-    { name: SPACE_DEPENDENCY_UPKEEP },
+    { name: REALM_DEPENDENCY_UPKEEP },
   );
   await context.client.applySchedules([
     {
-      scheduleName: 'community.space-dependencies.every-minute',
-      workflowName: SPACE_DEPENDENCY_UPKEEP,
+      scheduleName: 'community.realm-dependencies.every-minute',
+      workflowName: REALM_DEPENDENCY_UPKEEP,
       schedule: '* * * * *',
       queueName: 'maintenance',
       cronTimezone: 'UTC',
@@ -306,9 +306,9 @@ async function registerSpaceDiscoveryDependencies(context: WorkContext): Promise
   ]);
   // Provision the first upkeep during registration. Every executor converges on the same durable launch.
   await context.client.enqueue({
-    workflowName: SPACE_DEPENDENCY_UPKEEP,
+    workflowName: REALM_DEPENDENCY_UPKEEP,
     queueName: 'maintenance',
-    workflowID: `${SPACE_DEPENDENCY_UPKEEP}:bootstrap`,
+    workflowID: `${REALM_DEPENDENCY_UPKEEP}:bootstrap`,
     workflowIDReusePolicy: 'return-existing',
   });
 }

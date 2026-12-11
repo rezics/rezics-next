@@ -227,16 +227,13 @@ beforeAll(async () => {
     ).status,
   ).toBe(200);
   await grant(governance, owner, PLATFORM_RESOURCE.id, {
-    actions: ['access:grant', 'context:create', 'realm:create', 'space:create', 'subject:create'],
+    actions: ['access:grant', 'context:create', 'realm:create', 'subject:create'],
   });
   const context = await setupCall('POST', '/v1/contexts', owner, { labels: { en: 'Realm editorial Context' } });
   expect(context.status).toBe(201);
   expect(context.body.context.kind).toBe('community');
   contextId = context.body.context.id;
-  const space = await setupCall('POST', '/v1/spaces', owner, { title: 'Context host', summary: '' });
-  expect(space.status).toBe(201);
   const realm = await setupCall('POST', '/v1/realms', owner, {
-    spaceId: space.body.space.spaceId,
     title: 'Context Realm',
     summary: '',
     visibility: 'protected',

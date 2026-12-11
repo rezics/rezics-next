@@ -32,7 +32,6 @@ function retained(day: string, cutoff: string): boolean {
 
 type CachedThread = {
   board_id: string;
-  space_id: string;
   source_route: number;
   creation_day: string;
   source_version: string;
@@ -50,7 +49,6 @@ async function thread(
     source.realmEpoch !== record.realmEpoch ||
     routeOf(source.threadId) !== source.sourceRoute ||
     routeOf(source.boardId) === null ||
-    routeOf(source.spaceId) === null ||
     !/^\d{4}-\d\d-\d\d$/.test(source.creationDay) ||
     !Number.isFinite(Date.parse(`${source.creationDay}T00:00:00Z`)) ||
     new Date(`${source.creationDay}T00:00:00Z`).toISOString().slice(0, 10) !== source.creationDay ||
@@ -63,7 +61,7 @@ async function thread(
   const key = [record.realmId, record.realmEpoch, source.threadId];
   const old = (
     await tx.query<CachedThread>(
-      `SELECT board_id,space_id,source_route,creation_day::text,source_version,contributing
+      `SELECT board_id,source_route,creation_day::text,source_version,contributing
     FROM community.discovery_thread WHERE route=0 AND realm_id=$1 AND realm_epoch=$2 AND thread_id=$3`,
       key,
     )
@@ -71,7 +69,6 @@ async function thread(
   if (
     old &&
     (old.board_id !== source.boardId ||
-      old.space_id !== source.spaceId ||
       old.source_route !== source.sourceRoute ||
       old.creation_day !== source.creationDay)
   )
@@ -83,18 +80,10 @@ async function thread(
   const change = BigInt(Number(source.contributing) - Number(old?.contributing ?? false));
   await tx.query(
     `INSERT INTO community.discovery_thread
-    (route,realm_id,realm_epoch,thread_id,board_id,space_id,source_route,creation_day,source_version,contributing)
-    VALUES(0,$1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(route,realm_id,realm_epoch,thread_id)
+    (route,realm_id,realm_epoch,thread_id,board_id,source_route,creation_day,source_version,contributing)
+    VALUES(0,$1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(route,realm_id,realm_epoch,thread_id)
     DO UPDATE SET source_version=EXCLUDED.source_version,contributing=EXCLUDED.contributing`,
-    [
-      ...key,
-      source.boardId,
-      source.spaceId,
-      source.sourceRoute,
-      source.creationDay,
-      source.sourceVersion,
-      source.contributing,
-    ],
+    [...key, source.boardId, source.sourceRoute, source.creationDay, source.sourceVersion, source.contributing],
   );
   const bucket = [record.realmId, record.realmEpoch, source.boardId, source.creationDay, change.toString()];
   if (change < 0n) {

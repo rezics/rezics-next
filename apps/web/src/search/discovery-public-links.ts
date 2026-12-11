@@ -1,3 +1,4 @@
+import { realmHomePath } from '../community/realm-destination';
 import { threadLocation } from '../threads/thread-href';
 /** Build local owner routes from the current, already admitted summary fields. */
 export function discoveryCollectionHref(id: string, locale: string): string {
@@ -8,6 +9,6 @@ export function discoveryReviewHref(id: string, title: string | null, locale: st
   return threadLocation(locale, { id, title });
 }
 
-export function discoverySpaceHref(address: string, locale: string): string {
-  return `/${encodeURIComponent(locale)}/spaces/${encodeURIComponent(address)}`;
+export function discoveryRealmHref(id: string, address: string | null, locale: string): string {
+  return `/${encodeURIComponent(locale)}${realmHomePath(id, address)}`;
 }

@@ -1,6 +1,6 @@
 -- Exact immutable source by its primary key. Keep timestamps out of the commitment.
 SELECT o.route, o.operation_id::text AS operation_id, o.kind, o.realm_id::text AS realm_id,
-       o.space_id::text AS space_id, o.member_account_id::text AS member_account_id,
+       o.member_account_id::text AS member_account_id,
        o.reservation_id::text AS reservation_id, o.ban_id::text AS ban_id,
        o.initiator_account_id::text AS initiator_account_id, o.actor_client_id, o.actor_scopes,
        o.actor_requested_by, o.actor_authn_epoch, o.recorded_transaction_id::text AS recorded_transaction_id,

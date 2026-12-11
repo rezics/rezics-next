@@ -1,7 +1,6 @@
 import { NATIVE_CONTAINER_ACTIONS } from './actions.ts';
 import { realmViewerActionResource } from './realm-read.ts';
 import { communityRoutes, type CommunityRouteDependencies } from './routes.ts';
-import { spaceViewerActionResource } from './space-read.ts';
 import type { CommunityAmbient } from './ambient.ts';
 
 /**
@@ -14,10 +13,7 @@ export function createCommunityHttpDeclaration(ambient: CommunityAmbient) {
     name: 'community' as const,
     ambient,
     actions: NATIVE_CONTAINER_ACTIONS,
-    viewerResources: [
-      ['community.realm', realmViewerActionResource],
-      ['community.space', spaceViewerActionResource],
-    ] as const,
+    viewerResources: [['community.realm', realmViewerActionResource]] as const,
     routes(
       app: Parameters<typeof communityRoutes>[0],
       dependencies: Omit<CommunityRouteDependencies, keyof CommunityAmbient>,

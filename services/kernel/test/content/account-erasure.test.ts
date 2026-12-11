@@ -364,12 +364,8 @@ beforeAll(async () => {
   png = await sharp({ create: { width: 32, height: 32, channels: 3, background: '#234567' } })
     .png()
     .toBuffer();
-  const { space } = await call<{ space: { spaceId: string } }>(staff(), 'POST', '/v1/spaces', {
-    title: 'Account erasure space',
-    summary: '',
-  });
   const { realm } = await call<{ realm: { realmId: string; headRevisionId: string } }>(staff(), 'POST', '/v1/realms', {
-    spaceId: space.spaceId,
+
     title: 'Account erasure realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,

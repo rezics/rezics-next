@@ -16,8 +16,7 @@ const growingRelations = [
   'access.resource_role_grant',
   'community.realm_member',
   'community.realm_member_terminal',
-  'community.space',
-  'community.space_revision',
+
   'community.realm',
   'community.realm_revision',
   'community.realm_ban',
@@ -67,11 +66,8 @@ async function command<T>(
 }
 
 async function makeProtectedRealm(): Promise<{ realm: Realm; boardId: string }> {
-  const spaceValue = await command<{ space: { spaceId: string } }>(fixture.owner, 'POST', '/v1/spaces', {
-    title: 'Protected point-read host',
-  });
   const realmValue = await command<{ realm: Realm }>(fixture.owner, 'POST', '/v1/realms', {
-    spaceId: spaceValue.space.spaceId,
+
     title: 'Protected point-read Realm',
     summary: 'Growth test Realm',
     visibility: 'protected',

@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useSession } from '../session/query';
-import { changeRealmBan, readRealmBans, resolveRealmBanTarget } from './space-actions';
+import { changeRealmBan, readRealmBans, resolveRealmBanTarget } from './realm-actions';
 import { getLocale } from '../paraglide/runtime.js';
 import { CommunityManagementContext } from './community-management';
 import { RealmBansControl } from './realm-bans-control';

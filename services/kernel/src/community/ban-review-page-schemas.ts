@@ -51,8 +51,6 @@ const context = t.Union([
     {
       state: t.Literal('available'),
       realmTitle: t.String({ maxLength: 1024 }),
-      spaceId: id,
-      spaceTitle: t.String({ maxLength: 1024 }),
     },
     closed,
   ),

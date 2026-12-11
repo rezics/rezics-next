@@ -1,11 +1,7 @@
 import type { CommunityRealmReading } from '../contract/visit';
 import type { PublicationPrepare } from '../realm-publication-preparation';
 import type { PublicationSend } from '../publication-subject-picker';
-import {
-  changeRealmPublication,
-  readRealmPublications,
-  readRealmPublicationPreparation,
-} from '../space-actions';
+import { changeRealmPublication, readRealmPublications, readRealmPublicationPreparation } from '../realm-actions';
 import { nativeRealmHomeShelves, type NativeRealmHomeOperations } from '../realm-home-native';
 
 /** Bind installed BFF/native producers without changing operations, credentials, windows or acknowledgements. */

@@ -4,39 +4,39 @@ import type { Access } from '../../src/request/access.ts';
 import type { CollectionDiscoverySource } from '../../src/library/collection-discovery-source.ts';
 import { createDiscoveryOwnerAdapters } from '../../src/composition/discovery-adapters.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import type { SpaceDiscoveryAdapter } from '../../src/search/space-discovery.ts';
+import type { RealmDiscoveryAdapter } from '../../src/search/realm-discovery.ts';
 
-test('Space metadata uses the native source position as its discovery revision', async () => {
-  const spaceId = newId(16);
+test('Realm metadata uses the native source position as its discovery revision', async () => {
+  const realmId = newId(16);
   const revisionId = newId(17);
-  const partition = partitionOf(routeOf(spaceId)!);
-  const spaces = [
+  const partition = partitionOf(routeOf(realmId)!);
+  const realms = [
     {
-      id: spaceId,
-      realmId: null,
+      id: realmId,
+
       address: null,
-      title: 'Current Space',
-      realmTitle: null,
-      name: 'Current Space',
+      title: 'Current Realm',
+
+      name: 'Current Realm',
       description: 'Current description',
       revision: revisionId,
     },
   ];
-  const space = {
+  const realm = {
     owner: 'content',
-    kind: 'space',
+    kind: 'realm',
     source: {
       async dependencies() {
         return { state: 'ready' };
       },
       async read() {
-        return { partition, position: 44n, spaces };
+        return { partition, position: 44n, realms };
       },
       async count() {
-        return { partition, position: 44n, count: spaces.length };
+        return { partition, position: 44n, count: realms.length };
       },
       async page() {
-        return { partition, position: 44n, spaces, next: null };
+        return { partition, position: 44n, realms, next: null };
       },
     },
     async hydrate() {
@@ -46,9 +46,9 @@ test('Space metadata uses the native source position as its discovery revision',
       return [];
     },
     async preparePage() {
-      throw new Error('Space metadata producer does not prepare native pages');
+      throw new Error('Realm metadata producer does not prepare native pages');
     },
-  } as unknown as SpaceDiscoveryAdapter;
+  } as unknown as RealmDiscoveryAdapter;
   const collectionSource: CollectionDiscoverySource = {
     async read(partition) {
       return { status: 'available', stamp: { partition, epoch: 0, position: '0' }, items: [] };
@@ -71,10 +71,10 @@ test('Space metadata uses the native source position as its discovery revision',
     access: {} as Access,
     clock: () => new Date(0),
     collectionSource,
-    space,
+    realm,
   });
 
-  const page = await adapters.metadataProducers.space!.page(partition, null, null, 10);
+  const page = await adapters.metadataProducers.realm!.page(partition, null, null, 10);
   expect(page.records[0]?.revision).toBe(44n);
-  expect(spaces[0]?.revision).toBe(revisionId);
+  expect(realms[0]?.revision).toBe(revisionId);
 });

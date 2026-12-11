@@ -67,9 +67,6 @@ async function fixture(pool: Pool, admin: Pool) {
   const ids = [newId(0x1234), newId(0x2345)];
   const approvals = new Set(ids);
   const actions = [
-    'space:create',
-    'space:manage',
-    'space:read',
     'realm:create',
     'realm:manage',
     'realm:read',
@@ -161,7 +158,7 @@ async function fixture(pool: Pool, admin: Pool) {
     await admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [routeOf(id), id]);
   }
   await issueActors();
-  async function grant(id: string, target = root, action = 'space:create') {
+  async function grant(id: string, target = root, action = 'realm:create') {
     await admin.query(
       "INSERT INTO access.resource_grant (route,resource_id,subject_id,action,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)'::tstzrange,$3) ON CONFLICT DO NOTHING",
       [target.route, target.id, id, action],
@@ -199,7 +196,6 @@ let pool: Pool;
 let admin: Pool;
 let f: Awaited<ReturnType<typeof fixture>>;
 let realm: typeof import('../../src/community/realm.ts');
-let space: typeof import('../../src/community/space.ts');
 let publication: typeof import('../../src/community/publication.ts');
 beforeAll(async () => {
   pool = createPool(process.env.DATABASE_URL!);
@@ -207,13 +203,12 @@ beforeAll(async () => {
   configureTestReceiptKeys(pool);
   admin = new Pool({ connectionString: process.env.DATABASE_URL });
   f = await fixture(pool, admin);
-  space = await import('../../src/community/space.ts');
   realm = await import('../../src/community/realm.ts');
   publication = await import('../../src/community/publication.ts');
 });
 beforeEach(async () => {
   await admin.query(
-    'TRUNCATE community.subject_community_realms, community.publication_head, community.publication, community.publication_intent, community.publication_subject_candidate, community.publication_subject_reservation, community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
+    'TRUNCATE community.subject_community_realms, community.publication_head, community.publication, community.publication_intent, community.publication_subject_candidate, community.publication_subject_reservation, community.realm, community.realm_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
   );
   await f.restoreAccounts();
   await f.grant(f.actor.accountId);
@@ -230,13 +225,10 @@ const deps = () => ({
   routeKey,
   deadlineNow: () => Date.now(),
 });
-async function createSpace() {
-  return (await space.createSpace(deps(), f.actor, { title: 'Host Space' }, context())).value.spaceId;
-}
+
 async function createRealm(visibility: 'public' | 'protected' = 'protected') {
-  const spaceId = await createSpace();
   await f.grant(f.actor.accountId, root, 'realm:create');
-  const created = await realm.createRealm(deps(), f.actor, { ...input, spaceId, visibility }, context());
+  const created = await realm.createRealm(deps(), f.actor, { ...input, visibility }, context());
   const realmId = created.value.realmId;
   await f.grant(f.actor.accountId, { route: routeOf(realmId)!, id: realmId }, 'realm:publish');
   return { realmId, revisionId: created.value.revisionId, route: routeOf(realmId)! };
@@ -651,14 +643,12 @@ test('two remote Realm placements keep independent current decisions and leave a
   async function createRemoteRealm(title: string) {
     for (let candidate = 0; candidate < 64; candidate++) {
       const request = context(`inventory:${title}:${candidate}`);
-      const route = anchorRoute(routeKey, `${f.actor.accountId}\ncommunity.space.create\n${request.idempotencyKey}`);
+      const route = anchorRoute(routeKey, `${f.actor.accountId}\ncommunity.realm.create\n${request.idempotencyKey}`);
       const home = partitionOf(route);
       if (usedHomes.has(home)) continue;
       usedHomes.add(home);
-      const spaceId = (await space.createSpace(deps(), f.actor, { title: `${title} Host` }, request)).value.spaceId;
-      const { value } = await realm.createRealm(deps(), f.actor, { ...input, title, spaceId }, context());
+      const { value } = await realm.createRealm(deps(), f.actor, { ...input, title }, request);
       expect(routeOf(value.realmId)).toBe(route);
-      await f.grant(f.actor.accountId, { route, id: spaceId }, 'space:read');
       await f.grant(f.actor.accountId, { route, id: value.realmId }, 'realm:publish');
       await f.grant(f.actor.accountId, { route, id: value.realmId }, 'realm:read');
       return { realmId: value.realmId, title, home };
@@ -1168,7 +1158,7 @@ test('Book editor inventory lists manageable same-home adoptions without implyin
   const local = await insertSubject(route);
   const remote = await insertSubject(route >> 4 === 0x432 ? 0x4331 : 0x4321);
   const inventory = (id: string) => readPublicationBookHome(deps(), id, readContext(f.actor));
-  const empty = { state: 'ready', scope: 'same-home', allRealms: 'preparing', items: [] };
+  const empty = { state: 'ready' as const, scope: 'same-home' as const, allRealms: 'preparing' as const, items: [] };
   expect(await inventory(local)).toEqual(empty);
   const adopted = await publication.publish(deps(), f.actor, { realmId, subjectId: local }, context());
   await publication.publish(deps(), f.actor, { realmId, subjectId: remote }, context());

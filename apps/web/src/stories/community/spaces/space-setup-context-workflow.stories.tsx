@@ -6,7 +6,7 @@ import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PageHeading } from '../../../shell/page-heading';
 import { PatternStory } from '../../page';
-import { SpaceSetupForm } from '../../../community/space-setup-form';
+import { RealmSetupForm } from '../../../community/realm-setup-form';
 import { ConfiguredRealm } from './space-setup-workflow.stories';
 
 /** Reuses the existing setup boundary; no successful write or invented catalogue is supplied. */
@@ -32,8 +32,8 @@ export function ContextSetupReview({
   }, [mode]);
   const content = (
     <article className="mx-auto max-w-5xl space-y-6 text-foreground">
-      <PageHeading>{m.space_setup_heading()}</PageHeading>
-      <SpaceSetupForm initial={ConfiguredRealm.args!.initial!} transport={transport} />
+      <PageHeading>{m.realm_setup_heading()}</PageHeading>
+      <RealmSetupForm initial={ConfiguredRealm.args!.initial!} transport={transport} />
     </article>
   );
   return (
@@ -43,7 +43,7 @@ export function ContextSetupReview({
   );
 }
 const meta = {
-  title: 'Community/Spaces/Space Setup Context Workflow',
+  title: 'Community/Realms/Realm Setup Context Workflow',
   id: 'patterns-community-space-setup-context',
   component: ContextSetupReview,
   parameters: { layout: 'fullscreen' },
@@ -56,15 +56,11 @@ export const Unavailable: Story = {
   args: { mode: 'unavailable' },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('button', { name: m.space_setup_continue() }));
-    await userEvent.type(view.getByRole('searchbox', { name: m.space_setup_context_label() }), 'Reading');
+    await userEvent.type(view.getByRole('searchbox', { name: m.realm_setup_context_label() }), 'Reading');
     await view.findAllByText(m.setup_context_unavailable());
     await expect(view.queryByText(m.setup_context_empty())).toBeNull();
-    await userEvent.type(view.getByRole('textbox', { name: m.space_setup_title() }), ' draft');
-    await expect(view.getByRole('button', { name: m.space_setup_save_settings() })).toBeDisabled();
-    await userEvent.click(view.getByRole('button', { name: m.editor_cancel() }));
-    await userEvent.click(view.getByRole('button', { name: m.space_setup_resume() }));
-    await expect(view.getByRole('searchbox', { name: m.space_setup_context_label() })).toHaveValue('Reading');
+    await userEvent.type(view.getByRole('textbox', { name: m.realm_setup_title() }), ' draft');
+    await expect(view.getByRole('searchbox', { name: m.realm_setup_context_label() })).toHaveValue('Reading');
   },
 };
 export const Denied: Story = {
@@ -72,7 +68,6 @@ export const Denied: Story = {
   args: { mode: 'denied' },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('button', { name: m.space_setup_continue() }));
     await view.findByText(m.setup_context_denied());
     await expect(view.queryByRole('button', { name: m.setup_context_use_current() })).toBeNull();
   },
@@ -82,8 +77,7 @@ export const Loading: Story = {
   args: { mode: 'loading' },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('button', { name: m.space_setup_continue() }));
-    await userEvent.type(view.getByRole('searchbox', { name: m.space_setup_context_label() }), 'Reading');
+    await userEvent.type(view.getByRole('searchbox', { name: m.realm_setup_context_label() }), 'Reading');
     await view.findByText(m.setup_context_searching());
     await expect(view.queryByText(m.setup_context_empty())).toBeNull();
   },

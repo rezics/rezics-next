@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../.storybook/kernel-origin';
-import { littlePrinceRealm, littlePrinceSpace } from '../kernel/fake/little-prince-readers';
+import { littlePrinceRealm } from '../kernel/fake/little-prince-readers';
 import {
   interfaceBoardId,
   interfaceBoardTitle,
   interfaceRealmHome,
   interfaceReviewBoardTitle,
-  interfaceSpaceAddress,
+  interfaceRealmAddress,
 } from '../kernel/fake/realm-home-interface';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -34,14 +34,14 @@ const cursor = 'realm-directory-story-next';
 const { realm } = interfaceRealmHome(false);
 const quietRealm = {
   realmId: realm.realmId,
-  spaceId: realm.spaceId,
+
   name: realm.title,
   description: realm.summary,
   avatar: null,
 };
 const activeRealm = {
   realmId: littlePrinceRealm.realmId,
-  spaceId: littlePrinceRealm.spaceId,
+
   name: littlePrinceRealm.title,
   description: littlePrinceRealm.summary,
   avatar: null,
@@ -80,7 +80,7 @@ const sampleNames = [
 const directoryId = (index: number) => `01a1a801-0000-7000-8000-${String(index).padStart(12, '0')}`;
 const longDirectory = Array.from({ length: 240 }, (_, index) => ({
   realmId: directoryId(index + 1),
-  spaceId: directoryId(index + 1001),
+
   name: `${sampleNames[index % sampleNames.length]} · ${index + 1}`,
   description: index % 4 === 0 ? '' : quietRealm.description,
   avatar: null,
@@ -97,28 +97,18 @@ const prepareLarge = prepareDirectory(
   },
   (pathname) => {
     const base = interfaceRealmHome(false);
-    const space = longDirectory.find((item) => pathname === `/v1/spaces/${item.spaceId}`);
-    const spaceFor = ({ realmId, spaceId, name, description }: (typeof longDirectory)[number]) => ({
-      ...base.space,
-      realmId,
-      spaceId,
-      address: `realm-directory-${realmId.slice(-12)}`,
-      title: name,
-      summary: description,
-    });
-    if (space) return Response.json({ space: spaceFor(space) });
     const [, id, home] = /^\/v1\/realms\/([^/]+)(\/home)?$/.exec(pathname) ?? [];
     const found = longDirectory.find(({ realmId }) => realmId === id);
     if (!found) return;
-    const { realmId, spaceId, name, description } = found;
-    const realm = { ...base.realm, realmId, spaceId, title: name, summary: description };
+    const { realmId, name, description } = found;
+    const realm = { ...base.realm, realmId, address: null, title: name, summary: description };
     return Response.json(
       home
         ? {
             ...base,
             realm,
-            space: spaceFor(found),
-            presentation: { ...base.presentation, realmId, spaceId, name, description },
+
+            presentation: { ...base.presentation, realmId, name, description },
             boards: { items: [], next: null },
             publications: { items: [], next: null },
           }
@@ -144,10 +134,25 @@ function prepareQuietRealm(includeDiscussionBoard: boolean) {
   return prepareDirectory(browseResponse, (pathname) => {
     if (pathname !== `/v1/realms/${quietRealm.realmId}/home`) return;
     const home = interfaceRealmHome(false);
-    const items = home.boards.items
-      .filter((board) => includeDiscussionBoard || board.purpose !== 'discussion')
-      .map((board) => ({ ...board, recent: { state: 'current', complete: true, threads: [] } }));
-    return Response.json({ ...home, boards: { ...home.boards, items } });
+    return Response.json({
+      ...home,
+      realm: {
+        ...home.realm,
+        realmId: quietRealm.realmId,
+        title: quietRealm.name,
+        summary: quietRealm.description,
+        address: null,
+      },
+      presentation: {
+        ...home.presentation,
+        realmId: quietRealm.realmId,
+        name: quietRealm.name,
+        description: quietRealm.description,
+      },
+      discussions: includeDiscussionBoard
+        ? { state: 'current', complete: true, pinRevision: '0', threads: [] }
+        : { state: 'unavailable' },
+    });
   });
 }
 
@@ -184,7 +189,10 @@ export const QuietRealmDiscussion: Story = {
   play: async (context) => {
     const { canvas, feed } = await enterQuietRealm(context);
     const link = feed.getByRole('link', { name: m.realm_view_categories() });
-    await expect(link).toHaveAttribute('href', `/${getLocale()}/spaces/${interfaceSpaceAddress}?view=categories`);
+    await expect(link).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/by-address/${interfaceRealmAddress}?view=categories`,
+    );
     for (let step = 0; step < 48 && link.ownerDocument.activeElement !== link; step++) await userEvent.tab();
     await expect(link).toHaveFocus();
     await userEvent.keyboard('{Enter}');
@@ -261,8 +269,10 @@ export const BrowseAndEnter: Story = {
       await userEvent.tab();
     await expect(rankedLink).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('heading', { level: 1, name: littlePrinceSpace.title })).toBeVisible();
-    await expect(router.state.location.publicHref).toBe(`/${getLocale()}/spaces/${littlePrinceSpace.address}`);
+    await expect(await canvas.findByRole('heading', { level: 1, name: littlePrinceRealm.title })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(
+      `/${getLocale()}/realms/by-address/${littlePrinceRealm.address}`,
+    );
 
     const readsBeforeBack = browseRead.mock.calls.length;
     router.history.back();

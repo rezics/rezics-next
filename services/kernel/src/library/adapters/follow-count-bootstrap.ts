@@ -67,7 +67,7 @@ export async function discoverFollowCountOwners(deps: CountRuntime, partition: n
 const TARGETS = [
   { table: 'semantic.subject', id: 'subject_id', type: 'subject' },
   { table: 'library.collection', id: 'collection_id', type: 'collection' },
-  { table: 'community.space', id: 'space_id', type: 'space' },
+  { table: 'community.realm', id: 'realm_id', type: 'realm' },
 ] as const;
 
 /** Fresh native writes install owners and totals in their own transactions. Verify complete

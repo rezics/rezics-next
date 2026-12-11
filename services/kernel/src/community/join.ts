@@ -34,7 +34,7 @@ import {
   type MembershipOperationFacts,
   type MembershipOperationKind,
 } from './membership.ts';
-import readRealmSpace from './ban-realm.sql';
+import readActiveRealm from './ban-realm.sql';
 import createOperation from './membership-operation-create.sql';
 import currentBan from './ban-current.sql';
 import { assertRealmBanTarget } from './ban-protection.ts';
@@ -61,7 +61,6 @@ export class RealmMemberEpisodeChangedError extends Error {
 /** Durable parent input. The authorization field is a seal, never a bearer token. */
 export type RealmMembershipWorkInput = {
   realmId: string;
-  spaceId: string;
   memberAccountId: string;
   role: 'member' | null;
   authorization: string;
@@ -70,7 +69,6 @@ export type RealmMembershipWorkInput = {
 
 type JoinIntent = {
   realmId: string;
-  spaceId: string;
   memberAccountId: string;
   role: 'member' | null;
   reservationId?: string;
@@ -89,7 +87,6 @@ function sameIntent(stored: unknown, intent: JoinIntent): boolean {
   const row = value as Record<string, unknown>;
   return (
     row.realmId === intent.realmId &&
-    row.spaceId === intent.spaceId &&
     row.memberAccountId === intent.memberAccountId &&
     row.role === intent.role &&
     (typeof row.reservationId === 'string' ? row.reservationId : undefined) === intent.reservationId
@@ -113,7 +110,6 @@ function referenceFor(tokens: KeyRing, kind: MembershipOperationKind, operationI
     operationId,
     kind,
     realmId: intent.realmId,
-    spaceId: intent.spaceId,
     memberAccountId: intent.memberAccountId,
     role: intent.role,
     ...(intent.reservationId === undefined ? {} : { reservationId: intent.reservationId }),
@@ -141,7 +137,6 @@ async function acceptOperation(
   const identity = principalCommandIdentity(actor);
   const request: MembershipOperationFacts = {
     realmId: intent.realmId,
-    spaceId: intent.spaceId,
     memberAccountId: intent.memberAccountId,
     reservationId: intent.reservationId ?? null,
     banId: intent.removal ?? null,
@@ -201,8 +196,8 @@ async function acceptOperation(
     async (tx, command) => {
       if (!captured) throw new GrantDeniedError();
       const at = authoritativeTimeValue(command.time);
-      const realm = await readRealmSpace.run(tx, { route, realm_id: intent.realmId, at });
-      if (!realm || realm.spaceId !== intent.spaceId) throw new GrantDeniedError();
+      const realm = await readActiveRealm.run(tx, { route, realm_id: intent.realmId, at });
+      if (!realm) throw new GrantDeniedError();
       let facts = request;
       if (kind === 'manager_removal') {
         if (!context.roster || actor.accountId === intent.memberAccountId) throw new GrantDeniedError();
@@ -257,7 +252,6 @@ async function acceptOperation(
         operation_id: operationId,
         kind,
         realm_id: intent.realmId,
-        space_id: intent.spaceId,
         member_account_id: intent.memberAccountId,
         reservation_id: facts.reservationId,
         ban_id: facts.banId,
@@ -347,17 +341,14 @@ export async function enqueueRealmJoin(
   input: {
     actor: AccountActor;
     realmId: string;
-    spaceId: string;
     memberAccountId: string;
     idempotencyKey: string;
     deadline: number;
   },
 ): Promise<{ workflowId: string }> {
-  if (routeOf(input.realmId) === null || routeOf(input.spaceId) === null || routeOf(input.memberAccountId) === null)
-    throw new GrantDeniedError();
+  if (routeOf(input.realmId) === null || routeOf(input.memberAccountId) === null) throw new GrantDeniedError();
   const intent: JoinIntent = {
     realmId: input.realmId,
-    spaceId: input.spaceId,
     memberAccountId: input.memberAccountId,
     role: 'member',
   };
@@ -378,20 +369,14 @@ export async function enqueueRealmLeave(
   input: {
     actor: AccountActor;
     realmId: string;
-    spaceId: string;
     reservationId: string;
     deadline: number;
   },
 ): Promise<{ workflowId: string }> {
-  if (
-    routeOf(input.realmId) === null ||
-    routeOf(input.spaceId) === null ||
-    routeOf(input.reservationId) !== routeOf(input.actor.accountId)
-  )
+  if (routeOf(input.realmId) === null || routeOf(input.reservationId) !== routeOf(input.actor.accountId))
     throw new GrantDeniedError();
   const intent: JoinIntent = {
     realmId: input.realmId,
-    spaceId: input.spaceId,
     memberAccountId: input.actor.accountId,
     role: null,
     reservationId: input.reservationId,
@@ -450,7 +435,6 @@ export async function enqueueRealmRemoval(
   input: {
     actor: AccountActor;
     realmId: string;
-    spaceId: string;
     memberAccountId: string;
     reservationId: string;
     banId: string;
@@ -459,7 +443,6 @@ export async function enqueueRealmRemoval(
 ): Promise<{ workflowId: string }> {
   if (
     routeOf(input.realmId) === null ||
-    routeOf(input.spaceId) === null ||
     routeOf(input.memberAccountId) === null ||
     !input.actor.scopes.includes('realm:ban') ||
     routeOf(input.banId) === null ||
@@ -469,7 +452,6 @@ export async function enqueueRealmRemoval(
   const id = workflowId('realm:ban', [input.realmId, input.memberAccountId, input.banId]);
   const intent: JoinIntent = {
     realmId: input.realmId,
-    spaceId: input.spaceId,
     memberAccountId: input.memberAccountId,
     role: null,
     reservationId: input.reservationId,
@@ -488,7 +470,6 @@ export async function enqueueRealmManagerRemoval(
   input: {
     actor: AccountActor;
     realmId: string;
-    spaceId: string;
     memberAccountId: string;
     idempotencyKey: string;
     deadline: number;
@@ -498,13 +479,11 @@ export async function enqueueRealmManagerRemoval(
   if (
     input.actor.accountId === input.memberAccountId ||
     routeOf(input.realmId) === null ||
-    routeOf(input.spaceId) === null ||
     routeOf(input.memberAccountId) === null
   )
     throw new GrantDeniedError();
   const intent: JoinIntent = {
     realmId: input.realmId,
-    spaceId: input.spaceId,
     memberAccountId: input.memberAccountId,
     role: null,
   };

@@ -21,7 +21,7 @@ function messageOptions(locale: string): MessageOptions {
 }
 
 function resourceLabel(kind: RequestResourceKind, options: MessageOptions) {
-  return kind === 'collection' ? m.library_following_kind_collection({}, options) : m.space_realm_heading({}, options);
+  return kind === 'collection' ? m.library_following_kind_collection({}, options) : m.realm_resource_label({}, options);
 }
 
 function unavailableCode(code: string) {

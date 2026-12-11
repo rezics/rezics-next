@@ -2,14 +2,14 @@
   "follows": [
     {
       "targetId": "01a17a3b-70ea-712a-9ff7-81fc6a9381b6",
-      "targetType": "space",
+      "targetType": "realm",
       "state": "following",
       "reason": "explicit",
       "updatedAt": "2026-10-26T18:22:28.427Z",
       "target": {
         "id": "01a17a3b-70ea-712a-9ff7-81fc6a9381b6",
-        "type": "space",
-        "label": "A quiet space"
+        "type": "realm",
+        "label": "A quiet Realm"
       }
     },
     {

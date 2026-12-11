@@ -2,27 +2,27 @@ import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { ProgressionConflictError, type CorrectionReason } from './track.ts';
 
-export type SpaceCheckInXpCorrection = Readonly<{
+export type RealmCheckInXpCorrection = Readonly<{
   accountId: string;
-  spaceId: string;
+  realmId: string;
   grantEntryId: string;
   actionId: string;
   reason: CorrectionReason;
 }>;
 
-export type SpaceCheckInXpCorrectionReceipt = Readonly<{
+export type RealmCheckInXpCorrectionReceipt = Readonly<{
   grantEntryId: string;
   actionId: string;
 }>;
 
 /** Reverse one exact Space grant inside a transaction holding native Check-in admission. */
-export async function applySpaceCheckInXpCorrection(
+export async function applyRealmCheckInXpCorrection(
   client: AccessClient,
-  { accountId, spaceId, grantEntryId, actionId, reason }: SpaceCheckInXpCorrection,
-): Promise<SpaceCheckInXpCorrectionReceipt> {
-  if (routeOf(spaceId) === null) throw new ProgressionConflictError();
-  const parameters = [accountId, spaceId, grantEntryId, actionId, reason];
-  const applied = await client.query<SpaceCheckInXpCorrectionReceipt>(
+  { accountId, realmId, grantEntryId, actionId, reason }: RealmCheckInXpCorrection,
+): Promise<RealmCheckInXpCorrectionReceipt> {
+  if (routeOf(realmId) === null) throw new ProgressionConflictError();
+  const parameters = [accountId, realmId, grantEntryId, actionId, reason];
+  const applied = await client.query<RealmCheckInXpCorrectionReceipt>(
     `WITH reversed AS (
        INSERT INTO progression.check_in_xp_correction (account_id, scope_id, grant_entry_id, action_id, reason, xp_delta)
        SELECT award.account_id, award.scope_id, award.entry_id, $4, $5, -award.xp_delta
@@ -42,7 +42,7 @@ export async function applySpaceCheckInXpCorrection(
   if (applied.rows[0]) return applied.rows[0];
 
   // A new statement observes the committed receipt after a concurrent insert wins.
-  const existing = await client.query<SpaceCheckInXpCorrectionReceipt>(
+  const existing = await client.query<RealmCheckInXpCorrectionReceipt>(
     `SELECT correction.grant_entry_id::text AS "grantEntryId", correction.action_id::text AS "actionId"
      FROM progression.check_in_xp_correction AS correction
      WHERE correction.account_id = $1 AND correction.scope_id = $2 AND correction.grant_entry_id = $3

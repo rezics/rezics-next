@@ -213,7 +213,7 @@ function boundedFixedConceptRequest(request: DiscoveryRequest): boolean {
 
 export function publicConceptWorksState(state: DiscoveryState): DiscoveryState {
   if (state.status !== 'ready') return state;
-  const { spaceEntries: _spaceEntries, ...page } = state.page;
+  const { realmEntries: _realmEntries, ...page } = state.page;
   return {
     ...state,
     page: {

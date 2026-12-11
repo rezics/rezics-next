@@ -58,10 +58,8 @@ async function call(
 
 async function realm(): Promise<string> {
   const owner = system.actors.other;
-  const space = await call(owner, 'POST', '/v1/spaces', { title: 'Inspection Realm' });
-  expect(space.status).toBe(201);
   const result = await call(owner, 'POST', '/v1/realms', {
-    spaceId: space.body.space.spaceId,
+
     title: 'Inspection Realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,
@@ -187,8 +185,7 @@ async function reportDiscussion(label: string) {
   const moderator = system.actors.moderator;
   const board = await provisionNativeDiscussionBoard(system.kernel, owner, {
     label,
-    creatorAccountId: owner.actor.accountId,
-    grantor: nativeGrantor(system),
+
   });
   const grant = (target: string, actor: ContentCredential, actions: string[]) =>
     seedGovernanceAuthority(system.database.pool, routeOf(target)!, target, actor.actor.accountId, actions);
@@ -397,8 +394,7 @@ test('related moderation cases cross the queue window under exact current target
   const owner = nativeOperator(system);
   const board = await provisionNativeDiscussionBoard(system.kernel, owner, {
     label: 'Related reports',
-    creatorAccountId: owner.actor.accountId,
-    grantor: nativeGrantor(system),
+
   });
   const grant = (target: string, actor: ContentCredential, actions: string[]) =>
     seedGovernanceAuthority(system.database.pool, routeOf(target)!, target, actor.actor.accountId, actions);

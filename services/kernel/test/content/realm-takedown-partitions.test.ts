@@ -28,25 +28,14 @@ beforeAll(async () => {
   try {
     await client.query('BEGIN');
     for (const id of [realmId, otherRealmId]) {
-      const space = newId(boardRoute);
-      const spaceRevision = newId(boardRoute);
+
       const revision = newId(boardRoute);
       const contextId = newId(boardRoute);
       await client.query(
-        `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-         VALUES ($1,$2,'active',$3,now(),$4)`,
-        [boardRoute, space, spaceRevision, moderator.accountId],
-      );
-      await client.query(
-        `INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author)
-         VALUES ($1,$2,$3,'Space','',now(),$4)`,
-        [boardRoute, space, spaceRevision, moderator.accountId],
-      );
-      await client.query(
         `INSERT INTO community.realm
-         (route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-         VALUES ($1,$2,$3,'active','public',$4,$5,now(),$6)`,
-        [boardRoute, id, space, contextId, revision, moderator.accountId],
+         (route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+         VALUES ($1,$2,'active','public',$3,$4,now(),$5)`,
+        [boardRoute, id,  contextId, revision, moderator.accountId],
       );
       await client.query(
         `INSERT INTO community.realm_revision

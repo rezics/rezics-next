@@ -60,7 +60,7 @@ test.serial(
       banner: { state: 'none', value: null },
       rules: { state: 'none', value: null },
     });
-    expect(empty.value.host).toMatchObject({ spaceId: s.spaceId });
+    expect(empty.value.snapshot.address).toBeNull();
     expect(empty.value.operations.update).toMatchObject({
       method: 'PATCH',
       path: `/v1/realms/${s.realmId}`,
@@ -191,19 +191,19 @@ test.serial(
           const updated = await f.patch(s, { title: 'Changed during settings composition' });
           expect(updated.response.status, updated.text).toBe(200);
         } else if (mutation === 'host-head') {
-          const host = await f.call('GET', `/v1/spaces/${s.spaceId}`);
+          const host = await f.call('GET', `/v1/realms/${s.realmId}`);
           expect(host.response.status, host.text).toBe(200);
-          const updated = await f.call('PATCH', `/v1/spaces/${s.spaceId}`, {
+          const updated = await f.call('PATCH', `/v1/realms/${s.realmId}`, {
             body: { title: 'Host changed during settings composition' },
-            headers: { 'if-match': JSON.stringify(host.value.space.headRevisionId) },
+            headers: { 'if-match': JSON.stringify(host.value.realm.headRevisionId) },
           });
           expect(updated.response.status, updated.text).toBe(200);
         } else if (mutation === 'management') {
           await f.manage(s, f.base.other, true);
         } else {
-          const lifecycle = await f.call('GET', `/v1/spaces/${s.spaceId}/lifecycle`);
+          const lifecycle = await f.call('GET', `/v1/realms/${s.realmId}/lifecycle`);
           expect(lifecycle.response.status, lifecycle.text).toBe(200);
-          const removed = await f.call('POST', `/v1/spaces/${s.spaceId}/removal`, {
+          const removed = await f.call('POST', `/v1/realms/${s.realmId}/removal`, {
             body: { expectedVersion: lifecycle.value.container.version, reason: 'Host changed during composition' },
             headers: { 'if-match': JSON.stringify(lifecycle.value.container.headRevisionId) },
           });
@@ -241,9 +241,9 @@ test.serial(
     expect(page.value.snapshot.presentation.rules).toEqual(s.pin);
     expect(page.value.snapshot.rules).toEqual({ state: 'none', value: null });
     expect(page.text).not.toContain(s.post.sha256);
-    const lifecycle = await f.call('GET', `/v1/spaces/${s.spaceId}/lifecycle`);
+    const lifecycle = await f.call('GET', `/v1/realms/${s.realmId}/lifecycle`);
     expect(lifecycle.response.status, lifecycle.text).toBe(200);
-    const removal = await f.call('POST', `/v1/spaces/${s.spaceId}/removal`, {
+    const removal = await f.call('POST', `/v1/realms/${s.realmId}/removal`, {
       body: { expectedVersion: lifecycle.value.container.version, reason: 'Remove the settings host' },
       headers: { 'if-match': JSON.stringify(lifecycle.value.container.headRevisionId) },
     });

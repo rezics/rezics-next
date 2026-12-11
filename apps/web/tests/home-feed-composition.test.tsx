@@ -755,7 +755,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     // Default Home selects a real bounded-directory rating question and carries its exact identity
     // through public and private mixed-feed requests while retiring stale choices rows and cursors.
     const selectSpace = async () => {
-      const label = [...host.querySelectorAll('label')].find((node) => node.textContent === m.home_space_label())!;
+      const label = [...host.querySelectorAll('label')].find((node) => node.textContent === m.home_realm_label())!;
       const input = host.querySelector<HTMLInputElement>(`[id="${label.htmlFor}"]`)!;
       await act(async () => {
         Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(
@@ -765,8 +765,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
         input.dispatchEvent(new browser.Event('input', { bubbles: true }) as unknown as Event);
         input.dispatchEvent(new browser.Event('change', { bubbles: true }) as unknown as Event);
       });
-      await click(m.home_space_lookup());
-      await click(m.home_space_select());
+      await click(m.home_realm_lookup());
+      await click(m.home_realm_select());
     };
     const questionCalls = () => calls.filter((call) => new URL(call.url).pathname === '/v1/rating-questions');
     const pointCalls = () => calls.filter((call) => new URL(call.url).pathname.startsWith('/v1/rating-questions/'));
@@ -1432,8 +1432,8 @@ test('Default Home keeps question details optional and recovers partial, refused
 
 // Authored, UNEXECUTED: Space agreement receiving/native/default acceptance remains independent.
 test('Default Home resolves one exact Space and carries its identity through public and private mixed-feed requests while independently retiring changed head carrier and viewer generations', async () => {
-  const { createHomeSpaceSelection, homeSpaceGeneration } = await import('../src/features/pages/home-feed-spaces');
-  const { readHomeSpaceChoice } = await import('../src/features/pages/home-queries');
+  const { createHomeRealmSelection, homeSpaceGeneration } = await import('../src/features/pages/home-feed-realms');
+  const { readHomeRealmChoice } = await import('../src/features/pages/home-queries');
   const { homeStorySpace } = await import('../src/kernel/fake/home-feed-stories');
   const calls: Request[] = [];
   let space = { ...homeStorySpace, realmId: homeStorySpace.realmId as string | null };
@@ -1478,9 +1478,9 @@ test('Default Home resolves one exact Space and carries its identity through pub
   );
   await feed.load(selectionInput);
   let applied: Promise<void> = Promise.resolve();
-  const selection = createHomeSpaceSelection(
+  const selection = createHomeRealmSelection(
     (input, signal) =>
-      readHomeSpaceChoice({
+      readHomeRealmChoice({
         data: { locale: 'en', ...(viewer ? { viewer } : {}), ...input },
         signal,
       }),
@@ -1495,21 +1495,21 @@ test('Default Home resolves one exact Space and carries its identity through pub
   const query = () => new URL(lastFeed().url).searchParams;
   const beforeInvalid = calls.length;
   for (const address of [
-    'https://other.example/spaces/room',
+    'https://other.example/realms/by-address/room',
     '/subjects/room',
-    '/spaces/room/extra',
-    '//other.example/spaces/room',
-    '/spaces/room%2Fextra',
-    '/other/../spaces/room',
-    '/spaces/room/../other',
+    '/realms/by-address/room/extra',
+    '//other.example/realms/by-address/room',
+    '/realms/by-address/room%2Fextra',
+    '/other/../realms/by-address/room',
+    '/realms/by-address/room/../other',
   ]) {
     await selection.lookup(address, 'https://rezics.example');
     expect(selection.snapshot().status).toBe('invalid');
-    expect(await readHomeSpaceChoice({ data: { locale: 'en', address } })).toEqual({ status: 'invalid' });
+    expect(await readHomeRealmChoice({ data: { locale: 'en', address } })).toEqual({ status: 'invalid' });
   }
   expect(calls.length).toBe(beforeInvalid);
   let before = calls.length;
-  await selection.lookup('https://rezics.example/spaces/Home-Reading-Room', 'https://rezics.example');
+  await selection.lookup('https://rezics.example/realms/by-address/Home-Reading-Room', 'https://rezics.example');
   expect(calls.length - before).toBe(2);
   expect(selection.snapshot().candidate?.spaceId).toBe(space.spaceId);
   expect(selection.snapshot().selected).toBeUndefined();
@@ -1647,7 +1647,7 @@ test('Default Home resolves one exact Space and carries its identity through pub
   expect(feed.snapshot().result).toEqual(initial);
   expect(feed.snapshot().input).toEqual({ stream: 'home' });
   const beforeMismatch = calls.length;
-  expect(await readHomeSpaceChoice({ data: { locale: 'en', viewer: 'viewer-b', spaceId: space.spaceId } })).toEqual({
+  expect(await readHomeRealmChoice({ data: { locale: 'en', viewer: 'viewer-b', spaceId: space.spaceId } })).toEqual({
     status: 'auth',
   });
   expect(calls.length).toBe(beforeMismatch);
@@ -1712,7 +1712,7 @@ test('Default Home resolves one exact Space and carries its identity through pub
         </QueryClientProvider>,
       );
     });
-    const label = [...host.querySelectorAll('label')].find((node) => node.textContent === m.home_space_label())!;
+    const label = [...host.querySelectorAll('label')].find((node) => node.textContent === m.home_realm_label())!;
     const input = host.querySelector<HTMLInputElement>(`[id="${label.htmlFor}"]`)!;
     expect(input.getAttribute('aria-describedby')).toBeTruthy();
     await act(async () => {
@@ -1724,11 +1724,11 @@ test('Default Home resolves one exact Space and carries its identity through pub
       input.dispatchEvent(new browser.Event('change', { bubbles: true }) as unknown as Event);
     });
     before = calls.length;
-    await click(m.home_space_lookup());
+    await click(m.home_realm_lookup());
     await settle();
     expect(calls.length - before).toBe(2);
     expect(host.textContent).toContain(space.title);
-    await click(m.home_space_select());
+    await click(m.home_realm_select());
     await settle();
     expect(query().get('spaceId')).toBe(space.spaceId);
     const oldRealm = space.realmId;
@@ -1736,24 +1736,24 @@ test('Default Home resolves one exact Space and carries its identity through pub
     pauseFeed = new Promise<void>((resolve) => {
       releaseFeed = resolve;
     });
-    await click(m.home_space_refresh());
+    await click(m.home_realm_refresh());
     await settle();
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
-    expect(host.textContent).toContain(m.home_space_changed());
+    expect(host.textContent).toContain(m.home_realm_changed());
     releaseFeed();
     await settle();
     pauseFeed = undefined;
     expect(query().has('cursor')).toBe(false);
     space.realmId = null;
-    await click(m.home_space_refresh());
+    await click(m.home_realm_refresh());
     await settle();
-    expect(host.textContent).toContain(m.home_space_unavailable());
+    expect(host.textContent).toContain(m.home_realm_unavailable());
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
     space.realmId = oldRealm;
-    await click(m.home_space_retry());
+    await click(m.home_realm_retry());
     await settle();
     expect(query().get('spaceId')).toBe(space.spaceId);
-    await click(m.home_space_clear());
+    await click(m.home_realm_clear());
     await settle();
     expect(query().has('spaceId')).toBe(false);
     expect(client.getQueryData(homePageQuery('en').queryKey)).toEqual(loaded);

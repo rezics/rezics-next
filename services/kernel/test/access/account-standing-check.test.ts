@@ -59,27 +59,15 @@ type Fixture = Awaited<ReturnType<typeof fixture>>;
 async function realm(f: ActorFixture): Promise<string> {
   const route = f.resource.route;
   const id = newId(route);
-  const space = newId(route);
   const revision = newId(route);
-  const spaceRevision = newId(route);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query('SET CONSTRAINTS ALL DEFERRED');
     await client.query(
-      `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-       VALUES ($1,$2,'active',$3,'2020-01-01',$4)`,
-      [route, space, spaceRevision, f.actorId],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author)
-       VALUES ($1,$2,$3,'Standing test Space','','2020-01-01',$4)`,
-      [route, space, spaceRevision, f.actorId],
-    );
-    await client.query(
-      `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-       VALUES ($1,$2,$3,'active','protected',$4,$5,'2020-01-01',$6)`,
-      [route, id, space, newId(route), revision, f.actorId],
+      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+       VALUES ($1,$2,'active','protected',$3,$4,'2020-01-01',$5)`,
+      [route, id, newId(route), revision, f.actorId],
     );
     await client.query(
       `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)

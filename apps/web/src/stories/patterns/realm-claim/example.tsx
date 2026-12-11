@@ -12,7 +12,7 @@ import realm from '../../../kernel/recorded/realm.json';
 // They are not recordings of native approval and never run in the production composition.
 export const orphan: RealmClaimSnapshot = {
   realmId: realm.realm.realmId,
-  spaceId: realm.realm.spaceId,
+
   contextId: realm.realm.contextId,
   headRevisionId: realm.realm.headRevisionId,
   ownershipState: 'orphaned',
@@ -66,7 +66,7 @@ export function RealmClaimExample({ scenario = 'journey' }: { scenario?: 'journe
       realmId={orphan.realmId}
       initial={eligible}
       adapter={adapter}
-      returnTo="/spaces/quiet-novel-club"
+      returnTo="/realms/by-address/quiet-novel-club"
     />
   );
 }

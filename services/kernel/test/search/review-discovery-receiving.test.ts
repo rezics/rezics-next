@@ -267,10 +267,10 @@ test('default mixed supervisor applies current reviews and recovers exact journa
       prefix,
       routeKey,
       producers,
-      requiredKinds: ['space'],
+      requiredKinds: ['realm'],
       intervalMs: 1_000_000,
     });
-    // Missing Space refuses activation while the installed supervisor still receives reviews.
+    // Missing Realm refuses activation while the installed supervisor still receives reviews.
     await expect(runner.refresh()).rejects.toBeInstanceOf(DiscoveryProducerCoverageError);
     return readReviewDiscoveryReceiving(fixture.pool, target, home);
   }

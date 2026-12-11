@@ -40,8 +40,7 @@ export type CommunityFixture = FixturePersonas & {
   threadId: string;
   openingPostId: string;
   openingRevisionId: string;
-  spaceId: string;
-  spaceAddress: string | null;
+  realmAddress: string | null;
   realmId: string;
 };
 
@@ -58,15 +57,12 @@ export type WebFixture = CommunityFixture & {
 
 export const communityOwnerActions = [
   'board:create',
-  'space:create',
   'realm:create',
 ] as const satisfies readonly (typeof firstPublicWebOwnerActions)[number][];
 
 export const questionRealmOwnerScopes = [
   'subject:create',
   'subject:read',
-  'space:create',
-  'space:manage',
   'space:read',
   'realm:create',
   'realm:manage',
@@ -353,34 +349,18 @@ export async function seedCommunityEntities(
   )
     throw new Error('Thread creation did not acknowledge the exact authored opening');
 
-  const space = expectStatus(
-    await call('POST', '/v1/spaces', {
-      bearer,
-      body: { title: 'First-public Web Space' },
-    }),
-    201,
-    'owner creates Space',
-  ).space as Json;
-  const spaceId = requireId(space.spaceId, 'Space');
   const realm = expectStatus(
     await call('POST', '/v1/realms', {
       bearer,
-      body: { spaceId, title: 'First-public Web Realm', visibility: 'public', contextId: GLOBAL_CONTEXT },
+      body: { title: 'First-public Web Realm', visibility: 'public', contextId: GLOBAL_CONTEXT },
     }),
     201,
     'owner creates public Realm',
   ).realm as Json;
   const realmId = requireId(realm.realmId, 'Realm');
-  if (realm.spaceId !== spaceId || realm.visibility !== 'public')
-    throw new Error('Realm did not bind the exact public Space');
-
-  const currentSpace = expectStatus(await call('GET', `/v1/spaces/${spaceId}`), 200, 'read exact public Space')
-    .space as Json;
-  if (currentSpace.spaceId !== spaceId || currentSpace.realmId !== realmId)
-    throw new Error('Public Space did not disclose its exact Realm');
-  const spaceAddress = typeof currentSpace.address === 'string' ? currentSpace.address : null;
-
-  return { conceptId, boardId, threadId, openingPostId, openingRevisionId, spaceId, spaceAddress, realmId };
+  if (realm.visibility !== 'public') throw new Error('Expected a public Realm');
+  const realmAddress = typeof realm.address === 'string' ? realm.address : null;
+  return { conceptId, boardId, threadId, openingPostId, openingRevisionId, realmAddress, realmId };
 }
 
 /** Create only the background community. The browser actors join and author the discussion themselves. */
@@ -417,35 +397,28 @@ async function seedReaderRealm(
     purpose: 'discussion' | 'reviews';
   },
 ) {
-  const spaceTitle = `${name} Space`;
   const realmTitle = `${name} Realm`;
-  const spaceAddress = `${address}-${crypto.randomUUID().slice(0, 8)}`;
-  const space = expectStatus(
-    await call('POST', '/v1/spaces', { bearer, body: { title: spaceTitle } }),
-    201,
-    'create the reader Space',
-  ).space as Json | undefined;
-  const spaceId = requireId(space?.spaceId, 'reader Space');
-  const spaceHead = requireId(space?.headRevisionId, 'reader Space head');
-  const claimed = await call('PUT', `/v1/spaces/${spaceId}/address`, {
-    bearer,
-    ifMatch: spaceHead,
-    body: { address: spaceAddress },
-  });
-  if (claimed.status !== 202) expectStatus(claimed, 200, 'claim the reader Space address');
-
+  const realmAddress = `${address}-${crypto.randomUUID().slice(0, 8)}`;
   const realm = expectStatus(
     await call('POST', '/v1/realms', {
       bearer,
-      body: { spaceId, title: realmTitle, visibility: 'public', contextId: GLOBAL_CONTEXT },
+      body: { title: realmTitle, visibility: 'public', contextId: GLOBAL_CONTEXT },
     }),
     201,
     'create the public reader Realm',
   ).realm as Json | undefined;
   const realmId = requireId(realm?.realmId, 'reader Realm');
-  const realmHead = requireId(realm?.headRevisionId, 'reader Realm head');
-  if (realm?.spaceId !== spaceId || realm.visibility !== 'public')
-    throw new Error('The reader Realm did not disclose the expected public Space binding');
+  const originalHead = requireId(realm?.headRevisionId, 'reader Realm head');
+  if (realm?.visibility !== 'public') throw new Error('Expected a public Realm');
+  const claimed = await call('PUT', `/v1/realms/${realmId}/address`, {
+    bearer,
+    ifMatch: originalHead,
+    body: { address: realmAddress },
+  });
+  if (claimed.status !== 202) expectStatus(claimed, 200, 'claim the reader Realm address');
+  const latest = expectStatus(await call('GET', `/v1/realms/${realmId}`), 200, 'read the addressed Realm')
+    .realm as Json;
+  const realmHead = requireId(latest.headRevisionId, 'reader Realm head');
 
   const scheme = await createSubject(call, bearer, 'skos:ConceptScheme', `${name} Board Scheme`);
   const configured = expectStatus(
@@ -483,13 +456,13 @@ async function seedReaderRealm(
 
   const addressDeadline = Date.now() + 30_000;
   while (Date.now() < addressDeadline) {
-    const resolved = await call('GET', `/v1/spaceAddresses/${spaceAddress}`);
-    if (resolved.status === 200 && resolved.body.spaceId === spaceId)
-      return { realmId, spaceId, spaceAddress, boardId, boardTitle, realmTitle, spaceTitle };
-    if (resolved.status !== 404) expectStatus(resolved, 200, 'resolve the public reader Space address');
+    const resolved = await call('GET', `/v1/realmAddresses/${realmAddress}`);
+    if (resolved.status === 200 && resolved.body.realmId === realmId)
+      return { realmId, realmAddress, boardId, boardTitle, realmTitle };
+    if (resolved.status !== 404) expectStatus(resolved, 200, 'resolve the public reader Realm address');
     await Bun.sleep(100);
   }
-  throw new Error('The reader Space address did not become publicly readable');
+  throw new Error('The reader Realm address did not become publicly readable');
 }
 
 export async function seedCommunityWeb(

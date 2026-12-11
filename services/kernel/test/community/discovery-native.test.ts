@@ -7,6 +7,9 @@ import { productionActions } from '../support/production-actions.ts';
 import { listRealmDiscovery, type DiscoveryPage } from '../../src/community/discovery.ts';
 import { projectRealmDiscovery } from '../../src/community/discovery-projection.ts';
 import { expireRealmDiscovery } from '../../src/community/discovery-expiry.ts';
+import { projectBatch } from '../../src/events/log.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { createDiscoveryMutationEffect } from '../../src/content/discovery-mutation.ts';
 
 let system: ContentSystem;
 let current: Date;
@@ -20,7 +23,7 @@ beforeAll(async () => {
   system = await createContentSystemWithOrdinaryScopes(
     { databaseUrl },
     [...productionActions().keys()].filter((action) =>
-      /^(account|access|space|realm|board|thread|post|subject|context|definitions|statement|document|copy|moderation|exposure|report|rating|follow|reaction|openapi):/.test(
+      /^(account|access|realm|board|thread|post|subject|context|definitions|statement|document|copy|moderation|exposure|report|rating|follow|reaction|openapi):/.test(
         action,
       ),
     ),
@@ -59,40 +62,14 @@ async function call(
   expect(response.status).toBe(method === 'POST' && !path.endsWith('/removal') ? 201 : 200);
   return response.json();
 }
-async function realmInSpace(visibility: 'public' | 'protected', title = 'Discovery Realm') {
-  const { space } = await call('/v1/spaces', { title: 'Discovery host' });
+async function createRealm(visibility: 'public' | 'protected', title = 'Discovery Realm') {
   const { realm } = await call('/v1/realms', {
-    spaceId: space.spaceId,
     title,
     summary: '  Current\n summary  ',
     contextId: GLOBAL_CONTEXT,
     visibility,
   });
-  return { realm, space };
-}
-async function community(visibility: 'public' | 'protected' = 'public') {
-  let { realm, space } = await realmInSpace(visibility);
-  const { subject: scheme } = await call('/v1/subjects', { type: 'skos:ConceptScheme', labels: { en: 'Boards' } });
-  ({ realm } = await call(
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId: scheme.id },
-    undefined,
-    'PUT',
-    realm.headRevisionId,
-  ));
-  const { subject: concept } = await call('/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Discussion' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-    },
-  });
-  const { board } = await call(`/v1/realms/${realm.realmId}/audiences`, {
-    conceptId: concept.id,
-    title: 'Discussion',
-    visibility: 'published',
-  });
-  return { realm, board, space };
+  return { realm };
 }
 
 function readDirectory(sort: 'all' | 'popular', limit: number, cursor?: string) {
@@ -102,15 +79,29 @@ function readDirectory(sort: 'all' | 'popular', limit: number, cursor?: string) 
   if (cursor !== undefined) url.searchParams.set('cursor', cursor);
   return system.kernel.handle(new Request(url));
 }
-async function start(boardId: string) {
-  return call('/v1/threads', {
-    boardId,
+async function start(placeId: string) {
+  const { thread } = await call('/v1/threads', {
+    placeId,
     title: 'A real start',
     body: fromPlainText('Discussion'),
     licence: 'MIT',
     subjectIds: [],
     visibility: 'published',
   });
+  const pool = system.database.pool;
+  const source = createDiscoveryMutationEffect(pool);
+  for (;;) {
+    const result = await projectBatch(pool, {
+      partition: partitionOf(routeOf(thread.id)!),
+      consumer: 'realm_directory_native_contributions',
+      async apply(envelopes) {
+        for (const envelope of envelopes)
+          for (const event of envelope.events) if (source.types.includes(event.type)) await source.run(event);
+      },
+    });
+    if (result.status !== 'read') throw new Error('Native discovery contribution log unavailable');
+    if (!result.envelopes) return;
+  }
 }
 async function catchUp(realmId: string) {
   // Every step is the production pool reader; no manufactured source record is accepted.
@@ -133,14 +124,14 @@ function page(sort: 'popular' | 'trending', cursor?: string, limit = 20): Promis
 }
 
 test('native public Popular and Trending Realm discovery ranks real bounded windows, honors original source and current lifecycle privacy, signed cursor and due expiry', async () => {
-  const control = await community();
-  const publicRealm = await community();
-  const privateRealm = await community('protected');
-  await start(publicRealm.board.id); // first day, inclusive Popular boundary at cutoff +30
-  await start(privateRealm.board.id); // never becomes evidence after publication
+  const control = await createRealm('public');
+  const publicRealm = await createRealm('public');
+  const privateRealm = await createRealm('protected');
+  await start(publicRealm.realm.realmId); // first day, inclusive Popular boundary at cutoff +30
+  await start(privateRealm.realm.realmId); // never becomes evidence after publication
   await time(first + 29 * DAY);
-  await start(control.board.id);
-  await start(publicRealm.board.id);
+  await start(control.realm.realmId);
+  await start(publicRealm.realm.realmId);
   await time(first + 30 * DAY);
   const publicNow = await call(
     `/v1/realms/${privateRealm.realm.realmId}`,
@@ -149,6 +140,7 @@ test('native public Popular and Trending Realm discovery ranks real bounded wind
     'PATCH',
     privateRealm.realm.headRevisionId,
   );
+  await catchUp(control.realm.realmId);
   await catchUp(publicRealm.realm.realmId);
   await catchUp(privateRealm.realm.realmId);
   await expireRealmDiscovery(system.database.pool, { clock, deadlineNow: () => Date.now() });
@@ -156,7 +148,7 @@ test('native public Popular and Trending Realm discovery ranks real bounded wind
   expect(popular.realms.map((r) => r.realmId)).toEqual([publicRealm.realm.realmId]);
   expect(popular.realms[0]).toEqual({
     realmId: publicRealm.realm.realmId,
-    spaceId: publicRealm.space.spaceId,
+    address: null,
     name: 'Discovery Realm',
     description: 'Current summary',
     avatar: null,
@@ -181,13 +173,14 @@ test('native public Popular and Trending Realm discovery ranks real bounded wind
   expect(sparse.next).not.toBeNull();
   expect(Buffer.from(sparse.next!, 'base64url').includes(publicRealm.realm.realmId)).toBe(false);
   await catchUp(publicRealm.realm.realmId);
-  await start(privateRealm.board.id); // genuinely public new epoch start, today is still excluded
+  await expect(page('popular', popular.next!, 1)).rejects.toMatchObject({ code: 'stale_cursor' });
+  await start(privateRealm.realm.realmId); // genuinely public new epoch start, today is still excluded
   await catchUp(privateRealm.realm.realmId);
   expect((await page('popular')).realms.map((r) => r.realmId)).toEqual([control.realm.realmId]);
   await time(first + 31 * DAY);
   await expireRealmDiscovery(system.database.pool, { clock, deadlineNow: () => Date.now() });
   expect((await page('trending')).realms.map((r) => r.realmId)).toEqual([privateRealm.realm.realmId]);
-  await expect(page('popular', popular.next!, 1)).rejects.toMatchObject({ code: 'stale_cursor' });
+  await expect(page('popular', popular.next!, 1)).rejects.toMatchObject({ code: 'invalid_cursor' });
   await time(first + 32 * DAY);
   await expireRealmDiscovery(system.database.pool, { clock, deadlineNow: () => Date.now() });
   expect((await page('trending')).realms).toEqual([]);
@@ -216,8 +209,8 @@ async function allDirectoryPages() {
 }
 
 test('native All keeps public pages stable after protected and removed Realms are added', async () => {
-  const { realm: quiet } = await realmInSpace('public', 'Quiet Realm without a board');
-  const { realm: other } = await realmInSpace('public', 'Second public Realm');
+  const { realm: quiet } = await createRealm('public', 'Quiet Realm');
+  const { realm: other } = await createRealm('public', 'Second public Realm');
   const direct = await system.kernel.handle(new Request(`https://content.test/v1/realms/${quiet.realmId}`));
   expect(direct.status).toBe(200);
   const ranked = await readDirectory('popular', 20);
@@ -228,10 +221,10 @@ test('native All keeps public pages stable after protected and removed Realms ar
   expect(baseline.pages.flatMap(({ ids }) => ids)).toEqual(expect.arrayContaining([quiet.realmId, other.realmId]));
   expect(baseline.pages.at(-1)).toEqual({ ids: [], hasNext: false });
 
-  await realmInSpace('protected', 'Concealed Realm');
+  await createRealm('protected', 'Concealed Realm');
   expect((await allDirectoryPages()).pages).toEqual(baseline.pages);
 
-  const { realm: removed } = await realmInSpace('public', 'Removed Realm');
+  const { realm: removed } = await createRealm('public', 'Removed Realm');
   const path = `/v1/realms/${removed.realmId}`;
   const { container } = await call(`${path}/lifecycle`, undefined, system.actors.author, 'GET');
   const result = await call(

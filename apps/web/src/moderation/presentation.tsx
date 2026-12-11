@@ -95,7 +95,7 @@ export function ModerationScope({
   label,
   admitted,
 }: {
-  kind: 'board' | 'catalogue' | 'space' | 'realm';
+  kind: 'board' | 'catalogue' | 'realm';
   id?: string;
   label?: string | null | undefined;
   admitted: boolean;
@@ -103,7 +103,6 @@ export function ModerationScope({
   const scopeLabel = {
     board: m.moderation_queue_board,
     catalogue: m.moderation_scope_catalogue,
-    space: m.moderation_scope_space_reports,
     realm: m.moderation_scope_realm_reports,
   }[kind];
   return (

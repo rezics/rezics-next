@@ -31,15 +31,13 @@ import {
   publicContextEligibility,
 } from '../semantic/context.ts';
 import { bindRealmDiscoveryCommand } from './discovery-source.ts';
-import type { SpaceDependencies, SpaceContext } from './space.ts';
-import readSpace from './container-lifecycle-space-read.sql';
+import type { RealmDependencies, RealmContext } from './realm.ts';
 import readRealm from './container-lifecycle-realm-read.sql';
-import writeSpace from './container-lifecycle-space-write.sql';
 import writeRealm from './container-lifecycle-realm-write.sql';
 import binding from './container-lifecycle-binding.sql';
 import type { CommunityAmbient } from './ambient.ts';
 
-export type ContainerKind = 'space' | 'realm';
+export type ContainerKind = 'realm';
 export type ContainerLifecycleInput = Readonly<{
   kind: ContainerKind;
   id: string;
@@ -69,19 +67,15 @@ export class ContainerLifecycleConflictError extends Error {
 
 function identity(kind: ContainerKind, id: string) {
   const route = routeOf(id);
-  if ((kind !== 'realm' && kind !== 'space') || route === null) throw new ProblemError('invalid_request');
+  if (kind !== 'realm' || route === null) throw new ProblemError('invalid_request');
   return { route, id };
 }
-function removalAction(kind: ContainerKind) {
-  return kind === 'space' ? 'space:manage' : 'moderation:takedown';
-}
-function restorationAction(kind: ContainerKind) {
-  return kind === 'space' ? 'space:restore' : 'realm:restore';
-}
+const removalAction = 'moderation:takedown';
+const restorationAction = 'realm:restore';
 async function read(client: AccessClient, kind: ContainerKind, id: string, at: AuthoritativeTime) {
   const resource = identity(kind, id);
   const params = { route: resource.route, id, at: authoritativeTimeValue(at) };
-  return kind === 'space' ? readSpace.run(client, params) : readRealm.run(client, params);
+  return readRealm.run(client, params);
 }
 
 /** Current direct native roles are facts, never a substitute for the action/scopes check.
@@ -97,8 +91,7 @@ async function role(
   if (actor.kind !== 'account') return null;
   const input = { resource: identity(kind, id), accountId: actor.accountId, at };
   if (await resourceRoleHeld(client, { ...input, role: `community.${kind}.owner` })) return 'owner';
-  if (kind === 'realm' && (await resourceRoleHeld(client, { ...input, role: 'community.realm.moderator' })))
-    return 'moderator';
+  if (await resourceRoleHeld(client, { ...input, role: 'community.realm.moderator' })) return 'moderator';
   return null;
 }
 function mayRestore(row: Row, current: 'owner' | 'moderator' | null, actor: Actor, platform: boolean) {
@@ -137,7 +130,7 @@ function view(
 
 /** Private moderation read; denied and missing are identical. No removed metadata or Context content escapes. */
 export async function readContainerLifecycle(
-  deps: Pick<SpaceDependencies, 'pool' | 'access' | 'clock'> & CommunityAmbient,
+  deps: Pick<RealmDependencies, 'pool' | 'access' | 'clock'> & CommunityAmbient,
   actor: Actor,
   kind: ContainerKind,
   id: string,
@@ -146,8 +139,8 @@ export async function readContainerLifecycle(
   if (actor.kind !== 'account') return null;
   const resource = identity(kind, id);
   const accessContext = { pool: deps.pool, ...context };
-  const remove = await accessCheck(deps.access, actor, removalAction(kind), resource, accessContext);
-  const restore = await accessCheck(deps.access, actor, restorationAction(kind), resource, accessContext);
+  const remove = await accessCheck(deps.access, actor, removalAction, resource, accessContext);
+  const restore = await accessCheck(deps.access, actor, restorationAction, resource, accessContext);
   const initial = await withBoundedReadConnection(
     deps.pool,
     context.deadline,
@@ -171,7 +164,7 @@ export async function readContainerLifecycle(
   if (!initial) return null;
   // Platform reach is an exact installed action at a separate Global anchor.
   // The target's owner grant cannot establish this independent authority.
-  const platform = await platformRestoration(deps, actor, kind, initial.time, accessContext);
+  const platform = await platformRestoration(deps, actor, initial.time, accessContext);
   const contextRead =
     initial.row.state === 'removed' && initial.row.context_id !== null
       ? await readableContext(deps, actor, initial.row.context_id, initial.time, accessContext)
@@ -221,14 +214,13 @@ export async function readContainerLifecycle(
 
 /** Fresh command-T formula evaluation, independently anchored and released. */
 async function platformRestoration(
-  deps: { pool: SpaceDependencies['pool']; access: Access; deadlineNow: () => number },
+  deps: { pool: RealmDependencies['pool']; access: Access; deadlineNow: () => number },
   actor: Actor,
-  kind: ContainerKind,
   time: AuthoritativeTime,
   context: AccessContext,
 ) {
   const installed = accessRoot(deps.access);
-  const action = restorationAction(kind);
+  const action = restorationAction;
   const evidence = await installed.prepare?.(actor, action, globalContextAnchor.resource, context);
   const deadline = Math.min(context.deadline, permissionEvidenceDeadline(evidence) ?? -Infinity);
   return withBoundedReadConnection(
@@ -255,7 +247,7 @@ async function platformRestoration(
 }
 
 async function readableContext(
-  deps: { pool: SpaceDependencies['pool']; access: Access; deadlineNow: () => number },
+  deps: { pool: RealmDependencies['pool']; access: Access; deadlineNow: () => number },
   actor: Actor,
   id: string,
   time: AuthoritativeTime,
@@ -294,26 +286,26 @@ async function readableContext(
 }
 
 export function removeContainer(
-  deps: SpaceDependencies & CommunityAmbient,
+  deps: RealmDependencies & CommunityAmbient,
   actor: Actor,
   input: ContainerRemovalInput,
-  context: SpaceContext,
+  context: RealmContext,
 ) {
   return transition(deps, actor, input, context, 'removed');
 }
 export function restoreContainer(
-  deps: SpaceDependencies & CommunityAmbient,
+  deps: RealmDependencies & CommunityAmbient,
   actor: Actor,
   input: ContainerLifecycleInput,
-  context: SpaceContext,
+  context: RealmContext,
 ) {
   return transition(deps, actor, { ...input, reason: '' }, context, 'active');
 }
 function transition(
-  deps: SpaceDependencies & CommunityAmbient,
+  deps: RealmDependencies & CommunityAmbient,
   actor: Actor,
   input: ContainerRemovalInput,
-  context: SpaceContext,
+  context: RealmContext,
   state: 'active' | 'removed',
 ) {
   if (actor.kind !== 'account') throw new GrantDeniedError();
@@ -347,7 +339,7 @@ function transition(
       let deadline = Math.min(accessContext.deadline, permissionEvidenceDeadline(primary) ?? -Infinity);
       let platform = false;
       if (state === 'active') {
-        const decision = await platformRestoration(deps, preparedActor, body.kind, attempt.time, accessContext);
+        const decision = await platformRestoration(deps, preparedActor, attempt.time, accessContext);
         platform = decision.allowed;
         if (platform) deadline = Math.min(deadline, decision.deadline);
         if (row.context_id !== null) {
@@ -374,7 +366,7 @@ function transition(
   const authorization = resourceAuthorization({
     access,
     actor,
-    action: state === 'removed' ? removalAction(body.kind) : restorationAction(body.kind),
+    action: state === 'removed' ? removalAction : restorationAction,
     anchor: {
       resource,
       async validate(client, time) {
@@ -457,7 +449,7 @@ function transition(
         role: recordedRole,
         reason: body.reason,
       };
-      const [changed] = body.kind === 'space' ? await writeSpace.run(tx, params) : await writeRealm.run(tx, params);
+      const [changed] = await writeRealm.run(tx, params);
       if (!changed) throw new ContainerLifecycleConflictError();
       const value = {
         kind: body.kind,
@@ -487,12 +479,9 @@ export const ContainerBindingSchema = Type.Object(
   {
     schemaVersion: Type.Literal(1),
     realmId: id,
-    spaceId: id,
     contextId: id,
     realmHead: id,
-    spaceHead: id,
     realmVersion: version,
-    spaceVersion: version,
     subjectId: Type.Union([id, Type.Null()]),
     publicationId: Type.Union([id, Type.Null()]),
   },
@@ -501,17 +490,14 @@ export const ContainerBindingSchema = Type.Object(
 export type ContainerBinding = Readonly<{
   schemaVersion: 1;
   realmId: string;
-  spaceId: string;
   contextId: string;
   realmHead: string;
-  spaceHead: string;
   realmVersion: string;
-  spaceVersion: string;
   subjectId: string | null;
   publicationId: string | null;
 }>;
 
-/** One same-home Realm/Space anchor and optional exact publication key. Callers independently authorize
+/** One Realm anchor and optional exact publication key. Callers independently authorize
  * the container and live Context on released source anchors, then reread this port before final disclosure.
  */
 export async function readContainerBinding(
@@ -526,12 +512,9 @@ export async function readContainerBinding(
   return Object.freeze({
     schemaVersion: 1,
     realmId: row.realm_id,
-    spaceId: row.space_id,
     contextId: row.context_id,
     realmHead: row.head_revision_id,
-    spaceHead: row.space_head,
     realmVersion: row.realm_version,
-    spaceVersion: row.space_version,
     subjectId,
     publicationId: row.publication_id,
   });

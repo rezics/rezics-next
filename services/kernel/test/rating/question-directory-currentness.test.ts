@@ -58,13 +58,9 @@ test('selected question pages requalify the caller and lifecycle after native so
         deadline(),
       );
 
-    const space = (
-      await json(await call('POST', '/v1/spaces', fixture.owner, { title: 'Directory observations' }), 201)
-    ).space as { spaceId: string };
     const realm = (
       await json(
         await call('POST', '/v1/realms', fixture.owner, {
-          spaceId: space.spaceId,
           title: 'Protected questions',
           visibility: 'protected',
           contextId: fixture.contextId,

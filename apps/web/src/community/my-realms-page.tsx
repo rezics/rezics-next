@@ -6,7 +6,7 @@ import { PageHeading } from '../shell/page-heading';
 import { MyRealmsCurrentRowView } from './my-realms-current/states';
 import { MyRealmsLeaveReview } from './my-realms-current/review';
 import type { MyRealmsCurrentController, MyRealmsCurrentRow } from './my-realms-current/contract';
-import type { MyRealmsPage } from './space';
+import type { MyRealmsPage } from './realm-page-model';
 import type { MyRealmsMovement, MyRealmsNavigation } from './my-realms-caller';
 
 /** One admitted inventory window; membership alone supplies no current entry authority. */

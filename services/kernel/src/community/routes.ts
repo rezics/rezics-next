@@ -1,6 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
 import {
-  publishedSpace as published,
   publishedRealm,
   createRealmHomeReader,
   RealmHomePageSchema,
@@ -18,7 +17,6 @@ import {
   accessCheck,
   AuthenticationError,
   MediaUnavailableError,
-  readCommunityPresentations,
 } from './domain-ports.ts';
 import { SitemapQuerySchema } from '../content/schemas.ts';
 import { problemSchema } from '../http/problem-schema.ts';
@@ -59,15 +57,13 @@ import { customMethod } from '../http/custom-method.ts';
 import { PROBLEMS, ProblemError, type ProblemCode } from '../http/problem-error.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import type { Access, AccessClient } from '../request/access.ts';
-import { SitemapRealmPageSchema, SitemapSpacePageSchema } from './schemas.ts';
-import { InvalidCommunitySitemapCursorError, listSitemapRealms, listSitemapSpaces } from './sitemap.ts';
+import { SitemapRealmPageSchema } from './schemas.ts';
+import { InvalidCommunitySitemapCursorError, listSitemapRealms } from './sitemap.ts';
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
-import { createSpace, SpaceConflictError, SpaceInputError, updateSpace, type SpaceDependencies } from './space.ts';
-import { readSpace, readSpaceForViewer, spaceReadEligibility } from './space-read.ts';
-import { claimSpaceAddress, readSpaceAddress, SpaceAddressConflictError } from './space-address.ts';
+import { claimRealmAddress, readRealmAddress, RealmAddressConflictError } from './realm-address.ts';
 import { createRealm, RealmConflictError, updateRealm, type RealmDependencies } from './realm.ts';
 import { readRealm } from './realm-read.ts';
 import { RealmInputError } from './contract/index.ts';
@@ -120,7 +116,6 @@ import {
 import {
   ownRealmsQuerySchema,
   ownRealmsResponseSchema,
-  SpaceSchema as space,
   RealmSchema as realm,
   RealmVotesSchema as votes,
 } from './schemas.ts';
@@ -240,14 +235,6 @@ const claimReviewQuery = t.Object(
   closed,
 );
 
-function spaceResponse() {
-  return memoizedValue(spaceResponse, () => t.Object({ space }, closed));
-}
-function spaceHomeResponse() {
-  return memoizedValue(spaceHomeResponse, () =>
-    t.Object({ space, community: t.Union([CommunityPresentationSchema(), t.Null()]) }, closed),
-  );
-}
 function realmResponse() {
   return memoizedValue(realmResponse, () => t.Object({ realm: realm() }, closed));
 }
@@ -360,7 +347,7 @@ const removeMemberReceipt = t.Object(
 const publicationParams = t.Object({ realmId: t.String(), subjectId: t.String() }, closed);
 
 const lifecycleVersion = t.String({ pattern: '^(0|[1-9][0-9]{0,18})$' });
-const containerKind = t.Union([t.Literal('space'), t.Literal('realm')]);
+const containerKind = t.Literal('realm');
 const lifecycleState = t.Union([t.Literal('active'), t.Literal('removed')]);
 const lifecycleResult = t.Object(
   {
@@ -399,14 +386,11 @@ const removeContainerInput = t.Object(
 );
 const restoreContainerInput = t.Object({ expectedVersion: lifecycleVersion }, closed);
 
-const createInput = t.Object({ title, summary: t.Optional(summary) }, closed);
-const updateInput = t.Object({ title: t.Optional(title), summary: t.Optional(summary) }, closed);
 const addressInput = t.Object({ address: t.String({ minLength: 1, maxLength: 64 }) }, closed);
 function createRealmInput() {
   return memoizedValue(createRealmInput, () =>
     t.Object(
       {
-        spaceId: id,
         title,
         summary: t.Optional(summary),
         visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
@@ -732,9 +716,7 @@ function sitemapQuery() {
 function sitemapRealmPage() {
   return memoizedValue(sitemapRealmPage, () => strict(SitemapRealmPageSchema()));
 }
-function sitemapSpacePage() {
-  return memoizedValue(sitemapSpacePage, () => strict(SitemapSpacePageSchema()));
-}
+
 function banQuery() {
   return memoizedValue(banQuery, () => banReviewPageQuerySchema);
 }
@@ -805,7 +787,6 @@ const writeSecurity = [{ bearerAuth: [] }];
 function writeRate() {
   return memoizedValue(writeRate, () => defineRateLimit({ family: 'write', units: 1 }));
 }
-const params = t.Object({ spaceId: t.String() }, closed);
 const addressParams = t.Object({ address: t.String() }, closed);
 const realmParams = t.Object({ realmId: t.String() }, closed);
 const communitySubjectParams = t.Object({ id }, closed);
@@ -845,7 +826,7 @@ function sitemapFailures() {
     400: problemSchema('invalid_request', 'invalid_cursor'),
   }));
 }
-const SITEMAP_DESCRIPTION = (kind: 'Realms' | 'Spaces') =>
+const SITEMAP_DESCRIPTION = (kind: 'Realms') =>
   `Keyset feed of the public ${kind} for server-to-server sitemaps, evaluated as an anonymous reader. Each page ` +
   `examines at most 4 × limit candidates and may return fewer than limit items. Follow next until it is null.`;
 
@@ -871,8 +852,7 @@ function communityProblem(error: unknown): never {
   if (error instanceof RealmBanRoleError || error instanceof RealmBanEpisodeConflictError)
     throw new ProblemError('conflict', { detail: error.message });
   if (error instanceof RealmBanInputError) throw new ProblemError('invalid_request');
-  if (error instanceof SpaceInputError) throw new ProblemError('invalid_request');
-  if (error instanceof SpaceAddressConflictError) throw new ProblemError('conflict');
+  if (error instanceof RealmAddressConflictError) throw new ProblemError('conflict');
   if (error instanceof RealmInputError || error instanceof PublicationInputError)
     throw new ProblemError('invalid_request');
   if (error instanceof MediaUnavailableError) throw new ProblemError('media_unavailable');
@@ -881,8 +861,7 @@ function communityProblem(error: unknown): never {
   if (error instanceof PublicationOccupiedSlotError) throw new ProblemError('conflict');
   if (error instanceof PublicationConflictError) throw new ProblemError('not_found');
   if (error instanceof ContainerLifecycleConflictError) throw new ProblemError('precondition_failed');
-  if (error instanceof SpaceConflictError || error instanceof RealmConflictError)
-    throw new ProblemError('precondition_failed');
+  if (error instanceof RealmConflictError) throw new ProblemError('precondition_failed');
   if (error instanceof RealmMembershipConflictError) throw new ProblemError('idempotency_conflict');
   if (error instanceof RealmMemberEpisodeChangedError) throw new ProblemError('precondition_failed');
   throw error;
@@ -1052,13 +1031,6 @@ function memberActionAdvice(input: {
 }
 
 export function communityRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: CommunityRouteDependencies) {
-  const spaceDependencies = (): SpaceDependencies & CommunityAmbient & { clock: () => Date } => ({
-    pool: dependencies.pool,
-    routeKey: dependencies.routeKey,
-    clock: dependencies.clock,
-    deadlineNow: dependencies.deadlineNow,
-    access: dependencies.access(),
-  });
   const realmDependencies = (): RealmDependencies & CommunityAmbient & { clock: () => Date } => ({
     pool: dependencies.pool,
     routeKey: dependencies.routeKey,
@@ -1090,125 +1062,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
   return app
 
     .get(
-      '/v1/spaces/:spaceId/lifecycle',
-      {
-        params: t.Object({ spaceId: id }, closed),
-        response: { 200: strict(lifecycleResponse), ...readFailures(), 403: problemSchema('forbidden') },
-        detail: {
-          operationId: 'space.lifecycle',
-          'x-exposure': 'public',
-          'x-action': 'space:manage',
-          'x-resource-types': ['community.space'],
-          security: writeSecurity,
-        },
-      },
-      async ({ params: { spaceId }, actor, admission, job }) => {
-        try {
-          const container = await admission.run('normal', job, () =>
-            readContainerLifecycle(spaceDependencies(), actor, 'space', spaceId, { deadline: job.deadline }),
-          );
-          if (!container) throw new ProblemError('not_found');
-          return { container };
-        } catch (error) {
-          communityProblem(error);
-        }
-      },
-    )
-
-    .post(
-      '/v1/spaces/:spaceId/removal',
-      {
-        params: t.Object({ spaceId: id }, closed),
-        headers: updateHeaders(),
-        body: strict(removeContainerInput),
-        response: {
-          200: withHeaders(strict(lifecycleResult), sessionHeader()),
-          ...writeFailures(),
-          412: problemSchema('precondition_failed'),
-        },
-        detail: {
-          operationId: 'space.remove',
-          'x-exposure': 'public',
-          'x-action': 'space:manage',
-          'x-resource-types': ['community.space'],
-          'x-rate-limit': writeRate(),
-          security: writeSecurity,
-        },
-      },
-      async ({ params: { spaceId }, body, headers, actor, admission, job, session }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        const expectedHead = matchHead(headers['if-match']);
-        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
-        try {
-          return await admission.run('normal', job, async () => {
-            const result = await removeContainer(
-              spaceDependencies(),
-              actor,
-              {
-                kind: 'space',
-                id: spaceId,
-                expectedHead,
-                expectedVersion: body.expectedVersion,
-                reason: body.reason,
-              },
-              { idempotencyKey: key, deadline: job.deadline },
-            );
-            session.record(result);
-            return { container: result.value };
-          });
-        } catch (error) {
-          communityProblem(error);
-        }
-      },
-    )
-
-    .post(
-      '/v1/spaces/:spaceId/restoration',
-      {
-        params: t.Object({ spaceId: id }, closed),
-        headers: updateHeaders(),
-        body: strict(restoreContainerInput),
-        response: {
-          200: withHeaders(strict(lifecycleResult), sessionHeader()),
-          ...writeFailures(),
-          412: problemSchema('precondition_failed'),
-        },
-        detail: {
-          operationId: 'space.restore',
-          'x-exposure': 'public',
-          'x-action': 'space:restore',
-          'x-resource-types': ['community.space'],
-          'x-rate-limit': writeRate(),
-          security: writeSecurity,
-        },
-      },
-      async ({ params: { spaceId }, body, headers, actor, admission, job, session }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        const expectedHead = matchHead(headers['if-match']);
-        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
-        try {
-          return await admission.run('normal', job, async () => {
-            const result = await restoreContainer(
-              spaceDependencies(),
-              actor,
-              {
-                kind: 'space',
-                id: spaceId,
-                expectedHead,
-                expectedVersion: body.expectedVersion,
-              },
-              { idempotencyKey: key, deadline: job.deadline },
-            );
-            session.record(result);
-            return { container: result.value };
-          });
-        } catch (error) {
-          communityProblem(error);
-        }
-      },
-    )
-
-    .get(
       '/v1/realms/:realmId/lifecycle',
       {
         params: t.Object({ realmId: id }, closed),
@@ -1224,7 +1077,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
       async ({ params: { realmId }, actor, admission, job }) => {
         try {
           const container = await admission.run('normal', job, () =>
-            readContainerLifecycle(spaceDependencies(), actor, 'realm', realmId, { deadline: job.deadline }),
+            readContainerLifecycle(realmDependencies(), actor, 'realm', realmId, { deadline: job.deadline }),
           );
           if (!container) throw new ProblemError('not_found');
           return { container };
@@ -1261,7 +1114,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         try {
           return await admission.run('normal', job, async () => {
             const result = await removeContainer(
-              spaceDependencies(),
+              realmDependencies(),
               actor,
               {
                 kind: 'realm',
@@ -1308,7 +1161,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         try {
           return await admission.run('normal', job, async () => {
             const result = await restoreContainer(
-              spaceDependencies(),
+              realmDependencies(),
               actor,
               {
                 kind: 'realm',
@@ -1395,33 +1248,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
       },
     )
     .get(
-      '/v1/sitemap/spaces',
-      {
-        query: SitemapQuerySchema,
-        transform: ({ query }) => {
-          if ('issues' in sitemapQuery()['~standard'].validate(query)) throw new ProblemError('invalid_request');
-        },
-        response: { 200: sitemapSpacePage(), ...sitemapFailures() },
-        detail: {
-          operationId: 'sitemap_spaces.list',
-          description: SITEMAP_DESCRIPTION('Spaces'),
-          'x-exposure': 'public',
-          'x-action': 'space:read',
-          'x-resource-types': ['community.space'],
-          security: readSecurity,
-        },
-      },
-      async ({ query, admission, job }) => {
-        try {
-          return await admission.run('normal', job, () =>
-            listSitemapSpaces(sitemapDependencies(), job.deadline, query),
-          );
-        } catch (error) {
-          communitySitemapProblem(error);
-        }
-      },
-    )
-    .get(
       '/v1/me/realms',
       {
         query: strict(ownRealmsQuerySchema),
@@ -1460,155 +1286,47 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         );
       },
     )
-    .post(
-      '/v1/spaces',
-      {
-        headers: commandHeaders(),
-        body: strict(createInput),
-        response: {
-          201: withHeaders(strict(spaceResponse()), { ...sessionHeader(), location: t.String(), etag: t.String() }),
-          ...writeFailures(),
-        },
-        detail: {
-          operationId: 'space.create',
-          'x-exposure': 'public',
-          'x-action': 'space:create',
-          'x-resource-types': ['community.space'],
-          'x-rate-limit': writeRate(),
-          security: writeSecurity,
-        },
-      },
-      async ({ body, headers, actor, admission, job, session, set }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
-        try {
-          return await admission.run('normal', job, async () => {
-            const result = await createSpace(
-              spaceDependencies(),
-              actor,
-              { title: body.title, ...(body.summary === undefined ? {} : { summary: body.summary }) },
-              { idempotencyKey: key, deadline: job.deadline },
-            );
-            const current = result.replayed
-              ? await readSpaceForViewer(spaceDependencies(), actor, result.value.spaceId, observedAt(), {
-                  deadline: job.deadline,
-                })
-              : await readSpace(dependencies.pool, result.value.spaceId, observedAt()).then(
-                  (space) => space && { ...space, realmId: null },
-                );
-            if (!current || current.headRevisionId !== result.value.revisionId) throw new ProblemError('not_found');
-            const representation = published(current, current.realmId);
-            session.record(result);
-            set.status = 201;
-            set.headers.location = `/v1/spaces/${representation.spaceId}`;
-            set.headers.etag = JSON.stringify(representation.headRevisionId);
-            return { space: representation };
-          });
-        } catch (error) {
-          communityProblem(error);
-        }
-      },
-    )
-    .get(
-      '/v1/spaces/:spaceId',
-      {
-        params,
-        response: {
-          200: withHeaders(strict(spaceHomeResponse()), { etag: t.String() }),
-          ...readFailures(),
-        },
-        detail: {
-          operationId: 'space.get',
-          'x-exposure': 'public',
-          'x-action': 'space:read',
-          'x-resource-types': ['community.space'],
-          security: readSecurity,
-        },
-      },
-      async ({ params: { spaceId }, actor, authorize, admission, job, set }) => {
-        const route = routeOf(spaceId);
-        if (route === null) throw new ProblemError('not_found');
-        const resource = { route, id: spaceId };
-        const check = await authorize({ ...resource, eligibility: spaceReadEligibility(resource) });
-        const current = await admission.run('normal', job, () =>
-          readSpaceForViewer(spaceDependencies(), actor, spaceId, observedAt(), { deadline: job.deadline }, check),
-        );
-        if (!current) throw new ProblemError('not_found');
-        const community = current.realmId
-          ? (
-              await readCommunityPresentations(
-                {
-                  pool: dependencies.pool,
-                  deadlineNow: dependencies.deadlineNow,
-                  access: dependencies.access(),
-                  clock: dependencies.clock,
-                },
-                [current.realmId],
-                { actor, deadline: job.deadline },
-              )
-            ).get(current.realmId)
-          : null;
-        if (current.realmId && !community) throw new ProblemError('not_found');
-        // Space-only responses already closed the native read. A Realm presentation needs its later close.
-        const final =
-          current.realmId === null
-            ? current
-            : await readSpaceForViewer(
-                spaceDependencies(),
-                actor,
-                spaceId,
-                observedAt(),
-                { deadline: job.deadline },
-                check,
-              );
-        if (!final || final.headRevisionId !== current.headRevisionId || final.realmId !== current.realmId)
-          throw new ProblemError('not_found');
-        const representation = published(final, final.realmId);
-        set.headers.etag = JSON.stringify(representation.headRevisionId);
-        return { space: representation, community: community ? communityPresentationResponse(community) : null };
-      },
-    )
     .put(
-      '/v1/spaces/:spaceId/address',
+      '/v1/realms/:realmId/address',
       {
-        params,
+        params: realmParams,
         headers: updateHeaders(),
         body: strict(addressInput),
         response: {
-          200: withHeaders(strict(spaceResponse()), { ...sessionHeader(), etag: t.String() }),
+          200: withHeaders(strict(realmResponse()), { ...sessionHeader(), etag: t.String() }),
           ...writeFailures(),
           412: problemSchema('precondition_failed'),
           409: problemSchema('conflict'),
         },
         detail: {
-          operationId: 'space_address.change',
+          operationId: 'realm_address.change',
           'x-exposure': 'public',
-          'x-action': 'space:manage',
-          'x-resource-types': ['community.space'],
+          'x-action': 'realm:manage',
+          'x-resource-types': ['community.realm'],
           'x-rate-limit': writeRate(),
           security: writeSecurity,
         },
       },
-      async ({ params: { spaceId }, body, headers, actor, admission, job, session, set }) => {
+      async ({ params: { realmId }, body, headers, actor, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         const expectedHead = matchHead(headers['if-match']);
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         try {
           return await admission.run('normal', job, async () => {
-            const result = await claimSpaceAddress(
-              spaceDependencies(),
+            const result = await claimRealmAddress(
+              realmDependencies(),
               actor,
-              { spaceId, expectedHead, address: body.address },
+              { realmId, expectedHead, address: body.address },
               { idempotencyKey: key, deadline: job.deadline },
             );
-            const current = await readSpaceForViewer(spaceDependencies(), actor, result.value.spaceId, observedAt(), {
+            const current = await readRealm(realmDependencies(), actor, result.value.realmId, {
               deadline: job.deadline,
             });
             if (!current || current.headRevisionId !== result.value.revisionId) throw new ProblemError('not_found');
-            const representation = published(current, current.realmId);
+            const representation = publishedRealm(current);
             session.record(result);
             set.headers.etag = JSON.stringify(representation.headRevisionId);
-            return { space: representation };
+            return { realm: representation };
           });
         } catch (error) {
           communityProblem(error);
@@ -1616,101 +1334,38 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
       },
     )
     .get(
-      '/v1/spaceAddresses/:address',
+      '/v1/realmAddresses/:address',
       {
         params: addressParams,
         response: {
-          200: strict(t.Object({ spaceId: id }, closed)),
+          200: strict(t.Object({ realmId: id }, closed)),
           ...readFailures(),
         },
         detail: {
-          operationId: 'space_address.resolve',
+          operationId: 'realm_address.resolve',
           'x-exposure': 'public',
-          'x-action': 'space:read',
-          'x-resource-types': ['community.space'],
+          'x-action': 'realm:read',
+          'x-resource-types': ['community.realm'],
           security: readSecurity,
         },
       },
-      async ({ params: { address }, authorize, admission, job }) => {
+      async ({ params: { address }, actor, admission, job }) => {
         let normalized: string;
         try {
           normalized = normalizeHandle(address);
         } catch {
           throw new ProblemError('not_found');
         }
-        const current = await admission.run('normal', job, async (permit) => {
-          const claim = await withConnection(dependencies.pool, (client) => readSpaceAddress(client, normalized));
-          if (!claim) return null;
-          const route = routeOf(claim.spaceId);
-          if (route === null) return null;
-          const resource = { route, id: claim.spaceId };
-          const check = await authorize(
-            {
-              ...resource,
-              eligibility: spaceReadEligibility(resource),
-            },
-            permit,
+        const current = await admission.run('normal', job, async () => {
+          const claim = await withBoundedReadConnection(dependencies.pool, job.deadline, (client) =>
+            readRealmAddress(client, normalized),
           );
-          return withConnection(dependencies.pool, async (client) => {
-            if (!(await check(client))) return null;
-            const space = await readSpace(client, claim.spaceId, observedAt());
-            return space?.address === normalized ? space : null;
-          });
+          if (!claim) return null;
+          const realm = await readRealm(realmDependencies(), actor, claim.realmId, { deadline: job.deadline });
+          return realm?.address === normalized ? realm : null;
         });
         if (!current) throw new ProblemError('not_found');
-        published(current);
-        return { spaceId: current.spaceId };
-      },
-    )
-    .patch(
-      '/v1/spaces/:spaceId',
-      {
-        params,
-        headers: updateHeaders(),
-        body: strict(updateInput),
-        response: {
-          200: withHeaders(strict(spaceResponse()), { ...sessionHeader(), etag: t.String() }),
-          ...writeFailures(),
-          412: problemSchema('precondition_failed'),
-        },
-        detail: {
-          operationId: 'space.update',
-          'x-exposure': 'public',
-          'x-action': 'space:manage',
-          'x-resource-types': ['community.space'],
-          'x-rate-limit': writeRate(),
-          security: writeSecurity,
-        },
-      },
-      async ({ params: { spaceId }, body, headers, actor, admission, job, session, set }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        const expectedHead = matchHead(headers['if-match']);
-        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
-        try {
-          return await admission.run('normal', job, async () => {
-            const result = await updateSpace(
-              spaceDependencies(),
-              actor,
-              {
-                spaceId,
-                expectedHead,
-                ...(body.title === undefined ? {} : { title: body.title }),
-                ...(body.summary === undefined ? {} : { summary: body.summary }),
-              },
-              { idempotencyKey: key, deadline: job.deadline },
-            );
-            const current = await readSpaceForViewer(spaceDependencies(), actor, result.value.spaceId, observedAt(), {
-              deadline: job.deadline,
-            });
-            if (!current || current.headRevisionId !== result.value.revisionId) throw new ProblemError('not_found');
-            const representation = published(current, current.realmId);
-            session.record(result);
-            set.headers.etag = JSON.stringify(representation.headRevisionId);
-            return { space: representation };
-          });
-        } catch (error) {
-          communityProblem(error);
-        }
+        return { realmId: current.realmId };
       },
     )
     .post(
@@ -1740,7 +1395,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
               realmDependencies(),
               actor,
               {
-                spaceId: body.spaceId,
                 title: body.title,
                 ...(body.summary === undefined ? {} : { summary: body.summary }),
                 visibility: body.visibility,
@@ -2636,7 +2290,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
             const result = await enqueueRealmJoin(await membershipDependencies(), {
               actor,
               realmId,
-              spaceId: current.spaceId,
               memberAccountId: actor.accountId,
               idempotencyKey: key,
               deadline: job.deadline,
@@ -2680,7 +2333,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
             const result = await enqueueRealmLeave(await membershipDependencies(), {
               actor,
               realmId,
-              spaceId: current.spaceId,
               reservationId: interval.reservationId,
               deadline: job.deadline,
             });
@@ -2727,7 +2379,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
             const result = await enqueueRealmJoin(await membershipDependencies(), {
               actor,
               realmId,
-              spaceId: current.spaceId,
               memberAccountId: body.accountId,
               idempotencyKey: key,
               deadline: job.deadline,
@@ -2768,7 +2419,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
             const receipt = await enqueueRealmManagerRemoval(await membershipDependencies(), {
               actor,
               realmId,
-              spaceId: realm.spaceId,
               memberAccountId: accountId,
               idempotencyKey: key,
               deadline: job.deadline,

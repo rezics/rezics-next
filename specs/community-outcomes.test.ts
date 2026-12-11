@@ -9,7 +9,6 @@ import type {
   Fixture,
   Publication,
   Realm,
-  Space,
   Subject,
   Thread,
   ThreadPage,
@@ -97,17 +96,14 @@ async function same404(hidden: Response, missing: Response) {
   expect(await problem(hidden, 404, 'not_applicable')).toEqual(expected);
 }
 interface Community {
-  space: Space;
   realm: Realm;
   board: Board;
   thread: Thread;
   conceptId: string;
 }
 async function community(visibility: Realm['visibility'] = 'public'): Promise<Community> {
-  const { space } = await json<{ space: Space }>(await send('POST', '/v1/spaces', { title: 'Community host' }), 201);
   let { realm } = await json<{ realm: Realm }>(
     await send('POST', '/v1/realms', {
-      spaceId: space.spaceId,
       title: 'Community Realm',
       visibility,
       contextId: fixture.contextId,
@@ -140,7 +136,7 @@ async function community(visibility: Realm['visibility'] = 'public'): Promise<Co
     201,
   );
   const thread = await createThread(board);
-  return { space, realm, board, thread, conceptId };
+  return { realm, board, thread, conceptId };
 }
 async function concept(realm: Realm) {
   return (
@@ -200,9 +196,9 @@ async function listing(
   }
   return page;
 }
-async function follow(space: Space, actor = fixture.member) {
+async function follow(realm: Realm, actor = fixture.member) {
   const { follow: body } = await json<{ follow: { reason: string; state: string } }>(
-    await get(`/v1/follows/${space.spaceId}`, actor),
+    await get(`/v1/follows/${realm.realmId}`, actor),
   );
   expect(body).toMatchObject({ reason: 'membership', state: 'following' });
   return body;
@@ -222,18 +218,9 @@ test('anonymous reads public Realm boards and every thread sort but cannot creat
   await join(c.realm);
   await json(await post(c.thread), 201);
   await success(await send('PUT', `/v1/threads/${c.thread.id}/reaction`, { kind: 'upvote' }, fixture.member));
-  const anonymousHost = (
-    await json<{ space: Space }>(await send('POST', '/v1/spaces', { title: 'Unused anonymous creation slot' }), 201)
-  ).space;
   const anonymousConcept = await concept(c.realm);
   for (const attempt of [
-    command('POST', '/v1/spaces', { title: 'Anonymous host' }, null),
-    command(
-      'POST',
-      '/v1/realms',
-      { spaceId: anonymousHost.spaceId, title: 'Realm', visibility: 'public', contextId: fixture.contextId },
-      null,
-    ),
+    command('POST', '/v1/realms', { title: 'Realm', visibility: 'public', contextId: fixture.contextId }, null),
     command(
       'POST',
       `${realmPath(c.realm)}/boards`,
@@ -248,15 +235,11 @@ test('anonymous reads public Realm boards and every thread sort but cannot creat
     await problem(await driver.request(attempt), 401);
 });
 
-test('creator owns Space and Realm and stale If-Match updates return 412', async () => {
+test('creator owns the Realm and stale If-Match updates return 412', async () => {
   const c = await community();
-  expect(c.space.creator).toBe(fixture.owner.id);
   expect(c.realm.creator).toBe(fixture.owner.id);
   expect(c.realm.contextId).toBe(fixture.contextId);
-  for (const [path, head, field] of [
-    [`/v1/spaces/${c.space.spaceId}`, c.space.headRevisionId, 'space'],
-    [realmPath(c.realm), c.realm.headRevisionId, 'realm'],
-  ] as const) {
+  for (const [path, head, field] of [[realmPath(c.realm), c.realm.headRevisionId, 'realm']] as const) {
     const etag = JSON.stringify(head);
     const updated = await send('PATCH', path, { title: 'Owner edit' }, fixture.owner, etag);
     expect(updated.status).toBe(200);
@@ -279,18 +262,18 @@ test('creator owns Space and Realm and stale If-Match updates return 412', async
   );
 });
 
-test('member joins posts reacts and follows Space then settled leave preserves public participation but hides protected threads without unfollowing', async () => {
+test('member joins posts reacts and follows the Realm then settled leave preserves public participation but hides protected threads without unfollowing', async () => {
   const c = await community();
   await json(await post(c.thread), 201);
   expect((await get(`${realmPath(c.realm)}/participation`, fixture.member)).status).toBe(204);
   await join(c.realm);
   await json(await post(c.thread), 201);
   await success(await send('PUT', `/v1/threads/${c.thread.id}/reaction`, { kind: 'upvote' }, fixture.member));
-  const before = await follow(c.space);
+  const before = await follow(c.realm);
   await json(await send('DELETE', `${realmPath(c.realm)}/membership`, undefined, fixture.member), 202);
   await driver.settle();
   expect(await json(await get(`${realmPath(c.realm)}/members/me`, fixture.member))).toMatchObject({ state: 'none' });
-  expect(await follow(c.space)).toEqual(before);
+  expect(await follow(c.realm)).toEqual(before);
   expect((await get(`/v1/threads/${c.thread.id}`, fixture.member)).status).toBe(200);
   await json(await post(c.thread), 201);
   expect((await get(`${realmPath(c.realm)}/participation`, fixture.member)).status).toBe(204);
@@ -536,22 +519,8 @@ test('suspended account receives 401 on every community write with active positi
     await driver.settle();
   }
   const c = await community();
-  // Each slot-changing control uses its own Space/Realm or subject slot.
-  const spaceRequest = command('POST', '/v1/spaces', { title: 'Suspension host' });
-  const { space } = await json<{ space: Space }>(await driver.request(spaceRequest), 201);
-  attempts.push(spaceRequest);
-  await control(
-    command(
-      'PATCH',
-      `/v1/spaces/${space.spaceId}`,
-      { title: 'Updated host' },
-      actor,
-      JSON.stringify(space.headRevisionId),
-    ),
-  );
   await control(
     command('POST', '/v1/realms', {
-      spaceId: space.spaceId,
       title: 'Suspension Realm',
       visibility: 'public',
       contextId: fixture.contextId,

@@ -33,7 +33,6 @@ test('Web fixture grants use a dedicated create-or-match client with only fixtur
     scopes: [
       'access:grant',
       'board:create',
-      'space:create',
       'realm:create',
       'zone:create',
       'exposure:open',

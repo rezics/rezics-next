@@ -98,9 +98,8 @@ test('Realm Thread tags require their exact gate and count only current public o
     const readerCredentials = { bearer: reader.bearer };
     expect((await world.call('GET', path, undefined, readerCredentials)).value.code).toBe('platform_closed');
 
-    const { space } = await world.checked('POST', '/v1/spaces', { title: 'Other tag scope', summary: 'Other scope' });
     const { realm } = await world.checked('POST', '/v1/realms', {
-      spaceId: space.spaceId,
+
       title: 'Other tag scope',
       summary: 'Other scope',
       visibility: 'public',

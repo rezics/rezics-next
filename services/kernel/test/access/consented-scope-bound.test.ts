@@ -134,31 +134,7 @@ test('the full default website catalogue commits membership and content actor sn
   const pool = site.database.pool;
   const route = 0x7391;
   const realm = newId(route),
-    space = newId(route),
     thread = newId(route);
-  const spaceRevision = newId(route);
-  const spaceConnection = await pool.connect();
-  try {
-    await spaceConnection.query('BEGIN');
-    await spaceConnection.query(
-      `INSERT INTO community.space
-       (route,space_id,state,head_revision_id,created_at,creator)
-       VALUES ($1,$2,'active',$3,statement_timestamp(),$4)`,
-      [route, space, spaceRevision, actor.accountId],
-    );
-    await spaceConnection.query(
-      `INSERT INTO community.space_revision
-       (route,space_id,revision_id,predecessor,title,summary,created_at,author)
-       VALUES ($1,$2,$3,NULL,'Scope bound','',statement_timestamp(),$4)`,
-      [route, space, spaceRevision, actor.accountId],
-    );
-    await spaceConnection.query('COMMIT');
-  } catch (error) {
-    await spaceConnection.query('ROLLBACK');
-    throw error;
-  } finally {
-    spaceConnection.release();
-  }
   const realmConnection = await pool.connect();
   const realmRevision = newId(route);
   const contextId = newId(route);
@@ -166,9 +142,9 @@ test('the full default website catalogue commits membership and content actor sn
     await realmConnection.query('BEGIN');
     await realmConnection.query(
       `INSERT INTO community.realm
-    (route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-    VALUES ($1,$2,$3,'active','public',$4,$5,statement_timestamp(),$6)`,
-      [route, realm, space, contextId, realmRevision, actor.accountId],
+    (route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+    VALUES ($1,$2,'active','public',$3,$4,statement_timestamp(),$5)`,
+      [route, realm, contextId, realmRevision, actor.accountId],
     );
     await realmConnection.query(
       `INSERT INTO community.realm_revision
@@ -232,7 +208,6 @@ test('the full default website catalogue commits membership and content actor sn
     {
       actor,
       realmId: realm,
-      spaceId: space,
       memberAccountId: actor.accountId,
       idempotencyKey: crypto.randomUUID(),
       deadline: Date.now() + 10000,

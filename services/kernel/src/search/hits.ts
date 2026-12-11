@@ -88,7 +88,7 @@ export function admitProperties(properties: readonly string[], release: FilterRe
   });
 }
 
-/** At most 200 grapheme clusters: a longer text keeps 199, drops trailing white space and ends with an ellipsis. */
+/** At most 200 grapheme clusters: a longer text keeps 199, drops trailing white realm and ends with an ellipsis. */
 function cut(value: string): string {
   if (value.length <= DESCRIPTION_LIMIT) return value;
   let count = 0;

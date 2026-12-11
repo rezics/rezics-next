@@ -27,7 +27,7 @@ const access = await createRealAccess(admin, accounts, [
   'presentation:activate',
   'subject:create',
   'context:create',
-  'space:create',
+
   'realm:create',
   'realm:read',
   'subject:merge',
@@ -109,10 +109,7 @@ async function makeContext(label: string) {
   return created.body.context.id as string;
 }
 async function makeRealm(contextId: string) {
-  const space = await call('/v1/spaces', { title: 'Draft preview Realm host' });
-  expect(space.response.status, JSON.stringify(space.body)).toBe(201);
   const created = await call('/v1/realms', {
-    spaceId: space.body.space.spaceId,
     title: 'Draft preview Realm',
     visibility: 'protected',
     contextId,
@@ -162,7 +159,7 @@ beforeAll(async () => {
   );
   for (const action of ['presentation:publish', 'subject:create'])
     await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'curator', action);
-  for (const action of ['context:create', 'space:create', 'realm:create'])
+  for (const action of ['context:create', 'realm:create'])
     await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'curator', action);
   for (const action of ['subject:merge', 'gate:subject_identity'])
     await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'curator', action);

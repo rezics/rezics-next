@@ -25,7 +25,7 @@ function asTargetType(value: string): FollowTargetType {
   if (
     value === 'subject' ||
     value === 'collection' ||
-    value === 'space' ||
+    value === 'realm' ||
     value === 'zone' ||
     value === 'realm_category'
   )

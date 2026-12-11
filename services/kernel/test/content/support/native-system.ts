@@ -535,8 +535,7 @@ async function createNativeContentSystemWithOptions(
     const grantorClientId = `${namespace}_grantor`;
     const grantorScopes = [
       'access:grant',
-      'space:create',
-      'space:manage',
+
       'realm:create',
       'realm:manage',
       'subject:create',
@@ -593,9 +592,9 @@ async function createNativeContentSystemWithOptions(
     };
     // Ordinary grant receipts on the Global parent, issued with the grantor's access:grant
     // token. Governance bootstrap installs the platform role and organization:create only;
-    // Space/Realm/subject creation are separate receipts for the operator who provisions
+    // Realm and Subject creation are separate receipts for the operator who provisions
     // boards and for the ordinary personas who may author later. Whether Access admits those
-    // rows for Space/Realm creation is Access-owned.
+    // rows for Realm creation is Access-owned.
     for (const actor of [governance, author, other, moderator, suspended])
       await grantNativeCreationAuthority(kernel, grantor, actor.actor.accountId);
     await command(`/v1/accounts/${suspended.actor.accountId}:suspend`, { reason: 'Native suspended persona' }, 200);

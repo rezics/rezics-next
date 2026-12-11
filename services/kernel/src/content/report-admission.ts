@@ -82,7 +82,7 @@ export async function requireReportInspection(
   dependencies: ReportDependencies,
   targetId: string,
   context: { actor: Actor; deadline: number },
-  nativeKind?: 'space' | 'realm' | 'account',
+  nativeKind?: 'realm' | 'account',
 ): Promise<void> {
   const route = routeOf(targetId);
   if (route === null || context.actor.kind !== 'account') throw new ProblemError('not_found');
@@ -94,7 +94,7 @@ export async function requireReportInspection(
     { pool: dependencies.pool, deadline: context.deadline },
   );
   const nativeTarget =
-    nativeKind === 'space' || nativeKind === 'realm' ? { kind: nativeKind, id: targetId } : undefined;
+    nativeKind === 'realm' ? { kind: nativeKind, id: targetId } : undefined;
   const readable = nativeTarget ? await communityReportReadCheck(dependencies, nativeTarget, context) : null;
   let readFailed = false;
   let readFailure: unknown;

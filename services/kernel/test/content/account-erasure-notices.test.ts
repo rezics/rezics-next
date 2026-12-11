@@ -64,8 +64,8 @@ beforeAll(async () => {
     }),
   });
   people = await createPersonas(kernel, { version: 1, pool: db.pool, auth });
-  // Governance bootstrap does not mint space:create. Staff provisions native
-  // boards through ordinary Space/Realm routes, so it holds the same Global
+  // Governance bootstrap does not mint realm:create. Staff provisions native
+  // boards through ordinary Realm routes, so it holds the same Global
   // creation receipts the notification fixtures issue to the operator.
   await grantNativeCreationAuthority(kernel, people.staff, people.staff.accountId, 'https://ordinary.api.test');
   await bootstrapRelease(db.pool, bundledRelease);
@@ -120,7 +120,7 @@ async function nativeBoard(title: string) {
   return provisionNativeDiscussionBoard(kernel, people.staff, {
     label: title,
     origin: 'https://ordinary.api.test',
-    creatorAccountId: people.staff.accountId,
+
   });
 }
 
@@ -327,7 +327,7 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
   const route = routeOf(account.accountId)!;
   const otherRoute = routeOf(other.accountId)!;
 
-  // Boards go through ordinary Space/Realm/board routes so thread creation sees
+  // Boards go through ordinary Realm/board routes so thread creation sees
   // purpose, Realm and identity. Notices still use the HTTP-returned source ids.
   const hosted = await nativeBoard('Account notice erasure');
   const boardId = hosted.id;

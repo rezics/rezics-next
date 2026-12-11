@@ -69,7 +69,7 @@ function atRulesBoundary(work: () => Promise<void>): Access {
 }
 
 test.serial(
-  'Expose the adopted native Realm presentation for its Space home',
+  'Expose the adopted native Realm presentation for its home',
   async () => {
     const target = await adoptedRealm('Native Realm home');
     const result = await world.call('GET', `/v1/realms/${target.realmId}/presentation`);
@@ -79,7 +79,6 @@ test.serial(
     expect(Compile(CommunityPresentationSchema()).Check(community)).toBe(true);
     expect(community).toMatchObject({
       realmId: target.realmId,
-      spaceId: target.realm.spaceId,
       contextId: target.realm.contextId,
       name: 'Native Realm home',
       description: '',
@@ -93,18 +92,15 @@ test.serial(
       join: { membership: 'unknown', action: 'sign-in' },
     });
     expect(serializeDocument(community.rules.value.body)).toBe(serializeDocument(target.post.body));
-    const space = await world.call('GET', `/v1/spaces/${target.realm.spaceId}`);
     const board = await world.call('GET', `/v1/audiences/${target.boardId}`);
-    expect(space.response.status, space.text).toBe(200);
     expect(board.response.status, board.text).toBe(200);
-    expect(space.value!.community).toEqual(community);
     expect(board.value!.board.community).toEqual(community);
   },
   120_000,
 );
 
 test.serial(
-  'home presentation obeys current rules, protected Realm and host removal disclosure',
+  'home presentation obeys current rules, protected Realm and removal disclosure',
   async () => {
     const target = await adoptedRealm('Home disclosure');
     await world.command(
@@ -134,16 +130,16 @@ test.serial(
     expect(owner.response.status, owner.text).toBe(200);
     expect(owner.value!.community.contextId).toBe(target.realm.contextId);
 
-    const lifecycle = await world.call('GET', `/v1/spaces/${target.realm.spaceId}/lifecycle`, {
+    const lifecycle = await world.call('GET', `/v1/realms/${target.realmId}/lifecycle`, {
       bearer: world.author.bearer,
     });
     expect(lifecycle.response.status, lifecycle.text).toBe(200);
     await world.command(
       'POST',
-      `/v1/spaces/${target.realm.spaceId}/removal`,
+      `/v1/realms/${target.realmId}/removal`,
       {
         expectedVersion: lifecycle.value!.container.version,
-        reason: 'Remove the native host',
+        reason: 'Remove the Realm',
       },
       {
         headers: { 'if-match': JSON.stringify(lifecycle.value!.container.headRevisionId) },

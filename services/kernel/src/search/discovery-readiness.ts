@@ -1,11 +1,11 @@
-import type { SpaceDiscoveryDependencyReadiness } from '../community/index.ts';
+import type { RealmDiscoveryDependencyReadiness } from '../community/index.ts';
 import { DiscoveryProducerCoverageError } from './discovery-errors.ts';
 import type { DiscoveryMetadataKind, DiscoveryMetadataProducers } from './discovery-api.ts';
 
 export type DiscoveryReadinessSchedule = 'serial' | 'overlap';
 
 export type DiscoveryCapabilityWitnesses = Readonly<
-  Record<string, Extract<SpaceDiscoveryDependencyReadiness, { state: 'ready' }>>
+  Record<string, Extract<RealmDiscoveryDependencyReadiness, { state: 'ready' }>>
 >;
 export type DiscoveryProducerOmission = Readonly<{
   kind: DiscoveryMetadataKind;
@@ -13,7 +13,7 @@ export type DiscoveryProducerOmission = Readonly<{
 }>;
 
 /** Required public metadata kinds for a complete second-scope discovery generation. */
-export const SECOND_SCOPE_PUBLIC_METADATA_KINDS = Object.freeze(['collection', 'review', 'space'] as const);
+export const SECOND_SCOPE_PUBLIC_METADATA_KINDS = Object.freeze(['collection', 'review', 'realm'] as const);
 
 /** Classify each native metadata producer without turning one absent source into global unavailability. */
 export async function classifyDiscoveryMetadataProducers(
@@ -30,7 +30,7 @@ export async function classifyDiscoveryMetadataProducers(
     const producer = producers[kind];
     const readiness = producer ? await producer.readiness(purpose) : 'unavailable';
     if (typeof readiness === 'string') {
-      if (kind === 'space' && readiness === 'ready')
+      if (kind === 'realm' && readiness === 'ready')
         throw new DiscoveryProducerCoverageError({ missingKinds: [], unsupportedKinds: [kind], duplicateKinds: [] });
       return readiness;
     }
@@ -42,7 +42,7 @@ export async function classifyDiscoveryMetadataProducers(
 
   // Drain the fixed owner set on failure, then apply its declared order to the states and errors.
   const observations = schedule === 'overlap' ? await Promise.allSettled(kinds.map(read)) : undefined;
-  const witnesses: Record<string, Extract<SpaceDiscoveryDependencyReadiness, { state: 'ready' }>> = {};
+  const witnesses: Record<string, Extract<RealmDiscoveryDependencyReadiness, { state: 'ready' }>> = {};
   const availableKinds: DiscoveryMetadataKind[] = [];
   const omittedKinds: DiscoveryProducerOmission[] = [];
   for (const [index, kind] of kinds.entries()) {

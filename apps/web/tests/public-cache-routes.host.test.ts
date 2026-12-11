@@ -43,7 +43,7 @@ test('only public page routes opt into publicCache', async () => {
     '/',
     '/search',
     '/realms/$id',
-    '/spaces/$address',
+    '/realms/by-address/$address',
     '/audiences/$id',
     '/threads/$id_/$slug',
     '/subjects/$id_/$slug',

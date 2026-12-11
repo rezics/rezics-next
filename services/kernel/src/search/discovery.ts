@@ -61,7 +61,7 @@ export type {
   KindCountEvidence,
   PublicCollectionDiscoverySummary,
   PublicReviewDiscoverySummary,
-  PublicSpaceDiscoverySummary,
+  PublicRealmDiscoverySummary,
 } from './discovery-api.ts';
 
 /** Canonical native discovery documents retain all current owner projections. */

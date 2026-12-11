@@ -8,7 +8,6 @@ import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstr
 import { createGrantCommands, GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { installResourceRoleCatalogue, resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
 import { resourceAuthorization } from '../../src/access/resource-authorization.ts';
-import { createSpace } from '../../src/community/space.ts';
 import { createRealm } from '../../src/community/realm.ts';
 import { setBoardScheme } from '../../src/community/board-scheme.ts';
 import { createSubject, subjectTarget } from '../../src/semantic/subject.ts';
@@ -35,10 +34,6 @@ const extras = [
   'realm:restore',
   'realm:ban',
   'realm:publish',
-  'space:create',
-  'space:read',
-  'space:manage',
-  'space:restore',
   'board:create',
   'report:create',
   'reaction:set',
@@ -48,7 +43,6 @@ const extras = [
 let fixture: Awaited<ReturnType<typeof standingFixture>>;
 let staff: Awaited<ReturnType<typeof fixture.context>>['actor'];
 let owner: Awaited<ReturnType<typeof fixture.context>>['actor'];
-let spaceResource: Resource;
 let realmResource: Resource;
 let board: Resource;
 let threadId: string;
@@ -111,7 +105,6 @@ beforeAll(async () => {
   if (!catalogue) throw new Error('Fixture Access resource roles are unavailable');
   const declaredTypes = new Map(catalogue.declaredTypes ?? []);
   for (const [action, type] of [
-    ['space:create', 'community.space'],
     ['realm:create', 'community.realm'],
     ['board:create', 'content.board'],
     ['media:create', 'content.media'],
@@ -123,7 +116,7 @@ beforeAll(async () => {
   await setupSemantic(fixture.pool, bundledRelease);
   staff = (await fixture.context(fixture.actor)).actor;
   owner = (await fixture.context(fixture.recipient)).actor;
-  for (const granted of ['space:create', 'realm:create', 'context:read'])
+  for (const granted of ['realm:create', 'context:read'])
     await fixture.grant(owner.accountId, granted, PLATFORM_RESOURCE);
 
   const scheme = await prepareSubject(
@@ -145,24 +138,16 @@ beforeAll(async () => {
     await fixture.grant(owner.accountId, 'subject:read', subject);
   }
 
-  const space = await createSpace(
-    { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
-    owner,
-    { title: 'Governance fixture space' },
-    commandContext(),
-  );
   const realm = await createRealm(
     { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey, deadlineNow: () => Date.now() },
     owner,
     {
-      spaceId: space.value.spaceId,
       title: 'Governance fixture realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
     },
     commandContext(),
   );
-  spaceResource = { route: routeOf(space.value.spaceId)!, id: space.value.spaceId };
   realmResource = { route: routeOf(realm.value.realmId)!, id: realm.value.realmId };
   await setBoardScheme(
     { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey, deadlineNow: () => Date.now() },
@@ -222,67 +207,55 @@ beforeAll(async () => {
 
 afterAll(async () => fixture?.close());
 
-test.serial('only the installed container owner and Realm moderator roles grant exact local restoration', async () => {
+test.serial('only installed Realm owner and moderator roles grant exact local restoration', async () => {
   const caller = (await fixture.context(fixture.principal)).actor;
   const before = await reachRows();
-  for (const [resource, restore, otherRestore, roles] of [
-    [spaceResource, 'space:restore', 'realm:restore', [['community.space.standing', false]]],
-    [
-      realmResource,
-      'realm:restore',
-      'space:restore',
-      [
-        ['community.realm.standing', false],
-        ['community.realm.member', false],
-        ['community.realm.moderator', true],
-      ],
-    ],
+  const restore = 'realm:restore';
+  const resource = realmResource;
+  expect(await check(owner, restore, resource)).toBe(true);
+  expect(await check(owner, restore, resource, [])).toBe(false);
+  expect(await check(caller, restore, resource)).toBe(false);
+  for (const [role, allowed] of [
+    ['community.realm.standing', false],
+    ['community.realm.member', false],
+    ['community.realm.moderator', true],
   ] as const) {
-    expect(await check(owner, restore, resource)).toBe(true);
-    expect(await check(owner, otherRestore, resource)).toBe(false);
-    expect(await check(owner, restore, resource, [])).toBe(false);
-    expect(await check(caller, restore, resource)).toBe(false);
-    for (const [role, allowed] of roles) {
-      await fixture.reader.query(
-        `INSERT INTO access.resource_role_grant
-         (route,resource_id,subject_id,grant_role,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)',$3)`,
-        [resource.route, resource.id, caller.accountId, role],
-      );
-      expect(await check(caller, restore, resource)).toBe(allowed);
-      await fixture.reader.query(
-        `DELETE FROM access.resource_role_grant
-         WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND grant_role=$4`,
-        [resource.route, resource.id, caller.accountId, role],
-      );
-    }
-    expect(await check(caller, restore, resource)).toBe(false);
+    await fixture.reader.query(
+      `INSERT INTO access.resource_role_grant
+       (route,resource_id,subject_id,grant_role,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)',$3)`,
+      [resource.route, resource.id, caller.accountId, role],
+    );
+    expect(await check(caller, restore, resource)).toBe(allowed);
+    await fixture.reader.query(
+      `DELETE FROM access.resource_role_grant
+       WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND grant_role=$4`,
+      [resource.route, resource.id, caller.accountId, role],
+    );
   }
+  expect(await check(caller, restore, resource)).toBe(false);
   expect(await reachRows()).toEqual(before);
 });
 
-test.serial('Global container restoration grants reach only the exact action through ordinary Access', async () => {
+test.serial('Global Realm restoration reaches only its exact action', async () => {
   const caller = (await fixture.context(fixture.principal)).actor;
   const before = await reachRows();
-  for (const [resource, restore, otherResource, otherRestore, manage] of [
-    [spaceResource, 'space:restore', realmResource, 'realm:restore', 'space:manage'],
-    [realmResource, 'realm:restore', spaceResource, 'space:restore', 'realm:manage'],
-  ] as const) {
-    expect(await check(staff, restore, resource)).toBe(true);
-    expect(await check(caller, restore, resource)).toBe(false);
-    await fixture.grant(caller.accountId, restore, PLATFORM_RESOURCE);
-    expect(await check(caller, restore, resource)).toBe(true);
-    expect(await check(caller, restore, resource, [])).toBe(false);
-    expect(await check(caller, otherRestore, otherResource)).toBe(false);
-    expect(await check(caller, manage, resource)).toBe(false);
-    await fixture.grant(caller.accountId, manage, PLATFORM_RESOURCE);
-    expect(await check(caller, manage, resource)).toBe(false);
-    await fixture.reader.query(
-      `DELETE FROM access.resource_grant
-       WHERE route=0 AND resource_id=$1 AND subject_id=$2 AND action=ANY($3::text[])`,
-      [PLATFORM_RESOURCE.id, caller.accountId, [restore, manage]],
-    );
-    expect(await check(caller, restore, resource)).toBe(false);
-  }
+  const resource = realmResource;
+  const restore = 'realm:restore';
+  const manage = 'realm:manage';
+  expect(await check(staff, restore, resource)).toBe(true);
+  expect(await check(caller, restore, resource)).toBe(false);
+  await fixture.grant(caller.accountId, restore, PLATFORM_RESOURCE);
+  expect(await check(caller, restore, resource)).toBe(true);
+  expect(await check(caller, restore, resource, [])).toBe(false);
+  expect(await check(caller, manage, resource)).toBe(false);
+  await fixture.grant(caller.accountId, manage, PLATFORM_RESOURCE);
+  expect(await check(caller, manage, resource)).toBe(false);
+  await fixture.reader.query(
+    `DELETE FROM access.resource_grant
+     WHERE route=0 AND resource_id=$1 AND subject_id=$2 AND action=ANY($3::text[])`,
+    [PLATFORM_RESOURCE.id, caller.accountId, [restore, manage]],
+  );
+  expect(await check(caller, restore, resource)).toBe(false);
   expect(await reachRows()).toEqual(before);
 });
 

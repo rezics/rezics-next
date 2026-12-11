@@ -43,14 +43,11 @@ export async function createRegisteredSuccessionFixture() {
     await call(governance, '/v1/grants', {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: owner.account.id },
-      actions: ['space:create', 'realm:create'],
+      actions: ['realm:create'],
       valid: '(,)',
     });
-    const { space } = await call<{ space: { spaceId: string } }>(owner.account, '/v1/spaces', {
-      title: 'Registered succession host',
-    });
+
     const { realm } = await call<{ realm: { realmId: string } }>(owner.account, '/v1/realms', {
-      spaceId: space.spaceId,
       contextId: GLOBAL_CONTEXT,
       title: 'Registered succession',
       visibility: 'public',

@@ -1,13 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import type {
-  Account,
-  CommunityDriver,
-  Fixture,
-  Method,
-  Realm,
-  Space,
-  Subject,
-} from '../../../../specs/community-driver.ts';
+import type { Account, CommunityDriver, Fixture, Method, Realm, Subject } from '../../../../specs/community-driver.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { closeCommunityDrivers, createCommunityDriver, queryCommunityDatabase, worker } from './community-driver.ts';
@@ -61,13 +53,9 @@ async function community(visibility: 'public' | 'protected'): Promise<Realm> {
     await call('POST', '/v1/contexts', fixture.owner, { labels: { en: `${visibility} editorial Context` } }),
     201,
   );
-  const { space } = await json<{ space: Space }>(
-    await call('POST', '/v1/spaces', fixture.owner, { title: `${visibility} host` }),
-    201,
-  );
+
   const { realm } = await json<{ realm: Realm }>(
     await call('POST', '/v1/realms', fixture.owner, {
-      spaceId: space.spaceId,
       title: `${visibility} Realm`,
       visibility,
       contextId: context.id,

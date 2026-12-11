@@ -162,10 +162,9 @@ test.each(['read_operation_receipt', 'read_current_consent'] as const)(
     const accountId = newId(route);
     const memberId = newId(route);
     const operationId = newId(route);
-    const spaceId = newId(route);
     const target = { route, id: realmId };
     const operation = { route, id: operationId, kind: MEMBERSHIP_OPERATION_COMMANDS.join, sourceId: operationId };
-    const facts = { realmId, spaceId, memberAccountId: memberId, reservationId: null, banId: null };
+    const facts = { realmId, memberAccountId: memberId, reservationId: null, banId: null };
     const record: DurableInitiatorRecord = {
       operation,
       initiatorAccountId: accountId,
@@ -200,7 +199,6 @@ test.each(['read_operation_receipt', 'read_current_consent'] as const)(
                 operation_id: operationId,
                 kind: 'join',
                 realm_id: realmId,
-                space_id: spaceId,
                 member_account_id: memberId,
                 reservation_id: null,
                 ban_id: null,

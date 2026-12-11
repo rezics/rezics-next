@@ -2,7 +2,6 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { prepareAnonymousEligibility, type ResourceEligibility } from '../../src/access/eligibility.ts';
 import { ACCESS_WORK_AXES, EMPTY_ACCESS_WORK, AccessWorkAccounting, type AccessWork } from '../../src/access/work.ts';
 import { realmReadEligibility } from '../../src/community/realm-read.ts';
-import { spaceReadEligibility } from '../../src/community/space-read.ts';
 import { realmParticipationAnchor } from '../../src/community/participation.ts';
 import { participationEligibilityAccessWork } from '../../src/community/eligibility-access-work.ts';
 import { createPool, withConnection } from '../../src/database/pool.ts';
@@ -64,44 +63,23 @@ async function atCurrentTime<T>(operation: (at: string) => Promise<T>): Promise<
   }
 }
 
-async function fixture(visibility: 'public' | 'protected' = 'public', spaceHeadCreatedAt = '2026-01-01') {
-  const space = target(),
-    realm = target(),
-    spaceHead = newId(route),
+async function fixture(visibility: 'public' | 'protected' = 'public', headCreatedAt = '2026-01-01') {
+  const realm = target(),
     realmHead = newId(route),
     creator = newId(route);
   await withConnection(pool, async (client) => {
     await client.query('BEGIN');
     try {
       await client.query(
-        `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-         VALUES ($1,$2,'active',$3,'2026-01-01',$4)`,
-        [route, space.id, spaceHead, creator],
+        `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+         VALUES ($1,$2,'active',$3,$4,$5,'2026-01-01',$6)`,
+        [route, realm.id, visibility, newId(route), realmHead, creator],
       );
       await client.query(
-        `INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author,address)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [
-          route,
-          space.id,
-          spaceHead,
-          '\u0001'.repeat(1024),
-          '𝄞'.repeat(4096),
-          spaceHeadCreatedAt,
-          creator,
-          'x'.repeat(100_000),
-        ],
-      );
-      await client.query(
-        `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-         VALUES ($1,$2,$3,'active',$4,$5,$6,'2026-01-01',$7)`,
-        [route, realm.id, space.id, visibility, newId(route), realmHead, creator],
-      );
-      await client.query(
-        `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)
-         SELECT route,realm_id,$3,$4,$5,visibility,context_id,'2026-01-01',creator
+        `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author,address)
+         SELECT route,realm_id,$3,$4,$5,visibility,context_id,$6,creator,$7
          FROM community.realm WHERE route=$1 AND realm_id=$2`,
-        [route, realm.id, realmHead, '\u0001'.repeat(1024), '𝄞'.repeat(4096)],
+        [route, realm.id, realmHead, '\u0001'.repeat(1024), '𝄞'.repeat(4096), headCreatedAt, 'a'.repeat(64)],
       );
       await client.query('COMMIT');
     } catch (error) {
@@ -109,10 +87,10 @@ async function fixture(visibility: 'public' | 'protected' = 'public', spaceHeadC
       throw error;
     }
   });
-  return { realm, space };
+  return { realm };
 }
 
-describe('Native Realm Space and participation eligibility callbacks admit actual bounded work', () => {
+describe('Native Realm and participation eligibility callbacks admit actual bounded work', () => {
   test('public Realm dispatches binding and exact native head work on each verification in the same window', async () => {
     const { realm } = await fixture();
     const actor: Actor = {
@@ -125,16 +103,16 @@ describe('Native Realm Space and participation eligibility callbacks admit actua
     };
     const { work, admitted, settled } = accounting();
     const verify = await prepare(realm, realmReadEligibility(realm), work, actor);
-    expect(settled[0]!.rows).toBe(7);
-    expect(settled[0]!.points).toBe(4); // two seeks, SQL dispatch, pool acquisition
+    expect(settled[0]!.rows).toBe(2);
+    expect(settled[0]!.points).toBe(3); // one seek, SQL dispatch, pool acquisition
     await atCurrentTime(async (at) => {
       for (let invocation = 0; invocation < 2; invocation++) {
         expect(await withConnection(pool, (client) => verify(client, at))).toBe(true);
         const bound = admitted.at(-1)!,
           actual = settled.at(-1)!;
-        expect(bound.rows).toBe(9 + 7 + 4); // includes the possible current-actor ban
-        expect(actual.rows).toBe(9 + 7); // that branch was not dispatched
-        expect(actual.keys).toBe(3 + 2);
+        expect(bound.rows).toBe(7 + 2 + 4); // includes the possible current-actor ban
+        expect(actual.rows).toBe(7 + 2); // that branch was not dispatched
+        expect(actual.keys).toBe(2 + 1);
         expect(actual.bytes).toBeLessThanOrEqual(bound.bytes);
       }
     });
@@ -157,7 +135,7 @@ describe('Native Realm Space and participation eligibility callbacks admit actua
     const verify = await prepare(realm, realmReadEligibility(realm), work, actor);
     await atCurrentTime(async (at) => {
       expect(await withConnection(pool, (client) => verify(client, at))).toBe(false);
-      expect(settled.at(-1)!.rows).toBe(9 + 7 + 6);
+      expect(settled.at(-1)!.rows).toBe(7 + 2 + 6);
       expect(settled.at(-1)!.emptySeeks).toBe(1); // negative ban lookup still did native work
       for (const accountId of [principal, actor.accountId]) {
         await pool.query(
@@ -182,27 +160,27 @@ describe('Native Realm Space and participation eligibility callbacks admit actua
     expect(work.usage()).toEqual(sum(settled));
   });
 
-  test('Space uses a closed exact-head projection and still rejects lifecycle changes', async () => {
-    const { space } = await fixture();
+  test('Realm uses a closed exact-head projection and still rejects lifecycle changes', async () => {
+    const { realm } = await fixture();
     const { work, admitted, settled } = accounting();
-    const verify = await prepare(space, spaceReadEligibility(space), work, anonymous, 'space:read');
+    const verify = await prepare(realm, realmReadEligibility(realm), work, anonymous);
     await atCurrentTime(async (at) => {
       expect(await withConnection(pool, (client) => verify(client, at))).toBe(true);
-      expect(settled.map((item) => item.rows)).toEqual([7, 7]);
+      expect(settled.map((item) => item.rows)).toEqual([2, 7 + 2]);
       expect(settled.every((item, i) => item.bytes <= admitted[i]!.bytes)).toBe(true);
       await pool.query(
-        'UPDATE community.space SET lifecycle_version=lifecycle_version+1 WHERE route=$1 AND space_id=$2',
-        [route, space.id],
+        'UPDATE community.realm SET lifecycle_version=lifecycle_version+1 WHERE route=$1 AND realm_id=$2',
+        [route, realm.id],
       );
       expect((await work.capture(() => withConnection(pool, (client) => verify(client, at)))).state).toBe('failed');
       expect(settled.at(-1)).toEqual(admitted.at(-1));
     });
   });
 
-  test('Space eligibility applies the decision instant to the exact current head', async () => {
-    const { space } = await fixture('public', '2299-01-01');
+  test('Realm eligibility applies the decision instant to the exact current head', async () => {
+    const { realm } = await fixture('public', '2299-01-01');
     const { work } = accounting();
-    const verify = await prepare(space, spaceReadEligibility(space), work, anonymous, 'space:read');
+    const verify = await prepare(realm, realmReadEligibility(realm), work, anonymous);
     expect(await withConnection(pool, (client) => verify(client, '2299-01-01T00:00:00.000Z'))).toBe(true);
     expect(
       (await work.capture(() => withConnection(pool, (client) => verify(client, '2298-12-31T23:59:59.999Z')))).state,
@@ -220,7 +198,7 @@ describe('Native Realm Space and participation eligibility callbacks admit actua
         expect(await withConnection(pool, (client) => verify(client, at))).toBe(visibility === 'public');
       });
       expect(anchor.visibility()).toBe(visibility);
-      expect(settled.at(-1)!.rows).toBe(9);
+      expect(settled.at(-1)!.rows).toBe(7);
       expect(work.usage()).toEqual(sum(settled));
     }
   });
@@ -246,7 +224,7 @@ describe('Native Realm Space and participation eligibility callbacks admit actua
     expect(unknown.admitted).toHaveLength(0);
     const empty = accounting();
     await prepare(missing, realmReadEligibility(missing), empty.work);
-    expect(empty.settled[0]!.rows).toBe(7);
+    expect(empty.settled[0]!.rows).toBe(2);
     expect(empty.settled[0]!.emptySeeks).toBe(1);
     expect(empty.settled[0]!.bytes).toBeLessThan(empty.admitted[0]!.bytes);
     const failure = accounting();

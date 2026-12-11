@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { act, useState } from 'react';
 import * as start from '../../.storybook/react-start';
 import type { MineFollow, MineFollowingPage } from '../../src/library/mine-following';
-import type { FollowingSpaceReader } from '../../src/library/following-reading/inspection';
+import type { FollowingRealmReader } from '../../src/library/following-reading/inspection';
 import { followingKind } from '../../src/library/following-kind-navigation/address';
 
 export const spaceId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
@@ -28,7 +28,7 @@ export function deferred<T>() {
 }
 
 /** Real page/control composition, controlled reader IO; no claim of native or browser acceptance. */
-export async function mountFollowing(initial: MineFollowingPage, readSpace?: FollowingSpaceReader) {
+export async function mountFollowing(initial: MineFollowingPage, readSpace?: FollowingRealmReader) {
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
   mock.module('cloudflare:workers', () => ({ env: {} }));

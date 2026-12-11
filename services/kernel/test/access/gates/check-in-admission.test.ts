@@ -5,7 +5,7 @@ const { createPool } = await import('../../../src/database/pool.ts');
 const { GLOBAL_CONTEXT, gateAuthorityActions, readExposure } = await import('../../../src/access/gates/catalogue.ts');
 const {
   CHECKIN_GLOBAL_XP_GATE,
-  CHECKIN_SPACE_XP_GATE,
+  CHECKIN_REALM_XP_GATE,
   lockNativeCheckInAccount,
   lockNativeCheckInAdmission,
   readNativeCheckInAdmission,
@@ -18,11 +18,11 @@ if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test data
 const pool = createPool(databaseUrl);
 afterAll(() => pool.end());
 
-const groups = [CHECKIN_GLOBAL_XP_GATE, CHECKIN_SPACE_XP_GATE] as const;
+const groups = [CHECKIN_GLOBAL_XP_GATE, CHECKIN_REALM_XP_GATE] as const;
 const accountRoute = 0x719a;
-const spaceRoute = 0x728b;
+const realmRoute = 0x728b;
 const global = { kind: 'global' } as const;
-const space = { kind: 'space', spaceId: newId(spaceRoute) } as const;
+const realm = { kind: 'realm', realmId: newId(realmRoute) } as const;
 
 test('the scoped XP gates are closed, with only the matching direct Global grant as authority', async () => {
   for (const group of groups) {
@@ -49,9 +49,9 @@ test('the scoped XP gates are closed, with only the matching direct Global grant
         [GLOBAL_CONTEXT.id, accountId, actions],
       );
       expect(await readNativeCheckInAdmission(client, { accountId, scope: global })).toBe(scopes.includes(groups[0]));
-      expect(await readNativeCheckInAdmission(client, { accountId, scope: space })).toBe(scopes.includes(groups[1]));
+      expect(await readNativeCheckInAdmission(client, { accountId, scope: realm })).toBe(scopes.includes(groups[1]));
       expect(await lockNativeCheckInAdmission(client, { accountId, scope: global })).toBe(scopes.includes(groups[0]));
-      expect(await lockNativeCheckInAdmission(client, { accountId, scope: space })).toBe(scopes.includes(groups[1]));
+      expect(await lockNativeCheckInAdmission(client, { accountId, scope: realm })).toBe(scopes.includes(groups[1]));
 
       if (scopes.length === 2) {
         const subjectRoute = 0x739c;
@@ -70,30 +70,30 @@ test('the scoped XP gates are closed, with only the matching direct Global grant
             lockNativeCheckInAdmission(client, { accountId, scope: global, sourceIds }),
           ).rejects.toBeInstanceOf(AccessUnavailableError);
           expect(await lockNativeCheckInAdmission(client, { accountId, scope: global })).toBe(true);
-          expect(await lockNativeCheckInAdmission(client, { accountId, scope: space })).toBe(true);
-          expect(await lockNativeCheckInAccount(client, { accountId, scope: space })).toBe(true);
+          expect(await lockNativeCheckInAdmission(client, { accountId, scope: realm })).toBe(true);
+          expect(await lockNativeCheckInAccount(client, { accountId, scope: realm })).toBe(true);
           await client.query("UPDATE core.partition SET write_state = 'active' WHERE partition_no = $1", [
             partitionOf(sourceRoute),
           ]);
         }
 
-        // A Space-home failure cannot prevent this actor from using the independent Global track.
+        // A Realm-home failure cannot prevent this actor from using the independent Global track.
         await client.query("UPDATE core.partition SET write_state = 'fenced' WHERE partition_no = $1", [
-          partitionOf(spaceRoute),
+          partitionOf(realmRoute),
         ]);
-        await expect(lockNativeCheckInAdmission(client, { accountId, scope: space })).rejects.toBeInstanceOf(
+        await expect(lockNativeCheckInAdmission(client, { accountId, scope: realm })).rejects.toBeInstanceOf(
           AccessUnavailableError,
         );
         expect(await lockNativeCheckInAdmission(client, { accountId, scope: global })).toBe(true);
         await client.query("UPDATE core.partition SET write_state = 'active' WHERE partition_no = $1", [
-          partitionOf(spaceRoute),
+          partitionOf(realmRoute),
         ]);
 
         await client.query('UPDATE access.account SET authn_fenced = true WHERE route = $1 AND account_id = $2', [
           accountRoute,
           accountId,
         ]);
-        for (const scope of [global, space]) {
+        for (const scope of [global, realm]) {
           expect(await readNativeCheckInAdmission(client, { accountId, scope })).toBe(false);
           expect(await lockNativeCheckInAdmission(client, { accountId, scope })).toBe(false);
         }
@@ -105,7 +105,7 @@ test('the scoped XP gates are closed, with only the matching direct Global grant
   }
 });
 
-test('ordinary Check-in attendance uses the active Account and selected Space home', async () => {
+test('ordinary Check-in attendance uses the active Account and selected Realm home', async () => {
   const accountId = newId(accountRoute);
   const client = await pool.connect();
   try {
@@ -117,12 +117,12 @@ test('ordinary Check-in attendance uses the active Account and selected Space ho
     );
     await client.query("UPDATE core.partition SET write_state = 'fenced' WHERE partition_no = 0");
     expect(await lockNativeCheckInAccount(client, { accountId, scope: global })).toBe(true);
-    expect(await lockNativeCheckInAccount(client, { accountId, scope: space })).toBe(true);
+    expect(await lockNativeCheckInAccount(client, { accountId, scope: realm })).toBe(true);
 
     await client.query("UPDATE core.partition SET write_state = 'fenced' WHERE partition_no = $1", [
-      partitionOf(spaceRoute),
+      partitionOf(realmRoute),
     ]);
-    await expect(lockNativeCheckInAccount(client, { accountId, scope: space })).rejects.toBeInstanceOf(
+    await expect(lockNativeCheckInAccount(client, { accountId, scope: realm })).rejects.toBeInstanceOf(
       AccessUnavailableError,
     );
     expect(await lockNativeCheckInAccount(client, { accountId, scope: global })).toBe(true);

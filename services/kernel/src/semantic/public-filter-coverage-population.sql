@@ -249,7 +249,7 @@ binding AS MATERIALIZED (
       SELECT k.id,
         coalesce(raw.key->>'owner'='accounts',false) AS account,
         coalesce((raw.key->>'owner',raw.key->>'kind') IN
-          (('commerce','collection'),('content','review'),('content','space'))
+          (('commerce','collection'),('content','review'),('content','realm'))
           AND raw.key->>'kind'=r.value->>'metadataKind'
           AND raw.key->>'id'=r.value->>'original' AND r.value->>'original'=r.value->>'terminal',false) AS metadata
       FROM decoded b CROSS JOIN LATERAL jsonb_array_elements(

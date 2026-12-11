@@ -11,8 +11,11 @@ const realmId = realm.realm.realmId;
 
 export function RealmLeaveExample() {
   return (
-    <PatternStory visitor="Signed In" path="/spaces/atlas-member">
-      <RealmMembership realm={{ id: realmId, visibility: 'public', viewer: null }} returnTo="/spaces/atlas-member" />
+    <PatternStory visitor="Signed In" path="/realms/by-address/atlas-member">
+      <RealmMembership
+        realm={{ id: realmId, visibility: 'public', viewer: null }}
+        returnTo="/realms/by-address/atlas-member"
+      />
     </PatternStory>
   );
 }

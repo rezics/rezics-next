@@ -162,7 +162,7 @@ export declare function createDiscoveryProjection(options: {
         owner: 'commerce' | 'content';
         pageCapabilityWitness?: 'none';
         populationInvalidationPending?(): Promise<boolean>;
-        readiness(purpose?: 'population'): Promise<'ready' | 'preparing' | 'unavailable' | import("../community/space-discovery-dependencies.ts").SpaceDiscoveryDependencyReadiness>;
+        readiness(purpose?: 'population'): Promise<'ready' | 'preparing' | 'unavailable' | import("../community/realm-discovery-dependencies.ts").RealmDiscoveryDependencyReadiness>;
         page(partition: number, after: Readonly<{
             route: number;
             id: string;

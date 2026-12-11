@@ -27,8 +27,8 @@ const { subjectCommunityVisitReturn, withSubjectVisitReturn } =
   await import('../src/features/pages/subject-visit-navigation');
 const { boardSearch } = await import('../src/routes/audiences/$id');
 const { threadCreationPreset } = await import('../src/threads/thread-creation-lifetime');
-const { SpacePage } = await import('../src/session/community-application');
-const { loadSpacePage } = await import('../src/community/space');
+const { RealmPage } = await import('../src/session/community-application');
+const { loadRealmPage } = await import('../src/community/realm-page-model');
 const { readBoardPage, readThreadPage } = await import('../src/threads/reads');
 const { ThreadReading } = await import('../src/threads/thread-reading');
 const { BoardCommunity } = await import('../src/threads/board-community');
@@ -70,14 +70,14 @@ async function withStoryRequest<T>(read: () => Promise<T>): Promise<T> {
 }
 
 test('public Realm destinations and the native discussion reader preserve their exact sources and browser return', async () => {
-  const request = new Request('https://site.example.test/en/spaces/atlas-member');
-  const page = await loadSpacePage(kernel, request, {}, { address: 'atlas-member' }, 'anonymous');
+  const request = new Request('https://site.example.test/en/realms/by-address/atlas-member');
+  const page = await loadRealmPage(kernel, request, {}, { address: 'atlas-member' }, 'anonymous');
   if (!page.realm) throw new Error('The recorded Realm carrier is unavailable');
 
   const oldLocale = getLocale();
   try {
     setLocale('en', { reload: false });
-    const realmHtml = await render(createElement(SpacePage, { page }), `/en/realms/${page.realm.id}`);
+    const realmHtml = await render(createElement(RealmPage, { page }), `/en/realms/${page.realm.id}`);
     expect(realmHtml).toContain(page.realm.title);
     expect(realmHtml).toContain(m.realm_published_heading());
     expect(realmHtml).toContain(m.realm_boards_heading());
@@ -134,7 +134,9 @@ test('public Realm destinations and the native discussion reader preserve their 
     expect(returnSource).not.toBeNull();
     const returnHref = boardReadingHref(returnSource!);
     expect(parseBoardReadingReturn(returnSource)).toEqual(returnSource);
-    expect(returnHref).toBe(`/en/audiences/${encodeURIComponent(boardId)}?sort=new#board-thread-${threadPage.thread.id}`);
+    expect(returnHref).toBe(
+      `/en/audiences/${encodeURIComponent(boardId)}?sort=new#board-thread-${threadPage.thread.id}`,
+    );
 
     setLocale('en', { reload: false });
     const reading = await render(
@@ -171,9 +173,9 @@ test('public Realm destinations and the native discussion reader preserve their 
 });
 
 test('the real Realm shelves hand consumed returns to Board, work and participation without mapping a work to a Board', async () => {
-  const page = await loadSpacePage(
+  const page = await loadRealmPage(
     kernel,
-    new Request('https://site.example.test/en/spaces/atlas-member'),
+    new Request('https://site.example.test/en/realms/by-address/atlas-member'),
     {},
     { address: 'atlas-member' },
     'anonymous',
@@ -185,7 +187,7 @@ test('the real Realm shelves hand consumed returns to Board, work and participat
     for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'fr', 'de', 'es'] as const) {
       overwriteGetLocale(() => locale);
       const origin = `/${locale}/realms/${page.realm.id}`;
-      const html = await render(createElement(SpacePage, { page }), origin);
+      const html = await render(createElement(RealmPage, { page }), origin);
       const links = [...html.matchAll(/href="([^"]+)"/g)].map(
         (match) => new URL(match[1]!.replaceAll('&amp;', '&'), 'https://site.test'),
       );

@@ -10,7 +10,7 @@ import {
   resolveRealmAppearanceChoice,
   readRealmRulesAuthoring,
   publishRulesOpening,
-} from './space-actions';
+} from './realm-actions';
 import { RealmAppearanceSettings } from './realm-presentation-settings';
 import type { RealmAppearanceAdapter, RealmAppearanceRead } from './realm-presentation';
 import { useRealmAppearanceCaller } from './realm-appearance-caller-lifetime';

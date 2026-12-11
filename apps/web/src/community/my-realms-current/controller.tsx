@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useSession } from '../../session/query';
-import { changeRealmMembership } from '../space-actions';
+import { changeRealmMembership } from '../realm-actions';
 import { realmMembershipQuery, refreshRealmMembership } from '../realm-membership-queries';
 import {
   hasCurrentRealmMembership,
@@ -12,7 +12,7 @@ import {
   type RealmMembershipCaller,
 } from '../realm-membership-lifetime';
 import { classifyRealmLeaveFailure } from '../realm-leave-recovery';
-import type { MyRealmsPage } from '../space';
+import type { MyRealmsPage } from '../realm-page-model';
 import type { MyRealmsViewOwner } from '../my-realms-lifetime';
 import type {
   MyRealmsCurrentController,

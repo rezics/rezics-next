@@ -10,7 +10,7 @@ export type FeedInput = {
   stream: FeedStream;
   cursor?: string;
   kind?: string;
-  spaceId?: string;
+  realmId?: string;
   ratingQuestionId?: string;
 };
 export const HOME_FEED_HISTORY_KEY = 'rezicsHomeFeed';
@@ -109,7 +109,7 @@ export function loadPublicHomeFeed(
   cursor?: string,
   kind?: string,
   signal?: AbortSignal,
-  selection: Pick<FeedInput, 'spaceId' | 'ratingQuestionId'> = {},
+  selection: Pick<FeedInput, 'realmId' | 'ratingQuestionId'> = {},
 ) {
   return readHomeFeedPage(
     client,
@@ -140,8 +140,8 @@ export function createHomeFeedWindow(
   const selectionListeners = new Set<() => void>();
   let selectionIdentity = JSON.stringify(['home', null, null, null]);
   const emit = () => {
-    const { stream, kind, spaceId, ratingQuestionId } = snapshot.input;
-    const nextIdentity = JSON.stringify([stream, kind ?? null, spaceId ?? null, ratingQuestionId ?? null]);
+    const { stream, kind, realmId, ratingQuestionId } = snapshot.input;
+    const nextIdentity = JSON.stringify([stream, kind ?? null, realmId ?? null, ratingQuestionId ?? null]);
     if (nextIdentity !== selectionIdentity) {
       selectionIdentity = nextIdentity;
       for (const listener of selectionListeners) listener();
@@ -170,13 +170,13 @@ export function createHomeFeedWindow(
     },
     adoptSeed(result: HomeFeedResult) {
       seed = result;
-      const { stream, cursor, kind, spaceId, ratingQuestionId } = snapshot.input;
+      const { stream, cursor, kind, realmId, ratingQuestionId } = snapshot.input;
       if (
         result.state !== 'ready' ||
         stream !== 'home' ||
         cursor !== undefined ||
         kind !== undefined ||
-        spaceId !== undefined ||
+        realmId !== undefined ||
         ratingQuestionId !== undefined
       )
         return false;
@@ -202,7 +202,7 @@ export function createHomeFeedWindow(
         input.stream === snapshot.input.stream &&
         input.cursor === snapshot.input.cursor &&
         input.kind === snapshot.input.kind &&
-        input.spaceId === snapshot.input.spaceId &&
+        input.realmId === snapshot.input.realmId &&
         input.ratingQuestionId === snapshot.input.ratingQuestionId
       )
         return completion!;
@@ -222,7 +222,7 @@ export function createHomeFeedWindow(
         result:
           input.stream === snapshot.input.stream &&
           input.kind === snapshot.input.kind &&
-          input.spaceId === snapshot.input.spaceId &&
+          input.realmId === snapshot.input.realmId &&
           input.ratingQuestionId === snapshot.input.ratingQuestionId
             ? snapshot.result
             : { state: 'loading', code: 'loading' },
@@ -270,7 +270,7 @@ function isHomePath(pathname: string, locale: string): boolean {
 function validFeedInput(value: unknown): FeedInput | undefined {
   if (!record(value) || !['home', 'following'].includes(String(value.stream))) return;
   const keys = Object.keys(value);
-  if (keys.some((key) => !['stream', 'cursor', 'kind', 'spaceId', 'ratingQuestionId'].includes(key))) return;
+  if (keys.some((key) => !['stream', 'cursor', 'kind', 'realmId', 'ratingQuestionId'].includes(key))) return;
   if (
     value.cursor !== undefined &&
     (typeof value.cursor !== 'string' ||
@@ -287,7 +287,7 @@ function validFeedInput(value: unknown): FeedInput | undefined {
     }
   }
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if (value.spaceId !== undefined && (typeof value.spaceId !== 'string' || !uuid.test(value.spaceId))) return;
+  if (value.realmId !== undefined && (typeof value.realmId !== 'string' || !uuid.test(value.realmId))) return;
   if (
     value.ratingQuestionId !== undefined &&
     (typeof value.ratingQuestionId !== 'string' || !uuid.test(value.ratingQuestionId))
@@ -297,7 +297,7 @@ function validFeedInput(value: unknown): FeedInput | undefined {
     stream: value.stream as FeedStream,
     ...(typeof value.cursor === 'string' ? { cursor: value.cursor } : {}),
     ...(typeof value.kind === 'string' ? { kind: value.kind } : {}),
-    ...(typeof value.spaceId === 'string' ? { spaceId: value.spaceId } : {}),
+    ...(typeof value.realmId === 'string' ? { realmId: value.realmId } : {}),
     ...(typeof value.ratingQuestionId === 'string' ? { ratingQuestionId: value.ratingQuestionId } : {}),
   };
 }

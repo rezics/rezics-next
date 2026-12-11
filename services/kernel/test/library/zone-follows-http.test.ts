@@ -58,7 +58,7 @@ test('published Zone follows use common receipts, bounded pages and retained-edg
   expect(second.status).toBe(200);
   expect(second.body.follows[0].targetId).not.toBe(shown.targetId);
   expect(second.body.next).toBeNull();
-  expect((await f.call('editor', 'GET', `/v1/follows?targetType=space&cursor=${cursor}`)).status).toBe(400);
+  expect((await f.call('editor', 'GET', `/v1/follows?targetType=realm&cursor=${cursor}`)).status).toBe(400);
   expect((await f.call('other', 'GET', `/v1/follows/${shown.targetId}`)).status).toBe(404);
   const receipt = receipts.get(shown.targetId)!;
   const key = receipt.headers;

@@ -11,7 +11,7 @@ import type { RealmBansControlProps } from '../src/community/realm-bans-control'
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/one' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
 let unexpectedReads = 0;
 const globals = {
   window,

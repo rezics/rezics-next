@@ -1,6 +1,6 @@
 import { withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { SPACE_DISCOVERY_NATIVE_EVENTS, spaceDiscoveryInvalidation } from './native-bindings.ts';
+import { REALM_DISCOVERY_NATIVE_EVENTS, realmDiscoveryInvalidation } from './native-bindings.ts';
 import type { DiscoveryKey } from './discovery.ts';
 import type { DiscoveryProjection } from './account-discovery.ts';
 import type { Pool } from 'pg';
@@ -222,16 +222,13 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             births = new Set<string>(),
             accounts = new Set<string>(),
             collections = new Set<string>(),
-            spaces = new Set<string>();
+            realms = new Set<string>();
           for (const envelope of envelopes)
             for (const event of envelope.events) {
-              if (SPACE_DISCOVERY_NATIVE_EVENTS.includes(event.type)) {
-                const invalidation = await spaceDiscoveryInvalidation(
-                  pool,
-                  event as Parameters<typeof spaceDiscoveryInvalidation>[1],
-                );
-                if (invalidation?.target.kind === 'space' && subjectPartition(invalidation.target.id) === partition)
-                  spaces.add(invalidation.target.id);
+              if (REALM_DISCOVERY_NATIVE_EVENTS.includes(event.type)) {
+                const invalidation = await realmDiscoveryInvalidation(event);
+                if (invalidation?.target.kind === 'realm' && subjectPartition(invalidation.target.id) === partition)
+                  realms.add(invalidation.target.id);
               }
               const changedSubject = subjectChanged(event);
               const changedAccount = [
@@ -287,7 +284,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             births.size === 1 &&
             !accounts.size &&
             !collections.size &&
-            !spaces.size &&
+            !realms.size &&
             !envelopes.some(({ events }) => events.some(({ type }) => type === 'com.rezics.definitions.activated.v1'))
           )
             admission = (admitBirth ??= projection.createBookBirthAdmission())(partition);
@@ -346,8 +343,8 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
           }
           if (collections.size > 0 && projection.metadataProducers?.collection)
             await projection.projectOwner('collection', partition, [...collections]);
-          if (spaces.size > 0 && projection.metadataProducers?.space)
-            await projection.projectOwner('space', partition, [...spaces]);
+          if (realms.size > 0 && projection.metadataProducers?.realm)
+            await projection.projectOwner('realm', partition, [...realms]);
         },
       }).finally(() => admission?.skip());
     },

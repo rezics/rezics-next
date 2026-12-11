@@ -60,7 +60,7 @@ test('mixed replay can retry the metadata population lookup on the same projecti
       return {
         async query(text: string, values: unknown[]) {
           expect(text).toContain('search.discovery_population');
-          expect(values).toEqual(['retry-', 1, ['collection', 'review', 'space']]);
+          expect(values).toEqual(['retry-', 1, ['collection', 'review', 'realm']]);
           if (++reads === 1) throw failure;
           return { rows: [{ owner: 'collection' }] };
         },
@@ -85,8 +85,8 @@ test('mixed replay can retry the metadata population lookup on the same projecti
     target: { prefix: 'retry-', generation: 1, uuid: 'index', incarnation: 'original' },
   });
 
-  await expect(projection.projectOwner('space', 0, [])).rejects.toBe(failure);
-  await expect(projection.projectOwner('space', 0, [])).resolves.toBeUndefined();
+  await expect(projection.projectOwner('realm', 0, [])).rejects.toBe(failure);
+  await expect(projection.projectOwner('realm', 0, [])).resolves.toBeUndefined();
   await expect(projection.hasMetadataPopulation('collection')).resolves.toBe(true);
   expect(reads).toBe(2);
 });

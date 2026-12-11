@@ -3,7 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { getLocale } from '../paraglide/runtime.js';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
-import type { MyRealmsPage, MyRealmsReaderOrigin } from './space';
+import type { MyRealmsPage, MyRealmsReaderOrigin } from './realm-page-model';
 
 const sessionKey = ['session'] as const;
 const target = '/realms';

@@ -5,7 +5,7 @@ import type { CoverCard } from '@rezics/ui/cover-card';
 import type { PublicationPrepare } from '../realm-publication-preparation';
 import type { PublicationSend } from '../publication-subject-picker';
 import type { FollowControlProps } from '../../library/follow-control';
-import type { PublishedSubject, ShelfPage } from '../space';
+import type { PublishedSubject, ShelfPage } from '../realm-page-model';
 
 /** Presentation never supplies native admission. These are the existing browser producer's states. */
 export type CommunitySession = BrowserSession;

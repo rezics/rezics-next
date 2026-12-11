@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createAccess } from '../../src/access/index.ts';
 import { runCommand } from '../../src/command/command.ts';
-import { publishNativeSpaceDiscoveryWitness } from '../../src/community/space-discovery-publisher.ts';
+import { publishNativeRealmDiscoveryWitness } from '../../src/community/realm-discovery-publisher.ts';
 import { createDiscoveryProducerEntry } from '../../src/composition/discovery.ts';
 import { createPool, withConnection } from '../../src/database/pool.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
@@ -117,25 +117,25 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
   };
   const prefix = `home-cuts-${crypto.randomUUID().slice(0, 8)}-`;
   const homes = 64;
-  const kinds = ['collection', 'review', 'space'];
+  const kinds = ['collection', 'review', 'realm'];
   const generation = 1;
   const index = discoveryIndexName(prefix, generation);
 
   try {
     configureTestReceiptKeys(pool);
     await bootstrapRelease(pool, bundledRelease);
-    // This file owns an empty database clone. Install its empty Space inventory before binding the native producers.
-    expect((await pool.query('SELECT 1 FROM community.space LIMIT 1')).rows).toHaveLength(0);
-    await pool.query(`UPDATE community.space_discovery_dependency_install SET complete=true,
-      cursor_route=cut_route,cursor_id=cut_id WHERE NOT complete AND NOT EXISTS (SELECT 1 FROM community.space)`);
-    await publishNativeSpaceDiscoveryWitness(pool);
+    // This file owns an empty database clone. Install its empty Realm inventory before binding the native producers.
+    expect((await pool.query('SELECT 1 FROM community.realm LIMIT 1')).rows).toHaveLength(0);
+    await pool.query(`UPDATE community.realm_discovery_dependency_install SET complete=true,
+      cursor_route=cut_route,cursor_id=cut_id WHERE NOT complete AND NOT EXISTS (SELECT 1 FROM community.realm)`);
+    await publishNativeRealmDiscoveryWitness(pool);
     const routeKey = new Uint8Array(32).fill(73);
     const entry = createDiscoveryProducerEntry({
       pool,
       routeKey,
       access: createAccess({
         actions: new Map([
-          ['space:read', { anonymous: true }],
+          ['realm:read', { anonymous: true }],
           ['realm:read', { anonymous: true }],
         ]),
       }),
@@ -150,12 +150,12 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       accounts: entry.accounts,
     });
     const request = { pool, prefix, routeKey, producers: entry };
-    // Withhold the actual Space source: an adapter alone cannot allocate the missing producer's home rows.
-    const { space: _space, ...withoutSpace } = entry.metadataProducers;
+    // Withhold the actual Realm source: an adapter alone cannot allocate the missing producer's home rows.
+    const { realm: _realm, ...withoutRealm } = entry.metadataProducers;
     await expect(
-      requestDiscoveryRebuild({ ...request, producers: { ...entry, metadataProducers: withoutSpace } }),
+      requestDiscoveryRebuild({ ...request, producers: { ...entry, metadataProducers: withoutRealm } }),
     ).rejects.toMatchObject({
-      missingKinds: ['space'],
+      missingKinds: ['realm'],
     });
     expect(await discoveryGenerations(pool, prefix)).toEqual([]);
     const fencedAccountHome = homes - 2;
@@ -185,7 +185,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
           [prefix, generation],
         )
       ).rows,
-    ).toEqual(['accounts', 'collection', 'review', 'semantic', 'space'].map((owner) => ({ owner, homes: 4096 })));
+    ).toEqual(['accounts', 'collection', 'review', 'semantic', 'realm'].map((owner) => ({ owner, homes: 4096 })));
     const options = {
       pool,
       search,
@@ -233,7 +233,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     });
     const earlyCertified = new Set(earlyAccounts.rows.filter((row) => row.certified).map((row) => row.partition));
     expect(earlyCertified.size).toBeGreaterThan(32);
-    const owners = ['accounts', 'collection', 'review', 'semantic', 'space'];
+    const owners = ['accounts', 'collection', 'review', 'semantic', 'realm'];
     let heldReview = false;
     for (let turn = 0; turn < 16; turn++) {
       const counts = await pool.query<{ owner: string; certified: number }>(
@@ -292,7 +292,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       semantic_position: row.position,
       collection_position: row.position,
       review_position: row.position,
-      space_position: row.position,
+      realm_position: row.position,
     }));
     const planned = maintenanceCutCandidates(twoPositionCuts);
     expect(planned.candidates).toEqual(twoPositionCuts.slice(0, 32));
@@ -326,9 +326,9 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     expect(current.native['review-batch']?.homes).toBe(homes);
     expect(current.native['review-batch']?.calls).toBe(1);
     expect(current.native.review).toBeUndefined();
-    expect(current.native['space-batch']?.homes).toBe(homes);
-    expect(current.native['space-batch']?.calls).toBe(1);
-    expect(current.native.space).toBeUndefined();
+    expect(current.native['realm-batch']?.homes).toBe(homes);
+    expect(current.native['realm-batch']?.calls).toBe(1);
+    expect(current.native.realm).toBeUndefined();
     const reviewReader = resolved.metadataProducers.review!;
     const partial = await check(cuts, {
       ...resolved.metadataProducers,
@@ -349,22 +349,22 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     stale[1]!.collection_epoch = cuts[1]!.collection_epoch! + 1;
     stale[2]!.collection_position = String(BigInt(cuts[2]!.collection_position!) + 1n);
     stale[3]!.review_position = String(BigInt(cuts[3]!.review_position!) + 1n);
-    stale[4]!.space_position = String(BigInt(cuts[4]!.space_position!) + 1n);
+    stale[4]!.realm_position = String(BigInt(cuts[4]!.realm_position!) + 1n);
     // Compare the native batched cuts with the per-home fallbacks on the same changed inventory.
     const batched = await check(stale);
     const { readEmptyStamps, ...collection } = resolved.metadataProducers.collection!;
     expect(typeof readEmptyStamps).toBe('function');
     const { readEmptyPositions, ...review } = resolved.metadataProducers.review!;
     expect(typeof readEmptyPositions).toBe('function');
-    const { readEmptyPositions: readSpacePositions, ...space } = resolved.metadataProducers.space!;
-    expect(typeof readSpacePositions).toBe('function');
-    const { checks, native } = await check(stale, { ...resolved.metadataProducers, collection, review, space });
+    const { readEmptyPositions: readRealmPositions, ...realm } = resolved.metadataProducers.realm!;
+    expect(typeof readRealmPositions).toBe('function');
+    const { checks, native } = await check(stale, { ...resolved.metadataProducers, collection, review, realm });
     expect(checks).toEqual(batched.checks);
     expect(native.collection?.calls).toBe(homes);
     expect(native['review-batch']).toBeUndefined();
     expect(native.review?.calls).toBe(homes - 2);
-    expect(native['space-batch']).toBeUndefined();
-    expect(native.space?.calls).toBe(homes - 3);
+    expect(native['realm-batch']).toBeUndefined();
+    expect(native.realm?.calls).toBe(homes - 3);
     expect(checks.slice(0, 5)).toEqual([
       {
         state: 'native',
@@ -374,7 +374,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       { state: 'retire', partition: 1, kind: 'collection' },
       { state: 'metadata', partition: 2, kind: 'collection' },
       { state: 'metadata', partition: 3, kind: 'review' },
-      { state: 'metadata', partition: 4, kind: 'space' },
+      { state: 'metadata', partition: 4, kind: 'realm' },
     ]);
     expect(checks.slice(5).every((row) => row.state === 'current')).toBe(true);
 

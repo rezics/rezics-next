@@ -23,15 +23,13 @@ export async function loadRealmAuthor(
   async function resolveRealm(): Promise<Failure | { realmId: string; title: string }> {
     let realmId = fields.realm.toLowerCase();
     if (!realmIdPattern.test(realmId)) {
-      const address = await client.spaceAddresses({ address: realmId }).get(options);
+      const address = await client.realmAddresses({ address: realmId }).get(options);
       if (address.error) return failed(address.status, 'missing-realm');
-      const space = await client.spaces({ spaceId: address.data.spaceId }).get(options);
-      if (space.error) return failed(space.status, 'missing-realm');
-      if (!space.data.space.realmId) return { state: 'missing-realm' } as const;
-      realmId = space.data.space.realmId;
+      realmId = address.data.realmId;
     }
     const result = await client.realms({ realmId }).get(options);
     if (result.error) return failed(result.status, 'missing-realm');
+    if (result.data.realm.realmId !== realmId) return { state: 'missing-realm' };
     return { realmId, title: result.data.realm.title };
   }
   const [realm, lookup] = await Promise.all([

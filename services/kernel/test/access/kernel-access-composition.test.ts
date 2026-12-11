@@ -63,7 +63,7 @@ test('the default kernel Access receives every mounted action and resolves the c
     // Access adds internal actions that have no mounted HTTP route, then resolves roles from that complete catalogue.
     const roles = resourceRoleCatalogue(installed!);
     expect(roles).toEqual(resolveResourceRoles(accessModule.accessActionCatalogue(factory.mock.calls[0]![0].actions)));
-    for (const type of ['semantic.context', 'library.collection', 'community.realm', 'community.space'])
+    for (const type of ['semantic.context', 'library.collection', 'community.realm'])
       expect(roles!.types.has(type)).toBe(true);
     for (const metadata of mounted.values())
       for (const type of metadata['x-resource-types'] ?? []) expect(roles!.types.has(type)).toBe(true);

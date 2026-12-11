@@ -29,11 +29,9 @@ test('a current native curator creates, replays, selects and votes on an immutab
       if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
       return response.json();
     };
-    const space = (await json(await call('POST', '/v1/spaces', fixture.owner, { title: 'Question space' }), 201)).space;
     const realm = (
       await json(
         await call('POST', '/v1/realms', fixture.owner, {
-          spaceId: space.spaceId,
           title: 'Translation curators',
           visibility: 'protected',
           contextId: fixture.contextId,

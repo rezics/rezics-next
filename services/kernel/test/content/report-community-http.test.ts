@@ -40,13 +40,9 @@ async function call(
   );
   return { status: response.status, body: await response.json() };
 }
-async function target(kind: 'space' | 'realm', visibility = 'public') {
+async function target(visibility = 'public') {
   const owner = system.actors.other;
-  const space = await call(owner, 'POST', '/v1/spaces', { title: 'Reportable Space' });
-  expect(space.status).toBe(201);
-  if (kind === 'space') return space.body.space.spaceId as string;
   const realm = await call(owner, 'POST', '/v1/realms', {
-    spaceId: space.body.space.spaceId,
     title: 'Reportable Realm',
     visibility,
     contextId: GLOBAL_CONTEXT,
@@ -77,83 +73,81 @@ async function project(id: string) {
   }
 }
 
-test('Space and Realm reports retain receipts and dismissed outcomes through the existing native queue', async () => {
-  for (const kind of ['space', 'realm'] as const) {
-    const id = await target(kind);
-    const resource = { kind, id };
-    const reporter = system.actors.author;
-    const moderator = system.actors.moderator;
-    await seedGovernanceAuthority(system.database.pool, routeOf(id)!, id, reporter.actor.accountId, ['report:create']);
-    await seedGovernanceAuthority(system.database.pool, routeOf(id)!, id, moderator.actor.accountId, [
-      'moderation:read_reports',
-      'moderation:takedown',
-    ]);
-    const input = { target: resource, reason: 'spam', evidence: 'My submitted evidence' };
-    const key = crypto.randomUUID();
-    const created = await call(reporter, 'POST', '/v1/reports', input, key);
-    expect(created.status).toBe(201);
-    const reportId = created.body.reportId as string;
-    expect((await call(reporter, 'POST', '/v1/reports', input, key)).body).toEqual(created.body);
-    expect((await call(reporter, 'POST', '/v1/reports', { ...input, evidence: 'Changed' }, key)).status).toBe(422);
-    await project(reportId);
-    const path = `/v1/reports/${reportId}`;
-    const own = await call(reporter, 'GET', path);
-    expect(own.status).toBe(200);
-    expect(own.body).not.toHaveProperty('inspection');
-    expect(own.body.report).toMatchObject({
-      target: resource,
-      targetAvailability: 'available',
-      outcome: null,
-    });
-    const queuePath = `/v1/${kind}s/${id}/reports?limit=1`;
-    const queue = await call(moderator, 'GET', queuePath);
-    expect(queue.status).toBe(200);
-    expect(queue.body.reports.map((row: { id: string }) => row.id)).toEqual([reportId]);
-    if (kind === 'space') {
-      expect((await call(moderator, 'GET', '/v1/catalogue/reports?targetKind=space')).status).toBe(404);
-      await seedGovernanceAuthority(system.database.pool, 0, GLOBAL_CONTEXT, moderator.actor.accountId, [
-        'moderation:read_reports',
-      ]);
-    }
-    const catalogue = await call(moderator, 'GET', `/v1/catalogue/reports?targetKind=${kind}`);
-    expect(catalogue.status).toBe(200);
-    expect(catalogue.body.reports.map((row: { id: string }) => row.id)).toContain(reportId);
-    expect((await call(moderator, 'GET', path)).body).toMatchObject({
-      report: { target: resource },
-      inspection: { viewer: { canDismiss: true, canTakeDown: false } },
-    });
-    expect((await call(system.actors.other, 'GET', path)).status).toBe(404);
-    const dismissKey = crypto.randomUUID();
-    expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(200);
-    expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(200);
-    expect((await call(reporter, 'GET', path)).body.report).toMatchObject({
-      target: resource,
-      evidence: input.evidence,
-      outcome: 'dismissed',
-    });
-    await seedResourceDenial(system.database.pool, routeOf(id)!, id, moderator.actor.accountId, [
-      'moderation:takedown',
-    ]);
-    expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(404);
-    await seedResourceDenial(system.database.pool, routeOf(id)!, id, moderator.actor.accountId, [
-      'moderation:read_reports',
-    ]);
-    expect((await call(moderator, 'GET', path)).status).toBe(404);
-    expect((await call(moderator, 'GET', queuePath)).status).toBe(404);
-    await seedResourceDenial(system.database.pool, routeOf(id)!, id, reporter.actor.accountId, [`${kind}:read`]);
-    const retained = await call(reporter, 'GET', path);
-    expect(retained.status).toBe(200);
-    expect(retained.body.report).toMatchObject({
-      targetAvailability: 'unavailable',
-      outcome: 'dismissed',
-      evidence: input.evidence,
-    });
-    expect(retained.body.report).not.toHaveProperty('transactionId');
-  }
+test('Realm reports retain receipts and dismissed outcomes through the existing native queue', async () => {
+  const kind = 'realm' as const;
+  const id = await target();
+  const resource = { kind, id };
+  const reporter = system.actors.author;
+  const moderator = system.actors.moderator;
+  await seedGovernanceAuthority(system.database.pool, routeOf(id)!, id, reporter.actor.accountId, ['report:create']);
+  await seedGovernanceAuthority(system.database.pool, routeOf(id)!, id, moderator.actor.accountId, [
+    'moderation:read_reports',
+    'moderation:takedown',
+  ]);
+  const input = { target: resource, reason: 'spam', evidence: 'My submitted evidence' };
+  const key = crypto.randomUUID();
+  const created = await call(reporter, 'POST', '/v1/reports', input, key);
+  expect(created.status).toBe(201);
+  const reportId = created.body.reportId as string;
+  expect((await call(reporter, 'POST', '/v1/reports', input, key)).body).toEqual(created.body);
+  expect((await call(reporter, 'POST', '/v1/reports', { ...input, evidence: 'Changed' }, key)).status).toBe(422);
+  await project(reportId);
+  const path = `/v1/reports/${reportId}`;
+  const own = await call(reporter, 'GET', path);
+  expect(own.status).toBe(200);
+  expect(own.body).not.toHaveProperty('inspection');
+  expect(own.body.report).toMatchObject({
+    target: resource,
+    targetAvailability: 'available',
+    outcome: null,
+  });
+  const queuePath = `/v1/${kind}s/${id}/reports?limit=1`;
+  const queue = await call(moderator, 'GET', queuePath);
+  expect(queue.status).toBe(200);
+  expect(queue.body.reports.map((row: { id: string }) => row.id)).toEqual([reportId]);
+  expect((await call(moderator, 'GET', '/v1/catalogue/reports?targetKind=realm')).status).toBe(404);
+  await seedGovernanceAuthority(system.database.pool, 0, GLOBAL_CONTEXT, moderator.actor.accountId, [
+    'moderation:read_reports',
+  ]);
+  const catalogue = await call(moderator, 'GET', `/v1/catalogue/reports?targetKind=${kind}`);
+  expect(catalogue.status).toBe(200);
+  expect(catalogue.body.reports.map((row: { id: string }) => row.id)).toContain(reportId);
+  expect((await call(moderator, 'GET', path)).body).toMatchObject({
+    report: { target: resource },
+    inspection: { viewer: { canDismiss: true, canTakeDown: false } },
+  });
+  expect((await call(system.actors.other, 'GET', path)).status).toBe(404);
+  const dismissKey = crypto.randomUUID();
+  expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(200);
+  expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(200);
+  expect((await call(reporter, 'GET', path)).body.report).toMatchObject({
+    target: resource,
+    evidence: input.evidence,
+    outcome: 'dismissed',
+  });
+  await seedResourceDenial(system.database.pool, routeOf(id)!, id, moderator.actor.accountId, ['moderation:takedown']);
+  expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(404);
+  await seedResourceDenial(system.database.pool, routeOf(id)!, id, moderator.actor.accountId, [
+    'moderation:read_reports',
+  ]);
+  await seedResourceDenial(system.database.pool, 0, GLOBAL_CONTEXT, moderator.actor.accountId, [
+    'moderation:read_reports',
+  ]);
+  expect((await call(moderator, 'GET', path)).status).toBe(404);
+  expect((await call(moderator, 'GET', queuePath)).status).toBe(404);
+  await seedResourceDenial(system.database.pool, routeOf(id)!, id, reporter.actor.accountId, [`${kind}:read`]);
+  const retained = await call(reporter, 'GET', path);
+  expect(retained.status).toBe(200);
+  expect(retained.body.report).toMatchObject({
+    targetAvailability: 'unavailable',
+    outcome: 'dismissed',
+    evidence: input.evidence,
+  });
+  expect(retained.body.report).not.toHaveProperty('transactionId');
 });
 
 test('a protected Realm is indistinguishable from an unknown Realm to a non-member before receipt lookup', async () => {
-  const id = await target('realm', 'protected');
+  const id = await target('protected');
   const reporter = system.actors.author;
   await seedGovernanceAuthority(system.database.pool, routeOf(id)!, id, reporter.actor.accountId, ['report:create']);
   const concealed = await call(reporter, 'POST', '/v1/reports', { target: { kind: 'realm', id }, reason: 'spam' });

@@ -40,17 +40,7 @@ async function fixture(pool: Pool, admin: Pool) {
   };
   const ids = [newId(0x1234), newId(0x2345)];
   const approvals = new Set(ids);
-  const actions = [
-    'space:create',
-    'space:manage',
-    'space:read',
-    'realm:create',
-    'realm:manage',
-    'realm:read',
-    'realm:publish',
-    'context:read',
-    'subject:read',
-  ];
+  const actions = ['realm:create', 'realm:manage', 'realm:read', 'realm:publish', 'context:read', 'subject:read'];
   const password = 'community test password with enough entropy';
   const auth = await createAuthService({
     database: authPool,
@@ -122,7 +112,7 @@ async function fixture(pool: Pool, admin: Pool) {
     if (actor.kind !== 'account') throw new Error('Auth did not issue an account actor');
     actors.push(actor);
   }
-  async function grant(id: string, target = root, action = 'space:create') {
+  async function grant(id: string, target = root, action = 'realm:create') {
     await admin.query(
       "INSERT INTO access.resource_grant (route,resource_id,subject_id,action,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)'::tstzrange,$3) ON CONFLICT DO NOTHING",
       [target.route, target.id, id, action],
@@ -143,7 +133,6 @@ async function fixture(pool: Pool, admin: Pool) {
 let db: GrowthDatabase;
 let f: Awaited<ReturnType<typeof fixture>>;
 let publisher: AccountActor;
-let space: typeof import('../../src/community/space.ts');
 let realm: typeof import('../../src/community/realm.ts');
 let publication: typeof import('../../src/community/publication.ts');
 const scales: [number, number, number] = [256, 1024, 4096];
@@ -156,7 +145,6 @@ beforeAll(async () => {
   f = await fixture(db.pool, db.admin);
   publisher = f.actor;
   await f.grant(publisher.accountId);
-  space = await import('../../src/community/space.ts');
   realm = await import('../../src/community/realm.ts');
   publication = await import('../../src/community/publication.ts');
   await f.grant(publisher.accountId, root, 'realm:create');
@@ -178,7 +166,6 @@ function population(name: string, hotPartition: number, positionBase: number): P
     hotPartition,
     hotShare: 1,
     rows: ({ route, ordinal }) => {
-      const spaceId = newId(route);
       const realmId = newId(route);
       const revisionId = newId(route);
       const subjectRoute = (route + 1 + (ordinal % 64)) % 65_536;
@@ -189,33 +176,11 @@ function population(name: string, hotPartition: number, positionBase: number): P
       const position = positionBase + ordinal * 100 + 1;
       const value = { realmId, subjectId, publicationId };
       return {
-        'community.space': [
-          {
-            route,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: revisionId,
-            created_at: at,
-            creator: publisher.accountId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route,
-            space_id: spaceId,
-            revision_id: revisionId,
-            predecessor: null,
-            title: 'Neighbour',
-            summary: '',
-            created_at: at,
-            author: publisher.accountId,
-          },
-        ],
         'community.realm': [
           {
             route,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'protected',
             context_id: GLOBAL_CONTEXT,
@@ -328,10 +293,9 @@ async function positionOf(partition: number) {
 
 test(`publication writes and pages stay within their bound across growth scales ${scales.join(', ')}`, async () => {
   await db.admin.query(
-    'TRUNCATE community.publication_head, community.publication, community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
+    'TRUNCATE community.publication_head, community.publication, community.realm, community.realm_revision, access.resource_initialization, access.resource_role_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
   );
-  const host = await space.createSpace(deps(), publisher, { title: 'Host' }, context());
-  const probe = await realm.createRealm(deps(), publisher, { ...input, spaceId: host.value.spaceId }, context());
+  const probe = await realm.createRealm(deps(), publisher, input, context());
   const realmId = probe.value.realmId;
   const route = routeOf(realmId)!;
   const hotPartition = partitionOf(route);

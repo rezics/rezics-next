@@ -36,7 +36,7 @@ export declare function readOwnerCandidates(ports: Pick<OwnerDisclosurePorts, 'o
         sourceVersion?: string | null;
         key: DiscoveryOwnerKey;
     };
-    kind: "collection" | "review" | "space";
+    kind: "collection" | "realm" | "review";
     id: string;
     value: DiscoveryOwnerMetadataSummary;
 } | undefined)[]>;

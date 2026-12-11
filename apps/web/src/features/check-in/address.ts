@@ -8,7 +8,7 @@ export function checkInSubjectId(value: string): string | null {
   return routedUuid.test(value) ? value.toLowerCase() : null;
 }
 
-export function checkInSpaceId(value: unknown): string | undefined {
+export function checkInRealmId(value: unknown): string | undefined {
   return typeof value === 'string' && routedUuid.test(value) ? value.toLowerCase() : undefined;
 }
 

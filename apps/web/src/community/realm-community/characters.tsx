@@ -5,9 +5,9 @@ import { m } from '../../paraglide/messages.js';
 import type { CommunityVisitApplication } from '../contract/visit';
 import { ShelfContinuation, useShelfContinuationFocus } from '../publication-controls-view';
 import { realmReadingSelection, realmShelfReturn } from '../realm-reading-return';
-import type { PublishedSubject, RealmHome } from '../space';
-import { useSpacePageLifetime } from '../space-page-lifetime';
-import { useShelfList } from '../space-queries';
+import type { PublishedSubject, RealmHome } from '../realm-page-model';
+import { useRealmPageLifetime } from '../realm-page-lifetime';
+import { useShelfList } from '../realm-queries';
 import { RealmShelfSection } from './shelf-section';
 
 export function RealmCharacters({
@@ -23,7 +23,7 @@ export function RealmCharacters({
 }) {
   const { locale, Follow } = application;
   const title = m.character_person_characters();
-  const lifetime = useSpacePageLifetime();
+  const lifetime = useRealmPageLifetime();
   const reading = application.reading(realm.id, locale);
   const characters = useShelfList<PublishedSubject>(
     { items: [], next: null, unavailable: 0, credentialMode: realm.credentialMode ?? 'anonymous' },

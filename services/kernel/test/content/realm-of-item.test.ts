@@ -26,19 +26,15 @@ const remote = item(remoteRoute, newId(remoteRoute));
 const unbound = item(route, null);
 
 function realmRows(boardRoute: number, realmId: string) {
-  const spaceId = newId(boardRoute);
-  const spaceRevision = newId(boardRoute);
+
   const realmRevision = newId(boardRoute);
   const common = { route: boardRoute, created_at: createdAt };
   const revision = { ...common, predecessor: null, title: 'Realm lookup fixture', summary: '', author };
   const realm = { route: boardRoute, realm_id: realmId, visibility: 'public', context_id: newId(boardRoute) };
   return {
-    'community.space': [
-      { ...common, space_id: spaceId, state: 'active', head_revision_id: spaceRevision, creator: author },
-    ],
-    'community.space_revision': [{ ...revision, space_id: spaceId, revision_id: spaceRevision }],
+
     'community.realm': [
-      { ...common, ...realm, space_id: spaceId, state: 'active', head_revision_id: realmRevision, creator: author },
+      { ...common, ...realm,  state: 'active', head_revision_id: realmRevision, creator: author },
     ],
     'community.realm_revision': [{ ...revision, ...realm, revision_id: realmRevision }],
   };

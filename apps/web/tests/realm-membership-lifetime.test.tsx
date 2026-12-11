@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { act, createContext, createElement, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import type { MembershipResult } from '../src/community/space';
+import type { MembershipResult } from '../src/community/realm-page-model';
 import type { NativeRealmHomeObservation } from '../src/community/realm-home-native';
 import type { RealmJoinAdvice } from '../src/community/native-operations';
 import type { RealmViewer } from '../src/community/realm-membership-queries';
@@ -53,10 +53,10 @@ mock.module('../src/community/realm-membership-actions', () => ({
   },
 }));
 const unusedAction = async () => null;
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   addRealmMember: unusedAction,
   changeRealmPublication: unusedAction,
-  readSpacePage: unusedAction,
+  readRealmPage: unusedAction,
   readMyRealmsPage: unusedAction,
   readMyRealmsPageForReview: unusedAction,
   readRealmBoards: unusedAction,
@@ -65,11 +65,11 @@ mock.module('../src/community/space-actions', () => ({
   changeRealmBan: unusedAction,
   readRealmBans: unusedAction,
   resolveRealmBanTarget: unusedAction,
-  changeSpaceSetup: unusedAction,
-  readSpaceSetup: unusedAction,
-  resolveSpaceSetupChoice: unusedAction,
-  searchSpaceSetupContexts: unusedAction,
-  readSpaceSetupBoardChoices: unusedAction,
+  changeRealmSetup: unusedAction,
+  readRealmSetup: unusedAction,
+  resolveRealmSetupChoice: unusedAction,
+  searchRealmSetupContexts: unusedAction,
+  readRealmSetupBoardChoices: unusedAction,
   readRealmAppearanceSettings: unusedAction,
   changeRealmAppearanceSettings: unusedAction,
   resolveRealmAppearanceChoice: unusedAction,
@@ -81,7 +81,7 @@ mock.module('../src/community/space-actions', () => ({
   changeContainerLifecycle: unusedAction,
   readContainerLifecycleDestination: unusedAction,
   locateRealmPage: unusedAction,
-  readSpacePage: unusedAction,
+  readRealmPage: unusedAction,
   changeRealmMembership: (input: MembershipCommand) => {
     membershipCommands.push(input);
     return sendMembership(input);
@@ -122,12 +122,12 @@ mock.module('../src/session/query', () => ({
 const { realmMembershipQuery } = await import('../src/community/realm-membership-queries');
 const { RealmMembership } = await import('../src/community/realm-membership');
 const { releaseRealmMembershipLifetime } = await import('../src/community/realm-membership-lifetime');
-const { releaseSpacePageSessionSource } = await import('../src/community/space-page-lifetime');
+const { releaseRealmPageSessionSource } = await import('../src/community/realm-page-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.example.test/en/spaces/atlas' });
+const window = new Window({ url: 'https://site.example.test/en/realms/by-address/atlas' });
 const { createRoot } = await import('react-dom/client');
 const surfaceGlobals = {
   window,
@@ -193,7 +193,7 @@ function MembershipSurface({ config }: { config: SurfaceConfig }) {
   const realm = { id, visibility: 'public' as const, viewer: null };
   return createElement(RealmMembership, {
     realm,
-    returnTo: '/spaces/atlas',
+    returnTo: '/realms/by-address/atlas',
     spaceId,
     ...(config.onCompleted ? { onCompleted: config.onCompleted } : {}),
     ...(config.nativeObservation ? { nativeObservation: config.nativeObservation } : {}),
@@ -316,7 +316,7 @@ async function makeSurface(
     client.cancelQueries();
     client.clear();
     releaseRealmMembershipLifetime(client);
-    releaseSpacePageSessionSource(client);
+    releaseRealmPageSessionSource(client);
     host.remove();
   }
 

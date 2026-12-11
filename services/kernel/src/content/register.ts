@@ -64,7 +64,7 @@ export function createContentWorkAccess(
     work: { get: () => roles()?.work },
     batchWork: { get: () => roles()?.batchWork },
   });
-  const publicReads = new Set(['subject:read', 'board:read', 'thread:read', 'post:read', 'realm:read', 'space:read']);
+  const publicReads = new Set(['subject:read', 'board:read', 'thread:read', 'post:read', 'realm:read']);
   access = createAccess({
     actions: new Map(
       Object.values(resourceRoles.roles)

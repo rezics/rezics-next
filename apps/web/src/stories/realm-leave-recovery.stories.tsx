@@ -6,7 +6,7 @@ const meta = {
   title: 'Realms/Membership/Leave Recovery',
   id: 'pages-community-realm-leave-recovery',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory visitor="Signed In" path="/spaces/atlas-member" />,
+  render: () => <PageStory visitor="Signed In" path="/realms/by-address/atlas-member" />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -10,10 +10,8 @@ type Copy = () => string;
 
 const actionCopy: Record<string, Copy> = {
   'collection:read': m.access_permission_read,
-  'space:read': m.access_permission_read,
   'realm:read': m.access_permission_read,
   'collection:update': m.access_permission_edit,
-  'space:manage': m.access_permission_manage,
   'realm:manage': m.access_permission_manage,
   'collection:delete': m.access_permission_delete,
   'realm:ban': m.access_permission_ban,
@@ -70,8 +68,6 @@ const actionCopy: Record<string, Copy> = {
   'source_fence:read': m.access_permission_source_fence_read,
   'source_fence:takedown': m.access_permission_source_fence_takedown,
   'source_statistic:write': m.access_permission_source_statistic_write,
-  'space:create': m.access_permission_space_create,
-  'space:restore': m.access_permission_space_restore,
   'statement:propose': m.access_permission_statement_propose,
   'subject:batch_write': m.access_permission_subject_batch_write,
   'subject:create': m.access_permission_subject_create,
@@ -102,8 +98,6 @@ const roleCopy: Record<string, Copy> = {
   'community.realm.standing': m.access_role_standing,
   'community.realm.member': m.access_role_member,
   'community.realm.moderator': m.access_role_moderator,
-  'community.space.owner': m.access_role_owner,
-  'community.space.standing': m.access_role_standing,
   'content.board.owner': m.access_role_owner,
   'content.board.standing': m.access_role_standing,
   'content.thread.owner': m.access_role_owner,

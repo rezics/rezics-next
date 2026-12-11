@@ -5,7 +5,7 @@ import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { m } from '../paraglide/messages.js';
-import type { MemberState, MembershipResult, RealmHome } from './space';
+import type { MemberState, MembershipResult, RealmHome } from './realm-page-model';
 
 export type MembershipProblem = Exclude<MembershipResult, { outcome: 'accepted' }> | null;
 export type MembershipRefreshState = 'checking' | 'pending' | 'unavailable' | null;

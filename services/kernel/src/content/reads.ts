@@ -25,7 +25,6 @@ import {
   createResourcePublicEligibility,
   readNativeAccessTime,
 } from './access-port.ts';
-import { spaceReadEligibility } from '../community/space.ts';
 import { authoritativeTimeValue, releaseOperationalTime } from '../command/command.ts';
 import { realmReadEligibility } from '../community/realm.ts';
 import { allowRealmRead } from '../community/realm-read.ts';
@@ -4086,26 +4085,16 @@ async function prepareEditionSourceAuthority(
   if (!live(initial)) return null;
   const realmId = publicationRealm(initial.thread);
   if (realmId === undefined) return null;
-  const parent = realmId
-    ? (
-        await snapshot(
-          dependencies,
-          realmId,
-          context,
-          async (client) =>
-            (
-              await client.query<{ space_id: string; head_revision_id: string }>(
-                `SELECT r.space_id,r.head_revision_id FROM community.realm r
-       JOIN community.space s ON s.route=r.route AND s.space_id=r.space_id
-       WHERE r.route=$1 AND r.realm_id=$2 AND r.state='active' AND s.state='active'
-         AND r.created_at <= $3::timestamptz AND s.created_at <= $3::timestamptz`,
-                [route(realmId), realmId, authoritativeTimeValue(time)],
-              )
-            ).rows[0] ?? null,
-        )
-      ).value
-    : null;
-  if (realmId && !parent) return null;
+  const realmHead = async (client: AccessClient) => {
+    const { rows } = await client.query<{ head_revision_id: string }>(
+      `SELECT head_revision_id FROM community.realm
+       WHERE route=$1 AND realm_id=$2 AND state='active' AND created_at <= $3::timestamptz`,
+      [route(realmId!), realmId, authoritativeTimeValue(time)],
+    );
+    return rows[0]?.head_revision_id;
+  };
+  const parentHead = realmId ? (await snapshot(dependencies, realmId, context, realmHead)).value : undefined;
+  if (realmId && parentHead === undefined) return null;
   const realmResource = realmId
     ? {
         route: route(realmId),
@@ -4113,57 +4102,17 @@ async function prepareEditionSourceAuthority(
         eligibility: realmReadEligibility({ route: route(realmId), id: realmId }),
       }
     : null;
-  const spaceResource = parent
-    ? {
-        route: route(parent.space_id),
-        id: parent.space_id,
-        eligibility: spaceReadEligibility({ route: route(parent.space_id), id: parent.space_id }),
-      }
-    : null;
-  const realmValid = async (client: AccessClient) => {
-    const current = (
-      await client.query<{ space_id: string; head_revision_id: string }>(
-        `SELECT space_id,head_revision_id FROM community.realm
-       WHERE route=$1 AND realm_id=$2 AND state='active' AND created_at <= $3::timestamptz`,
-        [route(realmId!), realmId, authoritativeTimeValue(time)],
-      )
-    ).rows[0];
-    return !!current && current.space_id === parent!.space_id && current.head_revision_id === parent!.head_revision_id;
-  };
-  const spaceValid = async (client: AccessClient) =>
-    (
-      await client.query(
-        `SELECT space_id FROM community.space WHERE route=$1 AND space_id=$2 AND state='active'
-       AND created_at <= $3::timestamptz`,
-        [route(parent!.space_id), parent!.space_id, authoritativeTimeValue(time)],
-      )
-    ).rows.length === 1;
+  const realmValid = async (client: AccessClient) =>
+    parentHead !== undefined && (await realmHead(client)) === parentHead;
   const realmCheck = realmResource
     ? await authorize('realm:read', { resource: realmResource, validate: realmValid })
-    : null;
-  const spaceCheck = spaceResource
-    ? await authorize('space:read', { resource: spaceResource, validate: spaceValid })
     : null;
   const realmAllowed = async () =>
     !realmId ||
     (
-      await snapshot(dependencies, realmId, context, async (client) => {
-        const current = (
-          await client.query<{ space_id: string; head_revision_id: string }>(
-            `SELECT r.space_id,r.head_revision_id FROM community.realm r
-         JOIN community.space s ON s.route=r.route AND s.space_id=r.space_id
-         WHERE r.route=$1 AND r.realm_id=$2 AND r.state='active' AND s.state='active'`,
-            [route(realmId), realmId],
-          )
-        ).rows[0];
-        return (
-          !!current &&
-          current.space_id === parent!.space_id &&
-          current.head_revision_id === parent!.head_revision_id &&
-          (await realmCheck!(client, time)) &&
-          (await spaceCheck!(client, time))
-        );
-      })
+      await snapshot(dependencies, realmId, context, async (client) =>
+        (await realmValid(client)) && (await realmCheck!(client, time)),
+      )
     ).value;
   // Native pending erasure is checked at the creator's independently anchored home.
   const fenceOpen = async () =>

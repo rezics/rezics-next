@@ -172,12 +172,8 @@ beforeAll(async () => {
   );
   await bootstrapRelease(system.database.pool, bundledRelease);
   const setup = fixed();
-  const { space } = await request<{ space: { spaceId: string } }>(setup, 'POST', '/v1/spaces', {
-    title: 'Locator fence space',
-    summary: '',
-  });
   const { realm } = await request<{ realm: { realmId: string; headRevisionId: string } }>(setup, 'POST', '/v1/realms', {
-    spaceId: space.spaceId,
+
     title: 'Locator fence realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,

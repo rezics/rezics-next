@@ -10,7 +10,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
 import { enqueueRealmRemoval } from './join.ts';
-import type { SpaceDependencies } from './space.ts';
+import type { RealmDependencies } from './realm.ts';
 import openBan from './ban-open.sql';
 import closeBan from './ban-close.sql';
 import readRealm from './ban-realm.sql';
@@ -19,7 +19,7 @@ import { assertRealmBanTarget } from './ban-protection.ts';
 import { realmBanExpiry, realmBanExpiryPattern } from './ban-expiration.ts';
 export { RealmBanRoleError } from './ban-protection.ts';
 
-export type BanDependencies = SpaceDependencies & { tokens: KeyRing; workClient: () => Promise<WorkClient> };
+export type BanDependencies = RealmDependencies & { tokens: KeyRing; workClient: () => Promise<WorkClient> };
 export type Ban = {
   realmId: string;
   accountId: string;
@@ -124,7 +124,6 @@ export async function banAccount(
         ...record,
         at: record.at,
         expiresAt: end,
-        spaceId: realm.spaceId,
         reservationId: membership?.reservationId ?? null,
       };
       return {
@@ -147,7 +146,7 @@ export async function banAccount(
       };
     },
   );
-  const { spaceId, reservationId, transactionId, ...record } = result.value;
+  const { reservationId, transactionId, ...record } = result.value;
   const workflowId =
     reservationId === null
       ? null
@@ -163,7 +162,6 @@ export async function banAccount(
             {
               actor,
               realmId: input.realmId,
-              spaceId,
               memberAccountId: input.accountId,
               reservationId,
               banId: transactionId,

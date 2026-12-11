@@ -109,18 +109,14 @@ function validOwnerSummary(
     );
   }
   return (
-    Object.keys(value).length === 8 &&
-    ['id', 'title', 'summary', 'revision', 'sourcePosition', 'address', 'realmId', 'realmTitle'].every((key) =>
-      Object.hasOwn(value, key),
-    ) &&
+    Object.keys(value).length === 6 &&
+    ['id', 'title', 'summary', 'revision', 'sourcePosition', 'address'].every((key) => Object.hasOwn(value, key)) &&
     validText(value.title) &&
     validNullableText(value.summary) &&
     typeof value.revision === 'string' &&
     (routeOf(value.revision) !== null || decimal(value.revision)) &&
     validNullableText(value.address) &&
-    (value.address === null || (value.address.length > 0 && [...value.address].length <= 256)) &&
-    validNullableText(value.realmTitle) &&
-    (value.realmId === null || (typeof value.realmId === 'string' && routeOf(value.realmId) !== null))
+    (value.address === null || (value.address.length > 0 && value.address.length <= 64))
   );
 }
 
@@ -130,8 +126,8 @@ function publicKey(key: DiscoveryOwnerKey): DiscoveryOwnerHit['key'] {
       return { owner: 'library', kind: 'collection', route: key.route, id: key.id };
     case 'review':
       return { owner: 'content', kind: 'review', route: key.route, id: key.id };
-    case 'space':
-      return { owner: 'community', kind: 'space', route: key.route, id: key.id };
+    case 'realm':
+      return { owner: 'community', kind: 'realm', route: key.route, id: key.id };
   }
 }
 
@@ -245,17 +241,17 @@ export async function readOwnerCandidates(
       throw new TypeError('Owner discovery source position exceeds its current observation');
     if (key.kind === 'collection') {
       if ((value as DiscoveryOwnerMetadataSummary<'collection'>).revision !== candidate.revision) return undefined;
-    } else if (key.kind === 'space') {
-      const space = value as DiscoveryOwnerMetadataSummary<'space'>;
+    } else if (key.kind === 'realm') {
+      const realm = value as DiscoveryOwnerMetadataSummary<'realm'>;
       // Older physical documents carried only the partition position. Their exact native
-      // cut must still be current to attest the Space head.
+      // cut must still be current to attest the Realm head.
       const current =
         candidate.sourceVersion != null
-          ? candidate.sourceVersion === space.revision
-          : decimal(space.revision)
-            ? candidate.revision === space.revision
-            : candidate.revision === candidate.sourcePosition && space.sourcePosition === candidate.sourcePosition;
-      if (!current || space.address === null) return undefined;
+          ? candidate.sourceVersion === realm.revision
+          : decimal(realm.revision)
+            ? candidate.revision === realm.revision
+            : candidate.revision === candidate.sourcePosition && realm.sourcePosition === candidate.sourcePosition;
+      if (!current || realm.address === null) return undefined;
     } else {
       const review = value as DiscoveryOwnerMetadataSummary<'review'>;
       if (!candidate.sourceVersion || review.sourceVersion !== candidate.sourceVersion) return undefined;
@@ -311,19 +307,17 @@ export function projectOwnerHits(
           },
         };
       }
-      case 'space': {
-        const space = value as Extract<DiscoveryOwnerMetadataSummary, { address: string | null }>;
-        if (!space.address) return undefined;
+      case 'realm': {
+        const realm = value as Extract<DiscoveryOwnerMetadataSummary, { address: string | null }>;
         return {
-          key: key as Extract<typeof key, { kind: 'space' }>,
+          key: key as Extract<typeof key, { kind: 'realm' }>,
           summary: {
-            kind: 'space',
+            kind: 'realm',
             value: {
-              id: space.id,
-              title: space.title,
-              address: space.address,
-              ...(space.summary === null ? {} : { summary: space.summary }),
-              ...(space.realmId ? { realm: { id: space.realmId, title: space.realmTitle } } : {}),
+              id: realm.id,
+              title: realm.title,
+              address: realm.address,
+              ...(realm.summary === null ? {} : { summary: realm.summary }),
             },
           },
         };

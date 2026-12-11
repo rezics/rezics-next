@@ -7,15 +7,12 @@ import { withBoundedReadConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { realmReadEligibility } from './realm-read.ts';
-import { spaceReadEligibility } from './space-read.ts';
-import { readSpaceAddress } from './space-address.ts';
+import { readRealmAddress } from './realm-address.ts';
 import realmsPage from './sitemap-realms-page.sql';
 import newestRealmBoard from './sitemap-realm-board-newest.sql';
-import spacesPage from './sitemap-spaces-page.sql';
-import readSpace from './sitemap-space-read.sql';
 import readRealmHead from './sitemap-realm-read.sql';
 import type { Static } from 'typebox';
-import type { SitemapRealmItemSchema, SitemapSpaceItemSchema } from './schemas.ts';
+import type { SitemapRealmItemSchema } from './schemas.ts';
 
 export const COMMUNITY_SITEMAP_MAX_LIMIT = 1000;
 const CANDIDATES_PER_ITEM = 4;
@@ -34,7 +31,6 @@ const boundedReadOptions = {
 
 export type CommunitySitemapInput = { cursor?: string; limit?: number };
 export type SitemapRealmItem = Static<ReturnType<typeof SitemapRealmItemSchema>>;
-export type SitemapSpaceItem = Static<ReturnType<typeof SitemapSpaceItemSchema>>;
 export type CommunitySitemapPage<Item> = { items: Item[]; next: string | null };
 export type CommunitySitemapDependencies = Readonly<{
   pool: Pool;
@@ -44,7 +40,6 @@ export type CommunitySitemapDependencies = Readonly<{
   cursorNow: () => number;
 }>;
 
-type Feed = 'realms' | 'spaces';
 type Position = { route: number; id: string };
 type Candidate = { route: number; id: string };
 
@@ -56,27 +51,16 @@ export class InvalidCommunitySitemapCursorError extends Error {
   }
 }
 
-function binding(feed: Feed): ListCursorBinding {
-  return { route: `GET /v1/sitemap/${feed}`, viewer: null, query: {} };
-}
+const binding: ListCursorBinding = { route: 'GET /v1/sitemap/realms', viewer: null, query: {} };
 
 function cursorTime(dependencies: CommunitySitemapDependencies): number {
   return dependencies.cursorNow();
 }
 
-async function positionOf(
-  dependencies: CommunitySitemapDependencies,
-  feed: Feed,
-  cursor?: string,
-): Promise<Position | null> {
+async function positionOf(dependencies: CommunitySitemapDependencies, cursor?: string): Promise<Position | null> {
   if (cursor === undefined) return null;
   try {
-    const decoded = await decodeListCursor(
-      dependencies.tokens,
-      binding(feed),
-      cursor,
-      new Date(cursorTime(dependencies)),
-    );
+    const decoded = await decodeListCursor(dependencies.tokens, binding, cursor, new Date(cursorTime(dependencies)));
     if (!decoded.ok || decoded.epoch !== 1 || decoded.after.length !== 2) throw new Error();
     const [route, id] = decoded.after;
     if (
@@ -94,10 +78,10 @@ async function positionOf(
   }
 }
 
-function nextCursor(dependencies: CommunitySitemapDependencies, feed: Feed, position: Position): Promise<string> {
+function nextCursor(dependencies: CommunitySitemapDependencies, position: Position): Promise<string> {
   return encodeListCursor(
     dependencies.tokens,
-    binding(feed),
+    binding,
     { epoch: 1, after: [position.route, position.id] },
     new Date(cursorTime(dependencies)),
   );
@@ -129,21 +113,15 @@ function latestTimestamp(...values: (string | null)[]): string {
   );
 }
 
-async function anonymousCheck(
-  dependencies: CommunitySitemapDependencies,
-  deadline: number,
-  kind: 'realm' | 'space',
-  route: number,
-  id: string,
-) {
+async function anonymousCheck(dependencies: CommunitySitemapDependencies, deadline: number, route: number, id: string) {
   const identity = { route, id };
   return accessCheck(
     dependencies.access,
     ANONYMOUS,
-    kind === 'realm' ? 'realm:read' : 'space:read',
+    'realm:read',
     {
       ...identity,
-      eligibility: kind === 'realm' ? realmReadEligibility(identity) : spaceReadEligibility(identity),
+      eligibility: realmReadEligibility(identity),
     },
     { pool: dependencies.pool, deadline },
   );
@@ -155,15 +133,15 @@ async function anonymousCheck(
 async function activeAddress(
   dependencies: CommunitySitemapDependencies,
   deadline: number,
-  spaceId: string,
+  realmId: string,
   address: string,
 ): Promise<boolean> {
   return withBoundedReadConnection(
     dependencies.pool,
     deadline,
     async (client) => {
-      const claim = await readSpaceAddress(deadlineClient(client, deadline), address);
-      return claim?.spaceId === spaceId;
+      const claim = await readRealmAddress(deadlineClient(client, deadline), address);
+      return claim?.realmId === realmId;
     },
     boundedReadOptions,
   );
@@ -174,7 +152,6 @@ function candidatePosition(candidate: Candidate): Position {
 }
 
 type RealmSource = Awaited<ReturnType<typeof readRealmHead.run>>;
-type SpaceSource = Awaited<ReturnType<typeof readSpace.run>>;
 
 // Authorization is independently rechecked, but the final source read must also
 // reject a remove/restore cycle committed after that check. Heads alone survive it.
@@ -183,18 +160,6 @@ function sameRealmSource(current: RealmSource, initial: NonNullable<RealmSource>
     current !== null &&
     current.head_revision_id === initial.head_revision_id &&
     current.realm_version === initial.realm_version &&
-    current.space_id === initial.space_id &&
-    current.space_head_revision_id === initial.space_head_revision_id &&
-    current.space_version === initial.space_version &&
-    current.address === initial.address
-  );
-}
-
-function sameSpaceSource(current: SpaceSource, initial: NonNullable<SpaceSource>): current is NonNullable<SpaceSource> {
-  return (
-    current !== null &&
-    current.head_revision_id === initial.head_revision_id &&
-    current.space_version === initial.space_version &&
     current.address === initial.address
   );
 }
@@ -202,7 +167,6 @@ function sameSpaceSource(current: SpaceSource, initial: NonNullable<SpaceSource>
 async function candidates(
   dependencies: CommunitySitemapDependencies,
   deadline: number,
-  feed: Feed,
   after: Position | null,
   limit: number,
 ): Promise<Candidate[]> {
@@ -211,12 +175,8 @@ async function candidates(
     dependencies.pool,
     deadline,
     async (client) => {
-      if (feed === 'realms') {
-        const rows = await realmsPage.run(client, params);
-        return rows.map((row) => ({ route: row.route, id: row.realm_id }));
-      }
-      const rows = await spacesPage.run(client, params);
-      return rows.map((row) => ({ route: row.route, id: row.space_id }));
+      const rows = await realmsPage.run(client, params);
+      return rows.map((row) => ({ route: row.route, id: row.realm_id }));
     },
     boundedReadOptions,
   );
@@ -236,19 +196,18 @@ async function listedRealm(
     boundedReadOptions,
   );
   if (!initial) return null;
-  const realmCheck = await anonymousCheck(dependencies, deadline, 'realm', candidate.route, candidate.id);
-  const spaceCheck = await anonymousCheck(dependencies, deadline, 'space', candidate.route, initial.space_id);
+  const realmCheck = await anonymousCheck(dependencies, deadline, candidate.route, candidate.id);
   const admitted = await withBoundedReadConnection(
     dependencies.pool,
     deadline,
     async (client) => {
       const home = deadlineClient(client, deadline);
-      return (await realmCheck(home)) && (await spaceCheck(home));
+      return realmCheck(home);
     },
     boundedReadOptions,
   );
   if (!admitted) return null;
-  if (initial.address !== null && !(await activeAddress(dependencies, deadline, initial.space_id, initial.address)))
+  if (initial.address !== null && !(await activeAddress(dependencies, deadline, candidate.id, initial.address)))
     return null;
 
   return withBoundedReadConnection(
@@ -256,86 +215,36 @@ async function listedRealm(
     deadline,
     async (client) => {
       const home = deadlineClient(client, deadline);
-      if (!(await realmCheck(home)) || !(await spaceCheck(home))) return null;
+      if (!(await realmCheck(home))) return null;
       const board = await newestRealmBoard.run(home, candidate);
       const current = await readRealmHead.run(home, params);
-      if (
-        !sameRealmSource(current, initial) ||
-        current.revision_created_at === null ||
-        current.space_revision_created_at === null
-      )
-        return null;
+      if (!sameRealmSource(current, initial) || current.revision_created_at === null) return null;
       return {
         id: candidate.id,
-        canonicalDestination:
-          current.address === null
-            ? { kind: 'realm', realmId: candidate.id }
-            : { kind: 'space', spaceId: current.space_id, address: current.address },
-        lastModified: latestTimestamp(
-          sitemapTimestamp(current.revision_created_at),
-          sitemapTimestamp(current.space_revision_created_at),
-          board?.created_at ?? null,
-        ),
+        canonicalDestination: { kind: 'realm', realmId: candidate.id, address: current.address },
+        lastModified: latestTimestamp(sitemapTimestamp(current.revision_created_at), board?.created_at ?? null),
       };
     },
     boundedReadOptions,
   );
 }
 
-async function listedSpace(
+export async function listSitemapRealms(
   dependencies: CommunitySitemapDependencies,
   deadline: number,
-  candidate: Candidate,
-  at: string,
-): Promise<SitemapSpaceItem | null> {
-  const check = await anonymousCheck(dependencies, deadline, 'space', candidate.route, candidate.id);
-  const params = { ...candidate, at };
-  const initial = await withBoundedReadConnection(
-    dependencies.pool,
-    deadline,
-    async (client) => {
-      const home = deadlineClient(client, deadline);
-      if (!(await check(home))) return null;
-      return readSpace.run(home, params);
-    },
-    boundedReadOptions,
-  );
-  if (!initial || initial.address === null || initial.revision_created_at === null) return null;
-  if (!(await activeAddress(dependencies, deadline, candidate.id, initial.address))) return null;
-  return withBoundedReadConnection(
-    dependencies.pool,
-    deadline,
-    async (client) => {
-      const home = deadlineClient(client, deadline);
-      if (!(await check(home))) return null;
-      const head = await readSpace.run(home, params);
-      if (!sameSpaceSource(head, initial) || head.address === null || head.revision_created_at === null) return null;
-      return { id: candidate.id, address: head.address, lastModified: sitemapTimestamp(head.revision_created_at) };
-    },
-    boundedReadOptions,
-  );
-}
-
-async function list<Item extends SitemapRealmItem | SitemapSpaceItem>(
-  dependencies: CommunitySitemapDependencies,
-  deadline: number,
-  feed: Feed,
-  input: CommunitySitemapInput,
-): Promise<CommunitySitemapPage<Item>> {
+  input: CommunitySitemapInput = {},
+): Promise<CommunitySitemapPage<SitemapRealmItem>> {
   const limit = pageLimit(input);
-  let position = await positionOf(dependencies, feed, input.cursor);
-  const rows = await candidates(dependencies, deadline, feed, position, limit * CANDIDATES_PER_ITEM);
-  const items: Item[] = [];
+  let position = await positionOf(dependencies, input.cursor);
+  const rows = await candidates(dependencies, deadline, position, limit * CANDIDATES_PER_ITEM);
+  const items: SitemapRealmItem[] = [];
   const at = observedAt(dependencies);
   let finished = rows.length < limit * CANDIDATES_PER_ITEM;
   for (const candidate of rows) {
     position = candidatePosition(candidate);
-    const item =
-      feed === 'realms'
-        ? await listedRealm(dependencies, deadline, candidate, at)
-        : await listedSpace(dependencies, deadline, candidate, at);
+    const item = await listedRealm(dependencies, deadline, candidate, at);
     if (!item) continue;
-    items.push(item as Item);
+    items.push(item);
     if (items.length === limit) {
       finished = false;
       break;
@@ -343,24 +252,6 @@ async function list<Item extends SitemapRealmItem | SitemapSpaceItem>(
   }
   return {
     items,
-    next: finished || position === null ? null : await nextCursor(dependencies, feed, position),
+    next: finished || position === null ? null : await nextCursor(dependencies, position),
   };
-}
-
-/** Public Realms are evaluated with the anonymous Realm read rule and keyset ordered by (route, id). */
-export function listSitemapRealms(
-  dependencies: CommunitySitemapDependencies,
-  deadline: number,
-  input: CommunitySitemapInput = {},
-): Promise<CommunitySitemapPage<SitemapRealmItem>> {
-  return list<SitemapRealmItem>(dependencies, deadline, 'realms', input);
-}
-
-/** Independently anonymous-readable addressed Spaces with an empty native Realm slot. */
-export function listSitemapSpaces(
-  dependencies: CommunitySitemapDependencies,
-  deadline: number,
-  input: CommunitySitemapInput = {},
-): Promise<CommunitySitemapPage<SitemapSpaceItem>> {
-  return list<SitemapSpaceItem>(dependencies, deadline, 'spaces', input);
 }

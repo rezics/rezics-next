@@ -119,7 +119,7 @@ test('Subject-only NOT stays in its domain and an unready metadata owner cannot 
 
 test('ready owner kinds enter the directory and their public variants pass the closed wire admission', () => {
   const kind = (id: string) => ({ id, labels: { en: id }, icon: id });
-  const owner = (id: 'collection' | 'review' | 'space', ownerName: 'commerce' | 'content') => ({
+  const owner = (id: 'collection' | 'review' | 'realm', ownerName: 'commerce' | 'content') => ({
     readiness: 'ready',
     adapter: { kind: id, owner: ownerName, metadata: kind(id), readCurrent: async () => new Map() },
   });
@@ -131,7 +131,7 @@ test('ready owner kinds enter the directory and their public variants pass the c
     ownerAdapters: {
       collection: owner('collection', 'commerce'),
       review: owner('review', 'content'),
-      space: owner('space', 'content'),
+      realm: owner('realm', 'content'),
     },
   } as unknown as DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>;
   expect(discoveryKindDirectory(readyRegistry).map(({ kind: value }) => value)).toEqual([
@@ -139,7 +139,7 @@ test('ready owner kinds enter the directory and their public variants pass the c
     'collection',
     'review',
     'schema:Person',
-    'space',
+    'realm',
   ]);
   const route = routeOf(id)!;
   for (const hit of [
@@ -180,8 +180,8 @@ test('ready owner kinds enter the directory and their public variants pass the c
       summary: { kind: 'review', value: { id, kind: 'review', title: null, excerpt: '😀'.repeat(320) } },
     },
     {
-      key: { owner: 'community', kind: 'space', route, id },
-      summary: { kind: 'space', value: { id, title: 'A place', address: 'place' } },
+      key: { owner: 'community', kind: 'realm', route, id },
+      summary: { kind: 'realm', value: { id, title: 'A place', address: 'place' } },
     },
   ])
     expect(() => admitDiscoveryHit(hit)).not.toThrow();

@@ -2,25 +2,25 @@ import type { Pool } from 'pg';
 import { lockNativeCheckInAdmission } from '../access/gates/contribution-admission.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import {
-  applySpaceCheckInXpCorrection,
-  type SpaceCheckInXpCorrection,
-  type SpaceCheckInXpCorrectionReceipt,
+  applyRealmCheckInXpCorrection,
+  type RealmCheckInXpCorrection,
+  type RealmCheckInXpCorrectionReceipt,
 } from '../progression/check-in-correction.ts';
 
-/** Apply a trusted, verified correction while holding the recipient's current Space XP grant. */
-export function correctSpaceCheckInXp(
+/** Apply a trusted, verified correction while holding the recipient's current Realm XP grant. */
+export function correctRealmCheckInXp(
   pool: Pool,
-  correction: SpaceCheckInXpCorrection,
+  correction: RealmCheckInXpCorrection,
   deadline: number,
-): Promise<SpaceCheckInXpCorrectionReceipt | null> {
+): Promise<RealmCheckInXpCorrectionReceipt | null> {
   return withBoundedCommandConnection(pool, deadline, async (client) => {
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     try {
       const admitted = await lockNativeCheckInAdmission(client, {
         accountId: correction.accountId,
-        scope: { kind: 'space', spaceId: correction.spaceId },
+        scope: { kind: 'realm', realmId: correction.realmId },
       });
-      const receipt = admitted ? await applySpaceCheckInXpCorrection(client, correction) : null;
+      const receipt = admitted ? await applyRealmCheckInXpCorrection(client, correction) : null;
       await client.query('COMMIT');
       return receipt;
     } catch (error) {

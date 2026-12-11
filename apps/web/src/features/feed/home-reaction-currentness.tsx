@@ -44,7 +44,7 @@ export function useHomeReactionCurrentness(
     input?.stream,
     input?.cursor,
     input?.kind,
-    input?.spaceId,
+    input?.realmId,
     input?.ratingQuestionId,
     signedIn,
     page?.sources,

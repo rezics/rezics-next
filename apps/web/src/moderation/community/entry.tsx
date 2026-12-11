@@ -8,7 +8,6 @@ import type { CommunityReportTarget } from '../reports-read';
 import { loadCommunityQueueTargets, type CommunityModerationAdvice } from './admission';
 
 type Props = {
-  spaceId: string | undefined;
   realmId: string | undefined;
   active: boolean;
   visit: string;
@@ -18,7 +17,7 @@ const subscribeIdle = () => () => {};
 const zero = () => 0;
 const noAdvice: CommunityModerationAdvice = { targets: [], banRealmId: null };
 
-export function useCommunityModerationAdvice({ spaceId, realmId, active, visit }: Props) {
+export function useCommunityModerationAdvice({ realmId, active, visit }: Props) {
   const client = useContext(QueryClientContext);
   const source = client ? privateReaderSessionSource(client) : undefined;
   const revision = useSyncExternalStore(source?.subscribe ?? subscribeIdle, source?.snapshot ?? zero, zero);
@@ -26,16 +25,15 @@ export function useCommunityModerationAdvice({ spaceId, realmId, active, visit }
   const eligible =
     active && source?.query()?.state.status === 'success' && session?.state === 'signed-in' && !!session.subject;
   const visitIdentity = useMemo(
-    () => ({ key: JSON.stringify([visit, spaceId, realmId, revision]) }),
-    [client, eligible, visit, spaceId, realmId, revision],
+    () => ({ key: JSON.stringify([visit, realmId, revision]) }),
+    [client, eligible, visit, realmId, revision],
   );
   const [admitted, setAdmitted] = useState<{ visit: typeof visitIdentity; advice: CommunityModerationAdvice }>();
   useEffect(() => {
-    if (!eligible || !client || (!spaceId && !realmId)) return;
+    if (!eligible || !client || !realmId) return;
     const controller = new AbortController();
     const { signal } = controller;
     const targets: CommunityReportTarget[] = [];
-    if (spaceId) targets.push({ kind: 'space', id: spaceId });
     if (realmId) targets.push({ kind: 'realm', id: realmId });
     void preparePrivateReaderRead(
       client,
@@ -49,7 +47,7 @@ export function useCommunityModerationAdvice({ spaceId, realmId, active, visit }
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [client, visitIdentity, eligible, spaceId, realmId]);
+  }, [client, visitIdentity, eligible, realmId]);
   return eligible && admitted?.visit === visitIdentity ? admitted.advice : noAdvice;
 }
 
@@ -61,7 +59,7 @@ export function CommunityQueueLinks({ targets }: { targets: readonly CommunityRe
       to="/moderation/workbench"
       search={{ scope: target.kind, container: target.id }}
     >
-      {target.kind === 'space' ? m.moderation_scope_space_reports() : m.moderation_scope_realm_reports()}
+      {m.moderation_scope_realm_reports()}
     </Link>
   ));
 }

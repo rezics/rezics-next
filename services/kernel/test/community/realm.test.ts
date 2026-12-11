@@ -14,7 +14,7 @@ import { readAccount } from '../../src/access/account-data.ts';
 import { accessCommandAttempt } from '../../src/access/command-admission.ts';
 import type { CommandAttempt } from '../../src/command/command.ts';
 import { accessCheck, type AccountActor, type AccessContext } from '../../src/request/access.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { trustedAccessPorts } from '../support/trusted-access.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
@@ -45,15 +45,7 @@ async function fixture(pool: Pool, admin: Pool) {
   };
   const ids = [newId(0x1234), newId(0x2345)];
   const approvals = new Set(ids);
-  const actions = [
-    'space:create',
-    'space:manage',
-    'space:read',
-    'realm:create',
-    'realm:manage',
-    'realm:read',
-    'context:read',
-  ];
+  const actions = ['realm:create', 'realm:manage', 'realm:read', 'context:read'];
   const password = 'community test password with enough entropy';
   const auth = await createAuthService({
     database: authPool,
@@ -134,7 +126,7 @@ async function fixture(pool: Pool, admin: Pool) {
     await admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [routeOf(id), id]);
   }
   await issueActors();
-  async function grant(id: string, target = root, action = 'space:create') {
+  async function grant(id: string, target = root, action = 'realm:create') {
     await admin.query(
       "INSERT INTO access.resource_grant (route,resource_id,subject_id,action,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)'::tstzrange,$3) ON CONFLICT DO NOTHING",
       [target.route, target.id, id, action],
@@ -169,22 +161,19 @@ let pool: Pool;
 let admin: Pool;
 let f: Awaited<ReturnType<typeof fixture>>;
 let realm: typeof import('../../src/community/realm.ts');
-let space: typeof import('../../src/community/space.ts');
 beforeAll(async () => {
   pool = createPool(process.env.DATABASE_URL!);
   pool.options.max = 1;
   configureTestReceiptKeys(pool);
   admin = new Pool({ connectionString: process.env.DATABASE_URL });
   f = await fixture(pool, admin);
-  space = await import('../../src/community/space.ts');
   realm = await import('../../src/community/realm.ts');
 });
 beforeEach(async () => {
   await admin.query(
-    'TRUNCATE community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
+    'TRUNCATE community.realm, community.realm_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
   );
   await f.restoreAccounts();
-  await f.grant(f.actor.accountId);
 });
 afterAll(async () => {
   await f?.close();
@@ -198,9 +187,6 @@ const deps = () => ({
   routeKey,
   deadlineNow: () => Date.now(),
 });
-async function createSpace() {
-  return (await space.createSpace(deps(), f.actor, { title: 'Host Space' }, context())).value.spaceId;
-}
 async function snapshot() {
   return (
     await admin.query(`SELECT
@@ -216,8 +202,7 @@ async function snapshot() {
 }
 const read = (id: string, actor = f.actor) => realm.readRealm(deps(), actor, id, { deadline: Date.now() + 5000 });
 
-test('Space owner with Global realm:create mints a distinct Realm on the Space route with a head and owner and standing roles', async () => {
-  const spaceId = await createSpace();
+test('Global realm:create mints a Realm and its owner and standing roles in the anchored partition', async () => {
   await f.grant(f.actor.accountId, root, 'realm:create');
   const request = context();
   const preparations: {
@@ -238,34 +223,28 @@ test('Space owner with Global realm:create mints a distinct Realm on the Space r
   };
   let created;
   try {
-    created = await realm.createRealm(deps(), f.actor, { ...input, spaceId }, request);
+    created = await realm.createRealm(deps(), f.actor, input, request);
   } finally {
     f.access.prepare = prepare;
     f.access.preparePage = preparePage;
   }
   const { realmId, revisionId } = created.value;
-  const route = routeOf(spaceId)!;
-  expect(realmId).not.toBe(spaceId);
+  const route = anchorRoute(routeKey, `${f.actor.accountId}\ncommunity.realm.create\n${request.idempotencyKey}`);
   expect(routeOf(realmId)).toBe(route);
   expect(routeOf(revisionId)).toBe(route);
   expect(created.partition).toBe(partitionOf(route));
   const parent = preparations.find((entry) => entry.action === 'realm:create');
-  const owner = preparations.find((entry) => entry.action === 'space:manage');
   const contextRead = preparations.find((entry) => entry.action === 'context:read');
   expect(parent).toBeDefined();
-  expect(owner).toBeDefined();
   expect(contextRead).toBeDefined();
   expect(parent!.via).toBe('preparePage');
-  expect(owner!.via).toBe('prepare');
   expect(contextRead!.via).toBe('prepare');
-  expect(owner!.context).toBe(parent!.context);
   expect(contextRead!.context).toBe(parent!.context);
   expect(parent!.attempt).toBeDefined();
-  expect(owner!.attempt).toBe(parent!.attempt);
   expect(contextRead!.attempt).toBe(parent!.attempt);
   expect(await read(realmId)).toMatchObject({
     realmId,
-    spaceId,
+    address: null,
     title: input.title,
     summary: input.summary,
     visibility: 'protected',
@@ -308,32 +287,25 @@ test('Space owner with Global realm:create mints a distinct Realm on the Space r
     ).rows,
   ).toEqual([{ same_transaction: true }]);
   const before = await snapshot();
-  expect(await realm.createRealm(deps(), f.actor, { ...input, spaceId }, context(request.idempotencyKey))).toEqual({
+  expect(await realm.createRealm(deps(), f.actor, input, context(request.idempotencyKey))).toEqual({
     ...created,
     replayed: true,
   });
   expect(await snapshot()).toEqual(before);
-  expect(await realm.createRealm(deps(), f.actor, { ...input, spaceId }, context()).catch((e) => e)).toBeInstanceOf(
-    Error,
-  );
-  expect(await snapshot()).toEqual(before);
 });
 
-test('missing Global permission, a non-owner, a missing Space or Context and suspension write nothing', async () => {
-  const spaceId = await createSpace();
-  for (const mode of ['missing-grant', 'non-owner', 'missing-space', 'missing-context', 'suspended']) {
+test('missing Global permission, a missing Context and suspension write nothing', async () => {
+  for (const mode of ['missing-grant', 'missing-context', 'suspended']) {
     if (mode !== 'missing-grant') await f.grant(f.actor.accountId, root, 'realm:create');
-    if (mode === 'non-owner') await f.grant(f.other.accountId, root, 'realm:create');
     if (mode === 'suspended') await suspendAccount(admin, f.actor.accountId);
     const before = await snapshot();
     expect(
       await realm
         .createRealm(
           deps(),
-          mode === 'non-owner' ? f.other : f.actor,
+          f.actor,
           {
             ...input,
-            spaceId: mode === 'missing-space' ? newId(routeOf(spaceId)!) : spaceId,
             contextId: mode === 'missing-context' ? newId(7) : GLOBAL_CONTEXT,
           },
           context(),
@@ -345,7 +317,6 @@ test('missing Global permission, a non-owner, a missing Space or Context and sus
 });
 
 test('unreadable classification Context denies both create and context changes without writes', async () => {
-  const spaceId = await createSpace();
   await f.grant(f.actor.accountId, root, 'realm:create');
   const prepare = f.access.prepare!.bind(f.access);
   // Simulate an unavailable public Context observation, retaining production Access for all proofs.
@@ -353,14 +324,12 @@ test('unreadable classification Context denies both create and context changes w
     action === 'context:read' ? Promise.resolve(null) : prepare(actor, action, resource, context);
   let before = await snapshot();
   try {
-    expect(await realm.createRealm(deps(), f.actor, { ...input, spaceId }, context()).catch((e) => e)).toBeInstanceOf(
-      GrantDeniedError,
-    );
+    expect(await realm.createRealm(deps(), f.actor, input, context()).catch((e) => e)).toBeInstanceOf(GrantDeniedError);
     expect(await snapshot()).toEqual(before);
   } finally {
     f.access.prepare = prepare;
   }
-  const first = await realm.createRealm(deps(), f.actor, { ...input, spaceId }, context());
+  const first = await realm.createRealm(deps(), f.actor, input, context());
   const contextId = newId(9);
   await admin.query(
     "INSERT INTO semantic.context(route,context_id,kind,labels,recorded_transaction_id) VALUES(9,$1,'community','{}',$1)",
@@ -387,9 +356,8 @@ test('unreadable classification Context denies both create and context changes w
 });
 
 test('owner updates append revisions, preserve omitted fields, recheck Context and reject stale heads without writes', async () => {
-  const spaceId = await createSpace();
   await f.grant(f.actor.accountId, root, 'realm:create');
-  const first = await realm.createRealm(deps(), f.actor, { ...input, spaceId }, context());
+  const first = await realm.createRealm(deps(), f.actor, input, context());
   const contextId = newId(8);
   await admin.query(
     "INSERT INTO semantic.context(route,context_id,kind,labels,recorded_transaction_id) VALUES(8,$1,'community','{}',$1)",
@@ -444,9 +412,8 @@ test('owner updates append revisions, preserve omitted fields, recheck Context a
 });
 
 test('protected reads hide existence from non-members; public eligibility tracks the current visibility', async () => {
-  const spaceId = await createSpace();
   await f.grant(f.actor.accountId, root, 'realm:create');
-  const first = await realm.createRealm(deps(), f.actor, { ...input, spaceId }, context());
+  const first = await realm.createRealm(deps(), f.actor, input, context());
   const realmId = first.value.realmId;
   const resource = { route: routeOf(realmId)!, id: realmId };
   expect(await read(realmId, f.other)).toBeNull();
@@ -491,22 +458,20 @@ test('protected reads hide existence from non-members; public eligibility tracks
   expect(await snapshot()).toEqual(before);
 });
 
-test('concurrent Realm creation claims exactly one Space slot', async () => {
-  const spaceId = await createSpace();
+test('concurrent retries of the same Realm creation mint one identity', async () => {
   await f.grant(f.actor.accountId, root, 'realm:create');
-  const results = await Promise.allSettled([
-    realm.createRealm(deps(), f.actor, { ...input, spaceId }, context()),
-    realm.createRealm(deps(), f.actor, { ...input, spaceId }, context()),
+  const request = context();
+  const [first, retry] = await Promise.all([
+    realm.createRealm(deps(), f.actor, input, request),
+    realm.createRealm(deps(), f.actor, input, request),
   ]);
-  expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-  expect(
-    (await admin.query('SELECT count(*)::integer AS n FROM community.realm WHERE space_id=$1', [spaceId])).rows,
-  ).toEqual([{ n: 1 }]);
+  expect(first.value).toEqual(retry.value);
+  expect([first.replayed, retry.replayed].filter(Boolean)).toHaveLength(1);
+  expect((await admin.query('SELECT count(*)::integer AS n FROM community.realm')).rows).toEqual([{ n: 1 }]);
   expect((await admin.query('SELECT count(*)::integer AS n FROM community.realm_revision')).rows).toEqual([{ n: 1 }]);
 });
 
 test('invalid Realm metadata and visibility leave no writes', async () => {
-  const spaceId = await createSpace();
   await f.grant(f.actor.accountId, root, 'realm:create');
   for (const invalid of [
     { title: '' },
@@ -516,7 +481,7 @@ test('invalid Realm metadata and visibility leave no writes', async () => {
   ]) {
     const before = await snapshot();
     expect(
-      await realm.createRealm(deps(), f.actor, { ...input, ...invalid, spaceId }, context()).catch((e) => e),
+      await realm.createRealm(deps(), f.actor, { ...input, ...invalid }, context()).catch((e) => e),
     ).toBeInstanceOf(realm.RealmInputError);
     expect(await snapshot()).toEqual(before);
   }

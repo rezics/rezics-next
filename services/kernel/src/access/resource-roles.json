@@ -11,15 +11,7 @@
       "moderation:takedown"
     ],
     "community.realm.member": ["realm:read", "realm:participate"],
-    "community.realm.moderator": [
-      "realm:read",
-      "realm:ban",
-      "realm:publish",
-      "realm:restore",
-      "moderation:takedown"
-    ],
-    "community.space.owner": ["space:read", "space:manage", "space:restore"],
-    "community.space.standing": ["space:read", "report:create"],
+    "community.realm.moderator": ["realm:read", "realm:ban", "realm:publish", "realm:restore", "moderation:takedown"],
     "content.board.owner": ["board:read", "thread:create"],
     "content.board.standing": ["thread:create", "report:create"],
     "content.thread.owner": ["thread:read", "post:create", "media:create"],
@@ -52,10 +44,6 @@
     "community.realm": {
       "owner": "community.realm.owner",
       "standing": ["community.realm.standing"]
-    },
-    "community.space": {
-      "owner": "community.space.owner",
-      "standing": ["community.space.standing"]
     },
     "content.board": {
       "owner": "content.board.owner",

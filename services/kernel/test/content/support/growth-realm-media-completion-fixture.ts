@@ -44,8 +44,8 @@ export async function completionFixture() {
   // Only unrelated pressure state is inserted directly. Selected reservations always use HTTP below.
   await base.db.admin.query(
     `WITH inserted AS (INSERT INTO community.realm
-       (route,realm_id,space_id,state,visibility,context_id,head_revision_id,creator,votes,created_at)
-     SELECT route,$2,space_id,state,visibility,context_id,$3,creator,votes,created_at
+       (route,realm_id,state,visibility,context_id,head_revision_id,creator,votes,created_at)
+     SELECT route,$2,state,visibility,context_id,$3,creator,votes,created_at
        FROM community.realm WHERE route=$1 AND realm_id=$4 RETURNING route,realm_id)
      INSERT INTO community.realm_revision
        (route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,author,created_at,votes)

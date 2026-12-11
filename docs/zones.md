@@ -111,6 +111,10 @@ the configured window, and the saved-scope identifiers stay in the native Zone r
 
 ## Routes and native declarations
 
+Zone creation and management use the native Zone identity and action family. Routed pages and Zone follows use
+that same identity. The [Realm contract](../services/kernel/src/community/README.md) owns the separate community
+lifecycle.
+
 Browser paths are `/zones/{id}` (home), `/zones/{id}/{relativeRoute}` (configured page), and
 `/zones/{id}/subjects/{subjectId}/{view?}` (eligible subject, common subject renderer). Web applies its
 existing locale prefixes. An absent subject view means `overview`. Global subject URLs remain canonical;

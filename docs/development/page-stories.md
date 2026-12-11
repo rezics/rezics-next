@@ -761,7 +761,7 @@ the same Realm and illustrate its connected destinations.
 | apps/web/src/routes/settings.tsx | error                   | owner or curator | missing                                                                  | missing |
 | apps/web/src/routes/settings.tsx | error                   | suspended        | missing                                                                  | missing |
 
-## apps/web/src/routes/spaces/$address.tsx
+## apps/web/src/routes/realms/by-address/$address.tsx
 
 Appearance management uses `apps/web/src/stories/realm-presentation-page.stories.tsx#Management` and
 `apps/web/src/stories/realm-presentation-page.stories.tsx#ManagementInteractions`. Both enter the production route
@@ -771,48 +771,48 @@ these exports do not establish those coverage cells or native authorization acce
 
 | Route                                   | State                                        | Viewer                          | Desktop                                                  | Phone                                                    |
 | --------------------------------------- | -------------------------------------------- | ------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#SignedOut         | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | empty                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | long content                                 | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | long content                                 | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | long content                                 | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | preparing / unavailable                      | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | preparing / unavailable                      | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | preparing / unavailable                      | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | error                                        | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | error                                        | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | error                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | unavailable membership and published subject | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Unavailable       | apps/web/src/stories/community/spaces/space-home.stories.tsx#Unavailable       |
-| apps/web/src/routes/spaces/$address.tsx | unavailable board-list read                  | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#BoardsUnavailable | apps/web/src/stories/community/spaces/space-home.stories.tsx#BoardsUnavailable |
-| apps/web/src/routes/spaces/$address.tsx | Zone home                                    | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | subject inside a Zone                        | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | preparing (202 continuation)                 | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | unavailable (503)                            | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | member                                       | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | visitor                                      | member or visitor as applicable | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#SignedOut         | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | anonymous                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | member                          | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | anonymous                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | member                          | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | anonymous                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | member                          | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | unavailable membership and published subject | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Unavailable       | apps/web/src/stories/community/spaces/space-home.stories.tsx#Unavailable       |
+| apps/web/src/routes/realms/by-address/$address.tsx | unavailable board-list read                  | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#BoardsUnavailable | apps/web/src/stories/community/spaces/space-home.stories.tsx#BoardsUnavailable |
+| apps/web/src/routes/realms/by-address/$address.tsx | Zone home                                    | member or visitor as applicable | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | subject inside a Zone                        | member or visitor as applicable | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | preparing (202 continuation)                 | member or visitor as applicable | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | unavailable (503)                            | member or visitor as applicable | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | member                                       | member or visitor as applicable | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | visitor                                      | member or visitor as applicable | missing                                                  | missing                                                  |
 | Route                                   | State                                        | Viewer                          | Desktop                                                  | Phone                                                    |
 | --------------------------------------- | -----------------------                      | ------------------------------- | ------------------------------------------------         | -------                                                  |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#SignedOut         | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | empty                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | long content                                 | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | long content                                 | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | long content                                 | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | preparing / unavailable                      | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | preparing / unavailable                      | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | preparing / unavailable                      | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | error                                        | anonymous                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | error                                        | member                          | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | error                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | member                                       | member or visitor as applicable | missing                                                  | missing                                                  |
-| apps/web/src/routes/spaces/$address.tsx | visitor                                      | member or visitor as applicable | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#SignedOut         | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | anonymous                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | member                          | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | long content                                 | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | anonymous                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | member                          | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | preparing / unavailable                      | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | anonymous                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | member                          | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | error                                        | suspended                       | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | member                                       | member or visitor as applicable | missing                                                  | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | visitor                                      | member or visitor as applicable | missing                                                  | missing                                                  |
 
 ## apps/web/src/routes/zones/$id.tsx
 
@@ -1346,38 +1346,38 @@ certify native authorization. The native fixture retains its real response captu
 
 ## Missing cells — Zones
 
-- apps/web/src/routes/spaces/$address.tsx — populated — anonymous — phone
-- apps/web/src/routes/spaces/$address.tsx — populated — member — phone
-- apps/web/src/routes/spaces/$address.tsx — populated — suspended — desktop
-- apps/web/src/routes/spaces/$address.tsx — populated — suspended — phone
-- apps/web/src/routes/spaces/$address.tsx — empty — anonymous — desktop
-- apps/web/src/routes/spaces/$address.tsx — empty — anonymous — phone
-- apps/web/src/routes/spaces/$address.tsx — empty — member — desktop
-- apps/web/src/routes/spaces/$address.tsx — empty — member — phone
-- apps/web/src/routes/spaces/$address.tsx — empty — suspended — desktop
-- apps/web/src/routes/spaces/$address.tsx — empty — suspended — phone
-- apps/web/src/routes/spaces/$address.tsx — long content — anonymous — desktop
-- apps/web/src/routes/spaces/$address.tsx — long content — anonymous — phone
-- apps/web/src/routes/spaces/$address.tsx — long content — member — desktop
-- apps/web/src/routes/spaces/$address.tsx — long content — member — phone
-- apps/web/src/routes/spaces/$address.tsx — long content — suspended — desktop
-- apps/web/src/routes/spaces/$address.tsx — long content — suspended — phone
-- apps/web/src/routes/spaces/$address.tsx — preparing / unavailable — anonymous — desktop
-- apps/web/src/routes/spaces/$address.tsx — preparing / unavailable — anonymous — phone
-- apps/web/src/routes/spaces/$address.tsx — preparing / unavailable — member — desktop
-- apps/web/src/routes/spaces/$address.tsx — preparing / unavailable — member — phone
-- apps/web/src/routes/spaces/$address.tsx — preparing / unavailable — suspended — desktop
-- apps/web/src/routes/spaces/$address.tsx — preparing / unavailable — suspended — phone
-- apps/web/src/routes/spaces/$address.tsx — error — anonymous — desktop
-- apps/web/src/routes/spaces/$address.tsx — error — anonymous — phone
-- apps/web/src/routes/spaces/$address.tsx — error — member — desktop
-- apps/web/src/routes/spaces/$address.tsx — error — member — phone
-- apps/web/src/routes/spaces/$address.tsx — error — suspended — desktop
-- apps/web/src/routes/spaces/$address.tsx — error — suspended — phone
-- apps/web/src/routes/spaces/$address.tsx — member — member or visitor as applicable — desktop
-- apps/web/src/routes/spaces/$address.tsx — member — member or visitor as applicable — phone
-- apps/web/src/routes/spaces/$address.tsx — visitor — member or visitor as applicable — desktop
-- apps/web/src/routes/spaces/$address.tsx — visitor — member or visitor as applicable — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — populated — anonymous — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — populated — member — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — populated — suspended — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — populated — suspended — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — empty — anonymous — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — empty — anonymous — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — empty — member — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — empty — member — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — empty — suspended — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — empty — suspended — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — long content — anonymous — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — long content — anonymous — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — long content — member — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — long content — member — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — long content — suspended — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — long content — suspended — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — preparing / unavailable — anonymous — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — preparing / unavailable — anonymous — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — preparing / unavailable — member — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — preparing / unavailable — member — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — preparing / unavailable — suspended — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — preparing / unavailable — suspended — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — error — anonymous — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — error — anonymous — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — error — member — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — error — member — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — error — suspended — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — error — suspended — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — member — member or visitor as applicable — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — member — member or visitor as applicable — phone
+- apps/web/src/routes/realms/by-address/$address.tsx — visitor — member or visitor as applicable — desktop
+- apps/web/src/routes/realms/by-address/$address.tsx — visitor — member or visitor as applicable — phone
 
 ## Missing cells — remaining surfaces
 

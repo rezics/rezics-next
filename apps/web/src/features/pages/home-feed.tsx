@@ -21,8 +21,8 @@ import { homeFeedDestination } from './home-feed-destination';
 import { useHomeReactionCurrentness } from '../feed/home-reaction-currentness';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindsReader } from './home-feed-kinds';
-import { createHomeSpaceSelection, type HomeSpaceReader } from './home-feed-spaces';
-import { HomeFeedSpaceControl } from './home-feed-space-control';
+import { createHomeRealmSelection, type HomeRealmReader } from './home-feed-realms';
+import { HomeFeedRealmControl } from './home-feed-realm-control';
 import { HomeFeedKindControl } from './home-feed-kind-control';
 import { HomeFeedQuestionControl } from './home-feed-question-control';
 import { HomeFeedControls } from './home-feed-controls';
@@ -47,12 +47,12 @@ import {
   type HomeFeedResult,
 } from './home-feed-read';
 
-function requestIdentity({ stream, cursor, kind, spaceId, ratingQuestionId }: FeedInput) {
-  return JSON.stringify([stream, cursor ?? null, kind ?? null, spaceId ?? null, ratingQuestionId ?? null]);
+function requestIdentity({ stream, cursor, kind, realmId, ratingQuestionId }: FeedInput) {
+  return JSON.stringify([stream, cursor ?? null, kind ?? null, realmId ?? null, ratingQuestionId ?? null]);
 }
 
-function selectionIdentity({ stream, kind, spaceId, ratingQuestionId }: FeedInput) {
-  return JSON.stringify([stream, kind ?? null, spaceId ?? null, ratingQuestionId ?? null]);
+function selectionIdentity({ stream, kind, realmId, ratingQuestionId }: FeedInput) {
+  return JSON.stringify([stream, kind ?? null, realmId ?? null, ratingQuestionId ?? null]);
 }
 
 export function HomeFeed({
@@ -68,7 +68,7 @@ export function HomeFeed({
   filterSelections = [],
   onClearFilters,
   kindControl,
-  spaceControl,
+  realmControl,
   questionControl,
   catalogue,
   verification,
@@ -90,7 +90,7 @@ export function HomeFeed({
   filterSelections?: readonly HomeFeedFilterSummary[];
   onClearFilters?: (() => void) | undefined;
   kindControl?: ReactNode;
-  spaceControl?: ReactNode;
+  realmControl?: ReactNode;
   questionControl?: ReactNode;
   /** Native route TypeLists; the feed and Search retain their own adapters. */
   catalogue?: ReactNode;
@@ -152,7 +152,7 @@ export function HomeFeed({
         : { state: result.state, code: result.code };
   const emptyContext: FeedEmptyContext = input?.cursor
     ? 'continuation'
-    : filterSelections.length || activeFilters.length || input?.kind || input?.spaceId || input?.ratingQuestionId
+    : filterSelections.length || activeFilters.length || input?.kind || input?.realmId || input?.ratingQuestionId
       ? 'filtered'
       : stream === 'following'
         ? 'following'
@@ -200,7 +200,7 @@ export function HomeFeed({
           legacySummary={activeFilters}
         >
           {kindControl}
-          {spaceControl}
+          {realmControl}
           {questionControl}
         </HomeFeedControls>
       </header>
@@ -344,7 +344,7 @@ export function HomeFeedConsumer({
   signedOut = !signedIn,
   read,
   readKinds,
-  readSpace,
+  readRealm,
   readQuestions,
   readQuestion,
   origin,
@@ -363,7 +363,7 @@ export function HomeFeedConsumer({
   signedOut?: boolean;
   read: (input: FeedInput, signal: AbortSignal) => Promise<HomeFeedResult>;
   readKinds: HomeKindsReader;
-  readSpace: HomeSpaceReader;
+  readRealm: HomeRealmReader;
   readQuestions: HomeQuestionsReader;
   readQuestion: HomeQuestionReader;
   origin: string;
@@ -397,35 +397,35 @@ export function HomeFeedConsumer({
         saveNavigation({ ...selection, ...(question ? { ratingQuestionId: question.id } : {}) }, 'push');
       }
       choices.retire();
-      spaces.retire();
+      realms.retire();
       const { cursor: _cursor, ratingQuestionId: _question, ...selection } = window.snapshot().input;
       const input = { ...selection, ...(question ? { ratingQuestionId: question.id } : {}) };
       window.retire(result && result.status !== 'ready' ? questionFeedFailure(result) : undefined, input);
       if ((!question || result?.status === 'ready') && !loadRefusal(input)) void window.load(input);
     }),
   )[0];
-  const spaces = useState(() =>
-    createHomeSpaceSelection(readSpace, (space, available) => {
+  const realms = useState(() =>
+    createHomeRealmSelection(readRealm, (realm, available) => {
       if (clearingSelections.current) return;
       restoreGeneration.current++;
       choices.retire();
       questions.retire();
-      const { cursor: _cursor, spaceId: _space, ...selection } = window.snapshot().input;
-      const input = { ...selection, ...(space ? { spaceId: space.spaceId } : {}) };
+      const { cursor: _cursor, realmId: _space, ...selection } = window.snapshot().input;
+      const input = { ...selection, ...(realm ? { realmId: realm.realmId } : {}) };
       const current =
         typeof globalThis.window === 'undefined'
           ? undefined
           : readHomeFeedNavigationDescriptor(globalThis.window.history.state, globalThis.window.location, locale)
               ?.input;
       saveNavigation(input, current && selectionIdentity(current) === selectionIdentity(input) ? 'replace' : 'push');
-      window.retire(available ? undefined : { state: 'unavailable', code: 'space_unavailable' }, input);
+      window.retire(available ? undefined : { state: 'unavailable', code: 'realm_unavailable' }, input);
       if (available && !loadRefusal(input)) void window.load(input);
     }),
   )[0];
   // These stores retain metadata only. Every feed request still goes through the single window.
   function loadRefusal(input: FeedInput): boolean {
-    if (!spaces.snapshot().available) {
-      window.retire({ state: 'unavailable', code: 'space_unavailable' }, input);
+    if (!realms.snapshot().available) {
+      window.retire({ state: 'unavailable', code: 'realm_unavailable' }, input);
       return true;
     }
     const question = questions.snapshot();
@@ -447,15 +447,15 @@ export function HomeFeedConsumer({
     restoreGeneration.current++;
     saveNavigation(input, historyMode);
     choices.retire();
-    spaces.retire();
+    realms.retire();
     questions.retire();
     window.retire(undefined, input);
     if (!loadRefusal(input)) void window.load(input);
   };
   const retry = () => {
-    if (!spaces.snapshot().available) {
-      if (spaces.snapshot().selected) void spaces.refresh();
-      else void spaces.retry();
+    if (!realms.snapshot().available) {
+      if (realms.snapshot().selected) void realms.refresh();
+      else void realms.retry();
     } else if (
       window.snapshot().input.ratingQuestionId &&
       (questions.snapshot().selection !== 'ready' ||
@@ -466,7 +466,7 @@ export function HomeFeedConsumer({
     } else void window.load(window.snapshot().input);
   };
   const questionSnapshot = useSyncExternalStore(questions.subscribe, questions.snapshot, questions.snapshot);
-  const spaceSnapshot = useSyncExternalStore(spaces.subscribe, spaces.snapshot, spaces.snapshot);
+  const realmSnapshot = useSyncExternalStore(realms.subscribe, realms.snapshot, realms.snapshot);
   const kinds = useSyncExternalStore(choices.subscribe, choices.snapshot, choices.snapshot);
   const snapshot = useSyncExternalStore(window.subscribe, window.snapshot, window.snapshot);
   // Each window snapshot is one source lifetime: replacing, clearing or reloading it retires its personal facts.
@@ -481,10 +481,10 @@ export function HomeFeedConsumer({
   useEffect(
     () => () => {
       choices.retire();
-      spaces.retire();
+      realms.retire();
       questions.retire();
     },
-    [choices, spaces, questions],
+    [choices, realms, questions],
   );
   const options = { locale: locale as Locale };
   const removeKind = () => {
@@ -500,7 +500,7 @@ export function HomeFeedConsumer({
     clearingSelections.current = true;
     try {
       choices.select(undefined);
-      spaces.clear();
+      realms.clear();
       void questions.select(undefined);
     } finally {
       clearingSelections.current = false;
@@ -521,26 +521,26 @@ export function HomeFeedConsumer({
       onRemove: removeKind,
     });
   }
-  if (snapshot.input.spaceId) {
-    const selected = spaceSnapshot.selected;
+  if (snapshot.input.realmId) {
+    const selected = realmSnapshot.selected;
     filterSelections.push({
-      key: 'space',
-      label: m.home_space_selected({}, options),
+      key: 'realm',
+      label: m.home_realm_selected({}, options),
       value: selected?.title ?? m.home_filter_metadata_unavailable({}, options),
-      description: selected?.address ? `/spaces/${selected.address}` : undefined,
+      description: selected?.address ? `/realms/by-address/${selected.address}` : undefined,
       state:
-        spaceSnapshot.status === 'loading'
-          ? m.home_space_loading({}, options)
-          : !spaceSnapshot.available
-            ? spaceSnapshot.status === 'denied'
+        realmSnapshot.status === 'loading'
+          ? m.home_realm_loading({}, options)
+          : !realmSnapshot.available
+            ? realmSnapshot.status === 'denied'
               ? m.home_feed_denied({}, options)
-              : spaceSnapshot.status === 'auth'
+              : realmSnapshot.status === 'auth'
                 ? m.home_feed_auth({}, options)
-                : spaceSnapshot.status === 'closed'
+                : realmSnapshot.status === 'closed'
                   ? m.home_feed_closed({}, options)
-                  : m.home_space_unavailable({}, options)
+                  : m.home_realm_unavailable({}, options)
             : undefined,
-      onRemove: spaces.clear,
+      onRemove: realms.clear,
     });
   }
   // The producer refuses a selected question's feed before enumeration; the question's own control explains it.
@@ -575,11 +575,11 @@ export function HomeFeedConsumer({
     });
   }
   const currentResult = snapshot.result;
-  const spaceOwnsResultMessage =
-    Boolean(spaceSnapshot.selected) &&
-    !spaceSnapshot.available &&
+  const realmOwnsResultMessage =
+    Boolean(realmSnapshot.selected) &&
+    !realmSnapshot.available &&
     currentResult.state === 'unavailable' &&
-    currentResult.code === 'space_unavailable';
+    currentResult.code === 'realm_unavailable';
   const questionFailure = questionSnapshot.failure ? questionFeedFailure(questionSnapshot.failure) : undefined;
   const questionOwnsResultMessage =
     Boolean(questionSnapshot.selected) &&
@@ -590,21 +590,21 @@ export function HomeFeedConsumer({
         currentResult.state !== 'loading' &&
         currentResult.state === questionFailure.state &&
         currentResult.code === questionFailure.code));
-  const filterOwnsResultMessage = spaceOwnsResultMessage || questionOwnsResultMessage;
+  const filterOwnsResultMessage = realmOwnsResultMessage || questionOwnsResultMessage;
   const restoreSelection = async (input: FeedInput, frontierUnavailable = false) => {
     const current = ++restoreGeneration.current;
     choices.retire();
-    spaces.retire();
+    realms.retire();
     questions.retire();
     window.retire({ state: 'loading', code: 'loading' }, input);
     choices.select(input.kind ? { id: input.kind, text: '' } : undefined);
-    // Retire the previous question meaning before a Space refusal can stop restoration.
+    // Retire the previous question meaning before a Realm refusal can stop restoration.
     void questions.restore(undefined);
-    const space = await spaces.restore(input.spaceId);
+    const realm = await realms.restore(input.realmId);
     if (current !== restoreGeneration.current) return;
-    if (input.spaceId && space === undefined) return;
-    if (input.spaceId && space?.status !== 'ready') {
-      window.retire({ state: 'unavailable', code: 'space_unavailable' }, input);
+    if (input.realmId && realm === undefined) return;
+    if (input.realmId && realm?.status !== 'ready') {
+      window.retire({ state: 'unavailable', code: 'realm_unavailable' }, input);
       return;
     }
     const question = await questions.restore(input.ratingQuestionId);
@@ -654,7 +654,7 @@ export function HomeFeedConsumer({
       requestIdentity(current.input) === requestIdentity(input) &&
       current.result.state === 'ready'
     ) {
-      void spaces.restore(input.spaceId);
+      void realms.restore(input.realmId);
       void questions.restore(input.ratingQuestionId);
       choices.select(input.kind ? { id: input.kind, text: '' } : undefined);
       return;
@@ -679,7 +679,7 @@ export function HomeFeedConsumer({
       globalThis.window.removeEventListener('pageshow', pageshow);
       restoreGeneration.current++;
       choices.retire();
-      spaces.retire();
+      realms.retire();
       questions.retire();
       window.clear();
     };
@@ -730,8 +730,8 @@ export function HomeFeedConsumer({
       filterSelections={filterSelections}
       onClearFilters={clearFilters}
       suppressResultMessage={filterOwnsResultMessage}
-      spaceControl={
-        <HomeFeedSpaceControl selection={spaces} snapshot={spaceSnapshot} locale={locale} origin={origin} />
+      realmControl={
+        <HomeFeedRealmControl selection={realms} snapshot={realmSnapshot} locale={locale} origin={origin} />
       }
       questionControl={
         <HomeFeedQuestionControl

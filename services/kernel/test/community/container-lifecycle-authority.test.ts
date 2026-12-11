@@ -26,7 +26,7 @@ const current = new Date(Date.now() - 86_400_000).toISOString();
 const identity = Type.Object({ id: Type.String(), head: Type.String() });
 const lifecycle = Type.Object({
   container: Type.Object({
-    kind: Type.Union([Type.Literal('space'), Type.Literal('realm')]),
+    kind: Type.Literal('realm'),
     id: Type.String(),
     headRevisionId: Type.String(),
     version: Type.String(),
@@ -48,21 +48,8 @@ function call(person: ContentCredential, method: string, path: string, body?: un
     }),
   );
 }
-async function create(kind: ContainerKind) {
-  const created = await call(owner(), 'POST', '/v1/spaces', { title: 'Native Space ownership' });
-  expect(created.status).toBe(201);
-  const { space } = Value.Parse(
-    Type.Object({
-      space: Type.Object({
-        spaceId: Type.String(),
-        headRevisionId: Type.String(),
-      }),
-    }),
-    await created.json(),
-  );
-  if (kind === 'space') return Value.Parse(identity, { id: space.spaceId, head: space.headRevisionId });
+async function create() {
   const createdRealm = await call(owner(), 'POST', '/v1/realms', {
-    spaceId: space.spaceId,
     title: 'Native Realm ownership',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,
@@ -114,11 +101,10 @@ afterAll(async () => {
 });
 
 test('equal owners have no higher rank; an authorized remover still needs the exact current restore action and generation', async () => {
-  for (const kind of ['space', 'realm'] as const) {
-    const target = await create(kind);
+  const kind = 'realm';
+  {
+    const target = await create();
     const route = routeOf(target.id)!;
-    // Space owners do not intrinsically hold access:grant. Provision only the fixture's exact grant authority.
-    await seedGovernanceAuthority(system.database.pool, route, target.id, owner().actor.accountId, ['access:grant']);
     const granted = await call(owner(), 'POST', '/v1/roleGrants', {
       resource: { route, id: target.id },
       subject: { kind: 'account', id: peer().actor.accountId },
@@ -145,8 +131,9 @@ test('equal owners have no higher rank; an authorized remover still needs the ex
 });
 
 test('platform restoration uses the installed exact Global action, independently of target grants and derived booleans', async () => {
-  for (const kind of ['space', 'realm'] as const) {
-    const target = await create(kind);
+  const kind = 'realm';
+  {
+    const target = await create();
     expect((await change(owner(), await read(kind, target.id), 'removal')).status).toBe(200);
     const removed = await read(kind, target.id);
     await seedGovernanceAuthority(system.database.pool, routeOf(target.id)!, target.id, platform().actor.accountId, [

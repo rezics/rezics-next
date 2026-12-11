@@ -6,8 +6,8 @@ import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import type { HeaderSearchPreset } from '../search/header-search/types';
 import { useSession } from '../session/query';
 import { communityAvatarVariant } from './community-presentation-parts';
-import type { SpacePageData } from './space';
-import { useSpacePageLifetime } from './space-page-lifetime';
+import type { RealmPageData } from './realm-page-model';
+import { useRealmPageLifetime } from './realm-page-lifetime';
 import { realmCatalogueEntry } from './realm-catalogue-entry';
 import { RealmCatalogueNavigation } from './realm-catalogue-navigation';
 import { RealmCatalogueSearch } from '../search/search';
@@ -29,7 +29,7 @@ export function RealmCatalogueCurrent({
   searchDefaults,
   visible = true,
 }: {
-  page: SpacePageData;
+  page: RealmPageData;
   available: boolean;
   headingId: string;
   sourceRevision?: number;
@@ -37,7 +37,7 @@ export function RealmCatalogueCurrent({
   searchDefaults?: HeaderSearchPreset['params'];
   visible?: boolean;
 }) {
-  const lifetime = useSpacePageLifetime();
+  const lifetime = useRealmPageLifetime();
   const readerCurrent = useSyncExternalStore(
     lifetime?.subscribe ?? subscribeStandalone,
     lifetime?.current ?? currentStandalone,

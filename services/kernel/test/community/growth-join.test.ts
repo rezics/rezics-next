@@ -52,12 +52,11 @@ const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(92)]]) }
 const membershipClientId = 'realm-growth';
 const nilId = '00000000-0000-0000-0000-000000000000';
 
-type Realm = { realmId: string; spaceId: string; visibility: 'public' | 'protected' };
+type Realm = { realmId: string; visibility: 'public' | 'protected' };
 type SeedIds = {
   candidateId: string;
   targetMemberId: string;
   otherMemberId: string;
-  otherSpaceId: string;
   otherRealmId: string;
 };
 type Candidate = { accountId: string; bearer: string };
@@ -204,37 +203,26 @@ async function verifyMembership(realmId: string, accountId: string, present: boo
   expect(result.rowCount === 1).toBe(present);
 }
 
-async function verifyFollow(accountId: string, spaceId: string): Promise<void> {
+async function verifyFollow(accountId: string, realmId: string): Promise<void> {
   const result = await db.admin.query<{ target_type: string; state: string; reason: string }>(
     `SELECT target_type, state, reason FROM library.follow WHERE route = $1 AND account_id = $2 AND target_id = $3`,
-    [routeOf(accountId), accountId, spaceId],
+    [routeOf(accountId), accountId, realmId],
   );
-  expect(result.rows).toEqual([{ target_type: 'space', state: 'following', reason: 'membership' }]);
+  expect(result.rows).toEqual([{ target_type: 'realm', state: 'following', reason: 'membership' }]);
 }
 
 async function prepareBaseRealm(realm: Realm, creator: string, revisionId: string): Promise<void> {
   const route = routeOf(realm.realmId)!;
-  const spaceRevisionId = newId(route);
   const transactionId = newId(route);
   const client = await db.admin.connect();
   try {
     await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO community.space (route, space_id, state, head_revision_id, created_at, creator)
-       VALUES ($1, $2, 'active', $3, $4, $5)`,
-      [route, realm.spaceId, spaceRevisionId, created, creator],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision
-         (route, space_id, revision_id, predecessor, title, summary, created_at, author)
-       VALUES ($1, $2, $3, NULL, 'Growth host', '', $4, $5)`,
-      [route, realm.spaceId, spaceRevisionId, created, creator],
-    );
+
     await client.query(
       `INSERT INTO community.realm
-         (route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
-       VALUES ($1, $2, $3, 'active', $4, $5, $6, $7, $8)`,
-      [route, realm.realmId, realm.spaceId, realm.visibility, GLOBAL_CONTEXT, revisionId, created, creator],
+         (route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator)
+       VALUES ($1, $2, 'active', $3, $4, $5, $6, $7)`,
+      [route, realm.realmId, realm.visibility, GLOBAL_CONTEXT, revisionId, created, creator],
     );
     await client.query(
       `INSERT INTO community.realm_revision
@@ -245,8 +233,8 @@ async function prepareBaseRealm(realm: Realm, creator: string, revisionId: strin
     await client.query(
       `INSERT INTO access.resource_initialization
          (route, resource_id, resource_type, creator_id, initialized_at)
-       VALUES ($1, $2, 'community.space', $3, $4), ($1, $5, 'community.realm', $3, $4)`,
-      [route, realm.spaceId, creator, created, realm.realmId],
+       VALUES ($1, $2, 'community.realm', $3, $4)`,
+      [route, realm.realmId, creator, created],
     );
     await client.query(
       `INSERT INTO access.resource_role_grant
@@ -267,8 +255,8 @@ async function prepareBaseRealm(realm: Realm, creator: string, revisionId: strin
 
 async function installBaseRows(): Promise<void> {
   ownerId = newId(probeRoute);
-  publicRealm = { realmId: newId(probeRoute), spaceId: newId(probeRoute), visibility: 'public' };
-  protectedRealm = { realmId: newId(probeRoute), spaceId: newId(probeRoute), visibility: 'protected' };
+  publicRealm = { realmId: newId(probeRoute), visibility: 'public' };
+  protectedRealm = { realmId: newId(probeRoute), visibility: 'protected' };
   await db.admin.query(
     `INSERT INTO access.account (route, account_id, kind, state, transaction_id)
      VALUES ($1, $2, 'actor', 'active', $2)`,
@@ -390,9 +378,7 @@ function makePopulation(name: string, target: Realm, positionBase: number) {
       const candidateId = newId(targetAccountRoute);
       const targetMemberId = newId(targetAccountRoute);
       const otherMemberId = newId(otherRoute);
-      const otherSpaceId = newId(otherRoute);
       const otherRealmId = newId(otherRoute);
-      const spaceRevisionId = newId(otherRoute);
       const realmRevisionId = newId(otherRoute);
       const oldTargetReservation = newId(targetAccountRoute);
       const currentTargetReservation = newId(targetAccountRoute);
@@ -421,7 +407,7 @@ function makePopulation(name: string, target: Realm, positionBase: number) {
       const operationTarget = { route: probeRoute, id: target.realmId } as const;
       const operationFacts: MembershipOperationFacts = {
         realmId: target.realmId,
-        spaceId: target.spaceId,
+
         memberAccountId: targetMemberId,
         reservationId: null,
         banId: null,
@@ -448,7 +434,7 @@ function makePopulation(name: string, target: Realm, positionBase: number) {
           target: operationTarget,
         },
       };
-      const details = { candidateId, targetMemberId, otherMemberId, otherSpaceId, otherRealmId };
+      const details = { candidateId, targetMemberId, otherMemberId, otherRealmId };
       ids.set(ordinal, details);
 
       const memberIntervals = [
@@ -624,33 +610,12 @@ function makePopulation(name: string, target: Realm, positionBase: number) {
             transaction_id: otherMemberId,
           },
         ],
-        'community.space': [
-          {
-            route: otherRoute,
-            space_id: otherSpaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: created,
-            creator: otherMemberId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route: otherRoute,
-            space_id: otherSpaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            title: 'Growth neighbour',
-            summary: '',
-            created_at: created,
-            author: otherMemberId,
-          },
-        ],
+
         'community.realm': [
           {
             route: otherRoute,
             realm_id: otherRealmId,
-            space_id: otherSpaceId,
+
             state: 'active',
             visibility: 'protected',
             context_id: GLOBAL_CONTEXT,
@@ -681,7 +646,7 @@ function makePopulation(name: string, target: Realm, positionBase: number) {
             operation_id: operationId,
             kind: 'join',
             realm_id: target.realmId,
-            space_id: target.spaceId,
+
             member_account_id: targetMemberId,
             reservation_id: null,
             ban_id: null,
@@ -716,13 +681,6 @@ function makePopulation(name: string, target: Realm, positionBase: number) {
           },
         ],
         'access.resource_initialization': [
-          {
-            route: otherRoute,
-            resource_id: otherSpaceId,
-            resource_type: 'community.space',
-            creator_id: otherMemberId,
-            initialized_at: created,
-          },
           {
             route: otherRoute,
             resource_id: otherRealmId,
@@ -812,8 +770,8 @@ function makePopulation(name: string, target: Realm, positionBase: number) {
           {
             route: targetAccountRoute,
             account_id: targetMemberId,
-            target_id: target.spaceId,
-            target_type: 'space',
+            target_id: target.realmId,
+            target_type: 'realm',
             state: 'following',
             reason: 'membership',
             created_at: created,
@@ -823,8 +781,8 @@ function makePopulation(name: string, target: Realm, positionBase: number) {
           {
             route: targetAccountRoute,
             account_id: candidateId,
-            target_id: otherSpaceId,
-            target_type: 'space',
+            target_id: otherRealmId,
+            target_type: 'realm',
             state: 'following',
             reason: 'membership',
             created_at: created,
@@ -990,7 +948,7 @@ test.serial(
       expect(workflowId).toMatch(/^community\.join:[0-9a-f]{32}$/);
       await complete(workflowId);
       await verifyMembership(publicRealm.realmId, actor.accountId, true);
-      await verifyFollow(actor.accountId, publicRealm.spaceId);
+      await verifyFollow(actor.accountId, publicRealm.realmId);
     }
   },
   600_000,
@@ -1038,7 +996,7 @@ test.serial(
       expect(workflowId).toMatch(/^community\.leave:[0-9a-f]{32}$/);
       await complete(workflowId);
       await verifyMembership(publicRealm.realmId, actor.accountId, false);
-      await verifyFollow(actor.accountId, publicRealm.spaceId);
+      await verifyFollow(actor.accountId, publicRealm.realmId);
     }
   },
   600_000,
@@ -1084,7 +1042,7 @@ test.serial(
       expect(workflowId).toMatch(/^community\.join:[0-9a-f]{32}$/);
       await complete(workflowId);
       await verifyMembership(protectedRealm.realmId, actor.accountId, true);
-      await verifyFollow(actor.accountId, protectedRealm.spaceId);
+      await verifyFollow(actor.accountId, protectedRealm.realmId);
     }
   },
   600_000,

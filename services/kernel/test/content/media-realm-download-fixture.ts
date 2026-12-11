@@ -40,7 +40,7 @@ export type NativeImage = Readonly<{
   }>[];
 }>;
 
-export async function mediaRealmDownloadFixture() {
+export async function realmMediaRuntimeFixture() {
   const db = await openGrowthDatabase();
   db.pool.options.max = 1;
   const auth = await nativeFixture(db.pool);
@@ -277,7 +277,7 @@ export async function mediaRealmDownloadFixture() {
     );
   }
 
-  for (const action of ['subject:create', 'space:create', 'realm:create'])
+  for (const action of ['subject:create', 'realm:create'])
     await grant(governor.accountId, PLATFORM_RESOURCE.id, [action]);
   await db.admin.query(
     `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
@@ -305,12 +305,8 @@ export async function mediaRealmDownloadFixture() {
     realmVisibility: 'public' | 'protected',
     boardVisibility: 'published' | 'protected',
   ): Promise<RealmBoard> {
-    const space = (
-      await checked('POST', '/v1/spaces', { title: 'Native media Realm space', summary: 'Native media Realm space' })
-    ).space;
     const realm = (
       await checked('POST', '/v1/realms', {
-        spaceId: space.spaceId,
         title: 'Native media Realm',
         summary: 'Native media Realm download fixture',
         visibility: realmVisibility,
@@ -443,56 +439,6 @@ export async function mediaRealmDownloadFixture() {
     };
   }
 
-  const protectedRealm = await realmBoard('protected', 'protected');
-  await allowGrantor(protectedRealm.realmId);
-  await allowGrantor(protectedRealm.boardId);
-  await grant(alice.accountId, protectedRealm.realmId, ['realm:read', 'realm:participate']);
-  await grant(alice.accountId, protectedRealm.boardId, ['board:read', 'thread:create']);
-  const privateImage = await uploadImage(alice, protectedRealm.boardId, 'Protected Realm media post');
-  await allowGrantor(privateImage.id, ['media:read']);
-  await grant(alice.accountId, privateImage.id, ['media:read']);
-  await grant(bob.accountId, protectedRealm.realmId, ['realm:read']);
-  await grant(bob.accountId, protectedRealm.boardId, ['board:read']);
-  await grant(bob.accountId, privateImage.id, ['media:read']);
-
-  const publicRealm = await realmBoard('public', 'protected');
-  await allowGrantor(publicRealm.realmId);
-  await allowGrantor(publicRealm.boardId);
-  await grant(alice.accountId, publicRealm.boardId, ['board:read', 'thread:create']);
-  await grant(alice.accountId, publicRealm.realmId, ['realm:participate']);
-  const publicRealmImage = await uploadImage(alice, publicRealm.boardId, 'Public Realm media post');
-  await allowGrantor(publicRealmImage.id, ['media:read']);
-  await grant(bob.accountId, publicRealm.boardId, ['board:read']);
-  await grant(bob.accountId, publicRealmImage.id, ['media:read']);
-
-  const globalBoard = (
-    await checked('POST', '/v1/audiences', {
-      conceptId: concept.id,
-      title: 'Native global media board',
-      purpose: 'discussion',
-      visibility: 'published',
-    })
-  ).board;
-  await allowGrantor(globalBoard.id, ['thread:create']);
-  const globalImage = await uploadImage(governor, globalBoard.id, 'Global board media post');
-
-  async function download(
-    imageId: string,
-    variant: string,
-    bearer: string | null,
-    headers: Record<string, string> = {},
-    through: TestKernel = kernel,
-  ) {
-    return call('GET', `/v1/media/${imageId}:authorizeDownload?variant=${variant}`, {
-      bearer,
-      headers,
-      kernel: through,
-    });
-  }
-  async function readRealm(realmId: string, bearer: string) {
-    return call('GET', `/v1/realms/${realmId}`, { bearer });
-  }
-
   return {
     db,
     auth,
@@ -504,26 +450,94 @@ export async function mediaRealmDownloadFixture() {
     alice,
     bob,
     outsider,
-    protectedRealm,
-    publicRealm,
-    globalBoardId: globalBoard.id as string,
-    conceptId: concept.id as string,
-    reserveImage,
-    privateImage,
-    publicRealmImage,
-    globalImage,
     call,
     checked,
     grant,
     revoke,
-    download,
-    readRealm,
+    realmBoard,
+    allowGrantor,
+    uploadImage,
+    reserveImage,
+    concept,
     async close() {
       storage.close();
       await auth.close();
       await db.close();
     },
   };
+}
+
+export async function mediaRealmDownloadFixture() {
+  const runtime = await realmMediaRuntimeFixture();
+  const { realmBoard, allowGrantor, grant, uploadImage, alice, bob, governor, checked, concept, call, kernel } =
+    runtime;
+  try {
+    const protectedRealm = await realmBoard('protected', 'protected');
+    await allowGrantor(protectedRealm.realmId);
+    await allowGrantor(protectedRealm.boardId);
+    await grant(alice.accountId, protectedRealm.realmId, ['realm:read', 'realm:participate']);
+    await grant(alice.accountId, protectedRealm.boardId, ['board:read', 'thread:create']);
+    const privateImage = await uploadImage(alice, protectedRealm.boardId, 'Protected Realm media post');
+    await allowGrantor(privateImage.id, ['media:read']);
+    await grant(alice.accountId, privateImage.id, ['media:read']);
+    await grant(bob.accountId, protectedRealm.realmId, ['realm:read']);
+    await grant(bob.accountId, protectedRealm.boardId, ['board:read']);
+    await grant(bob.accountId, privateImage.id, ['media:read']);
+
+    const publicRealm = await realmBoard('public', 'protected');
+    await allowGrantor(publicRealm.realmId);
+    await allowGrantor(publicRealm.boardId);
+    await grant(alice.accountId, publicRealm.boardId, ['board:read', 'thread:create']);
+    await grant(alice.accountId, publicRealm.realmId, ['realm:participate']);
+    const publicRealmImage = await uploadImage(alice, publicRealm.boardId, 'Public Realm media post');
+    await allowGrantor(publicRealmImage.id, ['media:read']);
+    await grant(bob.accountId, publicRealm.boardId, ['board:read']);
+    await grant(bob.accountId, publicRealmImage.id, ['media:read']);
+
+    const globalBoard = (
+      await checked('POST', '/v1/audiences', {
+        conceptId: concept.id,
+        title: 'Native global media board',
+        purpose: 'discussion',
+        visibility: 'published',
+      })
+    ).board;
+    await allowGrantor(globalBoard.id, ['thread:create']);
+    const globalImage = await uploadImage(governor, globalBoard.id, 'Global board media post');
+
+    async function download(
+      imageId: string,
+      variant: string,
+      bearer: string | null,
+      headers: Record<string, string> = {},
+      through: TestKernel = kernel,
+    ) {
+      return call('GET', `/v1/media/${imageId}:authorizeDownload?variant=${variant}`, {
+        bearer,
+        headers,
+        kernel: through,
+      });
+    }
+    async function readRealm(realmId: string, bearer: string) {
+      return call('GET', `/v1/realms/${realmId}`, { bearer });
+    }
+
+    return {
+      ...runtime,
+      protectedRealm,
+      publicRealm,
+      globalBoardId: globalBoard.id as string,
+      conceptId: concept.id as string,
+      privateImage,
+      publicRealmImage,
+      globalImage,
+      download,
+      readRealm,
+    };
+  } catch (error) {
+    await runtime.close();
+    throw error;
+  }
 }
 
 export function assertAbsentMetadata(value: Record<string, unknown>, privateValues: readonly string[] = []) {

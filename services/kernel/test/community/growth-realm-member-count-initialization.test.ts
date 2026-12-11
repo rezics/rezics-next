@@ -19,7 +19,7 @@ const bounds = { rows: 'constant', blocks: 'logarithmic', statements: 'constant'
 const at = '2020-01-01T00:00:00.000Z';
 const COMMUNITY_MEMBER_COUNT_INSTALL_ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 
-type SyntheticRealm = { realmId: string; spaceId: string };
+type SyntheticRealm = { realmId: string };
 type SyntheticMember = { accountId: string };
 
 let f: RealmMemberCountInitializationFixture;
@@ -57,40 +57,18 @@ function inventoryPopulation(): Population {
     rows({ ordinal }) {
       let row = inventoryIds.get(ordinal);
       if (!row) {
-        row = { realmId: newId(f.route), spaceId: newId(f.route) };
+        row = { realmId: newId(f.route) };
         inventoryIds.set(ordinal, row);
       }
       const revisionId = newId(f.route);
       const realmRevisionId = newId(f.route);
       const transactionId = newId(f.route);
       return {
-        'community.space': [
-          {
-            route: f.route,
-            space_id: row.spaceId,
-            state: 'active',
-            head_revision_id: revisionId,
-            created_at: at,
-            creator: f.accounts.owner.id,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route: f.route,
-            space_id: row.spaceId,
-            revision_id: revisionId,
-            predecessor: null,
-            title: 'Unrelated member-count Realm host',
-            summary: '',
-            created_at: at,
-            author: f.accounts.owner.id,
-          },
-        ],
         'community.realm': [
           {
             route: f.route,
             realm_id: row.realmId,
-            space_id: row.spaceId,
+
             state: 'active',
             visibility: 'public',
             context_id: f.accounts.contextId,
@@ -250,7 +228,6 @@ async function removeInventoryPressure(): Promise<void> {
   const ids = [...inventoryIds.values()];
   if (!ids.length) return;
   const realmIds = ids.map((row) => row.realmId);
-  const spaceIds = ids.map((row) => row.spaceId);
   await transaction(async (client) => {
     await client.query('DELETE FROM community.realm_member_count WHERE route=$1 AND realm_id=ANY($2::uuid[])', [
       f.route,
@@ -269,11 +246,6 @@ async function removeInventoryPressure(): Promise<void> {
       f.route,
       realmIds,
     ]);
-    await client.query('DELETE FROM community.space_revision WHERE route=$1 AND space_id=ANY($2::uuid[])', [
-      f.route,
-      spaceIds,
-    ]);
-    await client.query('DELETE FROM community.space WHERE route=$1 AND space_id=ANY($2::uuid[])', [f.route, spaceIds]);
   });
   inventoryIds = new Map();
   await resetInstall(f.realmId, true);

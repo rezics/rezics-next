@@ -3,7 +3,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { MyRealmsPageView } from '../community/my-realms-page';
-import type { MyRealmsPage } from '../community/space';
+import type { MyRealmsPage } from '../community/realm-page-model';
 import type { MyRealmsNavigation } from '../community/my-realms-caller';
 import type { MyRealmsCurrentRow, MyRealmsNativePage } from '../community/my-realms-current/contract';
 import { formatMyRealmsCurrent } from '../community/my-realms-native';

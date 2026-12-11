@@ -88,10 +88,7 @@ export async function loadSubjectPublicationPage(
       realmId,
       title: presentation.title,
       purpose,
-      community:
-        place.kind === 'realm' && community?.state === 'available' && community.value.spaceId === place.spaceId
-          ? community.value
-          : null,
+      community: place.kind === 'realm' && community?.state === 'available' ? community.value : null,
     },
     idempotencyKey: crypto.randomUUID(),
     readerSubject,

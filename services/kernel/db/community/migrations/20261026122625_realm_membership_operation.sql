@@ -10,7 +10,6 @@ CREATE TABLE community.realm_membership_operation (
   operation_id uuid NOT NULL,
   kind text NOT NULL CHECK (kind IN ('join', 'leave', 'removal')),
   realm_id uuid NOT NULL,
-  space_id uuid NOT NULL,
   member_account_id uuid NOT NULL,
   reservation_id uuid,
   ban_id uuid,

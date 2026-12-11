@@ -42,7 +42,7 @@ test('current-authorized removal reason and restore journey preserves target ide
       expect(anchor).toEqual(target);
       expect(pointer).toBe(contextId);
       return contextReadable
-        ? { kind: 'available', target, contextId, href: '/en/spaces/reading-room?context=retained' }
+        ? { kind: 'available', target, contextId, href: '/en/realms/by-address/reading-room?context=retained' }
         : { kind: 'unavailable' };
     },
   };
@@ -92,7 +92,7 @@ test('current-authorized removal reason and restore journey preserves target ide
   expect(control.getSnapshot().destination).toBeNull();
   contextReadable = true;
   await control.refresh();
-  expect(control.getSnapshot().destination).toBe('/en/spaces/reading-room?context=retained');
+  expect(control.getSnapshot().destination).toBe('/en/realms/by-address/reading-room?context=retained');
   snapshot = { ...snapshot, state: 'orphaned', actions: ['remove'] };
   await control.refresh();
   expect(offeredActions(control.getSnapshot())).toEqual([]);
@@ -154,16 +154,13 @@ test('uncertain-response retry preserves intent and conflict keeps the original 
 import { createKernelClient } from '@rezics/client';
 import { nativeContainerLifecycleAdapter } from '../src/community/container-lifecycle-native';
 import recordedRealm from '../src/kernel/recorded/realm.json';
-import recordedSpace from '../src/kernel/recorded/space.json';
 
 // Generated-client HTTP fixtures verify the consumer binding, not native role/clock correctness.
 test('the assigned real current-authorized journey binds its native source while privacy retry and request bounds remain meaningful', async () => {
-  const spaceId = recordedSpace.space.spaceId;
   let state: 'active' | 'removed' = 'active';
   let version = 0n;
-  let spaceVersion = 0n;
   let contextReadable = false;
-  let cycleHost = false;
+  let cycleRealm = false;
   let catalogueOperation = 'realm.remove';
   let nativeRemove = true;
   const requests: { path: string; method: string; body: unknown }[] = [];
@@ -189,21 +186,6 @@ test('the assigned real current-authorized journey binds its native source while
             mayRestore: state === 'removed',
           },
         });
-      if (path === `/v1/spaces/${spaceId}/lifecycle`)
-        return json({
-          container: {
-            kind: 'space',
-            id: spaceId,
-            state: 'active',
-            headRevisionId: recordedSpace.space.headRevisionId,
-            version: String(spaceVersion),
-            removedAt: null,
-            reason: null,
-            removerRole: null,
-            mayRemove: false,
-            mayRestore: false,
-          },
-        });
       if (path === `/v1/realms/${target.id}`)
         return state === 'removed'
           ? json({ code: 'not_found' }, 404)
@@ -211,7 +193,7 @@ test('the assigned real current-authorized journey binds its native source while
               realm: {
                 ...recordedRealm.realm,
                 realmId: target.id,
-                spaceId,
+
                 contextId,
                 headRevisionId: firstHead,
                 state,
@@ -219,7 +201,6 @@ test('the assigned real current-authorized journey binds its native source while
                 governanceReadOnly: false,
               },
             });
-      if (path === `/v1/spaces/${spaceId}`) return json({ space: { ...recordedSpace.space, realmId: target.id } });
       if (path === '/v1/viewerActions') {
         expect(body).toEqual({ resources: [{ type: 'community.realm', id: target.id }] });
         return json({
@@ -233,7 +214,7 @@ test('the assigned real current-authorized journey binds its native source while
         });
       }
       if (path === `/v1/contexts/${contextId}`) {
-        if (cycleHost) spaceVersion += 2n;
+        if (cycleRealm) version += 2n;
         return contextReadable
           ? json({ context: { id: contextId, kind: 'community', labels: {}, settings: null, defaults: {} } })
           : json({ code: 'not_found' }, 404);
@@ -280,17 +261,17 @@ test('the assigned real current-authorized journey binds its native source while
   expect(control.getSnapshot().intent?.expectedVersion).toBe('1');
   expect(control.getSnapshot().destination).toBeNull();
   expect(control.getSnapshot().reason).toBe(reason);
-  expect(requests).toHaveLength(19);
+  expect(requests).toHaveLength(16);
   contextReadable = true;
   await control.refresh();
   expect(control.getSnapshot().destination).toBe(`/en/realms/${target.id}`);
-  expect(requests).toHaveLength(35);
-  // A host lifecycle cycle changes no editorial head or Context pointer, but invalidates the prepared link.
-  cycleHost = true;
+  expect(requests).toHaveLength(26);
+  // A Realm lifecycle cycle changes no editorial head or Context pointer, but invalidates the prepared link.
+  cycleRealm = true;
   await control.refresh();
   expect(control.getSnapshot().destination).toBeNull();
-  expect(requests).toHaveLength(51);
-  cycleHost = false;
+  expect(requests).toHaveLength(36);
+  cycleRealm = false;
   control.review();
   catalogueOperation = 'realm:remove';
   await control.refresh();
@@ -302,8 +283,8 @@ test('the assigned real current-authorized journey binds its native source while
   expect(requests.filter((request) => request.path.endsWith('/removal'))).toHaveLength(1);
 });
 
-test('native Space retry retains the exact reason, quoted key, head and lifecycle version through privacy loss and CAS conflict', async () => {
-  const anchor: ContainerTarget = { kind: 'space', id: recordedSpace.space.spaceId };
+test('native Realm retry retains the exact reason, quoted key, head and lifecycle version through privacy loss and CAS conflict', async () => {
+  const anchor: ContainerTarget = { kind: 'realm', id: recordedRealm.realm.realmId };
   let version = 9007199254740993n;
   let state: 'active' | 'removed' = 'active';
   let hidden = false;
@@ -315,7 +296,7 @@ test('native Space retry retains the exact reason, quoted key, head and lifecycl
       const request = new Request(input, init);
       const path = new URL(request.url).pathname;
       expect(request.headers.get('authorization')).toBe('Bearer current-owner');
-      if (path === `/v1/spaces/${anchor.id}/removal`) {
+      if (path === `/v1/realms/${anchor.id}/removal`) {
         writes.push({
           body: await request.json(),
           match: request.headers.get('if-match'),
@@ -332,7 +313,7 @@ test('native Space retry retains the exact reason, quoted key, head and lifecycl
         return Response.json({ container: { ...anchor, state, headRevisionId: firstHead, version: String(version) } });
       }
       reads++;
-      if (path === `/v1/spaces/${anchor.id}/lifecycle`)
+      if (path === `/v1/realms/${anchor.id}/lifecycle`)
         return hidden
           ? Response.json({ code: 'not_found' }, { status: 404 })
           : Response.json({
@@ -348,15 +329,15 @@ test('native Space retry retains the exact reason, quoted key, head and lifecycl
                 mayRestore: false,
               },
             });
-      if (path === `/v1/spaces/${anchor.id}`)
-        return Response.json({ space: { ...recordedSpace.space, realmId: null, headRevisionId: firstHead } });
+      if (path === `/v1/realms/${anchor.id}`)
+        return Response.json({ realm: { ...recordedRealm.realm, headRevisionId: firstHead } });
       if (path === '/v1/viewerActions')
         return Response.json({
           resources: [
             {
-              type: 'community.space',
+              type: 'community.realm',
               id: anchor.id,
-              viewerActions: [{ action: 'space:manage', operations: ['space.remove'] }],
+              viewerActions: [{ action: 'moderation:takedown', operations: ['realm.remove'] }],
             },
           ],
         });

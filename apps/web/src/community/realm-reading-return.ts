@@ -42,14 +42,18 @@ export function realmReadingReturn(value: unknown, locale?: string): string | un
     const parts = url.pathname.split('/');
     if (
       url.origin !== origin ||
-      parts.length !== 4 ||
+      parts[2] !== 'realms' ||
       !locales.includes(parts[1] as (typeof locales)[number]) ||
       (locale && locale !== parts[1])
     )
       return;
-    if (parts[2] !== 'realms' && parts[2] !== 'spaces') return;
-    const identity = decodeURIComponent(parts[3]!);
-    if (parts[2] === 'realms' ? !uuid.test(identity) : !/^[A-Za-z0-9_-]{1,128}$/u.test(identity)) return;
+    const identity = decodeURIComponent(parts.at(-1)!);
+    if (
+      parts.length === 4
+        ? !uuid.test(identity)
+        : parts.length !== 5 || parts[3] !== 'by-address' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u.test(identity)
+    )
+      return;
     if (url.hash === `#${realmReadingScheduleHeading}`) return url.search ? undefined : `${url.pathname}${url.hash}`;
     const keys = [...url.searchParams.keys()];
     if (keys.some((key) => key !== 'node' && key !== 'cursor') || new Set(keys).size !== keys.length) return;

@@ -407,9 +407,7 @@ function ReportActionsVisit({
   const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
   const { kind: reportKind, id: reportTargetId } = target;
   const showReport = verification !== undefined;
-  const resourceReportLabel =
-    actionLabels?.report ??
-    (target.kind === 'realm' ? m.report_realm_title() : target.kind === 'space' ? m.report_space_title() : undefined);
+  const resourceReportLabel = actionLabels?.report ?? (target.kind === 'realm' ? m.report_realm_title() : undefined);
 
   const cancelCopyFocusIntent = useCallback((intent: CopyFocusIntent | null = copyFocusIntent.current) => {
     if (!intent) return;

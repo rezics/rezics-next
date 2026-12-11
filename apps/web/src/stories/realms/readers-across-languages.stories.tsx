@@ -7,9 +7,8 @@ import {
   interfaceBoardTitle,
   interfaceReviewBoardTitle,
   interfaceRealmId,
+  interfaceRealmAddress,
   interfaceRealmTitle,
-  interfaceSpaceAddress,
-  interfaceSpaceTitle,
   interfaceThreadTitle,
   interfaceWork,
   prepareRealmParticipationFixture,
@@ -38,7 +37,7 @@ type Story = StoryObj<typeof meta>;
 type Canvas = { canvasElement: HTMLElement };
 
 const realmPath = `/realms/${interfaceRealmId}`;
-const spacePath = `/spaces/${interfaceSpaceAddress}`;
+const spacePath = `/realms/by-address/${interfaceRealmAddress}`;
 
 function workName() {
   return pickText(interfaceWork.labels, getLocale(), 'en').text;
@@ -49,7 +48,6 @@ async function realmHome(context: Canvas) {
   const main = within(context.canvasElement).getByRole('main');
   const view = within(main);
   await expect(await view.findByRole('heading', { level: 1, name: interfaceRealmTitle })).toBeVisible();
-  await expect(view.queryByText(interfaceSpaceTitle, { exact: true })).toBeNull();
   await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
   return view;
 }
@@ -98,7 +96,7 @@ export const Home: Story = {
     );
     await expect(view.getByRole('link', { name: m.nav_home() })).toHaveAttribute('aria-current', 'page');
     await expect(view.queryByRole('link', { name: m.realm_view_settings() })).toBeNull();
-    await expect(view.queryByText(m.space_follow_label(), { exact: true })).toBeNull();
+    await expect(view.queryByText(m.realm_follow_label(), { exact: true })).toBeNull();
     await expect(view.queryByText(m.home_owner_follow_context(), { exact: true })).toBeNull();
     await expect(view.queryByText(m.realm_sign_in_to_join(), { exact: true })).toBeNull();
     await expect(view.queryByRole('button', { name: m.library_follow() })).toBeNull();
@@ -199,17 +197,17 @@ export const Member: Story = {
   play: async (context) => {
     const view = await realmHome(context);
     await expect(await view.findByRole('button', { name: m.realm_joined() })).toBeVisible();
-    const bell = await view.findByRole('button', { name: m.space_follow_notifications() });
+    const bell = await view.findByRole('button', { name: m.realm_follow_notifications() });
     const portal = within(context.canvasElement.ownerDocument.body);
     await userEvent.click(bell);
-    await userEvent.click(await portal.findByText(m.space_follow_discussion_notifications(), { exact: true }));
+    await userEvent.click(await portal.findByText(m.realm_follow_discussion_notifications(), { exact: true }));
     const notifications = within(
-      await portal.findByRole('dialog', { name: m.space_follow_discussion_notifications() }),
+      await portal.findByRole('dialog', { name: m.realm_follow_discussion_notifications() }),
     );
     await userEvent.click(await notifications.findByRole('button', { name: m.board_watch_start() }));
     await expect(await notifications.findByRole('button', { name: m.board_watch_stop() })).toBeEnabled();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(view.getByRole('button', { name: m.space_follow_notifications() })).toHaveFocus());
+    await waitFor(() => expect(view.getByRole('button', { name: m.realm_follow_notifications() })).toHaveFocus());
   },
 };
 
@@ -244,7 +242,7 @@ export const Participation: Story = {
     const more = () => view.findByRole('button', { name: m.report_more() });
     const join = () => view.getByRole('button', { name: m.realm_join() });
     await view.findByRole('button', { name: m.realm_join() });
-    const bellName = m.space_follow_notifications();
+    const bellName = m.realm_follow_notifications();
     await expect(view.queryByRole('button', { name: bellName })).toBeNull();
     await userEvent.click(await more());
     await userEvent.click(await portal.findByText(m.library_follow(), { exact: true }));
@@ -279,7 +277,7 @@ export const Join: Story = {
     const view = await realmHome(context);
     await userEvent.click(await view.findByRole('button', { name: m.realm_join() }));
     await expect(await view.findByRole('button', { name: m.realm_joined() })).toBeVisible();
-    await expect(await view.findByRole('button', { name: m.space_follow_notifications() })).toBeVisible();
+    await expect(await view.findByRole('button', { name: m.realm_follow_notifications() })).toBeVisible();
   },
 };
 

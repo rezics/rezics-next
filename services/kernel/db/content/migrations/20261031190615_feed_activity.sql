@@ -2,7 +2,7 @@
 CREATE TABLE content.feed_activity (
   route integer NOT NULL CHECK(route BETWEEN 0 AND 65535),
   partition_no integer GENERATED ALWAYS AS (route >> 4) STORED,
-  target_type text NOT NULL CHECK(target_type IN ('subject','collection','space')),
+  target_type text NOT NULL CHECK(target_type IN ('subject','collection','realm')),
   target_id uuid NOT NULL,
   activity_id text NOT NULL CHECK(octet_length(activity_id)<=512),
   occurred_at timestamptz NOT NULL,

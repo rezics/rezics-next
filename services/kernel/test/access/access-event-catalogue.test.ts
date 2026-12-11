@@ -64,8 +64,7 @@ const catalogueScopes = [
   'exposure:close',
   'context:create',
   'context:read',
-  'space:create',
-  'space:manage',
+
   'realm:create',
   'realm:join',
 ];
@@ -888,9 +887,7 @@ test('real access commands cover every registered event and the log reader accep
     postKernel<{ context: { id: string } }>('/v1/contexts', { labels: { en: 'Catalogue Context' } }),
   );
   await step('publish and reconcile Realm membership', async () => {
-    const { space } = await postKernel<{ space: { spaceId: string } }>('/v1/spaces', { title: 'Catalogue Space' });
     const { realm } = await postKernel<{ realm: { realmId: string } }>('/v1/realms', {
-      spaceId: space.spaceId,
       contextId: context.id,
       title: 'Catalogue Realm',
       visibility: 'public',

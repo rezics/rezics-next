@@ -56,11 +56,6 @@ const communitySourceTypes = [
   'com.rezics.community.realm.removed.v1',
   'com.rezics.community.realm.restored.v1',
   realmDiscoveryChanged,
-  'com.rezics.community.space.created.v1',
-  'com.rezics.community.space.updated.v1',
-  'com.rezics.community.space.removed.v1',
-  'com.rezics.community.space.restored.v1',
-  'com.rezics.community.space.address-changed.v1',
 ] as const;
 function identitySourceTypes() {
   return memoizedValue(identitySourceTypes, () => [SUBJECT_MERGED, SUBJECT_REVISED] as const);
@@ -159,7 +154,7 @@ function sourceId(event: CloudEvent, data: Record<string, unknown>): string {
     event.type === revisionRestored
   )
     return String(data.targetId);
-  const id = data.realmId ?? data.spaceId ?? data.id;
+  const id = data.realmId ?? data.id;
   if (typeof id !== 'string') throw new TypeError('Realm Subject source event has no native subject');
   return id;
 }
@@ -429,7 +424,6 @@ export function createRealmSubjectLifecycle(input: {
       await change('realm', data.realmId ?? data.id);
       return;
     }
-    if (event.type.startsWith('com.rezics.community.space.')) await change('space', data.spaceId ?? data.id);
   }
 
   async function refreshThread(event: CloudEvent, data: Record<string, unknown>, source: Source, deadline: number) {

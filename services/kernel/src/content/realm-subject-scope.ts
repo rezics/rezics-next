@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { realmSubjectHome, realmSubjectRoute } from './realm-subject-candidates.ts';
 
-export type RealmSubjectScopeKind = 'realm' | 'space' | 'realm-board-set';
+export type RealmSubjectScopeKind = 'realm' | 'realm-board-set';
 export type RealmSubjectScopeChange = Readonly<{
   kind: RealmSubjectScopeKind;
   id: string;
@@ -48,34 +48,20 @@ export function createRealmSubjectScope(pool: Pool) {
     const route = realmSubjectRoute(realm);
     const parent = await realmSubjectHome(pool, route, deadline, false, async (client) =>
       client.query<{
-        space_id: string;
         state: string;
         visibility: string;
         context_id: string;
         head_revision_id: string;
         lifecycle_version: string;
       }>(
-        `SELECT space_id,state,visibility,context_id,head_revision_id,lifecycle_version::text
+        `SELECT state,visibility,context_id,head_revision_id,lifecycle_version::text
          FROM community.realm WHERE route=$1 AND realm_id=$2`,
         [route, realm],
       ),
     );
     const row = parent.rows[0];
     if (!row || row.state !== 'active') return null;
-    const spaceRoute = realmSubjectRoute(row.space_id);
-    const space = await realmSubjectHome(pool, spaceRoute, deadline, false, async (client) =>
-      client.query<{ state: string; head_revision_id: string; lifecycle_version: string }>(
-        `SELECT state,head_revision_id,lifecycle_version::text FROM community.space
-         WHERE route=$1 AND space_id=$2`,
-        [spaceRoute, row.space_id],
-      ),
-    );
-    const host = space.rows[0];
-    if (!host || host.state !== 'active') return null;
-    const [realmGeneration, spaceGeneration] = await Promise.all([
-      generation(route, realm, ['realm', 'realm-board-set'], deadline),
-      generation(spaceRoute, row.space_id, ['space'], deadline),
-    ]);
+    const realmGeneration = await generation(route, realm, ['realm', 'realm-board-set'], deadline);
     return JSON.stringify([
       realm,
       row.state,
@@ -84,11 +70,7 @@ export function createRealmSubjectScope(pool: Pool) {
       row.head_revision_id,
       row.lifecycle_version,
       realmGeneration,
-      row.space_id,
-      host.state,
-      host.head_revision_id,
-      host.lifecycle_version,
-      spaceGeneration,
+
     ]);
   }
 

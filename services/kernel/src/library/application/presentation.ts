@@ -3,7 +3,7 @@ import type {
   LibraryEmbedding,
   LibraryAccountSummary,
   LibraryTargetSummary,
-  FollowingSpaceProjection,
+  FollowingRealmProjection,
   NativeFollowTargetAdapter,
   NativeFollowProjection,
   LibraryActor,
@@ -24,7 +24,7 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
         actor: LibraryActor;
         deadline: number;
       }>;
-      followingSpaces?: (ids: readonly string[]) => Promise<ReadonlyMap<string, FollowingSpaceProjection>>;
+      followingRealms?: (ids: readonly string[]) => Promise<ReadonlyMap<string, FollowingRealmProjection>>;
     }> = {},
   ): Promise<LibraryEmbedding<T, Summary, Attribution>> {
     if (view !== 'FULL') return body as LibraryEmbedding<T, Summary, Attribution>;
@@ -34,7 +34,7 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
     const subjectIds = new Set<string>(),
       accountIds = new Set<string>();
     const targets = new Map<string, string>();
-    const spaceTargetIds = new Set<string>();
+    const realmTargetIds = new Set<string>();
     const nativeTargets = new Map<string, NativeFollowTargetAdapter>();
     for (const row of rows) {
       if (typeof row.subjectId === 'string') subjectIds.add(row.subjectId);
@@ -44,7 +44,7 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
         const native = options.nativeFollowTargets?.adapters.find((adapter) => adapter.targetType === row.targetType);
         if (native) nativeTargets.set(row.targetId, native);
         else if (row.targetType === 'subject') subjectIds.add(row.targetId);
-        else if (row.targetType === 'space' && options.followingSpaces) spaceTargetIds.add(row.targetId);
+        else if (row.targetType === 'realm' && options.followingRealms) realmTargetIds.add(row.targetId);
         else targets.set(row.targetId, row.targetType);
       }
     }
@@ -58,9 +58,9 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
       id,
       observation: await capabilities.target(id, type),
     }));
-    const followingSpaces = options.followingSpaces
-      ? await options.followingSpaces([...spaceTargetIds])
-      : new Map<string, FollowingSpaceProjection>();
+    const followingRealms = options.followingRealms
+      ? await options.followingRealms([...realmTargetIds])
+      : new Map<string, FollowingRealmProjection>();
     const nativeObservations = await mapPresentationBounded([...nativeTargets], async ([id, adapter]) => ({
       id,
       observation: await adapter.observe(options.nativeFollowTargets!.actor, id, options.nativeFollowTargets!.deadline),
@@ -87,9 +87,9 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
       currentNative.set(id, (await observation.current()) ? observation.value : null);
     });
     const enrich = (row: Record<string, unknown>) => {
-      const spaceProjection =
-        typeof row.targetId === 'string' && row.targetType === 'space' && options.followingSpaces
-          ? followingSpaces.get(row.targetId)
+      const realmProjection =
+        typeof row.targetId === 'string' && row.targetType === 'realm' && options.followingRealms
+          ? followingRealms.get(row.targetId)
           : undefined;
       const native = typeof row.targetId === 'string' && nativeTargets.has(row.targetId);
       const nativeProjection = native ? currentNative.get(row.targetId as string) : undefined;
@@ -118,16 +118,16 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
                   ? subjectsCurrent
                     ? (subjects.value.get(row.targetId) ?? null)
                     : null
-                  : options.followingSpaces && row.targetType === 'space'
-                    ? (spaceProjection?.target ?? null)
+                  : options.followingRealms && row.targetType === 'realm'
+                    ? (realmProjection?.target ?? null)
                     : (currentTargets.get(row.targetId) ?? null),
             }
           : {}),
         ...(native ? { destination: nativeProjection?.destination ?? { kind: 'unavailable' as const } } : {}),
-        ...(options.followingSpaces && typeof row.targetId === 'string' && row.targetType === 'space'
+        ...(options.followingRealms && typeof row.targetId === 'string' && row.targetType === 'realm'
           ? {
-              destination: spaceProjection?.destination ?? { kind: 'unavailable' as const },
-              actions: spaceProjection?.actions ?? { status: 'unavailable' as const },
+              destination: realmProjection?.destination ?? { kind: 'unavailable' as const },
+              actions: realmProjection?.actions ?? { status: 'unavailable' as const },
             }
           : {}),
       };

@@ -20,7 +20,7 @@ type WorkbenchAddress = string | null;
 type WorkbenchQueueKindWindow = Extract<WorkbenchQueueKind, 'reports' | 'resolved'>;
 
 type QueueIdentity = {
-  scopeKind: 'board' | 'space' | 'realm';
+  scopeKind: 'board' | 'realm';
   scopeId: string;
   realm?: string;
   queue: WorkbenchQueueKindWindow;

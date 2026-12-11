@@ -93,7 +93,7 @@ test('collections feed is loaded from its module and fallback list, with existin
   const paths: Record<Exclude<FeedName, 'collections'>, string> = {
     boards: `/audiences/${id}`,
     realms: `/realms/${id}`,
-    spaces: '/spaces/sample-space',
+    spaces: '/realms/by-address/sample-space',
     threads: threadHref({ id, title: 'A discussion?' }),
   };
   calls.length = 0;

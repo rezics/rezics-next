@@ -286,7 +286,7 @@ test('GET /robots.txt permits public pages and images, blocks private workspaces
       '/audiences/example',
       '/threads/example/topic',
       '/realms/example',
-      '/spaces/example',
+      '/realms/by-address/example',
       '/search',
       '/cards/00000000-0000-4000-8000-000000000000.png',
       '/cards/00000000-0000-4000-8000-000000000000.poster.png',

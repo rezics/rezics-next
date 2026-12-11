@@ -18,10 +18,11 @@ import fence from '../command/fence.sql';
 import { routeOf } from '../route/route.ts';
 import { collectionDirectoryRowPlan } from './collection-directory-bounds.ts';
 import collection from './collection-reads-collection.sql';
-import space from '../community/space-read.sql';
+import realm from '../community/realm-read.sql';
+import { realmEligibilityAccessWork } from '../community/eligibility-access-work.ts';
 import partitions from '../partition/read-batch.sql';
-import followingTargets from '../community/following-space-targets-page.sql';
-import addressClaims from '../community/space-address-batch-active.sql';
+import followingTargets from '../community/following-realm-targets-page.sql';
+import addressClaims from '../community/realm-address-batch-active.sql';
 import { isAccessWorkDispatch } from './access-port.ts';
 import openGroups from '../access/gates/open-groups.sql';
 
@@ -246,7 +247,7 @@ export function followMembershipRemovalPlan(input: Input<typeof removeMembership
     removeMembership,
     input,
     { keys: 1, rows: 9, points: 4, seeks: 1, output: 1, width: size({ changed: true }) },
-    followSourceHookWork({ ...input, target_type: 'space', state: 'unfollowed', time }),
+    followSourceHookWork({ ...input, target_type: 'realm', state: 'unfollowed', time }),
     (row) => row?.changed === true,
   );
 }
@@ -292,32 +293,13 @@ function targetStatement(sql: string, operands: readonly unknown[]): Bound | und
     const input = Object.fromEntries(collection.params.map((key, index) => [key, operands[index]]));
     return collectionDirectoryRowPlan(input as Parameters<typeof collectionDirectoryRowPlan>[0]).total;
   }
-  if (sql === space.sql)
-    return sqlWork(sql, operands, {
-      keys: 2,
-      rows: 9,
-      points: 2,
-      seeks: 2,
-      output: 1,
-      width:
-        size({
-          space_id: uuid,
-          lifecycle_version: int8,
-          state: 'active',
-          head_revision_id: uuid,
-          created_at: timestamp,
-          creator: uuid,
-          predecessor: uuid,
-          address: '',
-          title: '\u0001'.repeat(1024),
-          summary: '\u0001'.repeat(4096),
-          revision_created_at: timestamp,
-          author: uuid,
-          inserted_here: false,
-        }) +
-        // The address is the only unconstrained Space revision field projected.
-        6 * (2 ** 30 - 1),
-    });
+  if (sql === realm.sql) {
+    const input = Object.fromEntries(realm.params.map((key, index) => [key, operands[index]])) as Parameters<
+      typeof realm.run
+    >[1];
+    const { keys, rows, projection } = realmEligibilityAccessWork(input).realmPlan;
+    return sqlWork(sql, operands, { keys, rows, points: keys, seeks: keys, output: 1, width: size(projection) });
+  }
   return undefined;
 }
 
@@ -350,24 +332,21 @@ function viewStatement(sql: string, operands: readonly unknown[]): Bound | undef
   }
   if (sql === followingTargets.sql) {
     const count = arrayValues(values(followingTargets, 'ids')).length;
+    const accounts = arrayValues(values(followingTargets, 'accounts')).length;
+    const keys = (2 + accounts) * count;
     return sqlWork(sql, operands, {
-      keys: 4 * count,
-      rows: 14 * count + 1,
-      points: 4 * count,
-      seeks: 4 * count,
+      keys,
+      rows: (7 + 3 * accounts) * count + 1,
+      points: keys,
+      seeks: keys,
       output: count,
-      width:
-        size({
-          space_id: uuid,
-          space_head_revision_id: uuid,
-          space_lifecycle_version: int8,
-          address: '',
-          title: '\u0001'.repeat(1024),
-          realm_id: uuid,
-          realm_head_revision_id: uuid,
-          realm_lifecycle_version: int8,
-        }) +
-        6 * (2 ** 30 - 1),
+      width: size({
+        realm_id: uuid,
+        head_revision_id: uuid,
+        lifecycle_version: int8,
+        address: 'a'.repeat(64),
+        title: '\u0001'.repeat(1024),
+      }),
     });
   }
   if (sql === addressClaims.sql) {
@@ -379,7 +358,7 @@ function viewStatement(sql: string, operands: readonly unknown[]): Bound | undef
       points: count,
       seeks: count,
       output: count,
-      width: size({ requested_space_id: uuid, address: '', claimed_space_id: uuid }) + addresses,
+      width: size({ requested_realm_id: uuid, address: '', claimed_realm_id: uuid }) + addresses,
     });
   }
   return undefined;

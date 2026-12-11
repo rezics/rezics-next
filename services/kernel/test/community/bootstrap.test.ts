@@ -26,7 +26,6 @@ test('native preload binds Content schemas before cold Community response constr
     if (first !== second) throw new Error('repeated native composition replaced the Community ambient');
 
     const realmId = '00000000-0000-8000-8000-000000000001';
-    const spaceId = '00000000-0000-8000-8000-000000000002';
     const image = {
       id: '00000000-0000-8000-8000-000000000003',
       containerId: '00000000-0000-8000-8000-000000000004',
@@ -39,7 +38,7 @@ test('native preload binds Content schemas before cold Community response constr
       credit: null,
     };
     const response = {
-      realms: [{ realmId, spaceId, name: 'Example', description: 'Community image', avatar: image }],
+      realms: [{ realmId, name: 'Example', description: 'Community image', avatar: image }],
       next: null,
     };
     if (!Value.Check(community.discoveryResponseSchema(), response)) {
@@ -52,9 +51,7 @@ test('native preload binds Content schemas before cold Community response constr
       throw new Error('Community accepted a field outside Content image disclosure');
     }
     community.RealmSchema();
-    community.SpaceSchema();
     community.SitemapRealmPageSchema();
-    community.SitemapSpacePageSchema();
     console.log('native Community schemas installed');
   `;
   const result = Bun.spawnSync([process.execPath, '-e', script], {

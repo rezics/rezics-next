@@ -270,7 +270,6 @@ export function ReportReviewCard({
     board: m.moderation_queue_board,
     post: m.moderation_queue_post,
     thread: m.moderation_queue_thread,
-    space: m.reporter_status_space,
     realm: m.reporter_status_realm,
   }[targetType]();
 

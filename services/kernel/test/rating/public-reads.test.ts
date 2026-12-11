@@ -70,26 +70,15 @@ async function subject(): Promise<string> {
 
 async function realm(visibility: 'public' | 'protected') {
   const realmId = newId(0x3310);
-  const spaceId = newId(0x3310);
   const revisionId = newId(0x3310);
   const at = new Date().toISOString();
   const client = await database.admin.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      `INSERT INTO community.space(route, space_id, state, head_revision_id, created_at, creator)
-       VALUES ($1, $2, 'active', $3, $4, $5)`,
-      [routeOf(spaceId), spaceId, revisionId, at, accountIds.reader],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision(route, space_id, revision_id, predecessor, title, summary, created_at, author)
-       VALUES ($1, $2, $3, NULL, 'Rating Realm', '', $4, $5)`,
-      [routeOf(spaceId), spaceId, revisionId, at, accountIds.reader],
-    );
-    await client.query(
-      `INSERT INTO community.realm(route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
-       VALUES ($1, $2, $3, 'active', $4, $5, $6, $7, $8)`,
-      [routeOf(realmId), realmId, spaceId, visibility, GLOBAL_CONTEXT.id, revisionId, at, accountIds.reader],
+      `INSERT INTO community.realm(route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator)
+       VALUES ($1, $2, 'active', $3, $4, $5, $6, $7)`,
+      [routeOf(realmId), realmId, visibility, GLOBAL_CONTEXT.id, revisionId, at, accountIds.reader],
     );
     await client.query(
       `INSERT INTO community.realm_revision(route, realm_id, revision_id, predecessor, title, summary, visibility, context_id, created_at, author)

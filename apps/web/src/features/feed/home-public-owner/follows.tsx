@@ -16,12 +16,12 @@ import {
 import { homeFeedTitle } from '../../pages/home-feed-destination';
 
 const operations = ['follow.put', 'follow.delete'] as const;
-type OwnFollow = { targetType: 'collection' | 'space'; following: boolean; follow: boolean; unfollow: boolean };
+type OwnFollow = { targetType: 'collection' | 'realm'; following: boolean; follow: boolean; unfollow: boolean };
 
 function targetType(item: FeedItem) {
   const { destination, key, source, summary } = item;
   if (destination.id !== key.id || summary.id !== key.id || destination.kind !== key.kind) return;
-  if (destination.kind === 'space' && source === 'discovery' && key.owner === 'content') return 'space';
+  if (destination.kind === 'realm' && source === 'discovery' && key.owner === 'community') return 'realm';
   if (
     destination.kind === 'collection' &&
     ((source === 'discovery' && key.owner === 'commerce') || (source === 'following' && key.owner === 'library'))
@@ -35,7 +35,7 @@ function ownFollows(page: FeedPage | undefined): ReadonlyMap<string, OwnFollow> 
   const value = page.viewerFollows;
   if (!value || typeof value !== 'object' || !('state' in value) || value.state !== 'current' || !('rows' in value))
     return;
-  const targets = new Map<string, 'collection' | 'space'>();
+  const targets = new Map<string, 'collection' | 'realm'>();
   for (const item of page.feedItems) {
     const type = targetType(item);
     if (!type) continue;
@@ -47,7 +47,7 @@ function ownFollows(page: FeedPage | undefined): ReadonlyMap<string, OwnFollow> 
   for (const row of value.rows) {
     if (
       !row ||
-      (row.targetType !== 'space' && row.targetType !== 'collection') ||
+      (row.targetType !== 'realm' && row.targetType !== 'collection') ||
       targets.get(row.targetId) !== row.targetType ||
       own.has(row.targetId) ||
       typeof row.following !== 'boolean' ||

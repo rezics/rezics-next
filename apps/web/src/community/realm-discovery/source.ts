@@ -41,7 +41,6 @@ const page = v.strictObject({
       v.pipe(
         v.strictObject({
           realmId: id,
-          spaceId: id,
           name: v.pipe(
             v.string(),
             v.check((value) => Array.from(value).length >= 1 && Array.from(value).length <= 1024),

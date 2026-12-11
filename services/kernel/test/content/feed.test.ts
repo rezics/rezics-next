@@ -191,16 +191,13 @@ async function runMixedHomeJourney() {
       key(),
     );
     expect(savedEverything.status, JSON.stringify(savedEverything.body)).toBe(200);
-    // A Realm adoption publishes the Book itself to followers of the native Space.
-    await driver.grant('editor', ['space:create', 'realm:create'], PLATFORM_RESOURCE.id);
-    const space = await driver.request('editor', 'POST', '/v1/spaces', { title: 'Native mixed feed Space' }, key());
-    expect(space.status, JSON.stringify(space.body)).toBe(201);
-    const spaceId = (space.body.space as { spaceId: string }).spaceId;
+    // A Realm adoption publishes the Book itself to followers of the native Realm.
+    await driver.grant('editor', ['realm:create'], PLATFORM_RESOURCE.id);
     const realm = await driver.request(
       'editor',
       'POST',
       '/v1/realms',
-      { spaceId, title: 'Native mixed feed Realm', visibility: 'public', contextId: GLOBAL_CONTEXT },
+      { title: 'Native mixed feed Realm', visibility: 'public', contextId: GLOBAL_CONTEXT },
       key(),
     );
     expect(realm.status, JSON.stringify(realm.body)).toBe(201);
@@ -248,20 +245,20 @@ async function runMixedHomeJourney() {
     await worker.ready;
     observe('worker ready');
     const config = readConfig(env);
-    // Following a Space with an already indexed adoption uses the native follow backfill.
+    // Following a Realm with an already indexed adoption uses the native follow backfill.
     const activityPool = new Pool({ connectionString: runtime.databaseUrl, max: 1 });
     try {
       const inventory = createFeedActivityStore({ pool: activityPool, clock: () => new Date(), tokens: config.tokens });
       await eventually(async () => {
-        const page = await inventory.pageTargetActivity({ type: 'space', id: spaceId }, {}, Date.now() + 5_000);
+        const page = await inventory.pageTargetActivity({ type: 'realm', id: realmId }, {}, Date.now() + 5_000);
         return page.activities.some((activity) => activity.object.id === book) || undefined;
       });
     } finally {
       await activityPool.end();
     }
-    const followedSpace = await driver.fixtures.send(viewer, 'PUT', `/v1/follows/${spaceId}`, undefined, key());
-    expect(followedSpace.status, JSON.stringify(followedSpace.body)).toBe(200);
-    observe('Book activity available and Space followed');
+    const followedRealm = await driver.fixtures.send(viewer, 'PUT', `/v1/follows/${realmId}`, undefined, key());
+    expect(followedRealm.status, JSON.stringify(followedRealm.body)).toBe(200);
+    observe('Book activity available and Realm followed');
     // Start the existing canonical and owner index workflows before the read-only feed calls.
     work = await createWorkClient(runtime.databaseUrl);
     await work.enqueue(
@@ -596,13 +593,13 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       limit = 20,
       cursor?: string,
       personal = true,
-      spaceId?: string,
+      realmId?: string,
       ratingQuestionId?: string,
     ) {
       const query = new URLSearchParams({ stream, limit: String(limit) });
       if (kind !== undefined) query.set('kind', kind);
       if (cursor) query.set('cursor', cursor);
-      if (spaceId) query.set('spaceId', spaceId);
+      if (realmId) query.set('realmId', realmId);
       if (ratingQuestionId) query.set('ratingQuestionId', ratingQuestionId);
       const result = await response(query, personal);
       expect(result.status, JSON.stringify(result.body)).toBe(200);
@@ -921,14 +918,14 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
         new URLSearchParams({
           stream,
           kind: 'schema:Book',
-          spaceId: book,
+          realmId: book,
           ratingQuestionId: movie,
         }),
       );
       expect(unavailable.status).toBe(404);
       expect(unavailable.body.code).toBe('not_found');
     }
-    for (const name of ['spaceId', 'ratingQuestionId']) {
+    for (const name of ['realmId', 'ratingQuestionId']) {
       expect((await response(new URLSearchParams({ [name]: 'invalid' }))).status).toBe(400);
       expect(
         (
@@ -947,22 +944,12 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       expect(rebound.body.code).toBe('invalid_cursor');
     }
 
-    await driver.grant('editor', ['space:create', 'realm:create'], PLATFORM_RESOURCE.id);
-    const spaceResult = await driver.request(
-      'editor',
-      'POST',
-      '/v1/spaces',
-      { title: 'Selected Home Space', summary: 'Native selected population' },
-      key(),
-    );
-    expect(spaceResult.status, JSON.stringify(spaceResult.body)).toBe(201);
-    const spaceId = (spaceResult.body.space as { spaceId: string }).spaceId;
+    await driver.grant('editor', ['realm:create'], PLATFORM_RESOURCE.id);
     const realmResult = await driver.request(
       'editor',
       'POST',
       '/v1/realms',
       {
-        spaceId,
         title: 'Selected Home Realm',
         summary: 'Native selected publication population',
         visibility: 'public',
@@ -992,8 +979,8 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       return id;
     };
     const secondBook = await addBook('000 Native selected continuation book');
-    const outOfSpace: string[] = [];
-    for (let index = 0; index < 7; index++) outOfSpace.push(await addBook(`000 A out-of-space ${index}`));
+    const outOfRealm: string[] = [];
+    for (let index = 0; index < 7; index++) outOfRealm.push(await addBook(`000 A out-of-realm ${index}`));
     const publish = async (subjectId: string) => {
       const result = await driver.request('editor', 'POST', `/v1/realms/${realmId}/publications`, { subjectId }, key());
       expect(result.status, JSON.stringify(result.body)).toBe(201);
@@ -1004,51 +991,51 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       [secondBook, await publish(secondBook)],
       [movie, await publish(movie)],
     ]);
-    const canonicalSpace = await work.enqueue(
+    const canonicalRealm = await work.enqueue(
       {
         workflowName: CANONICAL_SOURCE_WORKFLOW,
         queueName: 'maintenance',
-        workflowID: `feed-native-space-source:${randomUUID()}`,
+        workflowID: `feed-native-realm-source:${randomUUID()}`,
       },
       { accounts: [viewer.accountId], collectionId: builtinCollectionId(viewer.accountId, { kind: 'everything' }) },
     );
-    await canonicalSpace.getResult();
+    await canonicalRealm.getResult();
 
     const selectedContinueResponse = await fetch(
-      new URL(`/v1/libraryContinue?limit=6&view=FULL&spaceId=${spaceId}`, server.url),
+      new URL(`/v1/libraryContinue?limit=6&view=FULL&realmId=${realmId}`, server.url),
       { headers },
     );
     expect(selectedContinueResponse.status).toBe(200);
     const selectedContinue = (await selectedContinueResponse.json()) as { subjects: { subjectId: string }[] };
     expect(selectedContinue.subjects.map((row) => row.subjectId).sort()).toEqual([book, movie, secondBook].sort());
-    expect((await fetch(new URL('/v1/libraryContinue?spaceId=invalid', server.url), { headers })).status).toBe(400);
+    expect((await fetch(new URL('/v1/libraryContinue?realmId=invalid', server.url), { headers })).status).toBe(400);
     expect(
-      (await fetch(new URL(`/v1/libraryContinue?spaceId=${spaceId}&spaceId=${spaceId}`, server.url), { headers }))
+      (await fetch(new URL(`/v1/libraryContinue?realmId=${realmId}&realmId=${realmId}`, server.url), { headers }))
         .status,
     ).toBe(400);
 
-    const anonymousSpacePage = (cursor?: string) => page('schema:Book', 'home', 1, cursor, false, spaceId);
-    const firstSpacePage = await eventually(async () => {
-      const result = await anonymousSpacePage();
+    const anonymousRealmPage = (cursor?: string) => page('schema:Book', 'home', 1, cursor, false, realmId);
+    const firstRealmPage = await eventually(async () => {
+      const result = await anonymousRealmPage();
       return result.sources.discovery === 'ready' && result.feedItems.length === 1 ? result : undefined;
     });
-    expect(firstSpacePage.feedItems[0]).toMatchObject({ source: 'discovery', key: { kind: 'schema:Book' } });
-    expect([book, secondBook]).toContain(firstSpacePage.feedItems[0]!.key.id);
-    expect(firstSpacePage.next).toBeString();
-    const secondSpacePage = await anonymousSpacePage(firstSpacePage.next!);
-    expect(secondSpacePage.feedItems).toHaveLength(1);
-    expect([book, secondBook]).toContain(secondSpacePage.feedItems[0]!.key.id);
-    expect(secondSpacePage.feedItems[0]!.key.id).not.toBe(firstSpacePage.feedItems[0]!.key.id);
-    expect(secondSpacePage.feedItems.some((item) => outOfSpace.includes(item.key.id))).toBe(false);
+    expect(firstRealmPage.feedItems[0]).toMatchObject({ source: 'discovery', key: { kind: 'schema:Book' } });
+    expect([book, secondBook]).toContain(firstRealmPage.feedItems[0]!.key.id);
+    expect(firstRealmPage.next).toBeString();
+    const secondRealmPage = await anonymousRealmPage(firstRealmPage.next!);
+    expect(secondRealmPage.feedItems).toHaveLength(1);
+    expect([book, secondBook]).toContain(secondRealmPage.feedItems[0]!.key.id);
+    expect(secondRealmPage.feedItems[0]!.key.id).not.toBe(firstRealmPage.feedItems[0]!.key.id);
+    expect(secondRealmPage.feedItems.some((item) => outOfRealm.includes(item.key.id))).toBe(false);
 
-    const firstMixedSpacePage = await page('schema:Book', 'home', 1, undefined, true, spaceId);
-    expect(firstMixedSpacePage.feedItems[0]).toMatchObject({ source: 'continue', key: { kind: 'schema:Book' } });
-    expect(firstMixedSpacePage.next).toBeString();
-    const secondMixedSpacePage = await page('schema:Book', 'home', 1, firstMixedSpacePage.next!, true, spaceId);
-    expect(secondMixedSpacePage.feedItems[0]).toMatchObject({ source: 'continue', key: { kind: 'schema:Book' } });
-    expect(secondMixedSpacePage.feedItems[0]!.key.id).not.toBe(firstMixedSpacePage.feedItems[0]!.key.id);
+    const firstMixedRealmPage = await page('schema:Book', 'home', 1, undefined, true, realmId);
+    expect(firstMixedRealmPage.feedItems[0]).toMatchObject({ source: 'continue', key: { kind: 'schema:Book' } });
+    expect(firstMixedRealmPage.next).toBeString();
+    const secondMixedRealmPage = await page('schema:Book', 'home', 1, firstMixedRealmPage.next!, true, realmId);
+    expect(secondMixedRealmPage.feedItems[0]).toMatchObject({ source: 'continue', key: { kind: 'schema:Book' } });
+    expect(secondMixedRealmPage.feedItems[0]!.key.id).not.toBe(firstMixedRealmPage.feedItems[0]!.key.id);
 
-    const withdrawn = secondSpacePage.feedItems[0]!.key.id;
+    const withdrawn = secondRealmPage.feedItems[0]!.key.id;
     const withdrawal = await driver.request(
       'editor',
       'POST',
@@ -1057,9 +1044,9 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       { ...key(), 'if-match': JSON.stringify(publications.get(withdrawn)) },
     );
     expect(withdrawal.status, JSON.stringify(withdrawal.body)).toBe(200);
-    const afterWithdrawal = await anonymousSpacePage();
+    const afterWithdrawal = await anonymousRealmPage();
     expect(afterWithdrawal.feedItems.some((item) => item.key.id === withdrawn)).toBe(false);
-    expect(afterWithdrawal.feedItems.every((item) => !outOfSpace.includes(item.key.id))).toBe(true);
+    expect(afterWithdrawal.feedItems.every((item) => !outOfRealm.includes(item.key.id))).toBe(true);
 
     await driver.fixtures.openFeatures(['search']);
     // Book sorts before Movie, so the selected hit must come from the native predicate at P=1.

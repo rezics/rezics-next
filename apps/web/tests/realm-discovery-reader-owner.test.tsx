@@ -47,7 +47,7 @@ const { m } = await import('../src/paraglide/messages.js');
 
 const card = (name: string, id: string): RealmDiscoveryEntry => ({
   realmId: id,
-  spaceId: '01a1a000-0000-7000-8000-000000000001',
+
   name,
   description: '',
   avatar: null,

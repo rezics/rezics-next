@@ -67,22 +67,21 @@ export type BuiltinOwnerAdmission<Client> = (
   scope?: BuiltinReadScope,
 ) => Promise<LibraryAccountActor | null>;
 
-export type FollowingSpaceDestination =
-  | Readonly<{ kind: 'space'; spaceId: string; address: string }>
-  | Readonly<{ kind: 'realm'; realmId: string }>
+export type FollowingRealmDestination =
+  | Readonly<{ kind: 'realm'; realmId: string; address: string | null }>
   | Readonly<{ kind: 'unavailable' }>;
-export type FollowingSpaceActions =
+export type FollowingRealmActions =
   | Readonly<{
       status: 'available';
-      resourceType: 'community.space' | 'community.realm';
+      resourceType: 'community.realm';
       resourceId: string;
       viewerActions: Readonly<{ action: string; operations: string[] }>[];
     }>
   | Readonly<{ status: 'unavailable' }>;
-export type FollowingSpaceProjection = Readonly<{
-  target: Readonly<{ id: string; type: 'space'; label: string }> | null;
-  destination: FollowingSpaceDestination;
-  actions: FollowingSpaceActions;
+export type FollowingRealmProjection = Readonly<{
+  target: Readonly<{ id: string; type: 'realm'; label: string }> | null;
+  destination: FollowingRealmDestination;
+  actions: FollowingRealmActions;
 }>;
 
 export type LibraryEmbedding<T, Summary, Attribution> = T extends readonly (infer R)[]
@@ -98,6 +97,6 @@ export type LibraryEmbedding<T, Summary, Attribution> = T extends readonly (infe
           : object) &
         (T extends { targetId: string } ? { target?: Summary | LibraryTargetSummary | null } : object) &
         (T extends { targetId: string; targetType: string }
-          ? { destination?: FollowDestination; actions?: FollowingSpaceActions }
+          ? { destination?: FollowDestination; actions?: FollowingRealmActions }
           : object)
     : T;

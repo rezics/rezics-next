@@ -25,7 +25,7 @@ export declare function prepareHostedPointPublicEligibility(deps: HostedDependen
 /**
  * Observe one exact target through current anonymous public eligibility. Only
  * chapters can use exact Book-scoped consent. Record every native
- * home whose state can close the proof: source, account, Board, Realm and Space.
+ * home whose state can close the proof: source, account, Board, Realm.
  * The caller must have captured its fixed home vector before calling this.
  */
 export declare function observeHostedPublicationActivationTarget(deps: HostedDependencies, input: Readonly<{

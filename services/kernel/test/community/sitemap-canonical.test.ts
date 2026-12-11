@@ -6,7 +6,7 @@ import { deriveAccess } from '../../src/access/derived-access.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
-import { listSitemapRealms, listSitemapSpaces, type SitemapRealmItem } from '../../src/community/sitemap.ts';
+import { listSitemapRealms, type SitemapRealmItem } from '../../src/community/sitemap.ts';
 import type { Access } from '../../src/request/access.ts';
 import { newId } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -57,9 +57,7 @@ beforeEach(async () => {
   denied.clear();
   observations.clear();
   afterAuthorize = undefined;
-  await admin.query(
-    'TRUNCATE community.realm, community.realm_revision, community.space, community.space_revision, community.space_address_claim CASCADE',
-  );
+  await admin.query('TRUNCATE community.realm, community.realm_revision, community.realm_address_claim CASCADE');
 });
 
 afterAll(async () => {
@@ -67,20 +65,42 @@ afterAll(async () => {
   await admin?.end();
 });
 
-async function space(address: string | null = null) {
+async function claim(realmId: string, address: string, state: 'active' | 'pending' | 'reserved' = 'active') {
+  const addressRoute = createHash('sha256').update(address).digest().readUInt16BE(0);
+  await admin.query(
+    `INSERT INTO community.realm_address_claim
+    (route,normalized_address,realm_id,state,expires_at,reserved_until,transaction_id)
+    VALUES ($1,$2,$3,$4,$5,$6,$7)
+    ON CONFLICT (route,normalized_address) DO UPDATE SET
+      realm_id=EXCLUDED.realm_id,state=EXCLUDED.state,expires_at=EXCLUDED.expires_at,reserved_until=EXCLUDED.reserved_until`,
+    [
+      addressRoute,
+      address,
+      realmId,
+      state,
+      state === 'pending' ? '2026-11-01' : null,
+      state === 'reserved' ? '2026-11-01' : null,
+      newId(addressRoute),
+    ],
+  );
+}
+
+async function realm(address: string | null = null, visibility: 'public' | 'protected' = 'public') {
   const id = newId(route);
   const revision = newId(route);
   await admin.query('BEGIN');
   try {
     await admin.query(
-      `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-      VALUES ($1,$2,'active',$3,$4,$5)`,
-      [route, id, revision, at, creator],
+      `INSERT INTO community.realm
+      (route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+      VALUES ($1,$2,'active',$3,$4,$5,$6,$7)`,
+      [route, id, visibility, GLOBAL_CONTEXT, revision, at, creator],
     );
     await admin.query(
-      `INSERT INTO community.space_revision(route,space_id,revision_id,predecessor,address,title,summary,created_at,author)
-      VALUES ($1,$2,$3,NULL,$4,'Sitemap home','',$5,$6)`,
-      [route, id, revision, address, at, creator],
+      `INSERT INTO community.realm_revision
+      (route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author,address)
+      VALUES ($1,$2,$3,NULL,'Sitemap Realm','',$4,$5,$6,$7,$8)`,
+      [route, id, revision, visibility, GLOBAL_CONTEXT, at, creator, address],
     );
     await admin.query('COMMIT');
   } catch (error) {
@@ -91,51 +111,6 @@ async function space(address: string | null = null) {
   return { id, revision, address };
 }
 
-async function claim(spaceId: string, address: string, state: 'active' | 'pending' | 'reserved' = 'active') {
-  const addressRoute = createHash('sha256').update(address).digest().readUInt16BE(0);
-  await admin.query(
-    `INSERT INTO community.space_address_claim
-    (route,normalized_address,space_id,state,expires_at,reserved_until,transaction_id)
-    VALUES ($1,$2,$3,$4,$5,$6,$7)
-    ON CONFLICT (route,normalized_address) DO UPDATE SET
-      space_id=EXCLUDED.space_id,state=EXCLUDED.state,expires_at=EXCLUDED.expires_at,reserved_until=EXCLUDED.reserved_until`,
-    [
-      addressRoute,
-      address,
-      spaceId,
-      state,
-      state === 'pending' ? '2026-11-01' : null,
-      state === 'reserved' ? '2026-11-01' : null,
-      newId(addressRoute),
-    ],
-  );
-}
-
-async function realm(spaceId: string, visibility: 'public' | 'protected' = 'public') {
-  const id = newId(route);
-  const revision = newId(route);
-  await admin.query('BEGIN');
-  try {
-    await admin.query(
-      `INSERT INTO community.realm
-      (route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-      VALUES ($1,$2,$3,'active',$4,$5,$6,$7,$8)`,
-      [route, id, spaceId, visibility, GLOBAL_CONTEXT, revision, at, creator],
-    );
-    await admin.query(
-      `INSERT INTO community.realm_revision
-      (route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)
-      VALUES ($1,$2,$3,NULL,'Sitemap Realm','',$4,$5,$6,$7)`,
-      [route, id, revision, visibility, GLOBAL_CONTEXT, at, creator],
-    );
-    await admin.query('COMMIT');
-  } catch (error) {
-    await admin.query('ROLLBACK');
-    throw error;
-  }
-  return { id, revision, spaceId };
-}
-
 async function page(feed: 'realms' | 'spaces', limit = 1000, cursor?: string, bearer?: string) {
   const query = new URLSearchParams({ limit: String(limit), ...(cursor ? { cursor } : {}) });
   const response = await kernel.handle(
@@ -143,22 +118,25 @@ async function page(feed: 'realms' | 'spaces', limit = 1000, cursor?: string, be
       headers: bearer ? { authorization: `Bearer ${bearer}` } : {},
     }),
   );
-  return { status: response.status, body: await response.json() };
+  return {
+    status: response.status,
+    body: response.headers.get('content-type')?.includes('json') ? await response.json() : {},
+  };
 }
 
-async function moveSpaceHead(host: Awaited<ReturnType<typeof space>>, address: string | null, time: string) {
+async function moveRealmHead(target: Awaited<ReturnType<typeof realm>>, address: string | null, time: string) {
   const revision = newId(route);
   await admin.query('BEGIN');
   try {
     await admin.query(
-      `INSERT INTO community.space_revision
-      (route,space_id,revision_id,predecessor,address,title,summary,created_at,author)
-      VALUES ($1,$2,$3,$4,$5,'Changed home','',$6,$7)`,
-      [route, host.id, revision, host.revision, address, time, creator],
+      `INSERT INTO community.realm_revision
+      (route,realm_id,revision_id,predecessor,address,title,summary,created_at,author,visibility,context_id)
+      VALUES ($1,$2,$3,$4,$5,'Changed home','',$6,$7,'public',$8)`,
+      [route, target.id, revision, target.revision, address, time, creator, GLOBAL_CONTEXT],
     );
-    await admin.query('UPDATE community.space SET head_revision_id=$3 WHERE route=$1 AND space_id=$2', [
+    await admin.query('UPDATE community.realm SET head_revision_id=$3 WHERE route=$1 AND realm_id=$2', [
       route,
-      host.id,
+      target.id,
       revision,
     ]);
     await admin.query('COMMIT');
@@ -168,188 +146,117 @@ async function moveSpaceHead(host: Awaited<ReturnType<typeof space>>, address: s
   }
 }
 
-test('public carried Realm and host Space emit exactly one canonically addressed eligible family with current anonymous disclosure and bounded cursor work', async () => {
-  const host = await space('carried-home');
-  const carried = await realm(host.id);
-  const standalone = await space('standalone-home');
-  const fallbackHost = await space();
-  const fallback = await realm(fallbackHost.id);
-  const real = await page('realms');
-  expect(real.status).toBe(200);
-  expect(real.body.items).toEqual(
-    [
-      {
-        id: carried.id,
+async function changeLifecycle(target: string, assignment: string) {
+  const client = await admin.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('rezics.discovery_transaction_id', $1, true)", [crypto.randomUUID()]);
+    await client.query(`UPDATE community.realm SET ${assignment} WHERE route=$1 AND realm_id=$2`, [route, target]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+test('public addressed and addressless Realms each have one destination', async () => {
+  const addressed = await realm('community-home');
+  const addressless = await realm();
+  const response = await page('realms');
+  expect(response.status).toBe(200);
+  expect(response.body.items).toEqual(
+    [addressed, addressless]
+      .map((target) => ({
+        id: target.id,
         lastModified: at,
-        canonicalDestination: { kind: 'space', spaceId: host.id, address: host.address },
-      },
-      { id: fallback.id, lastModified: at, canonicalDestination: { kind: 'realm', realmId: fallback.id } },
-    ].sort((a, b) => a.id.localeCompare(b.id)),
+        canonicalDestination: { kind: 'realm', realmId: target.id, address: target.address },
+      }))
+      .sort((a, b) => a.id.localeCompare(b.id)),
   );
-  expect((await page('spaces')).body.items).toEqual([
-    { id: standalone.id, address: standalone.address, lastModified: at },
-  ]);
-  expect(observations.get(carried.id)).toBe(2);
-  // The Space feed may independently deny a carried host, but cannot emit it.
-  expect(observations.get(host.id)).toBeGreaterThanOrEqual(2);
+  expect(observations.get(addressed.id)).toBe(2);
 });
 
-test('native HTTP contract exposes the closed tagged destination and preserves public route metadata', async () => {
+test('native HTTP contract exposes only the Realm sitemap', async () => {
   const document = openApiDocument(kernel);
-  const published = await Bun.file(new URL('../../../../contracts/openapi.json', import.meta.url)).json();
-  for (const feed of ['realms', 'spaces'] as const) {
-    const operation = document.paths[`/v1/sitemap/${feed}`]!.get!;
-    expect(operation['x-exposure']).toBe('public');
-    expect(operation.operationId).toBe(`sitemap_${feed}.list`);
-    expect(operation.parameters).toMatchObject([{ name: 'cursor' }, { name: 'limit' }]);
-    expect(operation.responses!['200']).toEqual(published.paths[`/v1/sitemap/${feed}`].get.responses['200']);
-  }
-  const response = document.paths['/v1/sitemap/realms']!.get!.responses!['200']!;
-  expect(JSON.stringify(response)).toContain('canonicalDestination');
-  expect(JSON.stringify(response)).toContain('spaceId');
-  expect(JSON.stringify(response)).toContain('realmId');
+  const operation = document.paths['/v1/sitemap/realms']!.get!;
+  expect(operation.operationId).toBe('sitemap_realms.list');
+  expect(operation['x-exposure']).toBe('public');
+  expect(operation.parameters).toMatchObject([{ name: 'cursor' }, { name: 'limit' }]);
+  expect(document.paths['/v1/sitemap/spaces']).toBeUndefined();
+  expect(JSON.stringify(operation.responses!['200'])).toContain('canonicalDestination');
 });
 
-test('denied or removed hosts suppress both addressed and addressless Realm families without Context mutation', async () => {
-  for (const address of ['hidden-home', null]) {
-    const host = await space(address);
-    const carried = await realm(host.id);
-    denied.add(host.id);
-    expect((await page('realms')).body.items).toEqual([]);
-    denied.delete(host.id);
-    await admin.query("UPDATE community.space SET state='removed' WHERE route=$1 AND space_id=$2", [route, host.id]);
-    expect((await page('realms')).body.items).toEqual([]);
-    expect((await page('spaces')).body.items).toEqual([]);
-    expect(
-      (await admin.query('SELECT context_id FROM community.realm WHERE route=$1 AND realm_id=$2', [route, carried.id]))
-        .rows[0].context_id,
-    ).toBe(GLOBAL_CONTEXT);
-  }
-});
-
-test('protected, unreadable and removed carried slots never become standalone Spaces', async () => {
-  const protectedHost = await space('protected-home');
-  await realm(protectedHost.id, 'protected');
-  const deniedHost = await space('denied-realm-home');
-  const deniedRealm = await realm(deniedHost.id);
+test('protected, denied and removed Realms have no sitemap entry', async () => {
+  await realm('protected-home', 'protected');
+  const deniedRealm = await realm('denied-home');
   denied.add(deniedRealm.id);
-  const removedHost = await space('removed-realm-home');
-  const removed = await realm(removedHost.id);
-  await admin.query("UPDATE community.realm SET state='removed' WHERE route=$1 AND realm_id=$2", [route, removed.id]);
+  const removed = await realm('removed-home');
+  await changeLifecycle(removed.id, "state='removed', removed_at=now(), remover_role='owner'");
   expect((await page('realms')).body.items).toEqual([]);
-  expect((await page('spaces')).body.items).toEqual([]);
 });
 
-test('pending, reserved, missing and foreign active address bindings never disclose an address or fall back', async () => {
-  const other = await space();
+test('pending, reserved, missing and foreign claims conceal stale addresses', async () => {
+  const other = await realm('other-home', 'protected');
   for (const state of ['pending', 'reserved', 'missing', 'foreign'] as const) {
-    const host = await space(`${state}-home`);
-    await realm(host.id);
-    const standalone = await space(`${state}-standalone`);
-    for (const target of [host, standalone]) {
-      if (state === 'missing') {
-        await admin.query('DELETE FROM community.space_address_claim WHERE normalized_address=$1', [target.address]);
-      } else
-        await claim(
-          state === 'foreign' ? other.id : target.id,
-          target.address!,
-          state === 'foreign' ? 'active' : state,
-        );
+    const address = `${state}-home`;
+    const target = await realm(address);
+    if (state === 'missing') {
+      await admin.query('DELETE FROM community.realm_address_claim WHERE normalized_address=$1', [address]);
+    } else {
+      await claim(state === 'foreign' ? other.id : target.id, address, state === 'foreign' ? 'active' : state);
     }
   }
   expect((await page('realms')).body.items).toEqual([]);
-  expect((await page('spaces')).body.items).toEqual([]);
 });
 
-test('final disclosure rejects host/Realm removal and lifecycle cycles, native head changes, new carried slots and lost anonymous permission after address validation', async () => {
-  for (const change of [
-    'host-removed',
-    'realm-removed',
-    'host-cycle',
-    'realm-cycle',
-    'host-head',
-    'permission',
-  ] as const) {
-    const host = await space(`race-${change}`);
-    const carried = await realm(host.id);
+test('final disclosure rejects lifecycle changes, new heads and revoked anonymous access', async () => {
+  for (const change of ['removed', 'cycle', 'head', 'permission'] as const) {
+    const target = await realm(`race-${change}`);
     afterAuthorize = async (id, action, count) => {
-      if (id !== host.id || action !== 'space:read' || count !== 2) return;
-      if (change === 'host-removed')
-        await admin.query("UPDATE community.space SET state='removed' WHERE route=$1 AND space_id=$2", [
-          route,
-          host.id,
-        ]);
-      if (change === 'realm-removed')
-        await admin.query("UPDATE community.realm SET state='removed' WHERE route=$1 AND realm_id=$2", [
-          route,
-          carried.id,
-        ]);
-      if (change === 'host-cycle' || change === 'realm-cycle') {
-        const [table, key, target] =
-          change === 'host-cycle' ? ['space', 'space_id', host.id] : ['realm', 'realm_id', carried.id];
-        await admin.query(
-          `UPDATE community.${table} SET lifecycle_version=lifecycle_version+2 WHERE route=$1 AND ${key}=$2`,
-          [route, target],
-        );
-      }
-      if (change === 'host-head') await moveSpaceHead(host, 'unclaimed-private-new-home', '2026-10-02T00:00:00.000Z');
-      if (change === 'permission') denied.add(host.id);
+      if (id !== target.id || action !== 'realm:read' || count !== 2) return;
+      if (change === 'removed') await changeLifecycle(id, "state='removed', removed_at=now(), remover_role='owner'");
+      if (change === 'cycle') await changeLifecycle(id, 'lifecycle_version=lifecycle_version+2');
+      if (change === 'head') await moveRealmHead(target, 'unclaimed-new-home', '2026-10-02T00:00:00.000Z');
+      if (change === 'permission') denied.add(id);
     };
     expect((await page('realms')).body.items).toEqual([]);
     afterAuthorize = undefined;
-    denied.add(host.id);
+    denied.add(target.id);
   }
-  const standalone = await space('racing-slot');
-  afterAuthorize = async (id, _action, count) => {
-    if (id === standalone.id && count === 2) await realm(standalone.id);
-  };
-  expect((await page('spaces')).body.items).toEqual([]);
-  const emptyHost = await space('racing-lifecycle');
-  afterAuthorize = async (id, _action, count) => {
-    if (id === emptyHost.id && count === 2)
-      await admin.query(
-        'UPDATE community.space SET lifecycle_version=lifecycle_version+2 WHERE route=$1 AND space_id=$2',
-        [route, id],
-      );
-  };
-  observations.clear();
-  expect((await page('spaces')).body.items).toEqual([]);
 });
 
-test('family lastModified includes actual host head/address and board changes while native id stays fixed', async () => {
-  const host = await space('old-home');
-  const carried = await realm(host.id);
+test('lastModified includes actual Realm revision and publication-policy changes while native id stays fixed', async () => {
+  const carried = await realm('old-home');
   const changedAt = '2026-10-03T00:00:00.000Z';
-  await moveSpaceHead(host, 'new-home', changedAt);
-  await claim(host.id, 'old-home', 'reserved');
-  await claim(host.id, 'new-home');
+  await moveRealmHead(carried, 'new-home', changedAt);
+  await claim(carried.id, 'old-home', 'reserved');
+  await claim(carried.id, 'new-home');
   let item = (await page('realms')).body.items[0] as SitemapRealmItem;
   expect(item).toEqual({
     id: carried.id,
     lastModified: changedAt,
-    canonicalDestination: { kind: 'space', spaceId: host.id, address: 'new-home' },
+    canonicalDestination: { kind: 'realm', realmId: carried.id, address: 'new-home' },
   });
   const board = newId(route);
   await admin.query(
-    `INSERT INTO content.board
-    (route,board_id,realm_id,subject_id,title,visibility,security_revision,recorded_transaction_id,created_at)
-    VALUES ($1,$2,$3,$4,'New board','published',1,$2,$5)`,
-    [route, board, carried.id, newId(0x6789), '2026-10-04T00:00:00.000Z'],
+    `INSERT INTO content.publication_policy
+    (route,board_id,realm_id,title,visibility,security_revision,recorded_transaction_id,created_at)
+    VALUES ($1,$2,$3,'New policy','published',1,$2,$4)`,
+    [route, board, carried.id, '2026-10-04T00:00:00.000Z'],
   );
   item = (await page('realms')).body.items[0];
   expect(item.lastModified).toBe('2026-10-04T00:00:00.000000Z');
   expect(item.id).toBe(carried.id);
-  expect((await page('spaces')).body.items).toEqual([]);
 });
 
 test('bounded suppression advances the signed native cursor without refilling, tampering or crossing feed families', async () => {
   const hidden: string[] = [];
   for (let index = 0; index < 5; index++) {
-    const host = await space(`protected-${index}`);
-    hidden.push((await realm(host.id, 'protected')).id);
+    hidden.push((await realm(`protected-${index}`, 'protected')).id);
   }
-  const host = await space('visible-after-skips');
-  const visible = await realm(host.id);
+  const visible = await realm('visible-after-skips');
   const first = await page('realms', 1);
   expect(first.status).toBe(200);
   expect(first.body.items).toEqual([]);
@@ -365,8 +272,8 @@ test('bounded suppression advances the signed native cursor without refilling, t
   expect(cursor.after).toEqual([route, hidden.sort()[3]!]);
   const second = await page('realms', 1, first.body.next);
   expect(second.body.items[0].id).toBe(visible.id);
-  expect(second.body.items[0].canonicalDestination.spaceId).toBe(host.id);
-  expect((await page('spaces', 1, first.body.next)).status).toBe(400);
+  expect(second.body.items[0].canonicalDestination.realmId).toBe(visible.id);
+  expect((await page('spaces', 1, first.body.next)).status).toBe(404);
   const opaque = Buffer.from(first.body.next, 'base64url');
   opaque[Math.floor(opaque.length / 2)]! ^= 1;
   expect((await page('realms', 1, opaque.toString('base64url'))).status).toBe(400);
@@ -374,10 +281,7 @@ test('bounded suppression advances the signed native cursor without refilling, t
 });
 
 test('an expired request deadline never discloses a family', async () => {
-  const host = await space('deadline-home');
-  await realm(host.id);
+  await realm('deadline-home');
   const dependencies = { cursorNow: () => Date.now(), pool, access, tokens, clock: () => new Date(now) };
-  for (const list of [listSitemapRealms, listSitemapSpaces]) {
-    await expect(list(dependencies, Date.now() - 1)).rejects.toMatchObject({ reason: 'deadline' });
-  }
+  await expect(listSitemapRealms(dependencies, Date.now() - 1)).rejects.toMatchObject({ reason: 'deadline' });
 });

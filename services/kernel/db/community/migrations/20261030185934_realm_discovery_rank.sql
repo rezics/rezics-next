@@ -23,7 +23,7 @@ CREATE TABLE community.discovery_board (
 );
 CREATE TABLE community.discovery_thread (
   route integer NOT NULL CHECK (route = 0), realm_id uuid NOT NULL, realm_epoch text NOT NULL,
-  thread_id uuid NOT NULL, board_id uuid NOT NULL, space_id uuid NOT NULL, source_route integer NOT NULL,
+  thread_id uuid NOT NULL, board_id uuid NOT NULL, source_route integer NOT NULL,
   creation_day date NOT NULL, source_version text NOT NULL,
   contributing boolean NOT NULL,
   PRIMARY KEY (route, realm_id, realm_epoch, thread_id)

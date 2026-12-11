@@ -64,25 +64,14 @@ function event(
 
 async function publicRealm() {
   const route = 0x1234;
-  const space = newId(route),
-    realm = newId(route),
-    spaceRevision = newId(route),
+  const realm = newId(route),
+
     realmRevision = newId(route);
   await fixture.reader.query('BEGIN');
   await fixture.reader.query(
-    `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-     VALUES($1,$2,'active',$3,clock_timestamp(),$4)`,
-    [route, space, spaceRevision, fixture.recipient],
-  );
-  await fixture.reader.query(
-    `INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author)
-     VALUES($1,$2,$3,'Mention space','',clock_timestamp(),$4)`,
-    [route, space, spaceRevision, fixture.recipient],
-  );
-  await fixture.reader.query(
-    `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-     VALUES($1,$2,$3,'active','public',$4,$5,clock_timestamp(),$6)`,
-    [route, realm, space, newId(route), realmRevision, fixture.recipient],
+    `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+     VALUES($1,$2,'active','public',$3,$4,clock_timestamp(),$5)`,
+    [route, realm,  newId(route), realmRevision, fixture.recipient],
   );
   await fixture.reader.query(
     `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)

@@ -90,13 +90,13 @@ test('follower counts are visible only through existing target management author
   );
 });
 
-test('Space management uses its installed role through native Access', async () => {
-  const f = await followed('space');
+test('Realm management uses its installed role through native Access', async () => {
+  const f = await followed('realm');
   await count(f, 1, f.granted.credential);
   const measured = await native().measure(() => count(f, 1, f.granted.credential));
   expect(measured.trace.managementChecks).toEqual([
-    { action: 'space:manage', resource: { route: routeOf(f.target.targetId)!, id: f.target.targetId } },
-    { action: 'space:manage', resource: { route: routeOf(f.target.targetId)!, id: f.target.targetId } },
+    { action: 'realm:manage', resource: { route: routeOf(f.target.targetId)!, id: f.target.targetId } },
+    { action: 'realm:manage', resource: { route: routeOf(f.target.targetId)!, id: f.target.targetId } },
   ]);
   await native().revokeManagement(f);
   await problem(await native().request(f.granted.credential, targetPath(f.target)), 404, 'not_found');

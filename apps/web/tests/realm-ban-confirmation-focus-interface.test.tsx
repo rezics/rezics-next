@@ -8,7 +8,7 @@ import type { RealmBanTarget } from '../src/community/realm-ban-target';
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/one' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
 const globals = {
   window,
   document: window.document,

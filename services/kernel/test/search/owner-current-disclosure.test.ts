@@ -93,7 +93,7 @@ test('a public-to-private change during nested hydration withholds the owner hit
         },
       },
       review: { readiness: 'unavailable' },
-      space: { readiness: 'unavailable' },
+      realm: { readiness: 'unavailable' },
     },
   });
   const candidates: DiscoveryOwnerCandidate[] = [
@@ -138,7 +138,7 @@ test('a full owner window keeps current cards through bounded initial and final 
         },
       },
       review: { readiness: 'unavailable' },
-      space: { readiness: 'unavailable' },
+      realm: { readiness: 'unavailable' },
     },
   });
   const candidates: DiscoveryOwnerCandidate[] = ids.map((id) => ({
@@ -187,7 +187,7 @@ test.each(['replacement', 'in-place'] as const)(
           },
         },
         review: { readiness: 'unavailable' },
-        space: { readiness: 'unavailable' },
+        realm: { readiness: 'unavailable' },
       },
     });
     const candidates: DiscoveryOwnerCandidate[] = [

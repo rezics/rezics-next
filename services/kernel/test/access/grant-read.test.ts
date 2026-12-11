@@ -23,25 +23,13 @@ beforeAll(async () => {
   f = await grantFixture(actions);
   commands = createGrantCommands({ pool: f.pool, access: f.access, managementAction: 'access:grant' });
   const client = await f.reader.connect();
-  const space = newId(f.resource.route);
   const revision = newId(f.resource.route);
-  const spaceRevision = newId(f.resource.route);
   try {
     await client.query('BEGIN');
     await client.query(
-      `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-      VALUES ($1,$2,'active',$3,'2020-01-01',$4)`,
-      [f.resource.route, space, spaceRevision, f.actor],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author)
-      VALUES ($1,$2,$3,'Grant read Space','','2020-01-01',$4)`,
-      [f.resource.route, space, spaceRevision, f.actor],
-    );
-    await client.query(
-      `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-      VALUES ($1,$2,$3,'active','protected',$4,$5,'2020-01-01',$6)`,
-      [f.resource.route, f.resource.id, space, newId(f.resource.route), revision, f.actor],
+      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+      VALUES ($1,$2,'active','protected',$3,$4,'2020-01-01',$5)`,
+      [f.resource.route, f.resource.id, newId(f.resource.route), revision, f.actor],
     );
     await client.query(
       `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)

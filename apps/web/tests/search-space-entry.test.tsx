@@ -6,8 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { parseDiscoveryPage, type DiscoveryPage, type DiscoveryState } from '../src/search/discovery';
 import type { DiscoveryBoundPage } from '../src/search/discovery-personal-server';
-import { SpaceEntryControls } from '../src/search/space-entry/controls';
-import { createSpaceEntryCommands } from '../src/search/space-entry/commands';
+import { SpaceEntryControls } from '../src/search/realm-entry/controls';
+import { createSpaceEntryCommands } from '../src/search/realm-entry/commands';
 import { createDiscoveryCommandRegistry } from '../src/search/discovery-personal-state';
 import type { FollowWriteResult } from '../src/library/follow-records';
 import { sessionQuery } from '../src/session/query';
@@ -210,7 +210,7 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
     pending = deferred<FollowWriteResult>();
   const late: ReturnType<typeof deferred<DiscoveryBoundPage>>[] = [];
   let delayRead = false;
-  const spaceServer = await import('../src/search/space-entry/server');
+  const spaceServer = await import('../src/search/realm-entry/server');
   const sender = spyOn(spaceServer, 'writeSearchSpaceFollow').mockImplementation(
     Object.assign(() => pending.promise, spaceServer.writeSearchSpaceFollow),
   );

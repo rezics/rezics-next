@@ -44,7 +44,7 @@ test('ordinary Community composition precedes catalogue inspection and HTTP comp
       credit: null,
     };
     const response = {
-      realms: [{ realmId, spaceId: '00000000-0000-8000-8000-000000000002', name: 'Example', description: '', avatar: image }],
+      realms: [{ realmId, address: null, name: 'Example', description: '', avatar: image }],
       next: null,
     };
     if (!Value.Check(community.discoveryResponseSchema(), response)) {

@@ -180,7 +180,7 @@ describe('connected native Collection reader journey', () => {
       ownerAdapters: {
         collection: leaf.registration,
         review: { readiness: 'unavailable' },
-        space: { readiness: 'unavailable' },
+        realm: { readiness: 'unavailable' },
       },
     });
     const current = async (

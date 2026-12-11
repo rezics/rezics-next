@@ -36,7 +36,7 @@ mock.module('@tanstack/react-start/server', () => start);
 const unexpectedNative = () => {
   throw new Error('Unexpected native call');
 };
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   readRealmClaimState: unexpectedNative,
   submitRealmClaim: unexpectedNative,
   readOwnRealmClaimStatus: unexpectedNative,
@@ -62,7 +62,7 @@ async function paint(adapter: RealmClaimAdapter, realmId = orphan.realmId) {
     root = createRoot(host);
     setLocale('en', { reload: false });
   }
-  const props = { realmId, initial: orphan, adapter, returnTo: '/spaces/example', onRead };
+  const props = { realmId, initial: orphan, adapter, returnTo: '/realms/by-address/example', onRead };
   await act(async () =>
     root!.render(
       <StrictMode>

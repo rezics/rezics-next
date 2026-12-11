@@ -1,7 +1,7 @@
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { littlePrinceRealm, littlePrinceSpace, littlePrinceWork } from '../../kernel/fake/little-prince-readers';
+import { littlePrinceRealm, littlePrinceWork } from '../../kernel/fake/little-prince-readers';
 import boardRealmRecording from '../../kernel/recorded/board-realm.json';
 import boardRealmThreadRecording from '../../kernel/recorded/board-realm-thread.json';
 import { m } from '../../paraglide/messages.js';
@@ -46,13 +46,13 @@ const boardPath = `/audiences/${boardId}`;
 const threadPath = threadHref(boardRealmThreadRecording.thread);
 
 function boardReturn() {
-  return `/${getLocale()}/spaces/${littlePrinceSpace.address}?node=boards#realm-board-${boardId}`;
+  return `/${getLocale()}/realms/by-address/${littlePrinceRealm.address}?node=boards#realm-board-${boardId}`;
 }
 
 async function home(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const view = within(within(context.canvasElement).getByRole('main'));
-  await view.findByRole('heading', { level: 1, name: littlePrinceSpace.title });
+  await view.findByRole('heading', { level: 1, name: littlePrinceRealm.title });
   await view.findByRole('heading', { level: 2, name: realm });
   return view;
 }

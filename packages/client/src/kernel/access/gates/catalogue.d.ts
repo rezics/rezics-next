@@ -6,7 +6,7 @@ import { isExposureGroup } from '@rezics/access';
 export declare const GLOBAL_CONTEXT: Resource;
 export { isExposureGroup };
 export declare const CHECKIN_GLOBAL_XP_GATE = "checkin_global_xp";
-export declare const CHECKIN_SPACE_XP_GATE = "checkin_space_xp";
+export declare const CHECKIN_REALM_XP_GATE = "checkin_realm_xp";
 export declare const KNOWLEDGE_COLLABORATION_GATE = "knowledge_collaboration";
 export declare const KNOWLEDGE_PORTABILITY_GATE = "knowledge_portability";
 export declare const PAYMENT_METHODS_GATE = "payment_methods";

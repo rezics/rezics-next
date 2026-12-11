@@ -8,8 +8,8 @@ import {
   FEED_DISCOVERY_FIXED_CANDIDATES,
   FEED_LANES,
   FEED_PAGE_LIMIT,
-  FEED_SPACE_BOARD_KEYS_PER_CANDIDATE,
-  FEED_SPACE_FIXED_KEYS,
+  FEED_REALM_BOARD_KEYS_PER_CANDIDATE,
+  FEED_REALM_FIXED_KEYS,
   FeedBoundExceededError,
   type FeedItem,
   type FeedLane,
@@ -47,15 +47,15 @@ export function admitFeedCandidateReservation(
     discovery: number;
     following: number;
     continued: boolean;
-    spaceSelected: boolean;
+    realmSelected: boolean;
   }>,
 ): number {
   const candidateBound = feedCandidateBound(input.discovery, input.following, input.continued);
   const authorKeys = input.following * FEED_AUTHOR_KEYS_PER_CANDIDATE;
-  const spaceKeys = input.spaceSelected
-    ? FEED_SPACE_FIXED_KEYS + input.following * FEED_SPACE_BOARD_KEYS_PER_CANDIDATE
+  const realmKeys = input.realmSelected
+    ? FEED_REALM_FIXED_KEYS + input.following * FEED_REALM_BOARD_KEYS_PER_CANDIDATE
     : 0;
-  if (input.following > FEED_ACCOUNT_BATCH_LIMIT || candidateBound + authorKeys + spaceKeys > FEED_CANDIDATE_LIMIT)
+  if (input.following > FEED_ACCOUNT_BATCH_LIMIT || candidateBound + authorKeys + realmKeys > FEED_CANDIDATE_LIMIT)
     throw new FeedBoundExceededError();
   return candidateBound;
 }

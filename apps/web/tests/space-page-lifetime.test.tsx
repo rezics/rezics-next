@@ -4,9 +4,15 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { Root } from 'react-dom/client';
 import * as start from '../.storybook/react-start';
 import { requireWebCheckCustody } from '../scripts/web-check-custody';
-import type { SpacePageQueryResult } from '../src/community/space-queries';
-import type { RealmBoard, RealmHome, SpacePageData, ShelfPage, PublishedSubject } from '../src/community/space';
-import type { SpacePageAdmission, SpacePageTarget } from '../src/community/space-page-lifetime';
+import type { RealmPageQueryResult } from '../src/community/realm-queries';
+import type {
+  RealmBoard,
+  RealmHome,
+  RealmPageData,
+  ShelfPage,
+  PublishedSubject,
+} from '../src/community/realm-page-model';
+import type { RealmPageAdmission, RealmPageTarget } from '../src/community/realm-page-lifetime';
 
 // This fixture mounts full routes in Happy DOM. A test-name filter still evaluates the entire module.
 requireWebCheckCustody();
@@ -32,7 +38,7 @@ if (traceMemory) {
 }
 const { Window } = await import(happyDomPath);
 markMemory('happy-dom-imported');
-const window = new Window({ url: 'https://site.test/en/spaces/atlas-member' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas-member' });
 const canonical = window.document.createElement('link');
 canonical.rel = 'canonical';
 canonical.href = window.location.href;
@@ -118,9 +124,8 @@ function realmHome(credentialMode: 'anonymous' | 'session' = 'anonymous'): Realm
     viewer: null,
   };
 }
-function pageFor(routeAddress = address, withRealm = true, mode: 'anonymous' | 'session' = 'anonymous'): SpacePageData {
+function pageFor(routeAddress = address, withRealm = true, mode: 'anonymous' | 'session' = 'anonymous'): RealmPageData {
   return {
-    space: { id: spaceId, title: routeAddress === address ? title : `Space ${routeAddress}`, summary: '' },
     realm: withRealm ? realmHome(mode) : null,
   };
 }
@@ -135,10 +140,10 @@ const calls = {
   boards: [] as ShelfInput[],
   publications: [] as ShelfInput[],
 };
-let pageReader: (input: PageInput) => Promise<SpacePageData> = async (input) => pageFor(input.address, false);
+let pageReader: (input: PageInput) => Promise<RealmPageData> = async (input) => pageFor(input.address, false);
 let realmReader: (
   input: RealmInput,
-) => Promise<{ kind: 'page'; page: SpacePageData } | { kind: 'redirect'; address: string }> = async () => ({
+) => Promise<{ kind: 'page'; page: RealmPageData } | { kind: 'redirect'; address: string }> = async () => ({
   kind: 'page',
   page: pageFor(address),
 });
@@ -171,8 +176,8 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 // Keep this mock closed: loading the actual space-actions module leaves the public hydrate empty.
-mock.module('../src/community/space-actions', () => ({
-  readSpacePage: ({ data }: { data: PageInput }) => {
+mock.module('../src/community/realm-actions', () => ({
+  readRealmPage: ({ data }: { data: PageInput }) => {
     calls.pages.push(structuredClone(data));
     return pageReader(data).then((page) => ({
       ...page,
@@ -214,11 +219,11 @@ mock.module('../src/community/space-actions', () => ({
   },
   changeRealmPublication: async () => ({ kind: 'unavailable' }),
   changeRealmMembership: async () => ({ outcome: 'refused' }),
-  readSpaceSetup: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
-  changeSpaceSetup: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
-  resolveSpaceSetupChoice: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
-  searchSpaceSetupContexts: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
-  readSpaceSetupBoardChoices: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
+  readRealmSetup: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
+  changeRealmSetup: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
+  resolveRealmSetupChoice: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
+  searchRealmSetupContexts: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
+  readRealmSetupBoardChoices: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
   readRealmPublicationPreparation: async () => ({ kind: 'unavailable' }),
 }));
 markMemory('before-product-imports');
@@ -277,16 +282,16 @@ mock.module('../src/kernel/query', () => ({
   personalRead: { ...queryDefaults.personalRead, enabled: typeof window !== 'undefined' },
 }));
 const { sessionQuery } = await import('../src/session/query');
-const { spaceQuery, useShelfList } = await import('../src/community/space-queries');
+const { addressedRealmQuery, useShelfList } = await import('../src/community/realm-queries');
 const { ShelfContinuation } = await import('../src/community/publication-controls-view');
-const { captureSpacePageAdmission, SpacePageLifetimeHost, useSpacePageLifetime, releaseSpacePageSessionSource } =
-  await import('../src/community/space-page-lifetime');
+const { captureRealmPageAdmission, RealmPageLifetimeHost, useRealmPageLifetime, releaseRealmPageSessionSource } =
+  await import('../src/community/realm-page-lifetime');
 const { releaseRealmMembershipLifetime } = await import('../src/community/realm-membership-lifetime');
 const { releasePublicationSessionSource } = await import('../src/community/publication-controls-view');
-const { SpacePage } = await import('../src/session/community-application');
+const { RealmPage } = await import('../src/session/community-application');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
-const { Route: spaceRoute } = await import('../src/routes/spaces/$address');
+const { Route: spaceRoute } = await import('../src/routes/realms/by-address/$address');
 const { Route: realmRoute } = await import('../src/routes/realms/$id');
 markMemory('product-imports-ready');
 
@@ -294,7 +299,7 @@ type RouteLoader = (input: {
   params: { address: string };
   context: { queryClient: QueryClient };
   abortController: AbortController;
-}) => Promise<{ page: SpacePageData; admission: SpacePageAdmission }>;
+}) => Promise<{ page: RealmPageData; admission: RealmPageAdmission }>;
 const actualSpaceLoader = (spaceRoute.options as unknown as { loader: RouteLoader }).loader;
 
 function fileRouteTree(route: unknown, path: string) {
@@ -358,8 +363,8 @@ let view: ReactNode = null;
 let strictMode = false;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function pageTarget(routeAddress = address): SpacePageTarget {
-  return { kind: 'space', address: routeAddress };
+function pageTarget(routeAddress = address): RealmPageTarget {
+  return { kind: 'address', address: routeAddress };
 }
 
 function PageFrame({
@@ -369,22 +374,22 @@ function PageFrame({
   locale = 'en',
   credentialMode = 'anonymous',
 }: {
-  page: SpacePageData;
-  admission: SpacePageAdmission;
-  target?: SpacePageTarget;
+  page: RealmPageData;
+  admission: RealmPageAdmission;
+  target?: RealmPageTarget;
   locale?: string;
   credentialMode?: 'anonymous' | 'session';
 }) {
   return (
-    <SpacePageLifetimeHost
+    <RealmPageLifetimeHost
       page={page}
       admission={admission}
       target={target}
       locale={locale}
       credentialMode={credentialMode}
     >
-      <SpacePage page={page} />
-    </SpacePageLifetimeHost>
+      <RealmPage page={page} />
+    </RealmPageLifetimeHost>
   );
 }
 
@@ -397,7 +402,7 @@ function ShelfProbe({
   initial: { items: RealmBoard[]; next: string | null; unavailable: number; credentialMode: 'anonymous' | 'session' };
   read: (input: { cursor?: string; credentialMode: 'anonymous' | 'session' }) => Promise<ShelfPage<RealmBoard>>;
 }) {
-  const lifetime = useSpacePageLifetime();
+  const lifetime = useRealmPageLifetime();
   const shelf = useShelfList(initial, read, lifetime);
   latestShelfProbe = shelf;
   return (
@@ -411,7 +416,7 @@ function ShelfProbe({
 async function loadSpaceRoute(
   queryClient: QueryClient,
   routeAddress = address,
-): Promise<{ page: SpacePageData; admission: SpacePageAdmission }> {
+): Promise<{ page: RealmPageData; admission: RealmPageAdmission }> {
   return actualSpaceLoader({
     params: { address: routeAddress },
     context: { queryClient },
@@ -443,12 +448,12 @@ function retireObservedSession(client: QueryClient, transition: 'equal' | 'error
 }
 
 async function loadSessionSpace(queryClient: QueryClient, routeAddress = address, locale = 'en') {
-  const admission = captureSpacePageAdmission(queryClient, {
+  const admission = captureRealmPageAdmission(queryClient, {
     target: pageTarget(routeAddress),
     locale,
     credentialMode: 'session',
   });
-  const result = await queryClient.fetchQuery(spaceQuery(routeAddress, locale, 'session', admission));
+  const result = await queryClient.fetchQuery(addressedRealmQuery(routeAddress, locale, 'session', admission));
   return { page: result.page, admission: result.admission };
 }
 
@@ -539,7 +544,7 @@ async function close(keep?: QueryClient) {
     if (item === keep) continue;
     item.cancelQueries();
     item.clear();
-    releaseSpacePageSessionSource(item);
+    releaseRealmPageSessionSource(item);
     releaseRealmMembershipLifetime(item);
     releasePublicationSessionSource(item);
     clients.delete(item);
@@ -603,7 +608,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     expect(loaded.admission).toMatchObject({
       credentialMode: 'anonymous',
       locale: 'en',
-      target: { kind: 'space', address },
+      target: { kind: 'address', address },
       sessionState: 'unknown',
       sessionDataUpdateCount: 0,
     });
@@ -657,7 +662,11 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         space: { id: spaceId, title: `Mounted public result ${reads}`, summary: '' },
       };
     };
-    await mountFileRoute(fileRouteTree(spaceRoute, '/spaces/$address'), `/spaces/${address}`, nextClient);
+    await mountFileRoute(
+      fileRouteTree(spaceRoute, '/realms/by-address/$address'),
+      `/realms/by-address/${address}`,
+      nextClient,
+    );
     expect(host.textContent).toContain('Mounted public result 1');
     await act(async () => {
       nextClient.setQueryData(sessionQuery.queryKey, signedOut());
@@ -674,7 +683,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     const nextClient = testClient();
     client = nextClient;
     nextClient.setQueryData(sessionQuery.queryKey, viewer());
-    const replacement = deferred<SpacePageData>();
+    const replacement = deferred<RealmPageData>();
     let privateReads = 0;
     pageReader = async (input) => {
       if (input.credentialMode === 'anonymous')
@@ -688,7 +697,11 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       return replacement.promise;
     };
 
-    await mountFileRoute(fileRouteTree(spaceRoute, '/spaces/$address'), `/spaces/${address}`, nextClient);
+    await mountFileRoute(
+      fileRouteTree(spaceRoute, '/realms/by-address/$address'),
+      `/realms/by-address/${address}`,
+      nextClient,
+    );
     await settle();
     expect(host.textContent).toContain('Original private route page');
     expect(calls.pages).toEqual([
@@ -741,7 +754,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
           space: { id: spaceId, title: `${transition} read ${reads}`, summary: '' },
         };
       };
-      const queryKey = spaceQuery(address, 'en', 'anonymous').queryKey;
+      const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
       let retired = false;
       const stop = nextClient.getQueryCache().subscribe((event) => {
         if (
@@ -781,7 +794,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         space: { id: spaceId, title: `setState read ${reads}`, summary: '' },
       };
     };
-    const queryKey = spaceQuery(address, 'en', 'anonymous').queryKey;
+    const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
     let retired = false;
     const stop = nextClient.getQueryCache().subscribe((event) => {
       if (
@@ -820,7 +833,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         space: { id: spaceId, title: `Retired attempt ${reads}`, summary: '' },
       };
     };
-    const queryKey = spaceQuery(address, 'en', 'anonymous').queryKey;
+    const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
     const stop = nextClient.getQueryCache().subscribe((event) => {
       if (
         event.type === 'updated' &&
@@ -851,7 +864,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         space: { id: spaceId, title: `Fresh after removal ${reads}`, summary: '' },
       };
     };
-    const queryKey = spaceQuery(address, 'en', 'anonymous').queryKey;
+    const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
     let removed = false;
     const stop = nextClient.getQueryCache().subscribe((event) => {
       if (
@@ -889,7 +902,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
           space: { id: spaceId, title: `Predecessor ${reads}`, summary: '' },
         };
       };
-      const queryKey = spaceQuery(address, 'en', 'anonymous').queryKey;
+      const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
       let replaced = false;
       let originalQuery: unknown;
       const stop = nextClient.getQueryCache().subscribe((event) => {
@@ -902,10 +915,10 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         ) {
           replaced = true;
           originalQuery = event.query;
-          const current = nextClient.getQueryData<SpacePageQueryResult>(queryKey);
+          const current = nextClient.getQueryData<RealmPageQueryResult>(queryKey);
           if (!current) throw new Error('Missing committed page result');
           if (replacement === 'query') nextClient.removeQueries({ queryKey, exact: true });
-          nextClient.setQueryData<SpacePageQueryResult>(queryKey, {
+          nextClient.setQueryData<RealmPageQueryResult>(queryKey, {
             ...current,
             page: {
               ...current.page,
@@ -916,7 +929,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       });
       try {
         await expect(loadSpaceRoute(nextClient)).rejects.toThrow('obsolete visit');
-        const successor = nextClient.getQueryData<SpacePageQueryResult>(queryKey);
+        const successor = nextClient.getQueryData<RealmPageQueryResult>(queryKey);
         expect(replaced).toBe(true);
         expect(successor?.page.space.title).toBe(`Healthy ${replacement} successor`);
         expect(reads).toBe(1);
@@ -941,7 +954,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         space: { id: spaceId, title: `Predecessor ${reads}`, summary: '' },
       };
     };
-    const queryKey = spaceQuery(address, 'en', 'anonymous').queryKey;
+    const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
     let originalQuery: unknown;
     let replaced = false;
     const stop = nextClient.getQueryCache().subscribe((event) => {
@@ -955,13 +968,13 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         return;
       replaced = true;
       originalQuery = event.query;
-      const committed = nextClient.getQueryData<SpacePageQueryResult>(queryKey);
+      const committed = nextClient.getQueryData<RealmPageQueryResult>(queryKey);
       if (!committed) throw new Error('Missing committed page result');
-      nextClient.setQueryData<SpacePageQueryResult>(queryKey, committed);
+      nextClient.setQueryData<RealmPageQueryResult>(queryKey, committed);
     });
     try {
       await expect(loadSpaceRoute(nextClient)).rejects.toThrow('obsolete visit');
-      const successor = nextClient.getQueryData<SpacePageQueryResult>(queryKey);
+      const successor = nextClient.getQueryData<RealmPageQueryResult>(queryKey);
       const successorQuery = nextClient.getQueryCache().find({ queryKey, exact: true });
       expect(replaced).toBe(true);
       expect(successor?.page.space.title).toBe('Predecessor 1');
@@ -977,21 +990,21 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     const nextClient = testClient();
     client = nextClient;
     nextClient.setQueryData(sessionQuery.queryKey, viewer());
-    const read = deferred<SpacePageData>();
+    const read = deferred<RealmPageData>();
     pageReader = async () => read.promise;
-    const admission = captureSpacePageAdmission(nextClient, {
+    const admission = captureRealmPageAdmission(nextClient, {
       target: pageTarget(),
       locale: 'en',
       credentialMode: 'session',
     });
-    const query = nextClient.fetchQuery(spaceQuery(address, 'en', 'session', admission));
+    const query = nextClient.fetchQuery(addressedRealmQuery(address, 'en', 'session', admission));
     await tick();
     expect(calls.pages).toHaveLength(1);
     nextClient.setQueryData(sessionQuery.queryKey, viewer('csrf-two'));
     // Resolve the deferred server response before awaiting its obsolete query completion.
     read.resolve(pageFor(address, false, 'session'));
     await expect(query).rejects.toThrow('obsolete visit');
-    expect(nextClient.getQueryData(spaceQuery(address, 'en', 'session').queryKey)).toBeUndefined();
+    expect(nextClient.getQueryData(addressedRealmQuery(address, 'en', 'session').queryKey)).toBeUndefined();
   });
 
   test('current signed-in page results render under their exact session observation and ordinary rerenders preserve them', async () => {
@@ -1193,13 +1206,13 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     const nextClient = testClient();
     client = nextClient;
     nextClient.setQueryData(sessionQuery.queryKey, signedOut());
-    const admission = captureSpacePageAdmission(nextClient, {
+    const admission = captureRealmPageAdmission(nextClient, {
       target: pageTarget(),
       locale: 'en',
       credentialMode: 'anonymous',
     });
     const routePage = pageFor(address, false);
-    const bound = await nextClient.fetchQuery(spaceQuery(address, 'en', 'anonymous', admission));
+    const bound = await nextClient.fetchQuery(addressedRealmQuery(address, 'en', 'anonymous', admission));
     const pageAdmission = bound.admission;
     const initial = { items: [board()], next: 'old-cursor', unavailable: 0, credentialMode: 'anonymous' as const };
     const read = async (input: { cursor?: string; credentialMode: 'anonymous' | 'session' }) => {
@@ -1207,7 +1220,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       return { kind: 'page' as const, items: [], next: null, unavailable: 0 };
     };
     await mount(
-      <SpacePageLifetimeHost
+      <RealmPageLifetimeHost
         page={routePage}
         admission={pageAdmission}
         target={pageTarget()}
@@ -1215,7 +1228,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         credentialMode="anonymous"
       >
         <ShelfProbe initial={initial} read={read} />
-      </SpacePageLifetimeHost>,
+      </RealmPageLifetimeHost>,
       { queryClient: nextClient },
     );
     const saved = latestShelfProbe!;
@@ -1225,7 +1238,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     });
     expect(host.textContent).toContain('Current update');
     await repaint(
-      <SpacePageLifetimeHost
+      <RealmPageLifetimeHost
         page={routePage}
         admission={pageAdmission}
         target={pageTarget('another-space')}
@@ -1233,7 +1246,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         credentialMode="anonymous"
       >
         <ShelfProbe initial={initial} read={read} />
-      </SpacePageLifetimeHost>,
+      </RealmPageLifetimeHost>,
     );
     await act(async () => {
       await saved.load();
@@ -1245,7 +1258,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
 
     // The same admission cannot be rebound after a real unmount/remount; a new route read is required.
     await mount(
-      <SpacePageLifetimeHost
+      <RealmPageLifetimeHost
         page={routePage}
         admission={pageAdmission}
         target={pageTarget()}
@@ -1253,7 +1266,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         credentialMode="anonymous"
       >
         <ShelfProbe initial={initial} read={read} />
-      </SpacePageLifetimeHost>,
+      </RealmPageLifetimeHost>,
       { queryClient: nextClient },
     );
     expect(host.textContent).not.toContain('Original board');
@@ -1266,16 +1279,16 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
 
     const localeClient = testClient();
     localeClient.setQueryData(sessionQuery.queryKey, signedOut());
-    const localeAdmission = captureSpacePageAdmission(localeClient, {
+    const localeAdmission = captureRealmPageAdmission(localeClient, {
       target: pageTarget(),
       locale: 'en',
       credentialMode: 'anonymous',
     });
-    const localeRead = await localeClient.fetchQuery(spaceQuery(address, 'en', 'anonymous', localeAdmission));
+    const localeRead = await localeClient.fetchQuery(addressedRealmQuery(address, 'en', 'anonymous', localeAdmission));
     const localePage = localeRead.page;
     const boundLocaleAdmission = localeRead.admission;
     await mount(
-      <SpacePageLifetimeHost
+      <RealmPageLifetimeHost
         page={localePage}
         admission={boundLocaleAdmission}
         target={pageTarget()}
@@ -1283,12 +1296,12 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         credentialMode="anonymous"
       >
         <ShelfProbe initial={initial} read={read} />
-      </SpacePageLifetimeHost>,
+      </RealmPageLifetimeHost>,
       { queryClient: localeClient },
     );
     const localeSaved = latestShelfProbe!;
     await repaint(
-      <SpacePageLifetimeHost
+      <RealmPageLifetimeHost
         page={localePage}
         admission={boundLocaleAdmission}
         target={pageTarget()}
@@ -1296,7 +1309,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         credentialMode="anonymous"
       >
         <ShelfProbe initial={initial} read={read} />
-      </SpacePageLifetimeHost>,
+      </RealmPageLifetimeHost>,
     );
     expect(host.textContent).not.toContain(title);
     await act(async () => {
@@ -1342,8 +1355,8 @@ test('the admitted Space keeps acknowledged membership focus on its header contr
   const nextClient = testClient();
   nextClient.setQueryData(sessionQuery.queryKey, viewer());
   await mountFileRoute(
-    fileRouteTree(spaceRoute, '/spaces/$address'),
-    `/spaces/${address}?node=boards&cursor=original%2Fwindow#realm-board-${boardId}`,
+    fileRouteTree(spaceRoute, '/realms/by-address/$address'),
+    `/realms/by-address/${address}?node=boards&cursor=original%2Fwindow#realm-board-${boardId}`,
     nextClient,
   );
   await settle();
@@ -1417,12 +1430,12 @@ test('the mounted Realm return reads only its selected native window and keeps p
 
 test('replacement and removed carriers retire pending shelf return and detached links', async () => {
   const original = pageFor(address);
-  await mount(<SpacePage page={original} />, { session: signedOut() });
+  await mount(<RealmPage page={original} />, { session: signedOut() });
   const pending = deferred<ShelfPage<RealmBoard>>();
   boardReader = async () => pending.promise;
   const detached = host.querySelector<HTMLAnchorElement>(`#realm-board-${boardId} a`)!;
   await act(async () => click(m.realm_boards_more()));
-  await repaint(<SpacePage page={pageFor(address, false)} />);
+  await repaint(<RealmPage page={pageFor(address, false)} />);
   expect(detached.isConnected).toBe(false);
   expect(host.querySelector(`a[href*="${boardId}"]`)).toBeNull();
   await act(async () =>
@@ -1430,20 +1443,20 @@ test('replacement and removed carriers retire pending shelf return and detached 
   );
   expect(host.textContent).not.toContain('Retired return');
   expect(host.querySelector('#realm-boards-heading')).toBeNull();
-  await repaint(<SpacePage page={pageFor(address)} />);
+  await repaint(<RealmPage page={pageFor(address)} />);
   expect(host.textContent).toContain('Original board');
   expect(host.textContent).not.toContain('Retired return');
 });
 
 test('the Community visit consumes supplied reading and navigation capabilities without constructing producer adapters', async () => {
-  const { RealmShelf: CapabilityShelf } = await import('../src/community/space-page');
+  const { RealmShelf: CapabilityShelf } = await import('../src/community/realm-page');
   type Application = import('../src/community/contract/visit').CommunityVisitApplication;
   const supplied: Array<{ shelf: string; cursor?: string }> = [];
   const handedOff: string[] = [];
   const application: Application = {
     session: signedOut(),
     locale: 'en',
-    href: `/en/spaces/${address}`,
+    href: `/en/realms/by-address/${address}`,
     operationsIdentity: undefined,
     reading: () => ({
       requireReaderOrigin: false,
@@ -1475,9 +1488,12 @@ test('the Community visit consumes supplied reading and navigation capabilities 
     ResourceAccess: () => null,
     Departure: ({ children }) => children,
   };
-  await mount(<CapabilityShelf application={application} realm={realmHome()} returnTo={`/en/spaces/${address}`} />, {
-    session: signedOut(),
-  });
+  await mount(
+    <CapabilityShelf application={application} realm={realmHome()} returnTo={`/en/realms/by-address/${address}`} />,
+    {
+      session: signedOut(),
+    },
+  );
   expect(supplied).toEqual([]);
   await act(async () => click(m.realm_boards_more()));
   await settle();
@@ -1500,6 +1516,6 @@ test('the Community visit consumes supplied reading and navigation capabilities 
   ]);
   expect(works[1]!.querySelector('a')?.getAttribute('href')).toBe(`/supplied/${id(91)}?realm=${realmId}`);
   expect(handedOff).toContain(
-    `/en/spaces/${address}?node=publications&cursor=publication-cursor-one#realm-publication-${id(91)}`,
+    `/en/realms/by-address/${address}?node=publications&cursor=publication-cursor-one#realm-publication-${id(91)}`,
   );
 });

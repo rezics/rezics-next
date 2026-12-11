@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KernelClient } from '@rezics/client';
-import { loadMyRealms } from '../src/community/space';
+import { loadMyRealms } from '../src/community/realm-page-model';
 import memberships from '../src/kernel/recorded/my-realms.json';
 import { ExistingReviewNotice, SignInPrompt } from '../src/threads/write-prompts';
 import { subjectPublicationHref } from '../src/features/pages/subject-community-navigation';

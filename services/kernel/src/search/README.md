@@ -324,10 +324,10 @@ owner state before allowing fresh contributions; old contributions never return.
 
 ## HTTP response families
 
-`http/discovery/` separates Subject, Account, Collection, Review and Space schemas, native identity admission and
+`http/discovery/` separates Subject, Account, Collection, Review and Realm schemas, native identity admission and
 detached serialization. `page.ts` composes the closed union and preserves page byte budgets, duplicate identity
 checks and the ordered private overlay admission before cursor signing. `viewer-overlays.ts` binds Library facts
-and follows to the exact public rows; native Library, Rating, work-context and Space contracts remain their owners.
+and follows to the exact public rows; native Library, Rating, work-context and Realm contracts remain their owners.
 
 Collection discovery follow controls retain Library's exact native intent through transport uncertainty. Only an
 explicit retry may resend it with the same target, direction, key and reader/credential binding. Definitive denial
@@ -2107,7 +2107,7 @@ foreign reads. Private Collection/Account advice shares two home snapshots, <=K 
 32768 serialized bytes, inside the existing 65536-byte private page allowance. These are finite derived bounds,
 independent of unrelated populations of 256/1024/4096; focused native growth cases pin fixed selected-page reads.
 
-The mounted Search host owns Account Follow controls alongside Collection/Space controls. Reader, credential,
+The mounted Search host owns Account Follow controls alongside Collection and Realm controls. Reader, credential,
 locale, executed query, disclosure and source replacement retire advice, pending commands and feedback permanently.
 Public biography remains separate from the private envelope. The existing Library control and transport retain
 idempotency operands and uncertain-write recovery. Generated OpenAPI/client publication belongs to integration.
@@ -2845,32 +2845,18 @@ bounded reader cache; mixed likewise retains four generation readers by LRU (in-
 is at most 36 UTF-8 JSON bytes (`freshness` object plus separator), constant per page, without consumer, partition,
 backlog, raw event time or relay detail. Existing request deadlines and result fan-out limits are unchanged.
 
-### Space entry composition and Cost
+### Realm entry composition
 
-The mixed aggregate includes current Community `presentation` on Space summaries and a private
-`spaceEntries` envelope bound to the actual reader (null for anonymous). Rows retain page order and
-exact Space identity, with a separate admitted destination, entry/admission advice and Space follow
-observation. Carried Realm identity is obtained only from Community's occupied-slot producer.
-Concealed/removed carriers, stale claims or changed final source bindings restart disclosure;
-optional action/media/follow failures retain explicit unavailable states where public identity is
-still admitted. No Global fallback, counts, private rules or membership census are returned.
+The mixed aggregate includes Community's current Realm `presentation` and a private `realmEntries` envelope
+bound to the actual reader. Each row retains the Realm ID and its current destination, entry advice, join advice
+and follow observation. A changed Realm, address or source binding restarts disclosure. Optional action, media
+and follow failures have explicit unavailable states. Anonymous readers receive sign-in advice.
 
-Decision: Space entry composes Library's published `readFollowDiscovery` adapter using exact native
-source hashes and rechecks its snapshot during final disclosure. It never substitutes Realm follows.
-Allowed/disabled advice comes from the current follow/unfollow operation; unavailable native reads
-remain explicitly unavailable. Anonymous readers receive sign-in advice. The Library writer and
-Realm membership/rules flows remain native.
-
-Incremental Cost is finite: S ≤ 100 Space hits, R ≤ S carried Realms, at most 2S native action resources
-in two batches per observation, R selected native avatars, and two complete observations around
-final disclosure. Community's documented full-key/LIMIT bounds apply; its transactions end before
-foreign preparation. Library adds two calls, each with two bounded account-home snapshots,
-for at most S full-key follow seeks per snapshot; Space source bindings are SHA-256 hashes. Presentation identity names are at most 1024 characters, addresses 256, and
-avatars expose a single admitted format/width (≤ 2560) rather than all media metadata. Serialized
-entry rows plus presentation are capped at 524288 UTF-8 bytes; the private envelope additionally
-fits the existing shared 65536-byte private-page allowance. Overflow cannot become a partial
-following census. Aggregate responses use `Cache-Control: private, no-store`. Existing source,
-credential, release, population and final-disclosure fences still apply after composition.
+Search asks Library for exact Realm follow edges with the hash of each native Realm observation and rechecks the
+answer at final disclosure. Each observation submits up to 100 Realm keys. Community supplies at most one
+selected avatar per key and a current viewer-action batch. Library reads the bounded account-home edge set before
+and after its action observation. The final response limits presentation and entries to 524288 UTF-8 bytes and
+the private envelope to 65536 bytes. Aggregate responses use `Cache-Control: private, no-store`.
 
 ## Credited-name projection consumer
 

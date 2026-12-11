@@ -39,7 +39,7 @@ const options: DiscoveryRegistryOptions = {
 const registry = createDiscoveryRegistry(options);
 const collectionKey: SecondScopeDiscoveryKey = { owner: 'commerce', kind: 'collection', route, id: nativeId };
 const reviewKey: SecondScopeDiscoveryKey = { owner: 'content', kind: 'review', route, id: nativeId };
-const spaceKey: SecondScopeDiscoveryKey = { owner: 'content', kind: 'space', route, id: nativeId };
+const spaceKey: SecondScopeDiscoveryKey = { owner: 'content', kind: 'realm', route, id: nativeId };
 const collectionObservation: SecondScopeDiscoveryObservation = {
   owner: 'commerce',
   snapshot: {
@@ -77,15 +77,15 @@ const contentObservation: SecondScopeDiscoveryObservation = {
         key: spaceKey,
         revision,
         sourceVersion: null,
-        names: ['Public Space'],
+        names: ['Public Realm'],
         descriptions: ['Public summary'],
-        nameSort: 'space',
+        nameSort: 'realm',
       },
     ],
   },
 };
 
-test('Collection, review and Space snapshots share canonical format 1 with exact native keys and versions', () => {
+test('Collection, review and Realm snapshots share canonical format 1 with exact native keys and versions', () => {
   const collectionActions = secondScopeDiscoveryDocumentActions(registry, collectionObservation, [collectionKey]);
   const contentActions = secondScopeDiscoveryDocumentActions(registry, contentObservation, [spaceKey, reviewKey]);
   expect(collectionActions[0]).toMatchObject({
@@ -116,7 +116,7 @@ test('Collection, review and Space snapshots share canonical format 1 with exact
     ].sort(),
   );
   expect(contentActions.map((action) => action.id)).toEqual([
-    'discovery-v1:space:018f0000-0000-7000-8000-00a000000001',
+    'discovery-v1:realm:018f0000-0000-7000-8000-00a000000001',
     'discovery-v1:review:018f0000-0000-7000-8000-00a000000001',
   ]);
   const review = contentActions[1]!;
@@ -153,7 +153,7 @@ test('Collection, review and Space snapshots share canonical format 1 with exact
   expect((mapping._meta as unknown as Record<string, unknown>).second_scope_kinds).toEqual({
     collection: 'commerce',
     review: 'content',
-    space: 'content',
+    realm: 'content',
   });
 });
 
@@ -182,18 +182,18 @@ test('incomplete, foreign and expanded documents fail before indexing or hit dis
   ).toThrow();
   expect(() =>
     secondScopeDiscoveryDocumentActions(registry, collectionObservation, [
-      { ...collectionKey, kind: 'space' } as unknown as SecondScopeDiscoveryKey,
+      { ...collectionKey, kind: 'realm' } as unknown as SecondScopeDiscoveryKey,
     ]),
   ).toThrow();
   expect(() =>
     parseDiscoveryDocumentKey(registry, 'discovery-v1:%73pace:018f0000-0000-7000-8000-00a000000001'),
   ).toThrow();
-  expect(() => parseDiscoveryDocumentKey(registry, 'discovery-v1:space:not-a-native-id')).toThrow();
+  expect(() => parseDiscoveryDocumentKey(registry, 'discovery-v1:realm:not-a-native-id')).toThrow();
 
   const [spaceAction] = secondScopeDiscoveryDocumentActions(registry, contentObservation, [spaceKey, reviewKey]);
-  if (!spaceAction || spaceAction.op !== 'index') throw new Error('Expected a Space document');
+  if (!spaceAction || spaceAction.op !== 'index') throw new Error('Expected a Realm document');
   expect(spaceAction.document.revision).toBe(revision.toString());
-  expect(spaceAction.document.names).toEqual(['Public Space']);
+  expect(spaceAction.document.names).toEqual(['Public Realm']);
   expect(spaceAction.document.descriptions).toEqual(['Public summary']);
   const privateField = { ...spaceAction.document, realmVotes: [{ voter: nativeId, score: 5 }] };
   expect(() => validateDiscoveryDocumentFormat(registry, privateField)).toThrow();

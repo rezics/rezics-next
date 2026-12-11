@@ -120,18 +120,7 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.value).toEqual({ grant: body });
 }
 
-async function createSpace(title: string) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: `${title} summary` },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space as { spaceId: string; headRevisionId: string };
-}
-
 async function createRealm(
-  spaceId: string,
   visibility: 'public' | 'protected',
   contextId = classificationContext.id,
   title = `${visibility} Realm`,
@@ -139,7 +128,7 @@ async function createRealm(
   return call('POST', '/v1/realms', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: { spaceId, title, summary: `${title} summary`, visibility, contextId },
+    body: { title, summary: `${title} summary`, visibility, contextId },
   });
 }
 
@@ -178,8 +167,7 @@ async function subject() {
 }
 
 async function fixture(visibility: 'public' | 'protected' = 'public') {
-  const space = await createSpace('Publication host');
-  const created = await createRealm(space.spaceId, visibility);
+  const created = await createRealm(visibility);
   expect(created.response.status).toBe(201);
   const realm = created.value.realm as Realm;
   return { realm, subjectId: await subject(), path: `/v1/realms/${realm.realmId}/publications` };
@@ -279,7 +267,7 @@ beforeAll(async () => {
   moderator = await person('publication_moderator', scopes);
   await bootstrapGovernance(pool, governance.accountId);
   await bootstrapRelease(pool, bundledRelease);
-  await grant(owner.accountId, ['context:create', 'realm:create', 'space:create', 'subject:create']);
+  await grant(owner.accountId, ['context:create', 'realm:create', 'subject:create']);
   const context = await call('POST', '/v1/contexts', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),

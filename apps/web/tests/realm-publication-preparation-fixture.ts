@@ -21,10 +21,9 @@ export function preparationFixture(
       preparation: {
         realm: {
           realmId,
-          spaceId: realmId,
+
           contextId: realmId,
           title: { state: 'available', value: 'Selected Realm' },
-          hostTitle: { state: 'available', value: 'Selected host' },
         },
         subject: {
           originalId: subjectId,

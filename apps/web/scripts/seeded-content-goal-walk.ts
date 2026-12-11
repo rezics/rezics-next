@@ -89,7 +89,6 @@ type Showcase = {
   collections: { id: string }[];
 };
 type CreatedCommunity = {
-  spaceId: string;
   realmId: string;
   boardId: string;
   threadId: string;
@@ -385,20 +384,10 @@ async function readShowcase(): Promise<Showcase> {
 }
 
 async function provisionCommunity(stack: Stack, developer: Persona, workId: string): Promise<CreatedCommunity> {
-  const space = requireStatus(
-    await kernel(stack, 'POST', '/v1/spaces', {
-      bearer: developer.bearer,
-      body: { title: 'Content walk Space', summary: 'Public Space for the Content Goal walk' },
-    }),
-    'space create',
-    201,
-  ).space as Json;
-  const spaceId = asId(space.spaceId, 'space');
   let realm = requireStatus(
     await kernel(stack, 'POST', '/v1/realms', {
       bearer: developer.bearer,
       body: {
-        spaceId,
         title: 'Content walk Realm',
         summary: 'Public discussion Realm for the Content Goal walk',
         visibility: 'public',
@@ -472,7 +461,6 @@ async function provisionCommunity(stack: Stack, developer: Persona, workId: stri
   if (published.status !== 201 && published.status !== 409)
     throw new Error(`publication returned HTTP ${published.status}`);
   return {
-    spaceId,
     realmId,
     boardId: asId(board.id, 'board'),
     threadId: asId(thread.id ?? thread.threadId, 'thread'),
@@ -909,7 +897,6 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
 
 async function walkRealmsAndSpaces(context: WalkContext): Promise<Json> {
   const { stack, developer, member, community } = context;
-  requireStatus(await kernel(stack, 'GET', `/v1/spaces/${community.spaceId}`), 'anonymous space');
   requireStatus(await kernel(stack, 'GET', `/v1/realms/${community.realmId}`), 'anonymous realm');
   const join = await kernel(stack, 'POST', `/v1/realms/${community.realmId}/membership`, { bearer: member.bearer });
   if (join.status !== 202 && join.status !== 200 && join.status !== 409)

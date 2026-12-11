@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
-import { checkInSpaceId, checkInSubjectFromInput } from '../src/features/check-in/address';
+import { checkInRealmId, checkInSubjectFromInput } from '../src/features/check-in/address';
 
 const origin = 'https://rezics.test';
 const subject = '0351eac8-865a-7cb0-b5c6-001000000001';
 
-test('a Space hint accepts only one routed UUID', () => {
-  const space = '0351eac8-865a-8cb0-b5c6-001000000001';
-  expect(checkInSpaceId(space.toUpperCase())).toBe(space);
-  for (const input of [undefined, [space], `/spaces/${space}`, ` ${space}`, space.replace('-8cb0-', '-4cb0-')]) {
-    expect(checkInSpaceId(input)).toBeUndefined();
+test('a Realm hint accepts only one routed UUID', () => {
+  const realm = '0351eac8-865a-8cb0-b5c6-001000000001';
+  expect(checkInRealmId(realm.toUpperCase())).toBe(realm);
+  for (const input of [undefined, [realm], `/realms/${realm}`, ` ${realm}`, realm.replace('-8cb0-', '-4cb0-')]) {
+    expect(checkInRealmId(input)).toBeUndefined();
   }
 });
 

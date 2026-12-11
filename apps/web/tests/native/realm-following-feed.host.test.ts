@@ -67,7 +67,7 @@ async function createAddressedRealm() {
   );
   const address = `reader-realm-${suffix}`;
   await write('bob', `/v1/spaces/${space.spaceId}/address`, { address }, current.space.headRevisionId);
-  return { realm, space, address, suffix };
+  return { realm, address, suffix };
 }
 
 nativeTest(
@@ -99,7 +99,7 @@ nativeTest(
     const journey = await auth.signIn('alice', { returnTo: realmPath });
     const realmPage = journey.continueOnPage();
     realmPage.setDefaultTimeout(30_000);
-    await realmPage.waitForURL((url) => url.pathname === `/en/spaces/${address}`);
+    await realmPage.waitForURL((url) => url.pathname === `/en/realms/by-address/${address}`);
     const membership = realmPage.locator('[data-member-state="none"]');
     await membership.waitFor({ state: 'visible' });
     const subscriptions = async () =>
@@ -197,7 +197,7 @@ nativeTest(
     const viewer = 'editor';
     const { realm, space, address } = await createAddressedRealm();
     const { realmId } = realm;
-    const realmUrl = new URL(`/en/spaces/${address}`, stack.web).href;
+    const realmUrl = new URL(`/en/realms/by-address/${address}`, stack.web).href;
     const followPath = `/v1/follows/${space.spaceId}`;
     const membershipPath = `/v1/realms/${realmId}/membership`;
     const readMembership = () =>

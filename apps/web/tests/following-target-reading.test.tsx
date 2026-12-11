@@ -8,7 +8,7 @@ test('Zone opening uses only its supplied destination and visible identity', () 
   const destinations: MineFollow['destination'][] = [
     undefined,
     { kind: 'unavailable' },
-    { kind: 'space', spaceId, address: 'not-a-zone' },
+    { kind: 'realm', realmId: spaceId, address: 'not-a-zone' },
     { kind: 'realm', realmId },
   ];
   for (const destination of destinations)
@@ -46,10 +46,10 @@ test('a mixed twenty-row page inspects supplied Subject, Collection, Zone and mi
   const subject = follow('subject', 'subject-id');
   const collection = follow('collection', 'collection-id');
   const zone = { ...follow('zone', 'zone-target'), destination: { kind: 'zone' as const, zoneId: realmId } };
-  const missing = { ...follow('space', 'missing-id'), target: null };
+  const missing = { ...follow('realm', 'missing-id'), target: null };
   const suppliedSpace = {
-    ...follow('space', spaceId),
-    destination: { kind: 'space' as const, spaceId, address: 'quiet / reading' },
+    ...follow('realm', spaceId),
+    destination: { kind: 'realm' as const, realmId: spaceId, address: 'quiet / reading' },
     actions: {
       status: 'available' as const,
       resourceType: 'community.realm' as const,
@@ -64,7 +64,7 @@ test('a mixed twenty-row page inspects supplied Subject, Collection, Zone and mi
     zone,
     missing,
     ...Array.from({ length: 15 }, (_, i) =>
-      follow((['space', 'subject', 'collection'] as const)[i % 3]!, `mixed-${i}`),
+      follow((['realm', 'subject', 'collection'] as const)[i % 3]!, `mixed-${i}`),
     ),
   ];
   const h = await mountFollowing(page(...follows), async (input) => {
@@ -79,7 +79,7 @@ test('a mixed twenty-row page inspects supplied Subject, Collection, Zone and mi
       ),
     ).toEqual(follows.map((row) => row.targetType));
     expect(h.host.querySelector<HTMLAnchorElement>(`[data-follow-target-type="space"] a`)?.getAttribute('href')).toBe(
-      '/en/spaces/quiet%20%2F%20reading',
+      '/en/realms/by-address/quiet%20%2F%20reading',
     );
     expect(h.host.querySelector(`[data-follow-target-type="space"] a`)?.getAttribute('href')).not.toContain(spaceId);
     for (const row of [subject, collection, zone]) {
@@ -137,9 +137,9 @@ test('Collection exposure withdrawal retires retained links and inspection witho
 test('identity leads independent Open and Inspect controls; current prose precedes disclosed references and command meaning', async () => {
   let reads = 0;
   const supplied = {
-    ...follow('space'),
+    ...follow('realm'),
     reason: 'membership' as const,
-    destination: { kind: 'space' as const, spaceId, address: 'quiet-reading' },
+    destination: { kind: 'realm' as const, realmId: spaceId, address: 'quiet-reading' },
   };
   const h = await mountFollowing(page(supplied), async (input) => {
     reads++;
@@ -161,7 +161,7 @@ test('identity leads independent Open and Inspect controls; current prose preced
     const row = h.host.querySelector<HTMLElement>('[data-follow-target]')!;
     const open = row.querySelector<HTMLAnchorElement>('[data-content-item-slot="trailing"] a')!;
     expect(open.getAttribute('aria-label')).toBe('Open space title');
-    expect(open.getAttribute('href')).toBe('/en/spaces/quiet-reading');
+    expect(open.getAttribute('href')).toBe('/en/realms/by-address/quiet-reading');
     expect(open.closest('button')).toBeNull();
     expect(row.textContent).not.toContain('Required by membership');
     expect(row.textContent).not.toContain(spaceId);

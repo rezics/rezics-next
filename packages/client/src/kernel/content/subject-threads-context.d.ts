@@ -20,7 +20,6 @@ export type SubjectThreadContext = Readonly<{
         kind: 'realm';
         id: string;
         title: string;
-        spaceId: string;
         headRevisionId: string;
     }>;
     kind: 'discussion' | 'review';

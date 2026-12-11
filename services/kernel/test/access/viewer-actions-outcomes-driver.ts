@@ -89,7 +89,7 @@ export async function createViewerActionsDriver(): Promise<NativeViewerActionsDr
   let consent: ConsentServer | undefined;
   let worker: Bun.Subprocess | undefined;
   let work: WorkClient | undefined;
-  let realmTemplate: { spaceId: string; contextId: string };
+  let realmTemplate: { contextId: string };
   const fixtureSpies: { mockRestore(): void }[] = [];
   const context = () => ({ pool: db!.pool, deadline: Date.now() + 30000 });
   // The fixture owns this executor. Drain it before observations so background
@@ -215,10 +215,8 @@ export async function createViewerActionsDriver(): Promise<NativeViewerActionsDr
     return resource;
   }
   async function unrelatedRealm() {
-    const space = (await (await command(staff, '/v1/spaces', { title: 'Unrelated viewer Space' })).json()).space;
     const response = await command(staff, '/v1/realms', {
       ...realmTemplate,
-      spaceId: space.spaceId,
       title: 'Unrelated viewer Realm',
       visibility: 'public',
     });
@@ -519,18 +517,6 @@ export async function createViewerActionsDriver(): Promise<NativeViewerActionsDr
           f.realm.id,
         ])
       ).rows[0]!;
-      const space = (
-        await db!.pool.query('SELECT * FROM community.space WHERE route=$1 AND space_id=$2', [
-          realm.route,
-          realm.space_id,
-        ])
-      ).rows[0]!;
-      const spaceRevision = (
-        await db!.pool.query('SELECT * FROM community.space_revision WHERE route=$1 AND revision_id=$2', [
-          space.route,
-          space.head_revision_id,
-        ])
-      ).rows[0]!;
       await seedGrowth(
         db!,
         {
@@ -542,9 +528,7 @@ export async function createViewerActionsDriver(): Promise<NativeViewerActionsDr
               organization = newId(route),
               transaction = newId(route);
             const realmId = newId(realm.route),
-              revisionId = newId(realm.route),
-              spaceId = newId(space.route),
-              spaceRevisionId = newId(space.route);
+              revisionId = newId(realm.route);
             if (ordinal < 128 * 16) supportGrantResources[ordinal] = ref('viewer_fixture.item', id);
             const authority = {
               route,
@@ -669,16 +653,7 @@ export async function createViewerActionsDriver(): Promise<NativeViewerActionsDr
                       },
                     ]
                   : [],
-              'community.space':
-                ordinal < 1024 ? [{ ...space, space_id: spaceId, head_revision_id: spaceRevisionId }] : [],
-              'community.space_revision':
-                ordinal < 1024
-                  ? [{ ...spaceRevision, space_id: spaceId, revision_id: spaceRevisionId, predecessor: null }]
-                  : [],
-              'community.realm':
-                ordinal < 1024
-                  ? [{ ...realm, space_id: spaceId, realm_id: realmId, head_revision_id: revisionId }]
-                  : [],
+              'community.realm': ordinal < 1024 ? [{ ...realm, realm_id: realmId, head_revision_id: revisionId }] : [],
               'community.realm_revision':
                 ordinal < 1024 ? [{ ...revision, realm_id: realmId, revision_id: revisionId, predecessor: null }] : [],
             };
@@ -716,13 +691,11 @@ export async function createViewerActionsDriver(): Promise<NativeViewerActionsDr
         const first = await collection(curator),
           other = await collection(stranger);
         const hidden = await command(curator, '/v1/collections', { title: 'Private', visibility: 'private' });
-        const space = (await (await command(staff, '/v1/spaces', { title: 'Viewer Space' })).json()).space;
         const classification = (
           await (await command(staff, '/v1/contexts', { labels: { en: 'Viewer classification' } })).json()
         ).context;
-        realmTemplate = { spaceId: space.spaceId, contextId: classification.id };
+        realmTemplate = { contextId: classification.id };
         const realmResponse = await command(staff, '/v1/realms', {
-          spaceId: space.spaceId,
           contextId: classification.id,
           title: 'Viewer Realm',
           visibility: 'public',

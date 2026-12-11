@@ -47,7 +47,7 @@ function rules(body: DocumentSnapshot, revision = 50) {
 function community(ruleSlot: Rules) {
   return {
     realmId,
-    spaceId: id(2),
+
     contextId: id(3),
     name: 'Atlas Readers',
     description: '',
@@ -214,7 +214,11 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
   const Composition = route.NewThreadComposition;
   let props = {
     board: boardFor(purpose, rules(fromPlainText('First revision text.', 'text'))),
-    publication: { kind: purpose === 'reviews' ? 'review' as const : 'discussion' as const, placeId: realmId, subjectId: id(71) },
+    publication: {
+      kind: purpose === 'reviews' ? ('review' as const) : ('discussion' as const),
+      placeId: realmId,
+      subjectId: id(71),
+    },
     idempotencyKey: id(70),
     readerAdmission,
     presetSubject: id(71),

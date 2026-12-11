@@ -8,7 +8,7 @@ import { decodeCursor, encodeCursor } from './feed-source-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { feedSnapshot } from './feed-snapshot.ts';
 
-export type FeedActivityTarget = Readonly<{ type: 'subject' | 'collection' | 'space' | 'realm_category'; id: string }>;
+export type FeedActivityTarget = Readonly<{ type: 'subject' | 'collection' | 'realm' | 'realm_category'; id: string }>;
 export type FeedActivityObject =
   | Readonly<{ owner: 'content'; kind: 'thread' | 'post'; route: number; id: string; threadId: string }>
   | Readonly<{ owner: 'semantic'; kind: string; route: number; id: string; realmId: string; publicationId: string }>
@@ -51,7 +51,7 @@ export function validateActivity(activity: ActivityRef): void {
     source.eventIndex >= 1000 ||
     partitionOf(object.owner === 'semantic' ? feedRoute(object.realmId) : object.route) !== source.partition ||
     feedRoute(object.id) !== object.route ||
-    !['subject', 'collection', 'space', 'realm_category'].includes(target.type) ||
+    !['subject', 'collection', 'realm', 'realm_category'].includes(target.type) ||
     (target.type === 'realm_category' &&
       (object.owner !== 'content' || object.kind !== 'thread' || object.id !== object.threadId)) ||
     !Number.isFinite(Date.parse(activity.occurredAt))

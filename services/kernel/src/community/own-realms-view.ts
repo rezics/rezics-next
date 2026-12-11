@@ -43,8 +43,7 @@ export async function hydrateOwnRealms(
       if (
         !presentation ||
         presentation.name !== current.realm.title ||
-        presentation.description !== current.realm.summary ||
-        presentation.spaceId !== current.source.spaceId
+        presentation.description !== current.realm.summary
       )
         throw new ProblemError('transaction_retry_exhausted');
       if (!current.membership) throw new ProblemError('transaction_retry_exhausted');
@@ -61,7 +60,6 @@ export async function hydrateOwnRealms(
             kind: 'realm' as const,
             realmId: current.realm.realmId,
           },
-          spaceId: current.source.spaceId,
           viewer: {
             ...current.viewer,
             membership: {

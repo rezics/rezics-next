@@ -19,7 +19,7 @@ import {
 } from './discovery';
 import { AccountResultRow } from './discovery-account-row';
 import { DiscoveryPublicRow } from './discovery-public-rows';
-import { SpaceEntryControls } from './space-entry/controls';
+import { RealmEntryControls } from './realm-entry/controls';
 import { creditRoles } from './character-person';
 import { WorkContextView } from './work-context/view';
 
@@ -272,12 +272,12 @@ export function DiscoveryResults({
           if (isPublicDiscoveryHit(hit)) {
             const summary = hit.summary;
             const actions =
-              summary.kind === 'space' || summary.kind === 'collection'
+              summary.kind === 'realm' || summary.kind === 'collection'
                 ? renderPersonal?.(hit, summary.value.title)
                 : undefined;
             const entry =
-              summary.kind === 'space' && state.page.spaceEntries?.reader === null
-                ? state.page.spaceEntries.rows.find((row) => row.id === hit.key.id)
+              summary.kind === 'realm' && state.page.realmEntries?.reader === null
+                ? state.page.realmEntries.rows.find((row) => row.id === hit.key.id)
                 : undefined;
             return (
               <li key={discoveryKey(hit)} className="min-w-0 space-y-2 py-3 first:pt-0">
@@ -285,8 +285,8 @@ export function DiscoveryResults({
                   hit={hit}
                   actions={
                     actions ??
-                    (summary.kind === 'space' ? (
-                      <SpaceEntryControls
+                    (summary.kind === 'realm' ? (
+                      <RealmEntryControls
                         id={hit.key.id}
                         row={entry}
                         locale={locale}

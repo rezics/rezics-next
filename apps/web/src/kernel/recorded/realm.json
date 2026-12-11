@@ -2,7 +2,7 @@
   "status": 200,
   "realm": {
     "realmId": "01a1a000-0000-7000-8000-000000000002",
-    "spaceId": "01a1a000-0000-7000-8000-000000000001",
+    "address": "quiet-novel-club",
     "state": "active",
     "visibility": "public",
     "contextId": "01a1a000-0000-7000-8000-000000000005",

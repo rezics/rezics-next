@@ -8514,7 +8514,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                     botToken?: string;
                     target: {
                         id: string;
-                        kind: "account" | "post" | "realm" | "space" | "subject" | "thread";
+                        kind: "account" | "post" | "realm" | "subject" | "thread";
                     };
                     reason: "illegal" | "inappropriate" | "off_topic" | "other" | "spam";
                     evidence?: string;
@@ -8662,7 +8662,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                 id: string;
                                 target: {
                                     id: string;
-                                    kind: "account" | "post" | "realm" | "space" | "subject" | "thread";
+                                    kind: "account" | "post" | "realm" | "subject" | "thread";
                                 };
                                 revisionId: string | null;
                                 reason: string;
@@ -8919,7 +8919,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                             cursor?: string;
                             limit?: string | number;
                             status?: "all" | "pending" | "resolved";
-                            targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
+                            targetKind?: "all" | "board" | "post" | "realm" | "subject" | "thread";
                             order?: "newest" | "oldest";
                             kind: "discussion" | "review";
                         };
@@ -9043,7 +9043,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                             cursor?: string;
                             limit?: string | number;
                             status?: "all" | "pending" | "resolved";
-                            targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
+                            targetKind?: "all" | "board" | "post" | "realm" | "subject" | "thread";
                             order?: "newest" | "oldest";
                         };
                         headers: unknown;
@@ -9166,7 +9166,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                             cursor?: string;
                             limit?: string | number;
                             status?: "all" | "pending" | "resolved";
-                            targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
+                            targetKind?: "all" | "board" | "post" | "realm" | "subject" | "thread";
                             order?: "newest" | "oldest";
                         };
                         headers: unknown;
@@ -9289,7 +9289,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                             cursor?: string;
                             status?: "all" | "pending" | "resolved";
                             order?: "newest" | "oldest";
-                            targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
+                            targetKind?: "account" | "all" | "board" | "post" | "realm" | "subject" | "thread";
                             limit?: string | number;
                         };
                         headers: unknown;
@@ -9309,129 +9309,6 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     transactionId: string;
                                     reporterId: string | null;
                                 }>[];
-                            };
-                            400: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            401: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            404: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            409: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            422: Response | {
-                                type: 'validation';
-                                code: 'validation';
-                                title: 'Validation Error';
-                                status: 422;
-                                detail?: string;
-                                on: string;
-                                found?: unknown;
-                                property?: string;
-                                expected?: unknown;
-                                errors?: {
-                                    message?: string;
-                                    [key: string]: unknown;
-                                }[];
-                            };
-                            500: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            };
-                            503: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                        };
-                        error: never;
-                    };
-                };
-            };
-        };
-    };
-} & {
-    v1: {
-        spaces: {
-            ":spaceId": {
-                reports: {
-                    get: {
-                        body: unknown;
-                        params: {
-                            spaceId: string;
-                        };
-                        query: {
-                            cursor?: string;
-                            limit?: string | number;
-                            status?: "all" | "pending" | "resolved";
-                            targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
-                            order?: "newest" | "oldest";
-                        };
-                        headers: unknown;
-                        response: {
-                            200: {
-                                reports: Readonly<{
-                                    id: import("./model.ts").ReportId;
-                                    partition: number;
-                                    target: import("./reports.ts").ReportTarget;
-                                    revisionId: import("./model.ts").RevisionId | null;
-                                    reason: string;
-                                    evidence: string | null;
-                                    createdAt: string;
-                                    outcome: import("./reports.ts").ReportOutcome | null;
-                                    resolvedAt: string | null;
-                                    transactionId: string;
-                                    reporterId: string | null;
-                                }>[];
-                                next: string | null;
                             };
                             400: Response | {
                                 type: unknown;
@@ -9535,7 +9412,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                             cursor?: string;
                             limit?: string | number;
                             status?: "all" | "pending" | "resolved";
-                            targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
+                            targetKind?: "all" | "board" | "post" | "realm" | "subject" | "thread";
                             order?: "newest" | "oldest";
                         };
                         headers: unknown;
@@ -9655,7 +9532,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                         cursor?: string;
                         status?: "all" | "pending" | "resolved";
                         order?: "newest" | "oldest";
-                        targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
+                        targetKind?: "account" | "all" | "board" | "post" | "realm" | "subject" | "thread";
                         limit?: string | number;
                     };
                     headers: unknown;
@@ -16814,7 +16691,6 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                         kind: "realm";
                                         id: string;
                                         title: string;
-                                        spaceId: string;
                                         headRevisionId: string;
                                     };
                                     kind: "discussion" | "review";
@@ -16938,7 +16814,6 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                             kind: "realm";
                                             id: string;
                                             title: string;
-                                            spaceId: string;
                                             headRevisionId: string;
                                         };
                                         kind: "discussion" | "review";

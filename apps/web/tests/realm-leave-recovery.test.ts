@@ -5,11 +5,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { RealmLeaveRecovery } from '../src/community/realm-leave-recovery.tsx';
 import { classifyRealmLeaveFailure, realmLeaveReadResolves } from '../src/community/realm-leave-recovery';
 import { refreshRealmMembership } from '../src/community/realm-membership-queries';
-import { loadRealmMembership, loadSpacePage, requestRealmMembership } from '../src/community/space';
+import { loadRealmMembership, loadRealmPage, requestRealmMembership } from '../src/community/realm-page-model';
 import { loadAccess } from '../src/accounts/resource-access/data';
 import { readRealmClaim } from '../src/community/realm-claim-native';
 import { communityCurrentClaim, withCommunityCurrentClaim } from '../src/stories/community-current-claim';
-import space from '../src/kernel/recorded/space.json';
+import space from '../src/kernel/recorded/realm.json';
 import participation from '../src/kernel/recorded/realm-participation.json';
 
 const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000201';
@@ -201,17 +201,17 @@ test('positive community journeys share the page and current Realm source withou
     const request = new Request(input, init);
     delegated.push(request);
     const path = new URL(request.url).pathname;
-    if (path === `/v1/spaces/${source.spaceId}`) return Response.json(space);
-    if (path === '/v1/spaceAddresses/quiet-novel-club') return Response.json({ spaceId: source.spaceId });
+    if (path === `/v1/spaces/${source.realmId}`) return Response.json(space);
+    if (path === '/v1/spaceAddresses/quiet-novel-club') return Response.json({ spaceId: source.realmId });
     if (path.endsWith('/audiences') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
     if (path === `/v1/realms/${source.realmId}/participation`)
       return new Response(null, { status: participationStatus });
     return Response.json(problem(), { status: 403 });
   }) as typeof fetch);
   const client = createKernelClient('http://kernel.local', { fetch: recorded });
-  const page = await loadSpacePage(
+  const page = await loadRealmPage(
     client,
-    new Request('https://site.example/en/spaces/quiet-novel-club'),
+    new Request('https://site.example/en/realms/by-address/quiet-novel-club'),
     {},
     { address: 'quiet-novel-club' },
     'anonymous',

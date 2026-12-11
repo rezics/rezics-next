@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import * as v from 'valibot';
 import { ContextChoiceError, unavailableContextChoiceSource, type ContextChoiceSource } from './setup-context-picker';
-import type { SetupChoice, SetupFailure } from './space-setup';
+import type { SetupChoice, SetupFailure } from './realm-setup';
 
 type DirectoryGet = KernelClient['contexts']['get'];
 /** The producer admits at most 100; this consumer asks for one twenty-entry page without refill. */

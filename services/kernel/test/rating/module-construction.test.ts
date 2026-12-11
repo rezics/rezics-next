@@ -342,25 +342,14 @@ test('classification commands and projector use supplied execution without chang
 
 test('question identity is allocated inside its command once and replay still requires current manage authority', async () => {
   const realmId = newId(route),
-    spaceId = newId(route),
     revisionId = newId(route);
   const tx = await database.admin.connect();
   try {
     await tx.query('BEGIN');
     await tx.query(
-      `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-    VALUES($1,$2,'active',$3,$4,$5)`,
-      [route, spaceId, revisionId, at, accountId],
-    );
-    await tx.query(
-      `INSERT INTO community.space_revision(route,space_id,revision_id,predecessor,title,summary,created_at,author)
-    VALUES($1,$2,$3,NULL,'Rating construction','',$4,$5)`,
-      [route, spaceId, revisionId, at, accountId],
-    );
-    await tx.query(
-      `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-    VALUES($1,$2,$3,'active','public',$4,$5,$6,$7)`,
-      [route, realmId, spaceId, GLOBAL_CONTEXT, revisionId, at, accountId],
+      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+    VALUES($1,$2,'active','public',$3,$4,$5,$6)`,
+      [route, realmId, GLOBAL_CONTEXT, revisionId, at, accountId],
     );
     await tx.query(
       `INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)

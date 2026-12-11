@@ -222,7 +222,7 @@ test('Collection, review and Space rows keep native identity and omit missing en
   expect(homeFeedDestination(collectionRow('discovery'), 'en')).toBe(`/en/collections/${collectionId}`);
   expect(review.href).toContain(`/en/threads/${reviewId}`);
   expect(review.href).not.toContain('/subjects/');
-  expect(homeFeedDestination(spaceRow(), 'en')).toBe('/en/spaces/home-reading-room');
+  expect(homeFeedDestination(spaceRow(), 'en')).toBe('/en/realms/by-address/home-reading-room');
   const html = [collection, review, space].map((item) => renderToStaticMarkup(<ContentItem {...item} />));
   expect(html[0]).toContain('Collection');
   expect(html[0]).toContain('Books I come back to');

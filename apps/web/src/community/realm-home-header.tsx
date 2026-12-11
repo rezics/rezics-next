@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
-import type { RealmHome } from './space';
+import type { RealmHome } from './realm-page-model';
 import {
   CommunityAvatar,
   CommunityBanner,

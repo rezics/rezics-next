@@ -3,30 +3,26 @@ import { HomeFeed } from '../../../features/pages/home-feed';
 import type { FeedItem, FeedPage } from '../../../features/pages/home-feed-read';
 import { getLocale } from '../../../paraglide/runtime.js';
 
-const space = (id: string, address: string, realm?: { id: string; title: string | null } | null): FeedItem => ({
-  id: `discovery:content:${id}`,
+const realm = (id: string, title: string, address: string | null): FeedItem => ({
+  id: `discovery:community:${id}`,
   source: 'discovery',
   occurredAt: null,
-  key: { owner: 'content', kind: 'space', route: 0, id },
-  summary: { id, title: 'Reading room', address, summary: '', ...(realm === undefined ? {} : { realm }) },
-  destination: { kind: 'space', id, title: 'Reading room', address },
+  key: { owner: 'community', kind: 'realm', route: 0, id },
+  summary: { id, title, address, summary: 'A community for slow reading.' },
+  destination: { kind: 'realm', id, title, address },
 });
 
-const realmId = '00000000-0000-7000-8000-000000000021';
 const page: FeedPage = {
   feedItems: [
-    space('00000000-0000-7000-8000-000000000011', 'atlas-reading-room', { id: realmId, title: 'Atlas' }),
-    space('00000000-0000-7000-8000-000000000012', 'carrier-not-selected'),
-    space('00000000-0000-7000-8000-000000000013', 'no-carrier', null),
-    space('00000000-0000-7000-8000-000000000014', 'title-withheld', { id: realmId, title: null }),
-    space('00000000-0000-7000-8000-000000000015', 'empty-title', { id: realmId, title: '' }),
+    realm('00000000-0000-7000-8000-000000000011', 'Atlas readers', 'atlas-reading-room'),
+    realm('00000000-0000-7000-8000-000000000012', 'Evening readers', null),
   ],
   next: null,
   asOf: '2026-11-04T00:00:00Z',
   sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
 };
 
-function SpaceCarrierReading() {
+function RealmDiscoveryReading() {
   return (
     <div className="p-4">
       <HomeFeed result={{ state: 'ready', page }} locale={getLocale()} />
@@ -35,9 +31,9 @@ function SpaceCarrierReading() {
 }
 
 const meta = {
-  title: 'Feeds/Home/Space Stories',
+  title: 'Feeds/Home/Realm Discovery',
   id: 'pages-discovery-home-space-carrier-reading',
-  component: SpaceCarrierReading,
+  component: RealmDiscoveryReading,
   parameters: {
     layout: 'fullscreen',
     viewport: {
@@ -47,7 +43,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof SpaceCarrierReading>;
+} satisfies Meta<typeof RealmDiscoveryReading>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const DisclosedCarrierAndMissingFacts: Story = {};
+export const NamedAndUnnamedRealms: Story = {};

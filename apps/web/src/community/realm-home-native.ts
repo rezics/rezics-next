@@ -1,10 +1,9 @@
 import type { KernelClient } from '@rezics/client';
-import type { CoverSummary } from '@rezics/ui/cover';
 import type { ReadCredentialMode } from '../kernel/credential';
 import { boardCommunitySource } from '../threads/board-community-source';
 import { realmClaimSnapshot } from './realm-claim';
 import { presentRealmBoardRecent } from './realm-community/recent';
-import { readCommunity, type PublishedSubject, type ShelfPage, type SpacePageData } from './space';
+import { readCommunity, type PublishedSubject, type ShelfPage, type RealmPageData } from './realm-page-model';
 import { readReadingSchedule } from './reading-schedule';
 import type { RealmCategoryIdentity, RealmPublicationCategory } from './contract/visit';
 
@@ -144,14 +143,9 @@ export function presentNativeRealmHome(
   page: NativeRealmHomePage,
   input: {
     realmId: string;
-    spaceId: string;
-    languages: string[];
     credentialMode: ReadCredentialMode;
-    expectedSpaceHeadRevisionId?: string;
-    expectedRealmHeadRevisionId?: string;
-    banner?: CoverSummary | null;
   },
-): SpacePageData {
+): RealmPageData {
   const observation = nativeObservation(page);
   const continuity = realmClaimSnapshot(page.realm);
   const selected = page.realm.presentation;
@@ -160,18 +154,10 @@ export function presentNativeRealmHome(
     !selected ||
     page.realm.state !== 'active' ||
     page.realm.realmId !== input.realmId ||
-    page.realm.spaceId !== input.spaceId ||
-    page.space.spaceId !== input.spaceId ||
-    page.space.realmId !== input.realmId ||
-    page.space.state !== 'active' ||
     page.presentation.realmId !== input.realmId ||
-    page.presentation.spaceId !== input.spaceId ||
     page.presentation.contextId !== page.realm.contextId ||
     page.presentation.name !== page.realm.title ||
-    page.presentation.description !== page.realm.summary ||
-    (input.expectedSpaceHeadRevisionId !== undefined &&
-      page.space.headRevisionId !== input.expectedSpaceHeadRevisionId) ||
-    (input.expectedRealmHeadRevisionId !== undefined && page.realm.headRevisionId !== input.expectedRealmHeadRevisionId)
+    page.presentation.description !== page.realm.summary
   )
     throw new Error('Realm home source changed');
   for (const [image, mediaId] of [
@@ -202,14 +188,9 @@ export function presentNativeRealmHome(
     ...{ community: { ...community, join: { membership: 'unknown', action: null } } },
   });
   return {
-    space: {
-      id: page.space.spaceId,
-      title: page.space.title,
-      summary: page.space.summary,
-      ...(input.banner ? { banner: input.banner } : {}),
-    },
     realm: {
       id: page.realm.realmId,
+      address: page.realm.address,
       title: page.realm.title,
       summary: page.realm.summary,
       visibility: page.realm.visibility,
@@ -225,7 +206,6 @@ export function presentNativeRealmHome(
       nativeObservation: observation,
       nativeSource: {
         realm: { headRevisionId: page.realm.headRevisionId, presentation: selected },
-        space: { headRevisionId: page.space.headRevisionId },
       },
     },
   };
@@ -236,14 +216,10 @@ export async function readNativeRealmHome(
   operations: NativeRealmHomeOperations,
   input: {
     realmId: string;
-    spaceId: string;
     languages: string[];
     credentialMode: ReadCredentialMode;
-    expectedSpaceHeadRevisionId?: string;
-    expectedRealmHeadRevisionId?: string;
-    banner?: CoverSummary | null;
   },
-): Promise<SpacePageData> {
+): Promise<RealmPageData> {
   const page = readCommunity(await operations.home({ realmId: input.realmId, languages: input.languages }));
   return presentNativeRealmHome(page, input);
 }

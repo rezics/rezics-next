@@ -401,9 +401,9 @@ test('inventory finishes current target disclosure after later rows hydrate', as
   const accountRoute = routeOf(reader)!;
   const route = routeOf(f.boardId)!;
   const secondaryBoard = newId(route);
-  const space = newId(route);
+
   const realm = newId(route);
-  const spaceRevision = newId(route);
+
   const realmRevision = newId(route);
   const context = newId(route);
   const setup = await f.db.admin.connect();
@@ -412,19 +412,9 @@ test('inventory finishes current target disclosure after later rows hydrate', as
     await setup.query("SET LOCAL plpgsql.variable_conflict = 'use_column'");
     await setup.query('SET CONSTRAINTS ALL DEFERRED');
     await setup.query(
-      `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-       VALUES($1,$2,'active',$3,clock_timestamp(),$4)`,
-      [route, space, spaceRevision, f.accounts.recipient],
-    );
-    await setup.query(
-      `INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author)
-       VALUES($1,$2,$3,'Watch space','',clock_timestamp(),$4)`,
-      [route, space, spaceRevision, f.accounts.recipient],
-    );
-    await setup.query(
-      `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-       VALUES($1,$2,$3,'active','public',$4,$5,clock_timestamp(),$6)`,
-      [route, realm, space, context, realmRevision, f.accounts.recipient],
+      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+       VALUES($1,$2,'active','public',$3,$4,clock_timestamp(),$5)`,
+      [route, realm,  context, realmRevision, f.accounts.recipient],
     );
     await setup.query(
       `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)

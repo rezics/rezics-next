@@ -18,7 +18,7 @@ import {
   type LifecycleAction,
   type LifecycleState,
 } from './container-lifecycle';
-import { readContainerLifecycle, changeContainerLifecycle, readContainerLifecycleDestination } from './space-actions';
+import { readContainerLifecycle, changeContainerLifecycle, readContainerLifecycleDestination } from './realm-actions';
 import {
   readContainerRecovery,
   restoreContainerRecovery,
@@ -167,10 +167,7 @@ function LifecycleControlsView({
       reasonBaseline.current.value = state.intent.reason;
   }, [control, state.outcome, state.intent]);
   const presentation = lifecycleControlsPresentation(state);
-  const visible = useCommunityManagementAdmission(
-    target.kind === 'space' ? 'space-lifecycle' : 'realm-lifecycle',
-    caller.ready && caller.lifetime.current(),
-  );
+  const visible = useCommunityManagementAdmission('realm-lifecycle', caller.ready && caller.lifetime.current());
   const actions = offeredActions(state);
   useEffect(() => {
     setConfirmation(null);

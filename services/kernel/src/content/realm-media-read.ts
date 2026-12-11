@@ -4,7 +4,6 @@ import { GrantDeniedError } from '../access/contract/index.ts';
 import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
 import { readRealm, realmReadEligibility } from '../community/realm.ts';
 import realmHead from '../community/realm-read.sql';
-import { readSpace, spaceReadEligibility } from '../community/space.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient } from '../request/access.ts';
@@ -59,8 +58,7 @@ function usable(row: Row, realmId: string): boolean {
 }
 
 /** Internal transport facts, never a persisted permission or public image summary.
- * Source and final Realm/media anchors share their exact home. The host is independently anchored,
- * even when co-located, and every checkout is released before preparing another Access formula. */
+ * Source and final Realm/media anchors share their exact home. Release each checkout before preparing Access. */
 export async function authorizedRealmMedia(
   deps: Readonly<{ pool: Pool; access: Access; deadlineNow?: () => number }>,
   realmId: string,
@@ -78,12 +76,6 @@ export async function authorizedRealmMedia(
   try {
     const initialRealm = await readRealm(deps, context.actor, realmId, context);
     if (!initialRealm) return rows;
-    const hostRoute = routeOf(initialRealm.spaceId);
-    if (hostRoute === null) return rows;
-    const initialHost = await snapshot(hostRoute, async (client) =>
-      readSpace(client, initialRealm.spaceId, authoritativeTimeValue(await mintReadTime(client))),
-    );
-    if (!initialHost) return rows;
     const accessContext = { pool: deps.pool, deadline: context.deadline };
     const realmResource = { route, id: realmId };
     const realm = await accessCheck(
@@ -91,14 +83,6 @@ export async function authorizedRealmMedia(
       context.actor,
       'realm:read',
       { ...realmResource, eligibility: realmReadEligibility(realmResource) },
-      accessContext,
-    );
-    const hostResource = { route: hostRoute, id: initialRealm.spaceId };
-    const host = await accessCheck(
-      deps.access,
-      context.actor,
-      'space:read',
-      { ...hostResource, eligibility: spaceReadEligibility(hostResource) },
       accessContext,
     );
     const initial = await snapshot(route, async (client) => {
@@ -142,20 +126,12 @@ export async function authorizedRealmMedia(
         ),
       );
     }
-    // Fixed final host anchor. No missing/removed host can become a Global resource.
-    const hostCurrent = await snapshot(hostRoute, async (client) => {
-      const time = await mintReadTime(client);
-      const current = await readSpace(client, initialRealm.spaceId, authoritativeTimeValue(time));
-      return current !== null && signature(current) === signature(initialHost) && (await host(client, time));
-    });
-    if (!hostCurrent) return rows;
     return await snapshot(route, async (client) => {
       const time = await mintReadTime(client);
       const current = await realmHead.run(client, { route, id: realmId, at: authoritativeTimeValue(time) });
       if (
         !current ||
         current.head_revision_id !== initialRealm.headRevisionId ||
-        current.space_id !== initialRealm.spaceId ||
         current.context_id !== initialRealm.contextId ||
         current.visibility !== initialRealm.visibility ||
         !(await realm(client, time))

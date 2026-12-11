@@ -11,14 +11,14 @@ import {
 } from '../src/community/realm-claim';
 import { readRealmClaim, writeRealmClaim } from '../src/community/realm-claim-native';
 import { RealmClaimControls } from '../src/community/realm-claim-controls';
-import { loadSpacePage } from '../src/community/space';
+import { loadRealmPage } from '../src/community/realm-page-model';
 import realmRecording from '../src/kernel/recorded/realm.json';
-import spaceRecording from '../src/kernel/recorded/space.json';
+import spaceRecording from '../src/kernel/recorded/realm.json';
 
 const realmId = realmRecording.realm.realmId;
 const source: RealmClaimSnapshot = {
   realmId,
-  spaceId: realmRecording.realm.spaceId,
+
   contextId: realmRecording.realm.contextId,
   headRevisionId: realmRecording.realm.headRevisionId,
   ownershipState: 'orphaned',
@@ -249,20 +249,21 @@ test('Space source retains continuity and the actual controls show original date
   const client = createKernelClient('https://kernel.example.test', {
     fetch: async (url) => {
       const path = new URL(String(url)).pathname;
-      if (path.includes('/spaceAddresses/')) return Response.json({ spaceId: source.spaceId });
-      if (path.includes('/spaces/')) return Response.json({ space: { ...spaceRecording.space, realmId } });
-      if (path.endsWith('/audiences') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
+      if (path.includes('/spaceAddresses/')) return Response.json({ spaceId: source.realmId });
+      if (path.includes('/spaces/')) return Response.json({ space: { ...spaceRecording.realm, realmId } });
+      if (path.endsWith('/audiences') || path.endsWith('/publications'))
+        return Response.json({ items: [], next: null });
       return Response.json({ realm: { ...realmRecording.realm, ...source } });
     },
   });
-  const page = await loadSpacePage(client, request('GET', false), {}, { address: 'quiet-novel-club' }, 'anonymous');
+  const page = await loadRealmPage(client, request('GET', false), {}, { address: 'quiet-novel-club' }, 'anonymous');
   expect(page.realm?.continuity).toEqual(source);
   const html = renderToStaticMarkup(
     createElement(RealmClaimControls, {
       realmId,
       initial: { kind: 'ready', snapshot: source, admission: 'signed-out' },
       adapter: { read: async () => ready, request: async () => ({ kind: 'unavailable' }) },
-      returnTo: '/en/spaces/quiet-novel-club',
+      returnTo: '/en/realms/by-address/quiet-novel-club',
     }),
   );
   expect(html).toContain('read-only');

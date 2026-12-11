@@ -95,21 +95,6 @@ test.serial(
         await f.patchRealm(pin.realmId, { summary: 'Changed Realm source signature' });
       });
       await changing(async () => {
-        const space = (
-          await f.call('GET', `/v1/spaces/${target.spaceId}`, undefined, {
-            bearer: f.system.actors.author.bearer,
-          })
-        ).value.space;
-        await f.call(
-          'PATCH',
-          `/v1/spaces/${target.spaceId}`,
-          { summary: 'Changed Space source signature' },
-          {
-            head: space.headRevisionId,
-          },
-        );
-      });
-      await changing(async () => {
         await f.call(
           'POST',
           `/v1/posts/${pin.postId}/revisions`,
@@ -216,8 +201,7 @@ for (const axis of ['population', 'history'] as const) {
           'content.board',
           'community.realm',
           'community.realm_revision',
-          'community.space',
-          'community.space_revision',
+
         ]);
         for (const sample of report.samples) {
           expect(sample.cost.statements).toBe(report.samples[0]!.cost.statements);

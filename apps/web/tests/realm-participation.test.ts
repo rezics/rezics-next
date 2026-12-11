@@ -19,7 +19,7 @@ const { createKernelClient } = await import('@rezics/client');
 const { RealmParticipationView } = await import('../src/community/realm-participation');
 const { realmMembershipQuery, refreshRealmMembership } = await import('../src/community/realm-membership-queries');
 type RealmViewer = import('../src/community/realm-membership-queries').RealmViewer;
-const { loadRealmMembership, requestRealmMembership } = await import('../src/community/space');
+const { loadRealmMembership, requestRealmMembership } = await import('../src/community/realm-page-model');
 const { readFollowRecord, writeFollowRecord } = await import('../src/library/follow-records');
 const sessionModule = await import('../src/session/query');
 let session: ReturnType<typeof sessionModule.useSession> = { state: 'signed-out', csrfToken: null, subject: null };
@@ -182,7 +182,7 @@ test('explicit Space unfollow survives visible leave and rejoin; membership neve
 });
 
 const publicRealm = { id: realmId, visibility: 'public' as const, viewer: null };
-const returnTo = '/zh-Hant/spaces/atlas?from=/boards/a+b&label=心%20#membership';
+const returnTo = '/zh-Hant/realms/by-address/atlas?from=/boards/a+b&label=心%20#membership';
 
 test('A signed-out Join entry navigates to sign-in for both absent and earlier viewer-none snapshots', () => {
   session = { state: 'signed-out', csrfToken: null, subject: null };
@@ -396,7 +396,7 @@ test('The default failed membership journey explains an unconfirmed change witho
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.example.test/en/spaces/atlas' });
+  const window = new Window({ url: 'https://site.example.test/en/realms/by-address/atlas' });
   const globals = {
     window,
     document: window.document,

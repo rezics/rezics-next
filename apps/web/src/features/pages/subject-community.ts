@@ -53,9 +53,7 @@ export type CommunityDisplayContext = {
   subjectId: string;
   subjectLabel: string | null;
   source?: NativeCommunityPage['context']['subject']['source'];
-  place:
-    | { kind: 'global'; id: string }
-    | { kind: 'realm'; id: string; title: string; spaceId?: string; headRevisionId?: string };
+  place: { kind: 'global'; id: string } | { kind: 'realm'; id: string; title: string; headRevisionId?: string };
 };
 export type CommunityReactionFreshness = { epoch: number; position: string } | null;
 export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'authorId' | 'boardId' | 'createdAt'> & {
@@ -230,7 +228,6 @@ function communityContext(value: unknown, expected: CommunityRequest): Community
     typeof value.place.title !== 'string' ||
     value.place.title.length > 2048 ||
     new TextEncoder().encode(value.place.title).length > 4096 ||
-    !nativeId(value.place.spaceId) ||
     !nativeId(value.place.headRevisionId)
   )
     return null;
@@ -242,7 +239,6 @@ function communityContext(value: unknown, expected: CommunityRequest): Community
       kind: 'realm',
       id: expected.place,
       title: value.place.title,
-      spaceId: value.place.spaceId,
       headRevisionId: value.place.headRevisionId,
     },
   };

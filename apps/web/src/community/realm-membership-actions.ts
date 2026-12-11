@@ -5,7 +5,7 @@ import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { readRealmJoinAdvice as readInstalledRealmJoinAdvice } from './native-operations';
-import { loadRealmMembership } from './space';
+import { loadRealmMembership } from './realm-page-model';
 
 export const readRealmMembership = createServerFn({ method: 'GET' })
   .validator((input: unknown) => {

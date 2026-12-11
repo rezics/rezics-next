@@ -27,7 +27,6 @@ type MediaRealmFixture = Awaited<ReturnType<typeof mediaRealmDownloadFixture>>;
 export type GrowthRealmImageDownloadFixture = MediaRealmFixture &
   Readonly<{
     realmId: string;
-    spaceId: string;
     route: number;
     image: GrowthRealmImage;
     completionValue: Record<string, unknown>;
@@ -41,18 +40,6 @@ export async function growthRealmImageDownloadFixture(): Promise<GrowthRealmImag
     const reader = base.alice;
     const route = routeOf(realmId);
     if (route === null) throw new Error(`Expected a routed Realm identifier: ${realmId}`);
-
-    const anchors = await base.db.admin.query<{ space_id: string; route: number; space_route: number }>(
-      `SELECT r.space_id::text AS space_id, r.route, s.route AS space_route
-       FROM community.realm r
-       JOIN community.space s ON s.route=r.route AND s.space_id=r.space_id
-       WHERE r.route=$1 AND r.realm_id=$2 AND r.state='active' AND s.state='active'`,
-      [route, realmId],
-    );
-    const anchor = anchors.rows[0];
-    if (anchors.rows.length !== 1 || !anchor || anchor.route !== anchor.space_route)
-      throw new Error(`Expected one active Realm and independently anchored Space at route ${route}`);
-    const spaceId = anchor.space_id;
 
     await base.grant(reader.accountId, realmId, ['realm:manage']);
     const readable = await base.readRealm(realmId, reader.bearer);
@@ -108,7 +95,6 @@ export async function growthRealmImageDownloadFixture(): Promise<GrowthRealmImag
     return {
       ...base,
       realmId,
-      spaceId,
       route,
       image: {
         id: media.id,

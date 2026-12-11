@@ -5,7 +5,7 @@ import { createCommunityHttpDeclaration } from '../../src/community/http-declara
 import { COMMUNITY_EVENTS } from '../../src/community/events.ts';
 import { startCommunityApplication, unbindCommunityApplication } from '../../src/community/adapters/index.ts';
 import { deadlineElapsed } from '../../src/community/core/index.ts';
-import { SpaceDiscoveryInvalidation } from '../../src/community/space-discovery-events.ts';
+import { RealmDiscoveryInvalidation } from '../../src/community/realm-discovery-events.ts';
 
 test('Community declarations are values that name the module inventory without starting it', () => {
   const ambient = { deadlineNow: () => 1_000 };
@@ -20,7 +20,7 @@ test('Community declarations are values that name the module inventory without s
   expect(declaration.effects).toBeTypeOf('function');
   expect(http.name).toBe('community');
   expect(http.ambient).toBe(ambient);
-  expect(http.viewerResources.map(([resource]) => resource)).toEqual(['community.realm', 'community.space']);
+  expect(http.viewerResources.map(([resource]) => resource)).toEqual(['community.realm']);
   expect(http.actions).toBeDefined();
   expect(typeof http.routes).toBe('function');
 });
@@ -38,19 +38,19 @@ test('the bound application exposes deadline, access and effect capabilities fro
 });
 
 test('Space discovery invalidation origin accepts a log UUID and an empty-head position', () => {
-  const spaceId = '00000000-0000-8000-8000-000000000001';
+  const realmId = '00000000-0000-8000-8000-000000000001';
   expect(
-    Value.Check(SpaceDiscoveryInvalidation, {
-      target: { kind: 'space', id: spaceId },
+    Value.Check(RealmDiscoveryInvalidation, {
+      target: { kind: 'realm', id: realmId },
       origin: {
         partition: 0,
         epoch: 1,
         position: '0',
         eventId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        resourceId: spaceId,
-        type: 'com.rezics.community.space.created.v1',
+        resourceId: realmId,
+        type: 'com.rezics.community.realm.created.v1',
       },
-      revisionId: spaceId,
+      revisionId: realmId,
       nativeVersion: '0',
     }),
   ).toBe(true);

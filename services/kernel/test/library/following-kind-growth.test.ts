@@ -340,7 +340,7 @@ test('FULL kind pages keep a fixed whole-request cost as matching and nonmatchin
         : followPagePlan({
             route,
             account_id: accountId,
-            target_type: kind === 'empty' ? 'space' : 'subject',
+            target_type: kind === 'empty' ? 'realm' : 'subject',
             has_target_type: true,
             after_updated_at: kind === 'deep' ? '2099-01-01T00:00:00.000Z' : '2026-01-01T00:00:00.000Z',
             after_target_id:
@@ -407,7 +407,7 @@ test('FULL kind pages keep a fixed whole-request cost as matching and nonmatchin
     const empty = await measurePath(
       scale,
       samples.empty!,
-      '/v1/follows?targetType=space&limit=20&view=FULL',
+      '/v1/follows?targetType=realm&limit=20&view=FULL',
       'empty',
       0,
     );

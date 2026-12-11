@@ -47,7 +47,7 @@ export function HomeFeedActions({
   const destination = item.destination;
   const kind = destination.kind;
   const currentSource = sourceIsCurrent ? { sourceIsCurrent } : {};
-  if (kind === 'collection' || kind === 'space')
+  if (kind === 'collection' || kind === 'realm')
     return (
       <HomePublicOwnerActions item={item} locale={locale} signedIn={signedIn}>
         {children}
@@ -55,7 +55,7 @@ export function HomeFeedActions({
           <ResourceMoreActions
             target={{ kind, id: destination.id }}
             canonicalHref={href}
-            verification={kind === 'space' ? verification : undefined}
+            verification={kind === 'realm' ? verification : undefined}
             {...currentSource}
           />
         )}

@@ -81,15 +81,13 @@ async function grantOwner(realmId: string, account: Account, actor: Account, rev
   expect(response.status, JSON.stringify(result)).toBe(revoke ? 200 : 201);
 }
 async function realm(visibility: 'public' | 'protected' = 'public') {
-  const { space } = await command<{ space: { spaceId: string } }>('/v1/spaces', { title: 'Home carrier' });
   const { realm } = await command<{ realm: { realmId: string; headRevisionId: string } }>('/v1/realms', {
-    spaceId: space.spaceId,
     contextId: people.contextId,
     title: 'Home identity',
     summary: 'Current description',
     visibility,
   });
-  return { ...realm, spaceId: space.spaceId };
+  return realm;
 }
 async function read(path: string, actor: Account | null = null) {
   return driver.request({ actor, method: 'GET', path });
@@ -265,9 +263,6 @@ test('mounted empty home keeps carrier, identity, optional states, and anonymous
   const initial = await home(target.realmId);
   expect(initial.realm.title).toBe('Home identity');
   expect(initial.realm.summary).toBe('Current description');
-  expect(initial.space.spaceId).toBe(target.spaceId);
-  expect(initial.space.realmId).toBe(target.realmId);
-  expect(initial.space.title).toBe('Home carrier');
   expect(initial.presentation).not.toHaveProperty('join');
   expect(initial.presentation.avatar).toEqual({ state: 'none', value: null });
   expect(initial.presentation.rules).toEqual({ state: 'none', value: null });
@@ -300,8 +295,6 @@ test('mounted empty home keeps carrier, identity, optional states, and anonymous
   expect((await read(`/v1/realms/${protectedRealm.realmId}/home`)).status).toBe(404);
   expect((await home(protectedRealm.realmId, people.owner)).realm.visibility).toBe('protected');
   expect((await read(`/v1/realms/${target.realmId}/home?cursor=foreign`)).status).toBe(400);
-  const { space } = await command<{ space: { spaceId: string } }>('/v1/spaces', { title: 'Carrier without Realm' });
-  expect((await (await read(`/v1/spaces/${space.spaceId}`)).json()).space.realmId).toBeNull();
 });
 
 test('twenty boards and twelve summaries retain independent ordinary sparse continuations', async () => {
@@ -560,7 +553,7 @@ test('home retires a replaced explicit owner source even when leave advice stays
   });
 });
 
-test('home retries on leave/rejoin, containing-Space change, and role revocation during hydration', async () => {
+test('home retries on leave/rejoin, Realm revision change, and role revocation during hydration', async () => {
   const target = await realm();
   const subjectId = await subject('schema:Book', 'Home race label');
   await command(`/v1/realms/${target.realmId}/publications`, { subjectId });
@@ -608,24 +601,24 @@ test('home retries on leave/rejoin, containing-Space change, and role revocation
     membership: { state: 'member' },
   });
 
-  const spaceObserver = observeSql(runtime.system.database.pool);
-  const spaceBarrier = spaceObserver.hold({ statement: summaries.sql }, 'after');
-  const pendingSpace = read(`/v1/realms/${target.realmId}/home`, people.member);
+  const realmObserver = observeSql(runtime.system.database.pool);
+  const realmBarrier = realmObserver.hold({ statement: summaries.sql }, 'after');
+  const pendingRealm = read(`/v1/realms/${target.realmId}/home`, people.member);
   try {
-    await spaceBarrier.entered;
-    const response = await read(`/v1/spaces/${target.spaceId}`, people.owner);
-    const { space } = (await response.json()) as { space: { headRevisionId: string } };
-    await command(`/v1/spaces/${target.spaceId}`, { summary: 'Changed carrier' }, 'PATCH', space.headRevisionId);
-    spaceBarrier.release();
-    const stale = await pendingSpace;
+    await realmBarrier.entered;
+    const response = await read(`/v1/realms/${target.realmId}`, people.owner);
+    const { realm } = (await response.json()) as { realm: { headRevisionId: string } };
+    await command(`/v1/realms/${target.realmId}`, { summary: 'Changed Realm' }, 'PATCH', realm.headRevisionId);
+    realmBarrier.release();
+    const stale = await pendingRealm;
     expect(stale.status).toBe(503);
     expect((await stale.json()).code).toBe('transaction_retry_exhausted');
   } finally {
-    spaceBarrier.release();
-    await pendingSpace;
-    await spaceObserver.close();
+    realmBarrier.release();
+    await pendingRealm;
+    await realmObserver.close();
   }
-  expect((await home(target.realmId, people.member)).space.summary).toBe('Changed carrier');
+  expect((await home(target.realmId, people.member)).realm.summary).toBe('Changed Realm');
 
   expect((await driver.grantModerator(target.realmId, people.moderator)).status).toBe(201);
   const beforeRole = await home(target.realmId, people.moderator);

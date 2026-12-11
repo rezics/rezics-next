@@ -295,7 +295,7 @@ async function seedFollows(
   prepared: PreparedGrowth,
   scale: number,
   previous: number,
-  targetType: 'collection' | 'space',
+  targetType: 'collection' | 'realm',
 ): Promise<void> {
   const count = ROWS_PER_SCALE * (scale - previous);
   const previousRows = ROWS_PER_SCALE * previous;
@@ -409,7 +409,7 @@ async function growPersonalRows(
     await seedCollections(prepared, scale, previous);
     await seedFollows(prepared, scale, previous, 'collection');
   }
-  if (kind === 'membership') await seedFollows(prepared, scale, previous, 'space');
+  if (kind === 'membership') await seedFollows(prepared, scale, previous, 'realm');
 }
 
 async function seedReturnedLoans(prepared: PreparedGrowth, scale: number, previous: number): Promise<void> {
@@ -549,7 +549,7 @@ test('Membership follow has constant rows and statements as follows grow', async
   const run = (repetition: number) =>
     commands.followForMembership({
       accountId: prepared.actor.accountId,
-      spaceId: routedId(prepared.targetRoute, prepared.seedSalt + PROBE_OFFSET + repetition, '80000000'),
+      realmId: routedId(prepared.targetRoute, prepared.seedSalt + PROBE_OFFSET + repetition, '80000000'),
       stepKey: randomUUID(),
     });
   const report = await checkGrowth(database, {

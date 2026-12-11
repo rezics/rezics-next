@@ -1,3 +1,4 @@
+import { realmHomePath } from '../../community/realm-destination';
 import { accountHref, subjectHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import { m } from '../../paraglide/messages.js';
@@ -42,14 +43,14 @@ export function homeFeedDestination(item: FeedItem, locale: string): string | un
   const destination = item.destination;
   // Public owner links must name the exact disclosed owner, including retained activity rows.
   if (
-    (destination.kind === 'collection' || destination.kind === 'space') &&
+    (destination.kind === 'collection' || destination.kind === 'realm') &&
     (item.key.id !== destination.id || item.summary.id !== destination.id)
   )
     return;
   if (
-    destination.kind === 'space' &&
-    (item.key.owner !== 'content' ||
-      item.key.kind !== 'space' ||
+    destination.kind === 'realm' &&
+    (item.key.owner !== 'community' ||
+      item.key.kind !== 'realm' ||
       !('address' in item.summary) ||
       destination.address !== item.summary.address)
   )
@@ -74,24 +75,9 @@ export function homeFeedDestination(item: FeedItem, locale: string): string | un
       );
     case 'collection':
       return `/${encodeURIComponent(locale)}/collections/${encodeURIComponent(destination.id)}`;
-    case 'space':
-      return destination.address
-        ? `/${encodeURIComponent(locale)}/spaces/${encodeURIComponent(destination.address)}`
-        : undefined;
+    case 'realm':
+      return `/${encodeURIComponent(locale)}${realmHomePath(destination.id, destination.address)}`;
   }
-}
-
-/** A Realm link uses only the disclosed carrier on the exact native Space row. */
-export function homeFeedRealmDestination(item: FeedItem, locale: string): string | undefined {
-  const { destination, summary } = item;
-  if (
-    destination.kind !== 'space' ||
-    !homeFeedDestination(item, locale) ||
-    !('realm' in summary) ||
-    summary.realm == null
-  )
-    return;
-  return `/${encodeURIComponent(locale)}/realms/${encodeURIComponent(summary.realm.id)}`;
 }
 
 export function homeFeedResume(item: FeedItem, locale: string): string | undefined {

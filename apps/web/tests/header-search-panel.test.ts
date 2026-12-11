@@ -611,7 +611,7 @@ test('the existing global empty-query phone search surface composes the sole nat
   void page.next();
   void page.retry();
   expect(requests).toEqual([{ locale: 'zh-Hans', sort: 'trending', limit: 20 }]);
-  const card = { realmId: 'native-realm', spaceId: 'native-space', name: 'Native', description: '', avatar: null };
+  const card = { realmId: 'native-realm', name: 'Native', description: '', avatar: null };
   const cursor = 'opaque/native+cursor?sort=trending';
   completions[0]!({ kind: 'ready', realms: [card], next: cursor });
   await first;

@@ -6,7 +6,7 @@ import { discoveryCollectionCard } from '../../../kernel/fake/discovery-collecti
 import { getLocale } from '../../../paraglide/runtime.js';
 
 const id = '00000000-0000-7000-8000-000000000001';
-const spaceId = '00000000-0000-7000-8000-000000000002';
+const realmId = '00000000-0000-7000-8000-000000000002';
 const page: FeedPage = {
   feedItems: [
     {
@@ -27,12 +27,12 @@ const page: FeedPage = {
       destination: { kind: 'collection', id, title: 'Books to revisit' },
     },
     {
-      id: 'space:1',
+      id: 'realm:1',
       source: 'discovery',
       occurredAt: null,
-      key: { owner: 'content', kind: 'space', route: 0, id: spaceId },
-      summary: { id: spaceId, title: 'Reading room', address: 'reading-room', summary: '', realm: null },
-      destination: { kind: 'space', id: spaceId, title: 'Reading room', address: 'reading-room' },
+      key: { owner: 'community', kind: 'realm', route: 0, id: realmId },
+      summary: { id: realmId, title: 'Reading room', address: 'reading-room', summary: '' },
+      destination: { kind: 'realm', id: realmId, title: 'Reading room', address: 'reading-room' },
     },
   ],
   next: null,

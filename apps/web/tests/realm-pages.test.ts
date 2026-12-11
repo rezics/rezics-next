@@ -206,7 +206,8 @@ function kernel(request: Request, url: URL): Response {
     return json({
       realm: {
         realmId: realm.id,
-        spaceId: realm.spaceId,
+        address: null,
+
         state: 'active',
         visibility: realm.visibility,
         contextId: id(7),
@@ -557,7 +558,7 @@ test(
   'a Space address opens its page, with the Realm it carries: title, summary, boards, published subjects and member state',
   async () => {
     reset();
-    const anonymous = await readPage('/en/spaces/atlas');
+    const anonymous = await readPage('/en/realms/by-address/atlas');
     expect(anonymous.status).toBe(200);
     const body = main(anonymous.html);
     expect(body).toContain('Atlas Readers');
@@ -620,19 +621,19 @@ test(
 
     // A member sees their state and can leave; a signed-in non-member can join, once the page has hydrated.
     calls.length = 0;
-    const member = await readPage('/en/spaces/atlas', 'alice');
+    const member = await readPage('/en/realms/by-address/atlas', 'alice');
     expect(main(member.html)).toContain('data-member-state="member"');
     expect(main(member.html)).toMatch(/<button\b[^>]*>\s*Leave\s*<\/button>/);
     expect(
       calls.some((call) => call.path === `/v1/realms/${atlas.realmId}/members/me` && call.authorization !== null),
     ).toBe(true);
-    const visitor = await readPage('/en/spaces/atlas', 'blake');
+    const visitor = await readPage('/en/realms/by-address/atlas', 'blake');
     expect(main(visitor.html)).toContain('data-member-state="none"');
     expect(main(visitor.html)).toMatch(/<button\b(?![^>]*\sdisabled(?:=|\s|>))[^>]*>\s*Join\s*<\/button>/);
 
     // A Space that carries no Realm shows the Space alone and reads nothing else.
     calls.length = 0;
-    const alone = await readPage('/en/spaces/quiet', 'alice');
+    const alone = await readPage('/en/realms/by-address/quiet', 'alice');
     expect(alone.status).toBe(200);
     expect(main(alone.html)).toContain('Quiet Corner');
     expect(main(alone.html)).toContain('A space that carries no Realm.');
@@ -646,7 +647,7 @@ test(
   'a signed-in person joins and leaves a Realm, and a banned or protected Realm explains what they can see',
   async () => {
     reset();
-    const page = await open('/en/spaces/atlas', 'blake');
+    const page = await open('/en/realms/by-address/atlas', 'blake');
     try {
       await page.getByRole('button', { name: 'Join' }).click();
       await page.locator('[data-member-state="pending"]').waitFor();
@@ -670,7 +671,7 @@ test(
     }
 
     reset();
-    const banned = await readPage('/en/spaces/exile', 'blake');
+    const banned = await readPage('/en/realms/by-address/exile', 'blake');
     expect(banned.status).toBe(200);
     const bannedMain = main(banned.html);
     expect(bannedMain).toContain('Exile Gardens');
@@ -678,7 +679,7 @@ test(
     expect(bannedMain).toMatch(/banned from this Realm/);
     expect(bannedMain).not.toMatch(/<button\b[^>]*>\s*Join\s*<\/button>/);
 
-    const protectedMember = await readPage('/en/spaces/vault', 'alice');
+    const protectedMember = await readPage('/en/realms/by-address/vault', 'alice');
     expect(protectedMember.status).toBe(200);
     expect(main(protectedMember.html)).toContain('The Vault');
     expect(main(protectedMember.html)).toContain('data-visibility="protected"');
@@ -686,7 +687,7 @@ test(
 
     // Anyone else sees the Space alone, with nothing about the Realm it carries.
     for (const sub of [undefined, 'blake']) {
-      const other = await readPage('/en/spaces/vault', sub);
+      const other = await readPage('/en/realms/by-address/vault', sub);
       expect(other.status).toBe(200);
       expect(main(other.html)).toContain('The Vault');
       expect(main(other.html)).not.toContain('The Vault Circle');
@@ -714,7 +715,7 @@ test(
     // A Realm link lands on the page of the Space that carries it.
     const hop = await readPage(`/en/realms/${atlas.realmId}`, 'alice');
     expect([301, 302, 303, 307, 308]).toContain(hop.status);
-    expect(hop.location).toBe('/en/spaces/atlas');
+    expect(hop.location).toBe('/en/realms/by-address/atlas');
 
     const empty = await readPage('/en/realms', 'carol');
     expect(empty.status).toBe(200);
@@ -730,9 +731,9 @@ test(
   'an unknown or unreadable address answers the same not-found page',
   async () => {
     reset();
-    const unknown = await readPage('/en/spaces/no-such-place');
-    const unreadable = await readPage('/en/spaces/ghost', 'alice');
-    const malformed = await readPage(`/en/spaces/${encodeURIComponent('bad address/../')}`);
+    const unknown = await readPage('/en/realms/by-address/no-such-place');
+    const unreadable = await readPage('/en/realms/by-address/ghost', 'alice');
+    const malformed = await readPage(`/en/realms/by-address/${encodeURIComponent('bad address/../')}`);
     const unknownRealm = await readPage(`/en/realms/${id(998)}`, 'alice');
     for (const result of [unknown, unreadable, malformed, unknownRealm]) expect(result.status).toBe(404);
     expect(main(unknown.html)).toContain('Page not found');

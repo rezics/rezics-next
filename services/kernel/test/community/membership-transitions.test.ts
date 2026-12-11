@@ -5,7 +5,7 @@ import type { Account, CommunityDriver } from '../../../../specs/community-drive
 
 setDefaultTimeout(180_000);
 
-type Realm = { realmId: string; spaceId: string; headRevisionId: string };
+type Realm = { realmId: string; headRevisionId: string };
 type Footprint = { operations: number; receipts: number; events: number; members: number; workflows: number };
 
 let driver: CommunityDriver;
@@ -34,20 +34,14 @@ async function request(
   return { response, value };
 }
 
-async function createSpaceAndRealm(visibility: 'public' | 'protected', name: string): Promise<Realm> {
-  const spaceResult = await request('POST', '/v1/spaces', fixture.owner, {
-    key: key(`${name}-space`),
-    body: { title: `${name} Space` },
-  });
-  expect(spaceResult.response.status).toBe(201);
-  const space = (spaceResult.value.space as { spaceId: string }).spaceId;
+async function createRealm(visibility: 'public' | 'protected', name: string): Promise<Realm> {
   const realmResult = await request('POST', '/v1/realms', fixture.owner, {
     key: key(`${name}-realm`),
-    body: { spaceId: space, title: `${name} Realm`, visibility, contextId: fixture.contextId },
+    body: { title: `${name} Realm`, visibility, contextId: fixture.contextId },
   });
   expect(realmResult.response.status).toBe(201);
   const realm = realmResult.value.realm as { realmId: string; headRevisionId: string };
-  return { realmId: realm.realmId, spaceId: space, headRevisionId: realm.headRevisionId };
+  return { realmId: realm.realmId, headRevisionId: realm.headRevisionId };
 }
 
 async function membershipWorkflows(realmId: string, accountId: string): Promise<string[]> {
@@ -148,7 +142,7 @@ afterAll(async () => {
 });
 
 test('each Realm membership transition gets its own workflow and settled owner additions grant protected access', async () => {
-  const realm = await createSpaceAndRealm('public', 'membership-transitions');
+  const realm = await createRealm('public', 'membership-transitions');
   const actor = fixture.member;
   const membershipPath = `/v1/realms/${realm.realmId}/membership`;
 
@@ -200,7 +194,7 @@ test('each Realm membership transition gets its own workflow and settled owner a
   expect(new Set([firstJoinRows[0]!, leaveChildId, secondJoinChildId, banWorkflowId]).size).toBe(4);
   expect(allTransitions).toContain(banWorkflowId);
 
-  const protectedRealm = await createSpaceAndRealm('protected', 'protected-owner-addition');
+  const protectedRealm = await createRealm('protected', 'protected-owner-addition');
   const threadId = await createProtectedThread(protectedRealm);
   const protectedPath = `/v1/realms/${protectedRealm.realmId}`;
   const ownMembership = `${protectedPath}/members/me`;

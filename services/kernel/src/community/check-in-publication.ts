@@ -1,25 +1,17 @@
 import type { AccessClient, Resource } from '../request/access.ts';
 import { partitionOf } from '../route/route.ts';
 
-/** The current Realm and its content Context belong to this exact Space. */
-export async function readCheckInRealm(client: AccessClient, space: Resource, lock = false) {
+/** Read the selected active Realm and its current content Context. */
+export async function readCheckInRealm(client: AccessClient, realm: Resource, lock = false) {
   const { rows } = await client.query<{ realmId: string; contextId: string }>(
     `SELECT realm_id::text AS "realmId", context_id::text AS "contextId"
-     FROM community.realm WHERE route = $1 AND space_id = $2 AND state = 'active'${lock ? ' FOR SHARE NOWAIT' : ''}`,
-    [space.route, space.id],
+     FROM community.realm WHERE route = $1 AND realm_id = $2 AND state = 'active'${lock ? ' FOR SHARE NOWAIT' : ''}`,
+    [realm.route, realm.id],
   );
   return rows[0] ?? null;
 }
 
-export async function lockActiveCheckInSpace(client: AccessClient, { route, id }: Resource): Promise<boolean> {
-  const result = await client.query(
-    `SELECT 1 FROM community.space WHERE route = $1 AND space_id = $2 AND state = 'active' FOR SHARE NOWAIT`,
-    [route, id],
-  );
-  return result.rowCount === 1;
-}
-
-/** A shared Context alone carries no authority from the selected Space. */
+/** A shared Context alone carries no authority from the selected Realm. */
 export async function readCheckInPublicationTime(
   client: AccessClient,
   input: Readonly<{ route: number; realmId: string; subjectId: string; accountId: string }>,

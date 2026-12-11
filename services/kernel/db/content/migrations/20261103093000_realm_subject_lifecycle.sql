@@ -1,14 +1,14 @@
 -- migrate:up
 CREATE TABLE content.realm_subject_scope_state (
   route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
-  scope_kind text NOT NULL CHECK (scope_kind IN ('realm', 'space', 'realm-board-set')),
+  scope_kind text NOT NULL CHECK (scope_kind IN ('realm', 'realm-board-set')),
   scope_id uuid NOT NULL,
   generation bigint NOT NULL CHECK (generation > 0),
   PRIMARY KEY (route, scope_kind, scope_id)
 );
 CREATE TABLE content.realm_subject_scope_event (
   route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
-  scope_kind text NOT NULL CHECK (scope_kind IN ('realm', 'space', 'realm-board-set')),
+  scope_kind text NOT NULL CHECK (scope_kind IN ('realm', 'realm-board-set')),
   scope_id uuid NOT NULL,
   source_partition integer NOT NULL CHECK (source_partition BETWEEN 0 AND 4095),
   source_epoch integer NOT NULL CHECK (source_epoch > 0),

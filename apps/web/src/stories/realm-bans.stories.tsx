@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { SpacePage } from '../session/community-application';
-import type { SpacePageData } from '../community/space';
+import { RealmPage } from '../session/community-application';
+import type { RealmPageData } from '../community/realm-page-model';
 import { AppShell } from '../shell/shell';
-import space from '../kernel/recorded/space.json';
 import realm from '../kernel/recorded/realm.json';
 import boards from '../kernel/recorded/realm-boards.json';
 import { PatternStory } from './page';
@@ -19,8 +18,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-const page: SpacePageData = {
-  space: { id: space.space.spaceId, title: space.space.title, summary: space.space.summary },
+const page: RealmPageData = {
   realm: {
     id: realm.realm.realmId,
     title: realm.realm.title,
@@ -41,9 +39,9 @@ const page: SpacePageData = {
 export const ManagementJourney: Story = {
   beforeEach: communityCurrentClaimStory,
   render: () => (
-    <PatternStory visitor="Signed In" path="/spaces/quiet-novel-club">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <AppShell>
-        <SpacePage page={page} realmManagement={<RealmBansExample scenario="empty" />} />
+        <RealmPage page={page} realmManagement={<RealmBansExample scenario="empty" />} />
       </AppShell>
     </PatternStory>
   ),

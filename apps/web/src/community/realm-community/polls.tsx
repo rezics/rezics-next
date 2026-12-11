@@ -16,7 +16,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { threadLocation } from '../../threads/thread-href';
-import { useSpacePageLifetime } from '../space-page-lifetime';
+import { useRealmPageLifetime } from '../realm-page-lifetime';
 import { pollDirectoryHref, pollDirectoryReturnHref, pollDirectorySearch } from './polls-address';
 import { currentPollDirectoryViewer } from './polls-admission';
 import type { PollDirectoryResult } from './polls-server';
@@ -43,7 +43,7 @@ export function RealmCommunityPolls({
   const client = useQueryClient();
   const session = useSession();
   const locale = getLocale();
-  const lifetime = useSpacePageLifetime();
+  const lifetime = useRealmPageLifetime();
   const pageCurrent = useSyncExternalStore(
     lifetime?.subscribe ?? standaloneSubscribe,
     lifetime?.current ?? standaloneCurrent,

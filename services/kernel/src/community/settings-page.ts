@@ -20,7 +20,6 @@ import bindingRead from './container-lifecycle-binding.sql';
 import { RealmPresentationSchema } from './presentation.ts';
 import { readRealm, readRealmSettingsHead, realmReadEligibility } from './realm-read.ts';
 import { type RealmDependencies } from './realm.ts';
-import { readSpace, spaceReadEligibility } from './space-read.ts';
 import type { CommunityAmbient } from './ambient.ts';
 import { withManagementReadSnapshot } from './management-read-connection.ts';
 
@@ -61,6 +60,7 @@ export function RealmSettingsPageSchema() {
           {
             realmId: id,
             head: id,
+            address: nullable(t.String()),
             title: t.String(),
             summary: t.String(),
             contextId: id,
@@ -90,8 +90,7 @@ export function RealmSettingsPageSchema() {
           },
           closed,
         ),
-        host: t.Object({ spaceId: id, head: id, title: t.String(), summary: t.String() }, closed),
-        operations: t.Object({ update: operation, reserveMedia: operation }, closed),
+        operations: t.Object({ update: operation, changeAddress: operation, reserveMedia: operation }, closed),
       },
       closed,
     ),
@@ -106,11 +105,9 @@ const hidden = () => new ProblemError('not_found');
 
 /** Reprepare Access outside the source checkout. All Community source and
  * management checks then share one read-only source snapshot. */
-async function sourceRound(deps: Dependencies, actor: Actor, realmId: string, spaceId: string, deadline: number) {
+async function sourceRound(deps: Dependencies, actor: Actor, realmId: string, deadline: number) {
   const route = routeOf(realmId)!;
   const resource = { route, id: realmId };
-  const hostResource = { route: routeOf(spaceId)!, id: spaceId };
-  if (hostResource.route !== route) throw hidden();
   const context = { pool: deps.pool, deadline };
   const manage = await accessCheck(deps.access, actor, 'realm:manage', resource, context);
   const disclose = await accessCheck(
@@ -123,36 +120,23 @@ async function sourceRound(deps: Dependencies, actor: Actor, realmId: string, sp
     },
     context,
   );
-  const discloseHost = await accessCheck(
-    deps.access,
-    actor,
-    'space:read',
-    {
-      ...hostResource,
-      eligibility: spaceReadEligibility(hostResource),
-    },
-    context,
-  );
   let time: Awaited<ReturnType<typeof mintReadTime>> | undefined;
   try {
     return await withManagementReadSnapshot(deps.pool, deadline, async (client) => {
       time = await mintReadTime(client, deps.clock);
       const home = await readPartition(client, partitionOf(route));
       if (!home || home.writeState === 'moved') throw new ProblemError('partition_unavailable');
-      if (!(await manage(client, time)) || !(await disclose(client, time)) || !(await discloseHost(client, time)))
-        throw hidden();
+      if (!(await manage(client, time)) || !(await disclose(client, time))) throw hidden();
       const at = authoritativeTimeValue(time);
       const realm = await readRealmSettingsHead(client, realmId, at);
-      const host = await readSpace(client, spaceId, at);
       const binding = await bindingRead.run(client, {
         ...resource,
         subject: null,
         at,
       });
-      if (!realm || !host || !binding || realm.spaceId !== spaceId) throw hidden();
+      if (!realm || !binding) throw hidden();
       return {
         realm,
-        host,
         binding,
         home: {
           node: home.node,
@@ -218,10 +202,10 @@ export async function readRealmSettingsPage(
   try {
     const current = await readRealm(deps, actor, realmId, context);
     if (!current) throw hidden();
-    const initial = await sourceRound(deps, actor, realmId, current.spaceId, context.deadline);
+    const initial = await sourceRound(deps, actor, realmId, context.deadline);
     const first = await selected(deps, actor, initial.realm, context.deadline);
     const last = await selected(deps, actor, initial.realm, context.deadline);
-    const final = await sourceRound(deps, actor, realmId, current.spaceId, context.deadline);
+    const final = await sourceRound(deps, actor, realmId, context.deadline);
     if (signature(initial) !== signature(final)) throw hidden();
     const stable = <T extends { state: string; value: unknown }>(before: T, after: T): T | typeof none =>
       after.state === 'unavailable' ? after : signature(before) === signature(after) ? after : none;
@@ -240,6 +224,7 @@ export async function readRealmSettingsPage(
       snapshot: {
         realmId,
         head: realm.headRevisionId,
+        address: realm.address,
         title: realm.title,
         summary: realm.summary,
         contextId: realm.contextId,
@@ -254,18 +239,15 @@ export async function readRealmSettingsPage(
         banner: stable(first.banner, last.banner),
         rules: stable(first.rules, last.rules),
       },
-      host: {
-        spaceId: final.host.spaceId,
-        head: final.host.headRevisionId,
-        title: final.host.title,
-        summary: final.host.summary,
-      },
       operations: {
         update: command('PATCH', `/v1/realms/${realmId}`, true, [
           'Current realm:manage; command reauthorizes before receipt replay',
           'Omitted presentation preserves it; supplied presentation is the complete strict object',
           'Selected images must pass the existing exact same-Realm purpose and claim checks',
           'Rules must pass exact published native Text revision preparation in this Realm (65536 canonical UTF-8 bytes, SPDX, SHA256)',
+        ]),
+        changeAddress: command('PUT', `/v1/realms/${realmId}/address`, true, [
+          'Current realm:manage; command reauthorizes before receipt replay',
         ]),
         reserveMedia: command('POST', `/v1/realms/${realmId}/media`, false, [
           'Current realm:manage',

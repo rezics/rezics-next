@@ -139,9 +139,8 @@ afterAll(async () => {
 async function board(visibility: 'public' | 'protected'): Promise<{ board: Board; realmId: string }> {
   instant = setupAt;
   const owner = system.actors.author;
-  const { space } = await json<{ space: { spaceId: string } }>(owner, 'POST', '/v1/spaces', { title: 'Ranking host' });
   const { realm } = await json<{ realm: { realmId: string; headRevisionId: string } }>(owner, 'POST', '/v1/realms', {
-    spaceId: space.spaceId,
+
     title: 'Ranked Realm',
     visibility,
     contextId: GLOBAL_CONTEXT,

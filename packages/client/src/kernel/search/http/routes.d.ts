@@ -246,17 +246,14 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                     headers: unknown;
                     response: {
                         200: {
-                            spaceEntries?: {
+                            realmEntries?: {
                                 reader: string | null;
                                 rows: {
                                     id: string;
                                     destination: {
-                                        kind: "space";
-                                        spaceId: string;
-                                        address: string;
-                                    } | {
                                         kind: "realm";
                                         realmId: string;
+                                        address: string | null;
                                     } | {
                                         kind: "unavailable";
                                     };
@@ -1068,16 +1065,16 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                             } | {
                                 key: {
                                     owner: "community";
-                                    kind: "space";
+                                    kind: "realm";
                                     route: number;
                                     id: string;
                                 };
                                 summary: {
-                                    kind: "space";
+                                    kind: "realm";
                                     value: {
                                         presentation?: {
                                             identity: {
-                                                kind: "realm" | "space";
+                                                kind: "realm";
                                                 id: string;
                                                 name: string;
                                             };
@@ -1093,12 +1090,8 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         };
                                         id: string;
                                         title: string;
-                                        address: string;
+                                        address: string | null;
                                         summary?: string;
-                                        realm?: {
-                                            id: string;
-                                            title: string | null;
-                                        } | null;
                                     };
                                 };
                                 matchEvidence: {
@@ -1219,7 +1212,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                 partition: number;
                                 rows: {
                                     targetId: string;
-                                    targetType: "collection" | "space" | "subject";
+                                    targetType: "collection" | "realm" | "subject";
                                     source: string;
                                     following: boolean;
                                     actions: {
@@ -1239,7 +1232,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                 partition: number;
                                 rows: {
                                     targetId: string;
-                                    targetType: "collection" | "space" | "subject";
+                                    targetType: "collection" | "realm" | "subject";
                                     source: string;
                                     following: boolean;
                                     actions: {

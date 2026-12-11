@@ -169,9 +169,8 @@ export async function createGrowthEditionInventoryFixture() {
         'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
       },
     });
-    const { space } = await command<{ space: { spaceId: string } }>('/v1/spaces', { title: 'Inventory home' });
     const { realm } = await command<{ realm: { realmId: string; headRevisionId: string } }>('/v1/realms', {
-      spaceId: space.spaceId,
+
       title: 'Inventory realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

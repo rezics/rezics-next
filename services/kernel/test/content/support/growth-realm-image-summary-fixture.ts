@@ -48,7 +48,6 @@ export async function realmImageSummaryFixture() {
     const anonymous: Actor = { kind: 'anonymous' };
     const realm = await native.readRealm(realmId, governor.bearer);
     expect(realm.response.status).toBe(200);
-    const spaceId: string = realm.value.realm.spaceId;
     await DBOS.shutdown({ deregister: true });
     runtime = await composeNativeCollectionRuntime({
       databaseUrl: db.url,
@@ -188,19 +187,6 @@ export async function realmImageSummaryFixture() {
           [route, realmId, published.value.realm.headRevisionId],
         )
       ).rows[0] as Row,
-      space: (
-        await db.admin.query('SELECT * FROM community.space WHERE route=$1 AND space_id=$2', [
-          routeOf(spaceId),
-          spaceId,
-        ])
-      ).rows[0] as Row,
-      spaceRevision: (
-        await db.admin.query(
-          `SELECT r.* FROM community.space_revision r JOIN community.space s
-        USING(route,space_id) WHERE s.route=$1 AND s.space_id=$2 AND r.revision_id=s.head_revision_id`,
-          [routeOf(spaceId), spaceId],
-        )
-      ).rows[0] as Row,
       media: (
         await db.admin.query('SELECT * FROM content.media WHERE route=$1 AND media_id=$2', [
           route,
@@ -222,7 +208,6 @@ export async function realmImageSummaryFixture() {
       route,
       partition,
       realmId,
-      spaceId,
       selected,
       erased,
       reader,
@@ -236,7 +221,6 @@ export async function realmImageSummaryFixture() {
       sha256,
       population(axis: 'population' | 'history'): Population {
         const historyRealm = newId(route);
-        const historySpace = newId(route);
         const historyHead = newId(route);
         let previous: string | null = null;
         let last = historyHead;
@@ -248,28 +232,15 @@ export async function realmImageSummaryFixture() {
           rows({ ordinal }) {
             // Deliberately one exact home, independent of seeder route distribution.
             const rid = axis === 'history' ? historyRealm : newId(route);
-            const sid = axis === 'history' ? historySpace : newId(route);
             const revision = axis === 'history' && ordinal === 0 ? historyHead : newId(route);
-            const spaceRevision = newId(route);
             const mid = newId(route);
             const transactionId = newId(route);
             const old = new Date(Date.UTC(2000, 0, 1) + ordinal * 2000).toISOString();
             const end = new Date(Date.UTC(2000, 0, 1) + ordinal * 2000 + 1000).toISOString();
             const rows: Record<string, Row[]> = {};
             if (axis === 'population' || ordinal === 0) {
-              rows['community.space'] = [{ ...templates.space, route, space_id: sid, head_revision_id: spaceRevision }];
-              rows['community.space_revision'] = [
-                {
-                  ...templates.spaceRevision,
-                  route,
-                  space_id: sid,
-                  revision_id: spaceRevision,
-                  predecessor: null,
-                  address: null,
-                },
-              ];
               rows['community.realm'] = [
-                { ...templates.realm, route, realm_id: rid, space_id: sid, head_revision_id: revision },
+                { ...templates.realm, route, realm_id: rid,  head_revision_id: revision },
               ];
             }
             rows['community.realm_revision'] = [

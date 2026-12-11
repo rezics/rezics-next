@@ -16,7 +16,7 @@ COMMENT ON TABLE library.follow_count_owner IS
 CREATE TABLE library.follow_count_source (
   route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
   account_id uuid NOT NULL,
-  target_type text NOT NULL CHECK (target_type IN ('subject', 'collection', 'space')),
+  target_type text NOT NULL CHECK (target_type IN ('subject', 'collection', 'realm')),
   target_id uuid NOT NULL,
   revision bigint NOT NULL CHECK (revision > 0),
   source_following boolean NOT NULL,

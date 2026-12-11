@@ -25,7 +25,7 @@ export function maintenanceCutCandidates(cuts: readonly DiscoveryCut[]) {
       row.semantic_position,
       row.collection_position,
       row.review_position,
-      row.space_position,
+      row.realm_position,
     ]) {
       if (position === null) return false;
       const cut = BigInt(position);
@@ -58,10 +58,10 @@ export async function advanceMaintenanceCuts(
        WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND index_uuid=$3 AND incarnation=$4::uuid
          AND state IN ('reconciling','ready') FOR UPDATE
      ), input AS MATERIALIZED (
-       SELECT i.*,least(i.position,i.semantic_position,i.collection_position,i.review_position,i.space_position) AS first
+       SELECT i.*,least(i.position,i.semantic_position,i.collection_position,i.review_position,i.realm_position) AS first
        FROM bound, jsonb_to_recordset($5::jsonb) AS i(partition int,position bigint,head bigint,
          collection_epoch int,revision bigint,claim_revision bigint,semantic_revision bigint,semantic_claim_revision bigint,
-         semantic_position bigint,collection_position bigint,review_position bigint,space_position bigint)
+         semantic_position bigint,collection_position bigint,review_position bigint,realm_position bigint)
      ), homes AS MATERIALIZED (
        SELECT i.*,cp.epoch=h.epoch AND cp.position=h.position AS caught_up
        FROM input i JOIN core.partition h ON h.partition_no=i.partition AND h.write_state='active'
@@ -122,7 +122,7 @@ export async function advanceMaintenanceCuts(
            (h.semantic_position,h.semantic_revision,h.semantic_claim_revision)
          WHEN 'collection' THEN p.native_complete AND (p.reconcile_position,p.native_epoch)=(h.collection_position,h.collection_epoch)
          WHEN 'review' THEN p.native_complete AND p.reconcile_position=h.review_position
-         WHEN 'space' THEN p.native_complete AND p.reconcile_position=h.space_position ELSE false END
+         WHEN 'realm' THEN p.native_complete AND p.reconcile_position=h.realm_position ELSE false END
        ORDER BY p.partition_no,p.owner FOR UPDATE OF p
      ), updated AS (
        UPDATE search.discovery_population p SET reconcile_position=l.head

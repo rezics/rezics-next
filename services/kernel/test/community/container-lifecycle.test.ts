@@ -59,22 +59,17 @@ async function create() {
     }),
     201,
   );
-  const { space } = await body<{ space: { spaceId: string; headRevisionId: string } }>(
-    await call(owner(), 'POST', '/v1/spaces', { title: 'Container material' }),
-    201,
-  );
   const { realm } = await body<{ realm: { realmId: string; headRevisionId: string; contextId: string } }>(
     await call(owner(), 'POST', '/v1/realms', {
-      spaceId: space.spaceId,
       title: 'Realm material',
       visibility: 'public',
       contextId: context.id,
     }),
     201,
   );
-  return { context, space, realm };
+  return { context, realm };
 }
-async function lifecycle(person: ContentCredential, kind: 'space' | 'realm', id: string) {
+async function lifecycle(person: ContentCredential, kind: 'realm', id: string) {
   return (await body<{ container: ContainerLifecycle }>(await call(person, 'GET', `/v1/${kind}s/${id}/lifecycle`), 200))
     .container;
 }
@@ -132,13 +127,14 @@ test('removal hides owned public navigation and restoration uses current visibil
     return page.items.some((item) => item.id === id);
   };
   for (const visibility of ['public', 'protected'] as const) {
-    for (const kind of ['space', 'realm'] as const) {
-      const { space, realm } = await create();
+    const kind = 'realm';
+    {
+      const { realm } = await create();
       if (visibility === 'protected')
         expect(
           (await call(owner(), 'PATCH', `/v1/realms/${realm.realmId}`, { visibility }, realm.headRevisionId)).status,
         ).toBe(200);
-      const id = kind === 'space' ? space.spaceId : realm.realmId;
+      const id = realm.realmId;
       expect(await listed(realm.realmId)).toBe(visibility === 'public');
       expect((await change(owner(), await lifecycle(owner(), kind, id), 'removal')).status).toBe(200);
       expect(await listed(realm.realmId)).toBe(false);
@@ -202,7 +198,7 @@ test('native moderator reason, current-role restoration and inclusive 30-day bou
 
 test('stale container binding discloses nothing, independent Context survives, restore retains pointer and needs live Context', async () => {
   await system.clock.setCommandTime(initial);
-  const { space, realm, context } = await create();
+  const { realm, context } = await create();
   const resource = { route: routeOf(realm.realmId)!, id: realm.realmId };
   const stale = await accessCheck(
     system.access,
@@ -217,15 +213,14 @@ test('stale container binding discloses nothing, independent Context survives, r
   const at = await mintReadTime(system.database.pool, () => new Date(initial));
   const binding = await readContainerBinding(system.database.pool, { realmId: realm.realmId, at });
   if (!binding) throw new Error('Native binding missing');
-  const active = await lifecycle(owner(), 'space', space.spaceId);
+  const active = await lifecycle(owner(), 'realm', realm.realmId);
   expect((await change(owner(), active, 'removal')).status).toBe(200);
   expect(await revalidateContainerBinding(system.database.pool, binding, at)).toBe(false);
-  expect((await call(owner(), 'GET', `/v1/spaces/${space.spaceId}`)).status).toBe(404);
   expect((await call(owner(), 'GET', `/v1/realms/${realm.realmId}`)).status).toBe(404);
   expect((await call(owner(), 'GET', `/v1/contexts/${context.id}`)).status).toBe(200);
-  const removed = await lifecycle(owner(), 'space', space.spaceId);
+  const removed = await lifecycle(owner(), 'realm', realm.realmId);
   expect((await change(owner(), removed, 'restoration')).status).toBe(200);
-  // A remove/restore cycle invalidates the old preparation even though both heads survived.
+  // A remove/restore cycle invalidates the old preparation even though the Realm head survived.
   const allowed = await stale(system.database.pool, at).catch((error: unknown) => {
     expect(error).toBeInstanceOf(ProblemError);
     if (!(error instanceof ProblemError)) throw error;
@@ -239,9 +234,9 @@ test('stale container binding discloses nothing, independent Context survives, r
     200,
   );
   expect(restored.realm).toMatchObject({ contextId: context.id, headRevisionId: realm.headRevisionId });
-  expect((await change(owner(), await lifecycle(owner(), 'space', space.spaceId), 'removal')).status).toBe(200);
+  expect((await change(owner(), await lifecycle(owner(), 'realm', realm.realmId), 'removal')).status).toBe(200);
   expect((await call(owner(), 'DELETE', `/v1/contexts/${context.id}`)).status).toBe(200);
-  const unavailable = await lifecycle(owner(), 'space', space.spaceId);
+  const unavailable = await lifecycle(owner(), 'realm', realm.realmId);
   expect(unavailable.mayRestore).toBe(false);
   expect((await change(owner(), unavailable, 'restoration')).status).toBe(403);
   expect(await readContainerBinding(system.database.pool, { realmId: realm.realmId, at })).toBeNull();

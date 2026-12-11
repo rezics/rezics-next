@@ -5,7 +5,7 @@ import type { NativeRealmHomePage } from '../../community/realm-home-native';
 import { boardPinAdviceInput } from '../../threads/board-pins/advice';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
-import { interfaceRealmHome, interfaceRealmId, interfaceSpaceId } from './realm-home-interface';
+import { interfaceRealmHome, interfaceRealmId } from './realm-home-interface';
 
 const home = interfaceRealmHome(true);
 export const realmSettingsOwnerId = home.realm.creator!;
@@ -17,7 +17,6 @@ function ownerRequest(request: Request): boolean {
 }
 
 const realmPath = `/v1/realms/${interfaceRealmId}`;
-const spacePath = `/v1/spaces/${interfaceSpaceId}`;
 const publicationPath = `/v1/publication-places/${interfaceRealmId}`;
 const pinnedThreads = new Set<string>();
 let pinRevision = 0;
@@ -36,13 +35,9 @@ function discussionRequest(request: Request) {
 }
 const readingSchedule: ReadingScheduleEntry[] = [];
 const realmActions = [
-  { action: 'realm:manage', operations: ['realm.update'] },
+  { action: 'realm:manage', operations: ['realm.update', 'realm_address.change'] },
   { action: 'realm:ban', operations: ['realm.bans'] },
   { action: 'moderation:read_reports', operations: ['realm.reports'] },
-];
-const spaceActions = [
-  { action: 'space:manage', operations: ['space.remove'] },
-  { action: 'moderation:read_reports', operations: ['space.reports'] },
 ];
 const permissions: AccessSnapshot = {
   resource: { id: interfaceRealmId, route: 1, type: 'community.realm' },
@@ -60,8 +55,6 @@ const bans: InstalledRealmBanPage = {
   context: {
     state: 'available',
     realmTitle: home.realm.title,
-    spaceId: interfaceSpaceId,
-    spaceTitle: home.space.title,
   },
   viewer: {
     accountId: realmSettingsOwnerId,
@@ -169,12 +162,11 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: spacePath,
+    path: `${realmPath}/presentation`,
     story: ({ request }) => {
       if (!ownerRequest(request)) return;
       return {
         status: 200,
-        space: home.space,
         community: { ...home.presentation, join: { membership: 'member', action: null } },
       };
     },
@@ -187,7 +179,6 @@ export const routes: FakeRoute[] = [
       const { resources } = (await request.json()) as { resources: { id: string; type: string }[] };
       const advice = (resource: (typeof resources)[number]) => {
         if (resource.type === 'community.realm' && resource.id === interfaceRealmId) return realmActions;
-        if (resource.type === 'community.space' && resource.id === interfaceSpaceId) return spaceActions;
       };
       if (!resources.length || !resources.every(advice)) return;
       return {
@@ -198,7 +189,6 @@ export const routes: FakeRoute[] = [
   },
   ...(
     [
-      { kind: 'space', id: interfaceSpaceId, path: spacePath, head: home.space.headRevisionId, mayRemove: true },
       { kind: 'realm', id: interfaceRealmId, path: realmPath, head: home.realm.headRevisionId, mayRemove: false },
     ] as const
   ).map(({ kind, id, path, head, mayRemove }): FakeRoute => ({

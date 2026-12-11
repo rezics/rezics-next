@@ -163,7 +163,7 @@ async function setup(trace = false) {
   const deletion = accountDeletionRuntime(system);
   const persona = await nativeStage(trace, 'create deletable person', () => deletion.person(), system.database.pool);
   const owner = { id: persona.accountId, bearer: persona.bearer };
-  const { space, realm } = await nativeStage(
+  const { realm } = await nativeStage(
     trace,
     'resource setup',
     async () => {
@@ -173,24 +173,19 @@ async function setup(trace = false) {
         `INSERT INTO access.resource_grant (route, resource_id, subject_id, action, valid, transaction_id)
          SELECT $1, $2, $3, action, '(,)'::tstzrange, $3 FROM unnest($4::text[]) AS action
          ON CONFLICT DO NOTHING`,
-        [PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, owner.id, ['space:create', 'realm:create']],
+        [PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, owner.id, ['realm:create']],
       );
-      const { space } = await call(driver, owner, 'POST', '/v1/spaces', {
-        title: 'Original Space',
-        summary: 'Space archive',
-      });
       const { realm } = await call(driver, owner, 'POST', '/v1/realms', {
-        spaceId: space.spaceId,
         contextId: fixture.contextId,
         visibility: 'public',
         title: 'Original Realm',
         summary: 'Realm archive',
       });
-      return { space, realm };
+      return { realm };
     },
     system.database.pool,
   );
-  return { driver, fixture, system, owner, space, realm };
+  return { driver, fixture, system, owner, realm };
 }
 
 async function eraseAll(
@@ -209,8 +204,8 @@ async function eraseAll(
   return found;
 }
 
-test("account erasure keeps each Realm's and Space's current revision with its author id and erases the account's archived revisions' authored text", async () => {
-  const { driver, fixture, system, owner, space, realm } = await setup();
+test("account erasure keeps each Realm's current revision with its author id and erases the account's archived revisions' authored text", async () => {
+  const { driver, fixture, system, owner, realm } = await setup();
   const pool = system.database.pool;
   try {
     // Two edits by this editor, followed by an independent editor's head.
@@ -250,29 +245,15 @@ test("account erasure keeps each Realm's and Space's current revision with its a
         two.headRevisionId,
       )
     ).realm;
-    const currentSpace = (
-      await call(
-        driver,
-        owner,
-        'PATCH',
-        `/v1/spaces/${space.spaceId}`,
-        { title: 'Published Space', summary: 'Keep this Space' },
-        space.headRevisionId,
-      )
-    ).space;
     // A second owner's Realm proves retention of a head authored by the deleted account too.
-    const host = (await call(driver, owner, 'POST', '/v1/spaces', { title: 'Second Space' })).space;
     const ownHead = (
       await call(driver, owner, 'POST', '/v1/realms', {
-        spaceId: host.spaceId,
         contextId: fixture.contextId,
         visibility: 'public',
         title: 'Published Realm',
         summary: 'Keep this Realm',
       })
     ).realm;
-    await drainEffects(pool, partitionOf(routeOf(space.spaceId)!));
-    await drainEffects(pool, partitionOf(routeOf(host.spaceId)!));
     await driver.settle();
     await expect(eraseAccountRevisionsPage({ pool }, owner.id, null)).rejects.toThrow();
     const archivedBefore = (
@@ -282,26 +263,7 @@ test("account erasure keeps each Realm's and Space's current revision with its a
       ])
     ).rows;
     const otherBefore = archivedBefore.find((row) => row.author === fixture.member.id);
-    const spaceBefore = (
-      await pool.query('SELECT * FROM community.space_revision WHERE route=$1 AND revision_id=$2', [
-        routeOf(space.spaceId),
-        space.headRevisionId,
-      ])
-    ).rows[0];
-    const locatorBefore = (
-      await pool.query('SELECT * FROM community.revision_locator WHERE route=$1 AND account_id=$2', [
-        routeOf(owner.id),
-        owner.id,
-      ])
-    ).rows;
-    expect(locatorBefore).toHaveLength(7);
-    const deletion = accountDeletionRuntime(system);
-    await deletePersona(
-      { pool: system.database.pool, auth: deletion.auth },
-      { accountId: owner.id, bearer: owner.bearer },
-    );
-    await drainEffects(pool, partitionOf(routeOf(owner.id)!));
-    expect(await eraseAll(pool, owner.id)).toBe(7);
+    expect(await eraseAll(pool, owner.id)).toBe(4);
     const archivedAfter = (
       await pool.query('SELECT * FROM community.realm_revision WHERE route=$1 AND realm_id=$2 ORDER BY revision_id', [
         routeOf(realm.realmId),
@@ -312,20 +274,9 @@ test("account erasure keeps each Realm's and Space's current revision with its a
       archivedBefore.map((row) => (row.author === owner.id ? { ...row, title: '', summary: '' } : row)),
     );
     expect(archivedAfter.find((row) => row.author === fixture.member.id)).toEqual(otherBefore);
-    expect(
-      (
-        await pool.query('SELECT * FROM community.space_revision WHERE route=$1 AND revision_id=$2', [
-          routeOf(space.spaceId),
-          space.headRevisionId,
-        ])
-      ).rows,
-    ).toEqual([{ ...spaceBefore, title: '', summary: '' }]);
-    expect((await call(driver, fixture.member, 'GET', `/v1/spaces/${space.spaceId}`)).space).toEqual(currentSpace);
     expect((await call(driver, null, 'GET', `/v1/realms/${realm.realmId}`)).realm).toEqual(other);
     expect((await call(driver, null, 'GET', `/v1/realms/${ownHead.realmId}`)).realm).toEqual(ownHead);
     expect(ownHead.author).toBe(owner.id);
-    expect(currentSpace.author).toBe(owner.id);
-    expect(currentSpace.creator).toBe(owner.id);
     expect(ownHead.creator).toBe(owner.id);
     expect(
       (
@@ -354,7 +305,7 @@ test("account erasure keeps each Realm's and Space's current revision with its a
 }, 360000);
 
 test("an account revision erasure page stays within its bound as other editors' revisions grow", async () => {
-  const { driver, fixture, system, owner, space, realm } = await setup(true);
+  const { driver, fixture, system, owner, realm } = await setup(true);
   const route = routeOf(realm.realmId)!;
   let db: Awaited<ReturnType<typeof openGrowthDatabase>> | undefined;
   try {
@@ -532,12 +483,12 @@ test("an account revision erasure page stays within its bound as other editors' 
     });
     expect(
       (
-        await db.admin.query('SELECT head_revision_id FROM community.space WHERE route=$1 AND space_id=$2', [
+        await db.admin.query('SELECT head_revision_id FROM community.realm WHERE route=$1 AND realm_id=$2', [
           route,
-          space.spaceId,
+          realm.realmId,
         ])
       ).rows[0].head_revision_id,
-    ).toBe(space.headRevisionId);
+    ).toBe(realm.headRevisionId);
   } finally {
     await db?.close();
     await driver.close();

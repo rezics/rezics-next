@@ -6,7 +6,7 @@ import {
   createSetupContextPicker,
   type ContextChoiceSource,
 } from '../../../community/setup-context-picker';
-import type { SetupChoice } from '../../../community/space-setup';
+import type { SetupChoice } from '../../../community/realm-setup';
 import { m } from '../../../paraglide/messages.js';
 
 // Actual-field observations, authored UNRUN. These supplied labels establish no native admission.
@@ -126,18 +126,18 @@ const longObservation: NonNullable<Story['play']> = async ({ canvasElement }) =>
   await userEvent.click(summary);
   await expect(details.open).toBe(false);
   await layout(canvasElement);
-  canvas.getByRole('searchbox', { name: m.space_setup_context_label() }).focus();
+  canvas.getByRole('searchbox', { name: m.realm_setup_context_label() }).focus();
   await userEvent.tab();
   await focusVisible(summary);
   await userEvent.keyboard('{Enter}');
   await expect(details.open).toBe(true);
   await userEvent.tab();
-  const reference = canvas.getByRole('textbox', { name: m.space_setup_reference() });
+  const reference = canvas.getByRole('textbox', { name: m.realm_setup_reference() });
   await focusVisible(reference);
   await expect(reference).toHaveValue(chosen.id);
   await layout(canvasElement);
   await userEvent.tab();
-  await focusVisible(canvas.getByRole('button', { name: m.space_setup_resolve() }));
+  await focusVisible(canvas.getByRole('button', { name: m.realm_setup_resolve() }));
 };
 export const LongCurrentAndSelected: Story = { play: longObservation };
 
@@ -151,7 +151,7 @@ export const LoadingIsNotEmpty: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent(m.setup_context_searching());
     await expect(canvas.queryByText(m.setup_context_empty())).toBeNull();
     await expect(canvas.queryByText(directory.label)).toBeNull();
-    await expect(canvas.getByText(m.space_setup_reference_hint())).toBeVisible();
+    await expect(canvas.getByText(m.realm_setup_reference_hint())).toBeVisible();
     await layout(canvasElement);
   },
 };
@@ -161,10 +161,10 @@ const recovery: NonNullable<Story['play']> = async ({ canvasElement, loaded }) =
   await expect(canvas.getByRole('alert')).toBeVisible();
   await expect(canvas.queryByText(m.setup_context_empty())).toBeNull();
   await expect(canvas.queryByText(directory.label)).toBeNull();
-  await expect(canvas.getByText(m.space_setup_reference_hint())).toBeVisible();
+  await expect(canvas.getByText(m.realm_setup_reference_hint())).toBeVisible();
   await layout(canvasElement);
   observation.recover();
-  const retry = canvas.getByRole('button', { name: m.space_setup_retry() });
+  const retry = canvas.getByRole('button', { name: m.realm_setup_retry() });
   retry.focus();
   await userEvent.keyboard('{Enter}');
   await expect(await canvas.findByText(directory.label)).toBeVisible();
@@ -182,7 +182,7 @@ export const UnavailableWithKnownReference: Story = {
     const observation = loaded.observation as Observation;
     await expect(canvas.getByRole('alert')).toHaveTextContent(m.setup_context_unavailable());
     await expect(canvas.queryByText(m.setup_context_empty())).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.space_setup_resolve() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_setup_resolve() }));
     await expect(await canvas.findByText(chosen.label)).toBeVisible();
     await expect(observation.resolutions).toEqual([chosen.id]);
   },
@@ -221,8 +221,8 @@ export const ManualValidReference: Story = {
   loaders: [load('manual')],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const reference = canvas.getByRole('textbox', { name: m.space_setup_reference() });
-    const resolve = canvas.getByRole('button', { name: m.space_setup_resolve() });
+    const reference = canvas.getByRole('textbox', { name: m.realm_setup_reference() });
+    const resolve = canvas.getByRole('button', { name: m.realm_setup_resolve() });
     await expect(resolve).toBeEnabled();
     await userEvent.clear(reference);
     await userEvent.type(reference, 'invalid');
@@ -243,8 +243,8 @@ export const DisabledResolve: Story = {
   args: { disabled: true },
   play: async ({ canvasElement, loaded }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('textbox', { name: m.space_setup_reference() })).toHaveValue(chosen.id);
-    await expect(canvas.getByRole('button', { name: m.space_setup_resolve() })).toBeDisabled();
+    await expect(canvas.getByRole('textbox', { name: m.realm_setup_reference() })).toHaveValue(chosen.id);
+    await expect(canvas.getByRole('button', { name: m.realm_setup_resolve() })).toBeDisabled();
     await expect((loaded.observation as Observation).resolutions).toEqual([]);
     await layout(canvasElement);
   },

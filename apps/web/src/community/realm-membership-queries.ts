@@ -7,7 +7,7 @@ import {
   recordRealmMembershipRead,
   type RealmMembershipCaller,
 } from './realm-membership-lifetime';
-import type { loadRealmMembership } from './space';
+import type { loadRealmMembership } from './realm-page-model';
 import { beginMyRealmsRead, captureMyRealmsCaller, type MyRealmsCaller } from './my-realms-lifetime';
 import { getLocale } from '../paraglide/runtime.js';
 
@@ -60,7 +60,7 @@ export const myRealmsQuery = (cursor?: string, caller?: MyRealmsCaller) =>
       const operation = beginMyRealmsRead(captured, client, signal);
       try {
         operation.assertCurrent();
-        const { readMyRealmsPage } = await import('./space-actions');
+        const { readMyRealmsPage } = await import('./realm-actions');
         operation.assertCurrent();
         const page = await readMyRealmsPage({ data: cursor ? { cursor } : {} });
         operation.assertCurrent();
@@ -81,13 +81,13 @@ export type MembershipRefresh =
 const refreshDelays = [0, 500, 1500, 3000] as const;
 
 /** Membership publication can be visible before its workflow finishes the carrying Space follow. */
-export async function refreshJoinedSpaceFollow(
+export async function refreshJoinedRealmFollow(
   client: QueryClient,
   subject: string,
-  spaceId: string,
+  realmId: string,
   isCurrent: () => boolean,
 ) {
-  const query = { queryKey: ['follow-state', subject, spaceId], type: 'active' } as const;
+  const query = { queryKey: ['follow-state', subject, realmId], type: 'active' } as const;
   for (const delay of refreshDelays) {
     if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay));
     if (!isCurrent()) return;

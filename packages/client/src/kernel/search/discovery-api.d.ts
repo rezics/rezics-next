@@ -5,7 +5,7 @@ import type { FollowDiscovery } from '../library/index.ts';
 import type { PublicCollectionDiscoverySummary as CollectionDiscoveryCard, ViewerFactsPage } from '../library/contract/index.ts';
 import type { PublicFigureView } from '../rating/index.ts';
 import type { SummaryReaderDependencies, SubjectSummary } from '../semantic/index.ts';
-import type { SpaceDiscoveryDependencyReadiness, SpaceEntryPage, SpaceEntryPresentation } from '../community/index.ts';
+import type { RealmDiscoveryDependencyReadiness, RealmEntryPage, RealmEntryPresentation } from '../community/index.ts';
 import type { Fact } from './hits.ts';
 import type { MatchEvidence, MatchEvidenceQuery } from './match-evidence.ts';
 import type { SearchRequest } from './service-contract.ts';
@@ -33,12 +33,12 @@ export type DiscoveryOwnerKey = {
     id: string;
 } | {
     owner: 'content';
-    kind: 'review' | 'space';
+    kind: 'review' | 'realm';
     route: number;
     id: string;
 };
 export type DiscoveryUnionKey = DiscoveryKey | DiscoveryOwnerKey;
-export type DiscoveryOwnerKind = 'collection' | 'review' | 'space';
+export type DiscoveryOwnerKind = 'collection' | 'review' | 'realm';
 export type CollectionDirectorySelection = Readonly<{
     presentationKind?: string;
     curator?: string;
@@ -58,7 +58,7 @@ export type DiscoveryPublicOwnerKey = {
     id: string;
 } | {
     owner: 'community';
-    kind: 'space';
+    kind: 'realm';
     route: number;
     id: string;
 };
@@ -181,16 +181,12 @@ export type PublicReviewDiscoverySummary = Readonly<{
     source?: import('./review-context.ts').ReviewContextSource;
     searchContext?: import('./review-context.ts').SearchReviewContext;
 }>;
-export type PublicSpaceDiscoverySummary = Readonly<{
+export type PublicRealmDiscoverySummary = Readonly<{
     id: string;
     title: string;
-    address: string;
+    address: string | null;
     summary?: string;
-    realm?: Readonly<{
-        id: string;
-        title: string | null;
-    }> | null;
-    presentation?: SpaceEntryPresentation;
+    presentation?: RealmEntryPresentation;
 }>;
 export type DiscoveryOwnerSummary = {
     kind: 'collection';
@@ -199,8 +195,8 @@ export type DiscoveryOwnerSummary = {
     kind: 'review';
     value: PublicReviewDiscoverySummary;
 } | {
-    kind: 'space';
-    value: PublicSpaceDiscoverySummary;
+    kind: 'realm';
+    value: PublicRealmDiscoverySummary;
 };
 type DiscoveryOwnerHitOf<K extends DiscoveryOwnerKind> = {
     key: Extract<DiscoveryPublicOwnerKey, {
@@ -211,7 +207,7 @@ type DiscoveryOwnerHitOf<K extends DiscoveryOwnerKind> = {
     }>;
     matchEvidence?: MatchEvidence;
 };
-export type DiscoveryOwnerHit = DiscoveryOwnerHitOf<'collection'> | DiscoveryOwnerHitOf<'review'> | DiscoveryOwnerHitOf<'space'>;
+export type DiscoveryOwnerHit = DiscoveryOwnerHitOf<'collection'> | DiscoveryOwnerHitOf<'review'> | DiscoveryOwnerHitOf<'realm'>;
 export type DiscoveryUnionSummary = DiscoverySummary | DiscoveryOwnerSummary;
 type DiscoveryHitOf<K extends DiscoverySummary['kind']> = Omit<DiscoveryHit, 'summary'> & {
     summary: Extract<DiscoverySummary, {
@@ -258,7 +254,7 @@ export type DiscoveryKindDirectoryPage = {
 export type DiscoveryPage = {
     accountFollows?: FollowDiscovery;
     collectionFollows?: FollowDiscovery;
-    spaceEntries?: SpaceEntryPage;
+    realmEntries?: RealmEntryPage;
     hits: DiscoveryUnionHit[];
     kinds: {
         values: DiscoveryKindMetadata[];
@@ -285,7 +281,7 @@ export type DiscoveryPage = {
 export type DiscoveryRequest = SearchRequest & {
     representation: 'discovery-v1';
     kindCursor?: string;
-    spaceId?: string;
+    realmId?: string;
     collectionDirectory?: CollectionDirectorySelection;
 };
 export type MixedDiscoveryRequest = DiscoveryRequest & {
@@ -374,8 +370,6 @@ export type DiscoveryOwnerMetadataSummary<K extends DiscoveryOwnerKind = Discove
     revision: string;
     sourcePosition: string;
     address: string | null;
-    realmId: string | null;
-    realmTitle: string | null;
 }>;
 export type DiscoveryOwnerAdapter<K extends DiscoveryOwnerKind, O extends 'commerce' | 'content'> = Readonly<{
     owner: O;
@@ -392,13 +386,13 @@ export type DiscoveryAdapterSlot<T> = Readonly<{
 export type DiscoveryOwnerAdapterSlots = Readonly<{
     collection: DiscoveryAdapterSlot<DiscoveryOwnerAdapter<'collection', 'commerce'>>;
     review: DiscoveryAdapterSlot<DiscoveryOwnerAdapter<'review', 'content'>>;
-    space: DiscoveryAdapterSlot<DiscoveryOwnerAdapter<'space', 'content'>>;
+    realm: DiscoveryAdapterSlot<DiscoveryOwnerAdapter<'realm', 'content'>>;
 }>;
 export type DiscoveryOwnerRegistration = (DiscoveryOwnerAdapter<'collection', 'commerce'> & {
     domains: readonly ('text' | 'kind' | 'collectionDirectory')[];
 }) | (DiscoveryOwnerAdapter<'review', 'content'> & {
     domains: readonly ['text', 'kind'];
-}) | (DiscoveryOwnerAdapter<'space', 'content'> & {
+}) | (DiscoveryOwnerAdapter<'realm', 'content'> & {
     domains: readonly ['text', 'kind'];
 });
 export type DiscoveryMetadataKind = DiscoveryOwnerKind;
@@ -417,7 +411,7 @@ export type DiscoveryMetadataProducer = Readonly<{
     pageCapabilityWitness?: 'none';
     /** True defers selection only. A scheduled page still has to prove its native cut. */
     populationInvalidationPending?(): Promise<boolean>;
-    readiness(purpose?: 'population'): Promise<'ready' | 'preparing' | 'unavailable' | SpaceDiscoveryDependencyReadiness>;
+    readiness(purpose?: 'population'): Promise<'ready' | 'preparing' | 'unavailable' | RealmDiscoveryDependencyReadiness>;
     page(partition: number, after: Readonly<{
         route: number;
         id: string;

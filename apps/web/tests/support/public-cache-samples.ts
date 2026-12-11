@@ -1,6 +1,6 @@
 import board from '../../src/kernel/recorded/board.json';
 import realm from '../../src/kernel/recorded/realm.json';
-import space from '../../src/kernel/recorded/space-address.json';
+import address from '../../src/kernel/recorded/realm-address.json';
 import agent from '../../src/kernel/recorded/agent-page.json';
 import collection from '../../src/kernel/recorded/library-collection.json';
 import recordedSubject from '../../src/kernel/recorded/subject.json';
@@ -21,7 +21,7 @@ export const publicCacheSamples: Record<string, string> = {
   '/': '/en',
   '/search': '/en/search?q=The',
   '/realms/$id': `/en/realms/${realm.realm.realmId}`,
-  '/spaces/$address': `/en/spaces/${space.address}`,
+  '/realms/by-address/$address': `/en/realms/by-address/${address.address}`,
   '/audiences/$id': `/en/audiences/${board.board.id}`,
   '/threads/$id_/$slug': threadPath,
   '/subjects/$id_/$slug': subjectPath,

@@ -143,8 +143,7 @@ test('current public Account reports keep exact private receipts and use indepen
   const boardOwner = nativeOperator(system);
   const board = await provisionNativeDiscussionBoard(system.kernel, boardOwner, {
     label: 'Board-only moderation scope',
-    creatorAccountId: boardOwner.actor.accountId,
-    grantor: nativeGrantor(system),
+
   });
   await seedGovernanceAuthority(pool, routeOf(board.id)!, board.id, moderator.actor.accountId, [
     'board:read',

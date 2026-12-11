@@ -314,11 +314,7 @@ test('subject reactions create no native entry session holding or state sibling'
 
 test('thread and post like or love reactions referencing a subject do not qualify for Liked', async () => {
   const subject = await fixture.createSubject('schema:Book', 'Discussion reaction control');
-  // Space creation is privileged separately from exposure; use only the shared named-persona setup.
-  await fixture.setup.spaceCreation('alice');
   await fixture.setup.realmCreation('alice');
-  const space = await fixture.request('alice', 'POST', '/v1/spaces', { title: 'Liked controls' }, discoveryKey());
-  status(space, 201, 'Native fixture prerequisite: real Space creation');
   const context = await fixture.request(
     'editor',
     'POST',
@@ -332,7 +328,6 @@ test('thread and post like or love reactions referencing a subject do not qualif
     'POST',
     '/v1/realms',
     {
-      spaceId: (space.body.space as { spaceId: string }).spaceId,
       title: 'Liked controls',
       visibility: 'public',
       contextId: (context.body.context as { id: string }).id,

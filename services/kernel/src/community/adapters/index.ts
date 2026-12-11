@@ -8,9 +8,9 @@ export {
 export { createNativeCommunityAmbient, systemCommunityAmbient, systemCommunityClock } from './ambient.ts';
 export { createNativeCommunityPorts, communityDeclaredEffects } from './native.ts';
 export { ensureCommunityApplication, startCommunityApplication } from './runtime.ts';
-/** Native Space producer for process composition. */
-export { readSpace } from '../space.ts';
+/** Native Realm producer for process composition. */
+export { readRealmSettingsHead } from '../realm-read.ts';
 
 export { createRealmScopeEvidence } from './scope-evidence.ts';
 
-export { observeLibrarySpaceSummary } from './library-presentation.ts';
+export { observeLibraryRealmSummary } from './library-presentation.ts';

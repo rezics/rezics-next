@@ -43,7 +43,7 @@ export async function createReporterHistoryFixture() {
     return { response, text, value: text ? (JSON.parse(text) as Record<string, any>) : null };
   }
   async function submit(
-    target: { kind: 'thread' | 'post' | 'board' | 'subject' | 'realm' | 'space'; id: string },
+    target: { kind: 'thread' | 'post' | 'board' | 'subject' | 'realm'; id: string },
     options: { key?: string; project?: boolean; bearer?: string } = {},
   ) {
     const result = await call('POST', '/v1/reports', {

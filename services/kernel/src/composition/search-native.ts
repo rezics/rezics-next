@@ -7,7 +7,7 @@ import {
 } from '../access/account-discovery-source.ts';
 import { deadlineClient } from '../access/authenticate.ts';
 import { readErasureStatus, recordLateErasureItem, resolveLateErasureItem } from '../access/erasure.ts';
-import { SPACE_DISCOVERY_NATIVE_EVENTS, spaceDiscoveryInvalidation } from '../community/space-discovery.ts';
+import { REALM_DISCOVERY_NATIVE_EVENTS, realmDiscoveryInvalidation } from '../community/realm-discovery.ts';
 import { createKnowledgeDiscoverySource } from '../content/index.ts';
 import { createRealmSubjectSource } from '../content/realm-subject-source.ts';
 import {
@@ -121,7 +121,7 @@ export function composeSearchNativePorts(): SearchNativePorts {
     PublicFilterSourceDefinitionError,
     REVIEW_DISCOVERY_PAGE_LIMIT,
     REVIEW_DISCOVERY_READ_LIMIT,
-    SPACE_DISCOVERY_NATIVE_EVENTS,
+    REALM_DISCOVERY_NATIVE_EVENTS,
     accountDiscoverySource,
     activeRelease,
     boundedActiveRelease,
@@ -190,7 +190,7 @@ export function composeSearchNativePorts(): SearchNativePorts {
     refreshReviewDiscoveryChanges,
     relationSource,
     resolveLateErasureItem,
-    spaceDiscoveryInvalidation,
+    realmDiscoveryInvalidation,
     subjectSource,
     verifySubjectErasureSourceProof,
     withOwnerFilterNativeRead,

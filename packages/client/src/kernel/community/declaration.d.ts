@@ -65,7 +65,6 @@ export declare function createCommunityDeclaration(ambient: CommunityAmbient): R
             };
         }> | {
             banFollowRemoval: {
-                spaceId: string;
                 publicationTransactionId: string;
             };
             value: {

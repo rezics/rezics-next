@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { interfaceRealmTitle, interfaceSpaceAddress } from '../../kernel/fake/realm-home-interface';
+import { interfaceRealmTitle, interfaceRealmAddress } from '../../kernel/fake/realm-home-interface';
 import { realmSettingsOwnerId } from '../../kernel/fake/realm-home-interface-settings';
 import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
@@ -14,7 +14,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const settingsPath = `/spaces/${interfaceSpaceAddress}?view=settings`;
+const settingsPath = `/realms/by-address/${interfaceRealmAddress}?view=settings`;
 
 export const Manager: Story = {
   name: 'Realm Settings',

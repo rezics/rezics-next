@@ -3,11 +3,7 @@ import { t } from 'elysia';
 import type { Static } from 'typebox';
 import type { PoolClient } from 'pg';
 import type { KeyRing } from '../tokens/seal.ts';
-import {
-  deadlineClient,
-  accessCheck,
-  createRealmHomeDiscussionObservationReader,
-} from './domain-ports.ts';
+import { deadlineClient, createRealmHomeDiscussionObservationReader } from './domain-ports.ts';
 import {
   AccessUnavailableError,
   classifyUnavailability,
@@ -15,7 +11,7 @@ import {
   requireAccessDeadline,
   throwAccessUnavailable,
 } from '../access/unavailable.ts';
-import { mintReadTime, authoritativeTimeValue } from '../command/command.ts';
+import { mintReadTime } from '../command/command.ts';
 import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -29,12 +25,10 @@ import { RealmCommunityRecentSchema, type RealmCommunityRecent } from '../conten
 import { readContainerBinding, revalidateContainerBinding } from './container-lifecycle.ts';
 import { readRealm } from './realm-read.ts';
 import { type RealmDependencies, type RealmView } from './realm.ts';
-import { readSpace, spaceReadEligibility } from './space-read.ts';
-import { type Space } from './space.ts';
 import { createRealmParticipationCheck } from './participation.ts';
 import { createRealmViewerObservation, type RealmViewerObservation } from './own-realms-viewer.ts';
 import { readRealmHomePresentation } from './realm-home-presentation.ts';
-import { realmViewerActionsSchema, RealmSchema, SpaceSchema } from './schemas.ts';
+import { realmViewerActionsSchema, RealmSchema } from './schemas.ts';
 import {
   createRealmHomePublicationObservationReader,
   RealmHomePublicationPageSchema,
@@ -61,7 +55,6 @@ export type RealmHomeViewer = { state: 'anonymous' } | RealmViewerObservation['c
 export type RealmHomeActions = { state: 'sign-in' } | RealmViewerObservation['current']['actions'];
 export type RealmHomePage = Readonly<{
   realm: RealmView;
-  space: Space;
   presentation: RealmHomePresentation;
   discussions: RealmCommunityRecent | { state: 'unavailable' };
   publications: RealmHomePublicationPage;
@@ -148,7 +141,6 @@ export function RealmHomePageSchema() {
     t.Object(
       {
         realm: RealmSchema(),
-        space: SpaceSchema,
         presentation: RealmHomePresentationSchema(),
         discussions: t.Union([RealmCommunityRecentSchema(), t.Object({ state: t.Literal('unavailable') }, closed)]),
         publications: RealmHomePublicationPageSchema(),
@@ -161,8 +153,7 @@ export function RealmHomePageSchema() {
 }
 
 /** The native container witness binds identity/presentation and both shelves.
- * Fresh Realm and Space decisions run outside one another's preparation; the
- * final point read uses the original lifecycle/head binding, never public JSON.
+ * The final point read verifies the original Realm lifecycle and head binding.
  * This does not assert current membership, ban, leave-holder or action advice.
  */
 async function observeContainer(deps: RealmHomeDependencies, realmId: string, context: ReadContext) {
@@ -174,36 +165,19 @@ async function observeContainer(deps: RealmHomeDependencies, realmId: string, co
     return readContainerBinding(client, { realmId, at });
   });
   if (!before) return null;
-  if (before.realmHead !== realm.headRevisionId || before.spaceId !== realm.spaceId)
-    throw new AccessUnavailableError('contention');
+  if (before.realmHead !== realm.headRevisionId) throw new AccessUnavailableError('contention');
   return {
     binding: before,
-    async current(): Promise<Readonly<{ realm: RealmView; space: Space }> | null> {
+    async current(): Promise<Readonly<{ realm: RealmView }> | null> {
       requireAccessDeadline(context.deadline);
       const currentRealm = await readRealm(deps, context.actor, realmId, context);
       if (!currentRealm) return null;
-      const identity = { route: routeOf(before.spaceId)!, id: before.spaceId };
-      const check = await accessCheck(
-        deps.access,
-        context.actor,
-        'space:read',
-        { ...identity, eligibility: spaceReadEligibility(identity) },
-        { pool: deps.pool, deadline: context.deadline },
-      );
       return withContainerReadConnection(deps, context, async (connection) => {
         const client = deadlineClient(connection, context.deadline);
         const at = await mintReadTime(client, deps.clock);
-        if (!(await check(client, at))) return null;
-        const space = await readSpace(client, before.spaceId, authoritativeTimeValue(at));
-        if (!space) return null;
-        if (
-          currentRealm.headRevisionId !== before.realmHead ||
-          currentRealm.spaceId !== before.spaceId ||
-          space.headRevisionId !== before.spaceHead ||
-          !(await revalidateContainerBinding(client, before, at))
-        )
+        if (currentRealm.headRevisionId !== before.realmHead || !(await revalidateContainerBinding(client, before, at)))
           throw new AccessUnavailableError('contention');
-        return { realm: currentRealm, space };
+        return { realm: currentRealm };
       });
     },
   };
@@ -272,14 +246,9 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
       finalViewer.source.realmId !== container.binding.realmId ||
       finalViewer.source.headRevisionId !== container.binding.realmHead ||
       finalViewer.source.lifecycleVersion !== container.binding.realmVersion ||
-      finalViewer.source.spaceId !== container.binding.spaceId ||
-      finalViewer.source.spaceHeadRevisionId !== container.binding.spaceHead ||
-      finalViewer.source.spaceLifecycleVersion !== container.binding.spaceVersion ||
       finalViewer.source.contextId !== container.binding.contextId ||
       finalViewer.source.realmId !== identity.realm.realmId ||
       finalViewer.source.headRevisionId !== identity.realm.headRevisionId ||
-      finalViewer.source.spaceId !== identity.space.spaceId ||
-      finalViewer.source.spaceHeadRevisionId !== identity.space.headRevisionId ||
       finalViewer.source.contextId !== identity.realm.contextId
     )
       throw new AccessUnavailableError('contention');
@@ -299,7 +268,7 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
 }
 
 export function realmHomeResponse(page: RealmHomePage): Static<ReturnType<typeof RealmHomePageSchema>> {
-  // Serialize through the same ordinary Realm/Space and native shelf models.
+  // Serialize through the same ordinary Realm and native shelf models.
   // Join is deliberately absent from the presentation wire projection.
   const { readingSchedule, ...homePresentation } = page.presentation;
   const presentation = communityPresentationResponse({
@@ -309,42 +278,24 @@ export function realmHomeResponse(page: RealmHomePage): Static<ReturnType<typeof
   const { join: _join, ...withoutJoin } = presentation;
   return {
     realm: publishedRealm(page.realm),
-    space: publishedSpace(page.space, page.realm.realmId),
     presentation: {
       ...withoutJoin,
       ...(readingSchedule === undefined ? {} : { readingSchedule: readingSchedule ? [...readingSchedule] : null }),
     },
-    discussions: page.discussions.state === 'current'
-      ? { ...page.discussions, threads: [...page.discussions.threads] }
-      : page.discussions,
+    discussions:
+      page.discussions.state === 'current'
+        ? { ...page.discussions, threads: [...page.discussions.threads] }
+        : page.discussions,
     publications: realmHomePublicationResponse(page.publications),
     viewer: page.viewer,
     actions: page.actions,
   };
 }
-export function publishedSpace(space: Space, realmId: string | null = null) {
-  if (space.state !== 'active') throw new ProblemError('not_found');
-  return {
-    spaceId: space.spaceId,
-    realmId,
-    state: 'active' as const,
-    headRevisionId: space.headRevisionId,
-    createdAt: space.createdAt,
-    creator: space.creator,
-    predecessor: space.predecessor,
-    address: space.address,
-    title: space.title,
-    summary: space.summary,
-    revisionCreatedAt: space.revisionCreatedAt,
-    author: space.author,
-  };
-}
-
 export function publishedRealm(value: RealmView) {
   if (value.state !== 'active') throw new ProblemError('not_found');
   return {
     realmId: value.realmId,
-    spaceId: value.spaceId,
+    address: value.address,
     state: 'active' as const,
     visibility: value.visibility as 'public' | 'protected',
     contextId: value.contextId,

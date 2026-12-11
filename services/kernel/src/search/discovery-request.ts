@@ -31,7 +31,7 @@ export function isBookViewRequest(request: MixedDiscoveryRequest): boolean {
     request.textField !== undefined ||
     request.creditQualifiers !== undefined ||
     request.kindCountLeaf !== undefined ||
-    request.spaceId !== undefined ||
+    request.realmId !== undefined ||
     request.collectionDirectory !== undefined ||
     (request.sort !== undefined && request.sort !== 'relevance')
   )
@@ -99,7 +99,7 @@ const OWNED_FIELDS = [
   'properties',
   'kindPage',
   'kindCountLeaf',
-  'spaceId',
+  'realmId',
   'collectionDirectory',
   'textField',
   'creditQualifiers',
@@ -209,8 +209,8 @@ export function admitDiscoveryRequest(
 ) {
   if (request.representation !== 'discovery-v1') invalid('/representation');
   if (request.kindCursor !== undefined) invalid('/kindCursor');
-  if (request.spaceId !== undefined && (typeof request.spaceId !== 'string' || routeOf(request.spaceId) === null))
-    invalid('/spaceId');
+  if (request.realmId !== undefined && (typeof request.realmId !== 'string' || routeOf(request.realmId) === null))
+    invalid('/realmId');
   for (const [pointer, token] of [
     ['/cursor', request.cursor],
     ['/kindPage/cursor', request.kindPage?.cursor],
@@ -258,13 +258,13 @@ export function admitDiscoveryRequest(
   if (request.textField !== undefined) {
     if (request.textField !== 'credited_creator') invalid('/textField');
     if (text === undefined) invalid('/text');
-    if (request.collectionDirectory !== undefined || request.spaceId !== undefined) unsupported('/textField');
+    if (request.collectionDirectory !== undefined || request.realmId !== undefined) unsupported('/textField');
   } else if (creditQualifiers !== undefined) invalid('/creditQualifiers');
   if (
     collectionDirectory &&
     (text !== undefined ||
       request.sort !== undefined ||
-      request.spaceId !== undefined ||
+      request.realmId !== undefined ||
       request.kindPage !== undefined ||
       request.kindCountLeaf !== undefined ||
       !onlyCollectionKind(filter))
@@ -303,7 +303,7 @@ export function admitDiscoveryRequest(
     properties: options.properties ? [...options.properties] : [],
     kindLimit,
     kindCountLeaf: request.kindCountLeaf ?? null,
-    spaceId: request.spaceId ?? null,
+    realmId: request.realmId ?? null,
     ...(collectionDirectory ? { collectionDirectory } : {}),
     // Absent for catalogue text, so existing cursors keep their binding bytes.
     ...(request.textField === undefined

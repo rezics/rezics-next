@@ -42,8 +42,6 @@
     "offer:create",
     "payout_statement:mark_paid",
     "market:repair",
-    "space:create",
-    "space:restore",
     "realm:create",
     "realm:restore",
     "realm:approve_claim",
@@ -55,7 +53,6 @@
     "post:erase",
     "media:erase",
     "access:grant",
-    "space:restore",
     "realm:restore"
   ]
 }

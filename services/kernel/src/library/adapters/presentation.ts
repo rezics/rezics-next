@@ -27,7 +27,7 @@ import type {
   CurrentObservation,
   LibraryAccountSummary,
   LibraryTargetSummary,
-  FollowingSpaceProjection,
+  FollowingRealmProjection,
   LibraryCursorCapability,
   SubjectIdentityCapability,
   SubjectReferenceObservation,
@@ -95,7 +95,7 @@ export type NativeLibraryPresentationPorts = {
     ids: readonly string[],
     deadline: number,
   ): Promise<CurrentObservation<ReadonlyMap<string, ContributionAttribution>>>;
-  observeSpace(
+  observeRealm(
     deps: { pool: Pool; access: Access; clock?: KernelClock },
     actor: Actor,
     id: string,
@@ -187,11 +187,11 @@ export function createNativeLibraryPresentation(ports: NativeLibraryPresentation
         follow?: true;
         withholdChangedSource?: true;
         nativeFollowTargets?: readonly import('../contract/index.ts').NativeFollowTargetAdapter[];
-        followingSpaces?: (
+        followingRealms?: (
           actor: Actor,
           ids: readonly string[],
           deadline: number,
-        ) => Promise<ReadonlyMap<string, FollowingSpaceProjection>>;
+        ) => Promise<ReadonlyMap<string, FollowingRealmProjection>>;
       },
     ) {
       const { deadline } = options;
@@ -209,7 +209,7 @@ export function createNativeLibraryPresentation(ports: NativeLibraryPresentation
         attributions: (ids) => ports.observeAttributions(deps.pool, ids, deadline),
         async target(id, type) {
           if (type !== 'collection')
-            return ports.observeSpace(deps, actor, id, type, deadline, options.follow ? work : undefined);
+            return ports.observeRealm(deps, actor, id, type, deadline, options.follow ? work : undefined);
           const reads = createCollectionReads(deps);
           async function read() {
             try {
@@ -232,9 +232,9 @@ export function createNativeLibraryPresentation(ports: NativeLibraryPresentation
         ...(options.nativeFollowTargets
           ? { nativeFollowTargets: { adapters: options.nativeFollowTargets, actor, deadline } }
           : {}),
-        ...(options.followingSpaces
+        ...(options.followingRealms
           ? {
-              followingSpaces: (ids: readonly string[]) => options.followingSpaces!(actor, ids, deadline),
+              followingRealms: (ids: readonly string[]) => options.followingRealms!(actor, ids, deadline),
             }
           : {}),
       });

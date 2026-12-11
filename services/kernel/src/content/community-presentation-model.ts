@@ -10,7 +10,6 @@ import {
 
 export type CommunityPresentation = Readonly<{
   realmId: string;
-  spaceId: string;
   contextId: string;
   name: string;
   description: string;
@@ -42,7 +41,6 @@ export function CommunityPresentationSchema() {
     t.Object(
       {
         realmId: id,
-        spaceId: id,
         contextId: id,
         name: t.String(),
         description: t.String(),

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import realmHead from '../../src/community/realm-read.sql';
-import spaceHead from '../../src/community/space-read.sql';
 import mediaRead from '../../src/content/realm-media-read.sql';
 import partitionAnchor from '../../src/partition/read.sql';
 import { assertGrowthAccessPaths, checkGrowth, seed } from '../support/growth.ts';
@@ -61,13 +60,9 @@ function assertBindings(records: readonly SqlExecution[]) {
     expect(media.filter((row) => row.parameters.includes(id))).toHaveLength(2);
   for (const row of media) expect(row.parameters).toContain(fixture.route);
   const realms = records.filter((row) => row.statement === realmHead.sql);
-  const hosts = records.filter((row) => row.statement === spaceHead.sql);
   expect(realms.length).toBeGreaterThanOrEqual(3);
-  expect(hosts.length).toBeGreaterThanOrEqual(2);
   for (const row of realms) expect(row.parameters).toContain(fixture.realmId);
-  for (const row of hosts) expect(row.parameters).toContain(fixture.spaceId);
   expect(records.lastIndexOf(realms.at(-1)!)).toBeGreaterThan(records.indexOf(media[1]!));
-  expect(records.lastIndexOf(hosts.at(-1)!)).toBeGreaterThan(records.indexOf(media[1]!));
 }
 
 test('native two-slot Realm summaries keep fixed indexed work on independent population and retained-history axes', async () => {
@@ -128,8 +123,7 @@ test('native two-slot Realm summaries keep fixed indexed work on independent pop
     const relations = [
       'community.realm',
       'community.realm_revision',
-      'community.space',
-      'community.space_revision',
+
       'access.resource_grant',
       'content.media',
       'content.media_variant',
@@ -181,8 +175,8 @@ async function atFinalAnchor(statement: string, mutate: () => Promise<void>) {
   }
 }
 
-test('final native Realm and independent active Space anchors reject changes committed after source images', async () => {
-  const { native, realmId, spaceId } = fixture;
+test('final native Realm anchor rejects changes committed after source images', async () => {
+  const { native, realmId } = fixture;
   await atFinalAnchor(realmHead.sql, async () => {
     const current = await native.call('GET', `/v1/realms/${realmId}`, { kernel: native.mutationKernel });
     await native.checked('PATCH', `/v1/realms/${realmId}`, { summary: 'Changed after the image source anchor' }, 200, {
@@ -198,20 +192,20 @@ test('final native Realm and independent active Space anchors reject changes com
   } finally {
     await native.grant(native.bob.accountId, realmId, ['realm:read']);
   }
-  await atFinalAnchor(spaceHead.sql, async () => {
-    const current = await native.call('GET', `/v1/spaces/${spaceId}`, { kernel: native.mutationKernel });
+  await atFinalAnchor(realmHead.sql, async () => {
+    const current = await native.call('GET', `/v1/realms/${realmId}`, { kernel: native.mutationKernel });
     expect(current.response.status).toBe(200);
-    const lifecycle = await native.call('GET', `/v1/spaces/${spaceId}/lifecycle`, { kernel: native.mutationKernel });
+    const lifecycle = await native.call('GET', `/v1/realms/${realmId}/lifecycle`, { kernel: native.mutationKernel });
     expect(lifecycle.response.status).toBe(200);
     await native.checked(
       'POST',
-      `/v1/spaces/${spaceId}/removal`,
+      `/v1/realms/${realmId}/removal`,
       {
         expectedVersion: lifecycle.value.container.version,
-        reason: 'Independent host removal',
+        reason: 'Realm removal',
       },
       200,
-      { kernel: native.mutationKernel, headers: { 'if-match': JSON.stringify(current.value.space.headRevisionId) } },
+      { kernel: native.mutationKernel, headers: { 'if-match': JSON.stringify(current.value.realm.headRevisionId) } },
     );
   });
   expect(await fixture.read()).toEqual({ avatar: none, banner: none });

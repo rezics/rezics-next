@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import { expect, userEvent, within } from 'storybook/test';
 import { RealmHomeHeader } from '../community/realm-home-header';
-import { loadSpacePage } from '../community/space';
+import { loadRealmPage } from '../community/realm-page-model';
 import type { RealmAppearanceSnapshot } from '../community/realm-presentation';
 import {
   appearanceAddress,
@@ -129,7 +129,7 @@ async function loadExample(state: State) {
       { preconnect: fetch.preconnect },
     ),
   });
-  const page = await loadSpacePage(
+  const page = await loadRealmPage(
     client,
     new Request(`https://site.story/en${appearancePath}`),
     {},
@@ -297,7 +297,7 @@ export const IndependentHeaders: Story = {
       m.realm_join(),
       m.realm_leave(),
       m.community_manage(),
-      m.space_setup_entry(),
+      m.realm_setup_entry(),
       m.realm_appearance_heading(),
     ])
       await expect(view.queryByText(label)).toBeNull();

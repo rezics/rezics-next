@@ -43,11 +43,11 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 // The injected transport is deliberately not evidence of a native production round-trip.
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   changeRealmPublication: () => {
     throw new Error('Unexpected native write');
   },
-  resolveBookPublicationSpace: () => {
+  resolveBookPublicationRealmAddress: () => {
     throw new Error('Unexpected native Space lookup');
   },
   readRealmPublicationPreparation: () => {
@@ -139,15 +139,17 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
   };
   try {
     expect(bookPublicationDestination('https://elsewhere.test/en/realms/' + realm, window.location.origin)).toBeNull();
-    expect(bookPublicationDestination('/en/spaces/Example?node=publications', window.location.origin)).toEqual({
-      kind: 'space',
+    expect(
+      bookPublicationDestination('/en/realms/by-address/Example?node=publications', window.location.origin),
+    ).toEqual({
+      kind: 'address',
       address: 'example',
     });
     expect(bookPublicationDestination('Example', window.location.origin)).toEqual({
-      kind: 'space',
+      kind: 'address',
       address: 'example',
     });
-    expect(bookPublicationDestination('/spaces/not-a-realm/settings', window.location.origin)).toBeNull();
+    expect(bookPublicationDestination('/realms/by-address/not-a-realm/settings', window.location.origin)).toBeNull();
     await render('first');
     const destination = container.querySelector<HTMLInputElement>('input')!;
     expect(button(m.realm_publication_read())?.disabled).toBe(false);

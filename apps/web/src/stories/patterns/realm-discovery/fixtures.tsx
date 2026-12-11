@@ -13,7 +13,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 // Presentation fixtures only: these responses make no claim that this Realm qualified in a native window.
 export const discoveryRealm: RealmDiscoveryEntry = {
   realmId: realm.realm.realmId,
-  spaceId: realm.realm.spaceId,
+
   name: realm.realm.title,
   description: realm.realm.summary,
   avatar: null,

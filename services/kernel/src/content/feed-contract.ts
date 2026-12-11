@@ -13,7 +13,7 @@ import type { ItemView } from './model.ts';
 import type {
   AccountDiscoverySummary,
   PublicReviewDiscoverySummary,
-  PublicSpaceDiscoverySummary,
+  PublicRealmDiscoverySummary,
 } from '../search/index.ts';
 import { CollectionCuratorSchema, CollectionDiscoverySummarySchema } from '../search/index.ts';
 import { continuePageSchema } from '../library/contract/index.ts';
@@ -34,7 +34,7 @@ const closed = { additionalProperties: false } as const;
 const nullable = t.Union([t.String(), t.Null()]);
 const uuid = t.String({ format: 'uuid' });
 export const FeedSelectionIdSchema = t.String({ format: 'uuid' });
-export type FeedSelection = { spaceId?: string; ratingQuestionId?: string };
+export type FeedSelection = { realmId?: string; ratingQuestionId?: string };
 
 export const FeedKindSchema = t.String({ minLength: 1, maxLength: 256 });
 
@@ -335,14 +335,13 @@ function discoveryReviewSummary() {
     ),
   );
 }
-const discoverySpaceSummary = t.Unsafe<PublicSpaceDiscoverySummary>(
+const discoveryRealmSummary = t.Unsafe<PublicRealmDiscoverySummary>(
   t.Object(
     {
       id: uuid,
       title: t.String({ minLength: 1 }),
-      address: t.String({ minLength: 1, maxLength: 256 }),
+      address: t.Union([t.String({ minLength: 1, maxLength: 256 }), t.Null()]),
       summary: t.Optional(t.String()),
-      realm: t.Optional(t.Union([t.Object({ id: uuid, title: nullable }, closed), t.Null()])),
     },
     closed,
   ),
@@ -370,7 +369,7 @@ const postDestination = t.Object(
   { kind: t.Literal('post'), id: uuid, title: nullable, threadId: uuid, postId: uuid },
   closed,
 );
-const spaceDestination = t.Object({ kind: t.Literal('space'), id: uuid, title: nullable, address: t.String() }, closed);
+const realmDestination = t.Object({ kind: t.Literal('realm'), id: uuid, title: nullable, address: nullable }, closed);
 const common = { id: t.String({ minLength: 1, maxLength: 512 }), occurredAt: nullable };
 const semanticKey = t.Object(
   {
@@ -429,9 +428,9 @@ export function FeedItemSchema() {
           {
             ...common,
             source: t.Literal('discovery'),
-            key: key('content', 'space'),
-            summary: discoverySpaceSummary,
-            destination: spaceDestination,
+            key: key('community', 'realm'),
+            summary: discoveryRealmSummary,
+            destination: realmDestination,
           },
           closed,
         ),
@@ -513,7 +512,7 @@ export function FeedPageSchema() {
                     t.Object(
                       {
                         targetId: uuid,
-                        targetType: t.Union([t.Literal('collection'), t.Literal('space')]),
+                        targetType: t.Union([t.Literal('collection'), t.Literal('realm')]),
                         following: t.Boolean(),
                         actions: t.Object({ follow: t.Boolean(), unfollow: t.Boolean() }, closed),
                       },

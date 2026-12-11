@@ -53,9 +53,8 @@ async function json<T>(
 
 async function createBoard(): Promise<{ board: Board; realmId: string }> {
   const author = owner();
-  const { space } = await json<{ space: { spaceId: string } }>(author, 'POST', '/v1/spaces', { title: 'Pin host' });
   const { realm } = await json<{ realm: { realmId: string; headRevisionId: string } }>(author, 'POST', '/v1/realms', {
-    spaceId: space.spaceId,
+
     title: 'Pinned Realm',
     visibility: 'protected',
     contextId: GLOBAL_CONTEXT,

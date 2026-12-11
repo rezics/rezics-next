@@ -13,7 +13,6 @@ import { withOwnRealmsReadSnapshot } from './own-realms-read-connection.ts';
 import { sameOwnRealmMembership, type OwnRealmMembership, type OwnRealmsDependencies } from './own-realms-shape.ts';
 import { createRealmParticipationCheck } from './participation.ts';
 import { readRealm, readRealmSettingsHead, realmReadEligibility } from './realm-read.ts';
-import { spaceReadEligibility } from './space-read.ts';
 import bindingRead from './container-lifecycle-binding.sql';
 import membershipRead from './own-realms-membership.sql';
 
@@ -52,7 +51,6 @@ export function createRealmViewerObservation(
     const initial = await readRealm(deps, actor, realmId, context);
     if (!initial) return null;
     const resource = { route, id: realmId };
-    const host = { route, id: initial.spaceId };
     const round = async () => {
       requireIdentity();
       // Prepare on released connections; plain join is the mounted leave command's
@@ -66,13 +64,6 @@ export function createRealmViewerObservation(
       );
       const manage = await accessCheck(deps.access, actor, 'realm:manage', resource, context);
       const leave = await accessCheck(deps.access, actor, 'realm:join', resource, context);
-      const discloseHost = await accessCheck(
-        deps.access,
-        actor,
-        'space:read',
-        { ...host, eligibility: spaceReadEligibility(host) },
-        context,
-      );
       const observed = await (async () => {
         let time: Awaited<ReturnType<typeof mintReadTime>> | undefined;
         try {
@@ -91,7 +82,6 @@ export function createRealmViewerObservation(
             if (
               !realm ||
               !source ||
-              realm.spaceId !== host.id ||
               realm.headRevisionId !== initial.headRevisionId ||
               source.head_revision_id !== initial.headRevisionId
             )
@@ -131,16 +121,12 @@ export function createRealmViewerObservation(
                 : null;
             if (ownership && !ownership.owner) throw retry();
             if (ownership && !ownership.source) throw retry();
-            const hostReadable = mayManage && (await discloseHost(client, time));
             return {
               realm,
               source: {
                 realmId,
                 headRevisionId: source.head_revision_id,
                 lifecycleVersion: source.realm_version,
-                spaceId: source.space_id,
-                spaceHeadRevisionId: source.space_head,
-                spaceLifecycleVersion: source.space_version,
                 contextId: source.context_id,
                 node: home.node,
                 epoch: home.epoch,
@@ -152,7 +138,7 @@ export function createRealmViewerObservation(
                 enter: command('GET', `/v1/realms/${realmId}`, 200),
                 manage: realm.governanceReadOnly
                   ? prohibited('governance_read_only')
-                  : mayManage && hostReadable
+                  : mayManage
                     ? command('GET', `/v1/realms/${realmId}/settings`, 200)
                     : prohibited('not_authorized'),
                 leave:
@@ -216,7 +202,7 @@ export function createRealmViewerObservation(
         // Its original head is a witness, never a refreshed selection.
         const readable = await readRealm(deps, actor, realmId, context);
         if (!readable) return null;
-        if (readable.headRevisionId !== initial.headRevisionId || readable.spaceId !== initial.spaceId) throw retry();
+        if (readable.headRevisionId !== initial.headRevisionId) throw retry();
         const final = await round();
         if (!final) return null;
         const a = expectedSource,
@@ -225,9 +211,6 @@ export function createRealmViewerObservation(
           a.realmId !== b.realmId ||
           a.headRevisionId !== b.headRevisionId ||
           a.lifecycleVersion !== b.lifecycleVersion ||
-          a.spaceId !== b.spaceId ||
-          a.spaceHeadRevisionId !== b.spaceHeadRevisionId ||
-          a.spaceLifecycleVersion !== b.spaceLifecycleVersion ||
           a.contextId !== b.contextId ||
           a.node !== b.node ||
           a.epoch !== b.epoch ||

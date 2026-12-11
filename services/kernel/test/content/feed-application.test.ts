@@ -70,7 +70,7 @@ function ports(overrides: Partial<FeedApplicationPorts> = {}): FeedApplicationPo
         throw new FeedRefusedError('invalid_cursor');
       },
     },
-    space: {
+    realm: {
       open: async () => {
         throw new FeedRefusedError('not_found');
       },
@@ -479,9 +479,9 @@ test('sparse Continue resume skips the examined key and refuses a changed finger
   ).rejects.toMatchObject({ name: 'FeedRefusedError', code: 'stale_cursor' });
 });
 
-test('current question, kind and Space intersect the three bounded Home lanes and retain sparse frontiers', async () => {
+test('current question, kind and Realm intersect the three bounded Home lanes and retain sparse frontiers', async () => {
   const questionId = '00000000-0000-4000-8000-0000000000f1';
-  const spaceId = '00000000-0000-4000-8000-0000000000f2';
+  const realmId = '00000000-0000-4000-8000-0000000000f2';
   const [continueMatch, continueAbsent, followingMatch, followingAbsent, discoveryMatch, discoveryAbsent] = [
     '00000000-0000-4000-8000-000000000051',
     '00000000-0000-4000-8000-000000000052',
@@ -524,12 +524,12 @@ test('current question, kind and Space intersect the three bounded Home lanes an
         },
         decode: async () => encodedPosition!,
       },
-      space: {
+      realm: {
         open: async (_actor, id) => {
-          expect(id).toBe(spaceId);
-          return { spaceId, finish: async () => undefined };
+          expect(id).toBe(realmId);
+          return { realmId, finish: async () => undefined };
         },
-        openPopulation: async (_actor, selected) => ({ spaceId: selected.spaceId, finish: async () => undefined }),
+        openPopulation: async (_actor, selected) => ({ realmId: selected.realmId, finish: async () => undefined }),
       },
       continuation: {
         page: async (_actor, query) => {
@@ -572,7 +572,7 @@ test('current question, kind and Space intersect the three bounded Home lanes an
       accountId: '00000000-0000-4000-8000-000000000001',
       scopes: ['follow:list', 'library_entry:list', 'progress_session:list'],
     },
-    { stream: 'home', limit: 20, kind: 'schema:Book', spaceId, ratingQuestionId: questionId },
+    { stream: 'home', limit: 20, kind: 'schema:Book', realmId, ratingQuestionId: questionId },
     1,
     ['en'],
   );
@@ -585,9 +585,9 @@ test('current question, kind and Space intersect the three bounded Home lanes an
   expect(page.sources).toEqual({ discovery: 'ready', following: 'ready', continue: 'ready' });
   expect(page.next).toBe('selected-question-next');
   expect(encodedPosition?.ratingQuestionRevision).toBe(7);
-  expect(seen.continuation).toMatchObject({ kind: 'schema:Book', spaceId });
-  expect(seen.following).toMatchObject({ kind: 'schema:Book', space: { spaceId } });
-  expect(seen.discovery).toMatchObject({ kind: 'schema:Book', spaceId });
+  expect(seen.continuation).toMatchObject({ kind: 'schema:Book', realmId });
+  expect(seen.following).toMatchObject({ kind: 'schema:Book', realm: { realmId } });
+  expect(seen.discovery).toMatchObject({ kind: 'schema:Book', realmId });
   expect(encodedPosition?.ratingQuestionRevision).toBe(7);
 
   const nextPage = await createFeedApplication(
@@ -609,9 +609,9 @@ test('current question, kind and Space intersect the three bounded Home lanes an
         encode: async () => 'selected-question-end',
         decode: async () => encodedPosition!,
       },
-      space: {
-        open: async () => ({ spaceId, finish: async () => undefined }),
-        openPopulation: async () => ({ spaceId, finish: async () => undefined }),
+      realm: {
+        open: async () => ({ realmId, finish: async () => undefined }),
+        openPopulation: async () => ({ realmId, finish: async () => undefined }),
       },
       continuation: {
         page: async (_actor, query) => {
@@ -643,7 +643,7 @@ test('current question, kind and Space intersect the three bounded Home lanes an
       stream: 'home',
       limit: 20,
       kind: 'schema:Book',
-      spaceId,
+      realmId,
       ratingQuestionId: questionId,
       cursor: 'selected-question-next',
     },

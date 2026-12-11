@@ -69,7 +69,7 @@ import {
   systemCommunityAmbient,
   type CommunityDeclaration,
 } from '../community/declaration.ts';
-import { followingSpaceTargets } from '../community/following-space-targets.ts';
+import { readFollowingRealmTargets } from '../community/following-realm-targets.ts';
 import { readRealmCategoryById } from '../community/realm-category-identity.ts';
 import { readRealm } from '../community/realm-read.ts';
 import { accessRoutes } from '../access/routes.ts';
@@ -1136,9 +1136,9 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
         }
       }),
     ],
-    followingSpaceTargets: (actor, ids, deadline) => {
+    followingRealmTargets: (actor, ids, deadline) => {
       if (!viewerResources || !viewerBindings) throw new ProblemError('dependency_unavailable');
-      return followingSpaceTargets(
+      return readFollowingRealmTargets(
         {
           pool: dependencies.pool,
           access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),

@@ -163,7 +163,7 @@ test('a signed-out visit returns to the exact localized recovery address after s
 });
 
 for (const [target, href] of [
-  [space, '/en/spaces/reading-room'],
+  [space, '/en/realms/by-address/reading-room'],
   [realm, `/en/realms/${realm.id}`],
 ] as const) {
   test(`a fresh signed-in ${target.kind} visit restores the exact lifecycle version and receives the current page link`, async () => {

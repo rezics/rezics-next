@@ -205,7 +205,7 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
           .querySelector('form')!
           .dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true })),
       );
-      await click(m.home_space_select({}, options));
+      await click(m.home_realm_select({}, options));
       await click(m.home_questions_load({}, options));
       await select(m.home_question_label({}, options), question.label);
     },
@@ -453,7 +453,7 @@ test('failed restored choices remain explained and removable without an unfilter
     await view.open();
     await view.chooseAll();
     view.fail();
-    await view.click(m.home_space_refresh());
+    await view.click(m.home_realm_refresh());
     expect(view.panel().textContent).toContain(m.home_feed_denied());
     const count = view.calls.length;
     await view.click(m.home_question_refresh());

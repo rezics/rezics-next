@@ -3,7 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { boundedRealmMemberPage } from '../src/community/members/source';
 import type { MemberRemovalIntent, MemberSelectionRead } from '../src/community/members/source';
 import { RealmMembersVisit } from '../src/community/members/visit';
-import { requestRealmMemberAddition } from '../src/community/space';
+import { requestRealmMemberAddition } from '../src/community/realm-page-model';
 
 test('the installed unavailable seam grants no enumeration, identity or command', async () => {
   expect(await boundedRealmMemberPage.readPage({ realmId: 'realm', cursor: null })).toEqual({ kind: 'unavailable' });

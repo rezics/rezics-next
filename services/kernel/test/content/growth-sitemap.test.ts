@@ -87,37 +87,14 @@ function content(route: number, realm: 'public' | 'protected' | null): Record<st
   const rows: Record<string, Row[]> = {};
   let realmId: string | null = null;
   if (realm) {
-    const spaceId = newId(route);
-    const spaceRevisionId = newId(route);
+
     const realmRevisionId = newId(route);
     realmId = newId(route);
-    rows['community.space'] = [
-      {
-        route,
-        space_id: spaceId,
-        state: 'active',
-        head_revision_id: spaceRevisionId,
-        created_at: createdAt,
-        creator: authorId,
-      },
-    ];
-    rows['community.space_revision'] = [
-      {
-        route,
-        space_id: spaceId,
-        revision_id: spaceRevisionId,
-        predecessor: null,
-        title: 'Host',
-        summary: '',
-        created_at: createdAt,
-        author: authorId,
-      },
-    ];
     rows['community.realm'] = [
       {
         route,
         realm_id: realmId,
-        space_id: spaceId,
+
         state: 'active',
         visibility: realm,
         context_id: GLOBAL_CONTEXT,

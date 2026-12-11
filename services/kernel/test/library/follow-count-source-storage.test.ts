@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import pg, { type PoolClient } from 'pg';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
-import { createSpace } from '../../src/community/space.ts';
+import { createRealm } from '../../src/community/realm.ts';
+import { systemCommunityAmbient } from '../../src/community/ambient.ts';
 import { createFollowCommands } from '../../src/library/follows.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -139,16 +140,16 @@ test('actual native follow writers atomically retain per-original source replace
   live(await inspect(fixture.other.actor.accountId), 1);
   expect(source(await inspect(fixture.other.actor.accountId), first).revision).toBe('1');
 
-  // Provision a real Space through its ordinary authorized command; membership uses
+  // Provision a real Realm through its ordinary authorized command; membership uses
   // the official trusted owner writer that Community calls, not a fake membership model.
-  const spaceOwner = await fixture.identity([...owner.scopes, 'space:create', 'space:read']);
+  const realmOwner = await fixture.identity([...owner.scopes, 'realm:create', 'realm:read']);
   const steward = await authenticateAccount(
     fixture.access,
     { pool: db.pool, deadline: deadlineFor(30_000) },
     {
       accountId: fixture.steward.actor.accountId,
       clientId: fixture.steward.actor.clientId,
-      scopes: [...fixture.steward.actor.scopes, 'space:create'],
+      scopes: [...fixture.steward.actor.scopes, 'realm:create'],
     },
   );
   const grants = createGrantCommands({ pool: db.pool, access: fixture.access, managementAction: 'access:grant' });
@@ -156,31 +157,31 @@ test('actual native follow writers atomically retain per-original source replace
     { pool: db.pool, actor: steward, deadline: deadlineFor(30_000) },
     {
       resource: { route: 0, id: GLOBAL_CONTEXT },
-      subject: { kind: 'account', id: spaceOwner.actor.accountId },
-      actions: ['space:create'],
+      subject: { kind: 'account', id: realmOwner.actor.accountId },
+      actions: ['realm:create'],
       valid: '(,)',
       key: entryKey(),
     },
   );
-  const space = await createSpace(
-    { clock: () => new Date(), pool: db.pool, access: fixture.access, routeKey: testRouteKey() },
-    spaceOwner.actor,
-    { title: 'Native membership source' },
+  const realm = await createRealm(
+    { ...systemCommunityAmbient, clock: () => new Date(), pool: db.pool, access: fixture.access, routeKey: testRouteKey() },
+    realmOwner.actor,
+    { title: 'Native membership source', visibility: 'public', contextId: GLOBAL_CONTEXT },
     { idempotencyKey: entryKey(), deadline: deadlineFor(30_000) },
   );
-  const membership = { accountId: spaceOwner.actor.accountId, spaceId: space.value.spaceId, stepKey: entryKey() };
+  const membership = { accountId: realmOwner.actor.accountId, realmId: realm.value.realmId, stepKey: entryKey() };
   expect((await follows.followForMembership(membership)).changed).toBe(true);
   const joined = await inspect(membership.accountId);
   live(joined, 1);
-  expect(source(joined, membership.spaceId)).toMatchObject({
-    target_type: 'space',
+  expect(source(joined, membership.realmId)).toMatchObject({
+    target_type: 'realm',
     revision: '1',
     desired_eligible: true,
   });
   expect((await follows.followForMembership(membership)).command?.replayed).toBe(true);
   expect((await follows.followForMembership({ ...membership, stepKey: entryKey() })).changed).toBe(false);
   expect(await inspect(membership.accountId)).toEqual(joined);
-  await follows.unfollow(spaceOwner.actor, { targetId: membership.spaceId, targetType: 'space' }, entryKey());
+  await follows.unfollow(realmOwner.actor, { targetId: membership.realmId, targetType: 'realm' }, entryKey());
   const left = await inspect(membership.accountId);
   live(left, 0);
   expect((await follows.followForMembership({ ...membership, stepKey: entryKey() })).changed).toBe(false);
@@ -278,7 +279,7 @@ test('primitive-only old prepared source SQL cutover retains incomplete legacy c
     expect(await snapshot()).toEqual(before);
     for (const statement of [
       `UPDATE ${schema}.follow SET target_id='${newId(0x5678)}' WHERE target_id='${targets[2]}'`,
-      `UPDATE ${schema}.follow SET target_type='space' WHERE target_id='${targets[2]}'`,
+      `UPDATE ${schema}.follow SET target_type='realm' WHERE target_id='${targets[2]}'`,
       `UPDATE ${schema}.follow SET route=1 WHERE target_id='${targets[2]}'`,
     ]) {
       await client.query('SAVEPOINT invalid_identity');
