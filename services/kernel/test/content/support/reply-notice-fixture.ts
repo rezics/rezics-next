@@ -16,9 +16,8 @@ const WRITE_RATE_OVERRIDES = JSON.stringify({
 });
 
 function instrumentNativePool(pool: Pool, database: GrowthDatabase): void {
-  const target = pool as unknown as { query: Pool['query']; connect: Pool['connect'] };
-  target.query = database.pool.query.bind(database.pool) as Pool['query'];
-  target.connect = database.pool.connect.bind(database.pool) as Pool['connect'];
+  pool.query = ((...args: unknown[]) => Reflect.apply(database.pool.query, database.pool, args)) as Pool['query'];
+  pool.connect = ((...args: unknown[]) => Reflect.apply(database.pool.connect, database.pool, args)) as Pool['connect'];
 }
 
 function appDatabaseUrl(source: string, namespace: string): string {

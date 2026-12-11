@@ -162,6 +162,7 @@ export const History: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: historyThread.thread.title });
     await canvas.findByRole('link', { name: historyRealm.realm.title });
+    await userEvent.click(await canvas.findByText(m.conversation_post_details(), { exact: true }));
     await userEvent.click((await canvas.findAllByRole('button', { name: m.thread_history_show() }))[0]!);
     const history = within(await canvas.findByRole('region', { name: m.thread_history_heading() }));
     const versions = await history.findByRole('list', { name: m.thread_history_heading() });
@@ -186,6 +187,7 @@ export const HistoryRetry: Story = {
   args: { visitor: 'Signed Out' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click((await canvas.findAllByText(m.conversation_post_details(), { exact: true }))[0]!);
     await userEvent.click((await canvas.findAllByRole('button', { name: m.thread_history_show() }))[0]!);
     const history = within(await canvas.findByRole('region', { name: m.thread_history_heading() }));
     // This thread has no recorded history endpoint; an explicit retry must remain honestly unavailable.
