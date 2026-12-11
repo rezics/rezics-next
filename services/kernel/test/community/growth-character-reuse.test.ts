@@ -92,7 +92,7 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
   const { characterId, workId, statementId } = await createCharacterWork(driver, subjectOwner);
   const first = await adoptCharacter(driver, owner, characterId, 'Reading club');
   const second = await adoptCharacter(driver, owner, characterId, 'Character archive');
-  const { board, discussion } = await discussCharacter(driver, owner, characterId, first.realm);
+  const { discussion } = await discussCharacter(driver, owner, characterId, first.realm);
   const leadingRealm = [first.realm.realmId, second.realm.realmId].sort()[0]!;
   await worker.stop();
   const db = await openGrowthDatabase(system.database.pool.options.connectionString!);
@@ -163,7 +163,7 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
         name: 'discussion openings',
         key: characterId,
         from: 'content.subject_thread WHERE subject_id=$1',
-        rows: () => posts(route, characterId, targetRoute, owner.id, board.id, first.realm.realmId),
+        rows: () => posts(route, characterId, targetRoute, owner.id, discussion.boardId, first.realm.realmId),
       },
       {
         name: 'votes on one discussion',

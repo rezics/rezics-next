@@ -32,34 +32,10 @@ export async function adoptCharacter(driver: CommunityDriver, actor: Account, su
 export async function discussCharacter(driver: CommunityDriver, actor: Account, subjectId: string, realm: Realm) {
   const create = <T>(path: string, body: unknown) =>
     characterRequest<T>(driver, { actor, method: 'POST', path, body }, 201);
-  const realmPath = `/v1/realms/${realm.realmId}`;
-  const { subject: scheme } = await create<{ subject: { id: string } }>('/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Reading club topics' },
-  });
-  await characterRequest(driver, {
-    actor,
-    method: 'PUT',
-    path: `${realmPath}/boardScheme`,
-    ifMatch: JSON.stringify(realm.headRevisionId),
-    body: { schemeId: scheme.id },
-  });
-  const { subject: concept } = await create<{ subject: { id: string } }>('/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Character studies' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-    },
-  });
-  const { board } = await create<{ board: Board }>(`${realmPath}/audiences`, {
-    conceptId: concept.id,
-    title: 'Character studies',
-    visibility: 'published',
-  });
   const thread = async (title: string, visibility: 'published' | 'protected') =>
     (
       await create<{ thread: Thread }>('/v1/threads', {
-        boardId: board.id,
+        placeId: realm.realmId,
         title,
         body: fromPlainText(title),
         licence: 'CC0-1.0',
@@ -70,5 +46,5 @@ export async function discussCharacter(driver: CommunityDriver, actor: Account, 
   const discussion = await thread('Why does Baoyu carry jade?', 'published');
   const privateDiscussion = await thread('Spoilers for next week', 'protected');
   await driver.settle();
-  return { board, discussion, privateDiscussion };
+  return { discussion, privateDiscussion };
 }
