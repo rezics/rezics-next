@@ -92,7 +92,10 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const sharedOpeningRead = 'semantic_book_search_opening_v1';
   const bookGlobalAccess = 'semantic_book_global_access_v1';
   const bookGlobalPeerAccess = 'semantic_book_global_peer_access_v1';
+  const bookFinalSetup = `BEGIN ISOLATION LEVEL REPEATABLE READ; ${bookPopulationGenericPlans}`;
   const globalAccessClients = new WeakMap<object, Client>();
+  const observedClient = (query: unknown) =>
+    query !== null && typeof query === 'object' ? globalAccessClients.get(query) : undefined;
   let refuseBookGlobal: 'deadline' | 'context' | undefined;
   let pauseOpening: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
@@ -110,7 +113,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       return Reflect.apply(queryNative, this, [{ ...query, values }, ...args.slice(1)]);
     }
     const result = Reflect.apply(queryNative, this, args);
-    if (advanceBookRank && typeof query === 'object' && query.name === keywordDispatch) {
+    if (advanceBookRank && query === bookFinalSetup) {
       const index = advanceBookRank;
       advanceBookRank = undefined;
       return Promise.resolve(result).then(async (reply) => {
@@ -452,8 +455,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(authorizedAt).toBeGreaterThan(openedAt);
     expect(firstQueryNames.slice(openedAt + 1, authorizedAt)).not.toContain('access_permission_time_v1');
     expect(firstQueries.slice(openedAt + 1, authorizedAt)).not.toContain(contextPublicEvidence.sql);
-    const setup = `BEGIN ISOLATION LEVEL REPEATABLE READ; ${bookPopulationGenericPlans}`;
-    expect(firstQueries.filter((query) => query === setup)).toHaveLength(1);
+    expect(firstQueries.filter((query) => query === bookFinalSetup)).toHaveLength(1);
     expect(firstQueries).not.toContain(bookPopulationGenericPlans);
     expect(firstQueryNames.filter((name) => name === keywordDispatch)).toHaveLength(1);
     expect(firstQueryNames).not.toContain(keywordPoint);
@@ -582,10 +584,10 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       bookGlobalAccess,
       bookGlobalPeerAccess,
     ]);
-    const closingClient = globalAccessClients.get(queries(retainedFinal)[0]![0] as object);
+    const closingClient = observedClient(queries(retainedFinal)[0]![0]);
     const [peerRead] = closingCalls.find((call) => nameOf(call) === bookGlobalPeerAccess)!;
     expect(closingClient).toBeDefined();
-    expect(globalAccessClients.get(peerRead as object)).toBe(closingClient);
+    expect(observedClient(peerRead)).toBe(closingClient);
     expect(closing).not.toContain('access_anonymous_permission_formula_v1');
     sql.mockClear();
     const [ordinarySplit, peerSplit, lastSplit] = opened.map(({ response, body, detail }) => {
