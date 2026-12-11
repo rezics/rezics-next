@@ -76,12 +76,18 @@ from the exact settings row and checks current native adoption and Realm disclos
 Content retains the current publication-place, inherited audience and item-level disclosure checks for feed cards.
 
 **Cost.** Directory defaults to six and accepts at most ten returned Realms. One route-prefixed seek reads at most
-`2 × limit + 1` candidate keys. Admission checks run at most four at a time. Each observed key uses at most two
-ordinary adoption reads and one Realm read, with their native preparation, bans, and authority checks. A dedicated
-source read seeks the one settings row, observes at most four Realm adoptions, and rechecks the Subject and settings
-revision. It does not enumerate Realm inventory or infer a publication relation from a native role. The mounted
+`2 × limit + 1` candidate keys. Admission checks run at most four at a time. Each observed key uses one ordinary
+adoption read. Realm eligibility checks the viewer and any ban in the snapshot and again after release. The title
+comes from that second check. The publication and Realm head must still match the original container binding.
+A dedicated source read seeks the one settings row, observes at most four Realm adoptions, and rechecks the
+Subject and settings revision. It does not enumerate Realm inventory or infer a publication relation from a native role. The mounted
 regression covers unauthorized writes, distinct activation and official flags, protected sources, exact retry,
-stale revision and relationship withdrawal.
+stale revision and relationship withdrawal. The [Character journey](../../test/community/character-reuse-http.test.ts)
+checks the same cited Subject before adoption, with two independent Realms and after withdrawal.
+The [source withdrawal case](../../test/community/character-reuse-source-http.test.ts) checks that a retracted
+source disappears even with projection workers paused. The [growth check](../../test/community/growth-character-reuse.test.ts)
+holds the Character, first linked work and first Realm fixed as communities, inbound references, revisions,
+discussion posts and reaction slots grow independently.
 
 ## Public Realm discovery
 

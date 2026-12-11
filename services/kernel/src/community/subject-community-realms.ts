@@ -22,8 +22,8 @@ import {
   resourceAuthorization,
   subjectReadEligibility,
 } from './domain-ports.ts';
-import { readPublication } from './publication.ts';
-import { allowRealmRead, readRealm } from './realm-read.ts';
+import { readAdoptedRealm } from './publication.ts';
+import { allowRealmRead } from './realm-read.ts';
 import type { RealmDependencies } from './realm.ts';
 
 type Dependencies = RealmDependencies & Partial<CommunityAmbient>;
@@ -118,7 +118,7 @@ async function readConfiguration(client: AccessClient, key: SubjectKey): Promise
 /** Realm publication is current regardless of relationship projection or settings revision. */
 async function adopted(deps: Dependencies, subject: SubjectKey, context: Context, realmId: string) {
   requireAccessDeadline(context.deadline);
-  return readPublication({ ...systemCommunityAmbient, ...deps }, realmId, subject.id, context);
+  return readAdoptedRealm({ ...systemCommunityAmbient, ...deps }, realmId, subject.id, context);
 }
 
 async function confirmConfiguration(
@@ -210,11 +210,8 @@ export async function listSubjectCommunityRealms(
     const entries = await selectedRealms(
       window.slice(last, last + Math.min(admissionsInFlight, limit - realms.length)),
       async (realmId) => {
-        const publication = await adopted(deps, key, context, realmId);
-        if (!publication) return null;
-        const realm = await readRealm(deps, context.actor, realmId, context);
-        if (!realm || (await adopted(deps, key, context, realmId))?.publicationId !== publication.publicationId)
-          return null;
+        const realm = await adopted(deps, key, context, realmId);
+        if (!realm) return null;
         return {
           id: realmId,
           title: realm.title,

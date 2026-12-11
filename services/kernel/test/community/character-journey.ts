@@ -73,7 +73,7 @@ export async function readCharacter(
   driver: CommunityDriver,
   characterId: string,
   actor: Account | null = null,
-  context = GLOBAL_CONTEXT,
+  context: string = GLOBAL_CONTEXT,
   language = 'zh-Hant',
 ) {
   const query = new URLSearchParams({ context, language });
@@ -86,12 +86,13 @@ export async function readCharacter(
   ).subject;
 }
 
-export async function selectAlias(
+export async function selectStatement(
   driver: CommunityDriver,
   characterId: string,
   reviewer: Account,
   context: string,
   candidate: string,
+  property = aliasProperty,
 ) {
   const path = `/v1/subjects/${characterId}`;
   await characterRequest(driver, {
@@ -100,7 +101,7 @@ export async function selectAlias(
     actor: reviewer,
     body: { context, expected_head: null },
   });
-  const query = new URLSearchParams({ context, property: aliasProperty });
+  const query = new URLSearchParams({ context, property });
   const list = await characterRequest<{ adoption: { head: number } | null }>(driver, {
     method: 'GET',
     path: `${path}/candidates?${query}`,
@@ -112,7 +113,7 @@ export async function selectAlias(
     actor: reviewer,
     body: {
       context,
-      property: aliasProperty,
+      property,
       mode: 'replace',
       selection: [{ candidate, rank: 'preferred' }],
       expected_head: list.adoption?.head ?? null,
@@ -120,14 +121,8 @@ export async function selectAlias(
   });
 }
 
-export async function correctCharacter(
-  driver: CommunityDriver,
-  characterId: string,
-  editor: Account,
-  reviewer: Account,
-  pair = 0,
-) {
-  const { candidate } = await characterRequest<{ candidate: string }>(
+export async function proposeAlias(driver: CommunityDriver, characterId: string, editor: Account, pair = 0) {
+  return characterRequest<{ candidate: string; revision: number }>(
     driver,
     {
       method: 'POST',
@@ -137,6 +132,16 @@ export async function correctCharacter(
     },
     201,
   );
-  await selectAlias(driver, characterId, reviewer, GLOBAL_CONTEXT, candidate);
+}
+
+export async function correctCharacter(
+  driver: CommunityDriver,
+  characterId: string,
+  editor: Account,
+  reviewer: Account,
+  pair = 0,
+) {
+  const { candidate } = await proposeAlias(driver, characterId, editor, pair);
+  await selectStatement(driver, characterId, reviewer, GLOBAL_CONTEXT, candidate);
   return candidate;
 }

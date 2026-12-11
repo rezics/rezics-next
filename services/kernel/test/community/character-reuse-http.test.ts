@@ -1,6 +1,12 @@
 import { afterAll, expect, test } from 'bun:test';
 import { slug } from '@rezics/definitions/slug';
-import type { Publication, Realm } from '../../../../specs/community-driver.ts';
+import type { Realm, ThreadPage } from '../../../../specs/community-driver.ts';
+import type { Candidate, Subject } from '../../../../specs/semantic-driver.ts';
+import readPublication from '../../src/community/publication-read.sql';
+import readRealm from '../../src/community/realm-read.sql';
+import { bootstrapProfile } from '../../src/presentation/profiles.ts';
+import { platformProfile } from '../../src/presentation/setup.ts';
+import { adoptCharacter, discussCharacter } from './character-realm.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
   closeCommunityDrivers,
@@ -11,7 +17,8 @@ import {
 import {
   aliasProperty,
   characterRequest,
-  correctCharacter,
+  proposeAlias,
+  selectStatement,
   createCharacterWork,
   readCharacter,
 } from './character-journey.ts';
@@ -20,16 +27,17 @@ afterAll(closeCommunityDrivers);
 
 test('a visitor can read a cited Character before two independent Realms adopt it and after one withdraws', async () => {
   const driver = await createCommunityDriver();
-  const { owner, subjectOwner } = await driver.provision();
-  const { observer } = communityFixtureRuntime();
+  const { owner, subjectOwner, outsider } = await driver.provision();
+  const { observer, system } = communityFixtureRuntime();
+  await bootstrapProfile(system.database.pool, platformProfile());
   const { characterId, workId, statementId } = await createCharacterWork(driver, subjectOwner);
   const subjectPath = `/v1/subjects/${characterId}`;
   const directoryPath = `${subjectPath}/community-realms`;
-  const readDirectory = () =>
+  const readDirectory = (query = '') =>
     characterRequest<{
       realms: { id: string; title: string; official: boolean; includeInFeed: boolean }[];
       next: string | null;
-    }>(driver, { method: 'GET', path: directoryPath, actor: null });
+    }>(driver, { method: 'GET', path: directoryPath + query, actor: null });
   await driver.settle();
   expect(await queryCommunityDatabase('SELECT realm_id FROM community.realm LIMIT 1')).toEqual([]);
   const original = await readCharacter(driver, characterId);
@@ -52,6 +60,16 @@ test('a visitor can read a cited Character before two independent Realms adopt i
     expect(links.links.map((link) => link.subject)).toEqual([workId]);
   };
   await verifyWork();
+  const openPage = async () => {
+    const page = await characterRequest<{ reads: Record<string, { body?: { subject?: Subject } }> }>(driver, {
+      method: 'POST',
+      actor: null,
+      path: '/v1/pages:read',
+      body: { target: { subject: characterId }, languages: ['zh-Hant'] },
+    });
+    const entry = Object.values(page.reads).find(({ body }) => body?.subject?.id === characterId);
+    expect(entry?.body?.subject?.statements[aliasProperty]).toEqual(original.statements[aliasProperty]);
+  };
   const realms: Realm[] = [];
   const sample = async () => {
     const expected = [...realms]
@@ -71,7 +89,22 @@ test('a visitor can read a cited Character before two independent Realms adopt i
       const boundary = observer.records.length;
       const directory = await readDirectory();
       const end = performance.now();
-      samples.push([middle - start, boundary - offset, end - middle, observer.records.length - boundary]);
+      const directorySql = observer.records.slice(boundary);
+      const headReads = directorySql.filter(({ statement }) => statement === readPublication.sql);
+      const realmReads = directorySql.filter(({ statement }) => statement === readRealm.sql);
+      expect(headReads).toHaveLength(realms.length);
+      expect(realmReads).toHaveLength(2 * realms.length);
+      const pageStart = performance.now();
+      const pageOffset = observer.records.length;
+      await openPage();
+      samples.push([
+        middle - start,
+        boundary - offset,
+        end - middle,
+        directorySql.length,
+        performance.now() - pageStart,
+        observer.records.length - pageOffset,
+      ]);
       expect(entry).toEqual(original);
       expect(directory).toEqual({ realms: expected, next: null });
     }
@@ -79,36 +112,7 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   };
   await sample();
   const adopt = async (title: string) => {
-    const { context } = await characterRequest<{ context: { id: string } }>(
-      driver,
-      {
-        method: 'POST',
-        actor: owner,
-        path: '/v1/contexts',
-        body: { labels: { en: title } },
-      },
-      201,
-    );
-    const { realm } = await characterRequest<{ realm: Realm }>(
-      driver,
-      {
-        method: 'POST',
-        actor: owner,
-        path: '/v1/realms',
-        body: { title, visibility: 'public', contextId: context.id },
-      },
-      201,
-    );
-    const { publication } = await characterRequest<{ publication: Publication }>(
-      driver,
-      {
-        method: 'POST',
-        actor: owner,
-        path: `/v1/realms/${realm.realmId}/publications`,
-        body: { subjectId: characterId },
-      },
-      201,
-    );
+    const { realm, publication } = await adoptCharacter(driver, owner, characterId, title);
     expect(publication).toMatchObject({ verdict: 'adopt', subjectId: characterId, realmId: realm.realmId });
     realms.push(realm);
     await driver.settle();
@@ -116,19 +120,185 @@ test('a visitor can read a cited Character before two independent Realms adopt i
     await verifyWork();
     return { realm, publication };
   };
-  const one = await adopt('Reading club');
-  const two = await adopt('Character archive');
-  const correction = await correctCharacter(driver, characterId, subjectOwner, subjectOwner);
-  for (const context of [GLOBAL_CONTEXT, one.realm.contextId, two.realm.contextId]) {
-    const after = await readCharacter(driver, characterId, null, context);
-    expect(after.statements[aliasProperty]?.map(({ id }) => id)).toEqual([correction]);
-  }
-  await characterRequest(driver, {
-    method: 'POST',
-    actor: owner,
-    path: `/v1/realms/${one.realm.realmId}/publications/${characterId}:withdraw`,
-    ifMatch: JSON.stringify(one.publication.publicationId),
+  const first = await adopt('Reading club');
+  const second = await adopt('Character archive');
+  // Withdraw the first key in the bounded directory while its publication head is in flight.
+  const [one, two] = first.realm.realmId < second.realm.realmId ? [first, second] : [second, first];
+  const { discussion, privateDiscussion } = await discussCharacter(driver, owner, characterId, one.realm);
+  const publicDiscussions = async () => {
+    for (const actor of [null, outsider]) {
+      const page = await characterRequest<ThreadPage>(driver, {
+        actor,
+        method: 'GET',
+        path: `${subjectPath}/threads?place=${one.realm.realmId}&kind=discussion`,
+      });
+      expect(page.threads.map(({ id }) => id)).toEqual([discussion.id]);
+      expect(JSON.stringify(page)).not.toContain(privateDiscussion.title);
+      await characterRequest(driver, { actor, method: 'GET', path: `/v1/threads/${privateDiscussion.id}` }, 404);
+    }
+  };
+  await publicDiscussions();
+  const visibleAlias = async (context: string, expected: string) => {
+    for (const [actor, language] of [
+      [null, 'zh-Hant'],
+      [owner, 'en'],
+    ] as const) {
+      const current = await readCharacter(driver, characterId, actor, context, language);
+      const assertions = current.statements[aliasProperty]!;
+      expect(assertions.map(({ id }) => id)).toEqual([expected]);
+      expect(assertions[0]!.references).toEqual([citation]);
+      expect(current.id).toBe(characterId);
+      expect(JSON.stringify(current)).not.toContain(privateDiscussion.title);
+    }
+  };
+  await visibleAlias(one.realm.contextId, statementId);
+  await visibleAlias(two.realm.contextId, statementId);
+  await selectStatement(driver, characterId, owner, two.realm.contextId, statementId);
+  await driver.settle();
+  const footprint = async () =>
+    (
+      await queryCommunityDatabase<{
+        character: number;
+        work: number;
+        publications: number;
+        events: number;
+      }>(
+        `SELECT (SELECT count(*)::int FROM semantic.revision WHERE subject_id=$1::uuid) AS character,
+             (SELECT count(*)::int FROM semantic.revision WHERE subject_id=$2::uuid) AS work,
+             (SELECT count(*)::int FROM community.publication WHERE subject_id=$1::uuid) AS publications,
+             (SELECT count(*)::int FROM core.outbox WHERE subject=$1::text) AS events`,
+        [characterId, workId],
+      )
+    )[0]!;
+  const before = await footprint();
+  const measured = async <T>(operation: () => Promise<T>) => {
+    const offset = observer.records.length;
+    const start = performance.now();
+    const result = await operation();
+    return { result, ms: performance.now() - start, sql: observer.records.length - offset };
+  };
+  const proposal = await measured(() => proposeAlias(driver, characterId, owner));
+  const { candidate, revision } = proposal.result;
+  const explain = () =>
+    characterRequest(driver, {
+      actor: owner,
+      method: 'GET',
+      path: `${subjectPath}/revisions/${revision}`,
+    });
+  expect(await explain()).toMatchObject({
+    revision: { kind: 'propose', revision },
+    change: { candidate, reading: { selected: false, decision: null, rank: null } },
   });
+  await visibleAlias(GLOBAL_CONTEXT, statementId);
+  await characterRequest(
+    driver,
+    {
+      actor: owner,
+      method: 'POST',
+      path: `${subjectPath}/candidates/${candidate}:accept`,
+      body: { context: GLOBAL_CONTEXT, expected_head: null },
+    },
+    403,
+  );
+  const correction = await measured(() =>
+    selectStatement(driver, characterId, subjectOwner, GLOBAL_CONTEXT, candidate),
+  );
+  const acceptedAt = performance.now();
+  const [globalRead, inherited, local] = await Promise.all(
+    [GLOBAL_CONTEXT, one.realm.contextId, two.realm.contextId].map(async (context) => {
+      const page = await readCharacter(driver, characterId, null, context);
+      expect(page.statements[aliasProperty]!.map(({ id }) => id)).toEqual([
+        context === two.realm.contextId ? statementId : candidate,
+      ]);
+      return performance.now() - acceptedAt;
+    }),
+  );
+  const drain = await measured(() => driver.settle());
+  const after = await footprint();
+  expect(after).toMatchObject({
+    character: before.character + 3,
+    work: before.work,
+    publications: before.publications,
+  });
+  console.info(
+    'character-correction',
+    JSON.stringify({
+      proposal,
+      correction,
+      firstReadAfterAckMs: { globalRead, inherited, local },
+      drain,
+      before,
+      after,
+    }),
+  );
+  expect(await explain()).toMatchObject({
+    change: { candidate, reading: { selected: true, decision: { verdict: 'accept' }, rank: 'preferred' } },
+  });
+  const history = await characterRequest<{ candidates: Candidate[] }>(driver, {
+    actor: null,
+    method: 'GET',
+    path: `${subjectPath}/candidates?context=${GLOBAL_CONTEXT}&property=${encodeURIComponent(aliasProperty)}`,
+  });
+  expect(history.candidates.find(({ id }) => id === statementId)?.statement.references).toEqual([citation]);
+  const stale = await characterRequest<{ code: string }>(
+    driver,
+    {
+      actor: subjectOwner,
+      method: 'POST',
+      path: `${subjectPath}:adopt`,
+      body: {
+        context: GLOBAL_CONTEXT,
+        property: aliasProperty,
+        mode: 'replace',
+        selection: [{ candidate: statementId, rank: 'preferred' }],
+        expected_head: null,
+      },
+    },
+    409,
+  );
+  expect(stale.code).toBe('stale_editorial_head');
+  await visibleAlias(GLOBAL_CONTEXT, candidate);
+  await visibleAlias(one.realm.contextId, candidate);
+  await visibleAlias(two.realm.contextId, statementId);
+  const shelf = async (realm: Realm) => {
+    const { items } = await characterRequest<{ items: { summary: { id: string } }[] }>(driver, {
+      actor: null,
+      method: 'GET',
+      path: `/v1/realms/${realm.realmId}/publicationShelf?languages=en&category=characters`,
+    });
+    return items.map(({ summary }) => summary.id);
+  };
+  expect(await shelf(one.realm)).toEqual([characterId]);
+  expect(await shelf(two.realm)).toEqual([characterId]);
+  const hold = observer.hold({ statement: readPublication.sql }, 'after');
+  const inFlight = readDirectory('?limit=1');
+  try {
+    await Promise.race([
+      hold.entered,
+      inFlight.then(() => {
+        throw new Error('Directory released before checking publication');
+      }),
+    ]);
+    await characterRequest(driver, {
+      method: 'POST',
+      actor: owner,
+      path: `/v1/realms/${one.realm.realmId}/publications/${characterId}:withdraw`,
+      ifMatch: JSON.stringify(one.publication.publicationId),
+    });
+  } finally {
+    hold.release();
+  }
+  const retained = (await inFlight).realms;
+  expect(retained.map(({ id }) => id)).toEqual([two.realm.realmId]);
   expect((await readDirectory()).realms.map(({ id }) => id)).toEqual([two.realm.realmId]);
+  await characterRequest(
+    driver,
+    { actor: null, method: 'GET', path: `/v1/realms/${one.realm.realmId}/publications/${characterId}` },
+    404,
+  );
+  expect(await shelf(one.realm)).toEqual([]);
+  expect(await shelf(two.realm)).toEqual([characterId]);
+  await visibleAlias(GLOBAL_CONTEXT, candidate);
+  await visibleAlias(two.realm.contextId, statementId);
   await verifyWork();
 }, 180_000);
