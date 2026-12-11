@@ -29,13 +29,19 @@ export async function mixedResultKindNavigation(context: { canvasElement: HTMLEl
     )!;
   await expect(all).toHaveAttribute('aria-current', 'page');
   const accountName = account.textContent!;
-  await userEvent.click(account);
+  account.focus();
+  await expect(account).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
   await waitFor(async () => {
     const current = await currentLinks();
     await expect(current.getByRole('link', { name: accountName })).toHaveAttribute('aria-current', 'page');
     await expect(current.getByRole('link', { name: m.search_kind_navigation_all() })).not.toHaveAttribute(
       'aria-current',
     );
+  });
+  await waitFor(() => {
+    const panel = context.canvasElement.querySelector('[data-search-overlay-panel]');
+    expect(panel?.contains(context.canvasElement.ownerDocument.activeElement)).toBe(true);
   });
   await userEvent.click((await currentLinks()).getByRole('link', { name: m.search_kind_navigation_all() }));
   await waitFor(async () =>

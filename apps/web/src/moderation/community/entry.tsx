@@ -42,13 +42,24 @@ export function useCommunityModerationAdvice({ realmId, active, visit }: Props) 
       signal,
     )
       .then((page) => {
-        if (!signal.aborted && !page.readerBinding.retired && page.readerOrigin)
-          setAdmitted({ visit: visitIdentity, advice: { targets: page.targets, banRealmId: page.banRealmId } });
+        if (signal.aborted) return;
+        const advice: CommunityModerationAdvice =
+          !page.readerBinding.retired && page.readerOrigin
+            ? {
+                targets: page.targets,
+                banRealmId: page.banRealmId,
+                ...(page.discussionRealmId === realmId ? { discussionRealmId: realmId } : {}),
+              }
+            : noAdvice;
+        setAdmitted({ visit: visitIdentity, advice });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!signal.aborted) setAdmitted({ visit: visitIdentity, advice: noAdvice });
+      });
     return () => controller.abort();
   }, [client, visitIdentity, eligible, realmId]);
-  return eligible && admitted?.visit === visitIdentity ? admitted.advice : noAdvice;
+  const current = eligible && admitted?.visit === visitIdentity ? admitted.advice : undefined;
+  return { ...(current ?? noAdvice), checking: Boolean(eligible && realmId && !current) };
 }
 
 export function CommunityQueueLinks({ targets }: { targets: readonly CommunityReportTarget[] }) {

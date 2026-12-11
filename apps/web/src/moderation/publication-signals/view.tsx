@@ -160,9 +160,11 @@ export function PublicationSignalsView({
         boardId={placeId}
         {...(publicationKind ? { publicationKind } : {})}
         activeTab="signals"
+        currentSignalHref={localizeHref(publicationSignalsHref(placeId, cursor, queue, publicationKind))}
         title={m.moderation_signals_title()}
         description={m.moderation_signals_intro()}
-        admitted={ready}
+        admitted={ready && isCurrent?.() !== false}
+        onNavigate={guard}
       />
       {ready ? (
         <>

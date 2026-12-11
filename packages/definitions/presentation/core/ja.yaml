@@ -8,6 +8,8 @@ types:
   rezics:ReleaseGroup: 'リリースグループ'
   schema:Place: '場所'
   schema:AdministrativeArea: '行政区域'
+  schema:City: '都市'
+  schema:Country: '国'
   schema:Event: 'イベント'
 properties:
   wdt:P6942: 'アニメーター'
@@ -199,4 +201,6 @@ typeDescriptions:
   rezics:ReleaseGroup: 'AniDB が識別し、配布するファイルと関連付けるソースグループです。各ファイルや刊行リリースとは別の識別対象です。'
   schema:Place: '地理上または建造物として特定できる場所です。そこで行われるイベントとは別の対象です。'
   schema:AdministrativeArea: '場所として表す名称のある行政区域です。その区域内の会場とは別の対象です。'
+  schema:City: '地理カタログで固有の名称を持ち、個別に識別される都市です。'
+  schema:Country: '行政区域として表す名称のある国です。'
   schema:Event: '独自の識別対象となる期間の定まった出来事です。場所や参加者とは別に記録します。'

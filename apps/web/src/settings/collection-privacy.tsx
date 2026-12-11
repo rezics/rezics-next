@@ -47,7 +47,7 @@ import {
   useSettingsDisposal,
 } from './settings-session-owner';
 
-const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-7';
+const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-11';
 const noPagerSubscribe = () => () => {};
 const noPagerSnapshot = () => null;
 type PagerActivationKind = 'keyboard' | 'pointer';
@@ -318,7 +318,7 @@ function CollectionRowView({
               id={id}
               aria-labelledby={`${id}-label`}
               aria-describedby={`${id}-current`}
-              className="w-full min-w-0 max-w-full h-auto min-h-7"
+              className="w-full min-w-0 max-w-full h-auto min-h-11"
             >
               <SelectValue />
             </SelectTrigger>

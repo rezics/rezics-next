@@ -15,19 +15,16 @@ const viewLabels = {
   catalogue: () => m.realm_view_catalogue(),
   publications: () => m.realm_view_publications(),
   about: () => m.realm_view_about(),
-  settings: () => m.realm_view_settings(),
 } satisfies Record<RealmView, () => string>;
 
 export function RealmViewNavigation({
   view,
   path,
-  settings,
   polls,
   current,
 }: {
   view: RealmView;
   path: string;
-  settings: boolean;
   polls: boolean;
   current: () => boolean;
 }) {
@@ -40,7 +37,7 @@ export function RealmViewNavigation({
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-border pb-2 sm:gap-x-2"
     >
       {realmViews
-        .filter((item) => (item !== 'settings' || settings) && (item !== 'polls' || !!pollViewer))
+        .filter((item) => item !== 'polls' || !!pollViewer)
         .map((item) => {
           const href = realmViewHref(path, item);
           return (

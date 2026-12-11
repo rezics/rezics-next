@@ -106,7 +106,7 @@ test('Insights is reachable from both navigation models in all eight locales', (
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
       const pins = { state: 'loaded' as const, pins: [], next: null, revision: 1 };
-      const desktop = libraryNavigationEntries('insights', pins, [], locale).tabs.find(
+      const desktop = libraryNavigationEntries('insights', pins, [], locale).tools.find(
         (entry) => entry.id === 'insights',
       );
       expect(desktop).toMatchObject({

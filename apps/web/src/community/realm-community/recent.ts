@@ -39,7 +39,16 @@ export function presentRealmBoardRecent(
   if (value.threads.length > 3) return { state: 'unavailable' };
   const threads: RealmBoardRecentThread[] = [];
   for (const item of value.threads) {
-    if (item.thread.placeId !== placeId || item.target.id !== item.thread.id) return { state: 'unavailable' };
+    if (
+      item.thread.placeId !== placeId ||
+      item.thread.kind !== 'discussion' ||
+      item.target.kind !== 'thread' ||
+      item.target.id !== item.thread.id ||
+      item.target.boardId !== item.thread.boardId ||
+      item.thread.firstPost?.threadId !== item.thread.id ||
+      threads.some((thread) => thread.id === item.thread.id)
+    )
+      return { state: 'unavailable' };
     const { firstPost, createdAt } = item.thread;
     const engagement =
       item.interaction?.target.kind === 'thread' && item.interaction.target.id === item.thread.id && item.actions
