@@ -620,34 +620,42 @@ function assertBoundedGrowth(axis: Axis, samples: readonly Sample[]): void {
   }
 }
 
+async function readPages() {
+  return {
+    home: await readFeed('home'),
+    following: await readFeed('following'),
+    firstPage: await readSubject(pageSize),
+  };
+}
+
+async function measureVisit(visit: number) {
+  const result = await captureDatabase(database, readPages, { includeBackends: true });
+  const { cost } = result.capture;
+  assertRawCosts(result.capture);
+  if (process.env.REZICS_DISCUSSION_TIMING === '1')
+    console.info(
+      'conversation-first',
+      JSON.stringify({
+        visit,
+        sql: result.capture.statements.length,
+        application: cost.statements,
+        control: cost.controlStatements,
+        catalog: cost.catalogStatements,
+        rows: cost.rows,
+        blocks: cost.blocks,
+        roleRows: cost.relations['access.resource_role_grant']?.rows,
+        poolRequest: cost.requestBytes,
+        poolResponse: cost.responseBytes,
+        httpResponse: Object.values(result.value).reduce((sum, page) => sum + Buffer.byteLength(page.text), 0),
+      }),
+    );
+  return result;
+}
+
 test.serial(
   'complete Home, Following and Subject conversation pages stay bounded across five independent histories',
   async () => {
-    const cold = await captureDatabase(
-      database,
-      async () => ({
-        home: await readFeed('home'),
-        following: await readFeed('following'),
-        firstPage: await readSubject(pageSize),
-      }),
-      { includeBackends: true },
-    );
-    assertRawCosts(cold.capture);
-    if (process.env.REZICS_DISCUSSION_TIMING === '1')
-      console.info(
-        'conversation-first',
-        JSON.stringify({
-          sql: cold.capture.statements.length,
-          application: cold.capture.cost.statements,
-          control: cold.capture.cost.controlStatements,
-          catalog: cold.capture.cost.catalogStatements,
-          rows: cold.capture.cost.rows,
-          blocks: cold.capture.cost.blocks,
-          poolRequest: cold.capture.cost.requestBytes,
-          poolResponse: cold.capture.cost.responseBytes,
-          httpResponse: Object.values(cold.value).reduce((sum, page) => sum + Buffer.byteLength(page.text), 0),
-        }),
-      );
+    const cold = await measureVisit(0);
     const { home, following, firstPage } = cold.value;
     expect(home.value.feedItems).toHaveLength(homeWidth);
     expect(following.value.feedItems).toHaveLength(pageSize);
@@ -682,6 +690,16 @@ test.serial(
     const population = makePopulation();
     await seedAdjacentRows(population);
     for (const axis of axes) await grow(axis, population, 0, scales[0]);
+    // The initial connection and permission plans change across the first
+    // complete visits even with all five populations held at 256. Charge
+    // that transition explicitly before varying any history.
+    for (let visit = 1; visit <= 6; visit++) {
+      const current = await measureVisit(visit);
+      expect(statementShape(current.capture)).toBe(statementShape(cold.capture));
+      for (const key of ['home', 'following', 'firstPage'] as const) {
+        expect(Buffer.byteLength(current.value[key].text)).toBe(Buffer.byteLength(cold.value[key].text));
+      }
+    }
     for (const axis of axes) {
       const samples: Sample[] = [];
       let previous: number = scales[0];
@@ -689,9 +707,7 @@ test.serial(
         if (previous !== scale) await grow(axis, population, previous, scale);
         previous = scale;
         const pages = async (stringify: typeof JSON.stringify) => {
-          const homePage = await readFeed('home');
-          const followingPage = await readFeed('following');
-          const subjectPage = await readSubject(pageSize);
+          const { home: homePage, following: followingPage, firstPage: subjectPage } = await readPages();
           expect(homePage.value.feedItems).toHaveLength(homeWidth);
           expect(followingPage.value.feedItems).toHaveLength(pageSize);
           expect(subjectPage.value.threads).toHaveLength(pageSize);
@@ -845,6 +861,7 @@ test.serial(
               catalog: cost.catalogStatements,
               rows: cost.rows,
               blocks: cost.blocks,
+              roleRows: cost.relations['access.resource_role_grant']?.rows,
               sql: measurement.poolQueries,
               snapshots: measurement.snapshotReads,
               poolRequest: measurement.poolRequestBytes,
