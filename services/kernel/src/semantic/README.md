@@ -2595,6 +2595,14 @@ The global Context is inserted once by migration; native Context reads and disco
 - Bound: rows O(s) (O(s + 1,000) with type counts), blocks O(s + log N), summary statements O(partitions touched), independent of in-degree. For i ≤ s returned holders, the summary fill adds O(i × (labels + 65)) rows and O(i × (labels + 65) log N) blocks in bounded per-partition reads; selected-cover costs are derived below. Access authorization retains its existing per-related-subject cost. Subjects without a visible summary are omitted without changing counts.
 - Growth check: `test/semantic/growth-inverse-pages.test.ts`: `an inverse page examines the same rows whatever the anchor's in-degree`.
 
+Each pending-merge poll addresses the distinct scanned holder IDs by their own route and partition in one
+bounded snapshot. The pending set is read again after a wait. It never supplies an authorization decision
+or a cached answer across polls. A pending move still requires a new page read and current issuer and audience
+checks. [Merge and revocation tests](../../test/semantic/freshness-evidence.test.ts) cover a retry across two
+homes and authority loss during a wait. [Character credit visits](../../test/community/character-credit-http.test.ts)
+hold the approved evidence and page size fixed while the number of visible works grows from one to eight.
+Each settled visit reads pending members once, regardless of the number of holder homes.
+
 ### Forward relation page
 
 - Touches: one holder-local ordered index range (`s + 1` rows, or at most `4s + 1` under a type filter), one count probe, and shared subject-summary reads for page targets. Type counts add a separate sample of at most 1,000 index rows. Unresolved values carry a null summary; targets without a visible summary are omitted while counts stay unchanged.

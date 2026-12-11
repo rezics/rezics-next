@@ -21,6 +21,7 @@ import {
   type SubjectRelationsPage,
 } from '../../src/semantic/links.ts';
 import { subjectReadEligibility } from '../../src/semantic/eligibility.ts';
+import { pendingMergeSources } from '../../src/semantic/link-freshness.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
 import { moveMergePage } from '../../src/semantic/merge-moves.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
@@ -311,6 +312,7 @@ for (const kind of ['links', 'relations'] as const) {
 
 test('pending inbound merge member retry prepares fresh primary and audience evidence for the second snapshot', async () => {
   const part = partition();
+  const elsewhere = await create(part + 1, 'Another holder');
   const target = await create(part, 'Pending member target');
   const first = await create(part, 'Pending member first', target.id);
   const second = await create(part, 'Pending member second', target.id);
@@ -346,6 +348,10 @@ test('pending inbound merge member retry prepares fresh primary and audience evi
   });
   const observer = observeSql(pool);
   try {
+    const members = [elsewhere.id, survivor, merged, merged, newId(elsewhere.route), 'invalid'];
+    expect(await pendingMergeSources(pool, members)).toEqual([merged]);
+    expect(observer.records.filter(({ statement }) => statement === pendingSql)).toHaveLength(1);
+    const offset = observer.records.length;
     const result = await held(
       observer,
       pendingSql,
@@ -360,7 +366,10 @@ test('pending inbound merge member retry prepares fresh primary and audience evi
     expect(result.body.links.every((link: { subject: string }) => link.subject === survivor)).toBe(true);
     expect(result.body.links[0].subject).toBe(survivor);
     expect(result.body.freshness.caught_up).toBe(true);
-    expect(observer.records.filter(({ statement }) => statement === pendingSql).length).toBeGreaterThan(1);
+    expect(observer.records.slice(offset).filter(({ statement }) => statement === pendingSql).length).toBeGreaterThan(
+      1,
+    );
+    expect(await pendingMergeSources(pool, members)).toEqual([]);
   } finally {
     await observer.close();
   }
