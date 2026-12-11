@@ -10,6 +10,7 @@ import {
   ChevronRightIcon,
   ClipboardListIcon,
   LayoutDashboardIcon,
+  MessagesSquareIcon,
   PaletteIcon,
   Settings2Icon,
   ShieldAlertIcon,
@@ -244,6 +245,23 @@ export function RealmManagement({
                 {sectionLink(section)}
               </ListRow>
             ))}
+            {manage && (
+              <ListRow>
+                <Link
+                  className="flex min-h-10 items-center gap-3 px-2 py-2 text-sm font-medium wrap-anywhere pointer-coarse:min-h-11"
+                  to="/insights/participation/$realmId"
+                  params={{ realmId: realm.id }}
+                  search={from ? { from } : {}}
+                  preload={false}
+                  onClick={(event) => {
+                    if (!authority.isCurrent()) event.preventDefault();
+                  }}
+                >
+                  <MessagesSquareIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  {m.rw_activity_title()}
+                </Link>
+              </ListRow>
+            )}
             {discussions && (
               <ListRow>
                 <Link
@@ -253,7 +271,7 @@ export function RealmManagement({
                   preload={false}
                 >
                   <ChartNoAxesColumnIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  {m.rw_insights_title()}
+                  {manage ? m.rw_activity_reports() : m.rw_insights_title()}
                 </Link>
               </ListRow>
             )}
