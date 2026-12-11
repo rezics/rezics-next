@@ -38,14 +38,14 @@ async function directoryDuty(
     if (page.state === 'denied') return { moderation: denied, catalogue: denied };
     if (page.state !== 'ready') return { moderation: unavailable, catalogue: unavailable };
     const validUntil = Date.parse(page.validUntil);
-    const boards = page.items.filter(({ scope }) => scope.kind === 'board');
+    const places = page.items.filter(({ scope }) => scope.kind === 'publication');
     const catalogue = page.items.find(({ scope }) => scope.kind === 'catalogue');
-    const boardAdmitted = boards.some(({ viewer }) => viewer.open === 'permitted');
+    const placeAdmitted = places.some(({ viewer }) => viewer.open === 'permitted');
     return {
       moderation:
-        boardAdmitted || page.next !== null
-          ? { state: 'permitted', validUntil, destination: boardAdmitted ? 'workbench' : 'directory' }
-          : boards.some(({ viewer }) => viewer.open === 'unavailable')
+        placeAdmitted || page.next !== null
+          ? { state: 'permitted', validUntil, destination: placeAdmitted ? 'workbench' : 'directory' }
+          : places.some(({ viewer }) => viewer.open === 'unavailable')
             ? unavailable
             : denied,
       catalogue:

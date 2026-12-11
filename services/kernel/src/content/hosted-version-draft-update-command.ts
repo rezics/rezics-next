@@ -97,6 +97,7 @@ export async function updateHostedDraftPoint(
         occurrenceId: input.occurrenceId,
         title: input.title,
         target: input.target,
+        ...(input.chapterRole === undefined ? {} : { chapterRole: input.chapterRole }),
         transactionId,
         recordedAt: authoritativeTimeValue(time),
       });

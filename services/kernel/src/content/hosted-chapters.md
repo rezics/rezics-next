@@ -712,6 +712,38 @@ revision in the same partition epoch. Failure leaves pending work or the census 
 initial census is over catalogue primary keys, not all Posts, and completes only after all selected keys are projected.
 New insertions behind its frontier are covered by their native pending obligations. No new watcher or schedule is added.
 
+## Chapter release discovery
+
+The internal [release read](hosted-chapter-releases.ts) accepts a complete, already admitted batch of up to
+20 Work selections from one server-owned source. The caller owns Work eligibility and any Edition-to-Work
+evidence. Select one associated catalogue per Work, either explicitly or through an unambiguous Subject
+catalogue page. A null language requests the canonical body. An exact language never accepts fallback.
+Withhold conflicting declarations and shared catalogue identities. A larger population requires the source
+owner to merge complete batches before applying its visible limit.
+
+Direct and point publication record first public release per catalogue, language selection and stable occurrence.
+Prepared publication builds that index in its ordinary language and candidate steps. Only activation supplies
+new release times. Abandoned rows retire with their candidate or language source. Complete replacement copies
+prior clocks for the selected keys. Corrections, reordering and restoration preserve the first time. Withdrawal
+switches the selected set, including an empty set. A clock by itself never authorizes a title or destination.
+
+Latest Chapters orders releases by time, occurrence and Work descending. Updated keeps the first currently
+disclosed occurrence per Work across pages. Each stream contributes up to 21 raw keys and each page examines
+at most 20 exact candidates. Continue through sparse pages using the encrypted cursor under the same viewer,
+source, order, declarations and current publications. Return the current exact publication as
+`releaseRevisionId`, with the selected language and target coordinates for the reader. Only an explicit
+reader action requests bytes and must reauthorize that exact selection.
+
+Authors may declare `chapterRole` as `main` or `bonus` on a chapter at creation, complete replacement, insertion
+or append. An omitted role is unknown. A point update retains an omitted role and can clear it with null.
+The ordered draft freezes this choice into each selected publication. Contents position, title and the number of
+earlier releases provide no evidence of the role.
+
+`readHostedBookSerialStarts` returns one entry or explicit null per requested Work. The first eligible main
+publication in the language selection fixes the start. A later explicit declaration never backdates an unknown
+role. Reordering, pausing and restoration do not reset the clock. Withhold the date when either the original
+evidence or the same current main occurrence cannot be disclosed. Semantic still owns serialization status.
+
 ## Reading
 
 | Operation ID                        | Method and path                                                       | Query                                             |

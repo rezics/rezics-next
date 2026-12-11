@@ -1,8 +1,15 @@
 import {
+  BookSelectionError,
+  bookFeedFilter,
   documentRead,
+  PageReadLimitError,
   planReads,
   platformRegistry,
   readCost,
+  selectBookPage,
+  typeListFilter,
+  walkStructuralContent,
+  type BookEditorialEntry,
   type CompositionDocument,
   type GeoTypeListRead,
   type PageRead as CompositionPageRead,
@@ -18,19 +25,27 @@ import { validateGeoScopedClusterRequest } from '../geo/http-schema.ts';
 import { ProblemError, PROBLEMS } from '../http/problem.ts';
 import { createBuiltinRuntime } from '../library/builtin-runtime.ts';
 import { presentationApplication } from '../presentation/page-application.ts';
-import { PageReadBudget, preparePageRead, readPage, type PageRead } from '../presentation/reads.ts';
+import { PageReadBudget, PageReadError, preparePageRead, readPage, type PageRead } from '../presentation/reads.ts';
 import { observeComposedSlot, uniqueCanonicalRows } from '../search/index.ts';
 import type { Actor } from '../request/access.ts';
 import { validateHitOptions } from '../search/hits.ts';
+import { searchOperationProblem } from '../search/http/operation-problems.ts';
 import { activeRelease, readRelease } from '../semantic/definitions.ts';
 import { readSubjectSummaries, readSubjectSummaryObservation, type SubjectSummary } from '../semantic/summaries.ts';
 import { decodeSession, type SessionComponent } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { ZonePageRequest, ZonePageResponse, ZoneSubjectListItem, ZoneSubjectListResponse } from './contract.ts';
+import {
+  BOOK_CLASSIFICATION_LIMIT,
+  type ZonePageRequest,
+  type ZonePageResponse,
+  type ZoneSubjectListItem,
+  type ZoneSubjectListResponse,
+} from './contract.ts';
 import { requireZoneResourceRuntime } from './resource-application.ts';
 import { zoneIfMatch } from './resource-commands.ts';
 import {
   createZoneMembership,
+  zoneCursorFailure,
   zoneDigest,
   zoneUnavailable,
   zoneWork,
@@ -41,8 +56,77 @@ import {
 import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion, type ZoneReplayPosition } from './union.ts';
 import { zonePageWork, type ZonePagePosition } from './page-work.ts';
 import { readZoneGeoList, zoneGeoTypeList, zoneNativeListCount } from './geo-list.ts';
+import { readBookClassifications, validateBookSelections } from './book-classification.ts';
+import { readBookEditorial } from './book-editorial.ts';
+import { readZoneBookOrder } from './book-orders.ts';
+import { readZoneBookReviews } from './book-reviews.ts';
 
 type SelectedZonePage = Awaited<ReturnType<ReturnType<typeof requireZoneResourceRuntime>['reads']['page']>>;
+
+function invalidSelection(field: BookSelectionError['field'] = 'selection'): never {
+  const pointer = field === 'selection' ? '/selection' : `/selection/${field}`;
+  throw new ProblemError('invalid_request', { errors: [{ pointer, code: 'invalid_format' }] });
+}
+
+/** Resolve only against the disclosed route. The saved predicate remains the source of the tag menu. */
+function configuredPage(saved: SelectedZonePage['document'], selection: ZonePageRequest['selection']) {
+  if (!saved) {
+    if (selection) return invalidSelection();
+    return { document: null, plan: null };
+  }
+  try {
+    const document = selection ? selectBookPage(saved, selection) : saved;
+    const plan = planReads(platformRegistry, document, { subject: null });
+    const nodes = [...walkStructuralContent(platformRegistry, saved.content)];
+    const lists = nodes.filter(
+      ({ type, props }) =>
+        type === 'TypeList' &&
+        Array.isArray(props.types) &&
+        props.types.length === 1 &&
+        props.types[0] === 'schema:Book' &&
+        props.geo === undefined &&
+        Object.hasOwn(plan.nodes, props.id),
+    );
+    const works = lists.find(({ props }) => props.id === 'works');
+    // Ordinary mixed pages can contain Book previews without configuring a discovery menu.
+    const discovery = selection || nodes.some(({ type }) => type === 'BookTabs' || type === 'BookFeed');
+    const catalogue = works ?? lists.find(({ props }) => props.paged === true) ?? (discovery ? lists[0] : undefined);
+    if (selection && !catalogue) return invalidSelection();
+    return { document, plan, catalogue, works };
+  } catch (error) {
+    if (error instanceof BookSelectionError) return invalidSelection(error.field);
+    if (error instanceof PageReadLimitError) return invalidSelection();
+    throw error;
+  }
+}
+
+function zoneBookRead(descriptor: CompositionPageRead) {
+  return descriptor.kind === 'bookEditorial' || descriptor.kind === 'bookFeed';
+}
+
+/** Strip scheduled, concealed and unverified entries from the document as well as the observed slots. */
+function editorialPage(
+  document: CompositionDocument,
+  plan: PageReadPlan,
+  approved: ReadonlyMap<string, BookEditorialEntry[]>,
+  results: ZonePageResponse['reads'],
+) {
+  const visible = structuredClone(document);
+  for (const node of walkStructuralContent(platformRegistry, visible.content)) {
+    if (node.type !== 'BookEditorial') continue;
+    node.props.entries = approved.get(plan.nodes[node.props.id]!) ?? [];
+  }
+  // Two distinct sections may now be identical (for example, both were withdrawn).
+  // Use the same keys the visitor will derive from the disclosed document.
+  const reads: ZonePageResponse['reads'] = {};
+  const projected = planReads(platformRegistry, visible, { subject: null });
+  for (const [node, key] of Object.entries(projected.nodes)) {
+    const result = results[plan.nodes[node]!];
+    if (!result) return zoneUnavailable();
+    reads[key] = result;
+  }
+  return { document: visible, reads };
+}
 
 /** Match `readPage`'s search canonical form so Zone-restricted results cannot leak into a global TypeList dispatch. */
 export function zoneObservedReadKey(descriptor: PageRead, languages?: readonly string[]): string {
@@ -253,9 +337,11 @@ async function composeZonePage(
   const route = 'route' in input.body.target ? input.body.target.route : null;
   if (route?.split('/')[0] === 'subjects')
     throw new ProblemError('invalid_request', { errors: [{ pointer: '/target/route', code: 'invalid_format' }] });
-  const { geoClusters } = input.body;
+  const { geoClusters, selection } = input.body;
+  if (selection && (geoClusters || route === null)) return invalidSelection();
+  const cursor = new URL(input.request.url).searchParams.get('cursor');
   if (geoClusters) {
-    if (new URL(input.request.url).searchParams.has('cursor')) throw new ProblemError('invalid_cursor');
+    if (cursor !== null) throw new ProblemError('invalid_cursor');
     validateGeoScopedClusterRequest(geoClusters);
   }
   const expectedRevision = geoClusters ? zoneIfMatch(input.request.headers.get('if-match') ?? undefined) : undefined;
@@ -263,8 +349,9 @@ async function composeZonePage(
   requireAccessDeadline(input.deadline);
   const reads = requireZoneResourceRuntime(dependencies).reads;
   const selected = await reads.page(input.actor, input.id, route, input.deadline, expectedRevision);
-  let document = selected.document;
-  let plan = document === null ? null : planReads(platformRegistry, document, { subject: null });
+  const configured = configuredPage(selected.document, selection);
+  const { catalogue } = configured;
+  let { document, plan } = configured;
   const dependent = document === null || plan === null || Object.keys(plan.reads).length > 0;
   if (dependent || geoClusters)
     await admitGroup({
@@ -296,6 +383,7 @@ async function composeZonePage(
       });
     };
     await admitGeo();
+    if (plan && Object.values(plan.reads).some(zoneBookRead)) throw new ProblemError('unsupported_query');
     if (
       route === null ||
       !document ||
@@ -353,7 +441,7 @@ async function composeZonePage(
     input.deadline,
     plan
       ? Object.values(plan.reads)
-          .filter((read) => read.kind === 'search')
+          .filter((read) => read.kind === 'search' || (read.kind === 'bookFeed' && read.order === 'topRatedCompleted'))
           .map(readCost)
       : [128],
   );
@@ -375,10 +463,13 @@ async function composeZonePage(
     body: input.body,
     work,
     retainCompleted,
-    basis: zoneDigest({ sources: selected.sources, profile: active.digest }),
-    ...(new URL(input.request.url).searchParams.get('cursor')
-      ? { cursor: new URL(input.request.url).searchParams.get('cursor')! }
-      : {}),
+    basis: zoneDigest({
+      sources: selected.sources,
+      profile: active.digest,
+      ...(catalogue ? { document } : {}),
+    }),
+    ...(catalogue ? { unusable: 'stale' } : {}),
+    ...(cursor ? { cursor } : {}),
   });
   const position: ZonePagePosition = structuredClone(preparation.position);
   if ('subject' in input.body.target) {
@@ -436,10 +527,20 @@ async function composeZonePage(
   if (!document || !plan) return zoneUnavailable();
   // Admission includes native list slots even though their result locators are supplied internally to readPage.
   const outstanding = Object.values(plan.reads).filter((read) => !observed.has(canonicalize(read)!));
-  budget.admit(
-    outstanding.length,
-    outstanding.reduce((sum, read) => sum + readCost(read), 0),
-  );
+  if (route === null && outstanding.some(zoneBookRead)) throw new ProblemError('unsupported_query');
+  try {
+    if (catalogue) budget.charge(BOOK_CLASSIFICATION_LIMIT);
+    budget.admit(
+      outstanding.length,
+      outstanding.reduce((sum, read) => sum + readCost(read), 0),
+    );
+    for (const descriptor of outstanding) if (zoneBookRead(descriptor)) budget.charge(readCost(descriptor));
+  } catch (error) {
+    if (error instanceof PageReadError) throw new ProblemError('unsupported_query', { errors: error.errors });
+    throw error;
+  }
+  if (selection?.filters?.length)
+    await validateBookSelections(dependencies, { ...base, selections: selection.filters });
   const prepared: {
     key: string;
     membership: ZoneMembership;
@@ -468,13 +569,26 @@ async function composeZonePage(
       continue;
     }
     const membership = preparedMembership;
+    if (catalogue && descriptor.kind === 'search') {
+      // Collection-backed search may use the current definition. Never mix it with the Zone's pinned release.
+      for (const { basis } of membership.streams)
+        if (
+          !basis ||
+          typeof basis !== 'object' ||
+          !('release' in basis) ||
+          basis.release !== selected.sources.releaseDigest
+        )
+          return zoneUnavailable();
+    }
     if (preparation.replay) {
       const replay = preparation.replay;
-      if (replay.key !== key || replay.position.basis !== membership.basis) return zoneUnavailable();
+      if (replay.key !== key || replay.position.basis !== membership.basis)
+        return catalogue ? zoneCursorFailure('stale') : zoneUnavailable();
       prepared.push({ key, membership, position: replay.position, kind: descriptor.kind });
       continue;
     }
     const saved = position.reads[key];
+    if (catalogue && saved && saved.basis !== membership.basis) return zoneCursorFailure('stale');
     const before = saved?.basis === membership.basis ? saved : initialUnionPosition(membership.basis);
     const step = await advanceZoneUnion(
       membership,
@@ -494,6 +608,26 @@ async function composeZonePage(
       };
     }
     prepared.push({ key, membership, position: step.position, kind: descriptor.kind });
+  }
+  let classifications: ZonePageResponse['classifications'];
+  if (catalogue) {
+    const result = await readBookClassifications(dependencies, {
+      ...base,
+      node: catalogue.props.id,
+      filter: typeListFilter(['schema:Book'], catalogue.props.filter),
+      position,
+      ...(languages ? { languages } : {}),
+    });
+    if (result.status === 202) {
+      if (preparation.replay) return zoneCursorFailure('stale');
+      return {
+        status: 202,
+        value: { next: await preparation.progress(position) },
+        component: selected.component,
+        components,
+      };
+    }
+    classifications = result.entries;
   }
   // One native summaries batch over actual selected canonical IDs. It is not a Search page surrogate.
   const ids = [...new Set(prepared.flatMap((read) => read.position.rows.map((row) => row.id)))];
@@ -563,13 +697,82 @@ async function composeZonePage(
   const page = await readPage({
     dispatch: input.dispatch,
     incoming: input.request,
-    reads: plan.reads,
+    reads: Object.fromEntries(Object.entries(plan.reads).filter(([, read]) => !zoneBookRead(read))),
     session,
     observed,
     budget,
     ...(documents ? { documents } : {}),
     ...(languages ? { languages } : {}),
   });
+  const approved = new Map<string, BookEditorialEntry[]>();
+  const ordered = new Map<string, Extract<Awaited<ReturnType<typeof readZoneBookOrder>>, { status: 200 }>>();
+  for (const [key, descriptor] of Object.entries(plan.reads)) {
+    if (!zoneBookRead(descriptor)) continue;
+    work.select(key, 'id', readCost(descriptor));
+    if (descriptor.kind === 'bookEditorial') {
+      const body = await readBookEditorial(dependencies, {
+        ...base,
+        descriptor,
+        ...(languages ? { languages } : {}),
+        ...(configured.works ? { filter: typeListFilter(['schema:Book'], configured.works.props.filter) } : {}),
+      });
+      approved.set(
+        key,
+        body.entries.map(({ id, note, day, workId, collectionId, catalogueId, chapterId }) => ({
+          id,
+          note,
+          ...(day ? { day } : {}),
+          ...(workId ? { workId } : {}),
+          ...(collectionId ? { collectionId } : {}),
+          ...(catalogueId ? { catalogueId } : {}),
+          ...(chapterId ? { chapterId } : {}),
+        })),
+      );
+      page.results[key] = { status: 200, body };
+      continue;
+    }
+    const filter = bookFeedFilter(document, descriptor);
+    if (descriptor.order === 'recentReviews') {
+      const { rows } = await readZoneBookReviews(dependencies, {
+        ...base,
+        filter,
+        limit: descriptor.limit,
+        ...(languages ? { languages } : {}),
+      });
+      page.results[key] = { status: 200, body: { entries: rows } };
+      continue;
+    }
+    const result = await readZoneBookOrder(dependencies, { ...base, descriptor, filter, position });
+    if (result.status === 202) {
+      if (preparation.replay) return zoneCursorFailure('stale');
+      return {
+        status: 202,
+        value: { next: await preparation.progress(position) },
+        component: selected.component,
+        components,
+      };
+    }
+    ordered.set(key, result);
+  }
+  if (ordered.size) {
+    const ids = [...new Set([...ordered.values()].flatMap(({ entries }) => entries.map(({ id }) => id)))];
+    const observation = await readSubjectSummaryObservation(
+      { ...dependencies, actor: input.actor, deadline: input.deadline },
+      ids,
+      { ...(languages ? { languages } : {}), displayFallback: true },
+    );
+    for (const [key, result] of ordered) {
+      const entries = result.entries.map((entry) => {
+        const summary = observation.summaries.get(entry.id);
+        if (!summary || summary.id !== entry.id || !summary.types.includes('schema:Book')) return zoneUnavailable();
+        return { ...entry, summary, ...('chapter' in entry ? { publishedAt: entry.chapter.releasedAt } : {}) };
+      });
+      page.results[key] = { status: 200, body: { entries } };
+      await result.revalidate();
+    }
+    if (!(await observation.current())) return zoneUnavailable();
+    components.push(...observation.components);
+  }
   if (subject)
     for (const [key, descriptor] of Object.entries(plan.reads)) {
       const result = page.results[key];
@@ -584,6 +787,8 @@ async function composeZonePage(
     }
   if (page.session) components.push(...(decodeSession(dependencies.tokens, session.scope, page.session) ?? []));
   if (dependent) {
+    if (selection?.filters?.length)
+      await validateBookSelections(dependencies, { ...base, selections: selection.filters });
     const current = await reads.page(input.actor, input.id, route, input.deadline);
     if (
       !isDeepStrictEqual(current.sources, selected.sources) ||
@@ -629,7 +834,7 @@ async function composeZonePage(
   let continuation: string | null = null;
   const [completed] = prepared;
   if (retainCompleted && completed)
-    continuation = await preparation.complete(completed.key, completed.position, following);
+    continuation = await preparation.complete(completed.key, completed.position, following, position);
   else if (following) continuation = await preparation.progress(following);
   else await preparation.finish();
   for (const read of prepared) {
@@ -644,9 +849,9 @@ async function composeZonePage(
   const value: ZonePageResponse = {
     profile: active.digest,
     template,
-    document,
-    reads: page.results,
+    ...(approved.size ? editorialPage(document, plan, approved, page.results) : { document, reads: page.results }),
     zone: selected.zone,
+    ...(classifications ? { classifications } : {}),
     ...(subject ? { subject } : {}),
     ...(views ? { views: [...views] } : {}),
   };
@@ -657,7 +862,8 @@ async function composeZonePage(
 export async function readZonePage(...args: Parameters<typeof composeZonePage>): ReturnType<typeof composeZonePage> {
   try {
     return await composeZonePage(...args);
-  } catch (error) {
+  } catch (cause) {
+    const error = searchOperationProblem(cause);
     if (!(error instanceof ProblemError) || PROBLEMS[error.code].status !== 503) throw error;
     throw new ProblemError(error.code, {
       ...(error.detail === undefined ? {} : { detail: error.detail }),

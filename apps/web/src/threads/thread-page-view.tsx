@@ -125,7 +125,7 @@ export function ThreadReadingHeader({
 }) {
   const publication = page.publicationPlace;
   const subjectReturn = publicationReturnCurrent
-    ? subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale())
+    ? subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale(), page.thread.id)
     : undefined;
   return (
     <header

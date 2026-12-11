@@ -3,6 +3,7 @@ import { PROFILE_FORMAT, planReads, platformRegistry, type CompositionDocument }
 import type { Pool } from 'pg';
 import { createApp } from '../../src/http/app.ts';
 import { SESSION_HEADER } from '../../src/http/headers.ts';
+import { ProblemError } from '../../src/http/problem.ts';
 import { createZoneCollectionAdapter } from '../../src/library/zone-collection-adapter.ts';
 import {
   bindPageApplication,
@@ -12,15 +13,17 @@ import {
 } from '../../src/presentation/page-application.ts';
 import * as summaries from '../../src/semantic/summaries.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
+import * as classification from '../../src/zones/book-classification.ts';
 import {
   bindZoneCollectionPort,
   peekZoneCollectionPort,
   unbindZoneCollectionPort,
 } from '../../src/zones/collection-port.ts';
-import type { ZonePageResponse, ZonePublic } from '../../src/zones/contract.ts';
+import type { ZonePageRequest, ZonePageResponse, ZonePublic } from '../../src/zones/contract.ts';
 import { zoneRoutes } from '../../src/zones/http.ts';
 import * as membership from '../../src/zones/membership.ts';
 import { readZonePage } from '../../src/zones/page-runtime.ts';
+import { initialUnionPosition } from '../../src/zones/union.ts';
 import {
   bindZoneResourceApplication,
   tryZoneResourceApplication,
@@ -47,12 +50,39 @@ const document: CompositionDocument = {
   ],
 };
 const slot = planReads(platformRegistry, document, { subject: null }).nodes.selection!;
+const filter = { node: 'works', property: 'schema:keywords', scheme: first, concept: second } as const;
+const bookPage: CompositionDocument = {
+  root: { props: {} },
+  content: [
+    {
+      type: 'BookTabs',
+      props: {
+        id: 'shelf',
+        title: { en: 'Shelf' },
+        active: 'collections',
+        children: ['collections', 'works'].map((id) => ({
+          type: 'TypeList',
+          props: {
+            id,
+            title: { en: id },
+            types: ['schema:Book'],
+            sort: id === 'works' ? 'name' : 'collections',
+            limit: 1,
+            paged: true,
+            filter: { saved: 'book/all' },
+          },
+        })),
+      },
+    },
+  ],
+};
 
 test.each([
   { window: 'intermediate', ids: [first, second, third], http: false },
   { window: 'terminal', ids: [first, second], http: false },
   { window: 'intermediate over mounted HTTP', ids: [first, second, third], http: true },
-])('a configured Zone list can reopen its $window window', async ({ ids, http }) => {
+  { window: 'selected Book tab over mounted HTTP', ids: [first, second], http: true, books: true },
+])('a configured Zone list can reopen its $window window', async ({ ids, http, books }) => {
   const route = http ? 'catalogue/books/selected-works' : 'selected-works';
   const actor = { kind: 'anonymous' } as const;
   const labels = new Map<string, string>(ids.map((id, index) => [id, `Work ${index + 1}`]));
@@ -77,6 +107,11 @@ test.each([
   };
   const originalMembership = { ...membership };
   const originalSummaries = { ...summaries };
+  const originalClassifications = { ...classification };
+  const nativeReads: Parameters<typeof membership.createZoneMembership>[1][] = [];
+  let releaseDigest = 'fixture-release';
+  let revision = '1:1';
+  let prefixes = 0;
   const readSummaries: typeof summaries.readSubjectSummaries = async (_dependencies, selected) =>
     new Map(
       selected.map((id) => {
@@ -135,11 +170,12 @@ test.each([
     appearance: {},
   };
   const page: ZoneResourceRuntime['reads']['page'] = async (_actor, id, requestedRoute) => {
-    expect([id, requestedRoute]).toEqual([zoneId, route]);
+    expect(id).toBe(zoneId);
+    expect(books ? [route, 'other'] : [route]).toContain(requestedRoute);
     return {
       zone,
-      document,
-      sources: { scopes: [], mounts: [collection], releaseDigest: 'fixture-release', revision: '1:1' },
+      document: books ? bookPage : document,
+      sources: { scopes: [], mounts: [collection], releaseDigest, revision },
       time: {} as Awaited<ReturnType<ZoneResourceRuntime['reads']['page']>>['time'],
       component: { partition: 0, epoch: 1, position: 0n },
     };
@@ -150,26 +186,55 @@ test.each([
   try {
     mock.module('../../src/zones/membership.ts', () => ({
       ...originalMembership,
-      createZoneMembership: async (): Promise<membership.ZoneMembership> => ({
-        basis: 'current-collection-basis',
-        order: 'id',
-        streams: [
-          {
-            basis: 'current-collection-basis',
-            async prefix(after) {
-              return {
-                rows: candidates.filter(({ id }) => after === null || id > String(after[0])),
-                covered: null,
-                exhausted: true,
-              };
+      createZoneMembership: async (
+        _: unknown,
+        input: Parameters<typeof membership.createZoneMembership>[1],
+      ): Promise<membership.ZoneMembership> => {
+        nativeReads.push(input);
+        return {
+          basis: 'current-collection-basis',
+          order: 'id',
+          streams: [
+            {
+              basis: { release: releaseDigest },
+              async prefix(after) {
+                prefixes++;
+                return {
+                  rows: candidates.filter(({ id }) => after === null || id > String(after[0])),
+                  covered: null,
+                  exhausted: true,
+                };
+              },
+              member: contains,
             },
-            member: contains,
-          },
-        ],
-        prefixAvailable: () => true,
-        contains,
-      }),
+          ],
+          prefixAvailable: () => true,
+          contains,
+        };
+      },
     }));
+    if (books)
+      mock.module('../../src/zones/book-classification.ts', () => ({
+        ...originalClassifications,
+        async validateBookSelections(
+          _: unknown,
+          { selections }: Parameters<typeof classification.validateBookSelections>[1],
+        ) {
+          if (selections[0]?.scheme !== first) throw new ProblemError('not_found');
+        },
+        async readBookClassifications(_: unknown, input: Parameters<typeof classification.readBookClassifications>[1]) {
+          expect(input.node).toBe('works');
+          expect(input.filter).toEqual({ and: [{ type: { in: ['schema:Book'] } }, { saved: 'book/all' }] });
+          const saved = input.position.reads['book-classification/works'];
+          if (!saved) {
+            const pending = { ...initialUnionPosition('terms'), book: { basis: 'terms', supports: [] } };
+            input.position.reads['book-classification/works'] = pending;
+            return { status: 202 };
+          }
+          expect(saved).toHaveProperty('book', { basis: 'terms', supports: [] });
+          return { status: 200, entries: [{ ...filter, label: 'Family' }] };
+        },
+      }));
     mock.module('../../src/semantic/summaries.ts', () => ({
       ...originalSummaries,
       readSubjectSummaries: readSummaries,
@@ -207,16 +272,24 @@ test.each([
           access: () => access,
         }).compile()
       : undefined;
-    const body = { target: { route }, languages: ['en'] };
+    const body: ZonePageRequest = {
+      target: { route },
+      languages: ['en'],
+      ...(books ? { selection: { tabs: { shelf: 'works' }, filters: [filter] } } : {}),
+    };
 
-    async function requestPage(cursor?: string | null) {
+    function pageRequest(body: ZonePageRequest, cursor?: string | null) {
       const url = new URL(`https://kernel.test/v1/zones/${zoneId}:readPage`);
       if (cursor) url.searchParams.set('cursor', cursor);
-      const request = new Request(url, {
+      return new Request(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
+    }
+
+    async function requestPage(cursor?: string | null) {
+      const request = pageRequest(body, cursor);
       if (mounted) {
         const response = await mounted.handle(request);
         const value = (await response.json()) as ZonePageResponse | { next: string };
@@ -259,6 +332,18 @@ test.each([
     }
 
     let initial: string | undefined;
+    if (books && mounted) {
+      const invalid: [ZonePageRequest['selection'], number][] = [
+        [{ tabs: { shelf: 'missing' } }, 400],
+        [{ filters: [filter] }, 400],
+        [{ tabs: { shelf: 'works' }, filters: [{ ...filter, scheme: third }] }, 404],
+      ];
+      for (const [selection, status] of invalid) {
+        const answer = await mounted.handle(pageRequest({ ...body, selection: selection! }));
+        expect(answer.status).toBe(status);
+      }
+      expect(nativeReads).toHaveLength(0);
+    }
     if (mounted) {
       for (let step = 0; step < preparationSteps; step++) {
         const preparing = await requestPage(initial);
@@ -268,6 +353,82 @@ test.each([
         expect(preparing.value.next).not.toBe(initial);
         initial = preparing.value.next;
       }
+    }
+    if (books && mounted) {
+      const pending = await requestPage(initial);
+      expect(pending.status).toBe(202);
+      if (!('next' in pending.value)) throw new Error('Expected classification progress');
+      const current = await requestPage(pending.value.next);
+      if (current.status !== 200 || !('reads' in current.value)) throw new Error('Expected the selected list');
+      expect(current.value.classifications).toEqual([{ ...filter, label: 'Family' }]);
+      expect(current.value.document.content[0].props.active).toBe('works');
+      expect(bookPage.content[0]!.props.active).toBe('collections');
+      expect(Object.keys(current.value.reads)).toEqual([slot]);
+      expect(nativeReads).toHaveLength(preparationSteps + 2);
+      expect(nativeReads.at(-1)).toMatchObject({
+        order: 'name',
+        pageSize: 1,
+        sources: { releaseDigest, mounts: [collection] },
+        filter: {
+          and: [
+            { type: { in: ['schema:Book'] } },
+            { saved: 'book/all' },
+            { statement: { property: filter.property, in: [filter.concept], concept: { scheme: first } } },
+          ],
+        },
+      });
+      const result = current.value.reads[slot]!.body as { subjects: { id: string }[]; next: string };
+      expect(result.subjects.map((row) => row.id)).toEqual([first]);
+      expect(result.next).toEqual(expect.any(String));
+      const before = prefixes;
+      for (const change of [
+        { target: { route: 'other' } },
+        { languages: ['fr'] },
+        { selection: { tabs: { shelf: 'collections' } } },
+        { selection: { tabs: { shelf: 'works' }, filters: [{ ...filter, concept: third }] } },
+      ]) {
+        const response = await mounted.handle(pageRequest({ ...body, ...change }, result.next));
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ code: 'invalid_cursor' });
+      }
+      expect((await mounted.handle(pageRequest({ target: body.target, languages: ['en'] }, initial))).status).toBe(400);
+      await expect(
+        readZonePage(
+          { ...common, access },
+          {
+            actor: {
+              kind: 'account',
+              accountId: third,
+              clientId: 'fixture',
+              scopes: ['zone:read'],
+              requestedBy: null,
+              authnEpoch: 1,
+            },
+            id: zoneId,
+            body,
+            request: pageRequest(body, result.next),
+            dispatch: async () => {
+              throw new Error('Rebound viewer reached dispatch');
+            },
+            clientAction: 'zone:read',
+            deadline: Date.now() + 5_000,
+          },
+        ),
+      ).rejects.toMatchObject({ code: 'invalid_cursor' });
+      releaseDigest = 'replacement-release';
+      expect((await mounted.handle(pageRequest(body, result.next))).status).toBe(409);
+      releaseDigest = 'fixture-release';
+      revision = '2:1';
+      expect((await mounted.handle(pageRequest(body, result.next))).status).toBe(409);
+      revision = '1:1';
+      expect(prefixes).toBe(before);
+      expect(nativeReads).toHaveLength(preparationSteps + 2);
+      const next = await requestPage(result.next);
+      if (!('reads' in next.value)) throw new Error('Expected the next selected window');
+      expect(next.value.reads[slot]!.body).toMatchObject({ subjects: [{ id: second }] });
+      const replay = await requestPage(result.next);
+      expect(replay).toEqual(next);
+      return;
     }
     const pageOne = await read(initial);
     expect(pageOne.members.map(({ subjectId }) => subjectId)).toEqual([first]);
@@ -297,5 +458,6 @@ test.each([
     else unbindZoneCollectionPort();
     mock.module('../../src/semantic/summaries.ts', () => originalSummaries);
     mock.module('../../src/zones/membership.ts', () => originalMembership);
+    if (books) mock.module('../../src/zones/book-classification.ts', () => originalClassifications);
   }
 });

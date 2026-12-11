@@ -43,6 +43,8 @@ const pending = Type.Object({
 });
 const position = Type.Object({
   basis: Type.String(),
+  // The classification owner validates its bounded witness locators against its current basis on every use.
+  book: Type.Optional(Type.Unknown()),
   after: Type.Union([key, Type.Null()]),
   rows: Type.Array(candidate),
   pending: Type.Optional(pending),

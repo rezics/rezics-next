@@ -376,3 +376,42 @@ export function homeFeedHistoryState(
   else delete next[HOME_FEED_HISTORY_KEY];
   return next;
 }
+
+// The router already assigns a fresh key to each history write. Keep the owner of those
+// keys in this tab only. A match permits a new native read, never reuse of a page.
+const followingEntriesKey = 'rezics.home.following.entries';
+const maxFollowingEntries = 100;
+
+export function followingEntryForReader(browser: Window, reader: string | null, remember = false): boolean {
+  try {
+    const storage = browser.sessionStorage;
+    if (!reader) {
+      storage.removeItem(followingEntriesKey);
+      return false;
+    }
+    const key = browser.history.state?.__TSR_key;
+    const validKey = (value: unknown): value is string =>
+      typeof value === 'string' && value.length > 0 && value.length <= 64;
+    if (!validKey(key) || reader.length > 256) return false;
+    const raw = storage.getItem(followingEntriesKey);
+    const saved: unknown = raw && raw.length <= 8192 ? JSON.parse(raw) : null;
+    const entries: string[] =
+      record(saved) &&
+      saved.reader === reader &&
+      Array.isArray(saved.keys) &&
+      saved.keys.length <= maxFollowingEntries &&
+      saved.keys.every(validKey)
+        ? saved.keys
+        : [];
+    if (remember) {
+      const keys = [...entries.filter((entry) => entry !== key), key].slice(-maxFollowingEntries);
+      storage.setItem(followingEntriesKey, JSON.stringify({ reader, keys }));
+      return true;
+    }
+    if (!entries.length) storage.removeItem(followingEntriesKey);
+    return entries.includes(key);
+  } catch {
+    // Storage denial leaves the active view usable, but cannot identify a returning reader.
+    return false;
+  }
+}

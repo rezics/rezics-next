@@ -1,6 +1,8 @@
 import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, test } from 'bun:test';
+import { act } from 'react';
+import { installPostReadingDom } from './post-reading-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { subjectPublicationReturn } from '../src/features/pages/subject-community-navigation';
 import { readSubjectDiscussion } from '../src/features/pages/subject-discussion-read';
@@ -145,6 +147,66 @@ test('Questions asks only for directly related questions and preserves the selec
   expect(
     subjectPublicationReturn(`${address}/questions?realmsCursor=foreign#subject-community-feed`, [subject.id], 'en'),
   ).toBeUndefined();
+});
+
+test('Questions restores only the originating link in a continued Realm window', async () => {
+  const { client } = feedClient({
+    feed: { entries: [resultRow('question', direct), resultRow('question', question)], entry, next: null },
+  });
+  const communityCursor = 'window/+?=&';
+  const visitHref = `${address}/questions?${new URLSearchParams({ realm: realm.id, communityCursor })}`;
+  const destination = `${visitHref}#subject-question-${question.id}`;
+  const read = await readSubjectDiscussion(client, {
+    id: subject.id,
+    locale: 'en',
+    view: 'questions',
+    realm: realm.id,
+    communityCursor,
+  });
+  const dom = installPostReadingDom();
+  try {
+    const { createRoot } = await import('react-dom/client');
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    const render = (hash: string) => {
+      window.history.replaceState(null, '', visitHref + hash);
+      return act(async () => {
+        root.render(
+          <SubjectDiscussionView
+            key={hash}
+            read={read}
+            view="questions"
+            base={address}
+            visitHref={visitHref}
+            subjectId={subject.id}
+            selectedRealm={realm.id}
+            locale="en"
+          />,
+        );
+      });
+    };
+    try {
+      await render(`#subject-question-${question.id}`);
+      const link = host.querySelector<HTMLAnchorElement>(
+        `#subject-question-${question.id} a[data-slot="list-row-link"]`,
+      );
+      if (!link) throw new Error('The question has no primary link');
+      expect(document.activeElement === link).toBe(true);
+      const origin = new URL(link.href).searchParams.get('subjectReturn');
+      expect(origin).toBe(destination);
+      expect(subjectPublicationReturn(origin, [subject.id], 'en', question.id)).toBe(destination);
+      expect(subjectPublicationReturn(origin, [subject.id], 'en', direct.id)).toBeUndefined();
+      expect(subjectPublicationReturn(origin, [quoteId], 'en', question.id)).toBeUndefined();
+      expect(subjectPublicationReturn(origin, [subject.id], 'fr', question.id)).toBeUndefined();
+      expect(subjectPublicationReturn(destination + '-extra', [subject.id], 'en', question.id)).toBeUndefined();
+      await render(`#subject-question-${quoteId}`);
+      expect(document.activeElement?.id).toBe('subject-community-feed');
+    } finally {
+      await act(async () => root.unmount());
+    }
+  } finally {
+    await dom.restore();
+  }
 });
 
 test('the mixed feed uses protected cards only for the admitted reader', async () => {

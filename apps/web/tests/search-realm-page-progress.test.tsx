@@ -22,7 +22,7 @@ type Page = Exclude<RealmDiscoveryState, { kind: 'loading' }>;
 const cursor = 'signed +/= continuation';
 const card = (name: string): RealmDiscoveryEntry => ({
   realmId: '01a1a000-0000-7000-8000-000000000002',
-
+  address: null,
   name,
   description: '',
   avatar: null,

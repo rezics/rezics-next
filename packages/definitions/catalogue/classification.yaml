@@ -141,6 +141,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      qualifiers: startDate
       inverse: rezics:creativeWorkWithStatus
       relation_order: name
   closeMatch:

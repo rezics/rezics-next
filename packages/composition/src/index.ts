@@ -17,6 +17,7 @@ export type {
 } from './registry.ts';
 export {
   APPEARANCE,
+  MAX_BOOK_TABS,
   MAX_COMPOSITION_BYTES,
   MAX_COMPOSITION_DEPTH,
   MAX_COMPOSITION_NODES,
@@ -59,6 +60,7 @@ export {
 } from './zone.ts';
 export { UI_LOCALES, pickZoneName, zonePrimaryLanguage, type ZoneLanguage } from './zone-language.ts';
 export {
+  BOOK_THEMED_PREVIEW_LIMIT,
   MAX_PAGE_COST,
   MAX_PAGE_READS,
   PageContinuationError,
@@ -104,6 +106,28 @@ export {
   type PageDocumentReference,
 } from './documents.ts';
 
+export {
+  BOOK_EDITORIAL_LIMITS,
+  selectBookEditorial,
+  validateBookEditorial,
+  type BookEditorialSection,
+  type BookEditorialEntry,
+  type BookEditorialProps,
+  type BookEditorialRead,
+} from './book-editorial.ts';
+export { bookFeedFilter, validateBookFeedSources, type BookFeedProps, type BookFeedRead } from './book-feed.ts';
+export {
+  MAX_BOOK_FILTERS,
+  MAX_BOOK_GROUPS,
+  BookSelectionError,
+  parseBookSelection,
+  selectBookPage,
+  type BookFilter,
+  type BookSelection,
+  type BookTab,
+  type BookTabsProps,
+  type BookTypeList,
+} from './book-selection.ts';
 export { typeListFilter, parsePublicPageFilter, validateDocumentFilters } from './filter.ts';
 export { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from './geo-type-list.ts';
 

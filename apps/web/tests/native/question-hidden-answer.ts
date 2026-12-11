@@ -6,7 +6,7 @@ import { waitForSignedInAccountMenu } from '../support/account-menu.ts';
 import type { NativeAuthStack } from './auth-stack.ts';
 import { settledWithin } from './lifecycle.ts';
 import { nativeRouteOf, waitForRealmMembership } from './native-realms-spaces-fixture.ts';
-import { canonicalQuestionUrl, findQuestionThread } from './question-answered-board.ts';
+import { canonicalQuestionUrl, expectQuestionReturnFocus, findQuestionThread } from './question-answered-board.ts';
 import { subjectQuestionsPath, type RealmQuestionFixture } from './question-realm-browser.ts';
 import type { NativeWebStack } from './stack.ts';
 
@@ -213,7 +213,7 @@ export async function runHiddenAnswerJourney({
         const threadUrl = new URL((await result.getAttribute('href')) ?? '/', questionsWindow);
         const subjectReturn = threadUrl.searchParams.get('subjectReturn');
         const expectedReturn = new URL(questionsWindow);
-        expectedReturn.hash = 'subject-community-feed';
+        expectedReturn.hash = `subject-question-${threadId}`;
         if (
           !subjectReturn ||
           threadUrl.origin !== questionsUrl.origin ||
@@ -260,7 +260,9 @@ export async function runHiddenAnswerJourney({
         await back.click();
         await reader.waitForURL((url) => canonicalQuestionUrl(url.href) === canonicalQuestionUrl(expectedReturn.href));
         await expect(reader.getByRole('region', { name: 'Questions', exact: true })).toBeVisible();
+        await hydrated(reader);
         await expect(result).toBeVisible();
+        await expectQuestionReturnFocus(result);
         const answered = await native(
           'withheld-answer-is-absent-from-answered-projection',
           200,

@@ -16,11 +16,16 @@ for an equivalent REZICS capability. The shared [Games](../games/rezics-structur
 
 ## Reader journey and ownership
 
+The [Books discovery model](../../../docs/book-discovery.md) maps the editorial home to native
+sources, separates tags from genres and defines the missing ranking and publication evidence.
+Use its [capability inventory](../../../docs/book-discovery.md#capability-inventory) for implementation.
+
 | Destination | Purpose and data boundary |
 | --- | --- |
 | Books home | Introduce the Zone and link to real configured destinations. Use bounded previews and title links only for sections with a disclosed destination. |
 | Works catalogue | Browse published works and use the selected scope and ordering. Keep the exact localized Zone route and continuation until an explicit selection changes. |
-| Topics and reading lists | Point readers to a saved scope, an admitted Collection or an authored guide. Labels describe the actual population of that destination. |
+| Tags and genres | Open the scoped works list with the exact classification selected. |
+| Reading lists | Open an admitted Collection or an authored guide with the curator's order and notes. |
 | Scoped Subject | Open the currently admitted work under its Zone path. The ordinary Subject renderer owns the work facts and the canonical Global metadata. Return to the same admitted Zone list window. |
 | Editions | The configured `editions` page follows normal Zone navigation. The catalogue distinguishes a work from its published editions and translations. Use existing disclosed Subject relationships for those records. |
 
@@ -31,13 +36,13 @@ current pages and released scopes. It is input data for a user-created Zone. The
 
 ## Discovery structure to review
 
-The shared preview can compare compact topic chips, a feature with its rationale, a themed selection,
+The shared preview can compare compact classification links, a feature with its rationale, a themed selection,
 recently collected works, updates, short or complete reads, a first-read guide, creators, reader-curated lists and
 an editorial next suggestion. These are independent jobs. Admission and data determine whether a Zone can fill
 any of them. A work newly added to the catalogue differs from a previously listed work with a newly published
 chapter. Time-to-read, popularity and completion need their own supported evidence.
 
-Use real anchors for browse destinations, and use form controls for filters. On a phone, keep topic links keyboard
+Use real anchors for browse destinations, and use form controls for filters. On a phone, keep classification links keyboard
 reachable in their scroll container and put the selected scope and useful result fields before long descriptions.
 On a wide screen, additional columns can help compare facts without changing the reading order. Published lists
 use the owner-approved [filter and continuation contract](../../../docs/filtered-lists.md). Preparing, unavailable,

@@ -91,6 +91,11 @@ async function buildOfflineShell(appRoot: string) {
     if (!/^assets\/(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(file.fileName))
       throw new Error(`Invalid Studio offline output path: ${file.fileName}`);
     if (file.type !== 'chunk') continue;
+    // Check module identities before hashing hides the locale or merges datasets into one chunk.
+    for (const id of Object.keys(file.modules)) {
+      const dataset = id.replaceAll('\\', '/').match(/\/emojibase-data\/([^/]+)\/(?:data|messages)\.json(?:\?|$)/);
+      if (dataset && dataset[1] !== 'en') throw new Error(`Unexpected Studio offline emoji locale: ${dataset[1]}`);
+    }
     if (file.isEntry) entries.push(file.fileName);
     const css = file.viteMetadata?.importedCss ?? [];
     const assets = file.viteMetadata?.importedAssets ?? [];

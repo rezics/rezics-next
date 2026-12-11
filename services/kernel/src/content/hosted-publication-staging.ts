@@ -98,6 +98,7 @@ type SourceRow = QueryResultRow & {
   post_id: string | null;
   target_revision_id: string | null;
   sha256: string | null;
+  chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
   body_languages?: import('./hosted-chapters-model.ts').HostedChapterLanguages | null;
 };
 type InputRow = QueryResultRow & { input_position: string; occurrence_id: string };
@@ -158,6 +159,7 @@ type StepCandidate = Readonly<{
   kind: 'part' | 'chapter';
   title: string | null;
   target: HostedChapterTarget | null;
+  chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
   bodyLanguages?: import('./hosted-chapters-model.ts').HostedChapterLanguages;
 }>;
 type SourcePage = Readonly<{ rows: readonly SourceRow[]; exhausted: boolean }>;
@@ -1347,6 +1349,7 @@ function toCandidate(row: SourceRow): StepCandidate {
       revisionId: row.target_revision_id,
       sha256: row.sha256,
     },
+    ...(row.chapterRole === undefined ? {} : { chapterRole: row.chapterRole }),
     ...(row.body_languages == null ? {} : { bodyLanguages: row.body_languages }),
   };
 }
@@ -1716,6 +1719,9 @@ export async function readHostedPublicationStagingCandidates(
       return {
         ...row,
         title: placement.title,
+        ...(placement.kind === 'chapter' && placement.chapterRole !== undefined
+          ? { chapterRole: placement.chapterRole }
+          : {}),
         body_languages: placement.kind === 'chapter' ? (placement.bodyLanguages ?? null) : null,
       };
     });
@@ -1732,6 +1738,7 @@ export async function readHostedPublicationStagingCandidates(
       kind: candidate.kind,
       title: candidate.title,
       target: candidate.target,
+      ...(candidate.chapterRole === undefined ? {} : { chapterRole: candidate.chapterRole }),
       ...(candidate.bodyLanguages === undefined
         ? {}
         : { bodyLanguages: { ...candidate.bodyLanguages, namespaceId: locator.stageId } }),

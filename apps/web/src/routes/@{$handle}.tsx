@@ -1,4 +1,5 @@
 import { PublicAccountState } from '../accounts/public-profile/view';
+import { useProfileCollectionReturn } from '../accounts/public-profile/collection-windows/return';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
@@ -74,14 +75,17 @@ function AgentRoute() {
   const locale = getLocale();
   const router = useRouter();
   const { searchStr } = useLocation();
-  const { data } = useSuspenseQuery(agentPageQuery(handle, locale, searchStr));
+  const query = agentPageQuery(handle, locale, searchStr);
+  const { data } = useSuspenseQuery(query);
+  const withdrawal = useProfileCollectionReturn(JSON.stringify(query.queryKey));
   const reading = useProfileReading({
     handle,
     locale,
     path: { kind: 'overview' },
-    enabled: data.kind === 'page',
+    enabled: !withdrawal && data.kind === 'page',
     owner: data,
   });
+  if (withdrawal) return <PublicAccountState page {...withdrawal} />;
   if (data.kind === 'redirect') {
     throw redirect({ href: data.redirectTo, statusCode: 302, headers: { 'Cache-Control': 'private, no-store' } });
   }

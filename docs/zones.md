@@ -21,9 +21,10 @@ same Zone ID; do not reserve a route name or introduce another resource or creat
 navigation and layout use the existing reader. Live metrics follow [entity analysis](entity-analysis.md)
 and the relevant source owners; neither a Zone link nor selecting a default document mounts a source.
 
-The [composed sections contract](zone-sections.md) describes localized titles, continuations, the public palette
-and private extensions. The [scope](scope.md#zone-and-realm-directories) identifies the current directories and
-links to the historical Explore prototype.
+[Composed sections](zone-sections.md) cover sources, titles and continuation.
+[Books discovery](book-discovery.md) maps the preview to native capabilities.
+[Scope](scope.md#zone-and-realm-directories) identifies the current directories and links to the
+historical Explore prototype.
 
 The product value is scoped catalogue navigation: open a Zone, browse its admitted catalogue or collection
 context, open an eligible Subject, and return to the same context. An empty or unavailable scope must not
@@ -610,10 +611,9 @@ covered ranges and retains actual unfinished owner progress. A MemberSource is i
 Direct targets require current native membership before the common Subject/type/view reader; a source-free direct
 target is concealed 404. No Source ID, Zone ownership or exposure grant supplies membership.
 
-Name/count TypeLists call the exact selected Scope `nativeOrder` preparation and `orderedPrefix` ports, preserving
-native tuples and work receipts. Their current native bodies are still unavailable in this input; the composition
-propagates standard retryable 503 rather than substituting a UUID page or complete public Search result. Underlying
-Source `metadata_missing` remains an independent owner dependency. See the [callable runtime inventory](../services/kernel/src/zones/README.md).
+Name and public Collection-count TypeLists use [native ordered preparation](../services/kernel/src/search/scope-source.ts)
+and `orderedPrefix`. Preserve native order and work receipts. Missing source metadata or privacy evidence
+still requires a retryable 503. See [runtime dependencies](../services/kernel/src/zones/README.md#owner-dependencies-and-verification-boundary).
 
 Real bounded advancing work retains disposable locators and returns private/no-store `202 {next}`; complete pages
 return 200. Native unavailability or impossible/no-progress work returns 503 with Retry-After and no partial document

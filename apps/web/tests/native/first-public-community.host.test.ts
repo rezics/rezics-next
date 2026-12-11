@@ -303,6 +303,7 @@ function questionInput(phone: boolean) {
   async function activate(locator: Locator, recordPhase?: (phase: ThreadRowActivationPhase) => void) {
     recordPhase?.('visible');
     await locator.waitFor({ state: 'visible' });
+    await browserExpect(locator).toHaveAccessibleName(/\S/u);
     recordPhase?.('enabled');
     await browserExpect(locator).toBeEnabled({ timeout: 25_000 });
     if (phone) {
@@ -319,6 +320,7 @@ function questionInput(phone: boolean) {
   }
   async function typeText(locator: Locator, text: string) {
     await locator.waitFor({ state: 'visible' });
+    await browserExpect(locator).toHaveAccessibleName(/\S/u);
     if (phone) await locator.tap();
     else await locator.focus();
     const keyboard = locator.page().keyboard;
@@ -380,7 +382,7 @@ async function runQuestionJourney() {
           ).continueOnPage();
           mark('auth-confirm-distinct-sessions');
           if (askerContext === responderContext) throw new Error('The asker and responder shared a browser session');
-          if (phone && !(await asker.evaluate(() => navigator.maxTouchPoints > 0 && window.innerWidth <= 400)))
+          if (phone && !(await asker.evaluate(() => navigator.maxTouchPoints > 0 && window.innerWidth === 390)))
             throw new Error('The phone journey did not have a touch viewport');
           for (const page of [asker, responder]) page.setDefaultTimeout(25_000);
           const input = questionInput(phone);
@@ -408,6 +410,7 @@ async function runQuestionJourney() {
             responder,
             ...questionActors,
             placeId: questionRealm.realmId,
+            subjectId: questionRealm.subjectId,
             question,
             input,
             stage: mark,

@@ -228,6 +228,7 @@ export async function listHostedChapterLanguages(
 /** Direct calls count every raw alternative key in the existing request work budget.
  * Larger immutable selections continue through the prepared release path. */
 export type HostedLanguageSnapshotRow = Readonly<{
+  chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
   occurrenceId: string;
   language: string;
   firstVersion: string;
@@ -272,6 +273,7 @@ export async function prepareHostedChapterLanguageRows(
           snapshots.push({
             occurrenceId: chapter.occurrenceId,
             language: row.language,
+            ...(chapter.chapterRole === undefined ? {} : { chapterRole: chapter.chapterRole }),
             firstVersion: row.firstVersion,
             title: body.title,
             target: body.target,

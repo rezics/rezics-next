@@ -149,6 +149,42 @@ export async function findQuestionThread(
   }
 }
 
+// Inspect the return without focusing or scrolling the result on behalf of the reader.
+export async function expectQuestionReturnFocus(result: Locator) {
+  await expect(result).toBeFocused();
+  await expect
+    .poll(
+      () =>
+        result.evaluate((link) => {
+          const title = link.closest('li')?.querySelector('[data-content-item-slot="title"]');
+          if (!title || document.activeElement !== link) return false;
+          const rect = title.getBoundingClientRect();
+          const header = document.querySelector('[data-shell-header]')?.getBoundingClientRect();
+          const navigation = document.querySelector('[data-phone-navigation]')?.getBoundingClientRect();
+          const top = Math.max(0, header?.bottom ?? 0);
+          const bottom = navigation?.height ? Math.min(innerHeight, navigation.top) : innerHeight;
+          const focus = link.getBoundingClientRect();
+          const style = getComputedStyle(link);
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.top >= top &&
+            rect.bottom <= bottom &&
+            rect.left >= 0 &&
+            rect.right <= innerWidth &&
+            focus.top >= top &&
+            style.outlineStyle !== 'none' &&
+            parseFloat(style.outlineWidth) > 0 &&
+            !!hit &&
+            (link.contains(hit) || title.contains(hit))
+          );
+        }),
+      { message: 'The focused question needs a visible outline and an unobstructed title' },
+    )
+    .toBe(true);
+}
+
 const threadEntryTimeout = 25_000;
 const inputPrefix = '[answered-thread-entry] ';
 const inputEvents = [

@@ -13,11 +13,12 @@ and acceptance check. Use a fresh session and worktree for a new assignment.
 | P1 | [Profile privacy on Back](profile-return.md) | Profile Web | A restored document drops the withdrawn listing and cursor. |
 | P1 | [Offline draft preparation](offline-draft.md) | Studio | A phone opens the saved draft during an interrupted update. |
 | P1 | [Following history](following.md) | Home Web | Physical Back restores the same reader's older window. |
-| P1 | [Question previews](question-previews.md) | Board and Thread | Keyboard and touch reach the selected answer and return to the original row. |
+| P1 | [Question previews](question-previews.md) | Subject and Thread Web | Keyboard and touch reach the selected answer and return to the original row. |
+| P1 | [Browse and return in Books](books.md) | Zones, Web and source owners | A shared tag opens its scoped works and a genre narrows that same list. |
 
 ## Conditional work
 
-- [Deployment and device checks](qualification.md) lists the external conditions for each independent check.
+- Defer all five [deployment and device checks](qualification.md) to pre-release qualification.
 - [Review older leads](review.md) groups possible gaps by outcome. Check current source and receipts before
   allocating any implementation. A historical failure alone does not establish a current defect.
 

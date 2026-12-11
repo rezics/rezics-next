@@ -53,6 +53,7 @@ import {
   type ZoneVisit,
 } from './visit';
 import type { ReceivedZonePage } from './receive';
+import { BookPage, bookPageComponents, bookPageContext } from './book-page';
 import { projectZoneSlots } from './slots';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -250,7 +251,7 @@ export function ZoneReadBoundary({
   const callbackRef = useRef<ZoneCallbackIdentity | undefined>(undefined);
   const callback = advanceZoneCallback(
     callbackRef.current,
-    zoneVisitFromRequest(request.locale, request.id, request.target),
+    zoneVisitFromRequest(request.locale, request.id, request.target, undefined, request.selection),
     initial.kind === 'page' ? initial.page.zone.revision : '0',
   );
   callbackRef.current = callback;
@@ -501,7 +502,7 @@ export function ZoneReadBoundary({
   );
   if (outcome.kind === 'page') {
     if (!focusAcceptedResult) return children(outcome);
-    const pageVisit = zoneVisitFromRequest(request.locale, request.id, request.target);
+    const pageVisit = zoneVisitFromRequest(request.locale, request.id, request.target, undefined, request.selection);
     return (
       <div
         ref={recoveryResultRef}
@@ -598,6 +599,7 @@ export function ZoneComposedPage({
   link?: PageLink;
 }) {
   const slots = projectZoneSlots(page, visit);
+  const books = bookPageContext(page, visit);
   const returnTo = zoneReturnTo(visit);
   const memberLink: PageLink = (props) => {
     const href = props.href.startsWith(`/${visit.locale}/subjects/`)
@@ -620,24 +622,28 @@ export function ZoneComposedPage({
   return (
     <ZoneShell zone={page.zone} locale={visit.locale} route={route}>
       <ZonePageSurface zone={page.zone} document={document}>
-        {(merged) => (
-          <CatalogueContextExpected.Provider value={false}>
-            <ZoneGeoClusterContext.Provider value={clusterScope}>
-              <RoutePage
-                page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
-                locale={visit.locale}
-                heading={zonePageHeading(page, visit)}
-                messages={subjectPageMessages(visit.locale)}
-                link={link ?? memberLink}
-                currentHref={slots.currentHref}
-                {...(listHref ? { listHref } : {})}
-                memberHref={memberHref}
-                renderJsonLd={false}
-                {...(nonce !== undefined ? { nonce } : {})}
-              />
-            </ZoneGeoClusterContext.Provider>
-          </CatalogueContextExpected.Provider>
-        )}
+        {(merged) => {
+          const content = (
+            <CatalogueContextExpected.Provider value={false}>
+              <ZoneGeoClusterContext.Provider value={clusterScope}>
+                <RoutePage
+                  page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
+                  locale={visit.locale}
+                  heading={zonePageHeading(page, visit)}
+                  messages={subjectPageMessages(visit.locale)}
+                  link={link ?? memberLink}
+                  currentHref={slots.currentHref}
+                  {...(books ? { components: bookPageComponents } : {})}
+                  {...(listHref ? { listHref } : {})}
+                  memberHref={memberHref}
+                  renderJsonLd={false}
+                  {...(nonce !== undefined ? { nonce } : {})}
+                />
+              </ZoneGeoClusterContext.Provider>
+            </CatalogueContextExpected.Provider>
+          );
+          return books ? <BookPage context={books}>{content}</BookPage> : content;
+        }}
       </ZonePageSurface>
     </ZoneShell>
   );
@@ -785,10 +791,14 @@ function ZoneSubjectPage({
   });
   const location = useLocation();
   const publicHref = location.publicHref.split(/[?#]/, 1)[0] ?? '';
+  const listReturn = disclosedZoneListReturn(location.searchStr, locale, zone.id, zone.navigation);
   const returnTo = zoneVisitReturn(publicHref, locale) ?? publicHref;
+  // Following an Edition's Work retains the exact issuing list without nesting visit history.
+  const relationReturn =
+    common?.overview && subjectPageType(common.overview) === 'bf:Instance' && listReturn ? listReturn.href : returnTo;
   const subjectLink: PageLink = (props) => {
     const href = props.href.startsWith(`/${locale}/subjects/`)
-      ? withSubjectVisitReturn(props.href, returnTo, locale)
+      ? withSubjectVisitReturn(props.href, relationReturn, locale)
       : props.href;
     return <SubjectLink {...props} href={href} />;
   };
@@ -903,7 +913,6 @@ function ZoneSubjectPage({
   };
 
   const siteName = zoneLabel(zone, locale)?.text ?? m.zone_home();
-  const listReturn = disclosedZoneListReturn(location.searchStr, locale, zone.id, zone.navigation);
   const backHref =
     listReturn?.href ??
     (zone.navigation.some((entry) => entry.route === '') ? zoneReturnHref(locale, zone.id) : undefined);

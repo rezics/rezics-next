@@ -1,0 +1,151 @@
+import { expect, test } from 'bun:test';
+import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import { newId } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { createReleasedDiscoveryFixture, discoveryKey } from '../support/released-discovery.ts';
+import { createBody, resourceFixture } from './resource-fixture.ts';
+
+test('a saved Books route charges its selected preview and withholds forthcoming editorial choices', async () => {
+  const fixture = await resourceFixture();
+  try {
+    await fixture.available();
+    const input = createBody();
+    input.configuration.scope = [];
+    const workId = newId(0x7116);
+    const document: CompositionDocument = {
+      root: { props: {} },
+      content: [
+        {
+          type: 'TypeList',
+          props: { id: 'works', title: { en: 'Works' }, types: ['schema:Book'], sort: 'name', limit: 6 },
+        },
+        {
+          type: 'BookTabs',
+          props: {
+            id: 'activity',
+            title: { en: 'Activity' },
+            active: 'newSerials',
+            children: ['newSerials', 'recentReviews'].map((order) => ({
+              type: 'BookFeed',
+              props: { id: order, title: { en: order }, order, source: 'works', limit: 3 },
+            })),
+          },
+        },
+        ...['2098-02-01', '2098-02-02'].map((day, index) => ({
+          type: 'BookEditorial',
+          props: {
+            id: 'daily' + index,
+            section: 'daily',
+            entries: [{ id: 'future' + index, day, workId, note: { en: 'Unannounced pick' } }],
+          },
+        })),
+      ],
+    };
+    input.configuration.pages = [{ route: '', document }];
+    const { id, revision } = await fixture.create(input);
+    const url = '/v1/zones/' + id;
+    const publication = await fixture.call(
+      'owner',
+      'POST',
+      url + ':publish',
+      { visibility: 'public' },
+      fixture.conditional(revision),
+    );
+    expect(publication.status, JSON.stringify(publication.body)).toBe(200);
+    const request = { target: { route: '' }, selection: { tabs: { activity: 'recentReviews' } } };
+    const closed = await fixture.call('anonymous', 'POST', url + ':readPage', request);
+    expect(closed.status).toBe(403);
+    expect(closed.body.code).toBe('platform_closed');
+    await fixture.access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'gate:zone_sources');
+    const read = await fixture.call('editor', 'POST', url + ':readPage', request);
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    expect(read.headers.get('cache-control')).toBe('private, no-store');
+    expect(read.body.classifications).toEqual([]);
+    expect(JSON.stringify(read.body)).not.toContain('Unannounced pick');
+    expect(JSON.stringify(read.body)).not.toContain(workId);
+    const visible = read.body.document as CompositionDocument;
+    const plan = planReads(platformRegistry, visible, { subject: null });
+    expect(plan.nodes.newSerials).toBeUndefined();
+    expect(plan.nodes.recentReviews).toBeDefined();
+    expect(Object.keys(read.body.reads).sort()).toEqual(Object.keys(plan.reads).sort());
+    for (const node of ['daily0', 'daily1', 'recentReviews'])
+      expect(read.body.reads[plan.nodes[node]!]).toEqual({ status: 200, body: { entries: [] } });
+    expect(read.body.reads[plan.nodes.works!].body).toEqual({ subjects: [], next: null });
+    const saved = await fixture.configuration(id);
+    expect(saved.body.configuration.pages[0].document).toEqual(document);
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);
+
+test('the released Books starter keeps all saved scopes when a visitor refines its works list', async () => {
+  const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
+  try {
+    const { subjects, edition } = await fixture.books();
+    const { sourceScheme, harem } = await fixture.classification();
+    const input = createBody();
+    expect(input.configuration.scope).toEqual(['book/all', 'book/editions', 'book/before-2000']);
+    await fixture.grant('editor', ['zone:create'], GLOBAL_CONTEXT);
+    const created = await fixture.request('editor', 'POST', '/v1/zones', input, discoveryKey());
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const { id, revision } = created.body.zone as { id: string; revision: string };
+    const url = '/v1/zones/' + id;
+    const published = await fixture.request(
+      'editor',
+      'POST',
+      url + ':publish',
+      { visibility: 'public' },
+      {
+        ...discoveryKey(),
+        'if-match': '"' + revision + '"',
+      },
+    );
+    expect(published.status, JSON.stringify(published.body)).toBe(200);
+    const home = { target: { route: '' }, languages: ['en'] };
+    const closed = await fixture.request('anonymous', 'POST', url + ':readPage', home);
+    expect(closed.status).toBe(403);
+    await fixture.setup.openFeatures(['zone_sources', 'search', 'search_advanced']);
+    async function read(body: typeof home & { selection?: unknown }) {
+      const seen = new Set<string>();
+      let query = '';
+      for (;;) {
+        const answer = await fixture.request('anonymous', 'POST', url + ':readPage' + query, body);
+        expect(answer.headers.get('cache-control')).toBe('private, no-store');
+        if (answer.status !== 202) {
+          expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+          return answer.body;
+        }
+        const next = answer.body.next as string;
+        expect(answer.body).toEqual({ next: expect.any(String) });
+        expect(seen.has(next)).toBe(false);
+        seen.add(next);
+        query = '?cursor=' + encodeURIComponent(next);
+      }
+    }
+    const filter = { node: 'works', property: 'schema:keywords', scheme: sourceScheme.id, concept: harem.id };
+    const first = await read(home);
+    expect(first.classifications).toContainEqual({ ...filter, label: expect.any(String) });
+    const refined = await read({ ...home, target: { route: 'works' }, selection: { filters: [filter] } });
+    const plan = planReads(platformRegistry, refined.document as CompositionDocument, { subject: null });
+    const reads = refined.reads as Record<
+      string,
+      { status: number; body: { subjects: { id: string }[]; next: string | null } }
+    >;
+    const works = reads[plan.nodes.works!]!;
+    expect(works.status).toBe(200);
+    const ids = works.body.subjects.map((row) => row.id);
+    expect(ids).not.toContain(edition.id);
+    expect(ids.sort()).toEqual(
+      [
+        subjects['B-long'].id,
+        subjects['B-edge'].id,
+        subjects['B-unknown'].id,
+        subjects['B-characters'].id,
+        subjects['B-tag-only'].id,
+      ].sort(),
+    );
+    expect(works.body.next).toBeNull();
+  } finally {
+    await fixture.close();
+  }
+}, 180_000);

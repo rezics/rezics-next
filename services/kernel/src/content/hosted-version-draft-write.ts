@@ -54,6 +54,7 @@ export type HostedVersionPointValue = Readonly<{
   subtreeHeight: number;
   chapterCount: bigint;
   target: HostedChapterTarget | null;
+  chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
   bodyLanguages?: HostedChapterLanguages;
 }>;
 
@@ -89,6 +90,7 @@ function insertValue(input: HostedDraftPointInsertInput): HostedVersionPointValu
         subtreeHeight: 0,
         chapterCount: 1n,
         target: input.placement.target,
+        ...(input.placement.chapterRole === undefined ? {} : { chapterRole: input.placement.chapterRole }),
       }
     : { kind: 'part', title: input.title, subtreeHeight: 0, chapterCount: 0n, target: null };
 }

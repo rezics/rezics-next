@@ -1,4 +1,93 @@
 {
+  "classificationSource": "https://github.com/rezics/rezics-next/blob/dev/fixtures/literature/classics.json",
+  "schemes": [
+    {
+      "id": "0193d100-0000-7000-8000-000000000501",
+      "labels": {
+        "en": "Literary themes",
+        "zh-Hant": "文學主題"
+      }
+    },
+    {
+      "id": "0193d100-0000-7000-8000-000000000502",
+      "labels": {
+        "en": "Literary genres",
+        "zh-Hant": "文學類型"
+      }
+    }
+  ],
+  "concepts": {
+    "familyRelationships": {
+      "id": "0193d100-0000-7000-8000-000000000511",
+      "property": "schema:keywords",
+      "scheme": "0193d100-0000-7000-8000-000000000501",
+      "labels": {
+        "en": "Family relationships",
+        "zh-Hant": "家庭關係"
+      },
+      "works": [
+        "0193d100-0000-7000-8000-000000000101",
+        "0193d100-0000-7000-8000-000000000201",
+        "0193d100-0000-7000-8000-000000000301",
+        "0193d100-0000-7000-8000-000000000401"
+      ]
+    },
+    "society": {
+      "id": "0193d100-0000-7000-8000-000000000512",
+      "property": "schema:keywords",
+      "scheme": "0193d100-0000-7000-8000-000000000501",
+      "labels": {
+        "en": "Society",
+        "zh-Hant": "社會"
+      },
+      "works": [
+        "0193d100-0000-7000-8000-000000000101",
+        "0193d100-0000-7000-8000-000000000201",
+        "0193d100-0000-7000-8000-000000000301",
+        "0193d100-0000-7000-8000-000000000401"
+      ]
+    },
+    "war": {
+      "id": "0193d100-0000-7000-8000-000000000513",
+      "property": "schema:keywords",
+      "scheme": "0193d100-0000-7000-8000-000000000501",
+      "labels": {
+        "en": "War",
+        "zh-Hant": "戰爭"
+      },
+      "works": ["0193d100-0000-7000-8000-000000000201"]
+    },
+    "cityLife": {
+      "id": "0193d100-0000-7000-8000-000000000514",
+      "property": "schema:keywords",
+      "scheme": "0193d100-0000-7000-8000-000000000501",
+      "labels": {
+        "en": "City life",
+        "zh-Hant": "都市生活"
+      },
+      "works": ["0193d100-0000-7000-8000-000000000301", "0193d100-0000-7000-8000-000000000401"]
+    },
+    "historicalFiction": {
+      "id": "0193d100-0000-7000-8000-000000000515",
+      "property": "schema:genre",
+      "scheme": "0193d100-0000-7000-8000-000000000502",
+      "labels": {
+        "en": "Historical fiction",
+        "zh-Hant": "歷史小說"
+      },
+      "works": ["0193d100-0000-7000-8000-000000000201"]
+    },
+    "literaryFiction": {
+      "id": "0193d100-0000-7000-8000-000000000516",
+      "property": "schema:genre",
+      "scheme": "0193d100-0000-7000-8000-000000000502",
+      "labels": {
+        "en": "Literary fiction",
+        "zh-Hant": "文學小說"
+      },
+      "works": ["0193d100-0000-7000-8000-000000000401"]
+    }
+  },
   "works": [
     {
       "key": "dream-of-the-red-chamber",

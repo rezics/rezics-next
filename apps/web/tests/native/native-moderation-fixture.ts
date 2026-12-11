@@ -47,10 +47,8 @@ export type NativeModerationFixture = {
   stack: NativeWebStack;
   auth: NativeAuthStack;
   identities: Record<Persona | 'governor', Identity>;
-  spaceId: string;
   realmId: string;
-  boardId: string;
-  unrelatedBoardId: string;
+  unrelatedRealmId: string;
   threadId: string;
   unrelatedThreadId: string;
   postId: string;
@@ -116,20 +114,17 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
 
     async function command<T = Record<string, unknown>>(
       path: string,
-      method: string,
       body: unknown,
       persona: string,
-      extraHeaders: Record<string, string> = {},
-      operation = `${method} ${path} as ${persona}`,
+      operation = `POST ${path} as ${persona}`,
     ): Promise<T> {
       const response = await stack!.kernel(
         path,
         {
-          method,
+          method: 'POST',
           headers: {
             'content-type': 'application/json',
             'idempotency-key': JSON.stringify(crypto.randomUUID()),
-            ...extraHeaders,
           },
           body: JSON.stringify(body),
         },
@@ -141,7 +136,6 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
     async function grant(accountId: string, actions: string[], resource = { route: 0, id: globalContext }) {
       await command(
         '/v1/grants',
-        'POST',
         {
           resource,
           subject: { kind: 'account', id: accountId },
@@ -149,74 +143,33 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
           valid: '(,)',
         },
         'governor',
-        {},
         `Grant ${actions.join(', ')} on ${resource.id} as governor`,
       );
     }
 
-    await grant(identities['moderation-author'].accountId, ['space:create', 'realm:create', 'subject:create']);
+    await grant(identities['moderation-author'].accountId, ['realm:create']);
     await grant(identities.editor.accountId, ['moderation:read_reports']);
 
-    const { space } = await command<{ space: { spaceId: string } }>(
-      '/v1/spaces',
-      'POST',
-      { title: 'Native moderation space', summary: 'Native moderation flow fixture' },
-      'moderation-author',
-    );
-    const { realm } = await command<{ realm: { realmId: string; headRevisionId: string } }>(
-      '/v1/realms',
-      'POST',
-      {
-        spaceId: space.spaceId,
-        title: 'Native moderation realm',
-        summary: 'Native moderation flow fixture',
-        visibility: 'public',
-        contextId: globalContext,
-      },
-      'moderation-author',
-    );
-    const { subject: scheme } = await command<{ subject: { id: string } }>(
-      '/v1/subjects',
-      'POST',
-      { type: 'skos:ConceptScheme', labels: { en: 'Native moderation board scheme' } },
-      'moderation-author',
-    );
-    await command(`/v1/realms/${realm.realmId}/boardScheme`, 'PUT', { schemeId: scheme.id }, 'moderation-author', {
-      'if-match': JSON.stringify(realm.headRevisionId),
-    });
-    const createBoard = async (name: string) => {
-      const { subject: concept } = await command<{ subject: { id: string } }>(
-        '/v1/subjects',
-        'POST',
-        {
-          type: 'skos:Concept',
-          labels: { en: name },
-          statements: {
-            'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-          },
-        },
+    const createRealm = async (title: string) => {
+      const { realm } = await command<{ realm: { realmId: string } }>(
+        '/v1/realms',
+        { title, summary: 'Native moderation flow fixture', visibility: 'public', contextId: globalContext },
         'moderation-author',
       );
-      const { board } = await command<{ board: { id: string } }>(
-        `/v1/realms/${realm.realmId}/audiences`,
-        'POST',
-        { conceptId: concept.id, title: name, visibility: 'published' },
-        'moderation-author',
-      );
-      return board.id;
+      return realm.realmId;
     };
-    const boardId = await createBoard('Moderation reports board');
-    const unrelatedBoardId = await createBoard('Unrelated moderation board');
+    const realmId = await createRealm('Moderation reports Realm');
+    const unrelatedRealmId = await createRealm('Unrelated moderation Realm');
+    if (realmId === unrelatedRealmId) throw new Error('Moderation requires two distinct publication places');
 
-    const createThread = async (board: string, title: string, bodyText: string) => {
+    const createThread = async (placeId: string, title: string, bodyText: string) => {
       const result = await command<{
-        thread: { id: string; firstPost: { id: string } };
+        thread: { id: string; placeId: string; kind: string };
       }>(
         '/v1/threads',
-        'POST',
         {
-          boardId: board,
-          subjectIds: [],
+          placeId,
+          kind: 'discussion',
           title,
           licence: 'CC-BY-SA-4.0',
           visibility: 'published',
@@ -224,47 +177,40 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
         },
         'moderation-author',
       );
+      if (result.thread.placeId !== placeId || result.thread.kind !== 'discussion')
+        throw new Error(`Expected a discussion in Realm ${placeId}`);
       return result.thread;
     };
     const thread = await createThread(
-      boardId,
+      realmId,
       'Visible moderation report target',
       'This thread remains visible while Alice reports one reply.',
     );
     const unrelatedThread = await createThread(
-      unrelatedBoardId,
+      unrelatedRealmId,
       'Unrelated target',
       'This content is outside the moderator grant.',
     );
     const createReply = async (threadId: string, text: string) => {
-      const { post } = await command<{ post: { id: string } }>(
+      const { post } = await command<{ post: { id: string; threadId: string } }>(
         `/v1/threads/${threadId}/posts`,
-        'POST',
         { body: fromPlainText(text), licence: 'CC-BY-SA-4.0' },
         'moderation-author',
       );
+      if (post.threadId !== threadId) throw new Error(`Expected a reply in thread ${threadId}`);
       return post.id;
     };
     const postId = await createReply(thread.id, 'A visible reply that Alice can report.');
     const unrelatedPostId = await createReply(unrelatedThread.id, 'An unrelated reply that must remain visible.');
 
-    const boardResource = { route: routeOf(boardId)!, id: boardId };
-    const postResource = { route: routeOf(postId)!, id: postId };
-    for (const id of [space.spaceId, realm.realmId]) {
-      await grant(identities.moderator.accountId, ['moderation:read_reports', 'moderation:takedown'], {
-        route: routeOf(id)!,
-        id,
-      });
-    }
-    await grant(identities.moderator.accountId, ['moderation:read_reports'], postResource);
-    await grant(
-      identities['appeal-moderator'].accountId,
-      ['moderation:read_reports', 'moderation:takedown'],
-      boardResource,
-    );
-    await grant(identities['appeal-moderator'].accountId, ['moderation:read_reports'], postResource);
+    // The queue and the exact Post each require their own authority.
     for (const persona of ['moderator', 'appeal-moderator'] as const) {
-      await grant(identities[persona].accountId, ['moderation:takedown'], postResource);
+      for (const id of [realmId, postId]) {
+        await grant(identities[persona].accountId, ['moderation:read_reports', 'moderation:takedown'], {
+          route: routeOf(id)!,
+          id,
+        });
+      }
     }
 
     auth = await startAuthStack(stack, {
@@ -276,22 +222,15 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
       stack,
       auth,
       identities,
-      spaceId: space.spaceId,
-      realmId: realm.realmId,
-      boardId,
-      unrelatedBoardId,
+      realmId,
+      unrelatedRealmId,
       threadId: thread.id,
       unrelatedThreadId: unrelatedThread.id,
       postId,
       unrelatedPostId,
       async addUnrelatedPosts(count) {
         for (let index = 0; index < count; index++)
-          await command(
-            `/v1/threads/${unrelatedThread.id}/posts`,
-            'POST',
-            { body: fromPlainText(`Unrelated resource ${index + 2}`), licence: 'CC-BY-SA-4.0' },
-            'moderation-author',
-          );
+          await createReply(unrelatedThread.id, `Unrelated resource ${index + 2}`);
       },
       async stop() {
         await stop();

@@ -4,7 +4,7 @@ import type { Page, Request, Route } from 'playwright';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { nativeKernelClient, readNativePost } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
-import { createPublishAttachmentWorkBoard } from './publish-attachment-reply-fixture.ts';
+import { createPublishAttachmentWorkPlace } from './publish-attachment-reply-fixture.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('native Studio revision conflict');
@@ -12,7 +12,7 @@ let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  stack = await startNativeWebStack();
   auth = await startAuthStack(stack);
 });
 
@@ -40,11 +40,11 @@ nativeTest(
   '07A compares the same paragraph after a native revision conflict and preserves unsaved text and Undo',
   180_000,
   async () => {
-    const { boardId, conceptId } = await createPublishAttachmentWorkBoard(stack);
+    const { placeId, conceptId } = await createPublishAttachmentWorkPlace(stack);
     const writer = nativeKernelClient(stack, 'alice');
     const created = await writer.threads.post(
       {
-        boardId,
+        placeId,
         title: 'Native Studio revision conflict',
         body: fromPlainText(originalText, 'blocks'),
         licence: 'LicenseRef-rezics-terms',
@@ -58,8 +58,19 @@ nativeTest(
       const code = problem && typeof problem === 'object' && 'code' in problem ? String(problem.code) : 'no code';
       throw new Error(`Native Studio conflict draft creation returned HTTP ${created.status} (${code})`);
     }
-    const postId = created.data.thread.firstPost.id;
+    const { thread } = created.data;
+    expect(thread).toMatchObject({ placeId, kind: 'discussion', visibility: 'draft', subjectIds: [conceptId] });
+    const opening = thread.firstPost;
+    if (opening.availability !== 'available') throw new Error('The Studio conflict draft has no saved body');
+    const postId = opening.id;
     const original = await readNativePost(writer, postId);
+    expect(original).toMatchObject({
+      threadId: thread.id,
+      revisionId: opening.revisionId,
+      sha256: opening.sha256,
+      visibility: 'draft',
+      subjectIds: [conceptId],
+    });
     const studio = `/en/studio?postId=${encodeURIComponent(postId)}`;
     const signedIn = await auth.signIn('alice', { returnTo: studio, context: await auth.newContext('alice') });
     const visitA = signedIn.continueOnPage();

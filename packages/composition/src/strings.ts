@@ -36,13 +36,15 @@ export function curie() {
   return Type.String({ maxLength: 128, pattern: CURIE_PATTERN, [SAFETY]: 'curie' });
 }
 
+export const SUBJECT_ID_PATTERN = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])';
+
 /** A canonical UUID that identifies a subject in a component read descriptor. */
 export function subjectId() {
   return Type.String({
     minLength: 36,
     maxLength: 36,
     format: 'uuid',
-    pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])',
+    pattern: SUBJECT_ID_PATTERN,
     [SAFETY]: 'subjectId',
   });
 }

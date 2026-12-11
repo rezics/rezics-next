@@ -91,8 +91,8 @@ export function observeThreadRowInput(result: Locator, threadId: string, prefix:
   return result.evaluateHandle(
     (link, { threadId, prefix, measure }) => {
       const href = link.getAttribute('href');
-      const rowSelector = `[data-thread-id="${CSS.escape(threadId)}"]`;
-      const primary = '[data-content-item-link="board-feed-link"]';
+      const rowSelector = `#subject-question-${CSS.escape(threadId)}`;
+      const primary = '[data-content-item-link="subject-question"]';
       const control = 'a,button,summary,input,select,textarea,[role="button"]';
 
       const isExactLink = (hit: Element | null) => {
@@ -164,13 +164,13 @@ export function observeThreadRowInput(result: Locator, threadId: string, prefix:
             return 'shell-navigation';
           if (hit.closest('dialog,[role="dialog"],[role="menu"]')) return 'overlay';
           if (row?.contains(hit)) {
-            if (hit.closest('[data-slot="board-thread-actions"]')) return 'row-actions';
-            if (hit.closest('[data-slot="board-thread-meta"]')) return 'row-byline';
+            if (hit.closest('[data-content-item-slot="actions"]')) return 'row-actions';
+            if (hit.closest('[data-content-item-slot="metadata"]')) return 'row-byline';
             return hit.closest(control) ? 'row-control' : 'row-surface';
           }
-          return hit.closest('[data-thread-id]') ? 'other-row' : 'other-surface';
+          return hit.closest('[data-feed-kind="question"]') ? 'other-row' : 'other-surface';
         };
-        const title = row?.querySelector('[data-slot="board-feed-card"]');
+        const title = row?.querySelector('[data-content-item-slot="title"]');
         return {
           originalAttached: link.isConnected,
           rows: rows.length,

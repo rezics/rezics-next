@@ -15,7 +15,7 @@ import { m } from '../src/paraglide/messages.js';
 
 const card: RealmDiscoveryEntry = {
   realmId: realm.realm.realmId,
-
+  address: realm.realm.address,
   name: realm.realm.title,
   description: realm.realm.summary,
   avatar: null,
@@ -36,6 +36,19 @@ function render(state: RealmDiscoveryState, sort: RealmDiscoverySort = 'popular'
     createElement(RealmDiscoverySection, { sort, state, locale, onNext: () => {}, onRetry: () => {} }),
   );
 }
+
+test('All Realms admits active and unclaimed addresses and links each card by its Realm identity', async () => {
+  const claimed = { ...card, realmId: selected.id, address: 'question-readers', name: 'Question Readers Realm' };
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async () => Response.json({ realms: [claimed, card], next: null }),
+  });
+  const directory = await loadRealmDiscovery(client, { sort: 'all', limit: 20 });
+  expect(directory).toEqual({ kind: 'ready', realms: [claimed, card], next: null });
+  const markup = render(directory, 'all');
+  expect(markup).toContain(claimed.name);
+  expect(markup).toContain(`href="/en/realms/${claimed.realmId}"`);
+  expect(markup).toContain(`href="/en/realms/${card.realmId}"`);
+});
 
 test('the assigned real current-authorized journey binds its native source while privacy retry and request bounds remain meaningful', async () => {
   for (const sort of ['popular', 'trending'] as const) {
@@ -71,7 +84,7 @@ test('the assigned real current-authorized journey binds its native source while
     expect(markup).toContain(card.name);
     expect(markup).toContain(card.description);
     expect(markup).toContain('data-slot="realm-discovery-initials"');
-    expect(markup).not.toContain(`/realms/by-address/${card.spaceId}`);
+    expect(markup).not.toContain('/realms/by-address/');
     expect(calls).toHaveLength(2);
     const unavailable = await loadRealmDiscovery(client, { sort, limit: 2 });
     expect(unavailable).toEqual({ kind: 'unavailable' });
@@ -122,11 +135,14 @@ test('the closed discovery boundary accepts only native cards and same-Realm sel
     { items: [card], next: null },
     { realms: [card], next: null, count: 1 },
     { realms: [{ ...card, score: 1 }], next: null },
+    { realms: [{ ...card, address: undefined }], next: null },
+    { realms: [{ ...card, address: '' }], next: null },
+    { realms: [{ ...card, address: 'x'.repeat(65) }], next: null },
     { realms: [{ ...card, realmId: 'not-a-routed-id' }], next: null },
     { realms: [{ ...card, avatar: 'https://images.test/avatar.png' }], next: null },
-    { realms: [{ ...card, avatar: { ...selected, containerId: card.spaceId } }], next: null },
+    { realms: [{ ...card, avatar: { ...selected, containerId: selected.id } }], next: null },
     { realms: [{ ...card, avatar: { ...selected, variants: Array(13).fill(selected.variants[0]) } }], next: null },
-    { realms: [{ ...card, avatar: { ...selected, accountId: card.spaceId } }], next: null },
+    { realms: [{ ...card, avatar: { ...selected, accountId: selected.id } }], next: null },
     { realms: [card, card], next: null },
   ];
   for (const body of invalid) {

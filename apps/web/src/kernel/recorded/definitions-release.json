@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:a5cc5ffdc98757e844b2f304cd104a85a67a0d12951d40883b2a0c361d66f802",
+  "digest": "sha256:79c85766fa0aca5028f630d29ff1f6e28209c57ee7e84803ad082318aa92399d",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -429,6 +429,7 @@
           "schema:author",
           "schema:character",
           "schema:contributor",
+          "schema:creativeWorkStatus",
           "schema:datePublished",
           "schema:genre",
           "schema:image",
@@ -2316,6 +2317,30 @@
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
         "schemaOrgType": "https://schema.org/Thing"
+      },
+      "schema:City": {
+        "iri": "http://schema.org/City",
+        "labels": { "en": "city" },
+        "mappings": [],
+        "bases": ["schema:AdministrativeArea", "schema:Place", "schema:Thing"],
+        "properties": ["schema:containedInPlace", "schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "facets": [],
+        "coverRatio": "5:7",
+        "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
+        "schemaOrgType": "https://schema.org/City",
+        "descriptions": { "en": "A city with a distinct name and identity in the geographic catalogue." }
+      },
+      "schema:Country": {
+        "iri": "http://schema.org/Country",
+        "labels": { "en": "country" },
+        "mappings": [],
+        "bases": ["schema:AdministrativeArea", "schema:Place", "schema:Thing"],
+        "properties": ["schema:containedInPlace", "schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "facets": [],
+        "coverRatio": "5:7",
+        "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
+        "schemaOrgType": "https://schema.org/Country",
+        "descriptions": { "en": "A named country represented as an administrative place." }
       }
     },
     "format": "https://rezics.com/definitions/release/1",
@@ -2720,6 +2745,32 @@
           "zh-Hans": "2000年以前的发行版",
           "zh-Hant": "2000 年前的發行"
         }
+      },
+      "geo/cities": {
+        "labels": {
+          "de": "Städte",
+          "en": "Cities",
+          "es": "Ciudades",
+          "fr": "Villes",
+          "ja": "都市",
+          "ko": "도시",
+          "zh-Hans": "城市",
+          "zh-Hant": "城市"
+        },
+        "filter": { "type": { "in": ["schema:City"] } }
+      },
+      "geo/music-venues": {
+        "labels": {
+          "de": "Musikspielstätten",
+          "en": "Music venues",
+          "es": "Recintos musicales",
+          "fr": "Salles de concert",
+          "ja": "音楽会場",
+          "ko": "음악 공연장",
+          "zh-Hans": "音乐场馆",
+          "zh-Hant": "音樂場館"
+        },
+        "filter": { "type": { "in": ["schema:MusicVenue"] } }
       }
     },
     "contexts": {
@@ -2838,7 +2889,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.16" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.17" },
     "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
     "properties": {
       "wdt:P31": {
@@ -7661,7 +7712,7 @@
         "mappings": [],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": [],
+        "qualifiers": ["schema:startDate"],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "classification",

@@ -85,6 +85,7 @@ function reads(dependencies: { pool: Pool; access: Access; tokens: KeyRing }) {
     async readCollection(actor: Actor, id: string, deadline: number) {
       return collections.readCollection(actor, id, deadline);
     },
+    listMembers: collections.listMembers,
     projectPublic,
     isConcealed,
   };

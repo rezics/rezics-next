@@ -1,29 +1,43 @@
 # REZICS
 
-REZICS is a catalogue, reading library, and community platform. This workspace contains the current rewrite.
+REZICS is a platform for running communities, building a shared encyclopedia, and publishing and
+reading books. People can use each part on its own.
 
-## Where things are
+- **[Posts and communities](docs/README.md#posts-and-communities).** Browse a feed, share a short
+  post, or follow a long discussion. Start a group with its own membership, rules, and moderation.
+- **[Encyclopedia](docs/README.md#encyclopedia).** Create a cited character page before any fan
+  community exists. Several communities can later use that entry and make their own editorial choices.
+- **[Reading and publishing](docs/README.md#reading-and-publishing).** Publish a chapter, choose
+  an edition to read, and return to the exact paragraph saved in your personal library.
 
-- **Product and architecture.** Start with [product scope](docs/scope.md) and [architecture](docs/architecture.md).
-  The [architecture check](docs/architecture/README.md) describes the boundaries enforced by the
-  [module manifest](docs/architecture/modules.json).
+Where these activities meet, a reader can follow a link from a reply to a character, check the
+source, open the novel, and return to the same conversation.
+
+The first release focuses on books and hosted novels. The same model connects people, works, characters,
+and credits across film, games, music, and other fields. REZICS is in development.
+
+**[How REZICS works](docs/README.md)** · [First release scope](docs/scope.md) ·
+[Architecture](docs/architecture.md) · [Development setup](docs/development/README.md#commands)
+
+## Explore the project
+
 - **Workspace.** `apps/` contains the product clients and account site. `services/` contains the native Kernel,
   Auth, and Importer. `packages/` contains shared contracts, domain logic, and UI. `tools/` contains project tooling.
+- **Architecture.** The [architecture check](docs/architecture/README.md) describes the boundaries enforced by the
+  [module manifest](docs/architecture/modules.json).
+- **Contributing.** [Worktrees, integration, and cleanup](CONTRIBUTING.md) and the [development guide](docs/development/README.md).
+- **Interface review.** [Open Storybook](https://storybook.rezics.com/) or read the [catalogue guide](docs/development/storybook.md).
+- **Reference code.** [Browse useful upstream implementations and pinned clone commands](docs/reference-code.md).
 - **Design references.** For a topic awaiting adoption here, consult
   [rezics-next-discussion](https://github.com/rezics/rezics-next-discussion). Start with its README, then
   [ADR-0022](https://github.com/rezics/rezics-next-discussion/blob/main/docs/adr/0022-partitioned-authority-from-day-one.md)
   (partitioned authority),
   [ADR-0023](https://github.com/rezics/rezics-next-discussion/blob/main/docs/adr/0023-content-and-semantic-layers.md)
   (content and semantic layers), and engineering documents 18 and 19. That repository is written in Traditional
-  Chinese; everything moved here is rewritten in English.
+  Chinese. Adopted topics are rewritten in English.
 - **Previous implementation.** The `legacy` branch is frozen and kept for reference only. Two tags pin it:
   - `legacy-final`: all consolidated work at the start of the rewrite.
   - `legacy-main-final`: the last `main` that passed the merge gate.
-
-- **Reference code.** [Browse useful upstream implementations and pinned clone commands](docs/reference-code.md).
-
-- **Contributing.** [Worktrees, integration, and cleanup](CONTRIBUTING.md) and the [development guide](docs/development/README.md).
-- **Interface review.** [Open Storybook](https://storybook.rezics.com/) or read the [catalogue guide](docs/development/storybook.md).
 
 ## Client entry points
 

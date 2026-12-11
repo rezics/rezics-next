@@ -49,6 +49,9 @@ export function orderHostedPlacements(
     if (placement.kind === 'chapter') {
       const target = placement.target;
       if (
+        (placement.chapterRole !== undefined &&
+          placement.chapterRole !== 'main' &&
+          placement.chapterRole !== 'bonus') ||
         !target ||
         routeOf(target.postId) === null ||
         routeOf(target.threadId) !== routeOf(target.postId) ||
@@ -56,7 +59,7 @@ export function orderHostedPlacements(
         !/^[0-9a-f]{64}$/.test(target.sha256)
       )
         throw new InvalidHostedStructureError();
-    } else if (placement.target !== undefined) throw new InvalidHostedStructureError();
+    } else if (placement.target !== undefined || 'chapterRole' in placement) throw new InvalidHostedStructureError();
     byId.set(placement.occurrenceId, placement);
     const siblings = children.get(placement.parentId) ?? [];
     siblings.push(placement);

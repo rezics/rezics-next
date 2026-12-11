@@ -31,13 +31,6 @@ export function advanceZoneCallback(
   visit: ZoneVisit,
   revision: string,
 ): ZoneCallbackIdentity {
-  const next = zoneCallbackIdentity({ locale: visit.locale, zoneId: visit.zoneId, target: visit.target }, revision);
-  if (!current) return next;
-  if (
-    current.visit.locale === next.visit.locale &&
-    current.visit.zoneId === next.visit.zoneId &&
-    JSON.stringify(current.visit.target) === JSON.stringify(next.visit.target)
-  )
-    return replaceZoneCallback(current, revision) ?? next;
-  return next;
+  const next = zoneCallbackIdentity(zoneVisitWithoutCursor(visit), revision);
+  return current && sameZoneCallback(current, next) ? current : next;
 }
