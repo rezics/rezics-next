@@ -5577,6 +5577,29 @@ reuse across scorer epochs needs a real reader identity and Source
 cut, and eliminating the measured engine calls alone leaves the
 larger SQL cost in place.
 
+The serialized capture traces identify two commit barriers. There
+were 127 Source attachment commits before physical PIT dispatch
+(4,838.89 permit-ms overlapping the offer) and 100 PIT retention and
+first-window reservation commits after physical open (4,040.22 ms).
+Twenty-three other or ambiguous commits accounted for 436.60 ms.
+The first barrier proves durable ownership before the physical
+request. The second binds the actual PIT and its reserved execution
+before ranking. Keep both when an original opens a new PIT.
+
+The custody owner can already batch some retention records, but the
+first-window path carries the separate Source continuation and meter
+for each reservation. Sorting the observed distinct submission times
+gives an optimistic bound on a cross-roster commit batch. In a 5 ms
+window only seven of 127 attachments and eight of 111 retention
+submissions could join an earlier dispatch, even treating every pair
+as compatible. This excludes the cost of waiting and of validating
+each reservation. Price a batch only when the workload produces
+enough immediately ready originals with separately provable
+settlement. Reusing an adopted rank could eliminate entire repeated
+openings if the current physical scorer, Source and erasure witnesses
+are established.
+[Capture transaction and arrival reduction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/book-capture-commits.json)
+
 This allocation passed one selected test and 204 assertions with no
 reruns. Dependency preparation took 96.195 seconds and command
 execution took 672.317 seconds, including cold publication. The
