@@ -27,6 +27,7 @@ test('Orders use shared items with captured historical money and distinct settle
     taxCode: 'txcd_10302000',
     amountTaxMinor: 0,
     contentEdition: null,
+    contentPost: null,
   };
   const unknown: BuyerOrder = {
     ...zero,
@@ -66,7 +67,10 @@ test('Orders use shared items with captured historical money and distinct settle
       );
       expect(heading.id).not.toBe('');
       expect(links).toHaveLength(1);
-      expect(links[0]!.getAttribute('aria-labelledby')).toBe(heading.id);
+      const placed = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(order.createdAt),
+      );
+      expect(links[0]!.getAttribute('aria-label')).toBe(`${order.title} · ${m.orders_status_paid()} · ${placed}`);
       expect(links[0]!.getAttribute('href')).toBe(`/${locale}/orders/${order.id}`);
       expect(row.querySelector('li, a a, a button, img')).toBeNull();
 
@@ -77,10 +81,7 @@ test('Orders use shared items with captured historical money and distinct settle
       expect(definitions).toEqual([
         [m.orders_status_label(), m.orders_status_paid()],
         [m.orders_entitlement_label(), index === 0 ? m.orders_entitlement_none() : m.orders_entitlement_recorded()],
-        [
-          m.order_ordered_at(),
-          new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(order.createdAt)),
-        ],
+        [m.order_ordered_at(), placed],
       ]);
       expect(row.querySelector('time')?.getAttribute('datetime')).toBe(order.createdAt);
     }

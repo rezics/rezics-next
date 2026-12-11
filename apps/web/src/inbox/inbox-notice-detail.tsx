@@ -1,7 +1,7 @@
 import type { NoticeInboxItem } from '@rezics/client';
 import type { ReactNode, Ref } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { inboxOpenHref, inboxTargetContext, type InboxPageQuery, type InboxSelection } from './inbox-read';
@@ -35,7 +35,7 @@ export function InboxNoticeBackLink({
       href={inboxNoticeBackHref(selection, cursor, kind)}
       className={buttonVariants({ variant: 'link', className: 'h-auto min-h-11 w-fit max-w-full whitespace-normal' })}
     >
-      <ArrowLeft aria-hidden="true" className="shrink-0" />
+      <ArrowLeft aria-hidden="true" className="shrink-0 rtl:rotate-180" />
       <span className="min-w-0 wrap-anywhere">{m.inbox_notice_back()}</span>
     </a>
   );
@@ -85,21 +85,20 @@ export function InboxNoticeDetailView({
     : notice.createdAt;
 
   return (
-    <main aria-labelledby="inbox-notice-heading" className="min-h-screen w-full bg-background">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
+    <section aria-labelledby="inbox-notice-heading" className="min-w-0">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
         <InboxNoticeBackLink
           ref={destination ? undefined : continuationRef}
           selection={selection}
           cursor={cursor}
           kind={kind}
         />
-        <article className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:gap-10">
+        <article className="grid min-w-0 gap-5">
           <div className="min-w-0 wrap-anywhere">
             <header className="max-w-prose">
-              <p className="text-sm font-medium text-muted-foreground">{m.inbox_notice_detail_heading()}</p>
               <h1
                 id="inbox-notice-heading"
-                className="mt-2 font-display text-3xl font-semibold tracking-tight wrap-anywhere"
+                className="font-display text-2xl sm:text-3xl font-semibold tracking-tight wrap-anywhere"
               >
                 {inboxNoticeSummary(notice)}
               </h1>
@@ -132,7 +131,7 @@ export function InboxNoticeDetailView({
               </div>
             </header>
 
-            <section className="mt-7 max-w-prose border-s-2 border-border ps-4">
+            <section className="mt-5 max-w-prose">
               <h2 className="text-sm font-semibold text-muted-foreground">{m.inbox_notice_context()}</h2>
               {notice.target.state === 'available' && context ? (
                 <p className="mt-2 wrap-anywhere leading-relaxed">{context}</p>
@@ -145,16 +144,18 @@ export function InboxNoticeDetailView({
           </div>
 
           <div className="min-w-0 space-y-5">
-            {acknowledgement}
-            <section aria-label={m.inbox_notice_destination()} className="grid min-w-0 content-start gap-3">
-              <h2 className="text-base font-semibold wrap-anywhere">{m.inbox_notice_destination()}</h2>
+            <section
+              aria-label={m.inbox_notice_destination()}
+              className="flex min-w-0 flex-wrap items-start gap-2 border-y py-4"
+            >
+              {acknowledgement}
               {destination ? (
                 <a
                   ref={continuationRef}
                   href={destination}
-                  className={buttonVariants({ className: 'h-auto min-h-11 w-full max-w-full whitespace-normal' })}
+                  className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
                 >
-                  <ExternalLink aria-hidden="true" className="shrink-0" />
+                  <ArrowRight aria-hidden="true" className="shrink-0 rtl:rotate-180" />
                   <span className="min-w-0 wrap-anywhere">{m.inbox_notice_open_destination()}</span>
                 </a>
               ) : (
@@ -174,6 +175,6 @@ export function InboxNoticeDetailView({
           </div>
         </article>
       </div>
-    </main>
+    </section>
   );
 }

@@ -1,6 +1,10 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Compass, Globe, LockKeyhole, UsersRound } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import './realm-discovery/setup.css';
 import { personalRead } from '../kernel/query';
 import { useSession } from '../session/query';
 import { m } from '../paraglide/messages.js';
@@ -46,6 +50,32 @@ function sessionMatches(
     (cached.csrfToken ?? null) === expected.csrfToken
   );
 }
+
+function VisibilityGuide() {
+  return (
+    <dl className="space-y-4 text-sm leading-relaxed">
+      <div>
+        <dt className="flex items-center gap-2 font-semibold">
+          <Globe aria-hidden="true" className="size-4 shrink-0" />
+          {m.realm_setup_public()}
+        </dt>
+        <dd className="mt-1 text-muted-foreground">{m.realm_setup_public_hint()}</dd>
+      </div>
+      <div>
+        <dt className="flex items-center gap-2 font-semibold">
+          <LockKeyhole aria-hidden="true" className="size-4 shrink-0" />
+          {m.realm_setup_protected()}
+        </dt>
+        <dd className="mt-1 text-muted-foreground">{m.realm_setup_protected_hint()}</dd>
+      </div>
+    </dl>
+  );
+}
+
+const destinationClass = buttonVariants({
+  variant: 'ghost',
+  className: 'h-auto min-h-11 max-w-full whitespace-normal text-start',
+});
 
 export function RealmSetupPage({
   initial,
@@ -239,11 +269,38 @@ export function RealmSetupPage({
   else formInitial = targetMismatch ? denied : unavailable;
 
   return (
-    <article className="mx-auto max-w-5xl space-y-6 text-foreground">
-      <PageHeading>{m.realm_setup_heading()}</PageHeading>
-      <RealmSetupCallerLifetimeContext.Provider value={caller}>
-        <RealmSetupForm key={caller.id} initial={formInitial} transport={transport} />
-      </RealmSetupCallerLifetimeContext.Provider>
+    <article className="@container/setup w-full min-w-0 max-w-5xl wrap-anywhere text-foreground">
+      <header className="space-y-3 pb-5">
+        <div className="flex flex-wrap items-center gap-x-2">
+          <Link to="/realms/directory" search={{}} preload={false} className={destinationClass}>
+            <Compass aria-hidden="true" />
+            {m.realm_directory_heading()}
+          </Link>
+          <Link to="/realms" search={{}} preload={false} className={destinationClass}>
+            <UsersRound aria-hidden="true" />
+            {m.realms_heading()}
+          </Link>
+        </div>
+        <PageHeading>{realmId ? m.realm_setup_entry() : m.realm_setup_create_realm()}</PageHeading>
+      </header>
+      <div data-slot="realm-setup-workspace" className="grid min-w-0 items-start gap-x-10 border-t border-border pt-5">
+        <div data-slot="realm-setup-guide" className="min-w-0 space-y-3 pb-4">
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {realmId ? m.setup_context_hint() : m.realm_setup_authority()}
+          </p>
+          <NativeDisclosure label={m.realm_setup_details_heading()} className="@min-[48rem]/setup:hidden">
+            <VisibilityGuide />
+          </NativeDisclosure>
+          <div className="hidden border-t border-border pt-4 @min-[48rem]/setup:block">
+            <VisibilityGuide />
+          </div>
+        </div>
+        <div className="min-w-0 [&_h2]:text-xl [&_h2]:font-semibold [&_[role=alert]]:border-s-2 [&_[role=alert]]:border-destructive [&_[role=alert]]:ps-3">
+          <RealmSetupCallerLifetimeContext.Provider value={caller}>
+            <RealmSetupForm key={caller.id} initial={formInitial} transport={transport} />
+          </RealmSetupCallerLifetimeContext.Provider>
+        </div>
+      </div>
     </article>
   );
 }
@@ -344,7 +401,7 @@ export function useRealmSetupRead(realmId: string, enabled = true) {
     staleTime: 0,
     retry: false,
   });
-  return current() && !isError ? data : undefined;
+  return current() ? (isError ? unavailable : data) : undefined;
 }
 
 function RealmSetupEntryLink({ realmId, read }: { realmId: string; read: SetupSnapshot | SetupFailure | undefined }) {

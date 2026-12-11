@@ -48,7 +48,15 @@ export class KnowledgeNavigationReading {
   async open(frontier: KnowledgeNavigationFrontier = this.snapshot.frontier) {
     if (this.retired || !this.current()) return;
     const sequence = ++this.sequence;
-    this.publish({ state: 'preparing', frontier });
+    const previous = this.snapshot;
+    const retained =
+      previous.page?.kind === 'owned' &&
+      previous.frontier.request.kind === 'owned' &&
+      frontier.request.kind === 'owned' &&
+      previous.frontier.request.subjectId === frontier.request.subjectId
+        ? previous.page
+        : undefined;
+    this.publish({ state: 'preparing', frontier, ...(retained ? { page: retained } : {}) });
     let result: KnowledgeNavigationResult;
     try {
       result = await this.read(frontier.request);
@@ -82,6 +90,11 @@ export class KnowledgeNavigationReading {
   actions(snapshot: KnowledgeNavigationSnapshot) {
     const current = () => !this.retired && this.current() && this.snapshot === snapshot;
     return {
+      filter: (subjectId?: string) => {
+        const request = snapshot.frontier.request;
+        if (!current() || request.kind !== 'owned' || request.subjectId === subjectId) return;
+        void this.open({ request: { kind: 'owned', ...(subjectId ? { subjectId } : {}) }, breadcrumbs: [] });
+      },
       retry: () => {
         if (current() && snapshot.state === 'unavailable') void this.open(snapshot.frontier);
       },

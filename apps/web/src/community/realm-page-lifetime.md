@@ -180,12 +180,10 @@ the lifetime proof limits above.
 
 ## Public page composition
 
-The Realm name is the page heading when a Realm is available. Its description belongs in About. A standalone
-Starting a discussion, joining and managing a subscription are actions in the
-header. Public catalogue, Board discussion prefixes and publications share a heading hierarchy and local section
-movement that does not replace the admitted route or its shelf cursors. Management has a separate entry and focus
-boundary; closing it keeps existing controllers mounted under hidden/inert. Selected forms, lifecycle commands and
-all currentness checks retain their native owners.
+The Realm name is the page heading when a Realm is available. Its description belongs in About. Starting a
+discussion, joining and managing a subscription are actions in the header. Reading destinations, including
+Categories and Tags, are independent of management. The public report action stays with the member's other
+actions. An authorized operator gets a separate entry outside the reading destinations.
 
 Show Join to visitors who can ask to join. An anonymous activation opens the shared account dialog with the
 current page as the return address. Follow is in the header's [More actions menu](../../../../docs/development/feature-design.md#shared-interface-components).
@@ -195,7 +193,37 @@ refresh only the current reader's exact Realm follow with up to four point reads
 remains authoritative. The composed Readers Across Languages stories cover the anonymous action dialog, independent
 follow and unfollow, and a join whose follow appears after membership.
 
-The source design reads this document, `my-realms-lifetime.md`, the current `realm-home-header.tsx`, `space-page.tsx`,
-`realm-community/boards.tsx`, current-entry types and route stories. Current source supersedes historical hero
-captures. This source window defers acceptance, browser rendering and captures to the dev verifier. The worker
-submits only the required Web workspace typecheck.
+## Realm management
+
+Both public addresses lead to the signed-in `/realms/$id/manage` workspace. The ID is the Realm's publication
+place. If Home resolves through a name, read that address under a fresh admission and verify the resulting ID
+before showing any tools. A missing or reassigned name cannot select a different Realm. The workspace replaces
+the public banner and reading links with a compact identity, View Realm and one local navigation list in the
+shell rail or phone menu. The default section is Overview. Each section has a bookmarkable `section` value.
+Unknown and unauthorized sections stay closed, including on a direct visit.
+
+- Native Home's current manage decision admits Community, Publishing and Settings with separate schedule,
+  appearance and lifecycle tasks. Roster, resource access, setup, publishing and lifecycle keep their own
+  operation checks. Setup starts only inside an admitted Settings visit. Opening a menu starts no editor.
+- The current reader's exact Realm advice independently admits bans through `realm:ban` with `realm.bans`,
+  and queues through `moderation:read_reports`. The `realm.reports` operation opens reports about the Realm.
+  The `publication_place.reports` operation opens discussion moderation and Insights for that place. The
+  workbench owns queue, appeal and case checks. Narrower operators can enter their task directly.
+- Overview links to permitted queues without estimating totals. It can show current membership, visibility,
+  a confirmed empty rules selection and the next scheduled reading by UTC date. An available empty schedule
+  offers an add action. A missing observation supplies no work count.
+
+The optional `from` coordinate accepts this locale and this Realm's public addresses with validated reading
+operands. A direct visit or an invalid coordinate returns to the current Realm home. The opener can regain
+focus only for the matching reader, Realm, return address and still-admitted action. Selecting a section closes
+the phone menu and moves focus to its heading. A later interaction takes precedence.
+
+Keep opened editors above responsive navigation and hidden and inert across section changes. The native editor
+owns drafts, request keys and uncertain outcomes. Leaving the workspace uses the editor's departure protection.
+Loss of a grant removes the corresponding controller. Reader replacement, including an equal session write,
+retires the old admission. Orphaning closes the workspace. After removal only the
+current lifecycle owner keeps its receipt and recovery link. A retained form cannot grant a command.
+
+See [address tests](../../tests/realm-management-address.test.ts),
+[direct visits and revocation](../../tests/realm-management.test.tsx) and the
+[composed management stories](../stories/realms/readers-across-languages-settings.stories.tsx).

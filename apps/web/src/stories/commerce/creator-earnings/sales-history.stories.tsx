@@ -1,6 +1,7 @@
+import { CreatorCommerceAccess } from '../../../checkout/creator-commerce-navigation';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within, userEvent } from 'storybook/test';
+import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { CreatorSalesPage } from '../../../checkout/creator-sales-page';
 import { creatorSaleFixture, creatorSalesStoryPage, type CreatorSalesStory } from '../../../kernel/fake/creator-sales';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -27,20 +28,43 @@ type Story = StoryObj<typeof meta>;
 
 function render(state: CreatorSalesStory) {
   return (
-    <PatternStory visitor="Signed In" path="/creator/sales">
-      <AppShell>
-        <CreatorSalesPage
-          page={creatorSalesStoryPage(state)}
-          locale={getLocale()}
-          {...(state === 'second-page' || state === 'later-empty' ? { cursor: 'story-signed-current' } : {})}
-        />
-      </AppShell>
-    </PatternStory>
+    <CreatorCommerceAccess.Provider
+      value={{ offers: state === 'history', sales: true, statements: state === 'history' }}
+    >
+      <PatternStory visitor="Signed In" path="/creator/sales">
+        <AppShell>
+          <CreatorSalesPage
+            page={creatorSalesStoryPage(state)}
+            locale={getLocale()}
+            {...(state === 'second-page' || state === 'later-empty' ? { cursor: 'story-signed-current' } : {})}
+          />
+        </AppShell>
+      </PatternStory>
+    </CreatorCommerceAccess.Provider>
   );
 }
 
 async function salesMain(canvasElement: HTMLElement) {
   return within(await within(canvasElement).findByRole('main'));
+}
+
+async function checkWorkspace(canvasElement: HTMLElement, selling: boolean) {
+  const canvas = within(canvasElement);
+  const phone = canvas.queryByRole('button', { name: m.shell_open_navigation() });
+  const expand = canvas.queryByRole('button', { name: m.shell_expand_navigation() });
+  if (phone || expand) await userEvent.click((phone ?? expand)!);
+  const region = await within(document.body).findByRole('region', { name: m.creator_sales_navigation() });
+  const links = within(region);
+  await expect(links.getByRole('link', { name: m.studio_title() })).toHaveAttribute('href', `/${getLocale()}/studio`);
+  await expect(links.getByRole('link', { name: m.creator_sales_heading() })).toHaveAttribute('aria-current', 'page');
+  for (const name of [m.creator_offers_heading(), m.statements_heading()]) {
+    if (selling) await expect(links.getByRole('link', { name })).toBeVisible();
+    else await expect(links.queryByRole('link', { name })).toBeNull();
+  }
+  if (phone) {
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(phone).toHaveFocus());
+  }
 }
 
 export const History: Story = {
@@ -50,12 +74,27 @@ export const History: Story = {
   play: async ({ canvasElement }) => {
     const view = await salesMain(canvasElement);
     await expect(view.getByRole('heading', { level: 1, name: m.creator_sales_heading() })).toBeVisible();
+    await checkWorkspace(canvasElement, true);
     const sale = within(view.getByRole('list', { name: m.creator_review_rows() }).querySelector('li')!);
     await expect(sale.getByText(m.creator_sales_paid(), { exact: true })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.statements_heading() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/creator/statements`,
-    );
+    const search = view.getByRole('searchbox', { name: m.creator_review_search() });
+    await userEvent.type(search, 'quiet places');
+    await expect(view.getByText(m.creator_review_count({ visible: 2, received: 4 }), { exact: false })).toBeVisible();
+    const compare = view.getAllByRole('checkbox');
+    await userEvent.click(compare[0]!);
+    await userEvent.click(compare[1]!);
+    const openComparison = view.getByRole('button', { name: m.creator_review_compare() });
+    await userEvent.click(openComparison);
+    await expect(view.getByText(m.creator_review_comparison_currencies())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(openComparison).toHaveFocus();
+    await userEvent.type(search, ' missing');
+    await expect(view.getByText(m.creator_review_no_matches())).toBeVisible();
+    await expect(view.getByText(m.creator_review_hidden_selection({ count: 2 }))).toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.creator_review_reset() }));
+    await expect(search).toHaveValue('');
+    await userEvent.click(view.getByRole('button', { name: m.creator_review_clear_selection() }));
+    await expect(view.getByRole('region', { name: m.creator_review_heading() })).toHaveFocus();
     await expect(view.getByRole('link', { name: m.creator_sales_next() })).toHaveAttribute(
       'href',
       expect.stringContaining('cursor=story-signed%2Bnext%2F%3D'),
@@ -65,6 +104,10 @@ export const History: Story = {
     await userEvent.click(opener);
     await expect(view.getByRole('heading', { name: m.creator_sale_inspection() })).toHaveFocus();
     await expect(view.getByRole('link', { name: m.creator_sale_open_offer() })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.statements_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/creator/statements`,
+    );
     await expect(view.getByRole('link', { name: m.creator_sale_open_work() })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await expect(opener).toHaveFocus();
@@ -116,6 +159,7 @@ export const Denied: Story = {
     const view = await salesMain(canvasElement);
     await expect(view.getByRole('heading', { level: 1, name: m.creator_sales_heading() })).toBeVisible();
     await expect(view.getByText(m.creator_sales_denied())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-shell-context-navigation]')).toBeNull();
     await expect(view.getByRole('link', { name: m.statements_retry() })).toBeVisible();
   },
 };
@@ -136,7 +180,7 @@ export const Incomplete: Story = {
   play: async ({ canvasElement }) => {
     const view = await salesMain(canvasElement);
     await expect(view.getByText(m.creator_sales_preparing())).toBeVisible();
-    await expect(view.getByRole('heading', { level: 2, name: creatorSaleFixture.title })).toBeVisible();
+    await expect(view.getAllByRole('heading', { level: 2, name: creatorSaleFixture.title })).toHaveLength(2);
     await expect(view.queryByText(m.creator_sales_empty())).toBeNull();
     await expect(view.getByRole('link', { name: m.creator_sales_next() })).toHaveAttribute(
       'href',
@@ -148,10 +192,12 @@ export const UnknownUnit: Story = {
   render: () => render('unknown-unit'),
   play: async ({ canvasElement }) => {
     const view = await salesMain(canvasElement);
-    await expect(view.getByText(m.statements_amount_unavailable())).toBeVisible();
+    await checkWorkspace(canvasElement, false);
+    await expect(view.getByText(m.money_raw_minor_unknown_unit({ amount: '1299', currency: 'USD' }))).toBeVisible();
     await expect(view.getByText(m.commerce_tax_unknown())).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.creator_sale_inspect() }));
-    await expect(view.getByText(m.creator_sale_unit_unknown())).toBeVisible();
+    await expect(view.getAllByText(m.creator_sale_unit_unknown())[0]).toBeVisible();
+    await expect(view.queryByRole('link', { name: m.statements_heading() })).toBeNull();
     await expect(canvasElement.querySelector('a[href*="/orders/"]')).toBeNull();
   },
 };

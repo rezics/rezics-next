@@ -126,7 +126,7 @@ test('selected-edition editor stays inside the shared frame and cannot create af
 
     const choose = await frameHtml(editorPath, { ...ready, editor: { kind: 'choose-edition' } });
     expect(choose).toMatch(/<main[^>]*id="main-content"/);
-    expect(choose).toContain(m.creator_choose_edition());
+    expect(choose).toContain(m.rw_creator_edition_choice());
     expect(choose).not.toContain('CC-BY-4.0');
 
     const unavailable = await frameHtml(editorPath, { ...ready, editor: { kind: 'unavailable' } });

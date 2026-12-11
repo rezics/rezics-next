@@ -38,8 +38,9 @@ export type ResolvedNavigationEntry = Readonly<
 >;
 const groups = { primary: 0, personal: 1, create: 2 } as const;
 
-export type NavigationPlacement = 'global-sidebar' | 'account-tools' | 'contextual';
+export type NavigationPlacement = 'global-sidebar' | 'discover' | 'account-tools' | 'contextual';
 const shellEssentials = ['shell.home', 'shell.library'];
+const discovery = ['content.discussions', 'shell.realms', 'shell.zones'];
 
 /** Placement is shell presentation, independent of native operation admission. */
 export function navigationForPlacement(
@@ -48,9 +49,14 @@ export function navigationForPlacement(
   session: NavigationSession,
 ): readonly NavigationContribution[] {
   if (placement === 'contextual') return entries;
+  if (placement === 'discover') return entries.filter((entry) => discovery.includes(entry.id));
   if (placement === 'account-tools')
     return entries.filter(
-      (entry) => entry.kind === 'navigation' && !shellEssentials.includes(entry.id) && entry.id !== 'shell.inbox',
+      (entry) =>
+        entry.kind === 'navigation' &&
+        !shellEssentials.includes(entry.id) &&
+        !discovery.includes(entry.id) &&
+        entry.id !== 'shell.inbox',
     );
   // TODO: receive user-customized sidebar placement here when its native contract exists.
   return entries

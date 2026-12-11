@@ -1,7 +1,20 @@
 import { createContext, Fragment, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { FilePenLine, FileText, Folders, House, Inbox, Library, Map, ReceiptText, ShieldCheck } from 'lucide-react';
+import {
+  Compass,
+  FilePenLine,
+  FileText,
+  Folders,
+  Globe,
+  House,
+  Inbox,
+  Library,
+  Map,
+  ReceiptText,
+  ShieldCheck,
+} from 'lucide-react';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
+import { threadsNavigation } from '../threads/navigation';
 import { knowledgeNavigation } from '../knowledge/navigation';
 import { ShellPathLink } from './path-link';
 import {
@@ -17,6 +30,25 @@ import {
 
 export const defaultNavigation = createNavigation([
   knowledgeNavigation,
+  ...threadsNavigation,
+  {
+    id: 'shell.realms',
+    kind: 'navigation',
+    group: 'primary',
+    order: 30,
+    href: '/realms/directory',
+    label: ({ locale }) => m.realm_directory_heading({}, { locale }),
+    icon: Globe,
+  },
+  {
+    id: 'shell.zones',
+    kind: 'navigation',
+    group: 'primary',
+    order: 40,
+    href: '/zones',
+    label: ({ locale }) => m.zone_directory_heading({}, { locale }),
+    icon: Compass,
+  },
   {
     id: 'shell.home',
     kind: 'navigation',

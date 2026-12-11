@@ -24,3 +24,26 @@ continuations and operation advice stay on the server.
 On session replacement the browser retires its prior result. Moderation follows the native directory's
 exclusive horizon. Other eligibility observations expire within 30 seconds. The
 signed-in reader can refresh an unavailable result.
+
+## Choosing and leaving a duty
+
+The signed-in account menu opens a directory of review queues and platform management tasks. A row describes
+one responsibility and opens its existing destination. Omit empty groups and keep Accounts outside the duty
+list as a way out. On phones, put each group label above its rows. A directory continuation offers a way to
+find a queue without claiming access to any specific Board. The directory never shows queue contents, staff
+identifiers, inventory, counts or command advice.
+
+Keep the empty state for a fully checked account with no entries. An incomplete or expired check instead offers
+retry. During retry, keep only unexpired links for the same reader. Recheck expiry on document return and
+at activation. A completed refusal removes the link and its description together. Changing account invalidates
+the entire result even during a retry. Returning from Public availability starts a new check on a fresh visit.
+
+Exact account access and erasure pages link to Accounts without carrying a target or assuming permission to
+view either sibling. The separate achievement trial offers Home and retains its own operator check. Browser
+Back still returns to the original entry page.
+
+The [December 12, 2026 review](../../../../../ref/web/reference-structure.md#outside-references) records
+Reddit separating moderation work from activity and GitHub keeping the selected category beside its contents.
+Use the first distinction to send staff directly to actionable queues and the second to keep a public change
+with its group during review. Check both widths with the
+[routed staff stories](../../stories/account/access/staff-tools.stories.tsx) using synthetic responses.
