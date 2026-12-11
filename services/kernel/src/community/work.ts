@@ -15,11 +15,10 @@ import {
 } from './realm-discovery-source-fences.ts';
 import {
   drainRealmDiscoveryFrontier,
-  openRealmDiscoveryFrontier,
+  createRealmDiscoveryFrontierEffect,
   pendingRealmDiscoveryFrontiers,
   type RealmDiscoveryFrontier,
 } from './realm-discovery-frontier.ts';
-import { REALM_DISCOVERY_INVALIDATED } from './realm-discovery-events.ts';
 import { maintainRealmMemberCounts, nextRealmMemberCountHome } from './member-count.ts';
 import { PARTITIONS, partitionOf } from '../route/route.ts';
 import { registerCommunityAccountErasureWork } from './account-erasure.ts';
@@ -233,16 +232,7 @@ async function registerRealmDiscoveryDependencies(context: WorkContext): Promise
     },
     { name: 'community.realm-dependencies.continue' },
   );
-  context.addEffects([
-    {
-      name: 'community_realm_dependency_frontiers',
-      types: [REALM_DISCOVERY_INVALIDATED],
-      async run(event) {
-        const key = await openRealmDiscoveryFrontier(context.pool, event);
-        if (key) await enqueueFrontier(key);
-      },
-    },
-  ]);
+  context.addEffects([createRealmDiscoveryFrontierEffect(context.pool, enqueueFrontier)]);
   const initialize = DBOS.registerStep(
     async () => {
       const partition = await nextRealmDiscoveryDependencyInstall(context.pool);

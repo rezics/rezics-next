@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { noEffect, runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
+import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf } from '../route/route.ts';
 import {
@@ -53,6 +54,20 @@ export function readRealmDiscoveryFrontier(
  */
 export function realmDiscoveryObligation(invalidation: RealmDiscoveryInvalidation): string {
   return createHash('sha256').update(canonicalize(invalidation)!).digest('hex');
+}
+
+export function createRealmDiscoveryFrontierEffect(
+  pool: Pool,
+  enqueue: (key: RealmDiscoveryFrontier) => Promise<void>,
+): Effect {
+  return {
+    name: 'community_realm_dependency_frontiers',
+    types: [REALM_DISCOVERY_INVALIDATED],
+    async run(event) {
+      const key = await openRealmDiscoveryFrontier(pool, event);
+      if (key) await enqueue(key);
+    },
+  };
 }
 
 export async function openRealmDiscoveryFrontier(
