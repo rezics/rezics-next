@@ -384,9 +384,14 @@ test(
       await status.waitFor({ state: 'visible' });
       expect(await status.innerText()).toBe(own.library_pin_limit);
       const main = opened.page.getByRole('main');
-      const pinned = main.locator('#library-pinned-heading').locator('..').getByRole('listitem');
+      const pinned = main.locator('[data-library-pin-manager]').getByRole('listitem');
       expect(await pinned.count()).toBe(100);
-      await expect(main.getByRole('link', { name: 'To read this winter' })).toBeVisible();
+      expect(
+        await main
+          .locator('[data-collection-row]')
+          .getByRole('link', { name: own.library_dynamic_everything! })
+          .isVisible(),
+      ).toBe(true);
     } finally {
       await opened.context.close();
     }

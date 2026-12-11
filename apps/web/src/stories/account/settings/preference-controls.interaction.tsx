@@ -104,7 +104,7 @@ export const preferenceControls: Story = {
     await expect(writes()).toHaveLength(2);
 
     notificationMode = true;
-    await selectSettingsCategory(context.canvasElement, m.settings_notifications_heading());
+    await selectSettingsCategory(context.canvasElement, m.settings_notifications_heading(), 'keyboard');
     const noticesElement = await view.findByRole('region', { name: m.inbox_notification_preferences() });
     const notices = within(noticesElement);
     await expect(notices.getByRole('heading', { name: m.settings_notifications_heading() })).toHaveFocus();
@@ -128,7 +128,7 @@ export const preferenceControls: Story = {
     await expect(writes()).toHaveLength(3);
     await expect(reads()).toHaveLength(initialReads + 1);
     // Real category navigation retains the unresolved original and later draft, without additional reads.
-    await selectSettingsCategory(context.canvasElement, m.settings_reading_heading());
+    await selectSettingsCategory(context.canvasElement, m.settings_reading_heading(), 'keyboard');
     await expect(spoiler).toBeChecked();
     await expect(suitability).not.toBeChecked();
     await expect(reading.getByRole('heading', { name: m.settings_reading_heading() })).toHaveFocus();

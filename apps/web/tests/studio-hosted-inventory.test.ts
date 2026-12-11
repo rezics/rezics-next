@@ -329,3 +329,53 @@ test('the existing organizer opens exactly the admitted foreign structure and cu
   );
   expect(ended).toMatchObject({ ok: false, error: { kind: 'denied' } });
 });
+
+test('a rejected inventory request supports local retry without abandoning the page binding', async () => {
+  const identity = session();
+  let calls = 0;
+  const visit = new HostedInventoryVisit(
+    {
+      listOwn: async (_, cursor, _signal, expected) => {
+        if (++calls === 1) return ok(page([item], 'next'));
+        if (calls === 2) throw new Error('Network unavailable');
+        expect(cursor).toBe('next');
+        expect(expected).toEqual({ scope, viewer });
+        return ok(page([]));
+      },
+    },
+    identity.source,
+    accountId,
+  );
+  try {
+    await visit.load();
+    await visit.next();
+    expect(visit.snapshot()).toMatchObject({ kind: 'failed', cursor: 'next', error: { kind: 'unavailable' } });
+    await visit.load();
+    expect(visit.snapshot()).toMatchObject({ kind: 'ready', cursor: 'next' });
+  } finally {
+    visit.dispose();
+    identity.client.clear();
+  }
+});
+
+test('paging retains the previous inventory only while a replacement is pending', async () => {
+  const identity = session();
+  const next = Promise.withResolvers<StudioResult<HostedOwnerInventory>>();
+  const visit = new HostedInventoryVisit(
+    { listOwn: async (_, cursor) => (cursor === null ? ok(page([item], 'next')) : next.promise) },
+    identity.source,
+    accountId,
+  );
+  try {
+    await visit.load();
+    const pending = visit.next();
+    expect(visit.snapshot()).toMatchObject({ kind: 'loading', previous: { items: [item] } });
+    next.resolve(hostedFailure('denied', 'Denied'));
+    await pending;
+    expect(visit.snapshot().kind).toBe('failed');
+    expect(visit.snapshot()).not.toHaveProperty('previous');
+  } finally {
+    visit.dispose();
+    identity.client.clear();
+  }
+});
