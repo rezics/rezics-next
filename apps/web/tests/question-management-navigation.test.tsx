@@ -271,9 +271,13 @@ test('actual Router three-window directory/history return, failed-target Retry, 
   try {
     await ui.admit();
     await ui.admitHistory();
+    expect(ui.host.querySelector('a')?.getAttribute('href')).toBe(`/realms/${realmId}/manage?section=publishing`);
     expect(ui.directory().textContent).toContain(m.realm_question_window_sparse());
     await ui.click(ui.captions(), m.realm_question_history_more(), true);
     expect(histories).toHaveLength(2);
+    expect(ui.captions().getAttribute('aria-busy')).toBe('true');
+    expect(ui.captions().textContent).toContain(m.realm_question_window_sparse());
+    expect(button(ui.captions(), m.realm_question_history_more()).disabled).toBe(true);
     await ui.admitHistory();
     await ui.click(ui.captions(), m.realm_question_history_more());
     await ui.admitHistory();
@@ -388,7 +392,7 @@ test('direct later visit has First but no invented Previous; Stay preserves draf
     expect(ui.directory().textContent).not.toContain(m.realm_question_window_previous());
     // Uncertain commands lock both pagers and retry the original operands and credentials.
     await ui.click(ui.host, m.realm_question_caption_edit());
-    await ui.click(ui.host, m.realm_question_review_definition());
+    await ui.click(ui.host, m.rw_governance_review_caption());
     await ui.click(ui.host, m.realm_question_caption_save());
     await until(() => sends.length === 1);
     await ui.click(ui.captions(), m.realm_question_history_more());
