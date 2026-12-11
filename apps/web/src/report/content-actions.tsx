@@ -230,7 +230,6 @@ export type ReportEntry = Readonly<{
 }>;
 
 const reportEvidenceLimit = 4096;
-type SpaceReportEntry = Readonly<{ title: string; spaceId: string }>;
 
 const evidenceSeparator = '\n\n';
 type ResourceActionTarget = ReportTarget | { kind: 'zone' | 'collection'; id: string };
@@ -243,7 +242,6 @@ export function ResourceMoreActions({
   verification: reportVerification,
   extraEntries,
   reportEntry,
-  spaceReport,
   canonicalHref,
   showCopyLink = true,
   commandLease,
@@ -260,8 +258,6 @@ export function ResourceMoreActions({
   extraEntries?: MenuEntry[];
   /** An additional report with fixed evidence about the exact resource shown. */
   reportEntry?: ReportEntry;
-  /** Report the carrying Space from the Realm header using the same dialog. */
-  spaceReport?: SpaceReportEntry;
   /** The admitted share destination for this target. */
   canonicalHref?: string;
   showCopyLink?: boolean;
@@ -295,7 +291,6 @@ export function ResourceMoreActions({
     revisionId ?? null,
     profileVersion ?? null,
     reportEntry?.evidence ?? null,
-    spaceReport?.spaceId ?? null,
     canonicalHref ?? null,
     showCopyLink,
     verification?.sitekey ?? null,
@@ -337,9 +332,6 @@ export function ResourceMoreActions({
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
       {...(reportEntry ? { reportEntry } : {})}
-      {...(spaceReport && target.kind === 'realm' && !commandLease && !revisionId && !profileVersion
-        ? { spaceReport }
-        : {})}
       {...(canonicalHref ? { canonicalHref } : {})}
     />
   );
@@ -358,7 +350,6 @@ function ReportActionsVisit({
   canStartReport,
   extraEntries,
   reportEntry,
-  spaceReport,
   canonicalHref,
   showCopyLink,
   commandLease,
@@ -381,15 +372,12 @@ function ReportActionsVisit({
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
   reportEntry?: ReportEntry;
-  spaceReport?: SpaceReportEntry;
   canonicalHref?: string;
   showCopyLink: boolean;
   commandLease?: OperationLease<'report'>;
 }) {
   const [reportOpen, setReportOpen] = useState(false);
-  const [selectedReport, setSelectedReport] = useState<ReportEntry | SpaceReportEntry>();
-  const activeReportEntry = selectedReport && 'evidence' in selectedReport ? selectedReport : undefined;
-  const selectedSpace = selectedReport && 'spaceId' in selectedReport ? selectedReport.spaceId : undefined;
+  const [activeReportEntry, setActiveReportEntry] = useState<ReportEntry>();
   // A new open also retires retained shared form handlers from the previous ceremony.
   const [ceremony, setCeremony] = useState(0);
   const ceremonyRef = useRef(0);
@@ -417,8 +405,7 @@ function ReportActionsVisit({
   const copyFieldId = useId();
   const copyStatusId = useId();
   const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
-  const reportKind = selectedSpace ? 'space' : target.kind;
-  const reportTargetId = selectedSpace ?? target.id;
+  const { kind: reportKind, id: reportTargetId } = target;
   const showReport = verification !== undefined;
   const resourceReportLabel =
     actionLabels?.report ??
@@ -623,7 +610,7 @@ function ReportActionsVisit({
   }, [currentOpen, renderIncarnation]);
 
   const changeReportOpen = useCallback(
-    (next: boolean, entry?: ReportEntry | SpaceReportEntry) => {
+    (next: boolean, entry?: ReportEntry) => {
       if (!currentOwner() || renderIncarnation !== openIncarnation.current) return;
       if (next) {
         if (!canReport) return;
@@ -642,7 +629,7 @@ function ReportActionsVisit({
         setReportId(null);
         setReportError(null);
         setRetryError(null);
-        setSelectedReport(entry);
+        setActiveReportEntry(entry);
         setReportOpen(true);
         return;
       }
@@ -797,17 +784,8 @@ function ReportActionsVisit({
       onSelect: () => changeReportOpen(true, reportEntry),
     });
   }
-  if (showReport && spaceReport) {
-    entries.push({
-      type: 'item',
-      label: spaceReport.title,
-      icon: <FlagIcon />,
-      disabled: !canReport,
-      onSelect: () => changeReportOpen(true, spaceReport),
-    });
-  }
   const dialogLabels = {
-    ...labels(selectedReport?.title ?? resourceReportLabel ?? m.report_title()),
+    ...labels(activeReportEntry?.title ?? resourceReportLabel ?? m.report_title()),
     ...(activeReportEntry
       ? { description: activeReportEntry.description, detailsRequiredHint: activeReportEntry.detailsHint }
       : {}),

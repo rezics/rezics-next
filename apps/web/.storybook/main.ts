@@ -13,6 +13,7 @@ import { webViteWalkClientOptimizeDeps } from '../tests/support/vite-dep-cache.t
 import { browserRoutes } from './browser-routes.ts';
 import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
+import { privacyContactPreview } from './privacy-contact-preview.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
 const auth = resolve(app, '../auth');
@@ -138,6 +139,7 @@ const config: StorybookConfig = {
     if (staticOutput && !testBuild && !scopedReview) config.plugins.unshift(staticDocgen(staticOutput));
     // Run before React transforms; this allocates no Start/Cloudflare runtime or route watcher.
     config.plugins.unshift(await browserRoutes(app));
+    if (!scopedReview) config.plugins.push(privacyContactPreview());
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
     if (scopedReview && development && config.server.watch !== null) {

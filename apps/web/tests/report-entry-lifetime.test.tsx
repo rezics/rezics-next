@@ -644,37 +644,27 @@ test('a changed public profile version requires a new confirmation for the same 
   expect(statusLink()?.getAttribute('href')).toContain('/moderation/reports/current-profile-case');
 });
 
-test('one community menu submits independent Space and Realm reports to their exact targets', async () => {
-  const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000303';
-  const spaceId = '0192f3a0-6c1e-7b2a-9d4e-000000000304';
-  props = {
-    verification: props.verification,
-    target: { kind: 'realm', id: realmId },
-    labels: { moreActions: m.report_more(), report: m.report_realm_title() },
-    spaceReport: { title: m.report_space_title(), spaceId },
-  };
+test.each(['realm', 'space'] as const)('a %s menu reports only its displayed community', async (kind) => {
+  const id = '0192f3a0-6c1e-7b2a-9d4e-000000000303';
+  const target = { kind, id };
+  const title = kind === 'realm' ? m.report_realm_title() : m.report_space_title();
+  const otherTitle = kind === 'realm' ? m.report_space_title() : m.report_realm_title();
+  props = { verification: props.verification, target };
   await paint();
-
-  const cases = [
-    { title: m.report_space_title(), target: { kind: 'space', id: spaceId } },
-    { title: m.report_realm_title(), target: { kind: 'realm', id: realmId } },
-  ];
-  for (const [index, { title, target }] of cases.entries()) {
-    await click(button(m.report_more()));
-    await click(menuItem(title));
-    expect(dialog().querySelector('[data-slot="dialog-title"]')?.textContent).toBe(title);
-    if (index === 0) await loadLatestScript(makeTurnstile());
-    await click(radio(m.report_spam()));
-    await verify();
-    await click(button(m.report_submit(), dialog()));
-    expect(calls[index]!.data.target).toEqual(target);
-    await settle(index, { ok: true, reportId: `community-report-${index}` });
-    await act(async () => {
-      window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await tick();
-    });
-  }
-  expect(calls[1]!.data.idempotencyKey).not.toBe(calls[0]!.data.idempotencyKey);
+  await click(button(m.report_more()));
+  for (let attempt = 0; attempt < 100 && !window.document.querySelector('[role="menuitem"]'); attempt++)
+    await act(() => Bun.sleep(10));
+  const items = [...window.document.querySelectorAll('[role="menuitem"]')];
+  expect(items.map((item) => item.textContent?.trim())).not.toContain(otherTitle);
+  expect(items.at(-1)?.textContent?.trim()).toBe(title);
+  await click(menuItem(title));
+  expect(dialog().querySelector('[data-slot="dialog-title"]')?.textContent).toBe(title);
+  await loadLatestScript(makeTurnstile());
+  await click(radio(m.report_spam()));
+  await verify();
+  await click(button(m.report_submit(), dialog()));
+  expect(calls[0]!.data.target).toEqual(target);
+  await settle(0, { ok: true, reportId: 'community-report' });
 });
 
 test('close and reopen starts a new ceremony, removes old private status and ignores the prior success timer and token', async () => {

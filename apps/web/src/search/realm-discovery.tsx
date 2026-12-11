@@ -14,8 +14,6 @@ import { createRealmPageProgress } from './realm-page-progress';
 import { useRealmDirectoryReturn } from './realm-directory-return';
 import { ResourceMoreActions } from '../report/content-actions';
 import { readReportVerification } from '../report/verification-config';
-import { m } from '../paraglide/messages.js';
-import { locales } from '../paraglide/runtime.js';
 
 type RealmDiscoveryProps = {
   initial: RealmDiscoveryState;
@@ -55,7 +53,6 @@ function SearchRealmDiscoveryPage({
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const language = locales.find((value) => value === locale) ?? 'en';
   const currentWindow = useRef(window);
   currentWindow.current = window;
   const isCurrent = () => currentWindow.current.state === window.state && !currentWindow.current.pending;
@@ -109,7 +106,6 @@ function SearchRealmDiscoveryPage({
             target={{ kind: 'realm', id: realm.realmId }}
             canonicalHref={href}
             verification={reportVerification.data}
-            spaceReport={{ title: m.report_space_title({}, { locale: language }), spaceId: realm.spaceId }}
             sourceIsCurrent={isCurrent}
           />
         )}

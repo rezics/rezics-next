@@ -20,8 +20,9 @@ verification are available. Both use shared icons. Context or type-specific acti
 
 Subject cards and detail pages report the Subject. A Subject opened inside a Zone keeps that identity and copies
 the canonical Subject link. A discussion or review reports its thread, and a reply reports its exact post. A Realm
-uses the same menu from its directory card and on either route to its home, with the carrying Space report as an
-additional action. Zones and Collections use the shared menu with their admitted copy destinations.
+uses the same menu from its directory card and on either route to its home. Those menus report the Realm.
+A card or home that presents a Space reports that Space. Zones and Collections use the shared menu with their
+admitted copy destinations.
 
 Use the [shared disclosure controls](../../packages/ui/README.md#form-fields) for content that opens in place.
 Use a link for a different page or view. A trailing chevron can mark that destination.

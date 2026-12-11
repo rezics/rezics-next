@@ -72,6 +72,7 @@ export const Home: Story = {
       .filter((item) => item.querySelector('[data-slot="menu-entry-label"]'));
     await expect(actions.find((item) => item.textContent?.trim() === m.report_copy())).toBeVisible();
     await expect(actions.at(-1)).toHaveTextContent(m.report_realm_title());
+    await expect(items.queryByText(m.report_space_title(), { exact: true })).toBeNull();
     await expect(actions.at(-1)?.querySelector('[data-slot="menu-entry-icon"]')).toBeVisible();
     await userEvent.keyboard('{Escape}');
     const feed = within(view.getByRole('region', { name: m.realm_board_recent() }));

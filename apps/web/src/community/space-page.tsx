@@ -669,9 +669,6 @@ function SpaceHome({
         outlinedTrigger
         waitingForReader={waitingForReader}
         extraEntries={entries}
-        {...(realmActionId && !spaceRemoved
-          ? { spaceReport: { title: m.report_space_title(), spaceId: page.space.id } }
-          : {})}
         {...(sourceIsCurrent ? { sourceIsCurrent } : {})}
       />
     );

@@ -1012,7 +1012,7 @@ test.each([true, false])(
     const labels = entries?.flatMap((entry) => ('label' in entry ? [entry.label] : []));
     expect(labels?.[0]).toBe(m.report_copy());
     if (reports) {
-      expect(labels).toContain(m.report_space_title());
+      expect(labels).not.toContain(m.report_space_title());
       expect(labels?.at(-1)).toBe(m.report_realm_title());
     }
 
