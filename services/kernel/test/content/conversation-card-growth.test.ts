@@ -13,10 +13,10 @@ import { validateContentDocument } from '../../src/content/document.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
-  capture as captureDatabase,
+  captureWithFoldedCost as captureDatabase,
   costOf,
   openGrowthDatabase,
-  type Capture,
+  type CostFoldedCapture as Capture,
   type GrowthDatabase,
 } from '../support/growth.ts';
 import { RankingWorld, requireStatus, type RankedThread } from './board-ranking-native-convergence-fixture.ts';
@@ -416,6 +416,14 @@ function planNodes(value: unknown): Record<string, unknown>[] {
   return nodes;
 }
 
+function plansFor(capture: Capture, statements: readonly number[]) {
+  const plans = capture.retainedForegroundPlans.filter(
+    (plan) => plan.owner !== undefined && statements.includes(plan.owner),
+  );
+  expect(new Set(plans.map((plan) => plan.owner))).toEqual(new Set(statements));
+  return plans.map(({ document }) => planNodes(document));
+}
+
 function assertIndexedSnapshots(capture: Capture): void {
   for (const [relation, key] of [
     ['conversation_activity_episode', 'thread_id'],
@@ -425,10 +433,7 @@ function assertIndexedSnapshots(capture: Capture): void {
       sql.includes('content.' + relation) ? [statement] : [],
     );
     expect(snapshotStatements.length).toBeGreaterThanOrEqual(4);
-    const plans = capture.plans.flatMap((plan, index) => {
-      const statement = capture.planStatements?.[index];
-      return statement !== undefined && snapshotStatements.includes(statement) ? [planNodes(plan)] : [];
-    });
+    const plans = plansFor(capture, snapshotStatements);
     expect(plans.length).toBeGreaterThanOrEqual(4);
     for (const nodes of plans) {
       const indexed = nodes.some((node) => {
@@ -448,10 +453,7 @@ function assertIndexedSnapshots(capture: Capture): void {
     /FROM\s+library\.follow\b/i.test(sql) && /target_id\s*=\s*ANY/i.test(sql) ? [statement] : [],
   );
   expect(followChecks.length).toBeGreaterThan(0);
-  const followPlans = capture.plans.flatMap((plan, index) => {
-    const statement = capture.planStatements?.[index];
-    return statement !== undefined && followChecks.includes(statement) ? [planNodes(plan)] : [];
-  });
+  const followPlans = plansFor(capture, followChecks);
   expect(followPlans.length).toBeGreaterThan(0);
   for (const nodes of followPlans) {
     expect(
@@ -472,10 +474,7 @@ function assertIndexedSnapshots(capture: Capture): void {
     /FROM\s+content\.subject_thread\b/i.test(sql) ? [statement] : [],
   );
   expect(subjectPageStatements.length).toBeGreaterThan(0);
-  const subjectPlans = capture.plans.flatMap((plan, index) => {
-    const statement = capture.planStatements?.[index];
-    return statement !== undefined && subjectPageStatements.includes(statement) ? [planNodes(plan)] : [];
-  });
+  const subjectPlans = plansFor(capture, subjectPageStatements);
   expect(subjectPlans.length).toBeGreaterThan(0);
   expect(
     subjectPlans.every((nodes) =>
@@ -571,128 +570,136 @@ test.serial(
       for (const scale of scales) {
         if (previous !== scale) await grow(axis, population, previous, scale);
         previous = scale;
-        const measured = await captureDatabase(
-          database,
-          () =>
-            withJsonMeter(async (stringify) => {
-              const homePage = await readFeed('home');
-              const followingPage = await readFeed('following');
-              const subjectPage = await readSubject(pageSize);
-              expect(homePage.value.feedItems).toHaveLength(homeWidth);
-              expect(followingPage.value.feedItems).toHaveLength(pageSize);
-              expect(subjectPage.value.threads).toHaveLength(pageSize);
-              const expectedKeys = selected
-                .slice(-pageSize)
-                .reverse()
-                .map(({ id }) => id);
-              const homeThreadKeys = homePage.value.feedItems
-                .filter((item: any) => item.source === 'following' && item.key?.owner === 'content')
-                .map((item: any) => item.key.id);
-              const followingKeys = followingPage.value.feedItems.map((item: any) => item.key.id);
-              expect(homeThreadKeys).toEqual(expectedKeys.slice(0, homeWidth));
-              expect(followingKeys).toEqual(expectedKeys);
-              assertCurrentActivity(activityFor(followingPage.value.feedItems[0]), 2);
-              expect(subjectPage.value.threads.map((entry: any) => entry.id)).toEqual(expectedKeys);
-              const currentHome = homePage.value.feedItems.find((item: any) => item.key?.id === selected.at(-1)!.id);
-              const currentSubject = subjectPage.value.threads.find((entry: any) => entry.id === selected.at(-1)!.id);
-              assertCurrentActivity(activityFor(currentHome), 2);
-              expect(currentSubject?.card.comments).toMatchObject({
-                state: 'current',
-                cohort: 'public',
-                count: { kind: 'exact', value: 2 },
-                lastActivityAt: activityAt,
-              });
-              const homeRequestBytes = Buffer.byteLength(
-                `GET https://content.test${feedPath('home')}\nauthorization: Bearer ${world.base.other.bearer}\n`,
-                'utf8',
-              );
-              const followingRequestBytes = Buffer.byteLength(
-                `GET https://content.test${feedPath('following')}\nauthorization: Bearer ${world.base.other.bearer}\n`,
-                'utf8',
-              );
-              const subjectPath =
-                `/v1/subjects/${subjectId}/threads?` +
-                new URLSearchParams({ place: realmId, kind: 'discussion', limit: String(pageSize) }).toString();
-              const subjectRequestBytes = Buffer.byteLength(
-                `GET https://content.test${subjectPath}\nauthorization: Bearer ${world.base.author.bearer}\n`,
-                'utf8',
-              );
-              const followingResponseBytes = Buffer.byteLength(followingPage.text, 'utf8');
-              const homeResponseBytes = Buffer.byteLength(homePage.text, 'utf8');
-              const subjectResponseBytes = Buffer.byteLength(subjectPage.text, 'utf8');
-              const activityValues = {
-                following: followingPage.value.feedItems.map((item: any) => item.summary?.conversationActivity),
-                home: homePage.value.feedItems.map((item: any) => item.summary?.conversationActivity),
-                subject: subjectPage.value.threads.map((entry: any) => entry.card?.comments),
-              };
-              const homeKeys = homePage.value.feedItems.map((item: any) => `${item.source}:${item.key?.id ?? item.id}`);
-              const subjectKeys = subjectPage.value.threads.map((entry: any) => entry.id);
-              const representedHomes = [
-                ...new Set([
-                  ...[...homePage.value.feedItems, ...followingPage.value.feedItems]
-                    .filter((item: any) => item.key?.owner === 'content' && Number.isInteger(item.key.route))
-                    .map((item: any) => partitionOf(item.key.route)),
-                  ...subjectPage.value.threads
-                    .map((entry: any) => routeOf(entry.id))
-                    .filter((route: number | null): route is number => route !== null)
-                    .map(partitionOf),
-                ]),
-              ].sort((left, right) => left - right);
-              expect(new Set(homeKeys).size).toBe(homeKeys.length);
-              expect(new Set(subjectKeys).size).toBe(subjectKeys.length);
-              expect(representedHomes).toEqual(representedHomePartitions);
-              return {
-                homePage,
-                followingPage,
-                subjectPage,
-                measurement: {
-                  homeRequestBytes,
-                  followingRequestBytes,
-                  subjectRequestBytes,
-                  admittedBytes:
-                    followingRequestBytes +
-                    followingResponseBytes +
-                    homeRequestBytes +
-                    subjectRequestBytes +
-                    homeResponseBytes +
-                    subjectResponseBytes,
-                  retainedUtf8Bytes: utf8Json({ ids: selectedThreadIds, activityValues }, stringify),
-                  materializedUtf8Bytes: utf8Json(
-                    {
-                      home: homePage.value.feedItems,
-                      following: followingPage.value.feedItems,
-                      subject: subjectPage.value.threads,
-                    },
-                    stringify,
-                  ),
-                  serializedUtf8Bytes: followingResponseBytes + homeResponseBytes + subjectResponseBytes,
-                  snapshotReads: 0,
-                  poolQueries: 0,
-                  poolRequestBytes: 0,
-                  poolResponseBytes: 0,
-                  backendCount: 0,
-                  runnerQueries: 0,
-                  runnerRows: 0,
-                  runnerBlocks: 0,
-                  jsonStringifies: 0,
-                  jsonSerializedUtf8: 0,
-                  jsonParses: 0,
-                  jsonParsedUtf8: 0,
-                  followingKeys: stringify(followingKeys) ?? '',
-                  homeKeys: stringify(homeKeys) ?? '',
-                  subjectKeys: stringify(subjectKeys) ?? '',
-                  representedHomes: stringify(representedHomes) ?? '',
-                } satisfies PageMeasurement,
-              };
-            }),
-          { includeBackends: true },
-        );
+        const pages = async (stringify: typeof JSON.stringify) => {
+          const homePage = await readFeed('home');
+          const followingPage = await readFeed('following');
+          const subjectPage = await readSubject(pageSize);
+          expect(homePage.value.feedItems).toHaveLength(homeWidth);
+          expect(followingPage.value.feedItems).toHaveLength(pageSize);
+          expect(subjectPage.value.threads).toHaveLength(pageSize);
+          const expectedKeys = selected
+            .slice(-pageSize)
+            .reverse()
+            .map(({ id }) => id);
+          const homeThreadKeys = homePage.value.feedItems
+            .filter((item: any) => item.source === 'following' && item.key?.owner === 'content')
+            .map((item: any) => item.key.id);
+          const followingKeys = followingPage.value.feedItems.map((item: any) => item.key.id);
+          expect(homeThreadKeys).toEqual(expectedKeys.slice(0, homeWidth));
+          expect(followingKeys).toEqual(expectedKeys);
+          assertCurrentActivity(activityFor(followingPage.value.feedItems[0]), 2);
+          expect(subjectPage.value.threads.map((entry: any) => entry.id)).toEqual(expectedKeys);
+          const currentHome = homePage.value.feedItems.find((item: any) => item.key?.id === selected.at(-1)!.id);
+          const currentSubject = subjectPage.value.threads.find((entry: any) => entry.id === selected.at(-1)!.id);
+          assertCurrentActivity(activityFor(currentHome), 2);
+          expect(currentSubject?.card.comments).toMatchObject({
+            state: 'current',
+            cohort: 'public',
+            count: { kind: 'exact', value: 2 },
+            lastActivityAt: activityAt,
+          });
+          const homeRequestBytes = Buffer.byteLength(
+            `GET https://content.test${feedPath('home')}\nauthorization: Bearer ${world.base.other.bearer}\n`,
+            'utf8',
+          );
+          const followingRequestBytes = Buffer.byteLength(
+            `GET https://content.test${feedPath('following')}\nauthorization: Bearer ${world.base.other.bearer}\n`,
+            'utf8',
+          );
+          const subjectPath =
+            `/v1/subjects/${subjectId}/threads?` +
+            new URLSearchParams({ place: realmId, kind: 'discussion', limit: String(pageSize) }).toString();
+          const subjectRequestBytes = Buffer.byteLength(
+            `GET https://content.test${subjectPath}\nauthorization: Bearer ${world.base.author.bearer}\n`,
+            'utf8',
+          );
+          const followingResponseBytes = Buffer.byteLength(followingPage.text, 'utf8');
+          const homeResponseBytes = Buffer.byteLength(homePage.text, 'utf8');
+          const subjectResponseBytes = Buffer.byteLength(subjectPage.text, 'utf8');
+          const activityValues = {
+            following: followingPage.value.feedItems.map((item: any) => item.summary?.conversationActivity),
+            home: homePage.value.feedItems.map((item: any) => item.summary?.conversationActivity),
+            subject: subjectPage.value.threads.map((entry: any) => entry.card?.comments),
+          };
+          const homeKeys = homePage.value.feedItems.map((item: any) => `${item.source}:${item.key?.id ?? item.id}`);
+          const subjectKeys = subjectPage.value.threads.map((entry: any) => entry.id);
+          const representedHomes = [
+            ...new Set([
+              ...[...homePage.value.feedItems, ...followingPage.value.feedItems]
+                .filter((item: any) => item.key?.owner === 'content' && Number.isInteger(item.key.route))
+                .map((item: any) => partitionOf(item.key.route)),
+              ...subjectPage.value.threads
+                .map((entry: any) => routeOf(entry.id))
+                .filter((route: number | null): route is number => route !== null)
+                .map(partitionOf),
+            ]),
+          ].sort((left, right) => left - right);
+          expect(new Set(homeKeys).size).toBe(homeKeys.length);
+          expect(new Set(subjectKeys).size).toBe(subjectKeys.length);
+          expect(representedHomes).toEqual(representedHomePartitions);
+          return {
+            homePage,
+            followingPage,
+            subjectPage,
+            measurement: {
+              homeRequestBytes,
+              followingRequestBytes,
+              subjectRequestBytes,
+              admittedBytes:
+                followingRequestBytes +
+                followingResponseBytes +
+                homeRequestBytes +
+                subjectRequestBytes +
+                homeResponseBytes +
+                subjectResponseBytes,
+              retainedUtf8Bytes: utf8Json({ ids: selectedThreadIds, activityValues }, stringify),
+              materializedUtf8Bytes: utf8Json(
+                {
+                  home: homePage.value.feedItems,
+                  following: followingPage.value.feedItems,
+                  subject: subjectPage.value.threads,
+                },
+                stringify,
+              ),
+              serializedUtf8Bytes: followingResponseBytes + homeResponseBytes + subjectResponseBytes,
+              snapshotReads: 0,
+              poolQueries: 0,
+              poolRequestBytes: 0,
+              poolResponseBytes: 0,
+              backendCount: 0,
+              runnerQueries: 0,
+              runnerRows: 0,
+              runnerBlocks: 0,
+              jsonStringifies: 0,
+              jsonSerializedUtf8: 0,
+              jsonParses: 0,
+              jsonParsedUtf8: 0,
+              followingKeys: stringify(followingKeys) ?? '',
+              homeKeys: stringify(homeKeys) ?? '',
+              subjectKeys: stringify(subjectKeys) ?? '',
+              representedHomes: stringify(representedHomes) ?? '',
+            } satisfies PageMeasurement,
+          };
+        };
+        // Bill every native plan. Keep raw trees only for the selected index
+        // assertions so large pages stay within the capture memory budget.
+        const measured = await captureDatabase(database, () => pages(JSON.stringify), {
+          includeBackends: true,
+          retainForegroundPlan: (sql) =>
+            /\bcontent\.(?:conversation_activity_episode|conversation_activity_board_frontier|subject_thread)\b|\blibrary\.follow\b/i.test(
+              sql,
+            ),
+        });
+        // Meter an equivalent application pass without PostgreSQL's diagnostic
+        // JSON notices. Neither pass changes the selected pages or authority.
+        const json = await withJsonMeter(pages);
+        expect(json.value.measurement).toEqual(measured.value.measurement);
         const cost = costOf(measured.capture);
         const snapshotReads = measured.capture.statements.filter((sql) =>
           /content\.conversation_activity_board_frontier/i.test(sql),
         ).length;
         const measurement: PageMeasurement = {
-          ...measured.value.value.measurement,
+          ...measured.value.measurement,
           snapshotReads,
           poolQueries: measured.capture.statements.length,
           poolRequestBytes: cost.requestBytes ?? 0,
@@ -701,15 +708,15 @@ test.serial(
           runnerQueries: measured.capture.backgroundStatements?.length ?? 0,
           runnerRows: cost.backgroundRows ?? 0,
           runnerBlocks: cost.backgroundBlocks ?? 0,
-          jsonStringifies: measured.value.meter.stringifies,
-          jsonSerializedUtf8: measured.value.meter.serializedUtf8,
-          jsonParses: measured.value.meter.parses,
-          jsonParsedUtf8: measured.value.meter.parsedUtf8,
+          jsonStringifies: json.meter.stringifies,
+          jsonSerializedUtf8: json.meter.serializedUtf8,
+          jsonParses: json.meter.parses,
+          jsonParsedUtf8: json.meter.parsedUtf8,
         };
         expect(snapshotReads).toBeGreaterThanOrEqual(4);
-        expect(measured.value.value.homePage.value.feedItems).toHaveLength(homeWidth);
-        expect(measured.value.value.followingPage.value.feedItems).toHaveLength(pageSize);
-        expect(measured.value.value.subjectPage.value.threads).toHaveLength(pageSize);
+        expect(measured.value.homePage.value.feedItems).toHaveLength(homeWidth);
+        expect(measured.value.followingPage.value.feedItems).toHaveLength(pageSize);
+        expect(measured.value.subjectPage.value.threads).toHaveLength(pageSize);
         if (process.env.REZICS_DISCUSSION_TIMING === '1')
           console.info(
             'conversation-growth',

@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { routeOf } from '../../src/route/route.ts';
-import { withFeedReadConnection } from '../../src/content/feed-read-connection.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import counts from '../../src/content/reaction-count-page.sql';
 import chain from '../../src/content/read-chain.sql';
@@ -438,9 +436,9 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
         JSON.stringify({ changes: 1, restartMs: resume - stopped, drainMs: drained - resume }),
       );
 
-    // The worker is live. Wait on the exact opening revision, then charge one
-    // real board refresh to the reader. No simulated delivery or polling of HTTP.
-    const { realmId, boardId } = world.mainTarget;
+    // The write projects the candidate before returning 201. Charge the first
+    // real board read immediately and require the exact acknowledged opening.
+    const { realmId } = world.mainTarget;
     const contribution = message('New post visible from the Realm');
     const published = await publish('board-thread', '/v1/threads', {
       ...contribution,
@@ -449,25 +447,6 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
       visibility: 'published',
     });
     const { id, firstPost } = published.value.thread;
-    const deadline = Date.now() + 30_000;
-    let interval = 25;
-    for (;;) {
-      const current = await withFeedReadConnection(pool, deadline, (client) =>
-        client.query<{ revision: string }>(
-          `SELECT source_revision_id AS revision FROM content.publication_policy_thread
-           WHERE route=$1 AND board_id=$2 AND thread_id=$3`,
-          [routeOf(boardId), boardId, id],
-        ),
-      );
-      if (current.rows.length) {
-        expect(current.rows).toEqual([{ revision: firstPost.revisionId }]);
-        break;
-      }
-      if (Date.now() >= deadline) throw new Error('The live relay did not deliver the new board thread');
-      await Bun.sleep(Math.max(0, Math.min(deadline - Date.now(), interval)));
-      interval = Math.min(interval * 2, 250);
-    }
-    published.visible('board-projection');
     const board = `/v1/publication-places/${realmId}/threads?kind=discussion&sort=newest&limit=20`;
     const refresh = async (operation: string, options?: CallOptions) => {
       const result = await request(operation, 'GET', board, options);
