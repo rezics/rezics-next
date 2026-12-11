@@ -4943,6 +4943,16 @@ Decision: duplicate mention identities keep the first disclosed row; mixed docum
   body copies, including discarded work. Use shared catalog classification, async-context background attribution
   and the established invisible-MVCC exclusion. No executed growth measurement is claimed here.
 
+### Exact Thread and Post metadata
+
+In each ordinary source snapshot, `read-chain.sql` can return a Thread and its selected Post in one dispatch.
+An opening follows the Thread's actual first Post ID. A requested Post must have that exact ID and belong to the
+selected Thread and route. Each row keeps its native moderation, availability and current head evidence. Both
+modes select metadata only. A separate exact revision probe checks the Post parent, including for catalogue
+and chapter authorizations. Only a later authorized body read may select canonical bytes. Ancestors still require
+a terminal null parent and at most 33 Posts in total. Metered Realm and Subject reads keep their existing point
+dispatch and accounting.
+
 ### Published discussion reply pages
 
 A native post candidate interval with 2–21 keys in one published discussion can use the existing routed metadata
