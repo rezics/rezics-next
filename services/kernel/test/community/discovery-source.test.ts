@@ -4,6 +4,7 @@ import canonicalize from 'canonicalize';
 import { Pool } from 'pg';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { principalCommandIdentity, runCommand } from '../../src/command/command.ts';
+import { configureReceiptKeys, receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { softDeletePost } from '../../src/content/erase-post.ts';
 import { resolveAppeal } from '../../src/content/appeals.ts';
@@ -279,6 +280,7 @@ test('appeal reversal prepares its Realm fence outside the target transaction an
   // One connection makes an accidental nested source/Realm checkout observable.
   const single = new Pool({ ...f.system.database.pool.options, max: 1 });
   try {
+    configureReceiptKeys(single, receiptKeysFor(f.system.database.pool));
     const input = { outcome: 'reverse' as const, statement: 'Independent review' };
     const context = { idempotencyKey: randomUUID(), deadline: Date.now() + 30_000, requestId: randomUUID() };
     const deps = { clock: () => new Date(), pool: single, access: f.system.access };
