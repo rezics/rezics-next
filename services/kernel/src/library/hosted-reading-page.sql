@@ -9,15 +9,13 @@ WITH input AS NOT MATERIALIZED (
   FROM library.hosted_reading AS r, input
   WHERE r.route = input.route AND r.account_id = input.account_id
 ), candidates AS (
-  -- Mixed sort directions require two disjoint ranges on a continuation.
-  (SELECT * FROM scoped WHERE (SELECT after_sequence FROM input) IS NULL
-   ORDER BY activity_sequence DESC, subject_id ASC LIMIT (SELECT page_limit FROM input))
-  UNION ALL
+  -- An issued sequence is positive. The first page admits the entire bigint range.
+  -- Keep each seek bounded even when the cursor shares its sequence with many Subjects.
   (SELECT * FROM scoped WHERE activity_sequence = (SELECT after_sequence FROM input)
      AND subject_id > (SELECT after_subject_id FROM input)
    ORDER BY activity_sequence DESC, subject_id ASC LIMIT (SELECT page_limit FROM input))
   UNION ALL
-  (SELECT * FROM scoped WHERE activity_sequence < (SELECT after_sequence FROM input)
+  (SELECT * FROM scoped WHERE activity_sequence <= COALESCE((SELECT after_sequence FROM input) - 1, 9223372036854775807::bigint)
    ORDER BY activity_sequence DESC, subject_id ASC LIMIT (SELECT page_limit FROM input))
 )
 SELECT subject_id,

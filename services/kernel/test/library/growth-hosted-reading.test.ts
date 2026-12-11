@@ -18,6 +18,8 @@ test('private resume holds one narrow account observation per visit as neighbour
   try {
     const route = 0x54b0;
     const accountId = newId(route);
+    const tiedAccount = newId(route);
+    const maxSequence = '9223372036854775807';
     const actor: AccountActor = {
       kind: 'account',
       accountId,
@@ -38,8 +40,8 @@ test('private resume holds one narrow account observation per visit as neighbour
     await db.admin.query(
       `INSERT INTO access.account
       (route,account_id,kind,state,transaction_id,authn_fenced,minimum_authn_epoch)
-      VALUES ($1,$2,'actor','active',$2,false,1)`,
-      [route, accountId],
+      VALUES ($1,$2,'actor','active',$2,false,1), ($1,$3,'actor','active',$3,false,1)`,
+      [route, accountId, tiedAccount],
     );
     // An independent transaction cannot move the authentication floor until the selection commits.
     await withHostedReadingOwnerHome({ pool }, actor, Date.now() + 10_000, async () => {
@@ -62,18 +64,18 @@ test('private resume holds one narrow account observation per visit as neighbour
       await trace.close();
     }
     const neighbour = (i: number) => '10000000-0000-7000-8000-54b0' + i.toString(16).padStart(8, '0');
-    const page = async (sequence: number | null, after: number | null) => {
+    const page = async (sequence: number | string | null, after: number | null, owner = accountId) => {
       const result = await checkpointPage.run(pool, {
         route,
-        account_id: accountId,
+        account_id: owner,
         after_sequence: sequence === null ? null : String(sequence),
         after_subject_id: after === null ? null : neighbour(after),
         limit: 21,
       });
       return result.map((item) => item.subject_id);
     };
-    // Grow both axes independently in the same home. The requested Subject stays absent.
-    for (const axis of ['accounts', 'checkpoints'] as const) {
+    // Grow each axis independently in the same home. The requested Subject stays absent.
+    for (const axis of ['accounts', 'checkpoints', 'tied checkpoints'] as const) {
       const report = await checkGrowth(db, {
         name: 'Private hosted reading empty resume with unrelated ' + axis,
         scales: [256, 1024, 4096],
@@ -101,9 +103,20 @@ test('private resume holds one narrow account observation per visit as neighbour
             INSERT INTO library.hosted_reading(route,account_id,subject_id,catalogue_id,publication_revision_id,
               occurrence_id,target_post_id,target_revision_id,target_sha256,revision,body_language,activity_sequence)
             SELECT route,account_id,subject_id,$5,$6,$7,$8,$9,decode(repeat('ab',32),'hex'),1,'en',
-              greatest(10,('x'||right(subject_id::text,8))::bit(32)::integer)
+              coalesce($10::bigint, greatest(10,('x'||right(subject_id::text,8))::bit(32)::integer))
             FROM fences`,
-              [route, previous, scale, accountId, newId(route), newId(route), newId(route), newId(route), newId(route)],
+              [
+                route,
+                previous,
+                scale,
+                axis === 'checkpoints' ? accountId : tiedAccount,
+                newId(route),
+                newId(route),
+                newId(route),
+                newId(route),
+                newId(route),
+                axis === 'checkpoints' ? null : maxSequence,
+              ],
             );
           }
         },
@@ -115,6 +128,12 @@ test('private resume holds one narrow account observation per visit as neighbour
             expect(await page(100, 100)).toEqual(Array.from({ length: 21 }, (_, i) => neighbour(99 - i)));
             expect(await page(10, 7)).toEqual([neighbour(8), neighbour(9), neighbour(10)]);
             expect(await page(10, 10)).toEqual([]);
+          } else if (axis === 'tied checkpoints') {
+            const next = (after: number) => Array.from({ length: 21 }, (_, i) => neighbour(after + i + 1));
+            expect(await page(null, null, tiedAccount)).toEqual(next(0));
+            expect(await page(maxSequence, scale - 21, tiedAccount)).toEqual(next(scale - 21));
+            expect(await page(maxSequence, scale, tiedAccount)).toEqual([]);
+            expect(await page(1, 1, tiedAccount)).toEqual([]);
           }
         },
       });
