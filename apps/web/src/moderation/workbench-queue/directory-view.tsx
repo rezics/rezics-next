@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
+import { queueLabel } from './navigation';
 import { moderationDirectoryPage, type ModerationDirectoryPage } from './directory';
 import { workbenchDirectorySearch, workbenchQueueHref, workbenchSearch, type WorkbenchSearch } from './scope';
 
@@ -97,88 +98,71 @@ export function ModerationDirectory({
             <li key={key} className="min-w-0 space-y-3 py-4">
               <div className="min-w-0 space-y-1">
                 <h3 className="break-words font-semibold">{entry.label}</h3>
-                {entry.parent ? (
+                {entry.parent && entry.parent.label !== entry.label ? (
                   <p className="break-words text-sm text-muted-foreground">{entry.parent.label}</p>
                 ) : null}
               </div>
-              <div className="flex min-w-0 flex-wrap gap-2">
-                {entry.queues.map((queue) => {
-                  const label =
-                    queue === 'appeals'
-                      ? m.moderation_workbench_queue_appeals()
-                      : queue === 'resolved'
-                        ? m.moderation_workbench_queue_resolved()
-                        : m.moderation_workbench_queue_reports();
-                  const name = `${entry.label}: ${label}`;
-                  const className = `${control} justify-start`;
-                  if (!allowed)
+              {allowed ? (
+                <div className="flex min-w-0 flex-wrap gap-2">
+                  {entry.queues.map((queue) => {
+                    const label = queueLabel(queue);
+                    const name = `${entry.label}: ${label}`;
+                    const className = `${control} justify-start`;
+                    const next = workbenchSearch({
+                      queue,
+                      order: 'newest',
+                      directory: true,
+                      directoryCursor: search.directoryCursor,
+                      directoryRealm: search.realm,
+                      ...(scope.kind === 'publication'
+                        ? { place: scope.id, ...(entry.parent ? { realm: entry.parent.id } : {}) }
+                        : { scope: 'catalogue' }),
+                    });
                     return (
-                      <Button
+                      <a
                         key={queue}
                         data-moderation-scope
-                        type="button"
-                        variant="outline"
-                        className={className}
-                        disabled
-                        aria-describedby={`${key}-advice`}
                         aria-label={name}
+                        className={buttonVariants({ variant: 'outline', className })}
+                        href={localizeHref(workbenchQueueHref(next))}
+                        onClick={(event) => {
+                          if (!live()) {
+                            event.preventDefault();
+                            return;
+                          }
+                          if (
+                            event.defaultPrevented ||
+                            event.button !== 0 ||
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey
+                          )
+                            return;
+                          event.preventDefault();
+                          onSearch(next);
+                        }}
                       >
                         {label}
-                      </Button>
+                      </a>
                     );
-                  const next = workbenchSearch({
-                    queue,
-                    order: 'newest',
-                    directory: true,
-                    directoryCursor: search.directoryCursor,
-                    directoryRealm: search.realm,
-                    ...(scope.kind === 'publication'
-                      ? { place: scope.id, ...(entry.parent ? { realm: entry.parent.id } : {}) }
-                      : { scope: 'catalogue' }),
-                  });
-                  return (
-                    <a
-                      key={queue}
-                      data-moderation-scope
-                      aria-label={name}
-                      className={buttonVariants({ variant: 'outline', className })}
-                      href={localizeHref(workbenchQueueHref(next))}
-                      onClick={(event) => {
-                        if (!live()) {
-                          event.preventDefault();
-                          return;
-                        }
-                        if (
-                          event.defaultPrevented ||
-                          event.button !== 0 ||
-                          event.metaKey ||
-                          event.ctrlKey ||
-                          event.shiftKey ||
-                          event.altKey
-                        )
-                          return;
-                        event.preventDefault();
-                        onSearch(next);
-                      }}
-                    >
-                      {label}
-                    </a>
-                  );
-                })}
-              </div>
-              {!allowed ? (
-                <p id={`${key}-advice`} role="status">
+                  })}
+                </div>
+              ) : (
+                <p role="status">
                   {entry.viewer.open === 'denied'
                     ? m.moderation_workbench_denied()
                     : m.moderation_directory_unavailable()}
                 </p>
-              ) : null}
+              )}
               {allowed ? (
                 <a
                   className="inline-flex max-w-full items-center break-words px-2 underline underline-offset-4"
                   href={localizeHref(
                     scope.kind === 'publication'
-                      ? entry.parent ? `/realms/${encodeURIComponent(entry.parent.id)}` : '/discussions'
+                      ? entry.parent
+                        ? `/realms/${encodeURIComponent(entry.parent.id)}`
+                        : '/discussions'
                       : '/moderation/catalogue',
                   )}
                   onClick={(event) => {

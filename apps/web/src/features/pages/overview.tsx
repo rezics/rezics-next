@@ -1749,6 +1749,9 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
         subject={{ id: subject, label: value.subjectLabel ?? value.unlabelled }}
         locale={value.locale}
         href={href}
+        {...(kind === 'discussion' && !value.account && !value.realm && value.context?.population.kind !== 'realm'
+          ? { questionsHref: viewHref(value, 'questions') }
+          : {})}
         {...(value.currentHref !== undefined ? { currentHref: value.currentHref } : {})}
         paged={paged}
         {...(readingOverview && kind === 'review'

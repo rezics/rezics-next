@@ -31,7 +31,6 @@ import { Tags, ChartNoAxesCombined, FileText } from 'lucide-react';
 import { subjectPurchaseRegions } from './-subject-purchase';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { myLogsNavigation } from '../library/my-logs';
-import { threadsNavigation } from '../threads/navigation';
 import { zonesNavigation } from '../features/zones/manage/navigation';
 import { catalogueNavigation } from '../features/catalogue/navigation';
 import { importReviewNavigation } from '../features/import-review/navigation';
@@ -51,7 +50,6 @@ const performanceAmbient = createPerformanceAmbient();
 export const commerceNavigation = createNavigation([
   ...contextsNavigation,
   ...myLogsNavigation,
-  ...threadsNavigation,
   ...zonesNavigation,
   ...catalogueNavigation,
   ...importReviewNavigation,

@@ -1,9 +1,19 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseBrief, pathsOverlap, readRiskOwnership } from './briefs.ts';
-import { classifyTask, parseRouting, readRouting, routeTask } from './routing.ts';
-import { brief, markdown } from './test-support.ts';
+import {
+  admissionProfiles,
+  checkAutomaticRouting,
+  classifyTask,
+  parseRouting,
+  readRouting,
+  routeTask,
+} from './routing.ts';
+import { agentAdapter } from './agents.ts';
+import { resolverFallbacks, resolverProfile } from './train-resolver.ts';
+import { checkLiveConfiguration } from '../scripts/cp-config-smoke.ts';
+import { brief, fixturePool, markdown, temporaryDirectory } from './test-support.ts';
 
 const ownership = readRiskOwnership(join(import.meta.dir, '../risk-areas.json'));
 const table = readRouting(join(import.meta.dir, '../routing.json'));
@@ -20,13 +30,79 @@ test('risk ownership intersects declared globs, including a broad claim and zero
   );
   expect(classifyTask(risk)).toBe('claim');
 });
-test('routing uses observable features and task sequence; retry sequence does not rerandomize the experiment', () => {
-  expect(routeTask(brief(), 1, table).profile.model).toBe('grok-4.7');
-  expect(routeTask(brief(), 2, table).profile.model).toBe('grok-4.7');
-  expect(routeTask(brief(), 3, table).profile).toMatchObject({ model: 'gpt-6-luna', effort: 'high' });
-  expect(routeTask(brief(), 4, table).profile.model).toBe('grok-4.7');
-  expect(routeTask(brief(), 3, table).experiment).toBe('implementation-model');
-  expect(routeTask(brief(), 3, table).tableVersion).toBe(table.version);
+
+test('tracked routes keep every automatic class, retry, proof and consultation on Astra', () => {
+  const high = { cli: 'codex', model: 'gpt-6.3-astra', poolClass: 'codex', effort: 'high' };
+  const medium = { ...high, effort: 'medium' };
+  expect(table.version).toBe('8');
+  expect(() => checkAutomaticRouting(table)).not.toThrow();
+  expect(table.experiments).toEqual([]);
+  expect(table.consultation).toEqual(medium);
+  expect(agentAdapter('codex').supportsConsultation!(table.consultation)).toBe(true);
+  expect(agentAdapter('codex').supportsConsultation!({ ...table.consultation, effort: 'high' })).toBe(false);
+  expect(resolverProfile).toEqual(high);
+  expect(resolverFallbacks(table)).toEqual([]);
+  const expected = {
+    implementation: high,
+    interface: high,
+    'bulk-text': medium,
+    claim: high,
+    specification: medium,
+    'critical-path': { ...high, effort: 'xhigh' },
+    research: high,
+  };
+  for (const kind of Object.keys(expected) as (keyof typeof expected)[]) {
+    const contract =
+      kind === 'critical-path'
+        ? { ...brief(), criticalPath: true, inseparable: true, waiting: ['dependent'] }
+        : { ...brief(), kind };
+    expect(admissionProfiles(contract, table)).toEqual({ first: expected[kind], fallbacks: [] });
+    expect(table.classes[kind].fallbacks ?? []).toEqual([]);
+  }
+  expect(admissionProfiles({ ...brief(), kind: 'verification' }, table)).toEqual({ first: high, fallbacks: [] });
+  expect(() => routeTask({ ...brief(), kind: 'mechanical' }, 1, table)).toThrow('without a model');
+});
+
+test('live policy detects stale overrides while versioned tables retain experiment and pin semantics', () => {
+  const legacy = { ...table.classes.implementation.first, model: 'gpt-6-luna' };
+  const current = table.classes.implementation.first;
+  const experiment = { name: 'past', class: 'implementation', open: true, profiles: [current, legacy] };
+  const prior = parseRouting({ ...table, version: 7, experiments: [experiment] });
+  expect(routeTask(brief(), 2, prior)).toMatchObject({ profile: legacy, experiment: 'past', tableVersion: '7' });
+  expect(routeTask(brief(), 3, prior).profile).toEqual(current);
+  expect(routeTask({ ...brief(), model: 'gpt-6.1-sol' }, 2, prior).experiment).toBeNull();
+  expect(() => checkAutomaticRouting(prior)).toThrow('experiments[0].profiles[1]');
+  prior.experiments[0]!.open = false;
+  expect(() => checkAutomaticRouting(prior)).not.toThrow();
+  prior.classes.research.first = legacy;
+  expect(() => checkAutomaticRouting(prior)).toThrow('classes.research.first');
+  prior.classes.research.first = current;
+  prior.classes.claim.fallbacks = [{ ...current, cli: 'cursor' }];
+  expect(() => checkAutomaticRouting(prior)).toThrow('classes.claim.fallbacks[0]');
+  expect(() => checkAutomaticRouting({ ...table, consultation: legacy })).toThrow('consultation');
+  expect(() => checkAutomaticRouting({ ...table, consultation: current })).toThrow('consultation.effort');
+});
+
+test('config smoke checks the effective local routing override without rewriting it', () => {
+  const temp = temporaryDirectory();
+  try {
+    const localFile = join(temp.path, 'local.json');
+    const routingFile = join(temp.path, 'routing.json');
+    writeFileSync(localFile, JSON.stringify({ version: 1, pools: [fixturePool()], routingFile }));
+    const check = () => checkLiveConfiguration({ localFile, env: { GOAL_MAIN_CHECKOUT: temp.path } });
+    const local = { ...table, version: 24 };
+    writeFileSync(routingFile, JSON.stringify(local));
+    expect(check().routingFile).toBe(routingFile);
+    const stale = JSON.stringify({ ...local, consultation: { ...table.consultation, model: 'gpt-6.1-sol' } });
+    writeFileSync(routingFile, stale);
+    expect(check).toThrow(`${routingFile}: consultation must select Codex gpt-6.3-astra`);
+    expect(readFileSync(routingFile, 'utf8')).toBe(stale);
+  } finally {
+    temp.close();
+  }
+});
+
+test('routing uses observable features', () => {
   expect(classifyTask({ ...brief(), hostileInput: true })).toBe('claim');
   expect(classifyTask({ ...brief(), citesSources: true })).toBe('claim');
   expect(classifyTask({ ...brief(), criticalPath: true, inseparable: true, waiting: ['dependent'] })).toBe(
@@ -66,6 +142,8 @@ test('a research brief stays research when it cites sources or names risk areas'
 
 test('malformed routing fails with the responsible field named', () => {
   const valid = JSON.parse(readFileSync(join(import.meta.dir, '../routing.json'), 'utf8'));
+  valid.classes.implementation.fallbacks = [{ ...valid.classes.implementation.first }];
+  valid.experiments = [{ name: 'example', class: 'claim', open: true, profiles: [valid.classes.claim.first] }];
   const cases: [string, (table: Record<string, any>) => void][] = [
     ['classes.implementation.maxMs', (table) => (table.classes.implementation.maxMs = Infinity)],
     ['classes.implementation.maxSteps', (table) => (table.classes.implementation.maxSteps = '300')],

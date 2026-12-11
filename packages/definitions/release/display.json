@@ -121,10 +121,24 @@
       "zh-Hant": "以地點表示的具名行政區域，與其中的活動場所分別識別。"
     },
     "schema:City": {
-      "en": "A city with a distinct name and identity in the geographic catalogue."
+      "de": "Eine Stadt mit eigenem Namen und eigener Identität im geografischen Katalog.",
+      "en": "A city with a distinct name and identity in the geographic catalogue.",
+      "es": "Una ciudad con nombre e identidad propios en el catálogo geográfico.",
+      "fr": "Une ville ayant un nom et une identité propres dans le catalogue géographique.",
+      "ja": "地理カタログで固有の名称を持ち、個別に識別される都市です。",
+      "ko": "지리 목록에서 고유한 이름과 식별 정보를 갖는 도시입니다.",
+      "zh-Hans": "在地理目录中有独立名称和标识的城市。",
+      "zh-Hant": "在地理目錄中有獨立名稱和識別碼的城市。"
     },
     "schema:Country": {
-      "en": "A named country represented as an administrative place."
+      "de": "Ein benanntes Land, das als Verwaltungsgebiet dargestellt wird.",
+      "en": "A named country represented as an administrative place.",
+      "es": "Un país con nombre representado como área administrativa.",
+      "fr": "Un pays nommé représenté comme une zone administrative.",
+      "ja": "行政区域として表す名称のある国です。",
+      "ko": "행정 구역으로 나타낸 이름 있는 국가입니다.",
+      "zh-Hans": "以行政区表示的具名国家。",
+      "zh-Hant": "以行政區表示的具名國家。"
     },
     "schema:Event": {
       "de": "Ein zeitlich bestimmtes Ereignis mit eigener Identität, getrennt von Ort und Beteiligten.",

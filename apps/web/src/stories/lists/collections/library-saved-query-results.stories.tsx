@@ -165,7 +165,7 @@ export const MetadataAndDeleteReturn: Story = {
     const row = context.canvasElement.querySelector<HTMLElement>(`[data-collection-row="${savedQueryManagedId}"]`)!;
     await expect(row).toBeVisible();
     await expect(canvas.queryByText(m.library_collections_page_empty())).toBeNull();
-    const open = within(row).getByRole('link', { name: m.library_collection_open() });
+    const open = within(row).getByRole('link', { name: 'Weekend reading' });
     await expect(open).toHaveAttribute(
       'href',
       `/${getLocale()}/collections/${savedQueryManagedId}?${new URLSearchParams({ returnTo: directory })}`,

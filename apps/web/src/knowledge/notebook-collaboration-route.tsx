@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { operationIsAdmitted, useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
-import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
 import { useSession } from '../session/query';
@@ -196,7 +195,6 @@ export function KnowledgeCollaborationNotebookRoute({ notebookId }: { notebookId
   const returning = useKnowledgeNavigationReturn();
   const management = useMemo(() => (visit ? managementOperations(visit) : null), [visit]);
   const navigation = useMemo(() => (visit ? navigationOperations(visit) : null), [visit]);
-  const options = { locale };
   if (pending && visit && navigation) {
     return (
       <KnowledgeNavigationEntry
@@ -212,6 +210,7 @@ export function KnowledgeCollaborationNotebookRoute({ notebookId }: { notebookId
     return (
       <KnowledgeNavigationRoute
         notebookId={notebookId}
+        notebookTitle={read?.state === 'ready' && read.role === 'owner' && visit ? read.title : undefined}
         collaborationActions={
           read?.state === 'ready' && read.role === 'owner' && visit && management ? (
             <KnowledgeNotebookCollaborationPanel
@@ -233,16 +232,8 @@ export function KnowledgeCollaborationNotebookRoute({ notebookId }: { notebookId
       access="available"
       operations={navigation}
       returning={returning}
-      actions={
-        <div className="space-y-1">
-          <h2 className="break-words text-base font-semibold">{read.title}</h2>
-          <p className="text-sm text-muted-foreground">
-            {read.role === 'reader'
-              ? m.knowledge_collaboration_read_only({}, options)
-              : m.knowledge_collaboration_editor({}, options)}
-          </p>
-        </div>
-      }
+      notebookTitle={read.title}
+      role={read.role}
     />
   );
 }

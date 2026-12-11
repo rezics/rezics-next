@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { queueViewports } from './fixtures';
+import { openModerationTasks } from './workspace';
 import { m } from '../../../paraglide/messages.js';
 import { workbenchSearch } from '../../../moderation/workbench-queue/scope';
 import type { Appeal } from '../../../moderation/appeals-read';
@@ -112,7 +113,7 @@ export const LaterWindowCaseReturn: Story = {
     const view = within(canvasElement);
     await expect(view.getByText('Community help and discussion')).toBeVisible();
     await expect(view.getByText(m.moderation_admission_current())).toBeVisible();
-    const row = within(view.getByRole('listitem'));
+    const row = within(canvasElement.querySelector<HTMLElement>('[data-workbench-frame] li')!);
     await expect(
       row.getByText('Repeated private messages were posted after the author asked for them to stop.'),
     ).toBeVisible();
@@ -153,6 +154,46 @@ const selectedAppeal: Appeal = {
   canResolve: true,
 };
 
+export const ReviewAppeals: Story = {
+  args: {
+    page: {
+      ...emptyPage,
+      search: workbenchSearch({ place: placeId, tab: 'appeals', publicationKind: 'review' }),
+      boards: [{ id: placeId, title: 'Readers across languages' }],
+      cases: [
+        {
+          id: selectedAppeal.id,
+          kind: 'appeal',
+          target: selectedAppeal.decision.target!,
+          decisionId: selectedAppeal.decisionId,
+          statement: selectedAppeal.statement,
+          reason: null,
+          evidence: null,
+          outcome: null,
+          createdAt: selectedAppeal.createdAt,
+        },
+      ],
+    },
+    onRefresh: fn(async () => {}),
+  },
+  play: async ({ canvasElement, args }) => {
+    const view = within(canvasElement);
+    await expect(view.getByRole('heading', { name: m.moderation_workbench_queue_appeals(), level: 1 })).toBeVisible();
+    await expect(view.getByRole('button', { name: m.realm_board_purpose_reviews() })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await userEvent.click(view.getByRole('button', { name: m.moderation_queue_refresh() }));
+    await expect(args.onRefresh).toHaveBeenCalledTimes(1);
+    const tasks = await openModerationTasks(canvasElement);
+    await expect(tasks.getByRole('link', { name: m.moderation_signals_title() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/moderation/publication-signals/${placeId}?publicationKind=review`),
+    );
+    if (window.matchMedia('(max-width: 767px)').matches) await userEvent.keyboard('{Escape}');
+  },
+};
+
 export const SelectedAppeal: Story = {
   args: {
     page: {
@@ -188,6 +229,23 @@ export const SelectedAppeal: Story = {
     await expect(destination.searchParams.has('case')).toBe(false);
     await expect(canvasElement.innerHTML).not.toContain(selectedAppeal.appellantId);
     await expect(canvasElement.innerHTML).not.toContain('private-illustrative-appeal-session');
+    const draft = view.getByRole('textbox', { name: m.moderation_statement_label() });
+    await waitFor(() => expect(draft).toBeEnabled());
+    const reason = 'The address belongs to the public event office.';
+    await userEvent.type(draft, reason);
+    const tasks = await openModerationTasks(canvasElement);
+    await expect(tasks.getByRole('link', { name: m.moderation_workbench_history() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`case=${selectedAppeal.id}`),
+    );
+    if (window.matchMedia('(max-width: 767px)').matches) await userEvent.keyboard('{Escape}');
+    else await userEvent.click(view.getByRole('button', { name: m.shell_collapse_navigation() }));
+    await waitFor(() =>
+      expect(canvasElement.ownerDocument.querySelector('[data-shell-context-navigation]')).toBeNull(),
+    );
+    await expect(view.getByRole('textbox', { name: m.moderation_statement_label() })).toHaveValue(reason);
+    if (!window.matchMedia('(max-width: 767px)').matches)
+      await userEvent.click(view.getByRole('button', { name: m.shell_expand_navigation() }));
   },
 };
 
@@ -213,17 +271,23 @@ export const RealmReports: Story = {
       ],
     },
     queueWindow: { previous: true, refresh: true, first: true },
+    onWindowMove: fn(),
   },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.moderation_scope_realm_reports())).toBeVisible();
     await expect(view.getByText('The Realm introduction links to unrelated advertisements.')).toBeVisible();
-    await expect(view.queryByRole('button', { name: m.moderation_workbench_queue_appeals() })).not.toBeInTheDocument();
+    await expect(view.getByRole('heading', { name: m.moderation_workbench_queue_reports(), level: 1 })).toBeVisible();
     const link = view.getByRole('link', { name: m.moderation_workbench_open_case({ id: communityReportId }) });
     const href = new URL(link.getAttribute('href')!, window.location.origin);
     await expect(href.searchParams.get('scope')).toBe('realm');
     await expect(href.searchParams.get('container')).toBe('selected-realm');
     await expect(href.searchParams.get('cursor')).toBe('realm-report-window');
+    const tasks = await openModerationTasks(canvasElement);
+    await expect(tasks.getByRole('link', { name: m.moderation_workbench_queue_resolved() })).toBeVisible();
+    await expect(tasks.queryByRole('link', { name: m.moderation_workbench_queue_appeals() })).toBeNull();
+    await expect(tasks.queryByRole('link', { name: m.moderation_signals_title() })).toBeNull();
+    if (window.matchMedia('(max-width: 767px)').matches) await userEvent.keyboard('{Escape}');
   },
 };
 
@@ -238,7 +302,8 @@ export const RealmReportsDenied: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.moderation_scope_realm_reports())).toBeVisible();
-    await expect(view.getByRole('status')).toHaveTextContent(m.moderation_workbench_denied());
+    await expect(view.getByText(m.moderation_workbench_denied())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-shell-context-navigation]')).toBeNull();
     await expect(
       view.queryByRole('link', { name: m.moderation_workbench_open_case({ id: communityReportId }) }),
     ).not.toBeInTheDocument();

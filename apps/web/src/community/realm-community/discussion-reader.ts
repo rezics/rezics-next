@@ -1,0 +1,127 @@
+import type { KernelClient, PublicationThreadsResponse } from '@rezics/client';
+import { checkDocument } from '@rezics/document';
+import { documentExcerpt } from '../../features/pages/document-excerpt';
+import { readPageAuthors } from '../../identity/read';
+import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
+import { problemCode } from '../../kernel/problem-code';
+import type { DiscussionPage } from '../../threads/publication-discussions';
+import { isPublicationScopeId } from '../../threads/publication-scope';
+import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
+
+const limit = 20;
+type NativeDiscussion = PublicationThreadsResponse['threads'][number];
+export type RealmDiscussionPage =
+  | (Extract<DiscussionPage, { state: 'ready' }> & { realmId: string; realmTitle: string })
+  | { state: 'unavailable' | 'denied' | 'expired' | 'closed' };
+
+function project(realmId: string, row: NativeDiscussion) {
+  if (
+    row.placeId !== realmId ||
+    row.kind !== 'discussion' ||
+    !isPublicationScopeId(row.id) ||
+    !isPublicationScopeId(row.authorId) ||
+    !isPublicationScopeId(row.boardId) ||
+    typeof row.createdAt !== 'string' ||
+    !Number.isFinite(Date.parse(row.createdAt)) ||
+    (row.title !== null && (typeof row.title !== 'string' || row.title.length > 1024)) ||
+    row.firstPost?.threadId !== row.id ||
+    ('boardId' in row.firstPost && row.firstPost.boardId !== row.boardId)
+  )
+    throw new TypeError('Invalid Realm discussion');
+  const body = row.firstPost.availability === 'available' ? row.firstPost.body : undefined;
+  return {
+    id: row.id,
+    title: row.title,
+    authorId: row.authorId,
+    createdAt: row.createdAt,
+    excerpt: checkDocument(body) ? documentExcerpt(body, 280).text : '',
+  };
+}
+
+/** Only an admitted Realm and its exact publication place can supply this page. */
+export async function readRealmDiscussions(
+  client: KernelClient,
+  realmId: string,
+  search: RealmDiscussionSearch,
+  signal: AbortSignal,
+): Promise<RealmDiscussionPage> {
+  if (!realmPlace(realmId)) return { state: 'denied' };
+  if (search.expired || (search.cursor !== undefined && !discussionCursor(search.cursor))) return { state: 'expired' };
+  const fetch = { cache: 'no-store', redirect: 'manual', signal } as const;
+  try {
+    signal.throwIfAborted();
+    const [identity, result] = await Promise.all([
+      client.realms({ realmId }).get({ fetch }),
+      client['publication-places']({ placeId: realmId }).threads.get({
+        query: {
+          kind: 'discussion',
+          sort: search.sort === 'hot' ? 'hot' : 'newest',
+          ...(search.cursor ? { cursor: search.cursor } : {}),
+          limit,
+        },
+        fetch,
+      }),
+    ]);
+    signal.throwIfAborted();
+    for (const response of [identity, result]) {
+      if (response.error && isPlatformClosedProblem(response.status, response.error.value)) return { state: 'closed' };
+      if ([401, 403, 404].includes(response.status)) return { state: 'denied' };
+    }
+    const realm = identity.data?.realm;
+    if (
+      identity.error ||
+      identity.status !== 200 ||
+      realm?.realmId !== realmId ||
+      realm.state !== 'active' ||
+      typeof realm.title !== 'string' ||
+      !realm.title
+    )
+      return { state: 'unavailable' };
+    if (search.cursor && result.status === 400 && problemCode(result.error) === 'invalid_cursor')
+      return { state: 'expired' };
+    const page = result.data;
+    if (
+      result.status !== 200 ||
+      result.error ||
+      page?.placeId !== realmId ||
+      !Array.isArray(page.pinnedThreads) ||
+      page.pinnedThreads.length > (search.cursor ? 0 : 5) ||
+      !Array.isArray(page.threads) ||
+      page.threads.length > limit ||
+      (page.next !== null && (!discussionCursor(page.next) || page.next === search.cursor))
+    )
+      return { state: 'unavailable' };
+
+    // Validate even repeated IDs before suppressing a pin also found in the ordinary window.
+    const seen = new Set<string>();
+    function rows(entries: readonly NativeDiscussion[]) {
+      return entries.flatMap((entry) => {
+        const row = project(realmId, entry);
+        if (seen.has(row.id)) return [];
+        seen.add(row.id);
+        return [row];
+      });
+    }
+    const pinnedThreads = rows(page.pinnedThreads);
+    const threads = rows(page.threads);
+    const authors = await readPageAuthors(
+      client,
+      [...pinnedThreads, ...threads].map((row) => row.authorId),
+      signal,
+    );
+    signal.throwIfAborted();
+    return {
+      state: 'ready',
+      realmId,
+      realmTitle: realm.title,
+      pinnedThreads,
+      threads,
+      next: page.next,
+      authors,
+      now: new Date().toISOString(),
+    };
+  } catch (error) {
+    signal.throwIfAborted();
+    return { state: isPlatformClosedError(error) ? 'closed' : 'unavailable' };
+  }
+}

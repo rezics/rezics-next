@@ -161,6 +161,30 @@ stored verification state alone do not establish the final public-page outcome.
 
 A handle lookup resolves only the account's current spelling from an active claim, and a fenced account exposes no biography or links on public reads.
 
+### Accounts directory
+
+The account menu opens `/accounts`. Show the current person, Settings (`#account`) and their verification
+status together, even with no memberships or responsibilities. The status page links to `#verification` and
+the personal detail page links to `#profile` for editing. A separate [review entry](../apps/web/src/account-verification/README.md)
+requires the current reviewer decision. Never make the directory wait for it.
+
+On a wide canvas the personal identity and its links sit beside the directory of organizations and
+responsibilities. Stack the identity first when the canvas narrows. Keep refresh with the page heading.
+Show software account actions after the people and organizations they can affect.
+
+On desktop and phone, keep each identity with its relationship, public handle when available and an explicit
+detail destination only when admitted. Opening an organization keeps the same signed-in person. Read the target
+again before offering changes. Keep possible deletion blockers on the affected rows, including an unnamed
+responsibility while creation or transfer settles. Reconciliation grants no management link. Only offer
+organization creation with positive exposure and an available Auth destination. Auth owns software account
+creation and opening.
+
+Opening a detail page carries the two optional directory positions as `fromOrganizations` and `fromOperators`,
+each bounded like its source cursor. The detail read uses only its own roster and responsibility cursors.
+The **All your accounts** link returns to the localized directory at those positions, which are read again with the current
+credential. A new visit starts without inferred Previous links. The [routed examples](../apps/web/src/stories/account/account-access/accounts.stories.tsx)
+use the same guarded route for initial loading, denial, failure, ordinary access and review.
+
 ### Managed-account detail presentation
 
 Standalone native reads have ten-second decoding deadlines with cancellation. Optional exposure gets two seconds;
@@ -168,8 +192,8 @@ failure returns unknown, preserving readable inventory and localized recovery.
 
 Feeds retain eight admitted prior cursors plus current per feed, each at most 4096 characters, only in the
 mounted locale/target/reader visit. Router search navigation preserves the visit. Next/Previous/First
-use one native replacement read, at most 20 rows/feed; inventory retains one optional exposure read. No extra bodies,
-reads, prefetch, totals or storage. Previous rereads an admitted predecessor; direct addresses invent
+use one native replacement read with at most 20 rows per feed. Inventory retains one optional exposure read.
+Paging adds no evidence reads, prefetch, totals or storage. Previous rereads an admitted predecessor; direct addresses invent
 none. First removes only the selected cursor. Each admitted feed move replaces that feed's rows, including an empty
 terminal page; failed movement preserves its rows and coordinates. After an admitted terminal Next, Next remains visible
 but disabled while Previous and First remain enabled. Refresh/failure preserve history; Retry rereads the failed target,
@@ -181,17 +205,11 @@ Settings' closed current-human viewer/navigation observations admit detail only 
 management of an active, unfenced responsibility target. Concealed targets have no destination; reconciling holds
 are coordination evidence. Accounts illustrative directory fixtures follow that installed observation: admitted
 navigation for current visible managed targets, and concealed or unavailable navigation for reconciling
-coordination evidence; existing phone, window-navigation and read-recovery cases cover those modes. Optional
-preparation failure preserves independently readable inventory with unavailable navigation. Detail `authActions`
-retains authority. A selected URL supplies only an account identity: the existing session-bound native management
-GET establishes current admission before detail or actions are shown. Directory links consume native `navigation`,
-never membership role or a responsibility hold as authority. The existing Web HTTP response schemas accept the
-additive viewer/navigation fields until Content's serial client publication; no handwritten client declaration or
-authority override is introduced. Content's serial publisher derives the generated envelope and installed
-callable/root from mounted Kernel; no handwritten mirrors or overrides. Until installation, directory identities
-stay unlinked. Then finish independent replacement, cursor-free restart and admitted detail/back navigation;
-transport/rendering/growth acceptance remains deferred. First duplicate wins; Next replaces its selected feed;
-failed cursor-free restart retries exactly. Settings inventory exposes Next, Previous and First for each feed;
+coordination evidence. Optional preparation failure preserves independently readable inventory with unavailable
+navigation. A selected URL conveys no authority. The existing session-bound native management GET establishes
+current admission before detail or actions are shown. Directory links consume native `navigation`. Detail
+`authActions` retains authority. First duplicate wins. Next replaces its selected feed and a failed cursor-free
+restart retries exactly. Settings inventory exposes Next, Previous and First for each feed;
 its mounted reader retains only eight admitted predecessors and the current coordinate. Failed movement leaves
 accepted rows and coordinates intact; full inventory refresh resets coordinates only on admission and fences older
 feed responses. Keyboard movement hands focus to its feed heading only while the original activator owns it.

@@ -5,7 +5,6 @@ import { createNavigation, type NavigationSession } from '../../shell/navigation
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PatternStory } from '../page';
-import { threadsNavigation } from '../../threads/navigation';
 import { catalogueNavigation } from '../../features/catalogue/navigation';
 import { importReviewNavigation } from '../../features/import-review/navigation';
 import { communityNavigation } from '../../community/navigation';
@@ -22,7 +21,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const contributions = createNavigation([
-  ...threadsNavigation,
   ...catalogueNavigation,
   ...importReviewNavigation,
   ...communityNavigation,
