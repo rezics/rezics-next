@@ -1,10 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import {
-  HostedBookVisitView,
-  hostedBookNavigationForRouter,
-  parseHostedBookSearch,
-  readHostedBookVisit,
-} from '../books/reader/route';
+import { HostedBookVisitView, hostedBookNavigationForRouter } from '../books/reader/route';
+import { parseHostedBookSearch } from '../books/reader/address';
+import { readHostedBookVisit } from '../books/reader/native-visit';
 import type { BookChapterPage } from '../books/reader/source';
 import { HostedReaderProgress } from '../books/reader/progress';
 import { DownloadedBookChapters } from '../books/reader/downloaded-chapters';

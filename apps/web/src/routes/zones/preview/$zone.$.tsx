@@ -10,17 +10,19 @@ function matchPreview(kind: string, path = '') {
   return zone && page ? { zone, page } : undefined;
 }
 
+async function readPreviewTitle(kind: string, path: string | undefined) {
+  if (!import.meta.env.DEV) throw notFound();
+  const { findZonePreview } = await import('../../../zones/previews/preview-zones');
+  const zone = findZonePreview(kind);
+  const page = zone?.pages.get(path ?? '');
+  if (!zone || !page) throw notFound();
+  return page.title === zone.name ? `${zone.name} Zone sample` : `${page.title} · ${zone.name} Zone sample`;
+}
+
 export const Route = createFileRoute('/zones/preview/$zone/$')({
-  beforeLoad: ({ params }) => {
-    if (!matchPreview(params.zone, params._splat)) throw notFound();
-  },
-  head: ({ params }) => {
-    const match = matchPreview(params.zone, params._splat);
-    if (!match) return {};
-    const { zone, page } = match;
-    const title = page.title === zone.name ? `${zone.name} Zone sample` : `${page.title} · ${zone.name} Zone sample`;
-    return { meta: [{ title }, { name: 'robots', content: 'noindex, nofollow' }] };
-  },
+  loader: ({ params }) => readPreviewTitle(params.zone, params._splat),
+  head: ({ loaderData }) =>
+    loaderData ? { meta: [{ title: loaderData }, { name: 'robots', content: 'noindex, nofollow' }] } : {},
   component: ZoneSampleRoute,
 });
 

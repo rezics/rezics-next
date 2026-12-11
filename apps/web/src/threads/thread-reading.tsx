@@ -20,7 +20,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
-import type { ThreadReadingPost } from '../routes/threads/$id_.$slug';
+import type { ThreadReadingPost } from './thread-page-view';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { currentPollDirectoryViewer, usePollDirectoryAdmission } from '../community/realm-community/polls-admission';
 import { m } from '../paraglide/messages.js';

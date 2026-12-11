@@ -4,7 +4,7 @@ import { fromPlainText } from '@rezics/document';
 import { ThreadReading } from '../../../threads/thread-reading';
 import { AuthoringDepartureProvider } from '../../../threads/authoring-departure';
 import type { ThreadPost } from '../../../threads/thread-page';
-import { ThreadReadingHeader, ThreadReadingPost } from '../../../routes/threads/$id_.$slug';
+import { ThreadReadingHeader, ThreadReadingPost } from '../../../threads/thread-page-view';
 import { threadPageQuery, threadPersonalQuery } from '../../../threads/thread-queries';
 import { useSession } from '../../../session/query';
 import { SignInPrompt } from '../../../threads/composer';

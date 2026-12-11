@@ -15,7 +15,8 @@ import accountsRecording from '../src/kernel/recorded/accounts.json';
 
 const root = join(import.meta.dir, '../src');
 const board = await readFile(join(root, 'routes/boards/$id.tsx'), 'utf8');
-const thread = await readFile(join(root, 'routes/threads/$id_.$slug.tsx'), 'utf8');
+const threadRoute = await readFile(join(root, 'routes/threads/$id_.$slug.tsx'), 'utf8');
+const thread = await readFile(join(root, 'threads/thread-page-view.tsx'), 'utf8');
 const threadCaller = await readFile(join(root, 'threads/thread-page-caller.tsx'), 'utf8');
 const community = await readFile(join(root, 'threads/board-community.tsx'), 'utf8');
 const feed = await readFile(join(root, 'threads/board-feed.tsx'), 'utf8');
@@ -113,7 +114,7 @@ test('scrolling a thread at 390 shows the shell header once, at the top of the v
 
 test('each route has one initial page source; an explicit thread refresh preserves the current cursor and credentials', () => {
   const boardLoader = board.slice(board.indexOf('loader: async'), board.indexOf('head:'));
-  const threadLoader = thread.slice(thread.indexOf('loader: async'), thread.indexOf('head:'));
+  const threadLoader = threadRoute.slice(threadRoute.indexOf('loader: ({'), threadRoute.indexOf('head:'));
   const refresh = thread.slice(
     thread.indexOf('async function refreshThreadPage('),
     thread.indexOf('function SharePost'),
