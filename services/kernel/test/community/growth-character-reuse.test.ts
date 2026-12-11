@@ -232,13 +232,25 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
           JSON.stringify({
             axis: axis.name,
             initial,
-            samples: report.samples.map(({ scale, cost, seeding }) => ({
+            samples: report.samples.map(({ scale, cost, seeding, statementRepetitions }) => ({
               scale,
               rows: cost.rows,
               blocks: cost.blocks,
               statements: cost.statements,
               requestBytes: cost.requestBytes,
               responseBytes: cost.responseBytes,
+              // First accepted repetition, alongside the distribution's aggregate.
+              // Expose plan cost and physical relation names only.
+              largestReads: statementRepetitions[0]!
+                .toSorted((a, b) => b.rows - a.rows)
+                .slice(0, 4)
+                .map(({ count, rows, blocks, node, relationIdentities }) => ({
+                  count,
+                  rows,
+                  blocks,
+                  node,
+                  relations: relationIdentities?.filter(({ kind }) => kind === 'relation').map(({ name }) => name),
+                })),
               seeding,
             })),
           }),
