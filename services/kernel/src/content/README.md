@@ -3948,6 +3948,9 @@ The outer native command boundary in `discovery-mutation.ts` commits preparation
 actor/action/receipt intent before entering any source mutation. The opaque intent hashes the native identity,
 command kind/key/digest and exact source; the journal stores no actor, credentials or submitted body. Preparation
 checks the original command's completion only after current authorization, so an authorized replay adds no fence.
+A probe that finds a completed command, a non-qualifying source such as a reply, or an existing generation rolls
+back its transaction before returning. This discards any provisional governance attribution. The original
+executor still checks fresh authority and records actual governance use with the committed mutation.
 Each generation binds the native security revision, contribution version and original Realm epoch. Board takedown
 binds the current same-home Realm epoch and emits an exact board-version fact, never scans its threads.
 
