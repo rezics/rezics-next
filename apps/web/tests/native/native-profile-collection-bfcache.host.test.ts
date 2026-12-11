@@ -117,7 +117,13 @@ async function verifyPersistedWithdrawal(stack: NativeWebStack, auth: NativeAuth
       expect((await anonymous.cookies(stack.web)).some((cookie) => cookie.name === SESSION_COOKIE)).toBe(false);
       const observer = await anonymous.newPage();
       observer.setDefaultTimeout(20_000);
-      await installProfileCollectionProbe(observer, { origin: profile.origin, collectionPath, title, description });
+      await installProfileCollectionProbe(observer, {
+        profileHref: profile.href,
+        profileName: nativeProfileName,
+        collectionPath,
+        title,
+        description,
+      });
       const listed = observer.locator('[data-slot="account-collections"]');
       const row = listed.getByRole('link', { name: title, exact: true });
 
@@ -128,6 +134,7 @@ async function verifyPersistedWithdrawal(stack: NativeWebStack, auth: NativeAuth
       expect(await row.getAttribute('href')).toBe(collectionPath);
       const overview = await observeProfileCollectionDocument(observer);
       if (!overview) throw new Error('The overview document has no observation token');
+      expect(overview.settledOverview).toBe(true);
       expect(overview.surfaces.row.exposed).toBe(true);
       expect(overview.surfaces.description.exposed).toBe(true);
 

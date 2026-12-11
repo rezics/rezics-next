@@ -1,4 +1,4 @@
-import type { Page } from 'playwright';
+import { errors, type Page } from 'playwright';
 
 type Surface = { present: boolean; exposed: boolean };
 type CollectionSurfaces = { row: Surface; description: Surface; next: Surface };
@@ -15,6 +15,7 @@ type Observation = {
   token: string;
   initialPath: string;
   event: PageShow | null;
+  settledOverview: boolean;
   surfaces: CollectionSurfaces;
   notRestoredReasons: unknown;
 };
@@ -31,10 +32,10 @@ declare global {
 
 export function installProfileCollectionProbe(
   page: Page,
-  fixture: { origin: string; collectionPath: string; title: string; description: string },
+  fixture: { profileHref: string; profileName: string; collectionPath: string; title: string; description: string },
 ) {
-  return page.addInitScript(({ origin, collectionPath, title, description }) => {
-    if (window !== window.top || location.origin !== origin) return;
+  return page.addInitScript(({ profileHref, profileName, collectionPath, title, description }) => {
+    if (window !== window.top || location.origin !== new URL(profileHref).origin) return;
     const token = crypto.randomUUID();
     const path = () => location.pathname + location.search + location.hash;
     const initialPath = path();
@@ -52,21 +53,18 @@ export function installProfileCollectionProbe(
       }),
     });
     const snapshot = (): CollectionSurfaces => {
-      const section = document.querySelector('[data-slot="account-collections"]');
-      if (!section) {
-        const absent = { present: false, exposed: false };
-        return { row: absent, description: absent, next: absent };
-      }
+      const listed = (selector: string) =>
+        Array.from(document.querySelectorAll(`[data-slot="account-collections"] :is(${selector})`));
       return {
         row: surface(
-          Array.from(section.querySelectorAll('h3, a[href]')).filter(
-            (node) => node.textContent?.trim() === title || node.getAttribute('href') === collectionPath,
+          listed('h3, a[href]').filter(
+            (node) =>
+              node.textContent?.trim() === title ||
+              (node instanceof HTMLAnchorElement && node.pathname === collectionPath),
           ),
         ),
-        description: surface(
-          Array.from(section.querySelectorAll('p')).filter((node) => node.textContent?.trim() === description),
-        ),
-        next: surface(Array.from(section.querySelectorAll('[data-slot="continuation"]'))),
+        description: surface(listed('p').filter((node) => node.textContent?.trim() === description)),
+        next: surface(listed('[data-slot="continuation"], a[href*="cursor="]')),
       };
     };
 
@@ -96,6 +94,12 @@ export function installProfileCollectionProbe(
           token,
           initialPath,
           event: lastEvent,
+          settledOverview:
+            location.href === profileHref &&
+            document.documentElement.hasAttribute('data-hydrated') &&
+            surface(
+              Array.from(document.querySelectorAll('h1')).filter((node) => node.textContent?.trim() === profileName),
+            ).exposed,
           surfaces: snapshot(),
           notRestoredReasons: navigation?.notRestoredReasons?.toJSON() ?? null,
         };
@@ -113,11 +117,40 @@ export async function observeProfileCollectionDocument(page: Page) {
 }
 
 export async function observeProfileCollectionBack(page: Page, original: Observation, readPending: () => boolean) {
-  await page.goBack({ waitUntil: 'commit' });
-  // Allow frame callbacks and any automatic publication recheck to start. Give an active read time to finish.
-  const deadline = performance.now() + 5_000;
-  await Bun.sleep(750);
-  while (readPending() && performance.now() < deadline) await Bun.sleep(100);
+  // A redirect can replace the navigation timing entry that explained a cold Back.
+  const exclusions: string[] = [];
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send('Page.enable');
+    session.on('Page.backForwardCacheNotUsed', ({ notRestoredExplanations }) => {
+      for (const { reason } of notRestoredExplanations) exclusions.push(reason);
+    });
+    await page.goBack({ waitUntil: 'commit' });
+    // A loading or error page with no links cannot establish a settled withdrawal.
+    const deadline = performance.now() + 15_000;
+    await page
+      .waitForFunction(
+        (token) => {
+          const probe = window.__profileCollectionRestore;
+          const current = probe?.observe();
+          if (!current?.settledOverview || !current.event) return false;
+          return current.token !== token || !!probe?.restored(token)?.afterFirstPaint;
+        },
+        original.token,
+        { polling: 100, timeout: 15_000 },
+      )
+      .catch((error: unknown) => {
+        // Still retain the frame observations and the actual reader state on timeout.
+        if (!(error instanceof errors.TimeoutError)) throw error;
+      });
+    while (readPending() && performance.now() < deadline) await Bun.sleep(100);
+    return await assessBack(page, original, readPending, exclusions);
+  } finally {
+    await session.detach();
+  }
+}
+
+async function assessBack(page: Page, original: Observation, readPending: () => boolean, exclusions: string[]) {
   const { current, restore } = await page.evaluate((token) => {
     const probe = window.__profileCollectionRestore;
     return { current: probe?.observe() ?? null, restore: probe?.restored(token) ?? null };
@@ -134,7 +167,15 @@ export async function observeProfileCollectionBack(page: Page, original: Observa
   if (confirmed) {
     if (exposed(restore.firstFrame) || exposed(restore.afterFirstPaint) || exposed(current?.surfaces))
       verdict = 'stale presentation';
-    else verdict = restore.afterFirstPaint && current && !rereadPending ? 'clear' : 'render observation incomplete';
+    else if (
+      restore.firstFrame &&
+      restore.afterFirstPaint &&
+      current?.token === original.token &&
+      current.settledOverview &&
+      !rereadPending
+    )
+      verdict = 'clear';
+    else verdict = 'render observation incomplete';
   }
-  return { original, returnedUrl: page.url(), current, restore, rereadPending, verdict };
+  return { original, returnedUrl: page.url(), current, restore, exclusions, rereadPending, verdict };
 }

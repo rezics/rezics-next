@@ -22,5 +22,11 @@ published profile. Account, view, locale, changed public profile projection, den
 retire the visit, including A/B/A.
 Focus belongs to the activator until admission; user focus/input, failure and retirement cancel its handoff.
 
+On persisted pagehide, both the Profile overview and named Collections route synchronously withdraw their
+display before the browser freezes it. Persisted pageshow cancels any earlier read for that exact query and
+reruns the route loader. Keep the page withdrawn until a new publication arrives, including when its contents
+are identical. A withdrawn named view follows the existing overview redirect. A failed refresh offers Retry
+without restoring old rows. Independently public Collection links keep their own admission.
+
 Remaining gaps: integrated native/publication, browser and root acceptance belong to the controller. Other account
 lists and Realms have independent backward-navigation owners. Collection commands and detail return remain out of scope.
