@@ -257,7 +257,10 @@ test('the BFF forwards retry identity, fences another reader, and reads the curr
     });
   const input: ChangeReactionInput = { target: 'post', id: 'one', kind: null, expectedReader: 'reader' };
   for (let i = 0; i < 2; i++) expect(await changeReactionRequest(input, request(), env, native)).toEqual({ ok: true });
-  expect(calls.map((call) => call.headers.get('idempotency-key'))).toEqual([commandId, commandId]);
+  expect(calls.map((call) => call.headers.get('idempotency-key'))).toEqual([
+    JSON.stringify(commandId),
+    JSON.stringify(commandId),
+  ]);
   expect(await readReactionRequest(input, request(), env, native)).toEqual({
     ok: true,
     counts: { downvote: 4 },
@@ -268,5 +271,8 @@ test('the BFF forwards retry identity, fences another reader, and reads the curr
     ok: false,
     reason: 'forbidden',
   });
+  const quoted = request();
+  quoted.headers.set('idempotency-key', JSON.stringify(commandId));
+  expect(await changeReactionRequest(input, quoted, env, native)).toEqual({ ok: false, reason: 'invalid' });
   expect(calls).toHaveLength(3);
 });
