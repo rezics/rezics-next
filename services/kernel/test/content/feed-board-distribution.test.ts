@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
+import { routeOf } from '../../src/route/route.ts';
 import type { FeedPage } from '../../src/content/feed-contract.ts';
 import counts from '../../src/content/reaction-count-page.sql';
 import slots from '../../src/content/reaction-viewer.sql';
@@ -20,12 +21,14 @@ test('equal Following pages retain ordered openings from one busy board and twen
     });
     const follow = (id: string) => world.command('PUT', `/v1/follows/${id}`, undefined, { bearer });
     const quiet: string[] = [];
+    const quietReasons: string[] = [];
     const busy: string[] = [];
     for (let i = 0; i < 20; i++) {
       const { realmId, threadId } = await world.createRealmTarget(`Board ${i}`, 'public');
       await follow(realmId);
       await deliverThread(world, realmId, threadId);
       quiet.unshift(threadId);
+      quietReasons.unshift(realmId);
     }
     const { realmId, boardId } = world.mainTarget;
     await follow(realmId);
@@ -60,7 +63,8 @@ test('equal Following pages retain ordered openings from one busy board and twen
       for (const item of page.feedItems) expect(item.summary).toMatchObject({ reactions: {}, viewerReaction: null });
       return page;
     };
-    const tracePage = async (ids: string[], boards: number, after?: string) => {
+    const tracePage = async (ids: string[], reasons: string[], after: string) => {
+      const boards = reasons.length;
       const trace = observeSql(pool);
       try {
         const page = verify(await read(after), ids);
@@ -68,7 +72,13 @@ test('equal Following pages retain ordered openings from one busy board and twen
           statement.includes('SELECT target_id,target_type,state,reason FROM library.follow '),
         );
         // One admission plus a fresh pass at each of three disclosure boundaries.
-        expect(followReads).toHaveLength(1 + 3 * Math.ceil(boards / 3));
+        expect(followReads).toHaveLength(4);
+        for (const [index, { parameters }] of followReads.entries()) {
+          expect(parameters).toHaveLength(3);
+          expect(parameters[0]).toBe(routeOf(world.other.accountId));
+          expect(parameters[1]).toBe(world.other.accountId);
+          expect(parameters[2]).toEqual(index ? reasons : []);
+        }
         if (timed) {
           const frequency = (test: (sql: string) => boolean) =>
             trace.records.filter(({ statement }) => test(statement)).length;
@@ -94,13 +104,38 @@ test('equal Following pages retain ordered openings from one busy board and twen
     const prefixPage = verify(await read(), prefix);
     expect(prefixPage.next).toBeString();
     const busyCursor = prefixPage.next!;
-    const busyPage = await tracePage(busy, 1, busyCursor);
+    const busyPage = await tracePage(busy, [realmId], busyCursor);
     expect(busyPage.next).toBeString();
     const quietCursor = busyPage.next!;
-    const quietPage = await tracePage(quiet, 20, quietCursor);
+    const quietPage = await tracePage(quiet, quietReasons, quietCursor);
     expect(quietPage.next).toBeString();
     expect(verify(await read(quietPage.next!), [world.mainTarget.threadId]).next).toBeNull();
-    if (!timed) return;
+    const revokeOne = async () => {
+      const observer = observeSql(pool);
+      const held = observer.hold({ statement: counts.sql }, 'after');
+      const pending = read(quietCursor);
+      try {
+        await Promise.race([
+          held.entered,
+          pending.then((result) => {
+            throw new Error(`Following returned ${result.response.status} before enrichment`);
+          }),
+        ]);
+        await world.command('DELETE', `/v1/follows/${quietReasons[7]}`, undefined, { bearer, expectedStatus: 200 });
+      } finally {
+        held.release();
+        await observer.close();
+      }
+      const retained = quiet.filter((_, index) => index !== 7);
+      const sparse = verify(await pending, retained);
+      expect(sparse.next).toBeString();
+      verify(await read(quietCursor), retained);
+      expect(verify(await read(sparse.next!), [world.mainTarget.threadId]).next).toBeNull();
+    };
+    if (!timed) {
+      await revokeOne();
+      return;
+    }
     const samples = [];
     try {
       const shapes = [
@@ -140,6 +175,7 @@ test('equal Following pages retain ordered openings from one busy board and twen
       replies.push(post.id);
     }
     await exerciseDiscussionPressure(world, busy, () => read(busyCursor), replies);
+    await revokeOne();
   } finally {
     await world.system.close();
   }

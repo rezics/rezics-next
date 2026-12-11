@@ -249,7 +249,8 @@ still rechecked. The HTTP composite cursor supplies the viewer/session lifetime.
 `createFollowActivitySource({pool,clock?,tokens,workClient,activityStore})` exports
 `pageRecipients(target,{cursor?,limit?},deadline)` returning `{recipients:[{accountId}],next}`,
 and `checkCurrentFollowSupport(actor,{targets},deadline)` returning
-`[{target,status:'following'|'not_following'|'unavailable'}]`, with at most three targets.
+`[{target,status:'following'|'not_following'|'unavailable'}]`. A request containing only Realm
+targets accepts up to twenty. All other requests retain the three-target limit.
 Subject, Collection, Realm and Realm category are supported. A Characters category matches exact opening
 references to readable Characters currently adopted by the same Realm. Following stores one category
 subscription and rechecks membership, opening and Realm authority at disclosure. Recipient keysets advance on examined
@@ -289,7 +290,9 @@ canonical object and no reason count or hidden target is exposed.
 ### Cost of checking current follows
 
 The native feed adapter groups exact subscription reasons by their original type and ID within **one** observation.
-It queries Library once per group of up to three distinct reasons and checks each returned identity before use.
+For a page of Realm reasons, Library checks up to twenty distinct IDs in one viewer-home snapshot. Each
+query binds the exact viewer route, account ID and a bounded array of target IDs on the follow primary key.
+All other groups retain at most three reasons per query. The adapter verifies each returned identity before use.
 An unavailable or mismatched batch withholds Following at its input frontier. A negative result removes only the
 affected activities. The adapter neither substitutes a redirected ID nor retains an allow across observations.
 
@@ -298,7 +301,8 @@ A withdrawn reason consumes its original page position without opening its threa
 get a fresh check after enrichment and current category checks. Reopening selected keys for Home or a Collection
 curator repeats the two load observations. The final context check also renews the selected Realm and
 Realm-category reasons. Each observation with R distinct reasons from P candidates runs
-at most ceil(R / 3) initial owner snapshots, with R ≤ P ≤ 20. Each snapshot checks the partition and active account
+one initial owner snapshot for a nonempty Realm-only page and at most ceil(R / 3) otherwise, with R ≤ P ≤ 20.
+Each snapshot checks the partition and active account
 and reads the bounded follow keys. Subject identity, alias and final actor-home checks remain additional Library
 work per distinct Subject. The empty-target admission runs once. The complete page still pays for every raw candidate,
 supported native disclosure and conversation observation.
@@ -317,7 +321,9 @@ The [board distribution check](../services/kernel/test/content/feed-board-distri
 twenty openings from one board with twenty openings from separate boards. Both requests use the same reader,
 author, page width and cursor shape. An earlier page and an older item keep both measured intervals in the
 middle of the feed. The repeated reads alternate their order. The pressure run then loads the same followed
-interval and checks every reply of one full discussion page during all three vote patterns.
+interval and checks every reply of one full discussion page during all three vote patterns. Withdrawing one
+of the twenty subscriptions during enrichment must leave exactly nineteen items. The original continuation
+must still reach the same older item.
 
 ## Retention and recovery
 
