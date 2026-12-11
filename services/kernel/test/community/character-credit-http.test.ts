@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import type { Account } from '../../../../specs/community-driver.ts';
+import readRelated from '../../src/semantic/read-subject-related-states.sql';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { platformProfile } from '../../src/presentation/setup.ts';
 import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
@@ -75,7 +76,7 @@ test('readers browse a Character’s linked works in both directions and immedia
           const end = performance.now();
           const related = observer.records
             .slice(offset, pageOffset)
-            .filter(({ statement }) => statement.includes('read-subject-related-states.sql'));
+            .filter(({ statement }) => statement === readRelated.sql);
           samples.push([
             linked - start,
             pageOffset - offset,

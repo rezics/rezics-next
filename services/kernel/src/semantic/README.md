@@ -947,6 +947,16 @@ values. Resolution diagnostics retain a separate bounded 12-row Global preview f
 Stored Global counters support internal queries. Public relation counts require complete current
 proof under the [aggregate disclosure contract](aggregate-disclosure.md).
 
+A non-Global Subject preview with multiple relation properties checks receiver coverage for
+every property before reading the holder. In the authorized holder snapshot,
+`read-subject-property-sources.sql` seeks the Global and selected Context ranges plus the current
+reader's private disclosure keys. A moderator's private probe covers the whole holder. An absent
+property skips that preview's ordered merge and private page. Every positive property still uses
+the current statements, audience, source checks and resolution diagnostics. No negative survives
+this snapshot. Scalar selections and the Global visitor path are independent.
+[Mounted Context and private assertion checks](../../test/community/character-context-http.test.ts)
+also hold one reader open during a local adoption.
+
 A source relation is mapped to a release property only after its direction has been checked against the source's documentation and at least one known record. A source relation that no existing standard term expresses gets a `rezics:` term with its own inverse, labels and group; it is never dropped because no Wikidata property matches, and it is never mapped to a looser term that changes its meaning.
 
 An importer turns a source's subject-to-subject relations into these statements on the native subjects; it never keeps them as descriptive records about the source, which no relation read would see.

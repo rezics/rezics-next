@@ -76,7 +76,12 @@ import {
   type ReviewedPersonEndpoint,
   type ReviewedPersonSource,
 } from './reviewed-person-identity.ts';
-import { privateLinks, readsPrivateStatements, refreshStatementReaderAuthorization } from './statement-disclosure.ts';
+import {
+  privateLinks,
+  readsPrivateStatements,
+  refreshStatementReaderAuthorization,
+  statementAudience,
+} from './statement-disclosure.ts';
 import {
   currentRelationFacts,
   currentRelationKey,
@@ -92,6 +97,7 @@ import readSubjectStatement from './read-subject.sql';
 import readHiddenStatement from './subject-read-hidden.sql';
 import { requireRelationRanges } from './relation-receiver-coverage.ts';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
+import readPropertySources from './read-subject-property-sources.sql';
 import readSourceMembers from './source-records-members.sql';
 import {
   loadRelated,
@@ -1877,11 +1883,34 @@ async function readSubjectNative(
             : propertySlotViews(client, subjectId, scalars, context, defaults));
           const publicGlobal =
             summaries.anonymousDetail && !terminal && context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements();
-          const globalRows = relations.length
+          // A Context preview normally runs the ordered override merge for each
+          // property and, for an account, an additional private listing. Only a
+          // negative answer on this same holder snapshot can elide those reads.
+          // Keep the receiver coverage check above for all declared properties.
+          const contextSources =
+            context !== GLOBAL_SUBJECT_CONTEXT && relations.length > 1
+              ? new Set(
+                  (
+                    await readPropertySources.run(client, {
+                      route,
+                      subject_id: subjectId,
+                      context_id: context,
+                      scalar_properties: [],
+                      slots: [],
+                      relation_properties: relations,
+                      ...(await statementAudience(client)),
+                    })
+                  ).map(({ property }) => property),
+                )
+              : undefined;
+          const previewsNeeded = contextSources
+            ? relations.filter((property) => contextSources.has(property))
+            : relations;
+          const globalRows = previewsNeeded.length
             ? await readGlobalRelationPreviews(client, {
                 route,
                 subject_id: subjectId,
-                properties: relations,
+                properties: previewsNeeded,
                 page_limit: context === GLOBAL_SUBJECT_CONTEXT ? 13 : 12,
                 prove_native: Boolean(
                   publicGlobal &&
@@ -1970,6 +1999,7 @@ async function readSubjectNative(
               if (view.resolution) resolution[property] = view.resolution;
               continue;
             }
+            if (contextSources && !contextSources.has(property)) continue;
             // The bulk preview covers all Global relation properties, and this reader has no private links.
             if (publicGlobal && !globalPages.has(property)) continue;
             const groupedSelection = group?.selected.get(property);

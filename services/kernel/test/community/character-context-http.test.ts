@@ -68,6 +68,9 @@ test('a fandom can add a local Character relation while another reader has an em
         }),
       );
     }
+    // One exact source probe replaces all of this empty holder's ordered
+    // merges and additional private listings, including the signed visits.
+    for (const sample of samples) expect(sample.slice(2)).toEqual([1, 0, 0]);
   }
 
   const target = (
