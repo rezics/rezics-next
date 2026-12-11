@@ -24,9 +24,10 @@ Settings follow the main-checkout, local-file and state-directory resolution use
 `GOAL_MAIN_CHECKOUT`, `GOAL_LOCAL_CONFIG` and `GOAL_STATE_DIRECTORY` overrides. The selected `--pool` must uniquely name
 a configured Codex pool with an absolute `command`, an absolute `configDirectory`, and a positive
 `policy.maxConcurrent`. That pool supplies the executable, `CODEX_HOME`, listener profile and admission cap; the invoking
-manager's `HOME` is preserved. The launcher keeps max reasoning effort and Standard/default service tier, defaults to
-`gpt-6.1-sol` (`--model` can select the assigned model), and disables delegated agents and web search. No account
-configuration, routing, width listener or native task/check records are changed.
+manager's `HOME` is preserved. New source assignments default to `gpt-6.3-astra` at `high` effort. An explicit
+`--model` selects the assigned model. The writer and registry use the model and effort saved at admission, including
+older records with `max` effort. The launcher keeps the Standard/default service tier and disables delegated agents
+and web search. Account configuration, routing, width listeners and native task/check records stay unchanged.
 
 Each invocation creates a unique `code-only/<name>-<suffix>` branch and worktree under the configured worktree root
 (`--worktree-root` or `GOAL_WORKTREE_ROOT` can override it). The source argument is normalized to its Git checkout root.

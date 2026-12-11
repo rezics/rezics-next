@@ -2,6 +2,7 @@ import { chooseSelectValue, expectSelectValue } from '../../select-option';
 import { mixedResultKindNavigation, searchStoryPath, searchStoryResults } from './search-results-story';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { searchOverlayAt } from '../../../search/search-overlay-address';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import {
@@ -172,8 +173,27 @@ export const MoreKindMetadata: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await canvas.findByText('An atlas of nearby stars.');
+    const navigation = await canvas.findByRole('navigation', { name: m.search_result_kinds() });
+    const types = within(navigation);
+    const direct = within(navigation.querySelector('ul')!);
+    await expect(direct.getAllByRole('link')).toHaveLength(4);
+    const other = types.getByText(m.rw_search_other_types());
+    await expect(other.closest('details')).not.toHaveAttribute('open');
+    await userEvent.click(other);
+    await expect(other.closest('details')).toHaveAttribute('open');
+    const event = types.getByRole('link', { name: 'Event' });
+    const address = new URLSearchParams(searchOverlayAt(event.getAttribute('href')!)?.search);
+    await expect(address.get('q')).toBe('Mira facts');
+    await expect(address.getAll('kinds')).toEqual(['schema:Event']);
+    await expect(address.has('cursor')).toBe(false);
+    await expect(navigation.scrollWidth).toBeLessThanOrEqual(navigation.clientWidth + 1);
+    await userEvent.click(other);
+
+    // The directory continuation stays with the staged multi-selection in Filters.
     const page = await openFilters(context.canvasElement);
-    await userEvent.click(page.getByRole('button', { name: m.discovery_more_kinds() }));
+    const directory = within(await page.findByRole('region', { name: m.search_result_kinds() }));
+    await userEvent.click(directory.getByText(m.search_choose_kinds()));
+    await userEvent.click(directory.getByRole('button', { name: m.discovery_more_kinds() }));
     await expect(await page.findByRole('checkbox', { name: /Atlas/ })).toBeEnabled();
     await expect(context.canvasElement.querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(5);
   },

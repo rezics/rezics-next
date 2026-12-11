@@ -1,5 +1,6 @@
+import { libraryShortcuts } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { setContinueStorySize } from '../../../kernel/fake/library-continue';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
@@ -100,7 +101,7 @@ export const EverythingAndLiked: Story = {
   },
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
-    const main = within(context.canvasElement).getByRole('main');
+    const main = await libraryShortcuts(context.canvasElement, m.library_nav_tracked_entries());
     await expect(await within(main).findByRole('link', { name: m.library_dynamic_everything() })).toHaveAttribute(
       'href',
       `/${getLocale()}/collections/story-builtin-everything`,
@@ -122,7 +123,10 @@ export const PinnedCollections: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     await expect(
-      await within(context.canvasElement).findByText(m.library_pin_pinned_section(), { exact: true }),
+      await within(await libraryShortcuts(context.canvasElement, m.library_nav_tracked_entries())).findByText(
+        m.library_pin_pinned_section(),
+        { exact: true },
+      ),
     ).toBeVisible();
   },
 };
@@ -142,8 +146,12 @@ export const PersonalScoreOrder: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const main = within(within(context.canvasElement).getByRole('main'));
+    await userEvent.click(context.canvasElement.querySelector('[data-shelf-sort] summary')!);
     const order = await main.findByRole('combobox', { name: m.library_sort_by() });
-    await expect(order).toHaveValue('personalScore');
-    await expect(main.getByRole('option', { name: m.library_score_order() })).not.toBeDisabled();
+    await expect(order).toHaveTextContent(m.library_score_order());
+    await userEvent.click(order);
+    await expect(
+      await within(document.body).findByRole('option', { name: m.library_score_order() }),
+    ).not.toBeDisabled();
   },
 };

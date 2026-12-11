@@ -5,6 +5,7 @@ import {
   performOperation,
   readAccount,
   readPending,
+  readReviewer,
   validOperation,
   type AgentVerificationRequest,
   type Operation,
@@ -54,6 +55,36 @@ function clientFor(reply: (request: Request) => Promise<Response> | Response) {
     fetch: (async (input, init) => reply(new Request(input, init))) as typeof fetch,
   });
 }
+
+test('review entry requires the current native decision, even with an empty queue, and never resolves evidence', async () => {
+  const calls: Request[] = [];
+  let status = 200;
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: (async (input, init) => {
+      calls.push(new Request(input, init));
+      return Response.json(status === 200 ? { verificationRequests: [], next: null } : { code: 'forbidden' }, {
+        status,
+      });
+    }) as typeof fetch,
+  });
+  const discovery = { state: 'ready' as const, value: ['account.revoke_verification'] };
+  const credential = 'Bearer current-reader';
+  expect(await readReviewer(client, credential, { state: 'unavailable' })).toBe(false);
+  expect(await readReviewer(client, credential, { state: 'ready', value: [] })).toBe(false);
+  expect(calls).toHaveLength(0);
+  for (status of [200, 403, 503]) {
+    expect(await readReviewer(client, credential, discovery)).toBe(status === 200);
+  }
+  expect(calls).toHaveLength(3);
+  for (const call of calls) {
+    const url = new URL(call.url);
+    expect(url.pathname).toBe('/v1/verification-requests');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ state: 'pending', limit: '1' });
+    expect(call.headers.get('authorization')).toBe(credential);
+  }
+  expect(await readReviewer(client, credential, discovery, AbortSignal.abort())).toBe(false);
+  expect(calls).toHaveLength(3);
+});
 
 test('the bounded reviewer transport preserves the signed continuation and current bearer; a refusal reads no evidence summaries', async () => {
   const calls: Request[] = [];

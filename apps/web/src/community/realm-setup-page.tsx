@@ -344,7 +344,7 @@ export function useRealmSetupRead(realmId: string, enabled = true) {
     staleTime: 0,
     retry: false,
   });
-  return current() && !isError ? data : undefined;
+  return current() ? (isError ? unavailable : data) : undefined;
 }
 
 function RealmSetupEntryLink({ realmId, read }: { realmId: string; read: SetupSnapshot | SetupFailure | undefined }) {

@@ -262,6 +262,7 @@ function NamedAccountViewRoute({
         link={SubjectLink}
         view={view}
         tabs={data.tabs}
+        overviewViews={data.overview.views}
         tabLabels={viewTabLabels()}
         base={`/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}`}
         heading={{

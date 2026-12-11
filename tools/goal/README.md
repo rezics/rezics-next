@@ -1718,8 +1718,22 @@ the same Goal with those requires is ready, running, held or landing. The error 
 control-plane briefs are exempt; reshaping the occupying walk itself is allowed. Two tests pin occupancy states and
 controller admission.
 
-Routing records the table version on each attempt. Open experiments weight work toward cheaper models: implementation, interface and bulk text rotate Grok 4.7, Grok 4.7, Luna `max`; claims rotate Luna `max`, Grok 4.7, Sol `high`
-by durable task sequence, starting with `high`; retries retain the original profile and version. Research is read-only.
+Use native Codex App chats for parallel assignments. Tracked [routing version 8](routing.json) uses
+`gpt-6.3-astra` for every automatic model selection. Mechanical work stays model-free.
+
+| Effort | Work |
+| --- | --- |
+| `low` | Read-only manager smoke |
+| `medium` | Bulk text, specification and read-only consultation |
+| `high` | Implementation, interface, claims, research, original proof, train resolution and [code-only source assignments](src/code-only-launch.md) |
+| `xhigh` | Bounded, inseparable critical-path work with waiting tasks |
+
+There are no open experiments or alternate models in the tracked routes. Pacing and quota retries can select
+another eligible Codex pool. Without capacity, ordinary work waits. Each attempt records its routing version.
+Unpinned retries retain their profile while the class still offers its model. A dropped model routes afresh and
+cannot resume the old session. Explicit pins, historical records and imported usage retain their original identities.
+Astra uses the existing `codex.compactTokens.sol` threshold and the provider's context window.
+
 Bulk text prompts prohibit translation services, scripts and character mappings. Workers return a structured result
 using `worker-result.schema.json`, including any concrete blocker and the approaches tried.
 
@@ -1760,7 +1774,7 @@ Land the report with sources, licences, shared patterns and a recommendation. Fo
 [external source rules](../../docs/development/agent-conduct.md#external-source) when implementing a design.
 Record adopted decisions in the owning document.
 
-`researchers: [gpt-6-astra, claude-opus-5-5]` creates one task per model, including for a one-model list.
+An explicit `researchers: [gpt-6.3-astra]` list creates one task per model. Entries must be unique.
 `gpt-*` routes to Codex and `claude-*` to the Claude adapter in the `claude-worker` pool under normal allowance and
 reserve checks. Each model writes `docs/research/<slug>-<model>.md`. Derive the slug from the brief's report path,
 first heading or backlog filename in that order. When all tasks end, one `research-complete` inbox event lists the
@@ -1773,12 +1787,11 @@ check the sources where they disagree.
 ### Pinning a model
 
 A brief normally runs on its class route. Its front matter may instead pin a Codex model and effort, for example
-`model: gpt-6.1-sol` and `effort: xhigh`. The pin sets the model and effort for every attempt, including retries, and
+`model: gpt-6.3-astra` and `effort: xhigh`. The pin sets the model and effort for every attempt, including retries, and
 bypasses the class experiment, fallbacks, pacing and three-failure model switch. Pool selection still chooses among
 available pools that serve that Codex profile. If all such pools are exhausted or unavailable, the task waits in the
 ready state rather than switching models. A reshaped brief's pin replaces the prior attempt's profile. Pin only where
-the route cannot express the need, such as the deep researcher above; ordinary work stays on the route so its
-experiments measure it.
+the route cannot express the need, such as the deep researcher above. Keep ordinary work on the class route.
 
 ## Watchdog
 
@@ -2237,7 +2250,9 @@ integration head.
 
 Dev landing conflicts that rerere and the mechanical resolvers do not settle go to the bounded `TrainResolver` in its own worktree with the task brief, base and both sides. The train releases the dev lease while it runs; a resolved commit returns to the front of the dev queue. `policy.trainResolver.devAttempts` bounds repeated resolution (default `3`). If resolution fails, times out or reaches that bound, the same attempt returns to its worker. The landing outcome and log record the method (`rerere`, `mechanical`, `resolver` or `worker`) and resolver token totals.
 
-Decision: The resolver's first profile is codex Sol high, and a pool's burn ceiling never refuses its pass; reserve, exhaustion and concurrency refusals still count. When codex has no allowed pool for those reasons, the pass takes the routed implementation profiles on other CLIs in route order, and codex routes are skipped because they share the refused pool. A CLI without a sandboxed resolver session runs its ordinary fresh session with the prompt as an argument, and the Git, index and conflicted-file checks still bound what it changes. A CLI that cannot start (exit 126 or 127) remains an infrastructure failure and is not routed around. A resolver pass whose controller stopped before it recorded an exit is stopped and run again without spending the pass's bounded budget; a pass that recorded its exit stays spent. A landing left at `resolving = 1` is released at each train start and lease sweep once the attempt's newest resolver process is gone without an exit record, using the same process identity check as the train's other sweeps. A resolution the releasing queue began is never released, since its resolver may not have started yet.
+The resolver uses Codex `gpt-6.3-astra` at `high` effort. A pool's burn ceiling never refuses its pass.
+Reserve, exhaustion and concurrency limits still apply. The tracked implementation route has no alternate CLI.
+A CLI that cannot start (exit 126 or 127) remains an infrastructure failure and is not routed around. A resolver pass whose controller stopped before it recorded an exit is stopped and run again without spending the pass's bounded budget; a pass that recorded its exit stays spent. A landing left at `resolving = 1` is released at each train start and lease sweep once the attempt's newest resolver process is gone without an exit record, using the same process identity check as the train's other sweeps. A resolution the releasing queue began is never released, since its resolver may not have started yet.
 
 Decision: Keep the accepted worker source fixed across dev movement; retry composition after a replay conflict, then replay a clean resolution onto the newest dev head before the existing landing publishes it.
 
@@ -2304,7 +2319,7 @@ event recording the probe, failure sequence, run sequence and observed byte rang
 
 Integration does not run gates or classify assertion text. A specification conflict reaches the manager inbox directly.
 Quota exhaustion chooses another allowed pool. Outside product work on dev, repeating the same first assertion after a
-fix round triggers one read-only Sol `medium` consultation; the original profile receives its answer in a fresh session.
+fix round triggers one read-only Astra `medium` consultation; the original profile receives its answer in a fresh session.
 Scope growth, stalls, failure after consultation and the two-fix-round limit reach the owning manager. An early success
 claim followed by a failed gate is recorded and continued.
 Generated files marked `linguist-generated=true` are excluded from estimate totals, while every changed file remains subject to declared-path checks.
@@ -3519,7 +3534,10 @@ its `tools/goal` with dev's (`git checkout --no-overlay`, so dev's deletions app
 `tools/goal` installs, the `tools/goal` type check, a config smoke, and a CLI smoke. The config smoke runs
 `bun tools/goal/scripts/cp-config-smoke.ts` with `GOAL_MAIN_CHECKOUT` and `GOAL_LOCAL_CONFIG` naming the live checkout
 and its settings, and invokes the candidate's `checkSettings` and `readRouting` against those live files (the local
-settings and the routing table they name). `checkSettings` is strict and writes nothing, so the gate cannot create
+settings and the routing table they name). The config and provider smokes check each first profile, fallback,
+open experiment arm and consultation for Codex `gpt-6.3-astra`. Consultation also requires `medium` effort.
+If a local `routingFile` overrides the tracked routes, reconcile its active profiles before release. Closed
+experiments remain readable. `checkSettings` is strict and writes nothing, so the gate cannot create
 last-valid snapshots, launch workers, signal processes or touch live controller state. Numbered routing versions
 parse as their labels. A mismatch names the file and field, with secrets redacted, and refuses before any ref or
 checkout move. `goal status` loads settings but not the routing table, so it cannot catch this class by itself.
@@ -4193,7 +4211,7 @@ can be supplied through the manifest. `receiveControlPlaneBatch` authenticates t
 native requests before calling `MergeTrain.releaseControlPlaneBatch`.
 
 The train preserves source commits by merging them in an isolated tree with the delivered `TrainResolver`: actual
-rerere and proven additive unions precede one bounded fresh `gpt-6.1-sol` high session. It applies
+rerere and proven additive unions precede one bounded fresh `gpt-6.3-astra` high session. It applies
 scope and frozen-file guards, formats the combined candidate, and runs the mandatory Goal installs, typing,
 impact-selected tests, main/dev script compatibility and the required launch boundary coverage on that final
 head once. The test plan uses the captured main base and final formatted or repaired candidate. Compatibility

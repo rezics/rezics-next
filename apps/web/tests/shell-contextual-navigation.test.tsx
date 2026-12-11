@@ -226,7 +226,8 @@ test('a contents page exposes one outline in the document with the phone menu cl
   expect(link?.textContent).toBe('Current draft chapter');
   await render({ surface: 'phone', documentContents: true });
   expect(document.querySelector('[data-document-contents] a')).toBe(link);
-  expect(document.querySelector('nav a')).toBeNull();
+  expect(document.querySelector('nav a[href="#chapter"]')).toBeNull();
+  expect(document.querySelectorAll('nav a')).toHaveLength(2);
   await render({ surface: 'phone', documentContents: false });
   expect(region()?.querySelector('a')?.textContent).toBe('Current draft chapter');
   expect(document.querySelectorAll('a[href="#chapter"]')).toHaveLength(1);

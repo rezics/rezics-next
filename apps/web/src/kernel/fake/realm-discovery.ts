@@ -1,0 +1,69 @@
+import type { PublicationThreadsResponse, RealmThreadTagPage } from '@rezics/client';
+import { fakeAdmitted } from '../fake-admissions';
+import type { FakeRoute } from '../fake-modules';
+import { interfaceRealmDiscussionThreads, interfaceRealmId, newestRealmDiscussions } from './realm-home-interface';
+
+// Illustrative native windows for the Readers Across Languages route stories.
+const concepts = [
+  { name: 'Monthly reading', indexes: [1] },
+  { name: 'Notes and annotations', indexes: [1, 3] },
+  { name: 'Parallel texts', indexes: [4] },
+  { name: 'Rereads', indexes: [2, 3] },
+  { name: 'Translation', indexes: [0, 4] },
+  { name: 'Childhood favourites', indexes: [2] },
+  { name: 'Annotated editions', indexes: [1] },
+].map(({ name, indexes }, index) => ({
+  id: `01a1a800-0000-7000-8000-00000000010${index}`,
+  name,
+  discussions: indexes.map((position) => {
+    const { id, title, boardId } = interfaceRealmDiscussionThreads[position]!;
+    return { id, title, boardId };
+  }),
+}));
+export const translationTag = concepts[4]!;
+const expired = { status: 400, code: 'invalid_cursor' };
+
+export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/publication-places/${interfaceRealmId}/threads`,
+    story: ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      if (params.get('kind') !== 'discussion') return;
+      const hot = params.get('sort') === 'hot';
+      const cursor = params.get('cursor');
+      if (cursor && !['sparse', 'older'].includes(cursor)) return expired;
+      const rows = hot ? interfaceRealmDiscussionThreads : newestRealmDiscussions;
+      const page = {
+        placeId: interfaceRealmId,
+        pinnedThreads: [],
+        threads: cursor === 'sparse' ? [] : cursor === 'older' ? rows.slice(-1) : rows,
+        next: cursor === 'sparse' ? 'older' : null,
+        rankRefreshedAt: hot ? '2026-11-02T12:00:00.000Z' : null,
+      } satisfies PublicationThreadsResponse;
+      return { status: 200, ...page };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/realms/${interfaceRealmId}/threadTags`,
+    story: ({ request }) => {
+      if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm_thread_tags')) return { status: 403 };
+      const params = new URL(request.url).searchParams;
+      const tagCursor = params.get('tagCursor');
+      if ((tagCursor && tagCursor !== 'more_tags') || params.has('threadCursor')) return expired;
+      const selected = concepts.find(({ id }) => id === params.get('tag'));
+      const page = {
+        realmId: interfaceRealmId,
+        tags: (tagCursor ? concepts.slice(6) : concepts.slice(0, 6)).map(({ id, name, discussions }) => ({
+          id,
+          name,
+          minimumTopicCount: discussions.length,
+        })),
+        nextTagCursor: tagCursor ? null : 'more_tags',
+        selection: selected ? { ...selected, nextThreadCursor: null } : null,
+      } satisfies RealmThreadTagPage;
+      return { status: 200, ...page };
+    },
+  },
+];

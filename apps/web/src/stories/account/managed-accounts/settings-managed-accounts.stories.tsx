@@ -5,7 +5,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { sessionQuery } from '../../../session/query';
-import { SettingsPageView } from '../../../settings/settings-page';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import { ManagedAccountsSection } from '../../../settings/managed-accounts';
 import { AppShell } from '../../../shell/shell';
@@ -75,19 +74,7 @@ function SettingsExample({ recovery = false, longRecovery = false }: { recovery?
           </Button>
         </div>
       ) : null}
-      <SettingsPageView
-        page={{
-          signedIn: true,
-          accountId: managedViewer,
-          preferences: { spoilerLevel: 1, suitability: 'blur', version: 1 },
-          notifications: { reply: true, mention: true },
-          csrfToken: 'story-csrf-token',
-          securityHref: 'https://auth.example.test/security',
-        }}
-        csrfToken="story-csrf-token"
-        content={settingsContent}
-        managedAccountsIO={io}
-      />
+      <ManagedAccountsSection io={io} initials={settingsContent.initials} />
     </AppShell>
   );
 }
@@ -99,7 +86,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Whole settings page in the existing app shell, using the actual inventory component with explicitly illustrative IO. Review using the shared phone390 and desktop1280 globals; native, browser and visual evidence is deferred.',
+          'Isolated inventory reader with illustrative responses for recovery, paging and long identities. Personal Settings links to the Accounts directory.',
       },
     },
   },
@@ -114,9 +101,9 @@ export const Default: Story = {
     </PatternStory>
   ),
   play: async ({ canvasElement }) => {
-    const account = within(await within(canvasElement).findByRole('region', { name: m.settings_account_heading() }));
+    const account = within(await within(canvasElement).findByRole('main'));
     await account.findByRole('list', { name: m.managed_your_account() });
-    await expect(account.getByRole('link', { name: m.account_security_settings() })).toBeVisible();
+    await expect(account.queryByRole('link', { name: m.account_security_settings() })).toBeNull();
     await expect(account.getByRole('heading', { level: 4, name: 'Independent Reading Group' })).toBeVisible();
     await expect(account.queryByRole('link', { name: 'Independent Reading Group' })).toBeNull();
     await expect(account.getByText(m.settings_managed_navigation_unavailable())).toBeVisible();
@@ -145,7 +132,7 @@ export const SessionRecovery: Story = {
 /** Connected, shell-integrated locale/recovery examples. Plays and geometry are authored, UNRUN. */
 const connectedLongRecoveryPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  const account = within(await canvas.findByRole('region', { name: m.settings_account_heading() }));
+  const account = within(await canvas.findByRole('main'));
   await account.findByRole('heading', { level: 4, name: longName });
   const organizations = within(account.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
   const responsibilities = within(account.getByRole('list', { name: m.managed_operated_title() }).parentElement!);
@@ -267,19 +254,7 @@ function InventoryJourneyExample({ scenario, multiple = false }: { scenario: Inv
   });
   return (
     <AppShell>
-      <SettingsPageView
-        page={{
-          signedIn: true,
-          accountId: managedViewer,
-          preferences: { spoilerLevel: 1, suitability: 'blur', version: 1 },
-          notifications: { reply: true, mention: true },
-          csrfToken: 'story-csrf-token',
-          securityHref: 'https://auth.example.test/security',
-        }}
-        csrfToken="story-csrf-token"
-        content={settingsContent}
-        managedAccountsIO={sources[0]}
-      />
+      <ManagedAccountsSection io={sources[0]} initials={settingsContent.initials} />
       {multiple ? (
         <div dir="rtl">
           <ManagedAccountsSection io={sources[1]} initials={settingsContent.initials} />

@@ -13,21 +13,17 @@ function directory(props: Partial<Parameters<typeof SavedQueryDirectory>[0]> = {
       viewerId="alice"
       canEditRules
       currentHref="/en/library/collections?layout=rows"
-      next={null}
-      layout="rows"
       {...props}
     />,
   );
 }
 
 test.each(['rows', 'previews'] as const)(
-  'lists and continues only current-owner saved queries in %s, without dynamic facts',
+  'links only current-owner saved queries back to the %s window, without a second pager',
   (layout) => {
     const currentHref = `/en/library/collections?cursor=previous%2B%2F%3D%3D&layout=${layout}`;
     const html = directory({
-      layout,
       currentHref,
-      next: 'next+/cursor==',
       collections: [
         collection('saved/query'),
         collection('other-owner', { curatorAccountId: 'bob' }),
@@ -39,10 +35,10 @@ test.each(['rows', 'previews'] as const)(
     expect(html).toContain('data-collection-row="saved/query"');
     expect(html).not.toContain('data-collection-visibility=');
     expect(html).not.toContain('data-collection-member-count=');
-    expect(html).toContain(m.library_collection_open());
-    expect(html).toContain(m.library_collection_more());
-    expect(html).toContain(`href="/en/library/collections?cursor=next%2B%2Fcursor%3D%3D&amp;layout=${layout}"`);
-    expect(html).toContain(`href="/en/collections/saved%2Fquery?returnTo=${encodeURIComponent(currentHref)}"`);
+    expect(html).not.toContain(m.library_collection_open());
+    expect(html).not.toContain(m.library_collection_more());
+    const resultLink = `href="/en/collections/saved%2Fquery?returnTo=${encodeURIComponent(currentHref)}"`;
+    expect(html.split(resultLink)).toHaveLength(2);
     const editHref = [...html.matchAll(/href="([^"]+)"/g)]
       .map((match) => match[1])
       .find((href) => href.includes('/rule?returnTo='));
@@ -59,21 +55,13 @@ test.each(['rows', 'previews'] as const)(
   },
 );
 
-test('an empty current page continues with the existing cursor and layout', () => {
-  expect(directory({ collections: [collection('saved')] })).not.toContain(m.library_collection_more());
-  const html = directory({ next: 'next+/cursor==', layout: 'previews' });
-  expect(html).toContain(m.library_saved_queries_empty_page());
-  expect(html).toContain('cursor=next%2B%2Fcursor%3D%3D&amp;layout=previews');
-  expect(html).not.toContain('predicate');
-});
-
 test('an empty admitted inventory is empty; unknown, denied and unavailable admission remain distinct', () => {
   expect(directory({ capability: 'available' })).toContain(m.library_saved_queries_empty_page());
   expect(directory({ capability: 'unknown' })).toContain('data-capability="unknown"');
   expect(directory({ capability: 'denied' })).toContain('data-capability="denied"');
-  const html = directory({ capability: 'unavailable', next: 'more' });
+  const html = directory({ capability: 'unavailable' });
   expect(html).toContain(m.library_saved_queries_unavailable());
   expect(html).not.toContain(m.library_saved_queries_empty_page());
   expect(html).toContain('href="/en/library/collections?layout=rows"');
-  expect(html).toContain('cursor=more&amp;layout=rows');
+  expect(html).not.toContain(m.library_collection_more());
 });
