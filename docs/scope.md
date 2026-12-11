@@ -1,6 +1,6 @@
 # First public scope
 
-For the product model and a walkthrough of one character shared by two communities, see [How REZICS works](README.md).
+For an introduction to communities, the encyclopedia, and reading and publishing, see [How REZICS works](README.md).
 
 This page identifies which systems the first public release includes, who owns each, and what is deferred.
 The [system inventory](research/system-inventory.md) records the evidence. Systems that still need polish stay

@@ -1,12 +1,17 @@
 # REZICS
 
-REZICS brings a shared encyclopedia, community discussions, and a personal reading library together.
-People can look up a character, follow a credit to a book, read it, and return to the discussion that
-led them there.
+REZICS is a platform for running communities, building a shared encyclopedia, and publishing and
+reading books. People can use each part on its own.
 
-A character can have a cited page **before a fan community exists**. Later, two communities can use
-that same entry. Each can choose which facts to feature and run its own discussions. A reader can
-keep private notes about the character and publish just one essay.
+- **[Communities](docs/README.md#communities).** Start a group, set its rules, follow posts, join
+  a discussion, and moderate replies. A group can grow around a shared interest without a wiki.
+- **[Encyclopedia](docs/README.md#encyclopedia).** Create a cited character page before any fan
+  community exists. Several communities can later use that entry and make their own editorial choices.
+- **[Reading and publishing](docs/README.md#reading-and-publishing).** Publish a chapter, choose
+  an edition to read, and return to the exact paragraph saved in your personal library.
+
+Where these activities meet, a reader can follow a link from a reply to a character, check the
+source, open the novel, and return to the same conversation.
 
 The first release focuses on books and hosted novels. The same model connects people, works, characters,
 and credits across film, games, music, and other fields. REZICS is in development.
