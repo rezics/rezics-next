@@ -1,10 +1,8 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import type { Pool, PoolClient } from 'pg';
+import { openReadingProgress, watchChapterBodyReads } from './support/hosted-reading.ts';
 import { hostedChaptersFixture } from '../content/support/hosted-chapters-fixture.ts';
-import { nativeOperator } from '../content/support/native-system.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { readHostedReadingExportPage } from '../../src/library/hosted-reading.ts';
 import { peekHostedReadingPort } from '../../src/library/hosted-reading-bind.ts';
@@ -14,17 +12,7 @@ setDefaultTimeout(180_000);
 let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
 beforeAll(async () => {
   f = await hostedChaptersFixture();
-  const { system } = f.native;
-  const response = await system.kernel.handle(
-    new Request('https://content.test/v1/platform/exposure/reading_progress:open', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${nativeOperator(system).bearer}`,
-        'idempotency-key': JSON.stringify(crypto.randomUUID()),
-      },
-    }),
-  );
-  expect(response.status, await response.text()).toBe(200);
+  await openReadingProgress(f.native.system);
 });
 afterAll(async () => {
   restorePositionProjection?.();
@@ -59,36 +47,6 @@ async function subjectOnRoute(route: number): Promise<string> {
   const subjectId = created.value.subject.id as string;
   expect(routeOf(subjectId)).toBe(route);
   return subjectId;
-}
-
-function watchChapterBodyReads(pool: Pool) {
-  let reads = 0;
-  const mutablePool = pool as unknown as { connect: () => Promise<PoolClient> };
-  const originalConnect = mutablePool.connect;
-  mutablePool.connect = async () => {
-    const client = await originalConnect.call(pool);
-    const mutableClient = client as unknown as { query: (...args: unknown[]) => Promise<unknown> };
-    const originalQuery = mutableClient.query;
-    mutableClient.query = (...args) => {
-      const statement = args[0];
-      const sql = typeof statement === 'string' ? statement : ((statement as { text?: string } | null)?.text ?? '');
-      const values = Array.isArray(args[1]) ? args[1] : [];
-      if (sql.includes('FROM input i JOIN content.revision r') && values[4] === true) reads += 1;
-      return Reflect.apply(originalQuery, client, args) as Promise<unknown>;
-    };
-    return client;
-  };
-  return {
-    reset() {
-      reads = 0;
-    },
-    count() {
-      return reads;
-    },
-    restore() {
-      mutablePool.connect = originalConnect;
-    },
-  };
 }
 
 function watchHostedReadingPort() {
@@ -135,6 +93,7 @@ function controlHostedReadingPort() {
     finish(beforeResolve?: () => Promise<void>): Promise<void>;
     fail(error: unknown): void;
   }> = [];
+  const started: Promise<unknown>[] = [];
   const waiters: Array<{ count: number; resolve(): void }> = [];
   let active = 0;
   let maximumActive = 0;
@@ -150,14 +109,22 @@ function controlHostedReadingPort() {
       active += 1;
       maximumActive = Math.max(maximumActive, active);
       let settled = false;
-      const inRead = AsyncLocalStorage.snapshot();
+      // Exercise the real bounded fanout. Delay delivery in the chosen order, leaving
+      // the independent database reads concurrent and inside their own request scope.
+      const pending = originalMetadata(...args).then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      );
+      started.push(pending);
       calls.push({
         address: args[1],
         async finish(beforeResolve?: () => Promise<void>) {
           if (settled) return;
           settled = true;
           try {
-            const metadata = await inRead(() => originalMetadata(...args));
+            const result = await pending;
+            if ('error' in result) throw result.error;
+            const metadata = result.value;
             await beforeResolve?.();
             resolve(metadata);
           } catch (error) {
@@ -207,9 +174,10 @@ function controlHostedReadingPort() {
         if (index >= 0) waiters.splice(index, 1);
       }
     },
-    restore() {
+    async restore() {
       mutablePort.readMetadata = originalMetadata;
       for (const call of calls) call.fail(new Error('Hosted Reading fixture released its hold'));
+      await Promise.all(started);
     },
   };
 }
@@ -440,8 +408,8 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     expect(orderedReads.active()).toBe(0);
     expect(listBodyReads.count()).toBe(0);
   } finally {
-    orderedReads.restore();
-    listBodyReads.restore();
+    await orderedReads.restore();
+    await listBodyReads.restore();
   }
 
   const dependencyReads = controlHostedReadingPort();
@@ -458,7 +426,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     expect(dependencyReads.calls).toHaveLength(4);
     expect(dependencyReads.active()).toBe(0);
   } finally {
-    dependencyReads.restore();
+    await dependencyReads.restore();
   }
 
   const cancellationReads = controlHostedReadingPort();
@@ -477,7 +445,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     expect(cancellationReads.calls).toHaveLength(4);
     expect(cancellationReads.active()).toBe(0);
   } finally {
-    cancellationReads.restore();
+    await cancellationReads.restore();
   }
 
   const revocationReads = controlHostedReadingPort();
@@ -506,7 +474,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       ownerRoute,
       ownerId,
     ]);
-    revocationReads.restore();
+    await revocationReads.restore();
   }
   const clearedFive = await f.native.call(
     'POST',
@@ -566,7 +534,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       ).status,
     ).toBe(400);
   } finally {
-    metadataBodyReads.restore();
+    await metadataBodyReads.restore();
     readingPort.restore();
   }
 
@@ -702,7 +670,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     );
     expect(afterRetry.rows).toEqual(beforeRetry.rows);
   } finally {
-    bodyReads.restore();
+    await bodyReads.restore();
   }
 
   const beforeRetirement = await f.native.state(f.catalogueId);
@@ -915,7 +883,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     });
     expect(historicalBodyReads.count()).toBeGreaterThan(0);
   } finally {
-    historicalBodyReads.restore();
+    await historicalBodyReads.restore();
   }
   restorePositionProjection?.();
   restorePositionProjection = undefined;
@@ -967,7 +935,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     expect(unavailablePort.counts()).toEqual({ metadata: 1, exact: 0 });
     expect(unavailableBodyReads.count()).toBe(0);
   } finally {
-    unavailableBodyReads.restore();
+    await unavailableBodyReads.restore();
     unavailablePort.restore();
   }
   const concealedPage = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints', undefined, { other: true });

@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import checkpoint from '../../src/library/hosted-reading-read.sql';
 import { fromPlainText } from '@rezics/document';
-import type { Pool, PoolClient } from 'pg';
+import { openReadingProgress, watchChapterBodyReads } from './support/hosted-reading.ts';
 import { hostedChaptersFixture } from '../content/support/hosted-chapters-fixture.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { peekHostedReadingPort } from '../../src/library/hosted-reading-bind.ts';
@@ -11,6 +13,7 @@ setDefaultTimeout(180_000);
 let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
 beforeAll(async () => {
   f = await hostedChaptersFixture();
+  await openReadingProgress(f.native.system);
 });
 afterAll(async () => {
   await f?.close();
@@ -43,6 +46,7 @@ function controlHostedReadingPort() {
   mutablePort.readMetadata = (...args) =>
     new Promise<Awaited<ReturnType<HostedReadingPort['readMetadata']>>>((resolve, reject) => {
       let settled = false;
+      const inRead = AsyncLocalStorage.snapshot();
       calls.push({
         operation: 'metadata',
         address: args[1],
@@ -50,7 +54,7 @@ function controlHostedReadingPort() {
           if (settled) return;
           settled = true;
           try {
-            const value = await originalMetadata(...args);
+            const value = await inRead(() => originalMetadata(...args));
             await beforeResolve?.();
             resolve(value);
           } catch (error) {
@@ -63,6 +67,7 @@ function controlHostedReadingPort() {
   mutablePort.resolveExact = (...args) =>
     new Promise<Awaited<ReturnType<HostedReadingPort['resolveExact']>>>((resolve, reject) => {
       let settled = false;
+      const inRead = AsyncLocalStorage.snapshot();
       calls.push({
         operation: 'exact',
         address: args[1],
@@ -70,7 +75,7 @@ function controlHostedReadingPort() {
           if (settled) return;
           settled = true;
           try {
-            const value = await originalExact(...args);
+            const value = await inRead(() => originalExact(...args));
             await beforeResolve?.();
             resolve(value);
           } catch (error) {
@@ -93,67 +98,6 @@ function controlHostedReadingPort() {
   };
 }
 
-function watchChapterBodyReads(pool: Pool) {
-  let reads = 0;
-  const mutablePool = pool as unknown as { connect: () => Promise<PoolClient> };
-  const originalConnect = mutablePool.connect;
-  mutablePool.connect = async () => {
-    const client = await originalConnect.call(pool);
-    const mutableClient = client as unknown as { query: (...args: unknown[]) => Promise<unknown> };
-    const originalQuery = mutableClient.query;
-    mutableClient.query = (...args) => {
-      const statement = args[0];
-      const sql = typeof statement === 'string' ? statement : ((statement as { text?: string } | null)?.text ?? '');
-      const values = Array.isArray(args[1]) ? args[1] : [];
-      if (sql.includes('FROM input i JOIN content.revision r') && values[4] === true) reads += 1;
-      return Reflect.apply(originalQuery, client, args) as Promise<unknown>;
-    };
-    return client;
-  };
-  return {
-    reset() {
-      reads = 0;
-    },
-    count() {
-      return reads;
-    },
-    restore() {
-      mutablePool.connect = originalConnect;
-    },
-  };
-}
-
-function changePartitionAfterCheckpointSelection(pool: Pool, subjectId: string, change: () => Promise<void>) {
-  const mutablePool = pool as unknown as { connect: () => Promise<PoolClient> };
-  const originalConnect = mutablePool.connect;
-  let selected = false;
-  let changed = false;
-  mutablePool.connect = async () => {
-    const client = await originalConnect.call(pool);
-    const mutableClient = client as unknown as { query: (...args: unknown[]) => Promise<unknown> };
-    const originalQuery = mutableClient.query;
-    mutableClient.query = async (...args) => {
-      const statement = args[0];
-      const sql = typeof statement === 'string' ? statement : ((statement as { text?: string } | null)?.text ?? '');
-      const values = Array.isArray(args[1]) ? args[1] : [];
-      const result = await Reflect.apply(originalQuery, client, args);
-      if (sql.includes('FROM library.hosted_reading') && values[2] === subjectId) selected = true;
-      if (sql.trim().toUpperCase() === 'COMMIT' && selected && !changed) {
-        changed = true;
-        await change();
-      }
-      return result;
-    };
-    return client;
-  };
-  return {
-    changed: () => changed,
-    restore() {
-      mutablePool.connect = originalConnect;
-    },
-  };
-}
-
 test('point resume and metadata bind saved and empty results to the current owner home', async () => {
   const ownerId = f.native.system.actors.other.actor.accountId;
   const ownerRoute = routeOf(ownerId)!;
@@ -170,7 +114,8 @@ test('point resume and metadata bind saved and empty results to the current owne
     { key: subjectKey },
   );
   expect(createdSubject.status).toBe(201);
-  const subjectId = createdSubject.value.id as string;
+  const subjectId = createdSubject.value.subject.id as string;
+  expect(routeOf(subjectId)).toBe(ownerRoute);
 
   const chapter = await f.native.thread('published', fromPlainText('Exact saved point chapter'));
   const target = f.target(chapter);
@@ -289,14 +234,27 @@ test('point resume and metadata bind saved and empty results to the current owne
       `/v1/libraryHostedReading?subjectId=${absentSubject}`,
       `/v1/libraryHostedReading/metadata?subjectId=${absentSubject}`,
     ]) {
-      const finalHomeChange = changePartitionAfterCheckpointSelection(f.native.pool, absentSubject, async () => {
-        await updatePartition('moved', 'hosted-reading-point-test');
+      const { observer } = bodyReads;
+      const selected = observer.hold({ statement: checkpoint.sql }, 'after');
+      const request = ownerRead(path);
+      const early = request.then(({ status }) => {
+        throw new Error(`Empty checkpoint returned ${status} before final admission`);
       });
       try {
-        expect((await ownerRead(path)).status).toBe(503);
-        expect(finalHomeChange.changed()).toBe(true);
+        const read = await Promise.race([selected.entered, early]);
+        expect(read.parameters[checkpoint.params.indexOf('subject_id')]).toBe(absentSubject);
+        const commit = observer.hold({ statement: 'COMMIT' }, 'after');
+        try {
+          selected.release();
+          const committed = await Promise.race([commit.entered, early]);
+          expect(committed.connectionId).toBe(read.connectionId);
+          await updatePartition('moved', 'hosted-reading-point-test');
+        } finally {
+          commit.release();
+        }
+        expect((await request).status).toBe(503);
       } finally {
-        finalHomeChange.restore();
+        selected.release();
         await restorePartition();
       }
     }
@@ -376,7 +334,7 @@ test('point resume and metadata bind saved and empty results to the current owne
   } finally {
     await restoreAccount();
     await restorePartition();
-    bodyReads.restore();
+    await bodyReads.restore();
     controlled.restore();
   }
 });
