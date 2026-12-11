@@ -9,7 +9,8 @@ import {
   type RealmDiscoveryInvalidation,
 } from '../../src/community/realm-discovery-events.ts';
 import { effectWorkflowId, launchWork, registerEffects, relayEffects, shutdownWork } from '../../src/events/effects.ts';
-import { BATCH_ENVELOPES } from '../../src/events/log.ts';
+import { createWorkClient } from '../../src/work/client.ts';
+import { BATCH_ENVELOPES, type CloudEvent } from '../../src/events/log.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -108,10 +109,108 @@ test('direct Realm wakes retain every consumer disposition without opening any d
       appCpuMs: (elapsed.user + elapsed.system) / 1000,
     }),
   );
-  expect(counts.retained).toBe(count);
+  expect(counts).toEqual({ retained: count, completed: count, jobs: 0, successful: 0 });
   expect(continued).toHaveLength(0);
   expect(
     (await pool.query('SELECT obligation FROM community.realm_discovery_frontier WHERE partition_no=$1', [partition]))
       .rows,
   ).toEqual([]);
+}, 60_000);
+
+test('scope invalidations still open and enqueue each dependency after adjacent direct wakes and checkpoint replay', async () => {
+  const route = 2352;
+  const direct: Target = { kind: 'realm', id: newId(route) };
+  const scopes: Target[] = [
+    { kind: 'context', id: newId(route) },
+    { kind: 'media', id: newId(route) },
+    { kind: 'source-fence', route, source: 'forum', externalId: 'character', fieldGroup: 'facts' },
+    { kind: 'exposure', group: 'public' },
+  ];
+  const partition = await append(route, [direct, ...scopes, direct]);
+  const count = scopes.length + 2;
+  const initial = continued.length;
+  const dispatch = effects.enqueue;
+  const interrupt = new Error('lost checkpoint acknowledgement');
+  try {
+    effects.enqueue = async (envelopes) => {
+      await dispatch(envelopes);
+      throw interrupt;
+    };
+    await expect(relayEffects(pool, effects, partition)).rejects.toBe(interrupt);
+  } finally {
+    effects.enqueue = dispatch;
+  }
+  expect(await relayEffects(pool, effects, partition)).toEqual({
+    status: 'read',
+    envelopes: count,
+    position: BigInt(count),
+  });
+  expect(await drain(partition, count)).toEqual({
+    retained: count,
+    completed: count,
+    jobs: scopes.length,
+    successful: scopes.length,
+  });
+  const rows = (
+    await pool.query<{ obligation: string; target: Target }>(
+      `SELECT obligation, invalidation->'target' AS target FROM community.realm_discovery_frontier WHERE partition_no=$1`,
+      [partition],
+    )
+  ).rows;
+  expect(rows).toHaveLength(scopes.length);
+  expect(rows.map(({ target }) => target)).toEqual(expect.arrayContaining(scopes));
+  expect(continued.slice(initial)).toHaveLength(scopes.length);
+  expect(continued.slice(initial)).toEqual(
+    expect.arrayContaining(rows.map(({ obligation }) => ({ partition, obligation }))),
+  );
+}, 60_000);
+
+test('a queued direct delivery still acknowledges its receipt and malformed invalidations never qualify', async () => {
+  const route = 2400;
+  const id = newId(route);
+  const partition = await append(route, [{ kind: 'realm', id }]);
+  const {
+    rows: [row],
+  } = await pool.query<{ id: string; data: RealmDiscoveryInvalidation; recorded_at: Date }>(
+    'SELECT id,data,recorded_at FROM core.outbox WHERE partition_no=$1 AND position=1 AND event_seq=0',
+    [partition],
+  );
+  const event: CloudEvent = {
+    specversion: '1.0',
+    id: row!.id,
+    source: `urn:rezics:log:${partition}.1`,
+    type: REALM_DISCOVERY_INVALIDATED,
+    time: row!.recorded_at.toISOString(),
+    datacontenttype: 'application/json',
+    sequence: '0000000000000000001',
+    subject: id,
+    data: row!.data,
+  };
+  const malformed = { ...event, data: { target: { kind: 'realm', id } } };
+  expect(owner.isNoop?.(malformed)).toBe(false);
+  await expect(owner.run(malformed)).rejects.toThrow('Invalid Realm scope obligation');
+  const workflowID = effectWorkflowId({ partition, epoch: 1, position: 1n, events: [event] }, 0, owner.name);
+  await pool.query(
+    `INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id)
+       VALUES ($1,1,0,$2,$3)`,
+    [partition, owner.name, workflowID],
+  );
+  const client = await createWorkClient(databaseUrl!);
+  try {
+    await client.enqueue(
+      {
+        workflowName: 'effect',
+        queueName: 'effects',
+        queuePartitionKey: `${owner.name}:${partition}`,
+        workflowID,
+        workflowIDReusePolicy: 'return-existing',
+      },
+      owner.name,
+      event,
+    );
+    await client.retrieveWorkflow(workflowID).getResult({ pollingIntervalMs: 10 });
+    expect(await drain(partition, 1)).toEqual({ retained: 1, completed: 1, jobs: 1, successful: 1 });
+  } finally {
+    await client.close();
+  }
 }, 60_000);

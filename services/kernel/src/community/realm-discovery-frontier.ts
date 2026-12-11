@@ -63,6 +63,12 @@ export function createRealmDiscoveryFrontierEffect(
   return {
     name: 'community_realm_dependency_frontiers',
     types: [REALM_DISCOVERY_INVALIDATED],
+    // The direct wake already names the exact Realm. Its original event still
+    // reaches Search. Only scope deliveries need to open an inverse frontier.
+    isNoop: (event) =>
+      event.type === REALM_DISCOVERY_INVALIDATED &&
+      Value.Check(RealmDiscoveryInvalidation, event.data) &&
+      event.data.target.kind === 'realm',
     async run(event) {
       const key = await openRealmDiscoveryFrontier(pool, event);
       if (key) await enqueue(key);

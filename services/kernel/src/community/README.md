@@ -201,6 +201,14 @@ partition. Shared Context, avatar media, exposure and imported source-fence chan
 The inverse indexes and durable frontier advance one page of Realm keys at a time and acknowledge the obligation
 only after its Realm wakes commit. Search owns generation, result hydration and index acceptance.
 
+The dependency consumer validates direct Realm wakes and completes its own history receipt in
+[effect admission](../events/README.md#effect-owner-admission). A direct wake already identifies the Realm,
+so it creates no dependency frontier or DBOS job for that subscriber. The wake remains in the native log for
+Search and every other consumer. Existing deliveries still run their original handler. Context, media, exposure
+and source-fence scopes retain their durable workflow and exact frontier. Malformed data cannot qualify.
+`test/community/realm-discovery-frontier-effects.test.ts` checks two direct relay pages, a mixed replay, an
+interrupted admission and an already queued delivery.
+
 ## Exact publication preparation
 
 `GET /v1/realms/:realmId/publications/:subjectId/preparation` is private operational inspection for an existing
