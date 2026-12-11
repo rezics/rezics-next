@@ -133,6 +133,7 @@ nativeTest(
     const author = await fixture.auth.signIn('alice', { returnTo: notebookHref });
     const authorPage = author.continueOnPage();
     await fixture.hydrate(authorPage);
+    await authorPage.getByText('Manage notebook', { exact: true }).click();
     const downloadEvent = authorPage.waitForEvent('download', { timeout: 60_000 });
     await authorPage.getByRole('button', { name: 'Download notebook backup', exact: true }).click();
     const downloadedPath = await (await downloadEvent).path();

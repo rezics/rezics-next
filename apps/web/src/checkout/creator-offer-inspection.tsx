@@ -21,8 +21,8 @@ function InspectionContents({ reading }: { reading: CreatorOfferReading }) {
       {reading.status?.kind !== 'same' && (
         <Button
           type="button"
-          variant="outline"
-          className="h-auto min-h-7 whitespace-normal text-start"
+          variant="link"
+          className="h-auto min-h-9 px-1 whitespace-normal text-start"
           onClick={() => focus('changes')}
         >
           {m.creator_inspect_jump_changes()}
@@ -30,40 +30,40 @@ function InspectionContents({ reading }: { reading: CreatorOfferReading }) {
       )}
       <Button
         type="button"
-        variant="outline"
-        className="h-auto min-h-7 whitespace-normal text-start"
+        variant="link"
+        className="h-auto min-h-9 px-1 whitespace-normal text-start"
         onClick={() => focus('price')}
       >
         {m.creator_inspect_jump_price()}
       </Button>
       <Button
         type="button"
-        variant="outline"
-        className="h-auto min-h-7 whitespace-normal text-start"
+        variant="link"
+        className="h-auto min-h-9 px-1 whitespace-normal text-start"
         onClick={() => focus('terms')}
       >
         {m.creator_inspect_jump_terms()}
       </Button>
       <Button
         type="button"
-        variant="outline"
-        className="h-auto min-h-7 whitespace-normal text-start"
+        variant="link"
+        className="h-auto min-h-9 px-1 whitespace-normal text-start"
         onClick={() => focus('references')}
       >
         {m.creator_inspect_jump_references()}
       </Button>
       <Button
         type="button"
-        variant="outline"
-        className="h-auto min-h-7 whitespace-normal text-start"
+        variant="link"
+        className="h-auto min-h-9 px-1 whitespace-normal text-start"
         onClick={() => focus('management')}
       >
         {m.creator_inspect_jump_management()}
       </Button>
       <Button
         type="button"
-        variant="outline"
-        className="h-auto min-h-7 whitespace-normal text-start"
+        variant="link"
+        className="h-auto min-h-9 px-1 whitespace-normal text-start"
         onClick={() => focus('reading')}
       >
         {m.creator_inspect_jump_reading()}
@@ -84,7 +84,7 @@ export function CreatorOfferInspectionTrigger({
     <Button
       type="button"
       variant="outline"
-      className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+      className="h-auto min-h-10 max-w-full whitespace-normal text-start"
       aria-label={m.creator_inspect_trigger_label({ title: offer.title, id: offer.id, revision: offer.revision })}
       aria-expanded={reading.selected(offer)}
       aria-controls={reading.inspectionId}
@@ -122,7 +122,7 @@ export function CreatorOfferInspection({
     <section
       id={reading.inspectionId}
       aria-labelledby={`${reading.inspectionId}-heading`}
-      className="min-w-0"
+      className="min-w-0 border-t pt-5 xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -142,7 +142,7 @@ export function CreatorOfferInspection({
             id={`${reading.inspectionId}-heading`}
             ref={reading.heading}
             tabIndex={-1}
-            className="break-words text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            className="scroll-mt-24 break-words text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           >
             {offer.title}
           </h2>
@@ -186,7 +186,7 @@ export function CreatorOfferInspection({
           >
             {m.creator_inspect_price_heading()}
           </h3>
-          <p className="font-serif text-xl tabular-nums">
+          <p className="text-xl font-semibold tabular-nums">
             {formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, recordedMoneyUnit(offer)) ??
               m.creator_offers_amount_unavailable()}{' '}
             <span className="text-sm">{offer.currency.toUpperCase()}</span>

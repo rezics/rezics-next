@@ -108,9 +108,15 @@ test('duplicate notice IDs keep first-seen order with latest details, and a succ
 test('a selection change restarts without a cursor and ignores a page for a different selection', () => {
   const loaded = receiveInboxPage(emptyInboxPagination, ready([item('all-row')], secondCursor));
   const unread = selectInboxPage(loaded, 'unread');
-  expect(unread).toEqual(inboxPaginationFor('unread', loaded.episode, loaded.readId + 1));
+  expect(unread).toEqual({
+    ...inboxPaginationFor('unread', loaded.episode, loaded.readId + 1),
+    earlier: loaded.current,
+  });
   expect(unread.cursor).toBeUndefined();
-  expect(readableInboxPage(unread)).toBeNull();
+  expect(readableInboxPage(unread)).toBe(loaded.current);
+  expect(unread.current).toBeNull();
+  expect(readableInboxPage(receiveInboxPage(unread, undefined, true))).toBeNull();
+  expect(readableInboxPage(receiveInboxPage(unread, { signedIn: false }))).toBeNull();
   expect(selectInboxPage(unread, 'unread')).toBe(unread);
   const ignored = receiveInboxPage(unread, ready([item('all-row')], null, 'all'));
   expect(ignored).toBe(unread);
@@ -136,7 +142,7 @@ test('Mention continuation and Previous retain the kind, while changing either f
   const cleared = selectInboxPage(last, 'all');
   expect(cleared.kind).toBeUndefined();
   expect(cleared.cursor).toBeUndefined();
-  expect(readableInboxPage(cleared)).toBeNull();
+  expect(readableInboxPage(cleared)).toBe(last.current);
 });
 
 test('signed-out, closed and non-transient native failures erase retained rows permanently until a fresh success', () => {

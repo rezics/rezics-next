@@ -1,3 +1,4 @@
+import { CreatorCommerceAccess } from '../src/checkout/creator-commerce-navigation';
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -87,21 +88,23 @@ async function mount(list = false) {
     act(async () =>
       root.render(
         <RouterContextProvider router={router}>
-          {list ? (
-            <CreatorOffersPage
-              locale="en"
-              guard={guard}
-              data={{
-                selling: true,
-                csrfToken: 'csrf',
-                schema: configuredPriceExample,
-                keys: { [creatorOfferFixture.id]: { reprice: crypto.randomUUID(), delist: crypto.randomUUID() } },
-                page: { kind: 'ready', offers: [creatorOfferFixture], next: null },
-              }}
-            />
-          ) : (
-            <CreatorOfferEditor data={data} locale="en" guard={guard} />
-          )}
+          <CreatorCommerceAccess.Provider value={{ offers: true, sales: false, statements: true }}>
+            {list ? (
+              <CreatorOffersPage
+                locale="en"
+                guard={guard}
+                data={{
+                  selling: true,
+                  csrfToken: 'csrf',
+                  schema: configuredPriceExample,
+                  keys: { [creatorOfferFixture.id]: { reprice: crypto.randomUUID(), delist: crypto.randomUUID() } },
+                  page: { kind: 'ready', offers: [creatorOfferFixture], next: null },
+                }}
+              />
+            ) : (
+              <CreatorOfferEditor data={data} locale="en" guard={guard} />
+            )}
+          </CreatorCommerceAccess.Provider>
         </RouterContextProvider>,
       ),
     );
@@ -170,7 +173,8 @@ test('exact raw create edits prompt once, Stay preserves fields, edition and foc
     await page.draft();
     page.input('price').focus();
     await act(async () => {
-      page.host.querySelector<HTMLAnchorElement>('a')!.click();
+      expect(page.host.querySelector('a[href="/en/creator/sales"]')).toBeNull();
+      page.host.querySelector<HTMLAnchorElement>('a[href="/en/studio"]')!.click();
     });
     expect(document.querySelectorAll('[role="alertdialog"]').length).toBe(1);
     await page.click(m.creator_offer_draft_navigation_stay());

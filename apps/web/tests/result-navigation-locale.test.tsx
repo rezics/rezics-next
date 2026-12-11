@@ -71,7 +71,11 @@ test('search controls use their supplied locale for interface copy and preserve 
         },
       }),
     );
-    expect(navigationHtml).toContain(`aria-label="${m.search_result_kinds({}, messageLocale)}"`);
+    const labelId = navigationHtml.match(/<nav\b[^>]*aria-labelledby="([^"]+)"/)![1];
+    expect(navigationHtml).toContain(`id="${labelId}"`);
+    expect(navigationHtml).toContain(m.search_result_kinds({}, messageLocale));
+    expect(navigationHtml).not.toContain('aria-current=');
+    expect(navigationHtml).not.toContain('<details');
     const localizedLabels = [...navigationHtml.matchAll(/<span\b[^>]*\blang="([^"]+)"[^>]*>([^<]*)<\/span>/g)].map(
       ([, language, label]) => [language, label],
     );
@@ -92,4 +96,49 @@ test('search controls use their supplied locale for interface copy and preserve 
   } finally {
     setLocale(previousLocale);
   }
+});
+
+test('SSR keeps admitted shortcuts and the current type visible, with other exact links in one disclosure', () => {
+  const locale = 'fr';
+  const longLabel = 'Édition illustrée pour la jeunesse et les jeunes adultes';
+  const kinds = {
+    values: [
+      { id: 'schema:Event', labels: { fr: 'Événement' }, icon: 'calendar' },
+      { id: 'schema:Person', labels: { fr: 'Personne' }, icon: 'person' },
+      { id: 'account', labels: { fr: 'Compte' }, icon: 'account' },
+      { id: 'schema:Book', labels: { fr: 'Livre' }, icon: 'book' },
+      { id: 'catalogue:Edition', labels: { fr: longLabel }, icon: 'book' },
+    ],
+    omitted: [{ id: 'review', labels: { fr: 'Avis' }, state: 'unavailable' as const }],
+    next: 'private-kind-cursor',
+  };
+  const render = (selected?: string[]) =>
+    renderToStaticMarkup(<ResultKindNavigation state={{ ...state, kinds: selected }} locale={locale} kinds={kinds} />);
+  const html = render();
+  const [direct, other] = html.split('<details');
+  expect(direct!.match(/<a\b/g)).toHaveLength(4);
+  for (const text of ['Livre', 'Compte', 'Personne']) expect(direct).toContain(text);
+  expect(other).toContain(m.rw_search_other_types({}, { locale }));
+  expect(other).toContain(longLabel);
+  expect(other).toContain('kinds=catalogue%3AEdition');
+  expect(other).toContain('Événement');
+  for (const text of ['Avis', 'private-kind-cursor', 'old-hit-cursor', 'role="tab', '<button', '<input'])
+    expect(html).not.toContain(text);
+
+  const promoted = render(['catalogue:Edition']);
+  const active = promoted.split('<details')[0]!.match(/<a\b[^>]*aria-current="page"[^>]*>.*?<\/a>/g);
+  expect(active).toHaveLength(1);
+  expect(active![0]).toContain(longLabel);
+  expect(promoted.match(/kinds=catalogue%3AEdition/g)).toHaveLength(1);
+});
+
+test('missing metadata offers no invented types and still permits clearing an exact selection', () => {
+  const render = (kinds?: string[]) =>
+    renderToStaticMarkup(<ResultKindNavigation state={{ ...state, kinds }} locale="en" />);
+  expect(render()).toBe('');
+  const html = render(['catalogue:Atlas']);
+  expect(html.match(/<a\b/g)).toHaveLength(2);
+  expect(html).toContain('kinds=catalogue%3AAtlas');
+  expect(html).toContain('aria-current="page"');
+  expect(html).not.toContain('<details');
 });

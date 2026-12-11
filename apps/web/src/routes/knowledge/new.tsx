@@ -1,4 +1,6 @@
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { ArrowLeft } from 'lucide-react';
+import { knowledgeLink } from '../../knowledge/workspace';
+import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { KnowledgePrivatePage } from '../../knowledge/private-page';
@@ -57,7 +59,10 @@ function ChooseSubject() {
   return (
     <section className="mx-auto w-full max-w-3xl space-y-6">
       <header className="space-y-2 border-b border-border pb-5">
-        <p className="text-sm text-muted-foreground">{m.knowledge_workspace_only_you()}</p>
+        <Link to="/knowledge" preload={false} className={`${knowledgeLink} min-h-10 gap-2 text-sm`}>
+          <ArrowLeft aria-hidden className="size-4 shrink-0" />
+          {m.knowledge_navigation_heading()}
+        </Link>
         <PageHeading>{m.knowledge_private_create_kind()}</PageHeading>
       </header>
       <form
@@ -68,7 +73,7 @@ function ChooseSubject() {
           if (subjectId) void navigate({ search: { subjectId } });
         }}
       >
-        <h2 className="text-lg font-semibold">{m.search_label()}</h2>
+        <h2 className="text-base font-semibold">{m.knowledge_private_subject()}</h2>
         <ProgressPicker label={m.search_label()} value={selected} onValueChange={setSelected} />
         <Button type="submit" className="min-h-11 justify-self-start" disabled={!selected.length}>
           {m.knowledge_private_choose_notebook()}

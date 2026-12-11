@@ -142,8 +142,33 @@ export async function appearanceRecording(
     presentation: bodyPresentation,
     discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
     publications: { items: [], next: null },
-    viewer: { state: 'anonymous' },
-    actions: { state: 'sign-in' },
+    ...(request.headers.get('authorization') === ownerCredential
+      ? {
+          viewer: {
+            readability: 'allowed',
+            membership: { state: 'none', since: null, reservationId: null, transactionId: null },
+            participation: 'allowed',
+          },
+          actions: {
+            state: 'current',
+            enter: {
+              state: 'available',
+              method: 'GET',
+              path: `/v1/realms/${snapshot.realmId}`,
+              body: null,
+              expectedStatus: 200,
+            },
+            manage: {
+              state: 'available',
+              method: 'GET',
+              path: `/v1/realms/${snapshot.realmId}/settings`,
+              body: null,
+              expectedStatus: 200,
+            },
+            leave: { state: 'prohibited', reason: 'not_authorized' },
+          },
+        }
+      : { viewer: { state: 'anonymous' }, actions: { state: 'sign-in' } }),
   };
 }
 

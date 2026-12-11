@@ -33,7 +33,7 @@ const start = await import('../.storybook/react-start');
 mock.module('cloudflare:workers', () => workers);
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-const { ReaderUnavailable } = await import('../src/stories/entitlement.stories');
+const { ReaderUnavailable } = await import('../src/stories/commerce/entitlements/access-details.stories');
 const { setLocale, getLocale } = await import('../src/paraglide/runtime.js');
 const { createRoot } = await import('react-dom/client');
 

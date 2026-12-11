@@ -17,6 +17,7 @@ const queueResourceType = { board: 'content.board', realm: 'community.realm' } a
 export type CommunityModerationAdvice<Target extends ReportQueueTarget = CommunityReportTarget> = {
   targets: Target[];
   banRealmId: string | null;
+  discussionRealmId?: string;
 };
 
 export async function readCommunityModerationAdvice<Target extends ReportQueueTarget>(
@@ -63,6 +64,16 @@ export async function readCommunityModerationAdvice<Target extends ReportQueueTa
         target.kind === 'realm' &&
         resource.viewerActions.some(
           (entry) =>
+            entry?.action === 'moderation:read_reports' &&
+            Array.isArray(entry.operations) &&
+            entry.operations.includes('publication_place.reports'),
+        )
+      )
+        admitted.discussionRealmId = target.id;
+      if (
+        target.kind === 'realm' &&
+        resource.viewerActions.some(
+          (entry) =>
             entry?.action === 'realm:ban' && Array.isArray(entry.operations) && entry.operations.includes('realm.bans'),
         )
       )
@@ -98,7 +109,10 @@ export const loadCommunityQueueTargets = createServerFn({ method: 'GET' })
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
     const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
-    if (!authorization || !readerOrigin) return { readerOrigin: null, targets: [], banRealmId: null };
+    if (!authorization || !readerOrigin) {
+      const unavailable: CommunityModerationAdvice = { targets: [], banRealmId: null };
+      return { readerOrigin: null, ...unavailable };
+    }
     const advice = await readCommunityModerationAdvice(kernelClient(), authorization, data, request.signal);
     return { readerOrigin, ...advice };
   });

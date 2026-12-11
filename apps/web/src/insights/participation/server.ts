@@ -1,0 +1,31 @@
+import { createServerFn } from '@tanstack/react-start';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { env } from 'cloudflare:workers';
+import * as v from 'valibot';
+import { hasKernelOrigin, kernelClient } from '../../kernel/client';
+import { readWithin } from '../../kernel/read-deadline';
+import { preparedPrivateReaderOrigin } from '../../moderation/private-reader-origin';
+import type { SessionEnv } from '../../session/client';
+import { prepareSession, viewerCredential } from '../../session/request';
+import { participationInput, type ParticipationRead } from './contract';
+import { readParticipation } from './native';
+
+export const loadParticipation = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => v.parse(participationInput, input))
+  .handler(async ({ data }): Promise<ParticipationRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    await prepareSession(request, env as Partial<SessionEnv>);
+    const credential = viewerCredential(request);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, credential);
+    if (!credential || !readerOrigin) return { readerOrigin: null, result: { kind: 'denied' } };
+    if (!hasKernelOrigin()) return { readerOrigin, result: { kind: 'unavailable' } };
+    const client = kernelClient(data.locale, credential);
+    try {
+      const result = await readWithin((signal) => readParticipation(client, data, signal), request.signal, 10_000);
+      return { readerOrigin, result };
+    } catch {
+      request.signal.throwIfAborted();
+      return { readerOrigin, result: { kind: 'unavailable' } };
+    }
+  });

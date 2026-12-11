@@ -9,17 +9,20 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
-import { PageHeading } from '../shell/page-heading';
 import type { BuyerEntitlement, BuyerEntitlementsPage, EntitlementsRead } from './entitlements';
 import { entitlementHistoryRepairHref } from './entitlement-history-address';
 import { subjectCover } from './subject-cover';
 import { capturedBenefit } from './benefit';
-import { EntitlementDirectoryFrame } from './entitlement-workspace';
+import { BuyerDirectory } from './buyer-layout';
+
+export function hasActiveAccess(record: BuyerEntitlement) {
+  return record.active && record.revokedAt === null && record.revokeReason === null;
+}
 
 export function EntitlementStatus({ record }: { record: BuyerEntitlement }) {
   return (
-    <Badge variant={record.active ? 'secondary' : 'outline'}>
-      {record.active ? m.entitlements_active() : m.entitlements_revoked()}
+    <Badge className="h-auto max-w-full whitespace-normal" variant={hasActiveAccess(record) ? 'secondary' : 'outline'}>
+      {hasActiveAccess(record) ? m.entitlements_active() : m.entitlements_revoked()}
     </Badge>
   );
 }
@@ -40,23 +43,8 @@ export function EntitlementsAddressRecovery({
   history?: PurchaseHistoryPosition | undefined;
 }) {
   return (
-    <EntitlementDirectoryFrame>
-      <header className="grid min-w-0 gap-5 border-b border-border pb-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <div className="min-w-0 space-y-3">
-          <PageHeading id="entitlements-heading">{m.entitlements_heading()}</PageHeading>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.entitlements_intro()}</p>
-        </div>
-        <a
-          href={purchaseHistoryHref(locale, 'orders', history)}
-          className={buttonVariants({
-            variant: 'link',
-            className: 'h-auto min-h-7 w-fit max-w-full justify-start whitespace-normal px-0 text-left',
-          })}
-        >
-          {m.entitlements_orders()}
-        </a>
-      </header>
-      <Alert role="alert">
+    <BuyerDirectory list="entitlements" locale={locale} history={history}>
+      <Alert className="mt-5" role="alert">
         <AlertDescription className="space-y-4">
           <p>{m.buyer_entitlements_address_invalid()}</p>
           <a href={entitlementHistoryRepairHref(locale, history)} className={buttonVariants({ variant: 'outline' })}>
@@ -64,7 +52,7 @@ export function EntitlementsAddressRecovery({
           </a>
         </AlertDescription>
       </Alert>
-    </EntitlementDirectoryFrame>
+    </BuyerDirectory>
   );
 }
 
@@ -88,7 +76,7 @@ export function EntitlementsState({
           ? m.entitlements_cursor_error()
           : m.entitlements_unavailable();
   return (
-    <Alert role={kind === 'preparing' ? 'status' : 'alert'}>
+    <Alert className="mt-5" role={kind === 'preparing' ? 'status' : 'alert'}>
       <AlertDescription className="space-y-4">
         <p>{message}</p>
         {kind === 'cursor-error' ? (
@@ -125,24 +113,7 @@ export function EntitlementsPage({
   history?: PurchaseHistoryPosition | undefined;
 }) {
   return (
-    <EntitlementDirectoryFrame>
-      <header className="grid min-w-0 gap-5 border-b border-border pb-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <div className="min-w-0 space-y-3">
-          <PageHeading id="entitlements-heading" tabIndex={-1}>
-            {m.entitlements_heading()}
-          </PageHeading>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.entitlements_intro()}</p>
-        </div>
-        <a
-          href={purchaseHistoryHref(locale, 'orders', history)}
-          className={buttonVariants({
-            variant: 'link',
-            className: 'h-auto min-h-7 w-fit max-w-full justify-start whitespace-normal px-0 text-left',
-          })}
-        >
-          {m.entitlements_orders()}
-        </a>
-      </header>
+    <BuyerDirectory list="entitlements" locale={locale} history={history}>
       {page.kind !== 'ready' ? (
         <EntitlementsState kind={page.kind} locale={locale} history={history} {...(retry ? { retry } : {})} />
       ) : page.data.entitlements.length === 0 ? (
@@ -171,14 +142,19 @@ export function EntitlementsPage({
                 visual={<Cover subject={subject} cover={cover} size="xs" src={coverSrc} decorative />}
                 state={<EntitlementStatus record={record} />}
                 metadata={
-                  <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
                     <p>
                       <span className="text-muted-foreground">{m.entitlements_granted()}</span>{' '}
                       <EntitlementTime value={record.grantedAt} locale={locale} />
                     </p>
                     {capturedBenefit(record.contentEdition, record.targetSubjectId).kind === 'mapped' ? (
-                      <p className="text-muted-foreground">{m.benefit_heading()}</p>
+                      <p>{m.benefit_heading()}</p>
                     ) : null}
+                    {record.revokeReason && (
+                      <p className="font-medium text-foreground">
+                        {record.revokeReason === 'refund' ? m.entitlements_refund() : m.entitlements_dispute()}
+                      </p>
+                    )}
                   </div>
                 }
               />
@@ -187,7 +163,7 @@ export function EntitlementsPage({
         </ul>
       )}
       {page.kind === 'ready' ? (
-        <div className="space-y-4 border-t border-border pt-5">
+        <>
           <p className="sr-only" role="status" aria-live="polite">
             {m.buyer_history_ready()}
           </p>
@@ -200,8 +176,8 @@ export function EntitlementsPage({
             navigation={navigation}
             label={m.entitlements_pagination()}
           />
-        </div>
+        </>
       ) : null}
-    </EntitlementDirectoryFrame>
+    </BuyerDirectory>
   );
 }

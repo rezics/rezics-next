@@ -103,16 +103,16 @@ async function mount(node: React.ReactNode) {
 
 test('workbench is a signed-in route and keeps catalogue off a board scope', () => {
   expect(isSignedInPath('/en/moderation/workbench')).toBe(true);
-  const board = workbenchSearch({ board: boardId, realm: 'realm-1', queue: 'reports', scope: 'catalogue' });
+  const board = workbenchSearch({ place: boardId, realm: 'realm-1', queue: 'reports', scope: 'catalogue' });
   expect(board.scope).toBe('catalogue');
-  expect(board.board).toBeUndefined();
-  expect(workbenchSearch({ board: boardId, queue: 'resolved' }).status).toBe('resolved');
-  expect(workbenchSearch({ board: boardId, queue: 'reports' }).status).toBe('pending');
+  expect(board.place).toBeUndefined();
+  expect(workbenchSearch({ place: boardId, queue: 'resolved' }).status).toBe('resolved');
+  expect(workbenchSearch({ place: boardId, queue: 'reports' }).status).toBe('pending');
   expect(
-    workbenchCaseHref({ kind: 'report', id: reportId }, workbenchSearch({ board: boardId, queue: 'reports' })),
+    workbenchCaseHref({ kind: 'report', id: reportId }, workbenchSearch({ place: boardId, queue: 'reports' })),
   ).toContain(`/moderation/cases/${reportId}`);
   expect(
-    workbenchCaseHref({ kind: 'appeal', id: appealId }, workbenchSearch({ board: boardId, queue: 'appeals' })),
+    workbenchCaseHref({ kind: 'appeal', id: appealId }, workbenchSearch({ place: boardId, queue: 'appeals' })),
   ).toContain(`case=${appealId}`);
   expect(workbenchCaseHref({ kind: 'report', id: reportId }, workbenchSearch({ scope: 'catalogue' }))).toBe(
     `/moderation/catalogue?reportId=${reportId}`,
@@ -165,23 +165,23 @@ test('catalogue row links send only their own exact report ID to the localized c
 
 test('board queues stay distinct, continue with the native cursor, and never call catalogue', async () => {
   const native = source();
-  const reports = await readWorkbench(native, workbenchSearch({ board: boardId, queue: 'reports' }));
+  const reports = await readWorkbench(native, workbenchSearch({ place: boardId, queue: 'reports' }));
   expect(reports.cases.map((item) => item.id)).toEqual([reportId]);
   expect(reports.cases[0]?.evidence).toBe(report.evidence);
   expect(reports.next).toBe('native-report-cursor');
   const continued = await readWorkbench(
     native,
-    workbenchSearch({ board: boardId, queue: 'reports', cursor: 'native-report-cursor' }),
+    workbenchSearch({ place: boardId, queue: 'reports', cursor: 'native-report-cursor' }),
   );
   expect(native.calls.filter((call) => call.startsWith('boardReports'))).toEqual([
     'boardReports:pending:',
     'boardReports:pending:native-report-cursor',
   ]);
   expect(continued.next).toBeNull();
-  const appeals = await readWorkbench(native, workbenchSearch({ board: boardId, queue: 'appeals' }));
+  const appeals = await readWorkbench(native, workbenchSearch({ place: boardId, queue: 'appeals' }));
   expect(appeals.cases.map((item) => [item.kind, item.id])).toEqual([['appeal', appealId]]);
   expect(appeals.cases[0]?.evidence).toBeNull();
-  const resolved = await readWorkbench(native, workbenchSearch({ board: boardId, queue: 'resolved' }));
+  const resolved = await readWorkbench(native, workbenchSearch({ place: boardId, queue: 'resolved' }));
   expect(native.calls).toContain('boardReports:resolved:');
   expect(resolved.cases[0]?.kind).toBe('report');
   expect(native.calls).not.toContain('catalogue');
@@ -206,22 +206,34 @@ test('catalogue denial stays denied without cases, and catalogue appeals do not 
   const appeals = await readWorkbench(idle, workbenchSearch({ scope: 'catalogue', queue: 'appeals' }));
   expect(appeals.cases).toEqual([]);
   expect(idle.calls).not.toContain('catalogue');
+  const host = await mount(<WorkbenchView page={appeals} onSearch={() => {}} onRetry={() => {}} />);
+  expect(host.textContent).toContain(m.moderation_workbench_catalogue_appeals());
+  expect(host.querySelector('[data-shell-context-navigation], [data-workbench-retry]')).toBeNull();
+  expect(host.querySelector('a')?.textContent).toBe(m.moderation_directory_return());
 });
 
 test('the workbench view covers preparation, empty, denied, unavailable recovery and a case link', async () => {
   const searches: unknown[] = [];
   const retries: number[] = [];
   const moves: string[] = [];
-  const search = workbenchSearch({ board: boardId, queue: 'reports' });
+  const search = workbenchSearch({ place: boardId, queue: 'reports' });
   const preparing = await mount(<WorkbenchPreparing />);
   expect(preparing.textContent).toContain(m.moderation_workbench_preparing());
   const empty = await mount(<WorkbenchView page={{ ...ready, search }} onSearch={(value) => searches.push(value)} />);
   expect(empty.textContent).toContain(m.moderation_workbench_empty());
+  expect(empty.querySelector('h1')?.textContent).toBe(m.moderation_workbench_queue_reports());
+  expect(empty.querySelector('[data-shell-context-navigation] [aria-current=page]')?.textContent).toBe(
+    m.moderation_workbench_queue_reports(),
+  );
+  expect(empty.querySelector('aside, [role=tablist]')).toBeNull();
+  expect(empty.querySelector('header a')?.getAttribute('href')).toBe('/en/realms/board-club');
+  expect(empty.textContent).not.toContain(m.moderation_workbench_previous());
   const denied = await mount(
     <WorkbenchView page={{ ...ready, state: 'denied', search }} onSearch={(value) => searches.push(value)} />,
   );
   expect(denied.textContent).toContain(m.moderation_workbench_denied());
   expect(denied.textContent).not.toContain(report.evidence);
+  expect(denied.querySelector('[data-shell-context-navigation], [role=combobox]')).toBeNull();
   const unavailable = await mount(
     <WorkbenchView
       page={{ ...ready, state: 'unavailable', search }}
@@ -266,4 +278,80 @@ test('the workbench view covers preparation, empty, denied, unavailable recovery
     [...loaded.querySelectorAll('button')].find((button) => button.textContent === m.threads_next_page())?.click();
   });
   expect(moves).toEqual(['next']);
+});
+
+test('Insights and task links enter the selected publication queue without carrying a sibling cursor', async () => {
+  const search = workbenchSearch({
+    place: boardId,
+    tab: 'appeals',
+    publicationKind: 'review',
+    cursor: 'private-appeals',
+    targetKind: 'post',
+    order: 'oldest',
+    directory: true,
+    directoryCursor: 'original+/=',
+    directoryRealm: 'source',
+  });
+  expect(search.queue).toBe('appeals');
+  expect(workbenchSearch({ place: boardId, tab: 'appeals', queue: 'resolved' }).queue).toBe('resolved');
+  expect(workbenchSearch({ scope: 'catalogue', tab: 'appeals' }).queue).toBe('reports');
+  const native = source();
+  const page = await readWorkbench(native, search);
+  expect(native.calls).toEqual(['boardAppeals:private-appeals']);
+  let current = true;
+  const moves: unknown[] = [];
+  const host = await mount(
+    <WorkbenchView page={page} isCurrent={() => current} onSearch={(next) => moves.push(next)} />,
+  );
+  const navigation = host.querySelector('[data-shell-context-navigation]')!;
+  const link = (label: string) =>
+    [...navigation.querySelectorAll('a')].find((element) => element.textContent === label)!;
+  expect(navigation.querySelectorAll('[aria-current=page]')).toHaveLength(1);
+  expect(link(m.moderation_workbench_queue_appeals()).getAttribute('aria-current')).toBe('page');
+  expect(host.querySelector('h1')?.textContent).toBe(m.moderation_workbench_queue_appeals());
+  expect(host.querySelector('[role=combobox]')).toBeNull();
+  expect(link(m.moderation_signals_title()).getAttribute('href')).toBe(
+    '/en/moderation/publication-signals/board-club?publicationKind=review',
+  );
+  const back = new URL(link(m.moderation_directory_return()).href);
+  expect(back.searchParams.get('realm')).toBe('source');
+  expect(back.searchParams.get('directoryCursor')).toBe('original+/=');
+  expect(back.searchParams.has('place')).toBe(false);
+  const history = new URL(link(m.moderation_workbench_history()).href);
+  expect(history.searchParams.get('cursor')).toBe('private-appeals');
+  expect(history.searchParams.get('history')).toBe('true');
+  const reports = link(m.moderation_workbench_queue_reports());
+  const next = Object.fromEntries(new URL(reports.href).searchParams);
+  expect(next).toMatchObject({
+    place: boardId,
+    queue: 'reports',
+    publicationKind: 'review',
+    order: 'oldest',
+    targetKind: 'post',
+    directoryCursor: 'original+/=',
+  });
+  expect(next).not.toHaveProperty('cursor');
+  await act(async () => reports.click());
+  expect(moves).toEqual([workbenchSearch(next)]);
+  current = false;
+  await act(async () => reports.click());
+  expect(moves).toHaveLength(1);
+});
+
+test('Realm and catalogue reports offer only their own tasks', async () => {
+  for (const search of [
+    workbenchSearch({ scope: 'realm', container: 'realm-one' }),
+    workbenchSearch({ scope: 'catalogue' }),
+  ]) {
+    const host = await mount(<WorkbenchView page={{ ...ready, search }} onSearch={() => {}} />);
+    const rail = host.querySelector('[data-shell-context-navigation]')!;
+    expect(rail.textContent).toContain(m.moderation_workbench_queue_resolved());
+    for (const label of [
+      m.moderation_workbench_queue_appeals(),
+      m.moderation_workbench_history(),
+      m.moderation_signals_title(),
+    ])
+      expect(rail.textContent).not.toContain(label);
+    expect(Boolean(rail.querySelector('a[href*="targetKind=account"]'))).toBe(search.scope === 'catalogue');
+  }
 });

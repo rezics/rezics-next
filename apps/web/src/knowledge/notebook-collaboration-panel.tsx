@@ -1,4 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { Users } from 'lucide-react';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -47,6 +49,14 @@ export function KnowledgeNotebookCollaborationPanel({
   const id = useId();
   const options = { locale: locale as never };
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const changing = useRef(false);
+  useLayoutEffect(() => {
+    if (!changing.current) return;
+    changing.current = false;
+    (open ? heading : opener).current?.focus();
+  }, [open]);
   const [listing, setListing] = useState<KnowledgeCollaboratorsRead | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [retired, setRetired] = useState(false);
@@ -63,6 +73,7 @@ export function KnowledgeNotebookCollaborationPanel({
   const current = (started: number) => started === lifetime.current && operations.current();
   const normalized = normalizeKnowledgeCollaboratorHandle(handle);
   const locked = !!busy || !!review;
+  useLoadingFeedback(!!busy && !retired);
   const roster = listing?.state === 'ready' ? listing : null;
 
   function retire() {
@@ -173,21 +184,47 @@ export function KnowledgeNotebookCollaborationPanel({
         type="button"
         variant="outline"
         className={knowledgeControl}
+        ref={opener}
+        aria-expanded={false}
         onClick={() => {
+          changing.current = true;
           setOpen(true);
           void run('read', (owns) => read(null, owns));
         }}
       >
+        <Users aria-hidden />
         {m.knowledge_collaboration_manage({}, options)}
       </Button>
     );
   }
 
   return (
-    <section className="min-w-0 space-y-4 border-t border-border py-4" aria-labelledby={`${id}-heading`}>
-      <h2 id={`${id}-heading`} className="font-semibold">
-        {m.knowledge_collaboration_manage({}, options)}
-      </h2>
+    <section className="w-full min-w-0 space-y-4 border-y border-border py-4" aria-labelledby={`${id}-heading`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 ref={heading} tabIndex={-1} id={`${id}-heading`} className="font-semibold">
+          {m.knowledge_collaboration_manage({}, options)}
+        </h2>
+        <Button
+          type="button"
+          variant="ghost"
+          className={knowledgeControl}
+          disabled={locked || !!retry}
+          onClick={() => {
+            changing.current = true;
+            lifetime.current++;
+            setOpen(false);
+            setHandle('');
+            setRole('reader');
+            setListing(null);
+            setCursor(null);
+            setLookup(null);
+            setLink(null);
+            setResult(null);
+          }}
+        >
+          {m.rw_knowledge_close_collaborators({}, options)}
+        </Button>
+      </div>
       {busy === 'read' && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
       {listing && !roster && (
         <div className="space-y-2" role="alert">

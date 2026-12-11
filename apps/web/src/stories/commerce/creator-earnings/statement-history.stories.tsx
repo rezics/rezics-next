@@ -63,7 +63,9 @@ export const InspectAndBack: Story = {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
     await userEvent.click(await view.findByRole('link', { name: m.statements_next() }));
-    await userEvent.click(await view.findByRole('link', { name: /USD/ }));
+    const laterStatement = await view.findByRole('link', { name: /USD/ });
+    await expect(laterStatement).toHaveAttribute('href', expect.stringContaining('from=story-statements-next'));
+    await userEvent.click(laterStatement);
     await expect(await view.findByRole('heading', { name: m.statements_detail_heading() })).toBeVisible();
     await userEvent.click(view.getByRole('link', { name: m.statements_back() }));
     await expect(await view.findByRole('heading', { name: m.statements_heading() })).toBeVisible();

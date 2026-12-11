@@ -23,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Shared item frames retain full ledger definition lists and independent source disclosures. Route stories use the existing illustrative transport; Narrow long text supplies the same page with long retained references. All cases are UNRUN for this slice; native, browser and visual acceptance remain deferred.',
+          'Shared item frames retain full ledger definition lists and independent source disclosures. Route stories use the existing illustrative transport; Narrow long text supplies the same page with long retained references. Use the breakdown for adjustments and the independent source controls for each recorded transaction.',
       },
     },
   },
@@ -50,6 +50,16 @@ export const Creator: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
+    const breakdown = await view.findByText(m.rw_creator_breakdown());
+    await expect(view.getByText(m.statements_refunds())).not.toBeVisible();
+    breakdown.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(view.getByText(m.statements_refunds())).toBeVisible();
+    await expect(view.getByRole('link', { name: m.statements_lines() })).toHaveAttribute('href', '#statement-lines');
+    await expect(view.getByRole('link', { name: m.statements_payment_heading() })).toHaveAttribute(
+      'href',
+      '#statement-payment',
+    );
     await userEvent.click(view.getByRole('button', { name: m.statements_line_source_details() }));
     await expect(await view.findByText('txn_creatorCharge')).toBeVisible();
     await expect(
@@ -184,6 +194,8 @@ export const LongText: Story = {
     sources[0]!.focus();
     await userEvent.keyboard('{Enter}');
     await expect(view.getByText(longTransaction, { exact: true })).toBeVisible();
+    const main = within(context.canvasElement).getByRole('main');
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
     await userEvent.click(sources[1]!);
     await expect(sources[0]!).toHaveAttribute('aria-expanded', 'true');
     await expect(sources[1]!).toHaveAttribute('aria-expanded', 'true');
