@@ -34,6 +34,19 @@ Use [development commands](docs/development/README.md#commands) for local setup 
 [check selection](docs/development/verification.md#check-selection-and-failures) for the affected boundary.
 Keep maintained release pointers and the read-only legacy references.
 
+## Codex worktree list closeout
+
+Record the exact checkout path and owning Codex chat when attaching a task worktree. In the owning
+chat, remove the matching worktree attachment during closeout and refresh the attachment list. This
+also applies when a checkout has already been deleted. Keep the chat and unrelated attachments.
+If Git closeout is interrupted, use the recorded task branch and checkout path to resume it.
+
+Confirm that the exact checkout path is absent from disk and from `git worktree list --porcelain`.
+Use Git worktree removal for linked checkouts so Git clears the registration. If a checkout was
+already deleted outside Git, review `git worktree prune --dry-run --expire now --verbose` before
+pruning. Apply the prune only when every reported entry is confirmed deleted. A completed check
+or a covered commit still needs its own checkout closeout.
+
 ## Historical check references
 
 Native checks use direct transfer by default. Use the [check custody protocol](scripts/README.md#trusted-check-run-settlement)
