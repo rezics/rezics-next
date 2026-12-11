@@ -11516,8 +11516,8 @@ observed window count. The 17 singleton rosters accounted for
 119 of those positions, so the enrolment also covers an opener
 that was alone when the claim started. An earlier C timing
 trace contains 111 physical PIT calls intersecting the offer
-and 82 distinct scheduled Search arrivals overlapping those calls. The median
-clipped PIT call was 5.136 ms. These counts omit HTTP arrival
+and 82 distinct scheduled Search arrivals overlapping those
+calls. The median clipped PIT call was 5.136 ms. These counts omit HTTP arrival
 delay, roster eligibility, simultaneous openings and later
 journey failures. They establish an opportunity for the focused
 native check.
@@ -11557,6 +11557,33 @@ the fixture distinguish the claim and the reservation with
 their actual statement names. Product source is unchanged.
 [First C command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-pit-enrollment/run-c.sh) ·
 [First native trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-pit-enrollment/native-c.log)
+
+C `mxj6z660-2eed9c81` passed 469 assertions with zero reruns
+on `4af7e0785cfb1c49c48716095944ef5b018c28f0`, which
+keeps the compiled product source from the first check.
+Five originals waited together and three arrived after the
+physical PIT POST was held. The native trace verifies the
+late Access observation between the original claim and the
+first-window reservation. All eight used one retained first
+window, one Source FINAL and eight distinct cursors. The
+same mounted route verified exact continuation and linked
+Detail, current permission and withdrawal, both injected
+lost acknowledgements, durable Create and replay, and live
+Subject and Discovery publication, rebuild and worker recovery.
+The PostgreSQL durability settings were on. Dependencies
+took 40.58 seconds and the native command took 360.98 seconds.
+The measured result establishes the shared native work for
+this cohort. Fixed-arrival goodput on this product source
+remains unmeasured.
+
+```sh
+bun test services/kernel/test/search/stock-book-rank-openings.test.ts \
+  services/kernel/test/admission-yield.test.ts
+bash .temp/neon-performance-audit/neon-direct-batch/book-pit-enrollment/retry-c.sh
+```
+
+[Passing C native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-pit-enrollment/retry-c.log) ·
+[Bound source and completion receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-pit-enrollment/retry-c.jsonl)
 
 The December 12 placement check found one local SOCKS5 listener
 on port 7897 in the effective configuration for both A and B.
