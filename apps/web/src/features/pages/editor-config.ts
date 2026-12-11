@@ -1,4 +1,11 @@
-import { APPEARANCE, UI_LOCALES, pickText, platformRegistry, validateComposition } from '@rezics/composition';
+import {
+  APPEARANCE,
+  UI_LOCALES,
+  pickText,
+  platformRegistry,
+  validateComposition,
+  walkStructuralContent,
+} from '@rezics/composition';
 import type { CompositionDocument, CompositionRegistry } from '@rezics/composition';
 import type { ComponentConfig, Config, Field } from '@puckeditor/core';
 
@@ -366,7 +373,7 @@ function transformNode(
   };
 }
 
-function bookChoices(nodes: EditorNode[], locale: string) {
+function bookChoices(nodes: Pick<EditorNode, 'props'>[], locale: string) {
   return nodes.map(({ props }) => {
     const title = props.title as string | Record<string, string>;
     const value = props.id as string;
@@ -377,27 +384,18 @@ function bookChoices(nodes: EditorNode[], locale: string) {
 
 /** The source must be an independent, non-geographic Work list on this page. */
 function bookSources(registry: CompositionRegistry, document: CompositionDocument, locale: string) {
-  const sources: EditorNode[] = [];
-  const slots = new Map(registry.components.map(({ type, slots }) => [type, slots]));
-  function visit(nodes: EditorNode[]) {
-    for (const node of nodes) {
-      if (node.type === 'BookTabs') continue;
-      const { types, geo } = node.props;
-      if (
-        node.type === 'TypeList' &&
-        Array.isArray(types) &&
-        types.length === 1 &&
-        types[0] === 'schema:Book' &&
-        geo === undefined
-      )
-        sources.push(node);
-      for (const key of slots.get(node.type) ?? []) {
-        const children = node.props[key];
-        if (Array.isArray(children)) visit(children);
-      }
-    }
-  }
-  visit(document.content);
+  const independent = {
+    ...registry,
+    components: registry.components.filter(({ type }) => type !== 'BookTabs'),
+  };
+  const sources = [...walkStructuralContent(independent, document.content)].filter(
+    ({ type, props }) =>
+      type === 'TypeList' &&
+      Array.isArray(props.types) &&
+      props.types.length === 1 &&
+      props.types[0] === 'schema:Book' &&
+      props.geo === undefined,
+  );
   return bookChoices(sources, locale);
 }
 

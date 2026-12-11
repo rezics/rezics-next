@@ -8,7 +8,7 @@ import {
 } from '@rezics/composition';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
@@ -72,6 +72,7 @@ export function BookEditorialEntries({
                 value={entry[key] ?? ''}
                 aria-required={required}
                 aria-invalid={duplicate}
+                aria-describedby={duplicate ? `${fieldId}-overlap` : undefined}
                 onChange={(event) => {
                   const next = { ...entry };
                   if (event.target.value) next[key] = event.target.value;
@@ -79,6 +80,11 @@ export function BookEditorialEntries({
                   replace(next);
                 }}
               />
+              {duplicate && (
+                <FieldError id={`${fieldId}-overlap`}>
+                  {m.correction_date({}, options)} (UTC) · {m.library_bangumi_label_outcome_duplicate({}, options)}
+                </FieldError>
+              )}
             </Field>
           );
         }
