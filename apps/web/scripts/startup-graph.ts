@@ -1,0 +1,55 @@
+import type { Plugin } from 'vite';
+
+const roots = [
+  ['home', '/features/pages/home-route-view.tsx'],
+  ['books', '/books/catalogue/route.tsx'],
+  ['results', '/search/search.tsx'],
+  ['catalogue', '/features/pages/home-catalogue.tsx'],
+] as const;
+
+const groups = {
+  editor: /\/(@tiptap|prosemirror-[^/]+|packages\/editor)\//,
+  rating: /\/kernel\/rating\/question-management-schemas\.ts$/,
+  elysia: /\/elysia\//,
+  definitions: /\/definitions\/.*\.json$/,
+  insights: /\/reading-insights\/page\.tsx$/,
+  reports: /\/moderation\/catalogue-reports-page\.tsx$/,
+  catalogue: /\/features\/pages\/home-catalogue\.tsx$/,
+};
+
+/** Measure each static import closure without adding browser instrumentation to the production artifact. */
+export function startupGraph(): Plugin {
+  return {
+    name: 'web-startup-graph',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      if (this.environment.name !== 'client') return;
+      for (const entry of Object.values(bundle)) {
+        if (entry.type !== 'chunk') continue;
+        const root = entry.isEntry
+          ? 'entry'
+          : roots.find(([, suffix]) => entry.moduleIds.some((id) => id.endsWith(suffix)))?.[0];
+        if (!root) continue;
+        const files = new Set([entry.fileName]);
+        let bytes = 0;
+        const modules: Record<string, number> = {};
+        for (const file of files) {
+          const chunk = bundle[file];
+          if (chunk?.type !== 'chunk') continue;
+          bytes += Buffer.byteLength(chunk.code);
+          for (const dependency of chunk.imports) files.add(dependency);
+          for (const [id, part] of Object.entries(chunk.modules)) {
+            for (const [key, match] of Object.entries(groups)) {
+              if (match.test(id)) modules[key] = (modules[key] ?? 0) + part.renderedLength;
+            }
+          }
+        }
+        console.info(
+          'search-startup-graph',
+          JSON.stringify({ root, name: entry.fileName, files: files.size, bytes, modules }),
+        );
+      }
+    },
+  };
+}

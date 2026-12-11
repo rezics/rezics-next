@@ -1,3 +1,4 @@
+import { startupGraph } from './scripts/startup-graph.ts';
 import { viteNonceMarker } from './src/security/headers.ts';
 import { testWorkerBindingsEnvName } from './src/test-runtime-binding-config.ts';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -479,6 +480,10 @@ export default defineConfig((context) => {
         build: {
           rolldownOptions: {
             output: {
+              // Co-locate the entry's static dependencies. Every lazy route keeps its own import boundary.
+              codeSplitting: {
+                groups: [{ name: 'shell', test: /[/\\]apps[/\\]web[/\\]src[/\\]client\.tsx$/ }],
+              },
               // Cloudflare redirects non-canonical asset paths, including chunks named after the @handle routes.
               sanitizeFileName: (name) => name.replace(/[^a-zA-Z0-9._-]/g, '_'),
             },
@@ -718,6 +723,7 @@ export default defineConfig((context) => {
       clientModuleSelectorEsm(),
       workerDeniedDependencies(),
       previewRoot ? bundledWebStartupPlugin() : webStartupEvidencePlugin(),
+      process.env.NATIVE_WEB_STARTUP_MATRIX === '1' && startupGraph(),
     ] as PluginOption[]),
   };
 });
