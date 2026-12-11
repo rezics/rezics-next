@@ -216,8 +216,9 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length
   alone cannot bound authority/history work.
-- **Growth check:** independently grow unrelated threads/posts, selected removed/contribution history, account/
-  authority history and source repair backlog at 256/1024/4096 while T, H, page limits and admitted bytes stay fixed.
+- **Growth check:** independently grow unrelated threads and posts, selected contribution history, account
+  authority history, source repair backlog and other follow records at 256/1024/4096 while T, H, page limits
+  and admitted bytes stay fixed.
   Measure the complete consumer operation, including strict indexed plans, actual examined rows/blocks, SQL/control
   work, retained/materialized/serialized UTF-8 bytes and all owner phases. Keep producer repair measurements with
   its original owner. This journey measures how page consumers call it.
@@ -225,6 +226,9 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   about a Character. It measures Home's seven Following slots, a full twenty-item Following page and twenty
   Subject discussions. It holds 1,024 completed policy frontiers on an adjacent route while growing pending
   frontiers on the selected policy route. The setup consumes native source events outside the measured reads.
+  The database pass charges each plan and retains the index evidence for activity, support and Subject queries.
+  An equivalent second pass counts application JSON operations and bytes without the database diagnostic notices.
+  The two passes must return the same keys and payload sizes.
 
 ## Activity, delivery and current authority
 
@@ -484,10 +488,10 @@ A separate restart probe clears one actor's choice while paused. A new worker mu
 retain the other actor's downvote and keep both private slots out of the guest result.
 Neither backlog establishes an arrival-rate or throughput limit.
 
-With the registered worker running, the same journey publishes a new discussion and records the first observed
-projection of its exact opening revision. A single eligible reader refreshes the Realm's newest discussions.
-The check matches the opening ID, revision and body, retries the original publication key and verifies the
-public board independently. The timing includes a bounded observation interval of 25–250 ms for the projection.
+The publication handler adds the board candidate before acknowledging a new discussion. The same journey
+keeps the worker running and immediately requests the Realm's newest discussions as another eligible reader.
+The interval from acknowledgement through that first response includes a single board read. The check matches
+the opening ID, revision and body, retries the original publication key and verifies the guest board independently.
 The write acknowledgement never waits for projection or notification delivery.
 
 ### Cost: Content reaction summaries
