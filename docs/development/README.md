@@ -51,6 +51,15 @@ and search. Use workspace runbooks for credentials. Components can run separatel
 and leaves persistent containers available. Focused tests require explicit files relative to their workspace.
 For `goal:cp-sync` and service tasks, follow scope and permissions in the [Goal runbook](../../tools/goal/README.md).
 
+## Interactive browser
+
+Use [BrowserOS Neo](https://www.browseros.com/download/) through the `neo` MCP server for interactive REZICS
+browsing and UI review, including local previews and Storybook. Open the MCP panel in Neo and add the displayed
+loopback URL to your agent as a streamable HTTP server named `neo`. [Manual setup](https://docs.browseros.com/neo/mcp/manual)
+
+Create a separate Neo tab for your review and close it when finished. Run scripted browser and Storybook checks
+through the [verification workflow](verification.md).
+
 ## Skill discovery
 
 Keep one workflow skill in `.agents/skills/rezics-workflow/`. Codex CLI 0.164.0 discovers `.agents/skills` from
