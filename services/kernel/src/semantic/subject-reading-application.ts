@@ -50,7 +50,7 @@ import { propertySlotViews, slotId, slotView, type GlobalPropertySlotReader } fr
 import { chooseLabel } from './language.ts';
 import readSummaries from './summaries-read.sql';
 import readRequestedLanguageSummaries from './summaries-requested-language.sql';
-import { summaryLanguageProofKeys, summaryStatementName } from './summary-language-proof.ts';
+import { boundedLabelLanguages, summaryLanguageProofKeys, summaryStatementName } from './summary-language-proof.ts';
 import {
   readBookSummaryPublicationBasis,
   readSummaryRepresentativeSlots,
@@ -954,23 +954,6 @@ async function readSummaryBatch(
     }
   }
   throw new AccessUnavailableError('contention');
-}
-
-/** Keep composed presentation reads to a fixed set of exact language keys.
- * Include bounded RFC 4647 fallbacks and English; the owner adds the source
- * language separately, so a reader never materializes every label language.
- */
-function boundedLabelLanguages(languages: readonly string[]): string[] {
-  const selected = new Set<string>(['en']);
-  for (const language of languages.slice(0, 16)) {
-    const parts = language.toLowerCase().split('-');
-    while (parts.length && selected.size < 64) {
-      selected.add(parts.join('-'));
-      parts.pop();
-      if (parts.at(-1)?.length === 1) parts.pop();
-    }
-  }
-  return [...selected].slice(0, 64);
 }
 
 async function projectSummaries(

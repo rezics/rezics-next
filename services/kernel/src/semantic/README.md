@@ -1619,7 +1619,9 @@ while the rest of the summary remains. The original point reader's independent c
 
 Composed current-summary observations retain the actual source components, expose `available`, `absent` and
 `concealed` cover outcomes, and load at most 64 requested/fallback label languages plus the Subject's original
-language. They use the same summary, media-reference and source-fence owners; callers keep these components through
+language. Resolve exact storage keys in canonical BCP 47 spelling, including script and region case. Reserve
+the explicit preferences first, then add parent tags and likely subtags within the bound. Definitions chooses the
+display label. The same summary, media-reference and source-fence owners keep these components through
 final disclosure. A caller may represent an unavailable optional presentation without serializing stale metadata.
 Library `ViewReader` FULL display uses this producer for original/terminal authorization, identity/Source/cover fences
 and language/profile/type currentness; it does not load a full Subject home.
