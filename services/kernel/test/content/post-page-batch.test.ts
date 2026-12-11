@@ -120,13 +120,35 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(refused.value).not.toHaveProperty('posts');
       expect((await read()).value?.posts).toMatchObject([firstChild, secondChild, free]);
 
-      // Withdraw the ancestor after initial authorization but before the final retained read.
+      const firstGuestPage = await world.call('GET', path + '?limit=3');
+      expect(firstGuestPage.response.status, firstGuestPage.text).toBe(200);
+      expect(firstGuestPage.value?.next).toBeString();
+      const guestNext = path + '?limit=3&cursor=' + encodeURIComponent(firstGuestPage.value!.next);
+      const guestStart = trace.records.length;
+      const available = await world.call('GET', guestNext);
+      expect(available.response.status, available.text).toBe(200);
+      expect(available.value?.posts).toMatchObject([firstChild, secondChild, free]);
+      expect(available.text).not.toContain('viewerReaction');
+      const observed = trace.records.slice(guestStart);
+      expect(observed.filter(({ statement }) => statement === posts.sql)).toHaveLength(9);
+      const selectedIds = new Set([firstChild.id, secondChild.id, free.id, parent.id, top.id]);
+      expect(
+        observed.some(
+          ({ statement, parameters }) =>
+            statement === chain.sql && selectedIds.has(String(parameters[chain.params.indexOf('id')])),
+        ),
+      ).toBe(false);
+      expect(observed.some(({ statement }) => statement.includes("content_post->'benefit'"))).toBe(false);
+
+      // Withdraw the ancestor after both initial authorizations but before either retained read.
       const hold = trace.hold({ statement: counts.sql }, 'after');
+      const guestHold = trace.hold({ statement: counts.sql, occurrence: 2 }, 'after');
       const pending = read();
+      const guestPending = world.call('GET', guestNext);
       try {
         await Promise.race([
-          hold.entered,
-          pending.then(() => {
+          Promise.all([hold.entered, guestHold.entered]),
+          Promise.race([pending, guestPending]).then(() => {
             throw new Error('Post page never reached reaction hydration');
           }),
         ]);
@@ -167,12 +189,14 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
         expect(discovery.rows).toEqual([]);
       } finally {
         hold.release();
+        guestHold.release();
       }
-      const after = await pending;
-      expect(after.response.status, after.text).toBe(200);
-      expect(after.value?.posts).toMatchObject([free]);
-      expect(after.text).not.toContain(firstChild.id);
-      expect(after.text).not.toContain(secondChild.id);
+      for (const after of await Promise.all([pending, guestPending])) {
+        expect(after.response.status, after.text).toBe(200);
+        expect(after.value?.posts).toMatchObject([free]);
+        expect(after.text).not.toContain(firstChild.id);
+        expect(after.text).not.toContain(secondChild.id);
+      }
     } finally {
       await trace.close();
     }

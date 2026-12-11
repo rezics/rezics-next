@@ -11,27 +11,33 @@ import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts
 import { observeSql } from './support/sql-observer.ts';
 
 test('Subject threads retain native reaction totals, viewer isolation and final source authority', async () => {
-  const world = await createReactionRelayBase();
+  const world = await createReactionRelayBase(undefined, { includeRetainedReactionSets: false });
   composeContentFeed();
   let effects: Awaited<ReturnType<typeof world.startEffects>> | undefined;
   let trace: ReturnType<typeof observeSql> | undefined;
   try {
+    const { subject } = await world.command<{ subject: { id: string } }>('POST', '/v1/subjects', {
+      type: 'wd:Q95074',
+      labels: { en: 'Discussed character' },
+    });
+    const placeId = world.mainTarget.realmId;
+    await world.command('POST', `/v1/realms/${placeId}/publications`, { subjectId: subject.id });
     effects = await world.startEffects();
     await effects.resume();
     const created = await world.command<{ thread: { id: string; firstPost: { id: string } } }>('POST', '/v1/threads', {
       title: 'A Subject discussion',
       body: fromPlainText('Original opening'),
       licence: 'CC0-1.0',
-      subjectIds: [world.conceptId],
-      boardId: world.mainBoardId,
+      subjectIds: [subject.id],
+      placeId,
       visibility: 'published',
     });
     const threadId = created.thread.id;
-    const path = `/v1/subjects/${world.conceptId}/threads?place=${world.mainTarget.realmId}&kind=discussion`;
+    const path = `/v1/subjects/${subject.id}/threads?place=${world.mainTarget.realmId}&kind=discussion`;
     const reactionPath = `/v1/threads/${threadId}/reaction`;
     // Reading cards require native coverage for both the thread and its opening.
     const openingCapture = await effects.captureBeforeWrite(world.author.accountId);
-    await world.command('PUT', `/v1/posts/${created.thread.firstPost.id}/reaction`, { kind: 'like' });
+    await world.command('PUT', `/v1/posts/${created.thread.firstPost.id}/reaction`, { kind: 'upvote' });
     const openingReaction = await openingCapture.read();
     await effects.waitForEffect(openingReaction.envelope, openingReaction.eventSeq);
     const page = async (bearer?: string) => {
@@ -40,7 +46,7 @@ test('Subject threads retain native reaction totals, viewer isolation and final 
       expect(result.value?.threads.map((entry: { id: string }) => entry.id)).toEqual([threadId]);
       return result;
     };
-    for (const kind of ['love', 'like'] as const) {
+    for (const kind of ['upvote', 'downvote'] as const) {
       const capture = await effects.captureBeforeWrite(world.other.accountId);
       await world.command('PUT', reactionPath, { kind }, { bearer: world.other.bearer });
       const written = await capture.read();
@@ -62,12 +68,12 @@ test('Subject threads retain native reaction totals, viewer isolation and final 
     const pool = world.system.database.pool;
     const deps = { clock: () => new Date(), pool, access: world.system.access, tokens: world.system.tokenKeys };
     const context = { actor: { kind: 'anonymous' as const }, deadline: Date.now() + 60_000 };
-    const selected = await readSubjectThread(deps, threadId, world.conceptId, world.mainTarget.realmId, context);
+    const selected = await readSubjectThread(deps, threadId, subject.id, world.mainTarget.realmId, context);
     expect(selected.value).not.toBeNull();
-    const batched = await readSubjectThreads(deps, [threadId], world.conceptId, world.mainTarget.realmId, context);
+    const batched = await readSubjectThreads(deps, [threadId], subject.id, world.mainTarget.realmId, context);
     expect(batched.map((item) => item.value)).toEqual([selected.value]);
     for (const [subjectId, placeId] of [
-      [world.conceptId, GLOBAL_CONTEXT],
+      [subject.id, GLOBAL_CONTEXT],
       [world.schemeId, world.mainTarget.realmId],
     ] as const) {
       const wrongScope = await readSubjectThreads(deps, [threadId], subjectId, placeId, context);
@@ -79,7 +85,7 @@ test('Subject threads retain native reaction totals, viewer isolation and final 
       'Changed opening',
     ]);
     await expect(
-      projectSubjectThreadReactions(deps, world.conceptId, world.mainTarget.realmId, [selected.value!], context),
+      projectSubjectThreadReactions(deps, subject.id, world.mainTarget.realmId, [selected.value!], context),
     ).rejects.toMatchObject({ code: 'dependency_unavailable' });
     expect((await page()).value?.threads[0].title).toBe('Changed opening');
 
@@ -90,15 +96,23 @@ test('Subject threads retain native reaction totals, viewer isolation and final 
       error: new Error('Subject reaction source failed'),
     });
     await expect(
-      projectSubjectThreadReactions(deps, world.conceptId, world.mainTarget.realmId, [selected.value!], context),
+      projectSubjectThreadReactions(deps, subject.id, world.mainTarget.realmId, [selected.value!], context),
     ).rejects.toThrow('Subject reaction source failed');
+    await effects.pause();
     const barrier = trace.hold({ statement: viewerReactions.sql }, 'after');
     const pending = world.call('GET', path, { bearer: world.other.bearer });
-    await barrier.entered;
     try {
-      await pool.query(
-        "UPDATE content.board SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-        [routeOf(world.mainBoardId), world.mainBoardId],
+      await Promise.race([
+        barrier.entered,
+        pending.then((result) => {
+          throw new Error(`Subject response returned ${result.response.status} before viewer reactions`);
+        }),
+      ]);
+      await world.command(
+        'POST',
+        `/v1/threads/${threadId}:takeDown`,
+        { reason: 'Withdraw while selecting viewer reactions' },
+        { bearer: world.governance.bearer, expectedStatus: 200 },
       );
     } finally {
       barrier.release();

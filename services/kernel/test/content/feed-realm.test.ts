@@ -222,7 +222,7 @@ test('Following checks each shared Realm again after enrichment and retries fail
         const checks = trace.records.filter(({ statement }) =>
           statement.includes('SELECT target_id,target_type,state,reason FROM library.follow '),
         );
-        // One admission, then three independent observations of one or two native batches.
+        // One admission, then three independent observations of all exact Realm keys.
         expect(checks).toHaveLength(expectedChecks);
         if (profiled)
           console.info(
@@ -236,7 +236,7 @@ test('Following checks each shared Realm again after enrichment and retries fail
     };
     const first = await inspect(latest, 4);
     expect(first.next).toBeString();
-    expect((await inspect(older, 7, first.next!)).next).toBeNull();
+    expect((await inspect(older, 4, first.next!)).next).toBeNull();
     if (profiled) {
       const samples = [];
       for (let i = 0; i < 24; i++) {

@@ -216,8 +216,9 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length
   alone cannot bound authority/history work.
-- **Growth check:** independently grow unrelated threads/posts, selected removed/contribution history, account/
-  authority history and source repair backlog at 256/1024/4096 while T, H, page limits and admitted bytes stay fixed.
+- **Growth check:** independently grow unrelated threads and posts, selected contribution history, account
+  authority history, source repair backlog and other follow records at 256/1024/4096 while T, H, page limits
+  and admitted bytes stay fixed.
   Measure the complete consumer operation, including strict indexed plans, actual examined rows/blocks, SQL/control
   work, retained/materialized/serialized UTF-8 bytes and all owner phases. Keep producer repair measurements with
   its original owner. This journey measures how page consumers call it.
@@ -225,6 +226,9 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   about a Character. It measures Home's seven Following slots, a full twenty-item Following page and twenty
   Subject discussions. It holds 1,024 completed policy frontiers on an adjacent route while growing pending
   frontiers on the selected policy route. The setup consumes native source events outside the measured reads.
+  The database pass charges each plan and retains the index evidence for activity, support and Subject queries.
+  An equivalent second pass counts application JSON operations and bytes without the database diagnostic notices.
+  The two passes must return the same keys and payload sizes.
 
 ## Activity, delivery and current authority
 
@@ -249,7 +253,8 @@ still rechecked. The HTTP composite cursor supplies the viewer/session lifetime.
 `createFollowActivitySource({pool,clock?,tokens,workClient,activityStore})` exports
 `pageRecipients(target,{cursor?,limit?},deadline)` returning `{recipients:[{accountId}],next}`,
 and `checkCurrentFollowSupport(actor,{targets},deadline)` returning
-`[{target,status:'following'|'not_following'|'unavailable'}]`, with at most three targets.
+`[{target,status:'following'|'not_following'|'unavailable'}]`. A request containing only Realm
+targets accepts up to twenty. All other requests retain the three-target limit.
 Subject, Collection, Realm and Realm category are supported. A Characters category matches exact opening
 references to readable Characters currently adopted by the same Realm. Following stores one category
 subscription and rechecks membership, opening and Realm authority at disclosure. Recipient keysets advance on examined
@@ -295,16 +300,20 @@ canonical object and no reason count or hidden target is exposed.
 ### Cost of checking current follows
 
 The native feed adapter groups exact subscription reasons by their original type and ID within **one** observation.
-It queries Library once per group of up to three distinct reasons and checks each returned identity before use.
+For a page of Realm reasons, Library checks up to twenty distinct IDs in one viewer-home snapshot. Each
+query binds the exact viewer route, account ID and a bounded array of target IDs on the follow primary key.
+All other groups retain at most three reasons per query. The adapter verifies each returned identity before use.
 An unavailable or mismatched batch withholds Following at its input frontier. A negative result removes only the
 affected activities. The adapter neither substitutes a redirected ID nor retains an allow across observations.
 
 Each page load checks support before opening candidate sources and again after reading authors.
-A withdrawn reason consumes its original page position without opening its thread or Subject. The selected activities
-get a fresh check after enrichment and current category checks. Reopening selected keys for Home or a Collection
+A reason already withdrawn when the page opens consumes its original position without opening the thread or
+Subject. The selected activities get a fresh check after enrichment and current category checks. Loss of
+support at this later check removes the affected items and rewinds Following to its exact input position. Reopening selected keys for Home or a Collection
 curator repeats the two load observations. The final context check also renews the selected Realm and
 Realm-category reasons. Each observation with R distinct reasons from P candidates runs
-at most ceil(R / 3) initial owner snapshots, with R ≤ P ≤ 20. Each snapshot checks the partition and active account
+one initial owner snapshot for a nonempty Realm-only page and at most ceil(R / 3) otherwise, with R ≤ P ≤ 20.
+Each snapshot checks the partition and active account
 and reads the bounded follow keys. Subject identity, alias and final actor-home checks remain additional Library
 work per distinct Subject. The empty-target admission runs once. The complete page still pays for every raw candidate,
 supported native disclosure and conversation observation.
@@ -318,6 +327,14 @@ The second actor remains idle, votes on the displayed thread, or votes on one of
 Votes cycle through set, change and clear with aggregate delivery held back. This closed-loop comparison measures
 foreground interaction only. The registered relay has its own convergence and recovery checks.
 The native delivery check remains in [Realm follow](../services/kernel/test/content/realm-follow-journey.test.ts).
+
+The [board distribution check](../services/kernel/test/content/feed-board-distribution.test.ts) compares
+twenty openings from one board with twenty openings from separate boards. Both requests use the same reader,
+author, page width and cursor shape. An earlier page and an older item keep both measured intervals in the
+middle of the feed. The repeated reads alternate their order. The pressure run then loads the same followed
+interval and checks every reply of one full discussion page during all three vote patterns. Withdrawing one
+of the twenty subscriptions during enrichment must leave exactly nineteen items. The next request must replay
+those nineteen. Its continuation and the stable original interval must reach the same older item.
 
 ## Retention and recovery
 
@@ -477,6 +494,12 @@ even after an old event is redelivered. The measured drain includes workflow pol
 A separate restart probe clears one actor's choice while paused. A new worker must deliver the queued clear,
 retain the other actor's downvote and keep both private slots out of the guest result.
 Neither backlog establishes an arrival-rate or throughput limit.
+
+The publication handler adds the board candidate before acknowledging a new discussion. The same journey
+keeps the worker running and immediately requests the Realm's newest discussions as another eligible reader.
+The interval from acknowledgement through that first response includes a single board read. The check matches
+the opening ID, revision and body, retries the original publication key and verifies the guest board independently.
+The write acknowledgement never waits for projection or notification delivery.
 
 ### Cost: Content reaction summaries
 

@@ -47,7 +47,7 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
     const acknowledged = performance.now();
     return {
       value: first.value!,
-      visible: () => visibility.push({ operation: op, ms: performance.now() - acknowledged }),
+      visible: (operation = op) => visibility.push({ operation, ms: performance.now() - acknowledged }),
       async retry() {
         const replay = await request(op + '-retry', 'POST', path, options, status);
         expect(replay.value).toEqual(first.value);
@@ -122,7 +122,12 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
     expect(locate.value?.cursor).toBeString();
     const destination = threadPath + '/reading-page?cursor=' + encodeURIComponent(locate.value!.cursor);
     const page = await request('located-page', 'GET', destination, secondReader);
-    expect(page.value?.replies.items).toMatchObject([expected]);
+    expect(page.value?.replies.items).toMatchObject([{ ...expected, viewerReaction: null }]);
+    expect(page.value?.currentness.reactions).toBe('unavailable');
+    for (const target of [page.value?.thread, page.value?.thread.firstPost, page.value?.replies.items[0]]) {
+      expect(target).toHaveProperty('viewerReaction', null);
+      expect(target).not.toHaveProperty('reactions');
+    }
     const related = await request('off-page-parent', 'GET', `/v1/posts/${parent.id}`, secondReader);
     expect(related.value?.post).toMatchObject({ id: parent.id, body: parentInput.body });
     expect((await request('return-page', 'GET', destination, secondReader)).value?.replies.items).toMatchObject([
@@ -130,6 +135,7 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
     ]);
     const first = await request('reading-guest', 'GET', threadPath + '/reading-page');
     expect(first.value?.replies.items).toHaveLength(20);
+    expect(first.text).not.toContain('viewerReaction');
     const more = await request(
       'reading-next',
       'GET',
@@ -142,12 +148,13 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
       for (const [op, path] of [
         ['point', postPath],
         ['reading-member', threadPath + '/reading-page'],
+        ['reading-guest', threadPath + '/reading-page'],
         ['locate', postsPath + '/' + child.id + '/location'],
         ['direct', destination],
       ] as const) {
         const trace = observeSql(pool);
         try {
-          const current = await request('trace-' + op, 'GET', path, secondReader);
+          const current = await request('trace-' + op, 'GET', path, op === 'reading-guest' ? {} : secondReader);
           const buyerReads = trace.records.filter(({ statement }) =>
             statement.includes("content_post->'benefit'"),
           ).length;
@@ -155,6 +162,10 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
             expect(current.value?.replies.items).toHaveLength(20);
             // Two list observations, each with initial and final proofs for all 21 selected posts.
             expect(buyerReads).toBe(84);
+          }
+          if (op === 'reading-guest') {
+            expect(current.value?.replies.items).toHaveLength(20);
+            expect(buyerReads).toBe(0);
           }
           const selected = trace.records.filter(({ statement }) => statement === chain.sql);
           const openingReads = selected.filter(
@@ -232,7 +243,15 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
         expect(partial.value?.replies.items).toMatchObject([expected]);
         expect(partial.value?.currentness).toMatchObject({ source: 'current', reactions: 'unavailable' });
         expect(partial.value?.reactionsAsOf).toBeNull();
-        expect(partial.value?.replies.items[0]).not.toHaveProperty('viewerReaction');
+        for (const target of [
+          partial.value?.thread,
+          partial.value?.thread.firstPost,
+          partial.value?.replies.items[0],
+        ]) {
+          expect(target).not.toHaveProperty('reactions');
+          if (part === 'counts') expect(target).toHaveProperty('viewerReaction', null);
+          else expect(target).not.toHaveProperty('viewerReaction');
+        }
         const retried = await request(part + '-recovered', 'GET', postPath, secondReader);
         expect(retried.value?.post).toMatchObject({ ...expected, viewerReaction: null, reactions: {} });
       } finally {
@@ -430,6 +449,35 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
         'vote-restart',
         JSON.stringify({ changes: 1, restartMs: resume - stopped, drainMs: drained - resume }),
       );
+
+    // The write projects the candidate before returning 201. Charge the first
+    // real board read immediately and require the exact acknowledged opening.
+    const { realmId } = world.mainTarget;
+    const contribution = message('New post visible from the Realm');
+    const published = await publish('board-thread', '/v1/threads', {
+      ...contribution,
+      title: 'New board discussion',
+      placeId: realmId,
+      visibility: 'published',
+    });
+    const { id, firstPost } = published.value.thread;
+    const board = `/v1/publication-places/${realmId}/threads?kind=discussion&sort=newest&limit=20`;
+    const refresh = async (operation: string, options?: CallOptions) => {
+      const result = await request(operation, 'GET', board, options);
+      expect(result.response.headers.get('cache-control')).toBe('private, no-store');
+      expect(result.value?.placeId).toBe(realmId);
+      const matches = result.value?.threads.filter((entry: { id: string }) => entry.id === id);
+      expect(matches).toMatchObject([
+        { id, firstPost: { id: firstPost.id, revisionId: firstPost.revisionId, body: contribution.body } },
+      ]);
+      return matches[0];
+    };
+    await refresh('board-next-reader', secondReader);
+    published.visible();
+    await published.retry();
+    const publicThread = await refresh('board-guest');
+    expect(publicThread).not.toHaveProperty('viewerReaction');
+    expect(publicThread.firstPost).not.toHaveProperty('viewerReaction');
   } finally {
     if (process.env.REZICS_DISCUSSION_TIMING === '1') {
       console.info('discussion-samples', JSON.stringify(timings));

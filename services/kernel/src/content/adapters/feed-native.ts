@@ -32,10 +32,10 @@ import { createFeedQuestionSession } from '../feed-question.ts';
 import { openFollowingRealm, type FollowingRealm } from '../feed-realm.ts';
 import { openRealmSubjectPopulation, type RealmSubjectPopulation } from '../feed-subject-scope.ts';
 import { prepareRealmCategoryMatch } from '../realm-category-match.ts';
-import type { FeedDependencies, FeedProducerCapabilities } from './feed-capabilities.ts';
+import type { FeedDependencies, FeedNativeSuppliers, FeedProducerCapabilities } from './feed-capabilities.ts';
 export type { FeedDependencies } from './feed-capabilities.ts';
 import { isDiscoveryReview, isFollowingPost, isFollowingThread } from '../core/index.ts';
-import { FOLLOW_SUPPORT_TARGET_LIMIT } from '../../library/contract/index.ts';
+import { followSupportTargetLimit } from '../../library/contract/index.ts';
 import type {
   FeedActor,
   FeedApplicationPorts,
@@ -127,6 +127,33 @@ function followingQuestionWitness(
   return { questionWitnessState: 'refused' };
 }
 
+// Only identical subscription reasons share an observation. Never reuse one across
+// hydration, enrichment, or a selected-key reopen, even in this same request.
+export async function selectFollowedActivities(
+  activities: readonly Pick<ActivityRef, 'id' | 'target'>[],
+  read: (targets: readonly FeedActivityTarget[]) => ReturnType<FeedNativeSuppliers['checkCurrentFollowSupport']>,
+) {
+  if (!activities.length) return new Set<string>();
+  const key = (target: FeedActivityTarget) => `${target.type}:${target.id}`;
+  const targets = [...new Map(activities.map(({ target }) => [key(target), target])).values()];
+  const followed = new Set<string>();
+  const check = async (batch: readonly FeedActivityTarget[]) => {
+    const results = await read(batch);
+    if (results.length !== batch.length) throw new ProblemError('dependency_unavailable');
+    for (const [index, target] of batch.entries()) {
+      const result = results[index];
+      if (!result || key(result.target) !== key(target) || result.status === 'unavailable')
+        throw new ProblemError('dependency_unavailable');
+      if (result.status === 'following') followed.add(key(target));
+    }
+  };
+  const checks: Promise<void>[] = [];
+  const limit = followSupportTargetLimit(targets);
+  for (let start = 0; start < targets.length; start += limit) checks.push(check(targets.slice(start, start + limit)));
+  for (const outcome of await Promise.allSettled(checks)) if (outcome.status === 'rejected') throw outcome.reason;
+  return new Set(activities.filter(({ target }) => followed.has(key(target))).map(({ id }) => id));
+}
+
 /** Request-scoped native producers for the Content feed application. */
 export function createNativeFeedPorts(
   deps: FeedDependencies,
@@ -149,28 +176,10 @@ export function createNativeFeedPorts(
   let realm: FollowingRealm | undefined;
   let realmPopulation: RealmSubjectPopulation | undefined;
 
-  // Only identical subscription reasons share an observation. Never reuse one across
-  // hydration, enrichment, or a selected-key reopen, even in this same request.
-  async function followedActivities(activities: readonly ActivityRef[], actor: Actor, deadline: number) {
-    if (!activities.length) return new Set<string>();
-    const key = (target: FeedActivityTarget) => `${target.type}:${target.id}`;
-    const targets = [...new Map(activities.map(({ target }) => [key(target), target])).values()];
-    const followed = new Set<string>();
-    const check = async (batch: readonly FeedActivityTarget[]) => {
-      const results = await producers.checkCurrentFollowSupport(actor, { targets: batch }, deadline);
-      if (results.length !== batch.length) throw new ProblemError('dependency_unavailable');
-      for (const [index, target] of batch.entries()) {
-        const result = results[index];
-        if (!result || key(result.target) !== key(target) || result.status === 'unavailable')
-          throw new ProblemError('dependency_unavailable');
-        if (result.status === 'following') followed.add(key(target));
-      }
-    };
-    const checks: Promise<void>[] = [];
-    for (let start = 0; start < targets.length; start += FOLLOW_SUPPORT_TARGET_LIMIT)
-      checks.push(check(targets.slice(start, start + FOLLOW_SUPPORT_TARGET_LIMIT)));
-    for (const outcome of await Promise.allSettled(checks)) if (outcome.status === 'rejected') throw outcome.reason;
-    return new Set(activities.filter(({ target }) => followed.has(key(target))).map(({ id }) => id));
+  function followedActivities(activities: readonly ActivityRef[], actor: Actor, deadline: number) {
+    return selectFollowedActivities(activities, (targets) =>
+      producers.checkCurrentFollowSupport(actor, { targets }, deadline),
+    );
   }
 
   async function categoryCurrent(item: FeedItem, actor: Actor, deadline: number): Promise<boolean> {

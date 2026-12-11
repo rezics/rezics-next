@@ -228,6 +228,10 @@ Author and Subject page handlers accept the limit as a decimal-digit query strin
 Selected reading references validate each Board’s own routed identity. Current thread-to-Board membership supplies
 placement authority; the Board and thread need not share a native home. Subject discussion cards keep the Subject
 key and confirm it on the disclosed thread; they do not treat the Board id as a Subject place.
+Subject discussion selection and final confirmation each prepare fresh Subject access before opening the
+Subject snapshot. That snapshot reads the current reference, partition state, redirect and visible label for
+the same identity. This keeps a slow page from depending on expired selection evidence. A changed label,
+head or position still prevents the original context from being returned.
 Native tests create identities, Boards, threads, replies and revisions through HTTP and run production effects/relays.
 They cover anonymous takedown and protected read-grant revocation for heads, exact revisions, Subject discussions,
 author activity, all three Board orders and thread posts, including first/continuing pages and eligible controls.
@@ -4838,9 +4842,15 @@ thread-watch reader. The current board slow-mode summary is included as context;
 mounted parent-thread action, and the command remains authoritative for admission. Author review citation remains the
 existing disclosed `readThread` value; no extra vote or provenance reader is introduced.
 
-The page uses native reaction-total coverage. If any live target lacks a current total row, `currentness.reactions`
-is `unavailable` and the page omits both totals and viewer selections for that component; an empty object or `null`
-does not stand in for an unknown reaction.
+The page reads personal choices independently of public totals. A successful signed-in slot read supplies
+`viewerReaction` on each available target. A kind records the reader's choice and `null` confirms no choice.
+Guests, withheld entries and failed slot reads omit the field. Mounted action permissions still govern voting.
+A new discussion can therefore receive its first vote while the count worker has no entry for it.
+
+If any live target lacks a native total row or the count read fails, `currentness.reactions` is `unavailable`.
+The page omits aggregate `reactions` and returns `reactionsAsOf: null` while retaining confirmed personal choices.
+A failed private read also leaves the component unavailable. A covered zero appears only after native confirmation.
+Following and selected-card reads retain their own failure and retry contracts.
 
 Action projection receives the production Kernel's complete mounted resource and binding catalogues. Parent-post
 creation is evaluated on `content.thread`, matching the command anchor. Guest sign-in state comes from the mounted
@@ -4962,8 +4972,11 @@ moderated, erased, protected, draft or oversized initial paths use the original 
 retain their existing exact work accounting.
 
 The initial and retained phases each prepare independent Access and Realm evidence for the same exact discussion.
-Every selected Post keeps its own authenticated buyer probe at the live read time for that phase. An ancestor's
-ordinary check is independent even when that Post is also selected. Each phase reopens all native paths and checks
+For authenticated readers, every selected Post keeps its own buyer probe at the live read time for that phase.
+An ancestor's ordinary check is independent even when that Post is also selected. Guests have no personal buyer
+facts. Each phase checks the exact Thread and its Realm binding on the reopened snapshot. For guests the
+ordinary Access page reader decides the distinct selected and ancestor Post IDs on that same snapshot. An
+ineligible ancestor removes every path through it. Each phase reopens all native paths and checks
 the original fingerprints in its own snapshot, withholds changed entries and rechecks publication before releasing
 bytes to the caller. The reader loads bodies only for authorized keys. It retains the original candidate interval
 and cursor through reactions and the last disclosure. The enclosing reading page still reopens the raw selection
@@ -4972,7 +4985,8 @@ It retains the matching final Thread check until all selected Posts have been re
 post-hydration rounds have independent erasure admission, policy checks and root observations.
 
 The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
-ancestors, an independent sibling, Commerce failure, a withdrawal between observations and a guest tombstone.
+ancestors, an independent sibling, Commerce failure, a withdrawal between guest and member observations
+and a guest tombstone.
 The [discussion journey](../../test/content/discussion-vote-journey.test.ts) records a full guest and member
 page and the exact return cursor under `REZICS_DISCUSSION_TIMING=1`. Its SQL trace and repeated handler timings
 run separately.

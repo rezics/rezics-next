@@ -3180,6 +3180,32 @@ async function publishedPostChains(
   return result;
 }
 
+/** Guests have no personal benefit. The ordinary Access page formula can
+ * decide every distinct Post on the authorized Thread snapshot. */
+async function guestPublishedPosts(
+  client: AccessClient,
+  actor: Actor,
+  decisions: ReadDecisions,
+  chains: readonly PublishedPostChain[],
+): Promise<PublishedPostChain[]> {
+  if (!chains.length) return [];
+  const posts = new Map<string, Row>();
+  for (const chain of chains) for (const row of chain.posts) posts.set(row.id, row);
+  const eligible = new Map(
+    [...posts].map(([id, row]) => [id, contentFloor(row, false, false, false, row.revision_restriction)]),
+  );
+  const current = await decisions.decide(client, {
+    action: 'post:read',
+    resourceType: 'content.post',
+    ids: [...posts.keys()],
+    eligibility: async (_client, ids) => Object.fromEntries(ids.map((id) => [id, eligible.get(id) === true])),
+  });
+  const permitted = new Set(
+    [...posts].filter(([id, row]) => decisionAllowed(row, current[id], actor, false)).map(([id]) => id),
+  );
+  return chains.filter((chain) => chain.posts.every((row) => permitted.has(row.id)));
+}
+
 /**
  * Only the native read of one exact, published discussion can share an
  * observation. Each pass prepares fresh evidence, including the buyer's own
@@ -3233,38 +3259,52 @@ async function publishedPostPage(
             false,
             benefit,
           );
+        // All paths share this exact thread. Its ordinary point check also
+        // verifies the Realm association and access inside the source snapshot.
         const root = await prepareCheck(thread);
+        const guest =
+          context.actor.kind === 'anonymous' && dependencies.access.prepareReadDecisions
+            ? await prepareReadDecisions(dependencies.access, {
+                actor: context.actor,
+                actions: new Set(['post:read']),
+                context: access,
+              })
+            : null;
         const targets = new Map<string, AccessCheck>();
         const parents = new Map<string, AccessCheck>();
-        for (const id of selected) {
-          const { posts } = source.get(id)!;
-          targets.set(id, await prepareCheck(posts[0]!, time ? contentPostBenefitForPost(id) : undefined));
-          for (const parent of posts.slice(1))
-            if (!parents.has(parent.id)) parents.set(parent.id, await prepareCheck(parent));
+        if (!guest) {
+          for (const id of selected) {
+            const { posts } = source.get(id)!;
+            targets.set(id, await prepareCheck(posts[0]!, time ? contentPostBenefitForPost(id) : undefined));
+            for (const parent of posts.slice(1))
+              if (!parents.has(parent.id)) parents.set(parent.id, await prepareCheck(parent));
+          }
         }
         if (initial && dependencies.disclosureBarrier)
           for (const postId of selected) await dependencies.disclosureBarrier({ threadId, postId });
         const current = await snapshot(dependencies, threadId, context, async (client) => {
           const reopened = await publishedPostChains(client, threadId, selected);
-          const evaluate = (check: AccessCheck) => measureHistory('access_check', () => check(client, time));
-          const allowed = new Map<string, boolean>();
-          const passed: PublishedPostChain[] = [];
-          let rootAllowed: boolean | undefined;
-          for (const id of selected) {
+          const chains = selected.flatMap((id) => {
             const chain = reopened.get(id);
-            if (!chain || fingerprint(chain) !== fingerprint(source.get(id)!)) continue;
-            rootAllowed ??= await evaluate(root);
-            if (!rootAllowed) break;
-            if (!(await evaluate(targets.get(id)!))) continue;
-            let eligible = true;
-            for (const parent of chain.posts.slice(1)) {
-              if (!allowed.has(parent.id)) allowed.set(parent.id, await evaluate(parents.get(parent.id)!));
-              if (!allowed.get(parent.id)) {
-                eligible = false;
-                break;
+            return chain && fingerprint(chain) === fingerprint(source.get(id)!) ? [chain] : [];
+          });
+          const evaluate = (check: AccessCheck) => measureHistory('access_check', () => check(client, time));
+          if (!chains.length || !(await evaluate(root))) return [];
+          const passed = guest ? await guestPublishedPosts(client, context.actor, guest, chains) : [];
+          if (!guest) {
+            const allowed = new Map<string, boolean>();
+            for (const chain of chains) {
+              if (!(await evaluate(targets.get(chain.posts[0]!.id)!))) continue;
+              let eligible = true;
+              for (const parent of chain.posts.slice(1)) {
+                if (!allowed.has(parent.id)) allowed.set(parent.id, await evaluate(parents.get(parent.id)!));
+                if (!allowed.get(parent.id)) {
+                  eligible = false;
+                  break;
+                }
               }
+              if (eligible) passed.push(chain);
             }
-            if (eligible) passed.push(chain);
           }
           const rows = await batchRows(
             client,

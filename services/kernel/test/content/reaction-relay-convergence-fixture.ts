@@ -15,7 +15,7 @@ const registerContent = createContentWorkModule({
 });
 import { threadTarget } from '../../src/content/commands.ts';
 import { effectsRelay, effectWorkflowId, type Effect } from '../../src/events/effects.ts';
-import { readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
+import { BATCH_ENVELOPES, readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork, type WorkModule } from '../../src/work/registry.ts';
@@ -630,26 +630,28 @@ export async function captureReactionEventBeforeWrite(pool: PoolType, actorId: s
     before,
     async read() {
       const envelopes: Envelope[] = [];
+      // Pausing admission does not cancel workflows already dispatched. A
+      // shared account partition may gain other envelopes before this vote.
       const result = await readBatch(pool, {
         consumer,
         partition,
-        envelopes: 1,
         apply: async (batch) => {
           envelopes.push(...batch);
         },
       });
-      if (result.status !== 'read' || envelopes.length !== 1)
-        throw new Error(`The reaction command did not append one readable event envelope (${result.status})`);
-      const envelope = envelopes[0]!;
-      const matching = envelope.events.flatMap((event, eventSeq) =>
-        event.type === 'com.rezics.content.reaction.changed.v1' &&
-        (event.data as { actorId?: unknown }).actorId === actorId
-          ? [{ event, eventSeq }]
-          : [],
+      if (result.status !== 'read' || envelopes.length === BATCH_ENVELOPES)
+        throw new Error(`Incomplete reaction capture (${result.status}, ${envelopes.length} envelopes)`);
+      const matching = envelopes.flatMap((envelope) =>
+        envelope.events.flatMap((event, eventSeq) =>
+          event.type === 'com.rezics.content.reaction.changed.v1' &&
+          (event.data as { actorId?: unknown }).actorId === actorId
+            ? [{ envelope, event, eventSeq }]
+            : [],
+        ),
       );
       if (matching.length !== 1)
         throw new Error(`Expected one committed reaction event for ${actorId}; received ${matching.length}`);
-      return { envelope, event: matching[0]!.event, eventSeq: matching[0]!.eventSeq };
+      return matching[0]!;
     },
   };
 }

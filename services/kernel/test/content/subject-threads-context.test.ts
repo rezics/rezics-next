@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import { prepareSubjectThreadContext } from '../../src/content/subject-threads-context.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
@@ -18,6 +19,10 @@ test('native Subject lists preserve readable Realm identity and withhold changed
       place: { kind: 'realm', id: realmId, title: expect.stringContaining('public') },
       kind: 'discussion',
     });
+    const slow = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'discussion', context);
+    await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 25);
+    expect(await slow.finish()).toEqual(slow.initial);
+
     const selected = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'discussion', context);
     const current = await world.call('GET', `/v1/realms/${realmId}`);
     await world.command(
