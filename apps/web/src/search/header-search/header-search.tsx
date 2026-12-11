@@ -1,3 +1,4 @@
+import { takeNativeComposition } from './native-entry';
 import { useRecentSearches } from '../recent';
 import { Cover, coverRatio, type CoverRatio } from '@rezics/ui/cover';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -203,6 +204,8 @@ export type HeaderSearchProps = {
   slots?: { ask?: null };
   /** Choose the shell's full search, an icon trigger, or an explicitly full-screen sheet. */
   presentation?: 'responsive' | 'icon' | 'sheet';
+  /** Show the server-rendered GET field while the shell is starting, including on a phone. */
+  nativeEntry?: boolean;
   /** Opt in only for the default ShellSearch owner; isolated instances never claim the document shortcut. */
   keyboardShortcut?: boolean;
 };
@@ -235,7 +238,14 @@ function matchingHeaderSearchPages(pages: readonly HeaderSearchPage[], query: st
 
 type ViewProps = Pick<
   HeaderSearchProps,
-  'locale' | 'fields' | 'suggestionRatio' | 'history' | 'discovery' | 'loadRealmDiscovery' | 'keyboardShortcut'
+  | 'locale'
+  | 'fields'
+  | 'suggestionRatio'
+  | 'history'
+  | 'discovery'
+  | 'loadRealmDiscovery'
+  | 'keyboardShortcut'
+  | 'nativeEntry'
 > & {
   id: string;
   state: HeaderSearchState;
@@ -311,6 +321,7 @@ export function HeaderSearchView({
   syntaxError,
   usesSearchQueryLimit,
   iconTrigger = false,
+  nativeEntry = false,
   keyboardShortcut = false,
 }: ViewProps) {
   const { phoneSheet, scope, query, suggestions, result, activeIndex } = state;
@@ -457,7 +468,7 @@ export function HeaderSearchView({
                 'w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
               ),
           'transition-none',
-          expanded && 'hidden',
+          (expanded || nativeEntry) && 'hidden',
         )}
       >
         <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
@@ -511,7 +522,8 @@ export function HeaderSearchView({
                       !phoneSheet && 'lg:end-0 lg:w-[min(38rem,80vw)]',
                     )
                   : cn(
-                      'hidden rounded-md border border-input',
+                      'rounded-md border border-input',
+                      !nativeEntry && 'hidden',
                       anchored &&
                         'overflow-hidden lg:absolute lg:inset-x-0 lg:top-0 lg:block motion-safe:transition-[border-radius,background-color,box-shadow] motion-safe:duration-150 motion-safe:ease-out',
                       anchored && expanded
@@ -553,6 +565,7 @@ export function HeaderSearchView({
                   {...inputProps}
                   ref={inputRef}
                   name={action ? 'q' : undefined}
+                  data-native-search={nativeEntry || undefined}
                   type="text"
                   role={operatorExpression ? 'searchbox' : 'combobox'}
                   aria-label={m.search_label({}, messageOptions)}
@@ -872,6 +885,7 @@ function HeaderSearchController({
   overlay,
   suggestionRatio,
   presentation = 'responsive',
+  nativeEntry = false,
   history,
   discovery,
   loadRealmDiscovery,
@@ -1178,6 +1192,25 @@ function HeaderSearchController({
     if (state.query.trim() && state.suggestions === 'idle') dispatch({ type: 'query', query: state.query });
   };
   useLayoutEffect(() => {
+    // Take the browser's draft before the first controlled update. Keep the same node and selection for IME.
+    const field = input.current;
+    if (!nativeEntry || !field || !presetIsCurrent()) return;
+    const active = field === field.ownerDocument.activeElement;
+    const pending = takeNativeComposition(field) && active;
+    if (active) open();
+    if (pending) {
+      compositionQuery.current = initialQuery;
+      setComposing(true);
+    }
+    if (field.value === initialQuery) return;
+    if (rejectsOverlongRealmEdit && !pending && !isWithinGlobalSearchQueryLimit(field.value)) {
+      field.value = initialQuery;
+      setQueryLimitError(true);
+      return;
+    }
+    dispatch({ type: 'query', query: field.value });
+  }, []);
+  useLayoutEffect(() => {
     const previous = previousOverlay.current;
     if (overlayOpen && !previous) {
       previousOverlay.current = { path: hostPath };
@@ -1414,6 +1447,7 @@ function HeaderSearchController({
     <HeaderSearchView
       id={id}
       iconTrigger={presentation === 'icon'}
+      nativeEntry={nativeEntry}
       keyboardShortcut={keyboardShortcut}
       history={history}
       discovery={discovery}

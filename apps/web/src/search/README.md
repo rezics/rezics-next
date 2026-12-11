@@ -1,7 +1,11 @@
 # Search interface
 
 AppShell mounts one ShellSearch. On desktop its middle track centres the input independently of the sidebar.
-Below 64rem, a compact trigger opens the same input in a full-screen search surface. Scroll-driven Zone header
+The responsive shell serves its native GET field at both widths. While the client is loading a reader can
+focus it, type and submit. A nonce-bound listener tracks whether composition is in progress without storing
+text. On mount Search adopts the draft and focus on the same field and suppresses suggestions until the
+composition ends. Root hydration removes the listener. After mount below 64rem a compact trigger opens that
+field in a full-screen search surface. Scroll-driven Zone header
 replacement keeps the same search mount, draft and focus. Submitting opens the results in the same header panel
 over the current host page. The query form, the existing filter form and result controls occupy sibling regions.
 

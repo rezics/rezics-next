@@ -1572,6 +1572,7 @@
         "apps/web/src/features/pages/subject-page-application.tsx",
         "apps/web/src/features/pages/visit-host-port.ts",
         "apps/web/src/search/public-collection-directory/index.ts",
+        "apps/web/src/search/header-search/native-entry.ts",
         "apps/web/src/search/saved-query-condition-input.tsx",
         "apps/web/src/search/recent.tsx",
         "apps/web/src/search/recent-host.tsx",

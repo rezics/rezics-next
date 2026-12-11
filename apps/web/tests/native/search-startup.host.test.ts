@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'bun:test';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { requestLanguages } from '../../src/kernel/languages.ts';
+import { discoveryRequest } from '../../src/search/search-request.ts';
+import { searchLoaderDeps } from '../../src/search/search-params.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { prepareBookCatalogueSearch } from './book-catalogue-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
@@ -45,7 +48,7 @@ nativeBeforeAll(lifecycle, 720_000, async () => {
       const discovery = await stack.kernel('/v1/subjects:search', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: titles[locale], languages: [locale], representation: 'discovery-v1', limit: 20 }),
+        body: JSON.stringify(discoveryRequest(searchLoaderDeps({ q: titles[locale] }), requestLanguages(locale))),
       });
       const body = (await discovery.json()) as { hits?: { key: { id: string } }[] };
       if (discovery.ok && body.hits?.some((hit) => hit.key.id === subjectId)) pending.delete(locale);
@@ -147,12 +150,25 @@ async function instrument(page: Page) {
 async function sample(page: Page) {
   return page.evaluate((selector) => {
     const marks = window.searchStartup;
-    const entries = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(
-      (entry) => /\.m?js$/.test(new URL(entry.name).pathname) && entry.responseEnd <= (marks.hydration ?? 0),
+    const all = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter((entry) =>
+      /\.m?js$/.test(new URL(entry.name).pathname),
     );
+    const entries = all.filter((entry) => entry.responseEnd <= (marks.hydration ?? 0));
+    const results = document.querySelector('[data-search-overlay-results]');
     const input = document.querySelector<HTMLInputElement>(selector);
     return {
       ...marks,
+      resultRows: results?.querySelectorAll('a[href*="/subjects/"]').length,
+      recovery: !!results?.querySelector('[data-search-recovery], [data-search-input-first]'),
+      loading: !!results?.querySelector('[data-search-results][aria-busy]'),
+      results: !!results?.querySelector('[data-search-results]'),
+      query: new URLSearchParams(location.hash.split('?')[1]).get('q'),
+      path: location.pathname,
+      locale: document.documentElement.lang,
+      laterScripts: all.length - entries.length,
+      laterBytes: all
+        .filter((entry) => entry.responseEnd > (marks.hydration ?? 0))
+        .reduce((total, entry) => total + entry.encodedBodySize, 0),
       ttfb: (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).responseStart,
       scripts: entries.length,
       encoded: entries.reduce((total, entry) => total + entry.encodedBodySize, 0),
@@ -172,14 +188,19 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
   const phone = trial.device === 'phone';
   const text = titles[trial.locale];
   const errors: string[] = [];
+  const requestsBefore = (await stack.sampleKernelRequests()).length;
   const report: Record<string, unknown> = { ...trial, visit, ok: false };
   const step = (stage: string) => {
     report.stage = stage;
   };
   page.on('pageerror', (error) => errors.push(error.name));
   let navigations = 0;
+  let nativeSubmits = 0;
   page.on('request', (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations++;
+    if (!request.isNavigationRequest() || request.frame() !== page.mainFrame()) return;
+    navigations++;
+    const target = new URL(request.url());
+    if (target.pathname.endsWith('/search') && target.searchParams.get('q') === text) nativeSubmits++;
   });
   const measurements = async () => {
     await page.locator(hydrated).waitFor({ state: 'attached', timeout: 60_000 });
@@ -206,7 +227,7 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     }
     if (trial.input === 'ready') await measurements();
     step('tap');
-    const target = phone ? page.locator(shell + ' .header-search-trigger') : locator;
+    const target = page.locator(`${field}:visible, ${shell} .header-search-trigger:visible`).first();
     await target.waitFor({ state: 'visible', timeout: 30_000 });
     const box = await target.boundingBox();
     if (!box) throw new Error('missing visible Search');
@@ -234,7 +255,7 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
       await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
       if (trial.input === 'early') {
         const held = await measurements();
-        report.held = held.value === text && held.focused;
+        report.held = held.value === text && held.focused && held.compositionStart === 1 && held.compositionEnd === 0;
       }
       await cdp.send('Input.insertText', { text });
     } else await page.keyboard.type(text);
@@ -246,26 +267,56 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     const start = performance.now();
     await page.keyboard.press('Enter');
     const result = page
-      .locator(`[data-search-overlay-results] a[href*="/subjects/${encodeURIComponent(subjectId)}"]`)
+      .locator(`[data-search-overlay-results] a[href*="/subjects/${encodeURIComponent(subjectId)}/"]:visible`)
       .first();
     await result.waitFor({ state: 'visible', timeout: 30_000 });
     report.submissionMs = performance.now() - start;
-    report.query = new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('q');
     const after = await sample(page);
     report.after = after;
+    step('back');
+    const back = performance.now();
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForFunction(
+      (path) =>
+        location.pathname === path && !location.hash && !document.querySelector('[data-search-overlay-results]'),
+      path,
+    );
+    report.backMs = performance.now() - back;
     report.ok =
-      report.query === text &&
+      after.query === text &&
       errors.length === 0 &&
       report.held !== false &&
-      (trial.locale === 'en' ||
-        (draft.compositionStart === 1 && (draft.compositionEnd === 1 || draft.value === text))) &&
-      (navigations > 1 || after.submits === 1);
+      (trial.locale === 'en' || (draft.compositionStart === 1 && draft.compositionEnd === 1)) &&
+      nativeSubmits + after.submits === 1;
     step('result');
   } catch (error) {
     report.error = error instanceof Error ? error.message.split('\n')[0] : 'unknown';
     report.final = await sample(page).catch(() => null);
+    report.failure = await page
+      .locator('[data-search-overlay-results]')
+      .evaluateAll(
+        (matches, expected) => {
+          const panel = matches[0];
+          return {
+            hasTarget: !!panel?.innerHTML.includes(expected.id),
+            hasTitle: !!panel?.textContent?.includes(expected.title),
+            slots: [
+              ...new Set(
+                Array.from(panel?.querySelectorAll('[data-slot]') ?? [], (node) => node.getAttribute('data-slot')),
+              ),
+            ].slice(0, 32),
+            status: panel?.querySelector('[role=status]')?.textContent?.slice(0, 120),
+          };
+        },
+        { id: subjectId, title: text },
+      )
+      .catch(() => null);
   } finally {
-    Object.assign(report, { navigations, errors });
+    const searches = (await stack.sampleKernelRequests())
+      .slice(requestsBefore)
+      .filter(({ url, fixtureRequest }) => !fixtureRequest && url === '/v1/subjects:search')
+      .map(({ responseStatus }) => responseStatus);
+    Object.assign(report, { navigations, nativeSubmits, searches, errors });
     console.info('search-startup-sample', JSON.stringify(report));
     await page.close();
   }

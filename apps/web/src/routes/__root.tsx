@@ -9,6 +9,7 @@ import { getRequest, getResponseStatus, setResponseHeader, setResponseStatus } f
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { env } from 'cloudflare:workers';
 import { PreferencesScript } from '../shell/preferences-script';
+import { nativeSearchComposition, retireNativeSearchComposition } from '../search/header-search/native-entry';
 import { getLocale } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/app-shell';
 import { NotFoundPage } from '../shell/shell';
@@ -173,7 +174,8 @@ const clientLoadRecovery = String.raw`(() => {
   window.addEventListener('unhandledrejection', (event) => {
     if (importFailed(event.reason?.message ?? event.reason)) failed();
   });
-})()`;
+})();
+${nativeSearchComposition}`;
 
 /** The site shell and its application providers, also used by the Storybook route canvas. */
 export function ApplicationShell({ children }: { children: ReactNode }) {
@@ -249,6 +251,7 @@ export function Root({ children }: { children: ReactNode }) {
   }, [router, session, rereadPage]);
   useLayoutEffect(() => {
     document.documentElement.dataset.hydrated = '';
+    retireNativeSearchComposition();
   }, []);
   return (
     <html
