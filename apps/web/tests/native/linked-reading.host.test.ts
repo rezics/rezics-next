@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import type { BrowserContext, Locator, Page } from 'playwright';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { prepareFollowing, followAndReturn } from './linked-reading-following.ts';
 import { voteOnReply } from './linked-reading-reaction.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 import {
@@ -147,6 +148,16 @@ async function timed(
 }
 
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 300_000, async () => {
+  console.info(
+    'linked-reading-plan',
+    JSON.stringify({
+      network,
+      views,
+      visits: matrix ? 2 : 1,
+      windows: matrix ? 2 : 1,
+      following: matrix,
+    }),
+  );
   await prepareNativeAuthMessages();
   stack = await startNativeWebStack({ bundledClient: true, semanticFirstPublicEditor: true });
   auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
@@ -165,10 +176,6 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 300_000, async () => {
   fixture = await prepareLinkedReading(stack, catalogue);
   windows = [await seedReplyWindow(stack, fixture.thread, 0)];
   if (matrix) windows.push(await seedReplyWindow(stack, fixture.thread, 60));
-  console.info(
-    'linked-reading-plan',
-    JSON.stringify({ network, views, visits: matrix ? 2 : 1, windows: windows.length }),
-  );
 });
 nativeAfterAll(lifecycle, 180_000);
 
@@ -327,6 +334,44 @@ for (const view of views) {
         } finally {
           await context.close();
         }
+      },
+      lifecycle,
+    );
+  }
+}
+
+// Keep the additional private feed and inbox population separate from public Character and thread timings.
+if (matrix) {
+  let inbox: ReturnType<typeof prepareFollowing> | undefined;
+  for (const view of views.filter(({ member }) => member)) {
+    nativeTest(
+      `F1 ${view.device} member returns to the active Following card after a thread vote`,
+      480_000,
+      async () => {
+        const published = await (inbox ??= prepareFollowing(stack, fixture));
+        const context = await contextFor(view);
+        const failures: string[] = [];
+        try {
+          for (const visit of [1, 2]) {
+            const page = await instrument(context);
+            const trial = { ...view, journey: 'F1', visit };
+            const step = (name: string, run: () => Promise<void>) => timed(page, trial, name, run);
+            try {
+              await step('open-home', async () => {
+                await open(page, '/en');
+                await ready(page, true);
+              });
+              await followAndReturn(stack, page, published, view.device, visit, step);
+            } catch (error) {
+              failures.push(`F1 ${visit}: ${error instanceof Error ? error.message.slice(0, 240) : 'failure'}`);
+            } finally {
+              await page.close();
+            }
+          }
+        } finally {
+          await context.close();
+        }
+        expect(failures).toEqual([]);
       },
       lifecycle,
     );
