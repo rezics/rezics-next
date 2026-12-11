@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
+import { routeOf } from '../../src/route/route.ts';
+import { withFeedReadConnection } from '../../src/content/feed-read-connection.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import counts from '../../src/content/reaction-count-page.sql';
 import chain from '../../src/content/read-chain.sql';
@@ -47,7 +49,7 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
     const acknowledged = performance.now();
     return {
       value: first.value!,
-      visible: () => visibility.push({ operation: op, ms: performance.now() - acknowledged }),
+      visible: (operation = op) => visibility.push({ operation, ms: performance.now() - acknowledged }),
       async retry() {
         const replay = await request(op + '-retry', 'POST', path, options, status);
         expect(replay.value).toEqual(first.value);
@@ -430,6 +432,54 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
         'vote-restart',
         JSON.stringify({ changes: 1, restartMs: resume - stopped, drainMs: drained - resume }),
       );
+
+    // The worker is live. Wait on the exact opening revision, then charge one
+    // real board refresh to the reader. No simulated delivery or polling of HTTP.
+    const { realmId, boardId } = world.mainTarget;
+    const contribution = message('New post visible from the Realm');
+    const published = await publish('board-thread', '/v1/threads', {
+      ...contribution,
+      title: 'New board discussion',
+      placeId: realmId,
+      visibility: 'published',
+    });
+    const { id, firstPost } = published.value.thread;
+    const deadline = Date.now() + 30_000;
+    let interval = 25;
+    for (;;) {
+      const current = await withFeedReadConnection(pool, deadline, (client) =>
+        client.query<{ revision: string }>(
+          `SELECT source_revision_id AS revision FROM content.publication_policy_thread
+           WHERE route=$1 AND board_id=$2 AND thread_id=$3`,
+          [routeOf(boardId), boardId, id],
+        ),
+      );
+      if (current.rows.length) {
+        expect(current.rows).toEqual([{ revision: firstPost.revisionId }]);
+        break;
+      }
+      if (Date.now() >= deadline) throw new Error('The live relay did not deliver the new board thread');
+      await Bun.sleep(Math.max(0, Math.min(deadline - Date.now(), interval)));
+      interval = Math.min(interval * 2, 250);
+    }
+    published.visible('board-projection');
+    const board = `/v1/publication-places/${realmId}/threads?kind=discussion&sort=newest&limit=20`;
+    const refresh = async (operation: string, options?: CallOptions) => {
+      const result = await request(operation, 'GET', board, options);
+      expect(result.response.headers.get('cache-control')).toBe('private, no-store');
+      expect(result.value?.placeId).toBe(realmId);
+      const matches = result.value?.threads.filter((entry: { id: string }) => entry.id === id);
+      expect(matches).toMatchObject([
+        { id, firstPost: { id: firstPost.id, revisionId: firstPost.revisionId, body: contribution.body } },
+      ]);
+      return matches[0];
+    };
+    await refresh('board-next-reader', secondReader);
+    published.visible();
+    await published.retry();
+    const publicThread = await refresh('board-guest');
+    expect(publicThread).not.toHaveProperty('viewerReaction');
+    expect(publicThread.firstPost).not.toHaveProperty('viewerReaction');
   } finally {
     if (process.env.REZICS_DISCUSSION_TIMING === '1') {
       console.info('discussion-samples', JSON.stringify(timings));
