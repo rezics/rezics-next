@@ -98,6 +98,20 @@ separates dispatch delay, completed service time, elapsed wall time, reader perm
 Process CPU covers the test and mounted application. PostgreSQL and worker CPU remain outside that number.
 The provisional 100 ms diagnostic budget is separate from public network qualification.
 
+The growth check measures the mounted `POST /v1/pages:read` alongside current Subject detail, the first
+admitted Realm and one inbound credit. Each axis adds 64, 512 and 4,096 rows after the same leading keys.
+Within that axis the selected facts, language and requested window stay fixed. Completed axes stay at 4,096.
+Requests, response bytes, SQL calls and examined rows must remain bounded independently of unrelated inventory.
+Index blocks may grow logarithmically. The first repetition identifies the largest physical reads, including any
+sequential scans at small populations.
+
+The conflict diagnostic reports exact Character and other revision counts, publications, incoming links, events
+and unresolved Realm provenance witnesses on both sides of an edit. It checks the two user projection cursors,
+failed workflows and pending user work separately from scheduled maintenance. The extra Realm rows share the
+Character partition by default. Repeat with `REZICS_CHARACTER_REALMS=adjacent` to put their ownership on one
+different partition while retaining the same link destination and inventory. Compare the pending witnesses,
+actual retries and command phases before attributing a slowdown to shared editing.
+
 ## Public Realm discovery
 
 The Realm directory uses `GET /v1/realms/discovery?sort=all` to browse active, explicitly public
