@@ -8,6 +8,8 @@ types:
   rezics:ReleaseGroup: '發佈組'
   schema:Place: '地點'
   schema:AdministrativeArea: '行政區'
+  schema:City: '城市'
+  schema:Country: '國家'
   schema:Event: '活動'
 properties:
   wdt:P6942: '動畫師'
@@ -199,4 +201,6 @@ typeDescriptions:
   rezics:ReleaseGroup: '由 AniDB 識別並與其發佈的檔案關聯的來源群組。其身分與各檔案及出版發行版分開保留。'
   schema:Place: '可具體識別的地理地點或建成場所，與在該處舉行的活動分別建檔。'
   schema:AdministrativeArea: '以地點表示的具名行政區域，與其中的活動場所分別識別。'
+  schema:City: '在地理目錄中有獨立名稱和識別碼的城市。'
+  schema:Country: '以行政區表示的具名國家。'
   schema:Event: '具有自身身分與時間範圍的事件，與地點及參與者分別識別。'
