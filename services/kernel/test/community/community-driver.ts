@@ -242,6 +242,7 @@ export async function restartWorker(): Promise<void> {
 async function buildShared(
   databaseUrl = process.env.DATABASE_URL,
   authPoolFactory?: ContentSystemOptions['authPoolFactory'],
+  readingProgress = false,
 ): Promise<SharedCommunity> {
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
   // Durable operations preserve the exact authenticated scope ceiling. Request
@@ -255,6 +256,7 @@ async function buildShared(
       'realm:create',
       'subject:create',
       'account:suspend',
+      ...(readingProgress ? ['progress_session:list', 'progress_session:update'] : []),
       ...[...productionActions().keys()].filter((action) =>
         /^(account|access|realm|board|thread|post|subject|context|definitions|statement|document|copy|moderation|exposure|report|rating|follow|reaction|openapi):/.test(
           action,
@@ -351,10 +353,14 @@ export async function createCommunityDriver(
     databaseUrl?: string;
     settleTimeoutMs?: number;
     authPoolFactory?: ContentSystemOptions['authPoolFactory'];
+    /** Request Library progress consent in a mixed reading session. Access and exposure are independent. */
+    readingProgress?: boolean;
   } = {},
 ): Promise<CommunityDriver> {
   if (shared?.retired) await closeShared(shared);
-  const base = (shared ??= await buildShared(options.databaseUrl, options.authPoolFactory));
+  const base = (shared ??= await buildShared(options.databaseUrl, options.authPoolFactory, options.readingProgress));
+  if (base.system.auth.ordinaryScopes.includes('progress_session:list') !== Boolean(options.readingProgress))
+    throw new Error('Close the current Community driver before changing the registered client scopes');
   return bindDriver(base, options.settleTimeoutMs ?? 30_000);
 }
 
