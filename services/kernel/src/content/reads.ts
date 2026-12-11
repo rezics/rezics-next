@@ -50,6 +50,7 @@ import { CommandUnavailableError } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import { withReadConnection } from './read-connection.ts';
 import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
+import { readContentAnchors } from './partition-anchors.ts';
 import { accessExplicitCheck, accessCheck } from './access-port.ts';
 import type { Access, AccessCheck, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
 import { prepareReadDecisions } from './access-port.ts';
@@ -497,13 +498,7 @@ async function batchSnapshot<T>(
 ): Promise<{ value: T; anchors: ReadonlyMap<number, Partition> }> {
   const partitionNos = [...new Set(ids.map((id) => partitionOf(route(id))))];
   async function readBound(client: AccessClient) {
-    const partitions = await readPartitions(client, partitionNos);
-    const anchors = new Map(partitions.map((partition) => [partition.partitionNo, partition]));
-    for (const partitionNo of partitionNos) {
-      const partition = anchors.get(partitionNo);
-      if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
-      if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', partitionNo, partition.movedTo);
-    }
+    const anchors = await readContentAnchors(client, partitionNos);
     return { value: await work(client, anchors), anchors };
   }
   if (snapshotClient) return readBound(snapshotClient);
@@ -1114,15 +1109,7 @@ async function readThreadPublicationBatch(
 ) {
   const places = [...new Set(threads.flatMap((thread) => publicationRealm(thread) ?? []))];
   const extra = [...new Set(places.map((id) => partitionOf(route(id))))].filter((partition) => !anchors.has(partition));
-  const extraPartitions = extra.length ? await readPartitions(client, extra) : [];
-  if (extra.length) {
-    const found = new Map(extraPartitions.map((partition) => [partition.partitionNo, partition]));
-    for (const id of extra) {
-      const partition = found.get(id);
-      if (!partition) throw new CommandUnavailableError('deadline', id);
-      if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', id, partition.movedTo);
-    }
-  }
+  const extraPartitions = extra.length ? [...(await readContentAnchors(client, extra)).values()] : [];
   const realms = await batchRealms(client, places);
   const checked = await decideBoardAndRealms(client, decisions, actor, [], realms);
   const permits = (thread: Row) => {

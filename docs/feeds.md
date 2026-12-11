@@ -210,8 +210,10 @@ charges those windows, current Source and Access work, and the closing proof. Ex
 - **Touches:** compose selected Home/Subject references, both activity snapshots, all page hydration and final
   source/place/Realm/viewer disclosure. Charge existing native batch helpers, Semantic, Accounts, Access, media,
   citation and reaction callees, every participating pool/control/runner phase, full-body reads and serialized bytes.
-- **Bound:** derive from selected T <= 20 native thread keys, represented homes H <= T, fixed page budgets and the
-  installed producer limits. Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
+- **Bound:** derive from selected T <= 20 native thread keys, up to T thread and T policy homes, fixed page budgets
+  and the [native activity batch](../services/kernel/src/content/README.md#cost-selected-batch-and-native-confirmation).
+  Selection and confirmation each use a separate snapshot with at most six statements on the current database.
+  Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length
   alone cannot bound authority/history work.
 - **Growth check:** independently grow unrelated threads/posts, selected removed/contribution history, account/
