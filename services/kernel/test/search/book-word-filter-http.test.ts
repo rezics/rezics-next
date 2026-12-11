@@ -533,15 +533,19 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     // The blocker, waiting group and late members each make one opening observation.
     const groupOpenings = queries(sharedOpeningRead);
     const namedOpenings = plannedOpenings();
+    const claims = queries('semantic_attach_named_book_request_v1');
     expect(groupOpenings).toHaveLength(3);
+    expect(claims).toHaveLength(2);
     expect(namedOpenings).toHaveLength(2);
     expect(queries('access_opening_admission_v1')).toHaveLength(0);
     const preparedFrom = sql.mock.calls.indexOf(groupOpenings[1]!);
+    const claimedAt = sql.mock.calls.indexOf(claims[1]!);
     const lateObserved = sql.mock.calls.indexOf(groupOpenings[2]!);
-    const preparedThrough = sql.mock.calls.indexOf(namedOpenings[1]!);
-    expect(preparedThrough).toBeGreaterThan(preparedFrom);
-    expect(lateObserved).toBeGreaterThan(preparedThrough);
-    const preparation = sql.mock.calls.slice(preparedFrom + 1, preparedThrough).map(([query]: readonly unknown[]) => {
+    const reservedAt = sql.mock.calls.indexOf(namedOpenings[1]!);
+    expect(claimedAt).toBeGreaterThan(preparedFrom);
+    expect(lateObserved).toBeGreaterThan(claimedAt);
+    expect(reservedAt).toBeGreaterThan(lateObserved);
+    const preparation = sql.mock.calls.slice(preparedFrom + 1, claimedAt).map(([query]: readonly unknown[]) => {
       if (typeof query === 'string') return query;
       if (query && typeof query === 'object' && 'text' in query)
         return 'name' in query && query.name ? query.name : query.text;
@@ -578,18 +582,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_retain_and_release_v2')).toHaveLength(0);
     const closingAt = sql.mock.calls.indexOf(queries(bookFinalOpening).at(-1)!);
     const sealedAt = sql.mock.calls.indexOf(retainedSeal[0]!);
-    expect(closingAt).toBeGreaterThan(preparedThrough);
+    expect(closingAt).toBeGreaterThan(reservedAt);
     expect(sealedAt).toBeGreaterThan(closingAt);
     const nameOf = ([query]: readonly unknown[]) =>
       typeof query === 'object' && query && 'name' in query ? query.name : undefined;
     const closingCalls = sql.mock.calls.slice(closingAt + 1, sealedAt);
     const closing = closingCalls.map(nameOf);
-    const capturePeers = sql.mock.calls.slice(lateObserved + 1, closingAt).map(nameOf);
+    const capturePeers = sql.mock.calls.slice(lateObserved + 1, reservedAt).map(nameOf);
     expect(preparation.filter((name) => name === bookGlobalAccess)).toHaveLength(1);
     expect(preparation.filter((name) => name === bookGlobalPeerAccess)).toHaveLength(1);
     const openingPeers = sql.mock.calls.indexOf(queries(bookGlobalPeerAccess)[0]!);
     expect(openingPeers).toBeGreaterThan(preparedFrom);
-    expect(openingPeers).toBeLessThan(preparedThrough);
+    expect(openingPeers).toBeLessThan(claimedAt);
     expect(capturePeers.filter((name) => name === bookGlobalPeerAccess)).toHaveLength(1);
     expect(closing.filter((name) => name === bookGlobalAccess || name === bookGlobalPeerAccess)).toEqual([
       bookGlobalPeerAccess,
