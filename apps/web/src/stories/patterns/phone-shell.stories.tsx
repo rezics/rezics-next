@@ -139,7 +139,7 @@ const readyRealms = fn<SearchRealmDiscoveryLoader>(async ({ cursor }) => ({
       ? [
           {
             realmId: realmRecording.realm.realmId,
-
+            address: realmRecording.realm.address,
             name: realmRecording.realm.title,
             description: realmRecording.realm.summary ?? '',
             avatar: null,

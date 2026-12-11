@@ -28,14 +28,14 @@ const cursor = 'realm-directory-story-next';
 const { realm } = interfaceRealmHome(false);
 const quietRealm = {
   realmId: realm.realmId,
-
+  address: realm.address,
   name: realm.title,
   description: realm.summary,
   avatar: null,
 };
 const activeRealm = {
   realmId: littlePrinceRealm.realmId,
-
+  address: littlePrinceRealm.address,
   name: littlePrinceRealm.title,
   description: littlePrinceRealm.summary,
   avatar: null,
@@ -74,7 +74,7 @@ const sampleNames = [
 const directoryId = (index: number) => `01a1a801-0000-7000-8000-${String(index).padStart(12, '0')}`;
 const longDirectory = Array.from({ length: 240 }, (_, index) => ({
   realmId: directoryId(index + 1),
-
+  address: null,
   name: `${sampleNames[index % sampleNames.length]} · ${index + 1}`,
   description: index % 4 === 0 ? '' : quietRealm.description,
   avatar: null,

@@ -6,7 +6,7 @@ import { createRealmPageProgress } from '../src/search/realm-page-progress';
 const id = (n: number) => `01a1a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const row = (n: number): RealmDiscoveryEntry => ({
   realmId: id(n),
-
+  address: null,
   name: `Realm ${n}`,
   description: '',
   avatar: null,
@@ -54,7 +54,8 @@ test('rejects malformed row identity and image ownership', () => {
     focalPoint: null,
     credit: null,
   };
-  expect(reject(ready([{ ...row(1), spaceId: 'bad-id' }], null))).toEqual({ kind: 'unavailable' });
+  const unknownField = { ...row(1), spaceId: 'bad-id' };
+  expect(reject(ready([unknownField], null))).toEqual({ kind: 'unavailable' });
   expect(reject(ready([{ ...row(2), avatar: image }], null))).toEqual({ kind: 'unavailable' });
 });
 
