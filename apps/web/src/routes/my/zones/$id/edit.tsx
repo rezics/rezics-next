@@ -1,5 +1,6 @@
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { loadZoneEditor, ZoneEditorRoute } from '../../../../features/zones/editor/route';
+import { MyZonesLink } from '../../../../features/zones/manage/return-link';
 import { EditorLoading } from '../../../../features/zones/editor/view';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
@@ -27,13 +28,16 @@ function ZoneConfigurationRoute() {
   const readMatchesRoute =
     loadedFor.id === id && loadedFor.locale === locale && loadedFor.search === JSON.stringify(location.search ?? {});
   return (
-    <ZoneEditorRoute
-      key={`${id}:${locale}`}
-      id={id}
-      locale={locale}
-      initial={initial}
-      requestedOwner={requestedOwner}
-      readMatchesRoute={readMatchesRoute}
-    />
+    <div className="min-w-0 space-y-3">
+      <MyZonesLink locale={locale} />
+      <ZoneEditorRoute
+        key={`${id}:${locale}`}
+        id={id}
+        locale={locale}
+        initial={initial}
+        requestedOwner={requestedOwner}
+        readMatchesRoute={readMatchesRoute}
+      />
+    </div>
   );
 }

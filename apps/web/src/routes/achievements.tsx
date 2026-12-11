@@ -3,12 +3,16 @@ import { useEffect, useRef } from 'react';
 import { LiveAchievementNoticeProofPage } from '../features/achievement-live/notice-proof';
 import { LiveAchievementsPage } from '../features/achievement-live/pages';
 import { achievementNoticeProofSearch, isAchievementNoticeProofTarget } from '../features/achievements/contracts';
+import { preparePrivatePage } from '../kernel/client';
 import { requireSignedIn } from '../session/guard';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 
 export const Route = createFileRoute('/achievements')({
-  beforeLoad: requireSignedIn,
+  beforeLoad: async (context) => {
+    preparePrivatePage();
+    await requireSignedIn(context);
+  },
   validateSearch: achievementNoticeProofSearch,
   staticData: { publicCache: false },
   head: ({ match }) =>

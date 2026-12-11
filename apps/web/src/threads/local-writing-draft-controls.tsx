@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { documentText, type DocumentSnapshot } from '@rezics/document';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
@@ -30,6 +31,7 @@ export function useLocalWritingDraft(input: {
   const latest = useRef(input);
   latest.current = input;
   const scopeKey = JSON.stringify([input.actor, input.scope]);
+  const [generation, setGeneration] = useState(0);
   const [bound, setBound] = useState<{ key: string; draft: LocalWritingDraft } | null>(null);
   useLayoutEffect(() => {
     if (!input.actor || !input.scope || !input.admitted || !input.current()) {
@@ -52,14 +54,16 @@ export function useLocalWritingDraft(input: {
     draft.load();
     // Another tab may have changed exact revisions. Retire instead of silently clobbering its writing.
     const storageChanged = (event: StorageEvent) => {
-      if (event.key === null || event.key.startsWith('rezics:private-writing:v1')) owner.abort();
+      if (event.key !== null && !event.key.startsWith('rezics:private-writing:v1')) return;
+      owner.abort();
+      if (input.scope?.kind === 'publication') setBound({ key: scopeKey, draft });
     };
     window.addEventListener('storage', storageChanged);
     return () => {
       window.removeEventListener('storage', storageChanged);
       owner.abort();
     };
-  }, [scopeKey, input.signal, input.admitted]);
+  }, [scopeKey, input.signal, input.admitted, generation]);
   const draft = bound?.key === scopeKey && input.admitted && input.current() ? bound.draft : null;
   const read = () => prepareWriting(latest.current.title, latest.current.body);
   useLayoutEffect(() => {
@@ -67,7 +71,11 @@ export function useLocalWritingDraft(input: {
     if (input.suspended) draft.cancel();
     else draft.schedule(read);
   }, [draft, input.title, input.body, input.suspended]);
-  return { draft, read };
+  const retryRead = () => {
+    if (draft?.signal.aborted && latest.current.current() && latest.current.admitted && !latest.current.suspended)
+      setGeneration((value) => value + 1);
+  };
+  return { draft, read, retryRead };
 }
 
 function useRedaction(host: RefObject<HTMLDivElement | null>, draft: LocalWritingDraft) {
@@ -93,7 +101,9 @@ export function LocalWritingDraftControls({
   restoreDisabled,
   onRestore,
   hasLiveWriting,
+  publication = false,
 }: {
+  publication?: boolean;
   draft: LocalWritingDraft;
   read: () => WritingPayload;
   live: () => { title: string; body: DocumentSnapshot };
@@ -116,6 +126,10 @@ export function LocalWritingDraftControls({
     exportField.current?.focus();
     exportField.current?.select();
   }, [exportText]);
+  const details = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    if (details.current && (state.preview || state.issue || state.replacement)) details.current.open = true;
+  }, [state.preview, state.issue, state.replacement]);
   const blocked = suspended || state.pending;
   const preview = state.preview;
   const unavailable = state.issue !== null;
@@ -138,15 +152,10 @@ export function LocalWritingDraftControls({
       onRestore(payload);
     }
   };
-  return (
-    <div
-      ref={host}
-      className="mt-5 min-w-0 space-y-3 border-t border-border pt-3 text-sm [overflow-wrap:anywhere]"
-      aria-label={m.thread_draft_heading()}
-    >
-      <h3 className="font-medium">{m.thread_draft_heading()}</h3>
+  const controls = (
+    <>
       <p>{m.thread_draft_privacy()}</p>
-      {blocked ? <p role="status">{m.thread_draft_unknown()}</p> : null}
+      {(publication ? state.pending : blocked) ? <p role="status">{m.thread_draft_unknown()}</p> : null}
       {preview ? (
         <section className="min-w-0 space-y-2" aria-label={m.thread_draft_preview()}>
           <p>{m.thread_draft_dated({ date: date(preview.updated) })}</p>
@@ -209,7 +218,13 @@ export function LocalWritingDraftControls({
           ) : null}
         </div>
       )}
-      {state.saved ? <p role="status">{m.thread_draft_saved({ date: date(state.saved.updated) })}</p> : null}
+      {state.saved && !state.pending ? (
+        <p role="status">
+          {state.enabled
+            ? m.thread_draft_saved({ date: date(state.saved.updated) })
+            : m.thread_draft_dated({ date: date(state.saved.updated) })}
+        </p>
+      ) : null}
       {state.replacement ? (
         <div className="space-y-2" role="alert">
           <p>{m.thread_draft_eviction({ date: date(state.replacement.updated) })}</p>
@@ -308,6 +323,32 @@ export function LocalWritingDraftControls({
           {copied ? <p role="status">{m.thread_draft_copied()}</p> : null}
         </div>
       ) : null}
+    </>
+  );
+  return (
+    <div
+      ref={host}
+      className="mt-4 min-w-0 space-y-3 border-t border-border pt-3 text-sm [overflow-wrap:anywhere]"
+      aria-label={m.thread_draft_heading()}
+    >
+      {publication ? (
+        <details ref={details}>
+          <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
+            {m.thread_draft_heading()}
+            {!state.saved && !preview && !state.pending && !state.issue ? ` · ${m.rw_drafts_no_copy()}` : null}
+            {state.saved && !state.pending ? ` · ${m.thread_draft_dated({ date: date(state.saved.updated) })}` : null}
+          </NativeDisclosureSummary>
+          <div className="mt-2 space-y-3 leading-relaxed">
+            <p>{m.rw_drafts_browser_scope()}</p>
+            {controls}
+          </div>
+        </details>
+      ) : (
+        <>
+          <h3 className="font-medium">{m.thread_draft_heading()}</h3>
+          {controls}
+        </>
+      )}
     </div>
   );
 }

@@ -43,3 +43,27 @@ the same idempotency key and selections for an explicit retry when the result is
 
 The shared Storybook journeys exercise the browser workspace with controlled transport. Native access, installed
 basemap, and hosted desktop/mobile shell verification require separate installed fixtures.
+
+## Finding a place and returning
+
+The [December 12 reference review](../../../../../ref/web/reference-structure.md#outside-references) found
+GitHub Discussions kept the selected category beside its results and Reddit separated review from public activity.
+Geography keeps a selected pin and its evidence together. The map and current page share a desktop row. On a
+phone the map leaves room for the list, and keyboard users can skip straight to results. A pin focuses its row.
+Choosing a row frames its admitted geometry. Device coordinates never drive that camera.
+
+Keep search and layer selection beside the map. During an ordinary filter or page change, retain the last page
+and pins with the applied query until the new page resolves. Retire them on a change of Subject, area, Zone,
+committed Search, locale or viewer. Nearby results stay inside their visit. A fixed Zone Subject offers no
+operation that would widen its query to an area. Source disclosure and retry belong to the selected row.
+
+The tools menu opens separate [area subscriptions](../../geo-subscriptions/README.md) and
+[spatial annotations](../../../../../docs/geo-spatial-annotations.md). Only a manager sees the candidate
+review entry. Each destination repeats its own admission. Its Geography link opens a fresh map. Browser Back
+returns to the original address and rechecks the visit. No task requires loading another task's inventory.
+
+For review, compare names, address, source and current version beside the choices on desktop and above them on
+a phone. Show the offered longitude and latitude in that order, including zero or unknown accuracy. Confirmation
+identifies the exact Subject, candidate, observed version when present, geometry choice, parent pairs and any
+source transfer. Cancel preserves the form. An uncertain result only retries the frozen selection and key.
+Denial removes the proposal, operands and commands together.
