@@ -1,3 +1,4 @@
+import { recordHostedChapterReleases } from './hosted-chapter-release-store.ts';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { snapshot, ContentNotFoundError } from './reads.ts';
@@ -215,6 +216,7 @@ export async function applyHostedPublicationLanguageTargets(
   await createHostedLanguageNamespace(tx, locator.catalogueId, locator.stageId, locator.stageId);
   if (preparation.rows.length)
     await appendHostedLanguageNamespaceRows(tx, locator.catalogueId, locator.stageId, preparation.rows);
+  await recordHostedChapterReleases(tx, locator.catalogueId, { stageId: locator.stageId }, preparation.rows);
   const inserted = await insertObservations(preparation.observations);
   if (preparation.members.length)
     await tx.query(
