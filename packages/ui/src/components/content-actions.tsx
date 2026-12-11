@@ -1,6 +1,6 @@
-import type { ReactNode, Ref } from 'react';
+import type { ComponentProps, ReactNode, Ref } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { EllipsisIcon, LoaderCircleIcon } from 'lucide-react';
+import { EllipsisIcon, FlagIcon, LinkIcon, LoaderCircleIcon } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -64,6 +64,58 @@ export interface OtherContentActionsProps extends ContentActionsCommonProps {
 }
 
 export type ContentActionsProps = OwnerContentActionsProps | OtherContentActionsProps;
+
+export function ContentActionTrigger({
+  outlined = false,
+  ...props
+}: Omit<ComponentProps<typeof Button>, 'children' | 'variant'> & { outlined?: boolean }) {
+  return (
+    <Button
+      type="button"
+      size={outlined ? 'icon' : 'icon-sm'}
+      variant={outlined ? 'outline' : 'ghost'}
+      className={outlined ? 'min-h-9 pointer-coarse:min-h-11 pointer-coarse:size-11' : undefined}
+      {...props}
+    >
+      <EllipsisIcon aria-hidden="true" />
+    </Button>
+  );
+}
+
+export function ContentActionMenu({
+  title,
+  entries,
+  outlinedTrigger = false,
+  triggerRef,
+  triggerSize,
+  closeOnNavigation = false,
+  backLabel,
+}: {
+  title: string;
+  entries: MenuEntry[];
+  outlinedTrigger?: boolean;
+  triggerRef?: Ref<HTMLButtonElement>;
+  triggerSize?: ComponentProps<typeof Button>['size'];
+  closeOnNavigation?: boolean;
+  backLabel?: string;
+}) {
+  return (
+    <Menu
+      title={title}
+      entries={entries}
+      closeOnNavigation={closeOnNavigation}
+      {...(backLabel ? { backLabel } : {})}
+      trigger={
+        <ContentActionTrigger
+          aria-label={title}
+          outlined={outlinedTrigger}
+          ref={triggerRef}
+          {...(triggerSize ? { size: triggerSize } : {})}
+        />
+      }
+    />
+  );
+}
 
 /**
  * The overflow menu of a piece of content. It composes the shared `Menu`, `alert-dialog` for confirming deletion,
@@ -181,28 +233,26 @@ export function ContentActions(props: ContentActionsProps) {
 
   return (
     <>
-      <Menu
+      <ContentActionMenu
         title={labels.moreActions}
         backLabel={labels.cancel}
-        trigger={
-          <Button
-            aria-label={labels.moreActions}
-            ref={triggerRef}
-            size={props.outlinedTrigger ? 'icon' : 'icon-sm'}
-            variant={props.outlinedTrigger ? 'outline' : 'ghost'}
-            className={props.outlinedTrigger ? 'pointer-coarse:size-11' : undefined}
-          >
-            <EllipsisIcon aria-hidden="true" />
-          </Button>
-        }
+        outlinedTrigger={props.outlinedTrigger ?? false}
+        triggerRef={triggerRef}
         entries={[
           ...(props.showCopyLink === false
             ? []
-            : [{ type: 'item' as const, label: labels.copyLink, onSelect: props.onCopyLink }]),
+            : [{ type: 'item' as const, label: labels.copyLink, icon: <LinkIcon />, onSelect: props.onCopyLink }]),
           ...(props.extraEntries?.length ? [...props.extraEntries, { type: 'separator' as const }] : []),
           ...(props.ownsContent
             ? [{ type: 'item' as const, label: labels.edit, onSelect: props.onEdit }]
-            : [{ type: 'item' as const, label: labels.report, onSelect: () => changeReportOpen(true) }]),
+            : [
+                {
+                  type: 'item' as const,
+                  label: labels.report,
+                  icon: <FlagIcon />,
+                  onSelect: () => changeReportOpen(true),
+                },
+              ]),
           ...(props.ownsContent && props.onDelete
             ? [
                 { type: 'separator' as const },

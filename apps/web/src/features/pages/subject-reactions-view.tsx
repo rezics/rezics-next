@@ -50,6 +50,16 @@ export function SubjectHeaderActions({
 }) {
   const options = { locale: locales.find((item) => item === locale) ?? 'en' };
   const literary = useContext(ReadingDomainContext) === 'book';
+  const more = (
+    <div className="min-w-0 max-w-full">
+      <PostActions
+        target={{ kind: 'subject', id }}
+        verification={verification}
+        outlinedTrigger
+        {...(coverReport && verification.sitekey ? { reportEntry: coverReport } : {})}
+      />
+    </div>
+  );
   const secondary = (
     <div className={`${actionRowClass} items-start`} data-slot="subject-header-actions">
       <PublicReactionRecovery
@@ -96,13 +106,7 @@ export function SubjectHeaderActions({
       ) : null}
       <FollowTargetControl targetId={id} />
       {literary && bookExtras}
-      <div className="min-w-0 max-w-full">
-        <PostActions
-          target={{ kind: 'subject', id }}
-          verification={verification}
-          {...(coverReport && verification.sitekey ? { reportEntry: coverReport } : {})}
-        />
-      </div>
+      {!literary && more}
     </div>
   );
   return (
@@ -112,28 +116,32 @@ export function SubjectHeaderActions({
         {children}
       </div>
       {literary ? (
-        <details
-          className="group min-w-0"
-          onKeyDown={(event) => {
-            const panel = event.currentTarget;
-            const target = event.target;
-            if (event.key !== 'Escape' || event.defaultPrevented || !panel.open || !(target instanceof Element)) return;
-            if (!panel.contains(target)) return;
-            const nested = target.closest(
-              'details[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
-            );
-            if (nested && nested !== panel && panel.contains(nested)) return;
-            event.preventDefault();
-            panel.open = false;
-            panel.querySelector<HTMLElement>(':scope > summary')?.focus();
-          }}
-        >
-          <summary className="flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-            {m.subject_book_more_actions({}, options)}
-            <ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180" />
-          </summary>
-          <div className="pt-2">{secondary}</div>
-        </details>
+        <div className="flex min-w-0 flex-wrap items-start gap-2">
+          <details
+            className="group min-w-0 flex-1"
+            onKeyDown={(event) => {
+              const panel = event.currentTarget;
+              const target = event.target;
+              if (event.key !== 'Escape' || event.defaultPrevented || !panel.open || !(target instanceof Element))
+                return;
+              if (!panel.contains(target)) return;
+              const nested = target.closest(
+                'details[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+              );
+              if (nested && nested !== panel && panel.contains(nested)) return;
+              event.preventDefault();
+              panel.open = false;
+              panel.querySelector<HTMLElement>(':scope > summary')?.focus();
+            }}
+          >
+            <summary className="flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+              {m.subject_book_reading_actions({}, options)}
+              <ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180" />
+            </summary>
+            <div className="pt-2">{secondary}</div>
+          </details>
+          {more}
+        </div>
       ) : (
         secondary
       )}

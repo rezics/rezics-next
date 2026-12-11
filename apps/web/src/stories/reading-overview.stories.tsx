@@ -9,6 +9,7 @@ import { subjectTabs } from '../features/pages/views';
 import { RatingsPreviewContext } from '../features/pages/subject-ratings-view';
 import { SubjectLibrarySlot } from '../library/subject-slot-view';
 import { AppShell } from '../shell/shell';
+import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime';
 import { subjectHref } from '../subject/subject-href';
 import { ratingsFixtures } from '../kernel/fake/ratings';
@@ -104,7 +105,9 @@ function example(domain: ReadingExampleDomain, state: ReadingExampleState): Stor
       const details = canvasElement.querySelector('[data-slot="reading-overview-tools"]');
       await expect(details).toBeInTheDocument();
       await expect(details).not.toHaveAttribute('open');
-      await expect(canvasElement.querySelectorAll('[data-slot="subject-header"]')).toHaveLength(1);
+      const headers = canvasElement.querySelectorAll<HTMLElement>('[data-slot="subject-header"]');
+      await expect(headers).toHaveLength(1);
+      await expect(within(headers[0]!).getByRole('button', { name: m.report_more() })).toBeVisible();
       await expect(title.textContent).not.toMatch(/schema:|wd:/);
       if (state === 'rich') {
         await canvas.findByText('A quiet story with a lasting afterglow');

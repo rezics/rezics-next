@@ -13,12 +13,10 @@ import {
 export function RealmHomeHeader({
   realm,
   participation,
-  detailActions,
   showDetails = true,
 }: {
   realm: RealmHome;
   participation?: ReactNode;
-  detailActions?: ReactNode;
   showDetails?: boolean;
 }) {
   const presentationId = useId();
@@ -62,7 +60,7 @@ export function RealmHomeHeader({
           ) : null}
         </div>
       </div>
-      {showDetails ? <RealmHomeDetails realm={realm} headingLevel="h2" actions={detailActions} /> : null}
+      {showDetails ? <RealmHomeDetails realm={realm} headingLevel="h2" /> : null}
     </section>
   );
 }
@@ -71,12 +69,10 @@ export function RealmHomeDetails({
   realm,
   summary = false,
   headingLevel: RulesHeading = 'h3',
-  actions,
 }: {
   realm: RealmHome;
   summary?: boolean;
   headingLevel?: 'h2' | 'h3';
-  actions?: ReactNode;
 }) {
   const rulesHeadingId = useId();
   const community = realm.presentation?.state === 'available' ? realm.presentation.value : null;
@@ -108,12 +104,9 @@ export function RealmHomeDetails({
         className="min-w-0 space-y-3 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal"
         aria-labelledby={rulesHeadingId}
       >
-        <div className="flex items-center justify-between gap-2">
-          <RulesHeading id={rulesHeadingId} className="text-base font-semibold">
-            {m.board_community_rules()}
-          </RulesHeading>
-          {actions}
-        </div>
+        <RulesHeading id={rulesHeadingId} className="text-base font-semibold">
+          {m.board_community_rules()}
+        </RulesHeading>
         <CommunityRules rules={community?.rules} />
       </section>
       {community && hasPresentationDetails ? (

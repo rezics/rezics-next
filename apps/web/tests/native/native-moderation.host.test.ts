@@ -182,8 +182,14 @@ async function visitReportRoute(
   return document;
 }
 
-async function openReportTargetMenu(page: Page, name: string, label: string, ssr: BrowserResponse | null) {
-  const actions = page.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
+async function openReportTargetMenu(
+  page: Page,
+  name: string,
+  label: string,
+  ssr: BrowserResponse | null,
+  scope: Page | Locator = page,
+) {
+  const actions = scope.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
   const item = page.getByRole('menuitem', { name: label, exact: true });
   const snapshot = () =>
     page
@@ -367,14 +373,14 @@ nativeTest(
       },
       {
         path: `/en/realms/${current.realmId}`,
-        name: 'Space actions',
+        name: 'More actions',
         label: 'Report this Space',
         kind: 'space',
         id: current.spaceId,
       },
       {
         path: `/en/realms/${current.realmId}`,
-        name: 'Realm actions',
+        name: 'More actions',
         label: 'Report this Realm',
         kind: 'realm',
         id: current.realmId,
@@ -383,9 +389,10 @@ nativeTest(
     const receipts = new Map<'board' | 'space' | 'realm', string>();
     try {
       for (const { path, name, label, kind, id } of cases) {
-        const actions = page.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
+        const header = kind === 'board' ? page : page.locator('[data-slot="community-home-actions"]');
+        const actions = header.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
         const document = await visitReportRoute(page, current.stack.web + path, actions);
-        const reportAction = await openReportTargetMenu(page, name, label, document);
+        const reportAction = await openReportTargetMenu(page, name, label, document, header);
         if (kind === 'board') {
           bunExpect(await page.getByRole('menuitem', { name: 'Moderator workbench', exact: true }).count()).toBe(0);
         }

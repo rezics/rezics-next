@@ -203,9 +203,9 @@ boundary; closing it keeps existing controllers mounted under hidden/inert. Sele
 all currentness checks retain their native owners.
 
 Show Join to visitors who can ask to join. An anonymous activation opens the shared account dialog with the
-current page as the return address. Follow is in the Space actions menu. A confirmed follow shows a bell between the
-discussion and membership actions, with discussion notifications and Unfollow in its menu. Realm reporting lives
-beside About. A current join settles independently of the follow that the same workflow supplies. After join,
+current page as the return address. Follow is in the header's [More actions menu](../../../../docs/development/feature-design.md#shared-interface-components).
+A confirmed follow shows a bell between the discussion and membership actions, with discussion notifications and
+Unfollow in its menu. A current join settles independently of the follow that the same workflow supplies. After join,
 refresh only the current reader's exact carrying-Space follow with up to four point reads. Explicit unfollow
 remains authoritative. The composed Readers Across Languages stories cover the anonymous action dialog, independent
 follow and unfollow, and a join whose follow appears after membership.

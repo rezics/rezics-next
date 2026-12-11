@@ -58,6 +58,22 @@ export const Home: Story = {
   render: () => <PageStory visitor="Signed Out" path={realmPath} />,
   play: async (context) => {
     const view = await realmHome(context);
+    const header = within(view.getByRole('region', { name: interfaceRealmTitle }));
+    const more = header.getByRole('button', { name: m.report_more() });
+    await waitFor(() => expect(more).toBeEnabled());
+    await userEvent.click(more);
+    const portal = within(context.canvasElement.ownerDocument.body);
+    const menu = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
+      ? await portal.findByRole('dialog', { name: m.report_more() })
+      : await portal.findByRole('menu');
+    const items = within(menu);
+    const actions = items
+      .getAllByRole(menu.getAttribute('role') === 'menu' ? 'menuitem' : 'button')
+      .filter((item) => item.querySelector('[data-slot="menu-entry-label"]'));
+    await expect(actions.find((item) => item.textContent?.trim() === m.report_copy())).toBeVisible();
+    await expect(actions.at(-1)).toHaveTextContent(m.report_realm_title());
+    await expect(actions.at(-1)?.querySelector('[data-slot="menu-entry-icon"]')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     const feed = within(view.getByRole('region', { name: m.realm_board_recent() }));
     await expect(feed.getAllByRole('listitem')).toHaveLength(2);
     await expect(feed.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
@@ -219,7 +235,7 @@ export const Participation: Story = {
   play: async (context) => {
     const view = await realmHome(context);
     const portal = within(context.canvasElement.ownerDocument.body);
-    const more = () => view.findByRole('button', { name: m.report_space_actions() });
+    const more = () => view.findByRole('button', { name: m.report_more() });
     const join = () => view.getByRole('button', { name: m.realm_join() });
     await view.findByRole('button', { name: m.realm_join() });
     const bellName = m.space_follow_notifications();
@@ -228,7 +244,7 @@ export const Participation: Story = {
     await userEvent.click(await portal.findByText(m.library_follow(), { exact: true }));
     const bell = await view.findByRole('button', { name: bellName });
     await expect(join()).toBeVisible();
-    const otherActions = view.queryByRole('button', { name: m.report_space_actions() });
+    const otherActions = view.queryByRole('button', { name: m.report_more() });
     if (otherActions) {
       await userEvent.click(otherActions);
       await expect(portal.queryByText(m.library_follow_unfollow(), { exact: true })).toBeNull();

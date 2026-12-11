@@ -982,7 +982,10 @@ test.each([true, false])(
       await paint(page, operations, admission, true);
     }
     const checkIn = () => document.querySelector<HTMLAnchorElement>('a[href*="/check-in?space="]');
-    const trigger = () => host.querySelector<HTMLButtonElement>(`button[aria-label="${m.report_space_actions()}"]`);
+    const trigger = () =>
+      host.querySelector<HTMLButtonElement>(
+        `[data-slot="community-home-actions"] button[aria-label="${m.report_more()}"]`,
+      );
 
     await paintHome('member');
     expect(host.textContent).toContain('Carrying Space');
@@ -995,27 +998,29 @@ test.each([true, false])(
         trigger()!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       });
       const openedMenu = menuOpenings.at(-1);
-      expect(openedMenu?.title).toBe(m.report_space_actions());
+      expect(openedMenu?.title).toBe(m.report_more());
       return openedMenu?.entries;
     }
     const entries = await openSpaceActions();
-    expect(entries).toContainEqual({
-      type: 'link',
-      label: m.checkin_title(),
-      href: `/en/check-in?space=${input.spaceId}`,
-    });
-    if (reports)
-      expect(entries?.map((entry) => ('label' in entry ? entry.label : null))).toEqual(
-        expect.arrayContaining([m.report_copy(), m.report_space_title()]),
-      );
+    expect(entries).toContainEqual(
+      expect.objectContaining({
+        type: 'link',
+        label: m.checkin_title(),
+        href: `/en/check-in?space=${input.spaceId}`,
+      }),
+    );
+    const labels = entries?.flatMap((entry) => ('label' in entry ? [entry.label] : []));
+    expect(labels?.[0]).toBe(m.report_copy());
+    if (reports) {
+      expect(labels).toContain(m.report_space_title());
+      expect(labels?.at(-1)).toBe(m.report_realm_title());
+    }
 
     await settle(() => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     await paintHome('none');
     expect(checkIn()).toBeNull();
-    if (reports) {
-      expect(trigger()).not.toBeNull();
-      expect(await openSpaceActions()).not.toContainEqual(expect.objectContaining({ label: m.checkin_title() }));
-    } else expect(trigger()).toBeNull();
+    expect(trigger()).not.toBeNull();
+    expect(await openSpaceActions()).not.toContainEqual(expect.objectContaining({ label: m.checkin_title() }));
   },
 );
 

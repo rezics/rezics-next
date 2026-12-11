@@ -17,12 +17,13 @@ export type MenuEntry =
   | {
       type: 'item' | 'destructive';
       label: string;
+      icon?: ReactNode;
       onSelect: () => void;
       disabled?: boolean;
       current?: boolean;
       keepOpen?: boolean;
     }
-  | { type: 'link'; label: string; href: string; disabled?: boolean; current?: boolean }
+  | { type: 'link'; label: string; href: string; icon?: ReactNode; disabled?: boolean; current?: boolean }
   | { type: 'separator' }
   | { type: 'submenu'; label: string; entries: MenuEntry[] }
   | {

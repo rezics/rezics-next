@@ -117,6 +117,7 @@ export function MenuBottomSheet({
                   >
                     <EntryLabel
                       label={entry.label}
+                      icon={entry.icon}
                       {...(entry.current === undefined ? {} : { current: entry.current })}
                     />
                   </Button>
@@ -132,6 +133,7 @@ export function MenuBottomSheet({
                 >
                   <EntryLabel
                     label={entry.label}
+                    icon={entry.icon}
                     {...(entry.current === undefined ? {} : { current: entry.current })}
                   />
                 </Button>

@@ -16,6 +16,7 @@ import {
   type PageLink,
   type RoutePageData,
 } from '../features/pages/showcase-work';
+import { CopyPageActions } from '../report/copy-link-actions';
 import { SubjectHeaderActions } from '../features/pages/subject-reactions-view';
 import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
 import { loadSubjectReactions } from '../features/pages/subject-reactions';
@@ -163,6 +164,7 @@ export function ZoneShell({
         {...(trailLabel ? { trailLabel } : {})}
         {...(zone.headerMode ? { headerMode: zone.headerMode } : {})}
         menu={currentMenu}
+        {...(!subjectTitle ? { actions: <CopyPageActions href={zoneRouteHref(locale, zone.id, route)} /> } : {})}
       >
         {returnTo ? (
           <p className="mb-4">

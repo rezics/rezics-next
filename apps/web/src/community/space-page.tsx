@@ -2,8 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import { Link, useNavigate } from '@tanstack/react-router';
 import { sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
-import { Menu, type MenuEntry } from '@rezics/ui/menu';
-import { EllipsisIcon } from 'lucide-react';
+import type { MenuEntry } from '@rezics/ui/menu';
+import { CalendarCheckIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { SpaceHomeActions, type SpaceFollowSession } from './space-home-actions';
@@ -58,6 +58,7 @@ import type { CommunityVisitApplication, RealmShelfTransport } from './contract/
 import { useRealmPublicationCompletion } from './application/publication-completion';
 import { localizedSpaceHref, useSpaceReadingReturn, useSupplyingShelfCompletion } from './space-reading';
 import { PostActions } from '../report/content-actions';
+import { CopyPageActions } from '../report/copy-link-actions';
 
 export type { RealmShelfTransport } from './contract/visit';
 
@@ -651,54 +652,34 @@ function SpaceHome({
       ? {
           type: 'link',
           label: m.checkin_title(),
+          icon: <CalendarCheckIcon />,
           href: `/${locale}/check-in?${new URLSearchParams({ space: page.space.id })}`,
         }
       : null;
-  const spaceActions = (followEntry: MenuEntry | null) => {
+  const actionHref = localizedHref.split(/[?#]/u, 1)[0]!;
+  const realmActionId = showCommunity ? page.realm?.id : undefined;
+  const homeActions = (followEntry: MenuEntry | null) => {
     const entries = [followEntry, checkInEntry].filter((entry) => entry !== null);
-    if (verification && !spaceRemoved)
-      return (
-        <PostActions
-          target={{ kind: 'space', id: page.space.id }}
-          verification={verification}
-          labels={{ moreActions: m.report_space_actions(), report: m.report_space_title() }}
-          outlinedTrigger
-          waitingForReader={waitingForReader}
-          extraEntries={entries}
-          {...(sourceIsCurrent ? { sourceIsCurrent } : {})}
-        />
-      );
-    if (!entries.length) return null;
+    if (!verification) return <CopyPageActions href={actionHref} extraEntries={entries} />;
     return (
-      <Menu
-        title={m.report_space_actions()}
-        entries={entries}
-        closeOnNavigation
-        trigger={
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="pointer-coarse:size-11"
-            aria-label={m.report_space_actions()}
-          >
-            <EllipsisIcon aria-hidden="true" />
-          </Button>
-        }
+      <PostActions
+        target={realmActionId ? { kind: 'realm', id: realmActionId } : { kind: 'space', id: page.space.id }}
+        verification={verification}
+        canonicalHref={actionHref}
+        labels={{
+          moreActions: m.report_more(),
+          report: realmActionId ? m.report_realm_title() : m.report_space_title(),
+        }}
+        outlinedTrigger
+        waitingForReader={waitingForReader}
+        extraEntries={entries}
+        {...(realmActionId && !spaceRemoved
+          ? { spaceReport: { title: m.report_space_title(), spaceId: page.space.id } }
+          : {})}
+        {...(sourceIsCurrent ? { sourceIsCurrent } : {})}
       />
     );
   };
-  const realmReport =
-    verification && showCommunity && page.realm ? (
-      <PostActions
-        target={{ kind: 'realm', id: page.realm.id }}
-        verification={verification}
-        canonicalHref={`/${locale}/realms/${encodeURIComponent(page.realm.id)}`}
-        labels={{ moreActions: m.report_realm_actions(), report: m.report_realm_title() }}
-        waitingForReader={waitingForReader}
-        {...(sourceIsCurrent ? { sourceIsCurrent } : {})}
-      />
-    ) : null;
   const { Follow: FollowTargetControl, ResourceAccess: ResourceAccessLink, Heading: PageHeading } = application;
   const coverSrc = application.coverSrc;
   const participationReturn = showViews ? localizedSpaceHref(application.href, locale) : readingReturn;
@@ -723,7 +704,7 @@ function SpaceHome({
       returnTo={participationReturn}
       locale={locale}
       session={followSession}
-      moreActions={spaceActions}
+      moreActions={homeActions}
       discussionHref={page.realm && currentView === 'home' ? `/${locale}/discussions/new/${page.realm.id}` : undefined}
       discussionWatch={
         showCommunity && page.realm && nativeObservation ? (
@@ -749,6 +730,8 @@ function SpaceHome({
         ) : null
       }
     />
+  ) : realmActionId ? (
+    homeActions(null)
   ) : null;
   return (
     <article
@@ -763,12 +746,7 @@ function SpaceHome({
       ) : null}
       <div data-slot="community-home-identity" className="min-w-0 space-y-6">
         {showCommunity && page.realm ? (
-          <RealmHomeHeader
-            realm={page.realm}
-            participation={participation}
-            detailActions={realmReport}
-            showDetails={!showViews}
-          />
+          <RealmHomeHeader realm={page.realm} participation={participation} showDetails={!showViews} />
         ) : (
           <>
             <header className="min-w-0 overflow-hidden rounded-2xl bg-card text-card-foreground">
@@ -849,10 +827,7 @@ function SpaceHome({
               className="min-w-0 space-y-4 rounded-xl bg-muted/45 p-4 sm:p-5 xl:sticky xl:top-[calc(var(--shell-header-height)+1rem)]"
               aria-label={m.realm_view_about()}
             >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
-                {realmReport}
-              </div>
+              <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
               <RealmHomeDetails realm={page.realm} summary />
               <CommunityQueueLinks targets={reportTargets.filter((target) => target.kind === 'realm')} />
             </aside>
@@ -860,12 +835,9 @@ function SpaceHome({
         ) : null}
         {page.realm && showViews && currentView === 'about' ? (
           <section className="max-w-2xl space-y-4" aria-labelledby="realm-about-heading">
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="realm-about-heading" className="text-2xl font-semibold">
-                {m.realm_view_about()}
-              </h2>
-              {realmReport}
-            </div>
+            <h2 id="realm-about-heading" className="text-2xl font-semibold">
+              {m.realm_view_about()}
+            </h2>
             <RealmHomeDetails realm={page.realm} summary />
             {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
               <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />

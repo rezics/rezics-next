@@ -21,6 +21,7 @@ import { Menu } from '@rezics/ui/menu';
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarInset,
   SidebarMenu,
@@ -140,6 +141,20 @@ function GlobalNavigationLinks({
   );
 }
 
+function NavigationFooter() {
+  return (
+    <SidebarFooter className="shrink-0 border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">
+      <a
+        href="/auth/privacy-contact"
+        referrerPolicy="no-referrer"
+        className="inline-flex min-h-7 w-fit items-center rounded-sm underline-offset-4 hover:underline focus-visible:underline pointer-coarse:min-h-11"
+      >
+        {m.shell_privacy_contact()}
+      </a>
+    </SidebarFooter>
+  );
+}
+
 function NavigationColumn({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const communities = useSideNavCommunities();
   const { open, toggleSidebar, isMobile } = useSidebar();
@@ -184,6 +199,7 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
               {communities}
             </SidebarGroup>
           </SidebarContent>
+          <NavigationFooter />
         </nav>
       </Sidebar>
     </div>
@@ -199,6 +215,7 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
         data-shell-script-free-navigation
       >
         <GlobalNavigationLinks visit={visit} session={session} surface="script-free" />
+        <NavigationFooter />
       </nav>
       <style nonce={nonce}>{'[data-open-navigation]{display:none!important}'}</style>
     </noscript>
@@ -221,6 +238,7 @@ export function NavigationToggle({
       <GlobalNavigationLinks visit={visit} session={session} surface="phone" />
       <ShellContextNavigationOutlet />
       {communities}
+      <NavigationFooter />
     </nav>
   );
   return (
@@ -668,15 +686,6 @@ function ShellContent({
                           />
                         </section>
                       )}
-                    <footer className="mt-8 border-t border-border/60 pt-4 text-sm text-muted-foreground">
-                      <a
-                        href="/auth/privacy-contact"
-                        referrerPolicy="no-referrer"
-                        className="underline underline-offset-4"
-                      >
-                        {m.shell_privacy_contact()}
-                      </a>
-                    </footer>
                   </div>
                 </SidebarInset>
               </div>

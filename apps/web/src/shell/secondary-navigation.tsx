@@ -267,6 +267,7 @@ export function SecondaryNavigation({
   showBreadcrumbs = false,
   branding,
   headerMode = DEFAULT_ZONE_HEADER_MODE,
+  actions,
   children,
 }: {
   menu: SecondaryMenu;
@@ -275,6 +276,7 @@ export function SecondaryNavigation({
   showBreadcrumbs?: boolean;
   branding?: ZoneBranding;
   headerMode?: ZoneHeaderMode;
+  actions?: ReactNode;
   children?: ReactNode;
 }) {
   const shell = useShellZoneHeader();
@@ -303,6 +305,14 @@ export function SecondaryNavigation({
   }, [register, id, path, headerMode, label, href, lang, current, artwork, icon]);
 
   const navigation = <MenuBar key={path} {...menu} />;
+  const navigationRow = actions ? (
+    <div className="flex w-full min-w-0 items-start gap-2">
+      {navigation}
+      <div className="max-w-full shrink-0">{actions}</div>
+    </div>
+  ) : (
+    navigation
+  );
   return (
     <>
       <div
@@ -321,10 +331,10 @@ export function SecondaryNavigation({
         <div className="min-w-0 flex-1">
           <ZoneHeaderTitle home={menu.home} />
           {/* Keep the masthead's edge stable when its menu moves to the toolbar. */}
-          {replaced ? <div className="min-h-10" /> : navigation}
+          {replaced ? <div className="min-h-10" /> : navigationRow}
         </div>
       </div>
-      {replaced && createPortal(navigation, slot)}
+      {replaced && createPortal(navigationRow, slot)}
       {showBreadcrumbs && <Breadcrumbs label={trailLabel ?? m.zone_breadcrumbs()} trail={trail} />}
       {children}
     </>

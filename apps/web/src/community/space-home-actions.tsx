@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { BellIcon, PlusIcon } from 'lucide-react';
+import { BellIcon, PlusIcon, UserPlusIcon } from 'lucide-react';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -37,6 +37,7 @@ export function SpaceHomeActions({
   const more = useRef<HTMLDivElement>(null);
 
   function controls({ following, entry }: FollowActionPresentation) {
+    const followEntry = !following && entry ? { ...entry, icon: <UserPlusIcon /> } : null;
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2" data-slot="community-home-actions">
         {discussionHref ? (
@@ -66,7 +67,7 @@ export function SpaceHomeActions({
           <SpaceFollowNotifications locale={locale} entry={entry} discussionWatch={discussionWatch} />
         ) : null}
         {membership}
-        <div ref={more}>{moreActions(following ? null : entry)}</div>
+        <div ref={more}>{moreActions(followEntry)}</div>
       </div>
     );
   }

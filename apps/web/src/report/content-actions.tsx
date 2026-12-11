@@ -1,11 +1,11 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentActions } from '@rezics/ui/content-actions';
+import { ContentActions, ContentActionTrigger } from '@rezics/ui/content-actions';
 import { FormActions } from '@rezics/ui/form-layout';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ReportDialogLabels, ReportSubmission } from '@rezics/ui/report-dialog';
-import { EllipsisIcon } from 'lucide-react';
+import { FlagIcon } from 'lucide-react';
 import {
   useCallback,
   useContext,
@@ -230,6 +230,8 @@ export type ReportEntry = Readonly<{
 }>;
 
 const reportEvidenceLimit = 4096;
+type SpaceReportEntry = Readonly<{ title: string; spaceId: string }>;
+
 const evidenceSeparator = '\n\n';
 
 /** Copy or report the exact resource shown by the current page. */
@@ -240,6 +242,7 @@ export function PostActions({
   verification,
   extraEntries,
   reportEntry,
+  spaceReport,
   canonicalHref,
   showCopyLink = true,
   commandLease,
@@ -256,6 +259,8 @@ export function PostActions({
   extraEntries?: MenuEntry[];
   /** An additional report with fixed evidence about the exact resource shown. */
   reportEntry?: ReportEntry;
+  /** Report the carrying Space from the Realm header using the same dialog. */
+  spaceReport?: SpaceReportEntry;
   /** The admitted share destination for this target. */
   canonicalHref?: string;
   showCopyLink?: boolean;
@@ -282,6 +287,7 @@ export function PostActions({
     revisionId ?? null,
     profileVersion ?? null,
     reportEntry?.evidence ?? null,
+    spaceReport?.spaceId ?? null,
     canonicalHref ?? null,
     showCopyLink,
     verification.sitekey,
@@ -294,16 +300,12 @@ export function PostActions({
 
   if (waitingForReader)
     return (
-      <Button
+      <ContentActionTrigger
         aria-busy
         aria-label={actionLabels?.moreActions ?? m.report_more()}
         disabled
-        size={outlinedTrigger ? 'icon' : 'icon-sm'}
-        variant={outlinedTrigger ? 'outline' : 'ghost'}
-        className={outlinedTrigger ? 'pointer-coarse:size-11' : undefined}
-      >
-        <EllipsisIcon aria-hidden="true" />
-      </Button>
+        outlined={outlinedTrigger}
+      />
     );
 
   return (
@@ -326,6 +328,9 @@ export function PostActions({
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
       {...(reportEntry ? { reportEntry } : {})}
+      {...(spaceReport && target.kind === 'realm' && !commandLease && !revisionId && !profileVersion
+        ? { spaceReport }
+        : {})}
       {...(canonicalHref ? { canonicalHref } : {})}
     />
   );
@@ -344,6 +349,7 @@ function ReportActionsVisit({
   canStartReport,
   extraEntries,
   reportEntry,
+  spaceReport,
   canonicalHref,
   showCopyLink,
   commandLease,
@@ -366,12 +372,15 @@ function ReportActionsVisit({
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
   reportEntry?: ReportEntry;
+  spaceReport?: SpaceReportEntry;
   canonicalHref?: string;
   showCopyLink: boolean;
   commandLease?: OperationLease<'report'>;
 }) {
   const [reportOpen, setReportOpen] = useState(false);
-  const [activeReportEntry, setActiveReportEntry] = useState<ReportEntry>();
+  const [selectedReport, setSelectedReport] = useState<ReportEntry | SpaceReportEntry>();
+  const activeReportEntry = selectedReport && 'evidence' in selectedReport ? selectedReport : undefined;
+  const selectedSpace = selectedReport && 'spaceId' in selectedReport ? selectedReport.spaceId : undefined;
   // A new open also retires retained shared form handlers from the previous ceremony.
   const [ceremony, setCeremony] = useState(0);
   const ceremonyRef = useRef(0);
@@ -399,7 +408,8 @@ function ReportActionsVisit({
   const copyFieldId = useId();
   const copyStatusId = useId();
   const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
-  const ownerTarget = { kind: target.kind, id: target.id };
+  const reportKind = selectedSpace ? 'space' : target.kind;
+  const reportTargetId = selectedSpace ?? target.id;
 
   const cancelCopyFocusIntent = useCallback((intent: CopyFocusIntent | null = copyFocusIntent.current) => {
     if (!intent) return;
@@ -599,7 +609,7 @@ function ReportActionsVisit({
   }, [currentOpen, renderIncarnation]);
 
   const changeReportOpen = useCallback(
-    (next: boolean, entry?: ReportEntry) => {
+    (next: boolean, entry?: ReportEntry | SpaceReportEntry) => {
       if (!currentOwner() || renderIncarnation !== openIncarnation.current) return;
       if (next) {
         if (!canReport) return;
@@ -618,7 +628,7 @@ function ReportActionsVisit({
         setReportId(null);
         setReportError(null);
         setRetryError(null);
-        setActiveReportEntry(entry);
+        setSelectedReport(entry);
         setReportOpen(true);
         return;
       }
@@ -644,7 +654,7 @@ function ReportActionsVisit({
       const submittedTokenRevision = token.revision;
       const submittedKey = idempotencyKey.current;
       const submittedReset = reset.current;
-      const admittedTarget = { kind: ownerTarget.kind, id: ownerTarget.id };
+      const admittedTarget = { kind: reportKind, id: reportTargetId };
       const admittedRevision = revisionId;
 
       const currentVisit = () => currentOpen(incarnation) && idempotencyKey.current === submittedKey;
@@ -714,8 +724,8 @@ function ReportActionsVisit({
       commandLease,
       currentOpen,
       observation,
-      ownerTarget.id,
-      ownerTarget.kind,
+      reportKind,
+      reportTargetId,
       profileVersion,
       renderIncarnation,
       revisionId,
@@ -762,20 +772,27 @@ function ReportActionsVisit({
     if (returnFocus && copyTrigger.current?.isConnected) copyTrigger.current.focus();
   };
 
-  const entries: MenuEntry[] | undefined =
-    reportEntry && reportEntry.evidence.length + evidenceSeparator.length < reportEvidenceLimit
-      ? [
-          ...(extraEntries ?? []),
-          {
-            type: 'item',
-            label: reportEntry.title,
-            disabled: !canReport,
-            onSelect: () => changeReportOpen(true, reportEntry),
-          },
-        ]
-      : extraEntries;
+  const entries = [...(extraEntries ?? [])];
+  if (reportEntry && reportEntry.evidence.length + evidenceSeparator.length < reportEvidenceLimit) {
+    entries.push({
+      type: 'item',
+      label: reportEntry.title,
+      icon: <FlagIcon />,
+      disabled: !canReport,
+      onSelect: () => changeReportOpen(true, reportEntry),
+    });
+  }
+  if (spaceReport) {
+    entries.push({
+      type: 'item',
+      label: spaceReport.title,
+      icon: <FlagIcon />,
+      disabled: !canReport,
+      onSelect: () => changeReportOpen(true, spaceReport),
+    });
+  }
   const dialogLabels = {
-    ...labels(activeReportEntry?.title ?? actionLabels?.report ?? m.report_title()),
+    ...labels(selectedReport?.title ?? actionLabels?.report ?? m.report_title()),
     ...(activeReportEntry
       ? { description: activeReportEntry.description, detailsRequiredHint: activeReportEntry.detailsHint }
       : {}),
@@ -787,7 +804,7 @@ function ReportActionsVisit({
         <ContentActions
           key={ceremony}
           ownsContent={false}
-          {...(entries ? { extraEntries: entries } : {})}
+          extraEntries={entries}
           onCopyLink={copyLink}
           showCopyLink={showCopyLink}
           triggerRef={copyTrigger}
