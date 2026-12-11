@@ -42,6 +42,19 @@ function timing(step: string, elapsedMs: number) {
   console.info('reader-step', JSON.stringify({ step, elapsedMs }));
 }
 
+// Record stage boundaries from the real login. Fixture and browser startup are
+// infrastructure time. The reader starts with the signed-out entry navigation.
+function signInTimings(device: 'phone' | 'desktop') {
+  let current: string | undefined;
+  let started = performance.now();
+  return (stage: string) => {
+    const now = performance.now();
+    if (current) timing(device + ' sign-in ' + current, now - started);
+    current = stage;
+    started = now;
+  };
+}
+
 async function openMemberBooks() {
   const returnTo = '/en/books';
   const entry = new URL(returnTo, stack.web);
@@ -51,7 +64,9 @@ async function openMemberBooks() {
   const runtimeErrors = new Set<string>();
   let detachEvents: (() => void) | undefined;
   try {
-    return await auth.signIn('bob', {
+    const onStage = signInTimings('phone');
+    const signedIn = await auth.signIn('bob', {
+      onStage,
       returnTo,
       context: await auth.newContext('bob', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
       observePage: async (page) => {
@@ -87,6 +102,8 @@ async function openMemberBooks() {
           });
       },
     });
+    onStage('ready');
+    return signedIn;
   } catch (cause) {
     const document = trace?.document;
     const modules = document?.snapshot();
@@ -351,7 +368,9 @@ nativeTest(
     expect(desktop).not.toBe(journey.context);
     expect(await desktop.cookies()).toHaveLength(0);
     started = performance.now();
-    const signedIn = await auth.signIn('bob', { context: desktop, returnTo: '/en/library/continue' });
+    const onStage = signInTimings('desktop');
+    const signedIn = await auth.signIn('bob', { context: desktop, returnTo: '/en/library/continue', onStage });
+    onStage('ready');
     await checkResume(signedIn.continueOnPage(), 'new desktop sign-in');
   },
   lifecycle,
