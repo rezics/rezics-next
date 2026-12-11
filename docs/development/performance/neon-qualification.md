@@ -5656,6 +5656,42 @@ and the full compiler and quality passes remain open at this revision.
 [C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-peer-final/native-c.log) ·
 [C terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-peer-final/native-c.jsonl)
 
+#### Identify repeated Book closing transactions
+
+The same C mixed trace contains 181 serialized FINAL transactions
+overlapping the offer. Every observed peer Access submission fits
+one enclosing transaction. The native Source FINAL statement
+distinguishes closing transactions from preliminary seal attempts.
+The classifier uses statement order and successful COMMIT, without
+interpreting a missing result row as a specific rejection reason.
+
+| Transaction | Count | SQL overlap (ms) | Commit or rollback (ms) | Peer reads |
+| --- | ---: | ---: | ---: | ---: |
+| Commit with Source FINAL | 81 | 17,780.778 | 2,936.344 | 407 |
+| Commit after stable first-window attempt without Source FINAL | 46 | 4,406.459 | 1,124.732 | 236 |
+| Commit after stable rank seal without Source FINAL | 46 | 4,830.202 | 1,715.398 | 236 |
+| Rollback | 8 | 444.491 | 69.671 | 8 |
+
+Retaining the first peer read per transaction and removing subsequent
+ones would subtract 5,347.567 SQL-ms from this trace, equivalent to
+5.62% of the first-page permit budget under the same timings. This is
+a static subtraction before accounting for the new packet or workload
+response. No mixed throughput is inferred from it.
+
+For 45 originals starting these phases during the offer, the recorded
+sequence was the retained stable first-window attempt, standalone
+first-window completion, a second stable seal, then the rank-delta
+read. The first attempt's SQL currently returns no row for several
+conditions, including a moved rank cut. Distinguish an observed rank
+change from a missing custody or publication prerequisite. With the
+explicit change verdict, test whether the current interval resolver can
+follow durable window completion directly, retaining the separate
+current authorization, Source FINAL and exact rollback or replay.
+Keep missing proofs on the ordinary recovery path until their
+semantics are established. Reuse this trace to price the experiment.
+[FINAL trace reducer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/grade-book-final-attempts.py) ·
+[FINAL transaction attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/book-final-attempts.json)
+
 ### Recheck a settled Book cut within the retained request
 
 A `mxeq4jtr-c9494d33` reran the isolated mixed schedule with a
