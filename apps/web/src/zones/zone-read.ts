@@ -16,7 +16,7 @@ import type { ZonePageQuery, ZonePageReadProgress, ZonePageRequest, ZonePageResp
 import { isolatePublicZonePage, receiveZonePage, type ReceivedZonePage } from './receive.ts';
 import { nextKernelSession, zoneKernelHeaders } from './session.ts';
 import { applyZoneTransport, zoneRequestTransport, zoneTransportHeaders } from './transport.ts';
-import { validZoneCursor } from './visit.ts';
+import { validBookSelection, validZoneCursor } from './visit.ts';
 import {
   admittedDirectoryZoneRole,
   validDirectoryCursor,
@@ -78,6 +78,7 @@ export type ZonePageInput = {
   id: string;
   locale: string;
   target: ZonePageRequest['target'];
+  selection?: ZonePageRequest['selection'];
   cursor?: ZonePageQuery['cursor'];
   directoryCursor?: string;
   directoryPrimaryLanguage?: ZoneLanguage;
@@ -112,6 +113,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     'locale',
     'target',
     'cursor',
+    'selection',
     'directoryCursor',
     'directoryPrimaryLanguage',
     'credentialMode',
@@ -124,6 +126,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     typeof input.locale !== 'string' ||
     !locales.includes(input.locale as (typeof locales)[number]) ||
     !validTarget(input.target) ||
+    (input.selection !== undefined && (!('route' in input.target) || !validBookSelection(input.selection))) ||
     ('cursor' in input && input.cursor !== undefined && !validCursor(input.cursor)) ||
     ('directoryCursor' in input &&
       input.directoryCursor !== undefined &&
@@ -142,6 +145,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     id: input.id,
     locale: input.locale,
     target: input.target,
+    ...(input.selection ? { selection: input.selection } : {}),
     ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
     ...(typeof input.directoryCursor === 'string' ? { directoryCursor: input.directoryCursor } : {}),
     ...(input.directoryPrimaryLanguage !== undefined
@@ -208,7 +212,14 @@ export async function readZonePage(
       return { kind: 'missing' };
     if (result.status === 200 && result.data) {
       const received = receiveZonePage(result.data);
-      if (!received) return { kind: 'error' };
+      if (!received || received.zone.id !== id) return { kind: 'error' };
+      if (
+        request.selection &&
+        (!('route' in request.target) ||
+          received.template.scope !== 'route' ||
+          received.template.key !== request.target.route)
+      )
+        return { kind: 'error' };
       return {
         kind: 'page',
         page: isolatePublicZonePage(received, options.session === true && options.authorization !== undefined),
@@ -241,7 +252,7 @@ export async function readZonePageForRoute(
   const result = await readZonePage(
     client,
     input.id,
-    { target: input.target, languages: [input.locale] },
+    { target: input.target, languages: [input.locale], ...(input.selection ? { selection: input.selection } : {}) },
     {
       ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
       ...(options.followContinuations === undefined ? {} : { followContinuations: options.followContinuations }),

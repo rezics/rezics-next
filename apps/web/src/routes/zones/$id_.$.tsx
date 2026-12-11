@@ -3,6 +3,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ZoneComposedPage, ZoneReadBoundary } from '../../zones/zone-shell';
 import { zonePageTitle } from '../../zones/zone-title';
+import { zoneReadSearch, zoneVisitSearch } from '../../zones/visit';
 import { readZonePageRequest, zoneConfiguredRoute, zoneLocationSearch, zonePageSearch } from '../../zones/zone-read';
 
 function routeOf(value: string | undefined): string {
@@ -16,18 +17,24 @@ export const Route = createFileRoute('/zones/$id_/$')({
   // The wildcard can match an empty suffix. Give that address to the Zone home route.
   params: { parse: (params) => (params._splat ? params : false) },
   validateSearch: (search: Record<string, unknown>) => zonePageSearch(search),
-  loaderDeps: ({ search }) => zoneLocationSearch(search),
-  loader: ({ params, context, deps }) => {
-    const route = routeOf(params._splat);
-    return readZonePageRequest({
-      data: {
-        id: params.id,
-        locale: getLocale(),
-        target: { route },
-        ...(context.credentialMode === undefined ? {} : { credentialMode: context.credentialMode }),
-        ...deps,
-      },
-    });
+  loaderDeps: ({ search }) => zoneReadSearch(zoneLocationSearch(search)),
+  codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
+  preload: false,
+  shouldReload: true,
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: ({ params, context, deps }) => {
+      const route = routeOf(params._splat);
+      return readZonePageRequest({
+        data: {
+          id: params.id,
+          locale: getLocale(),
+          target: { route },
+          ...(context.credentialMode === undefined ? {} : { credentialMode: context.credentialMode }),
+          ...deps,
+        },
+      });
+    },
   },
   head: ({ loaderData, params }) => ({
     meta: [
@@ -59,7 +66,7 @@ function ConfiguredZoneRoute() {
         locale,
         target,
         ...(credentialMode === undefined ? {} : { credentialMode }),
-        ...search,
+        ...zoneReadSearch(search),
       }}
     >
       {(outcome) => (
@@ -69,7 +76,7 @@ function ConfiguredZoneRoute() {
             locale,
             zoneId: id,
             target: { kind: 'route', route },
-            ...search,
+            ...zoneVisitSearch(search),
           }}
           {...(nonce !== undefined ? { nonce } : {})}
         />

@@ -100,6 +100,7 @@ export function RoutePage({
   currentHref,
   listHref,
   memberHref,
+  components,
 }: {
   page: RoutePageData;
   locale: string;
@@ -111,6 +112,7 @@ export function RoutePage({
   renderJsonLd?: boolean;
   currentHref?: string;
   listHref?: (node: string, cursor?: string) => string | undefined;
+  components?: ComponentProps<typeof CompositionRender>['components'];
   memberHref?: (subject: { id: string; label: string }) => string;
 }) {
   const jsonLd = routePageJsonLd(page, locale);
@@ -134,7 +136,7 @@ export function RoutePage({
           <CompositionRender
             document={page.document}
             definitions={pageDefinitions}
-            components={{ ...layoutComponents, ...dataComponents }}
+            components={{ ...layoutComponents, ...dataComponents, ...components }}
             root={PageRoot}
           />
         </PageData>

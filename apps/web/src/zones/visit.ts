@@ -1,4 +1,4 @@
-import { isView, UI_LOCALES, type View } from '@rezics/composition';
+import { isView, UI_LOCALES, type BookSelection, type View } from '@rezics/composition';
 
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -14,9 +14,82 @@ export type ZoneVisit = {
   zoneId: string;
   target: ZoneVisitTarget;
   cursor?: string;
+  selection?: BookSelection;
+  focus?: string;
 };
 
-export type ZonePageSearch = { cursor?: string };
+// Router search values stay strings so locale switches and direct reloads round-trip.
+export type ZonePageSearch = { cursor?: string; selection?: string; focus?: string };
+
+const nodeId = /^[A-Za-z0-9_-]{1,64}$/;
+function validFocus(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const [node, subject, ...extra] = value.split('.');
+  return !!node && nodeId.test(node) && (subject === undefined || uuid.test(subject)) && !extra.length;
+}
+
+export function validBookSelection(value: unknown): value is BookSelection {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (Object.keys(value).some((key) => key !== 'tabs' && key !== 'filters')) return false;
+  const { tabs, filters } = value as Record<string, unknown>;
+  if (tabs !== undefined) {
+    if (!tabs || typeof tabs !== 'object' || Array.isArray(tabs)) return false;
+    const entries = Object.entries(tabs);
+    if (
+      !entries.length ||
+      entries.length > 16 ||
+      entries.some(([node, tab]) => !nodeId.test(node) || typeof tab !== 'string' || !nodeId.test(tab))
+    )
+      return false;
+  }
+  if (filters !== undefined) {
+    if (!Array.isArray(filters) || !filters.length || filters.length > 16) return false;
+    const dimensions = new Set<string>();
+    for (const filter of filters) {
+      if (!filter || typeof filter !== 'object' || Object.keys(filter).length !== 4) return false;
+      const { node, property, concept, scheme } = filter;
+      if (
+        typeof node !== 'string' ||
+        !nodeId.test(node) ||
+        (property !== 'schema:keywords' && property !== 'schema:genre') ||
+        typeof scheme !== 'string' ||
+        !uuid.test(scheme) ||
+        typeof concept !== 'string' ||
+        !uuid.test(concept)
+      )
+        return false;
+      const dimension = node + ':' + property;
+      if (dimensions.has(dimension)) return false;
+      dimensions.add(dimension);
+    }
+  }
+  return tabs !== undefined || filters !== undefined;
+}
+
+function parseSelection(value: unknown): BookSelection | undefined {
+  if (typeof value !== 'string' || value.length > 8192) return;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (validBookSelection(parsed)) return parsed;
+  } catch {
+    return;
+  }
+}
+
+export function zoneReadSearch(search: ZonePageSearch) {
+  const selection = parseSelection(search.selection);
+  return {
+    ...(search.cursor ? { cursor: search.cursor } : {}),
+    ...(selection ? { selection } : {}),
+  };
+}
+
+export function zoneVisitSearch(search: ZonePageSearch) {
+  return {
+    ...zoneReadSearch(search),
+    ...(search.focus ? { focus: search.focus } : {}),
+  };
+}
 
 /** Map a served Zone page target onto the existing visit record. Cursor is continuation, not identity. */
 export function zoneVisitFromRequest(
@@ -24,6 +97,7 @@ export function zoneVisitFromRequest(
   zoneId: string,
   target: { route: string } | { subject: string; view?: View },
   cursor?: string,
+  selection?: BookSelection,
 ): ZoneVisit {
   const visitTarget: ZoneVisitTarget =
     'route' in target
@@ -33,6 +107,7 @@ export function zoneVisitFromRequest(
     locale,
     zoneId,
     target: visitTarget,
+    ...(selection ? { selection } : {}),
     ...(cursor ? { cursor } : {}),
   };
 }
@@ -54,19 +129,34 @@ export function validZoneCursor(value: unknown): value is string {
 /** Invalid or oversized cursors are dropped so the reader restarts under current authority. */
 export function zonePageSearch(search: Record<string, unknown>): ZonePageSearch {
   const keys = Object.keys(search);
-  if (keys.some((key) => key !== 'cursor') || new Set(keys).size !== keys.length) return {};
-  return validZoneCursor(search.cursor) ? { cursor: search.cursor } : {};
+  if (keys.some((key) => key !== 'cursor' && key !== 'selection' && key !== 'focus')) return {};
+  if (search.selection !== undefined && !parseSelection(search.selection)) return {};
+  return {
+    ...(validZoneCursor(search.cursor) ? { cursor: search.cursor } : {}),
+    ...(typeof search.selection === 'string' ? { selection: search.selection } : {}),
+    ...(validFocus(search.focus) ? { focus: search.focus } : {}),
+  };
 }
 
 export function zoneHomeHref(locale: string, zoneId: string): string {
   return `/${encodeSegment(locale)}/zones/${encodeSegment(zoneId)}`;
 }
 
-export function zoneRouteHref(locale: string, zoneId: string, route = '', cursor?: string): string {
+export function zoneRouteHref(
+  locale: string,
+  zoneId: string,
+  route = '',
+  cursor?: string,
+  selection?: BookSelection,
+  focus?: string,
+): string {
   const suffix = route ? `/${route.split('/').map(encodeSegment).join('/')}` : '';
   const href = `${zoneHomeHref(locale, zoneId)}${suffix}`;
-  if (!cursor) return href;
-  return `${href}?${new URLSearchParams({ cursor }).toString()}`;
+  const params = new URLSearchParams();
+  if (selection) params.set('selection', JSON.stringify(selection));
+  if (cursor) params.set('cursor', cursor);
+  if (focus) params.set('focus', focus);
+  return params.size ? `${href}?${params}` : href;
 }
 
 export function zoneSubjectHref(
@@ -82,17 +172,18 @@ export function zoneSubjectHref(
 export function zoneVisitHref(visit: ZoneVisit): string {
   if (visit.target.kind === 'subject')
     return zoneSubjectHref(visit.locale, visit.zoneId, visit.target.subject, visit.target.view);
-  return zoneRouteHref(visit.locale, visit.zoneId, visit.target.route, visit.cursor);
+  return zoneRouteHref(visit.locale, visit.zoneId, visit.target.route, visit.cursor, visit.selection, visit.focus);
 }
 
 export function zoneListHref(visit: ZoneVisit, cursor?: string): string {
   const route = visit.target.kind === 'route' ? visit.target.route : '';
-  return zoneRouteHref(visit.locale, visit.zoneId, route, cursor);
+  return zoneRouteHref(visit.locale, visit.zoneId, route, cursor, visit.selection);
 }
 
 /** Drop continuation without assigning `cursor: undefined` under exact optional properties. */
 export function zoneVisitWithoutCursor(visit: ZoneVisit): ZoneVisit {
-  return { locale: visit.locale, zoneId: visit.zoneId, target: visit.target };
+  const { cursor: _cursor, ...rest } = visit;
+  return rest;
 }
 
 export function zoneLocationSearch(search: unknown): ZonePageSearch {
@@ -121,7 +212,7 @@ function decodeSegment(value: string): string | undefined {
   }
 }
 
-/** Public locators only: locale, Zone, configured route or admitted subject, optional opaque cursor. */
+/** Public locators only: locale, Zone, configured route or admitted subject, bounded selection, optional opaque cursor and focus locator. */
 export function zoneVisitReturn(value: unknown, locale?: string): string | undefined {
   if (
     typeof value !== 'string' ||
@@ -148,15 +239,12 @@ export function zoneVisitReturn(value: unknown, locale?: string): string | undef
     )
       return;
     const keys = [...url.searchParams.keys()];
-    if (keys.some((key) => key !== 'cursor') || new Set(keys).size !== keys.length) return;
-    const cursor = url.searchParams.get('cursor');
-    if (cursor !== null && !validZoneCursor(cursor)) return;
-    if (parts.length === 4) {
-      const href = zoneRouteHref(language, zoneId, '', cursor ?? undefined);
-      return cursor ? href : zoneHomeHref(language, zoneId);
-    }
+    const search = zonePageSearch(Object.fromEntries(url.searchParams));
+    if (Object.keys(search).length !== keys.length) return;
+    const { cursor, selection, focus } = zoneVisitSearch(search);
+    if (parts.length === 4) return zoneRouteHref(language, zoneId, '', cursor, selection, focus);
     if (parts[4] === 'subjects') {
-      if (cursor !== null || parts.length < 6 || parts.length > 7) return;
+      if (keys.length || parts.length < 6 || parts.length > 7) return;
       const subjectId = decodeSegment(parts[5] ?? '');
       if (!subjectId || !uuid.test(subjectId)) return;
       if (parts.length === 6) return zoneSubjectHref(language, zoneId, subjectId);
@@ -168,7 +256,7 @@ export function zoneVisitReturn(value: unknown, locale?: string): string | undef
     if (segments.some((segment) => !segment)) return;
     const route = segments.join('/');
     if (zoneConfiguredRoute(route) !== route) return;
-    return zoneRouteHref(language, zoneId, route, cursor ?? undefined);
+    return zoneRouteHref(language, zoneId, route, cursor, selection, focus);
   } catch {
     return;
   }
@@ -181,7 +269,7 @@ export function parseZoneVisit(href: string, locale?: string): ZoneVisit | undef
   const parts = url.pathname.split('/');
   const language = decodeURIComponent(parts[1]!);
   const zoneId = decodeURIComponent(parts[3]!);
-  const cursor = url.searchParams.get('cursor') ?? undefined;
+  const search = zonePageSearch(Object.fromEntries(url.searchParams));
   if (parts[4] === 'subjects') {
     const subject = decodeURIComponent(parts[5]!);
     const view = parts[6] ? (decodeURIComponent(parts[6]) as View) : undefined;
@@ -199,7 +287,7 @@ export function parseZoneVisit(href: string, locale?: string): ZoneVisit | undef
     locale: language,
     zoneId,
     target: { kind: 'route', route },
-    ...(cursor ? { cursor } : {}),
+    ...zoneVisitSearch(search),
   };
 }
 
@@ -221,9 +309,53 @@ export function disclosedZoneListReturn(
 
 /** A later Zone revision or different target cannot reuse another visit's continuation. */
 export function zoneVisitIdentity(visit: ZoneVisit, revision?: string): string {
-  return JSON.stringify([visit.locale, visit.zoneId, visit.target, revision ?? null]);
+  return JSON.stringify([visit.locale, visit.zoneId, visit.target, visit.selection ?? null, revision ?? null]);
 }
 
 export function retainZoneCursor(visit: ZoneVisit, identity: string, revision?: string): string | undefined {
   return zoneVisitIdentity(visit, revision) === identity ? visit.cursor : undefined;
+}
+
+export type BookFilter = NonNullable<BookSelection['filters']>[number];
+
+function refinedVisit(visit: ZoneVisit, focus: string, tabs: BookSelection['tabs'], filters: readonly BookFilter[]) {
+  const selection: BookSelection = {
+    ...(tabs ? { tabs } : {}),
+    ...(filters.length ? { filters: [...filters] } : {}),
+  };
+  return zoneVisitHref({
+    locale: visit.locale,
+    zoneId: visit.zoneId,
+    target: visit.target,
+    ...(tabs || filters.length ? { selection } : {}),
+    focus,
+  });
+}
+
+/** A replacement discards the departing list's filters, retaining independent groups. */
+export function bookTabHref(visit: ZoneVisit, group: string, active: string, next: string) {
+  if (active === next) return zoneVisitHref(visit);
+  const tabs = { ...visit.selection?.tabs, [group]: next };
+  const filters = (visit.selection?.filters ?? []).filter(({ node }) => node !== active);
+  return refinedVisit(visit, group, tabs, filters);
+}
+
+export function matchesBookFilter(left: BookFilter, right: BookFilter) {
+  return (
+    left.node === right.node &&
+    left.property === right.property &&
+    left.scheme === right.scheme &&
+    left.concept === right.concept
+  );
+}
+
+/** Toggle an exact term or clear one list. Never copy labels or other response data into a URL. */
+export function bookFilterHref(visit: ZoneVisit, node: string, term?: BookFilter) {
+  const current = visit.selection?.filters ?? [];
+  const filters = current.filter((filter) => filter.node !== node || (term && filter.property !== term.property));
+  if (term && !current.some((filter) => matchesBookFilter(filter, term))) {
+    const { property, scheme, concept } = term;
+    filters.push({ node, property, scheme, concept });
+  }
+  return refinedVisit(visit, node, visit.selection?.tabs, filters);
 }

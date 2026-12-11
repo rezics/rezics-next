@@ -1,7 +1,7 @@
 import type { CompositionDocument, View, ZoneImage } from '@rezics/composition';
 import { APPEARANCE, UI_LOCALES, VIEWS, isZoneHeaderMode } from '@rezics/composition';
 import type { ZonePublic } from './appearance.ts';
-import { validZoneCursor } from './visit.ts';
+import { validBookSelection, validZoneCursor, type BookFilter } from './visit.ts';
 
 type PageTemplate = { scope: 'route' | 'type' | 'base' | 'generic'; key: string | null };
 
@@ -165,6 +165,27 @@ function receiveRead(value: unknown): ReceivedRead | undefined {
   };
 }
 
+export type BookClassification = BookFilter & { label: string };
+
+/** A shortcut has no client-derived count, cover or broader predicate. */
+function classifications(value: unknown): BookClassification[] | undefined {
+  if (!Array.isArray(value)) return;
+  const terms: BookClassification[] = [];
+  const seen = new Set<string>();
+  for (const row of value) {
+    if (!isRecord(row) || typeof row.label !== 'string' || !row.label.trim()) return;
+    const { label, ...filter } = row;
+    const selection = { filters: [filter] };
+    if (!validBookSelection(selection)) return;
+    const { node, property, scheme, concept } = selection.filters[0]!;
+    const identity = JSON.stringify([node, property, scheme, concept]);
+    if (seen.has(identity)) continue;
+    seen.add(identity);
+    terms.push({ node, property, scheme, concept, label });
+  }
+  return terms;
+}
+
 export type ReceivedZonePage = {
   profile: string;
   template: PageTemplate;
@@ -173,6 +194,7 @@ export type ReceivedZonePage = {
   zone: ZonePublic;
   subject?: string;
   views?: View[];
+  classifications?: BookClassification[];
 };
 
 const views = new Set<View>(VIEWS);
@@ -183,9 +205,11 @@ export function receiveZonePage(value: unknown): ReceivedZonePage | undefined {
   const zone = receiveZonePublic(value.zone);
   const pageTemplate = template(value.template);
   const document = documentOf(value.document);
+  const terms = classifications(value.classifications);
   if (
     !zone ||
     !pageTemplate ||
+    (value.classifications !== undefined && !terms) ||
     !document ||
     typeof value.profile !== 'string' ||
     value.profile.length === 0 ||
@@ -213,6 +237,7 @@ export function receiveZonePage(value: unknown): ReceivedZonePage | undefined {
     reads,
     zone,
     ...(typeof value.subject === 'string' ? { subject: value.subject } : {}),
+    ...(terms ? { classifications: terms } : {}),
     ...(pageViews ? { views: pageViews } : {}),
   };
 }

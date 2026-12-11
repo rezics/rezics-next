@@ -7,15 +7,16 @@ import { ZoneDirectoryError, ZoneDirectoryPage } from '../../zones/directory/pag
 import { directoryZoneSearch } from '../../zones/directory/role';
 import { ZoneComposedPage, ZonePageSurface, ZoneReadBoundary, ZoneShell } from '../../zones/zone-shell';
 import { zonePageTitle } from '../../zones/zone-title';
+import { zoneReadSearch, zoneVisitSearch } from '../../zones/visit';
 import { readZonePageRequest } from '../../zones/zone-read';
 
 export const Route = createFileRoute('/zones/$id')({
   staticData: { sessionReread: true },
   validateSearch: directoryZoneSearch,
-  loaderDeps: ({ search: { cursor, directoryCursor, primaryLanguage } }) => ({
-    cursor,
-    directoryCursor,
-    primaryLanguage,
+  loaderDeps: ({ search }) => ({
+    ...zoneReadSearch(search),
+    directoryCursor: search.directoryCursor,
+    primaryLanguage: search.primaryLanguage,
   }),
   // A directory window is current public disclosure. Keep its loader blocking after splitting.
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
@@ -30,6 +31,7 @@ export const Route = createFileRoute('/zones/$id')({
           locale: getLocale(),
           target: { route: '' },
           ...(context.credentialMode === undefined ? {} : { credentialMode: context.credentialMode }),
+          ...(deps.selection ? { selection: deps.selection } : {}),
           ...(deps.cursor ? { cursor: deps.cursor } : {}),
           ...(deps.directoryCursor ? { directoryCursor: deps.directoryCursor } : {}),
           ...(deps.primaryLanguage ? { directoryPrimaryLanguage: deps.primaryLanguage } : {}),
@@ -49,7 +51,8 @@ export const Route = createFileRoute('/zones/$id')({
 
 function ZoneHomeRoute() {
   const { id } = Route.useParams();
-  const { cursor, directoryCursor, primaryLanguage, sort = 'all' } = Route.useSearch();
+  const search = Route.useSearch();
+  const { cursor, directoryCursor, primaryLanguage, sort = 'all' } = search;
   const navigate = Route.useNavigate();
   const initial = Route.useLoaderData();
   const { credentialMode } = Route.useRouteContext();
@@ -63,7 +66,7 @@ function ZoneHomeRoute() {
         locale,
         target: { route: '' },
         ...(credentialMode === undefined ? {} : { credentialMode }),
-        ...(cursor ? { cursor } : {}),
+        ...zoneReadSearch(search),
         ...(directoryCursor ? { directoryCursor } : {}),
         ...(primaryLanguage ? { directoryPrimaryLanguage: primaryLanguage } : {}),
       }}
@@ -77,7 +80,7 @@ function ZoneHomeRoute() {
                 locale,
                 zoneId: id,
                 target: { kind: 'route', route: '' },
-                ...(cursor ? { cursor } : {}),
+                ...zoneVisitSearch(search),
               }}
               {...(nonce !== undefined ? { nonce } : {})}
             />

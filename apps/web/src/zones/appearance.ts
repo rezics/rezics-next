@@ -1,6 +1,7 @@
 import { APPEARANCE } from '@rezics/composition';
 import { coverSrc } from '../media/cover-src';
 import type {
+  BookSelection,
   CompositionDocument,
   View,
   ZoneConfiguration,
@@ -44,7 +45,7 @@ export type ZoneConfigurationResponse = {
 };
 
 export type ZonePageTarget = { route: string } | { subject: string; view?: View };
-export type ZonePageRequest = { target: ZonePageTarget; languages?: string[] };
+export type ZonePageRequest = { target: ZonePageTarget; languages?: string[]; selection?: BookSelection };
 export type ZonePageQuery = { cursor?: string };
 export type ZonePageReadProgress = { next: string };
 export type ZonePageTemplate = { scope: 'route' | 'type' | 'base' | 'generic'; key: string | null };
@@ -56,6 +57,7 @@ export type ZonePageResponse = {
   zone: ZonePublic;
   subject?: string;
   views?: string[];
+  classifications?: import('./receive').BookClassification[];
 };
 
 type Tokens = ZoneAppearance;
