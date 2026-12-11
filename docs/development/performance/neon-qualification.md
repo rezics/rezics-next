@@ -5520,6 +5520,81 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-stock-packet/run.sh 8c6
 [Passing mounted trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-8c6b08891711-c.log) ·
 [Passing source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-stock-packet/native-8c6b08891711-c.jsonl)
 
+### Attribute paid Book Search phases to native work
+
+C `mxixrive-a3c9952e` ran the 750/150/100 arrival schedule for 20 seconds
+with one listener, 32 Normal permits, 40 data connections, PostgreSQL
+durability and both publishers. Product source was `2b091d86aca27` with
+diagnostic source `4b41f44dbd262`. The same exact ordered Book reference
+passed before the offer. All 20,000 originals were issued and settled.
+This placement diagnoses the hot path on C. The single-A capacity gate
+remains open.
+
+| Original | Offered/s | Timely correct/s | Failed | Late correct | Unissued |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 163.50 | 11,673 | 57 | 0 |
+| Exact Search and linked Detail | 150 | 8.00 | 2,815 | 25 | 0 |
+| Durable Create | 100 | 2.25 | 1,945 | 10 | 0 |
+
+Fewer than 95% of originals in each operation completed correctly by
+cutoff, so none has a planned-arrival p95. Search delivered 508 exact
+first pages, 241 exact continuations and 185 exact linked Details through
+drain. Normal entry refused 2,427 first pages and displaced 19. Discovery
+peaked at 84 pending positions and 4,077.751 ms oldest observed age.
+Subject peaked at 99 positions and 4,677.543 ms. At client drain there
+were 11 and 13 acknowledged Creates still missing from the respective
+indexes. Both reached all 55 durable Creates after observation and the
+original Create replay matched.
+
+The new trace attributed 95,178.72 first-page permit-ms during the offer.
+The pre-existing independent permit observer recorded 95,175.49 ms.
+The reducer clips every interval to the same planned 20-second offer
+and partitions overlapping dependency time before summing. A SQL call
+was active during 75,008.20 ms (78.81%), engine transport during
+3,570.14 ms (3.75%), and physical pool acquisition during 495.58 ms
+(0.52%). The dependency figures include 679.88 ms of overlapping
+observations. These times include client scheduling and I/O around
+the call. They do not identify PostgreSQL executor CPU or fsync time.
+
+| Phase | First-page permit-ms in offer | Share |
+| --- | ---: | ---: |
+| FINAL and peer disclosure | 32,164.57 | 33.79% |
+| Native capture | 23,689.91 | 24.89% |
+| Original permission preparation | 11,389.78 | 11.97% |
+| Query | 9,749.96 | 10.24% |
+
+Capture and FINAL named or inferred COMMIT submissions intersected
+the offer for 15,092.18 permit-ms across 420 submissions. Original
+Global Access consumed 4,822.21 observed SQL-ms in preparation.
+The 887 per-peer current Global checks at FINAL occupied another
+6,357.94 ms across 74 permit groups. The next comparison should
+separate two mechanisms. Measure the independently authorized peer
+packet on the existing FINAL client first, with per-original expiry,
+current withdrawal, fallback and cursor custody. Separately audit
+which durable receipts can share a commit without moving dispatch
+before acknowledgement or weakening lost-reply recovery. Cache
+reuse across scorer epochs needs a real reader identity and Source
+cut, and eliminating the measured engine calls alone leaves the
+larger SQL cost in place.
+
+This allocation passed one selected test and 204 assertions with no
+reruns. Dependency preparation took 96.195 seconds and command
+execution took 672.317 seconds, including cold publication. The
+initial A launch at `7c8b2672f3ee` first stopped while packing missing
+promisor blobs. Hydrating the 23 remaining referenced blobs
+released staging. A `mxixalor-0a9fb02a` then rejected the diagnostic
+fixture before listener startup because its serving-source manifest
+preceded the trace edits. Bind and check all 20 serving inputs after
+the overlay and before dispatch. C ran the corrected input set.
+No full compiler, lint or format run was included.
+
+[Actual C command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/run-c.sh) ·
+[C native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/native-c.log) ·
+[C throughput and replay grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/grade.json) ·
+[Paid phase reduction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/paid-search-grade.json) ·
+[Publisher samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/artifacts/candidate/owner-queue-during-offer.json) ·
+[A pre-measurement refusal](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/a-pre-measurement-artifacts/candidate/arm-error.txt)
+
 ### Recheck a settled Book cut within the retained request
 
 A `mxeq4jtr-c9494d33` reran the isolated mixed schedule with a
