@@ -6069,6 +6069,22 @@ for route attribution and run the pending standard offer alone.
 [Standard full offer command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a.sh) ·
 [C fallback command when A is unavailable](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/run-mix-c.sh)
 
+##### Standard mixed follow-up
+
+A `mxj2n77k-93c35ce7` started the standard command on
+`cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8`. PostgreSQL reported
+durable settings. The controller lost SSH during native setup
+and exited 75 before it collected a result. Both a configured
+SSH connection and a fresh connection with multiplexing
+disabled closed before protocol negotiation. A's runtime
+outcome, completed arrivals and remote cleanup remain unknown.
+The C fallback uses the same source, fixture and decision
+thresholds. Its measurements qualify C only.
+[A transport failure log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/native-a.log) ·
+[A transport receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/native-a.jsonl) ·
+[SSH probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/probe-ssh.ts) ·
+[C fallback run log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/native-c.log)
+
 ### Recheck a settled Book cut within the retained request
 
 A `mxeq4jtr-c9494d33` reran the isolated mixed schedule with a
