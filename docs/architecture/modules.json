@@ -2412,7 +2412,7 @@
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["packages/client/src/**"],
-      "publicEntries": ["@rezics/client"],
+      "publicEntries": ["@rezics/client", "@rezics/client/question-management-schemas"],
       "allowedDependencies": [
         "access-policy",
         "auth-contract",

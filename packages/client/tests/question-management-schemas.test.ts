@@ -1,15 +1,17 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import type { Static } from 'typebox';
 import { Value } from 'typebox/value';
+import type {
+  QuestionCreateResult,
+  QuestionLabelHistory,
+  QuestionLabelResult,
+  QuestionLifecycleResult,
+  QuestionManagementPage,
+} from '@rezics/client';
 import {
   QuestionManagementResponseSchema,
   RatingQuestionLabelHistorySchema,
-  type QuestionCreateResult,
-  type QuestionLabelHistory,
-  type QuestionLabelResult,
-  type QuestionLifecycleResult,
-  type QuestionManagementPage,
-} from '@rezics/client';
+} from '@rezics/client/question-management-schemas';
 
 const realmId = '019a1b2c-3d4e-7f00-8a00-5ab1ec702001';
 const viewerId = '019a1b2c-3d4e-7f00-8a00-5ab1ec702002';
