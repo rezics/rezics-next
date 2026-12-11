@@ -110,6 +110,13 @@ async function install(memberRoute = 0x2140, visibility: 'public' | 'protected' 
        VALUES ($1,$2,$3,NULL,'Realm','',$7,$4,$5,$6)`,
       [route, realmId, realmRevision, GLOBAL_CONTEXT, at, managerId, visibility],
     );
+    // Leaving must take the same Realm ownership lock as a native Realm.
+    await connection.query(
+      `INSERT INTO access.resource_initialization
+         (route, resource_id, resource_type, creator_id, initialized_at)
+       VALUES ($1,$2,'community.realm',$3,$4)`,
+      [route, realmId, managerId, at],
+    );
     await connection.query('COMMIT');
   } catch (error) {
     await connection.query('ROLLBACK');
