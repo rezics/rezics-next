@@ -31,6 +31,14 @@ position on that site remain unverified.
   counts fit in a compact grid. The same tag can occur in several groups. Preserve one identity per term.
   A label should still work without a count. Avoid copying that site's categories or treating a Realm's
   catalogue as a list of posting destinations.
+- [Goodreads](https://www.goodreads.com/book/show/157993.The_Little_Prince) links discussions and questions
+  separately from the book. Its [questions page](https://www.goodreads.com/book/157993/questions) names the
+  book, invites a question and separates answered and unanswered entries. [Douban Books](https://book.douban.com/subject/1084336/)
+  previews short comments, reviews and a forum in the book page. Both give a reader a useful starting point
+  before asking them to leave the work. These were desktop observations without submitting a question.
+- [GitHub Discussions](https://github.com/orgs/community/discussions/categories/codespaces) keeps a selected
+  category visible beside the matching conversations. [Discourse Meta](https://meta.discourse.org/categories)
+  gives categories named destinations. Keep the place visible when a reader narrows the list.
 - [YouTube Studio](https://support.google.com/youtube/answer/2673341?hl=en-WS) connects recent publications,
   unanswered comments and performance. [Reddit Mod Insights](https://support.reddithelp.com/hc/en-us/articles/15484468824980-Mod-Insights)
   separates community activity from reports and removals. These are help-page observations. The useful

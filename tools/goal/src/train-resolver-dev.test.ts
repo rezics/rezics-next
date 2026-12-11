@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { agentAdapter, withAgentAdapter } from './agents.ts';
 import { MergeTrain } from './merge-train.ts';
 import { git } from './merge.ts';
-import { TrainResolver } from './train-resolver.ts';
+import { resolverProfile, TrainResolver } from './train-resolver.ts';
 import { integrationHarness } from './test-support.ts';
 import { lifecycleMetrics } from './lifecycle-metrics.ts';
 import { formatLifecycleMetrics } from './report.ts';
@@ -320,7 +320,7 @@ test('a 300 KB resolver prompt is delivered over stdin and the resolution lands'
     const mocked = resolverAdapter(resolved, undefined, undefined, [dev], file, (prompt) => {
       expect(Buffer.byteLength(prompt)).toBeGreaterThanOrEqual(300 * 1024);
       const [, codexArgs] = codexAdapter.start({
-        profile: { cli: 'codex', model: 'gpt-6.1-sol', effort: 'high', poolClass: 'codex' },
+        profile: resolverProfile,
         pool: h.settings.pools.find((pool) => pool.cli === 'codex')!,
         worktree: task.worktree,
         prompt,

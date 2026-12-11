@@ -21,12 +21,14 @@ import { ViewHeadingActions } from './view-heading';
 
 const feedAnchor = 'subject-community-feed';
 const realmsAnchor = 'subject-community-realms';
-const sectionClass = 'scroll-mt-[calc(var(--shell-header-height,4rem)+2rem)] space-y-3';
+const sectionClass = 'min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+2rem)] space-y-3';
 const linkClass =
   'w-fit max-w-full wrap-anywhere text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const destinationClass =
+  'inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent px-1 text-sm font-medium wrap-anywhere text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground';
 const actionClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere',
+  'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
 );
 
 function communityWindowHref(address: string, key: SubjectCommunityCursor, cursor: string | null, anchor: string) {
@@ -34,6 +36,13 @@ function communityWindowHref(address: string, key: SubjectCommunityCursor, curso
   if (cursor) url.searchParams.set(key, cursor);
   else url.searchParams.delete(key);
   return `${url.pathname}${url.search}#${anchor}`;
+}
+
+function globalQuestionsHref(visitHref: string) {
+  // Publication place is independent of the Subject-wide feed cursor.
+  const url = new URL(visitHref, 'https://rezics.invalid');
+  url.searchParams.delete('realm');
+  return `${url.pathname}${url.search}`;
 }
 
 function realmHref(locale: string, realmId: string) {
@@ -259,125 +268,160 @@ export function SubjectDiscussionView({
       })
     : undefined;
   return (
-    <div className="flex min-w-0 flex-col gap-7">
+    <div className="@container flex min-w-0 flex-col gap-5">
       {frame}
-      <ViewHeadingActions
-        label={title}
-        actions={
-          publishHref && authoring ? (
-            <a className={actionClass} href={publishHref}>
-              {authoring.kind === 'realm'
-                ? m.subject_question_ask_realm({ realm: authoring.title }, options)
-                : questions
-                  ? m.subject_question_ask({}, options)
-                  : m.subject_discussion_start({}, options)}
-            </a>
-          ) : undefined
-        }
-      />
-      <nav aria-label={m.subject_community_views({}, options)} className="flex flex-wrap gap-x-4 gap-y-2">
-        <a className={linkClass} href={`${base}/discussion`} aria-current={!questions ? 'page' : undefined}>
-          {m.subject_discussion({}, options)}
-        </a>
-        <a className={linkClass} href={`${base}/questions`} aria-current={questions ? 'page' : undefined}>
-          {m.subject_questions({}, options)}
-        </a>
-        <a className={linkClass} href={`${base}/quotations`}>
-          {m.quotation_title({}, options)}
-        </a>
-      </nav>
-      {selectedRealm && (
-        <a className={linkClass} href={`${base}/questions`}>
-          {m.subject_question_ask_global({}, options)}
-        </a>
-      )}
-      {realms && (
-        <section id={realmsAnchor} aria-labelledby="subject-community-realms-heading" className={sectionClass}>
-          <h2 id="subject-community-realms-heading" className="text-lg font-semibold">
-            {m.subject_discussion_realms({}, options)}
-          </h2>
-          {realms.state === 'ready' && realms.items.length > 0 && (
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {realms.items.map((realm) => (
-                <li
-                  key={realm.id}
-                  className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2"
-                >
-                  <div className="min-w-0 space-x-2">
-                    <a
-                      className="font-medium wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      href={realmHref(locale, realm.id)}
-                    >
-                      {realm.title}
-                    </a>
-                    {realm.official && (
-                      <span className="text-xs text-muted-foreground">
-                        {m.subject_discussion_realm_official({}, options)}
-                      </span>
-                    )}
-                  </div>
-                  <a
-                    className={linkClass}
-                    href={`${base}/questions?${new URLSearchParams({ realm: realm.id })}`}
-                    aria-label={m.subject_question_ask_realm({ realm: realm.title }, options)}
-                  >
-                    {m.subject_question_ask({}, options)}
+      <div className="space-y-2">
+        <ViewHeadingActions
+          label={title}
+          actions={
+            (publishHref || selectedRealm) && (
+              <>
+                {publishHref && authoring && (
+                  <a className={actionClass} href={publishHref}>
+                    {authoring.kind === 'realm'
+                      ? m.subject_question_ask_realm({ realm: authoring.title }, options)
+                      : questions
+                        ? m.subject_question_ask({}, options)
+                        : m.subject_discussion_start({}, options)}
                   </a>
-                </li>
-              ))}
-            </ul>
+                )}
+                {selectedRealm && (
+                  <a className={cn(linkClass, 'inline-flex min-h-11 items-center')} href={globalQuestionsHref(visitHref)}>
+                    {m.subject_question_ask_global({}, options)}
+                  </a>
+                )}
+              </>
+            )
+          }
+        />
+        <nav
+          aria-label={m.subject_community_views({}, options)}
+          className="flex flex-wrap items-center gap-x-4 border-b border-border"
+        >
+          <a
+            className={destinationClass}
+            href={questions ? `${base}/discussion` : visitHref}
+            aria-current={!questions ? 'page' : undefined}
+          >
+            {m.subject_discussion({}, options)}
+          </a>
+          <a
+            className={destinationClass}
+            href={questions ? visitHref : `${base}/questions`}
+            aria-current={questions ? 'page' : undefined}
+          >
+            {m.subject_questions({}, options)}
+          </a>
+          {!questions && (
+            <a className={destinationClass} href={`${base}/quotations`}>
+              {m.quotation_title({}, options)}
+            </a>
+          )}
+          {realms && (
+            <a className={cn(linkClass, 'inline-flex min-h-11 items-center @3xl:hidden')} href={`#${realmsAnchor}`}>
+              {m.subject_discussion_realms({}, options)}
+            </a>
+          )}
+        </nav>
+      </div>
+      <div className={cn('grid min-w-0 items-start gap-8', realms && '@3xl:grid-cols-[minmax(0,1fr)_18rem]')}>
+        <section
+          ref={section}
+          id={feedAnchor}
+          tabIndex={questions ? -1 : undefined}
+          aria-label={feedTitle}
+          className={sectionClass}
+        >
+          {feed.state === 'ready' && feed.items.length > 0 && (
+            <FeedRows as="ol">
+              {feed.items.map((item) => {
+                const anchor = questions && item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
+                return (
+                  <DiscussionRow
+                    key={item.kind === 'quotation' ? item.id : item.thread.id}
+                    item={item}
+                    authors={read.authors}
+                    now={read.now}
+                    locale={locale}
+                    questionAnchor={anchor}
+                    returnHref={anchor ? `${visitHref}#${anchor}` : returnHref}
+                  />
+                );
+              })}
+            </FeedRows>
           )}
           <WindowStatus
-            window={realms}
+            window={feed}
             locale={locale}
             address={visitHref}
-            cursorKey="realmsCursor"
-            anchor={realmsAnchor}
-            empty={m.subject_discussion_realms_empty({}, options)}
-            more={m.subject_discussion_realms_more({}, options)}
-            unavailable={m.subject_discussion_realms_unavailable({}, options)}
+            cursorKey="communityCursor"
+            anchor={feedAnchor}
+            empty={questions ? m.subject_questions_empty({}, options) : m.subject_discussion_empty({}, options)}
+            more={questions ? m.subject_questions_more({}, options) : m.subject_community_more({}, options)}
+            unavailable={m.subject_discussion_unavailable({}, options)}
             onRetry={onRetry}
           />
-          {settings}
         </section>
-      )}
-      <section
-        ref={section}
-        id={feedAnchor}
-        tabIndex={questions ? -1 : undefined}
-        aria-label={feedTitle}
-        className={sectionClass}
-      >
-        {feed.state === 'ready' && feed.items.length > 0 && (
-          <FeedRows as="ol">
-            {feed.items.map((item) => {
-              const anchor = questions && item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
-              return (
-                <DiscussionRow
-                  key={item.kind === 'quotation' ? item.id : item.thread.id}
-                  item={item}
-                  authors={read.authors}
-                  now={read.now}
-                  locale={locale}
-                  questionAnchor={anchor}
-                  returnHref={anchor ? `${visitHref}#${anchor}` : returnHref}
-                />
-              );
-            })}
-          </FeedRows>
+        {realms && (
+          <section
+            id={realmsAnchor}
+            tabIndex={-1}
+            aria-labelledby="subject-community-realms-heading"
+            className={sectionClass}
+          >
+            <h2 id="subject-community-realms-heading" className="text-lg font-semibold">
+              {m.subject_discussion_realms({}, options)}
+            </h2>
+            {realms.state === 'ready' && realms.items.length > 0 && (
+              <ul className="grid gap-2 @sm:grid-cols-2 @3xl:grid-cols-1">
+                {realms.items.map((realm) => (
+                  <li
+                    key={realm.id}
+                    className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2"
+                  >
+                    <div className="min-w-0 space-x-2">
+                      <a
+                        className="font-medium wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        href={realmHref(locale, realm.id)}
+                      >
+                        {realm.title}
+                      </a>
+                      {realm.official && (
+                        <span className="text-xs text-muted-foreground">
+                          {m.subject_discussion_realm_official({}, options)}
+                        </span>
+                      )}
+                    </div>
+                    <a
+                      className={cn(linkClass, 'inline-flex min-h-11 items-center')}
+                      href={`${base}/questions?${new URLSearchParams({ realm: realm.id })}`}
+                      aria-label={m.subject_question_ask_realm({ realm: realm.title }, options)}
+                    >
+                      {m.subject_question_ask({}, options)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <WindowStatus
+              window={realms}
+              locale={locale}
+              address={visitHref}
+              cursorKey="realmsCursor"
+              anchor={realmsAnchor}
+              empty={m.subject_discussion_realms_empty({}, options)}
+              more={m.subject_discussion_realms_more({}, options)}
+              unavailable={m.subject_discussion_realms_unavailable({}, options)}
+              onRetry={onRetry}
+            />
+            {settings && (
+              <div className="min-w-0 wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_fieldset]:min-w-0">
+                {settings}
+              </div>
+            )}
+          </section>
         )}
-        <WindowStatus
-          window={feed}
-          locale={locale}
-          address={visitHref}
-          cursorKey="communityCursor"
-          anchor={feedAnchor}
-          empty={questions ? m.subject_questions_empty({}, options) : m.subject_discussion_empty({}, options)}
-          more={questions ? m.subject_questions_more({}, options) : m.subject_community_more({}, options)}
-          unavailable={m.subject_discussion_unavailable({}, options)}
-          onRetry={onRetry}
-        />
-      </section>
+      </div>
     </div>
   );
 }

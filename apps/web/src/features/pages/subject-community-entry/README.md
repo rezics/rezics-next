@@ -7,8 +7,8 @@ person and organization pages; it never infers a placement from a title, Semanti
 
 ## Subject-wide community
 
-The ordinary `/discussion` route displays related Realms above the mixed community feed. The Realm directory
-and the feed each retain an independent opaque cursor. An expired cursor restarts the affected window;
+The ordinary `/discussion` route follows the [Subject community layout](../../../../../../docs/subject-pages.md#subject-discussion-and-questions).
+The Realm directory and the feed each retain an independent opaque cursor. An expired cursor restarts the affected window;
 a sparse successful window offers the native continuation. Current viewer changes retire the previous route
 reading before displaying another viewer's cards. Related Realm visibility and feed membership come from Community
 and Content. Editors configure the Realm sources in the Subject's Discussion view.

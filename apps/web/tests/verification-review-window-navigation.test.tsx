@@ -35,7 +35,6 @@ const readReviewPage = (input: { data: { cursor?: string } }) =>
 mock.module('../src/account-verification/actions', () => ({
   readReviewPage,
   readAccountVerificationPage: async () => ({ viewerId: 'reviewer-a', page: { state: 'denied' } }),
-  readAccountManagement: async () => ({ state: 'denied' }),
   decideVerification: async () => ({ state: 'accepted' }),
 }));
 mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({}) }));

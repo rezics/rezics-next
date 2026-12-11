@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import {
   game,
@@ -163,7 +164,7 @@ export const Main: Story = {
 };
 export const SubjectTabJourney: Story = {
   parameters: {
-    docs: { description: { story: 'Follow the mounted subject tabs through Credits, Editions and Reviews.' } },
+    docs: { description: { story: 'Use More to inspect artwork, requirements, credits and editions, then open Reviews and return.' } },
   },
   play: async ({ canvasElement }) => {
     const tab = (view: string) =>
@@ -177,7 +178,7 @@ export const SubjectTabJourney: Story = {
       );
     await expect(await tab('overview')).toHaveAttribute('aria-current', 'page');
     for (const view of ['gallery', 'requirements', 'credits', 'editions', 'reviews', 'overview'] as const) {
-      const link = await tab(view);
+      const link = await revealSubjectView(await tab(view));
       const address = subjectHref({ id: game.id, label: gameSummary(game.id, getLocale()).label.value }, getLocale());
       await expect(link).toHaveAttribute('href', subjectUrlForView(address, view));
       link.focus();

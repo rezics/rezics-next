@@ -10,7 +10,7 @@ import {
 } from '../src/features/pages/subject.tsx';
 import type { RelationDefinition } from '../src/subject/relations.ts';
 import { subjectTabs } from '../src/features/pages/views.ts';
-import type { ViewTabLabels } from '../src/features/pages/view-tabs.tsx';
+import { ViewTabs, type ViewTabLabels } from '../src/features/pages/view-tabs.tsx';
 import { withPageVisitHost } from './helpers/subject-render';
 
 const SubjectPage = withPageVisitHost(SubjectPageContent);
@@ -48,6 +48,46 @@ const names: Record<View, string> = {
 };
 
 const tabLabels: ViewTabLabels = { views: 'Subject views', names };
+
+test('Subject navigation separates reading tasks from admitted destinations, including direct visits', () => {
+  const base = `/en/subjects/${subject}/night-train`;
+  const renderBar = (views: View[], active: View | 'questions', book = false) =>
+    renderToString(
+      createElement(ViewTabs, {
+        active,
+        book,
+        base,
+        locale: 'en',
+        labels: tabLabels,
+        tabs: views.map((view) => ({ view })),
+      }),
+    );
+  const destinations = (html: string) => [...html.matchAll(/data-view="([^"]+)"/g)].map((match) => match[1]);
+  const promoted = (html: string) => destinations(html.split('<details')[0]!);
+  const rich: View[] = ['overview', 'contents', 'characters', 'credits', 'relations', 'reviews', 'discussion', 'details'];
+  const screen = renderBar(rich, 'credits');
+  expect(promoted(screen)).toEqual(['overview', 'contents', 'reviews']);
+  expect(destinations(screen).sort()).toEqual([...rich].sort());
+  expect(screen).toMatch(/<summary[^>]*>[\s\S]*?Credits[\s\S]*?<\/summary>/);
+  expect(screen).toContain(`aria-current="page" href="${base}/credits"`);
+  expect(screen.match(/aria-current="page"/g)).toHaveLength(1);
+  expect(screen).not.toContain('role="tab"');
+  expect(promoted(renderBar(['overview', 'works', 'characters', 'discussion'], 'overview'))).toEqual([
+    'overview',
+    'works',
+    'discussion',
+  ]);
+  expect(promoted(renderBar(['overview', 'appearances', 'relations'], 'overview'))).toEqual([
+    'overview',
+    'appearances',
+  ]);
+  const questions = renderBar(rich, 'questions', true);
+  expect(promoted(questions)).toEqual(['overview', 'contents', 'reviews']);
+  expect(questions).not.toContain('aria-current');
+  expect(questions).not.toContain('/questions');
+  expect(questions).toContain(`href="${base}/discussion"`);
+  expect(renderBar(['overview'], 'overview')).toBe('');
+});
 
 type List = { returned: number; count: number; exact: boolean };
 type Lists = Partial<Record<'works' | 'characters' | 'editions' | 'relations', List>>;

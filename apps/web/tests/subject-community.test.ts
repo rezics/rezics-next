@@ -199,6 +199,32 @@ test('current hidden, unavailable and closed reads are distinct from empty, and 
   }
 });
 
+test('an open Subject discussion preview links Questions without borrowing a review or a closed read', () => {
+  const base = `/en/subjects/${communitySubject.id}/the-little-prince`;
+  const render = (kind: 'discussion' | 'review', status: number, paged = false) =>
+    renderToStaticMarkup(
+      createElement(SubjectCommunityRegion, {
+        id: kind,
+        kind,
+        region: composedCommunityRegion(
+          { status, body: status === 200 ? communityThreadPage(kind, communitySubject, [], null) : null },
+          { kind: 'subjectThreads', id: communitySubject.id, place: GLOBAL, threadKind: kind, limit: 5 },
+        ),
+        authors: {},
+        now: '2026-10-24T01:00:00.000Z',
+        subject: communitySubject,
+        locale: 'en',
+        href: `${base}/${kind === 'review' ? 'reviews' : 'discussion'}`,
+        questionsHref: `${base}/questions`,
+        paged,
+      }),
+    );
+  expect(render('discussion', 200)).toContain(`href="${base}/questions"`);
+  expect(render('discussion', 200, true)).not.toContain('/questions');
+  expect(render('review', 200)).not.toContain('/questions');
+  for (const status of [403, 404, 503]) expect(render('discussion', status)).not.toContain('/questions');
+});
+
 test('only public available summaries and one author batch leave the reader; cursor input remains bounded', async () => {
   const hidden = communityThread('review');
   const { client, requests } = fixture((request) =>

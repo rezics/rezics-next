@@ -1,99 +1,28 @@
 {
-  "version": "7",
+  "version": "8",
   "classes": {
     "implementation": {
-      "first": { "cli": "codex", "model": "gpt-6-luna", "effort": "high", "poolClass": "codex" },
-      "fallbacks": [
-        { "cli": "cursor", "model": "gpt-5.6-luna", "effort": "high", "poolClass": "cursor" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" }
-      ]
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "high", "poolClass": "codex" }
     },
     "interface": {
-      "first": { "cli": "codex", "model": "gpt-6-luna", "effort": "high", "poolClass": "codex" },
-      "fallbacks": [
-        { "cli": "cursor", "model": "gpt-5.6-luna", "effort": "high", "poolClass": "cursor" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" }
-      ]
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "high", "poolClass": "codex" }
     },
     "bulk-text": {
-      "first": { "cli": "codex", "model": "gpt-6-luna", "effort": "high", "poolClass": "codex" },
-      "fallbacks": [
-        { "cli": "cursor", "model": "gpt-5.6-luna", "effort": "high", "poolClass": "cursor" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" }
-      ]
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "medium", "poolClass": "codex" }
     },
     "claim": {
-      "first": { "cli": "codex", "model": "gpt-6.1-sol", "effort": "high", "poolClass": "codex" },
-      "fallbacks": [
-        { "cli": "codex", "model": "gpt-6-luna", "effort": "high", "poolClass": "codex" },
-        { "cli": "codex", "model": "gpt-6.1-sol", "effort": "high", "poolClass": "codex" },
-        { "cli": "cursor", "model": "gpt-5.6-sol", "effort": "high", "poolClass": "cursor" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" }
-      ]
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "high", "poolClass": "codex" }
     },
     "specification": {
-      "first": { "cli": "codex", "model": "gpt-6.1-sol", "effort": "medium", "poolClass": "codex" },
-      "fallbacks": [
-        { "cli": "cursor", "model": "gpt-5.6-sol", "effort": "high", "poolClass": "cursor" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" }
-      ]
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "medium", "poolClass": "codex" }
     },
     "critical-path": {
-      "first": { "cli": "codex", "model": "gpt-6-luna", "effort": "high", "poolClass": "codex" },
-      "fallbacks": [
-        { "cli": "cursor", "model": "gpt-5.6-luna", "effort": "high", "poolClass": "cursor" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" }
-      ]
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "xhigh", "poolClass": "codex" }
     },
     "research": {
-      "first": { "cli": "codex", "model": "gpt-6.1-sol", "effort": "high", "poolClass": "codex" },
-      "fallbacks": [
-        { "cli": "cursor", "model": "gpt-5.6-sol", "effort": "high", "poolClass": "cursor" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" }
-      ]
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "high", "poolClass": "codex" }
     }
   },
-  "experiments": [
-    {
-      "name": "implementation-model",
-      "class": "implementation",
-      "open": true,
-      "profiles": [
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" },
-        { "cli": "codex", "model": "gpt-6-luna", "effort": "high", "poolClass": "codex" }
-      ]
-    },
-    {
-      "name": "interface-model",
-      "class": "interface",
-      "open": true,
-      "profiles": [
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" },
-        { "cli": "codex", "model": "gpt-6-luna", "effort": "high", "poolClass": "codex" }
-      ]
-    },
-    {
-      "name": "bulk-text-model",
-      "class": "bulk-text",
-      "open": true,
-      "profiles": [
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" },
-        { "cli": "codex", "model": "gpt-6-luna", "effort": "high", "poolClass": "codex" }
-      ]
-    },
-    {
-      "name": "claim-model",
-      "class": "claim",
-      "open": true,
-      "profiles": [
-        { "cli": "codex", "model": "gpt-6-luna", "effort": "high", "poolClass": "codex" },
-        { "cli": "grok", "model": "grok-4.7", "effort": "high", "poolClass": "grok" },
-        { "cli": "codex", "model": "gpt-6.1-sol", "effort": "high", "poolClass": "codex" }
-      ]
-    }
-  ],
-  "consultation": { "cli": "codex", "model": "gpt-6.1-sol", "effort": "medium", "poolClass": "codex" }
+  "experiments": [],
+  "consultation": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "medium", "poolClass": "codex" }
 }

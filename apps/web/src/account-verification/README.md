@@ -1,6 +1,15 @@
 # Account verification review
 
-Management links to the pending review list. Each application opens its evidence and supported decisions inline,
+The [Accounts directory](../../../../docs/accounts.md#accounts-directory) and verification status link to review
+only after the same reviewer check. Discovery of `account.revoke_verification` allows one native pending-list
+read with limit one. Only a successful read, including an empty page, admits the link. Discard the evidence on
+the server without resolving labels. A failed, cancelled or denied read supplies no entry. The directory checks
+separately after the current inventory arrives and on Refresh. Match the server reader fingerprint to the
+current session, viewer and locale. Like [Staff tools](../platform/staff/README.md), expire the directory
+entry within 30 seconds of the native probe and recheck the observation on activation. Paging either feed
+needs no additional check. The queue and each decision still check their own authority.
+
+Each application opens its evidence and supported decisions inline,
 so closing the evidence returns to the same page. Independent evidence links open their supplied HTTPS destinations.
 
 Accepted decisions disable only their application so reviewers can continue the current list.

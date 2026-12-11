@@ -46,7 +46,15 @@ export const Home: Story = {
     await expect(within(details).getByText(m.subject_book_details_more())).toBeVisible();
     const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     await expect(discussion.querySelector('[data-slot="book-community-count"]')).toHaveTextContent('1');
-    await expect(within(discussion).getByRole('link')).toHaveAttribute('href', expect.stringContaining('/discussion'));
+    await expect(discussion.querySelector('[data-view="discussion"]')).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/discussion$/),
+    );
+    await expect(within(discussion).getByRole('link', { name: m.subject_questions() })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/questions$/),
+    );
+    await expect(context.canvasElement.querySelector('[data-slot="view-tabs"] a[href$="/questions"]')).toBeNull();
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
     const reviews = within(community);
     const articles = reviews.getAllByRole('article');
@@ -240,10 +248,41 @@ export const OverviewDetailsAndDiscussion: Story = {
     await expect(full).not.toBeVisible();
     await expect(toggle).toHaveFocus();
     const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
-    await userEvent.click(within(discussion).getByRole('link'));
+    await userEvent.click(discussion.querySelector('[data-view="discussion"]')!);
     await atView(context, 'discussion');
     const feed = await canvas.findByRole('region', { name: m.subject_discussion_feed() });
     await expect(within(feed).getByRole('link', { name: 'Reading Dream of the Red Chamber together' })).toBeVisible();
+  },
+};
+
+export const ReaderQuestions: Story = {
+  name: 'Interaction · open a reader question and return to the list',
+  tags: ['interaction'],
+  render: () => <ClassicBookStory member={false} />,
+  play: async (context) => {
+    await classicBookReady(frontPageClassic, false)(context);
+    const canvas = within(context.canvasElement);
+    const community = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
+    const entry = within(community).getByRole('link', { name: m.subject_questions() });
+    entry.focus();
+    await userEvent.keyboard('{Enter}');
+    const questions = await canvas.findByRole('region', { name: m.subject_questions() });
+    const filter = canvas.getByRole('navigation', { name: m.subject_community_views() });
+    await expect(within(filter).getByRole('link', { current: 'page' })).toHaveAccessibleName(m.subject_questions());
+    await expect(canvas.getByRole('link', { name: m.subject_question_ask() })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/publish\/[^/]+\/question\?/),
+    );
+    const name = 'Which chapter introduces the Grand View Garden?';
+    const opening = within(questions).getByRole('link', { name });
+    const origin = new URL(opening.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn')!;
+    await expect(origin).toMatch(/\/questions#subject-question-/);
+    await userEvent.click(opening);
+    const back = await canvas.findByRole('link', { name: m.subject_connections_return() });
+    await expect(back).toHaveAttribute('href', origin);
+    await userEvent.click(back);
+    const returned = await canvas.findByRole('region', { name: m.subject_questions() });
+    await expect(within(returned).getByRole('link', { name })).toBeVisible();
   },
 };
 
@@ -255,6 +294,12 @@ export const Discussion: Story = {
     const realms = await canvas.findByRole('region', { name: m.subject_discussion_realms() });
     await expect(within(realms).getByRole('link', { name: 'Red Chamber Reading Circle' })).toBeVisible();
     const feed = canvas.getByRole('region', { name: m.subject_discussion_feed() });
+    await expect(feed.compareDocumentPosition(realms) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const filters = canvas.getByRole('navigation', { name: m.subject_community_views() });
+    await expect(within(filters).getByRole('link', { name: m.subject_questions() })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/questions$/),
+    );
     const discussions = within(feed);
     await expect(discussions.getByRole('link', { name: 'Reading Dream of the Red Chamber together' })).toBeVisible();
     await expect(discussions.getByRole('link', { name: openingReview })).toBeVisible();
