@@ -223,7 +223,15 @@ const meta = {
       ...(action ? [action] : []),
       ...(fallback ? [fallback] : groupLinks),
     ];
+    const more = active.closest('details')!;
+    const toggle = more.querySelector('summary')!;
     for (const target of targets) {
+      if (target === active) {
+        for (let step = 0; step < 100 && document.activeElement !== toggle; step++) await userEvent.tab();
+        await expect(toggle).toHaveFocus();
+        await userEvent.keyboard('{Enter}');
+        await expect(active).toBeVisible();
+      }
       await expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
       await expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       for (let step = 0; step < 100 && target.ownerDocument.activeElement !== target; step++) await userEvent.tab();
@@ -232,6 +240,11 @@ const meta = {
       await expect(
         (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none',
       ).toBe(true);
+      if (target === active) {
+        await userEvent.keyboard('{Escape}');
+        await expect(toggle).toHaveFocus();
+        await expect(more).not.toHaveAttribute('open');
+      }
     }
   },
 } satisfies Meta<typeof CompanionPage>;

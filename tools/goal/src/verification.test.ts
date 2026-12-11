@@ -843,6 +843,8 @@ test('proof routing keeps provider eligibility at the agent boundary without ent
     proof: { journey: 'Original journey', sourceTasks: ['original'], sourceCommit: 'a'.repeat(40) },
   };
   const ordinary = table.classes.implementation.first;
+  expect(ordinary).toMatchObject({ cli: 'codex', model: 'gpt-6.3-astra', effort: 'high' });
+  table.experiments.push({ name: 'implementation-model', class: 'implementation', open: true, profiles: [ordinary] });
   expect(() => requireOriginalProofProfile(ordinary)).not.toThrow();
   for (const sequence of [1, 2, 3]) {
     expect(routeTask(contract, sequence, table)).toEqual({

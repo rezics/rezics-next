@@ -332,8 +332,26 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
       : '';
   if (!expectedPath || value.actions.markSeen.path !== expectedPath) return false;
   const target = value.target;
-  if (value.threadId !== target.threadId || value.postId !== target.postId) return false;
   const open = value.actions.open as NativeActions['open'];
+  if (value.threadId !== target.threadId || value.postId !== target.postId) {
+    // An author's decision keeps its original references even when Content withholds the live target.
+    return (
+      value.kind === 'moderation_decision' &&
+      value.actor.state === 'system' &&
+      value.actorId === null &&
+      value.threadId !== null &&
+      value.reportId === null &&
+      open?.kind === 'moderation_decision' &&
+      open.decisionId === value.decisionId &&
+      target.state === 'withheld' &&
+      target.threadId === null &&
+      target.postId === null &&
+      target.boardId === null &&
+      target.threadTitle === null &&
+      target.boardTitle === null &&
+      target.subjectId === undefined
+    );
+  }
   if (value.kind === 'geo_subscription') {
     if (
       value.actor.state !== 'system' ||
@@ -395,10 +413,10 @@ export function decodeInboxNotice(value: unknown, accountId: string, id: string)
     value.notice.id !== id
   )
     throw new InboxReadError({ status: 200 });
-  return value.notice;
+  return projectNativeNotice(value.notice);
 }
 
-function projectNativeNotice(item: NativeNotice): InboxNotice {
+function projectNativeNotice(item: NativeNotice): NativeNotice {
   const target: NativeTarget =
     item.target.state === 'withheld'
       ? { state: 'withheld', threadId: null, postId: null, boardId: null, threadTitle: null, boardTitle: null }
