@@ -46,6 +46,7 @@ function posts(
       {
         ...visible,
         publication_place_id: realmId,
+        discussion_subject_id: characterId,
         published_at: at,
         board_id: boardId,
         title: 'Earlier discussion',

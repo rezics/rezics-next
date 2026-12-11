@@ -40,7 +40,9 @@ test('withdrawing cited support hides that evidence in all readings without chan
     },
     201,
   );
-  const { results } = await characterRequest<{ results: { status: number; value: { candidate: string } }[] }>(driver, {
+  const { results } = await characterRequest<{
+    results: { status: number; value: { candidate: string; revision: number } }[];
+  }>(driver, {
     actor: subjectOwner,
     method: 'POST',
     path: '/v1/subjects:batchWrite',
@@ -57,7 +59,7 @@ test('withdrawing cited support hides that evidence in all readings without chan
     },
   });
   expect(results).toMatchObject([{ status: 201 }]);
-  const { candidate } = results[0]!.value;
+  const { candidate, revision } = results[0]!.value;
   expect(await readCharacter(driver, characterId)).toMatchObject({ sourceRecords: [] });
   await selectStatement(driver, characterId, subjectOwner, GLOBAL_CONTEXT, candidate, property);
   const first = await adoptCharacter(driver, owner, characterId, 'Reading club');
@@ -65,8 +67,37 @@ test('withdrawing cited support hides that evidence in all readings without chan
   await selectStatement(driver, characterId, owner, second.realm.contextId, candidate, property);
   await driver.settle();
   const read = async (withdrawn: boolean) => {
-    for (const context of [GLOBAL_CONTEXT, first.realm.contextId, second.realm.contextId]) {
-      for (const actor of [null, outsider]) {
+    const checkEvidence = (dto: unknown) => {
+      const wire = JSON.stringify(dto);
+      if (!withdrawn) {
+        expect(wire).toContain(evidence);
+        return;
+      }
+      for (const secret of [evidence, metadata.attribution, metadata.url, 'https://example.test/evidence']) {
+        expect(wire).not.toContain(secret);
+      }
+    };
+    for (const actor of [null, outsider]) {
+      const explanation = await characterRequest(
+        driver,
+        {
+          actor,
+          method: 'GET',
+          path: `${subjectPath}/revisions/${revision}`,
+        },
+        withdrawn ? 404 : 200,
+      );
+      if (!withdrawn) expect(explanation).toMatchObject({ change: { candidate, reading: { selected: true } } });
+      else checkEvidence(explanation);
+      checkEvidence(
+        await characterRequest(driver, {
+          actor,
+          method: 'POST',
+          path: '/v1/pages:read',
+          body: { target: { subject: characterId }, languages: ['zh-Hant'] },
+        }),
+      );
+      for (const context of [GLOBAL_CONTEXT, first.realm.contextId, second.realm.contextId]) {
         const current = await readCharacter(driver, characterId, actor, context);
         expect(current.statements[aliasProperty]![0]!.id).toBe(statementId);
         expect(current).toMatchObject({ sourceRecords: withdrawn ? [] : [metadata] });
@@ -75,22 +106,8 @@ test('withdrawing cited support hides that evidence in all readings without chan
           method: 'GET',
           path: `${subjectPath}/candidates?context=${context}&property=${encodeURIComponent(property)}`,
         });
-        const page = await characterRequest(driver, {
-          actor,
-          method: 'POST',
-          path: '/v1/pages:read',
-          body: { target: { subject: characterId }, languages: ['zh-Hant'] },
-        });
-        for (const dto of [current, candidates, page]) {
-          const wire = JSON.stringify(dto);
-          if (withdrawn) {
-            for (const secret of [evidence, metadata.attribution, metadata.url, 'https://example.test/evidence']) {
-              expect(wire).not.toContain(secret);
-            }
-          } else {
-            expect(wire).toContain(evidence);
-          }
-        }
+        checkEvidence(current);
+        checkEvidence(candidates);
       }
     }
     const { realms } = await characterRequest<{ realms: { id: string }[] }>(driver, {

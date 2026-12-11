@@ -60,7 +60,7 @@ test('only genuinely public discussion starts qualify at authoritative creation 
   const target = await f.createRealmTarget('Original public discovery', 'public');
   const key = randomUUID();
   const body = {
-    boardId: target.boardId,
+    placeId: target.realmId,
     title: 'Qualifying start',
     body: fromPlainText('Opening'),
     licence: 'MIT',

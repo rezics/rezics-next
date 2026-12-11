@@ -1,12 +1,5 @@
 import { fromPlainText } from '@rezics/document';
-import type {
-  Account,
-  Board,
-  CommunityDriver,
-  Publication,
-  Realm,
-  Thread,
-} from '../../../../specs/community-driver.ts';
+import type { Account, CommunityDriver, Publication, Realm, Thread } from '../../../../specs/community-driver.ts';
 import { characterRequest } from './character-journey.ts';
 
 /** One pre-existing Subject, with a fresh local editorial Context per Realm. */
@@ -39,7 +32,7 @@ export async function discussCharacter(driver: CommunityDriver, actor: Account, 
         title,
         body: fromPlainText(title),
         licence: 'CC0-1.0',
-        subjectIds: [subjectId],
+        subjectId,
         visibility,
       })
     ).thread;

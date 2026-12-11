@@ -100,9 +100,10 @@ test('a visitor can read a cited Character before two independent Realms adopt i
       const boundary = observer.records.length;
       const directory = await readDirectory();
       const end = performance.now();
+      expect(directory).toEqual({ realms: expected, next: null });
       const directorySql = observer.records.slice(boundary);
-      const headReads = directorySql.filter(({ statement }) => statement === readPublication.sql);
-      const realmReads = directorySql.filter(({ statement }) => statement === readRealm.sql);
+      const headReads = directorySql.filter(({ statement }) => statement === readPublication['~standard'].query.text);
+      const realmReads = directorySql.filter(({ statement }) => statement === readRealm['~standard'].query.text);
       expect(headReads).toHaveLength(realms.length);
       expect(realmReads).toHaveLength(2 * realms.length);
       const pageStart = performance.now();
@@ -117,7 +118,6 @@ test('a visitor can read a cited Character before two independent Realms adopt i
         observer.records.length - pageOffset,
       ]);
       expect(entry).toEqual(original);
-      expect(directory).toEqual({ realms: expected, next: null });
     }
     console.info('character-reuse', JSON.stringify({ adoptionCount: realms.length, samples }));
   };
@@ -136,7 +136,7 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   // Pause the first visible publication inside the directory snapshot to test both final checks.
   const [one, two] = first.realm.realmId < second.realm.realmId ? [first, second] : [second, first];
   const changeDuringAdmission = async (mutation: () => Promise<void>) => {
-    const hold = observer.hold({ statement: readPublication.sql }, 'after');
+    const hold = observer.hold({ statement: readPublication['~standard'].query.text }, 'after');
     const inFlight = readDirectory('?limit=1');
     try {
       await Promise.race([
