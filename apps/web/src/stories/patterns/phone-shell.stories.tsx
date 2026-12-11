@@ -294,9 +294,7 @@ export const PersonalNavigation: Story = {
       'href',
       `/${getLocale()}/library`,
     );
-    const privacy = navigation.getByRole('link', { name: m.shell_privacy_contact() });
-    await expect(privacy).toHaveAttribute('href', '/auth/privacy-contact');
-    await expect(navigation.getAllByRole('link').at(-1)).toBe(privacy);
+    await expect(navigation.queryByRole('link', { name: m.shell_privacy_contact() })).toBeNull();
     if (phone()) await userEvent.keyboard('{Escape}');
     const header = within(within(context.canvasElement).getByRole('banner'));
     await expect(header.getByRole('link', { name: m.settings_notifications_heading() })).toHaveAttribute(

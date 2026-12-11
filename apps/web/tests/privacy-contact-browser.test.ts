@@ -9,7 +9,7 @@ const authRoot = resolve(import.meta.dir, '../../auth');
 const configuredContact = 'https://example.test/privacy';
 
 nativeTest(
-  'CI-ACCOUNT-01 follows the public Website sidebar to the same anonymous Auth privacy contact',
+  'CI-ACCOUNT-01 follows the public Website information rail to the same anonymous Auth privacy contact',
   480_000,
   async (signal) => {
     const lifecycle = currentNativeLifecycle()!;
@@ -56,18 +56,26 @@ nativeTest(
           const page = await context.newPage();
           const home = await page.goto(web.origin + '/en', { waitUntil: 'domcontentloaded', timeout: 60_000 });
           expect(home?.status()).toBe(200);
-          const sidebar = page.getByRole('navigation', { name: 'Main navigation', exact: true });
+          const sidebar = page.locator('[data-slot="feed-information-sidebar"]');
           const privacy = sidebar.getByRole('link', { name: 'Privacy contact', exact: true });
           expect(await privacy.getAttribute('href')).toBe('/auth/privacy-contact');
           expect(await sidebar.getByRole('link').last().textContent()).toBe('Privacy contact');
-          expect(await page.getByRole('main').getByRole('link', { name: 'Privacy contact', exact: true }).count()).toBe(
-            0,
-          );
+          const feed = await page.locator('[data-home-feed-mounted]').boundingBox();
+          const info = await sidebar.boundingBox();
+          expect(feed).not.toBeNull();
+          expect(info).not.toBeNull();
+          expect(info!.x).toBeGreaterThan(feed!.x + feed!.width);
+          expect(
+            await page
+              .getByRole('navigation', { name: 'Main navigation', exact: true })
+              .getByRole('link', {
+                name: 'Privacy contact',
+                exact: true,
+              })
+              .count(),
+          ).toBe(0);
           await page.setViewportSize({ width: 390, height: 844 });
-          await page
-            .locator('[data-shell-script-free-navigation]')
-            .getByRole('link', { name: 'Privacy contact' })
-            .waitFor();
+          await privacy.waitFor();
           await page.setViewportSize({ width: 1280, height: 800 });
 
           const [redirect, destination] = await Promise.all([

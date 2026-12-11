@@ -90,7 +90,12 @@ export const Home: Story = {
       expect.stringContaining('#thread-posts-heading'),
     );
     await expect(feed.getByText('Which translation would you read again?')).toBeVisible();
-    await expect(view.getByRole('complementary', { name: m.realm_view_about() })).toBeVisible();
+    const about = view.getByRole('complementary', { name: m.realm_view_about() });
+    await expect(about).toBeVisible();
+    await expect(within(about).getByRole('link', { name: m.shell_privacy_contact() })).toHaveAttribute(
+      'href',
+      '/auth/privacy-contact',
+    );
     await expect(view.getByRole('link', { name: m.nav_home() })).toHaveAttribute('aria-current', 'page');
     await expect(view.queryByRole('link', { name: m.realm_view_settings() })).toBeNull();
     await expect(view.queryByText(m.space_follow_label(), { exact: true })).toBeNull();

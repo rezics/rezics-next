@@ -22,8 +22,6 @@ remains available. Review current shell navigation in [App Shell](https://storyb
 Decision: desktop, script-free fallback and phone drawer share the `global-sidebar` placement policy.
 Home is available to every visitor. Personal Library appears when signed in and retains an unavailable state while
 its native operation is closed. The top bar owns the search composer. Inbox stays in the top bar and phone tabs.
-Privacy contact is a public link at the bottom of the desktop sidebar, phone navigation drawer and script-free
-phone navigation. It uses the public Website handoff to Auth.
 Creation menus and contextual navigation keep their existing
 placement and admission rules. Account tools on Settings receives the remaining registered navigation leaves;
 one link in the existing account menu opens that section. Collections, Orders, Drafts, Studio, management and
@@ -62,6 +60,11 @@ Decision: the root mounts the existing RecentSearchBinding around both AppShell 
 search and route consumers share one QueryClient-owned host, session observer and retirement boundary. Mounting it
 inside the outlet leaves the header without a host and makes ordinary `/en` SSR fail; the focused Web startup and
 existing header tests retain this receiving contract.
+
+## Public site information
+
+Privacy contact uses the public Website handoff to Auth. Home and Realm Home place the link at the bottom of
+the shared feed information sidebar. The information sidebar follows the feed at narrow widths.
 
 ## Navigation contributions
 

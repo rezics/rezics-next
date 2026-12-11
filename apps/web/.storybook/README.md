@@ -5,9 +5,9 @@ product stories by area. The UI Storybook is built once into `/ui/` and composed
 During development, the ref uses the UI dev server at `http://127.0.0.1:6007`.
 Set `STORYBOOK_UI_URL` to the own-worktree UI origin when using isolated ports; Web's local source remains available
 when the composed catalogue is offline.
-The shell's Privacy contact link opens the public Auth page's preview at `/auth/privacy-contact`. The catalogue
-serves this path through an exact asset redirect. The preview uses Auth's unavailable state for an unconfigured
-contact address.
+Privacy contact appears at the bottom of the information sidebar on Home and Realm Home. In the catalogue,
+the link opens the standalone Auth preview in a new tab. The exact asset redirect serves `/auth/privacy-contact`,
+and the preview uses Auth's unavailable state for an unconfigured contact address.
 
 Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1`; it exercises the Web page catalogue without requiring
 the separately served UI Library. Ordinary local review keeps the composed reference enabled.

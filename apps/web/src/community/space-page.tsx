@@ -10,7 +10,7 @@ import { SpaceHomeActions, type SpaceFollowSession } from './space-home-actions'
 import { RealmCharacters } from './realm-community/characters';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionSlowMode, RealmDiscussionWatch } from './realm-community/publication-controls';
-import { CommunityFeedLayout } from '../features/feed/community-feed-layout';
+import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
 import { RealmCommunityTags } from './realm-community/tags';
 import { RealmCommunityPolls } from './realm-community/polls';
 import { usePollDirectoryAdmission } from './realm-community/polls-admission';
@@ -816,14 +816,13 @@ function SpaceHome({
               {...(verification ? { verification } : {})}
               {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
             />
-            <aside
-              className="min-w-0 space-y-4 rounded-xl bg-muted/45 p-4 sm:p-5 xl:sticky xl:top-[calc(var(--shell-header-height)+1rem)]"
-              aria-label={m.realm_view_about()}
-            >
-              <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
-              <RealmHomeDetails realm={page.realm} summary />
-              <CommunityQueueLinks targets={reportTargets.filter((target) => target.kind === 'realm')} />
-            </aside>
+            <FeedInformationSidebar label={m.realm_view_about()}>
+              <div className="space-y-4 rounded-xl bg-muted/45 p-4 sm:p-5">
+                <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
+                <RealmHomeDetails realm={page.realm} summary />
+                <CommunityQueueLinks targets={reportTargets.filter((target) => target.kind === 'realm')} />
+              </div>
+            </FeedInformationSidebar>
           </CommunityFeedLayout>
         ) : null}
         {page.realm && showViews && currentView === 'about' ? (
