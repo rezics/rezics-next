@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref, type Locale } from '../../paraglide/runtime.js';
@@ -22,7 +23,6 @@ function SelectionSummary({
   locale: Locale;
   labels: ReadonlyMap<string, CaptureLabel>;
 }) {
-  if (reading.operands.length === 0) return null;
   return (
     <ol className="grid min-w-0 gap-3 sm:grid-cols-2" aria-label={m.subject_choice_selected_list({}, { locale })}>
       {reading.operands.map(({ offer }, index) => (
@@ -59,7 +59,7 @@ function SelectionSummary({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 whitespace-normal text-start"
+            className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
             aria-label={m.subject_choice_remove_label({ position: index + 1, title: offer.title }, { locale })}
             onClick={() => reading.remove(offer)}
           >
@@ -88,21 +88,16 @@ function ChoiceControls({
     >
       <h3 className="font-semibold">{m.subject_choice_selection_heading({}, { locale })}</h3>
       <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
-        {count === 0
-          ? m.subject_choice_selection_none({}, { locale })
-          : count === 1
-            ? m.subject_choice_selection_one({}, { locale })
-            : m.subject_choice_selection_two({}, { locale })}
+        {count === 1 ? m.subject_choice_selection_one({}, { locale }) : m.subject_choice_selection_two({}, { locale })}
       </p>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
         {m.subject_choice_selection_meaning({}, { locale })}
       </p>
-      <SelectionSummary reading={reading} locale={locale} labels={labels} />
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 whitespace-normal text-start"
+          className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
           disabled={count !== 2}
           aria-expanded={reading.mode?.kind === 'compare'}
           aria-controls={reading.mode?.kind === 'compare' ? reading.id : undefined}
@@ -110,17 +105,14 @@ function ChoiceControls({
         >
           {m.subject_choice_compare({}, { locale })}
         </Button>
-        {count > 0 && (
-          <Button type="button" variant="outline" onClick={reading.clear}>
-            {m.subject_choice_clear({}, { locale })}
-          </Button>
-        )}
+        <Button type="button" variant="outline" onClick={reading.clear}>
+          {m.subject_choice_clear({}, { locale })}
+        </Button>
       </div>
-      {count > 0 && (
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.subject_choice_edit_meaning({}, { locale })}
-        </p>
-      )}
+      <SelectionSummary reading={reading} locale={locale} labels={labels} />
+      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+        {m.subject_choice_edit_meaning({}, { locale })}
+      </p>
     </section>
   );
 }
@@ -145,15 +137,6 @@ export function SubjectOfferChoice({
     localizeHref(`/offers/${encodeURIComponent(offer.id)}`, { locale });
   return (
     <div className="min-w-0 space-y-5" data-subject-offer-choice="">
-      <div className="min-w-0 space-y-2">
-        <p className="max-w-prose text-sm leading-relaxed">{m.subject_choice_intro({}, { locale })}</p>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.subject_choice_capture_labels_meaning({}, { locale })}
-        </p>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.subject_choice_no_access({}, { locale })}
-        </p>
-      </div>
       <SubjectOfferRows
         offers={page.offers}
         locale={locale}
@@ -161,12 +144,22 @@ export function SubjectOfferChoice({
         reading={reading}
         destination={destination}
       />
-      <ChoiceControls reading={reading} locale={locale} labels={labels} />
-      <SubjectOfferInspection reading={reading} locale={locale} labels={labels} destination={destination} />
+      {reading.operands.length > 0 && <ChoiceControls reading={reading} locale={locale} labels={labels} />}
+      <SubjectOfferInspection
+        comparable={page.offers.length > 1}
+        reading={reading}
+        locale={locale}
+        labels={labels}
+        destination={destination}
+      />
       <SubjectOfferComparison reading={reading} locale={locale} labels={labels} destination={destination} />
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.subject_choice_current_page({}, { locale })}
-      </p>
+      <NativeDisclosure label={m.subject_choice_jump_terms({}, { locale })}>
+        <div className="max-w-prose space-y-2 leading-relaxed text-muted-foreground">
+          <p>{m.subject_choice_capture_labels_meaning({}, { locale })}</p>
+          <p>{m.subject_choice_no_access({}, { locale })}</p>
+          {page.offers.length > 1 && <p>{m.subject_choice_current_page({}, { locale })}</p>}
+        </div>
+      </NativeDisclosure>
     </div>
   );
 }

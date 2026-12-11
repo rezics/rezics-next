@@ -1,0 +1,41 @@
+# Finding and creating a Realm
+
+A reader can browse public communities, revisit a membership or start a community. Keep these as separate
+destinations. The [2026-12-12 LINUX DO category review](../../../../../ref/web/reference-structure.md#outside-references)
+shows why a recognizable marker, name and description help a reader choose a place. Its posting rates and
+parallel topic stream need different data. The [public Realm read](../../../README.md#public-realm-discovery)
+supplies neither. Opening a row takes the reader to the Realm for current participation and joining.
+
+## Public directory
+
+The direct and configured Zone routes share one directory. Keep the selected order alongside the results,
+show the UTC period for ranked orders and disclose qualification through the help control. Keep the compact
+heading and ranking help in embedded Search. Both use the same primary identity link, optional image credit
+and independent resource actions. Sort changes belong to a new Search reader. Continue and Retry keep a
+successful window visible while waiting. A sparse page can continue. Closure removes every row and credit.
+
+The directory observes the installed session only for its destinations. Signed-out Create Realm opens the
+account dialog with the localized creation destination. A signed-in reader can open Your Realms or creation
+without preloading private data. Unknown session state offers neither. No row performs a membership read.
+
+## Private destinations
+
+Your Realms displays the UTC start date of the supplied current membership in the reader's locale. It keeps
+the service's order and one page of at most 20 memberships. Entry, roster management and leaving retain
+[independent advice and return focus](../my-realms-lifetime.md). A date never supplies permission. A missing
+entry link leaves other admitted actions usable. The directory link starts a fresh public visit.
+
+Creation explains visibility and membership before saving. Setup for an existing Realm uses its own heading.
+Only a form offering visibility shows that guidance. Keep it alongside the fields on wide layouts and disclose
+the details in place on phones. Changing destination goes through the [setup departure guard](../realm-setup-lifetime.md).
+A successful creation focuses the confirmed identity and offers home and setup links. Creation alone does
+not establish membership.
+
+## Acceptance
+
+At 390 and 1440 pixels, follow a ranked continuation and return by keyboard to the same disclosed row.
+Check a withdrawn row, a closed response, a long name, a withheld destination and a cancelled leave review.
+Open guest creation and dismiss the account dialog. As a signed-in reader, keep a draft on attempted
+departure, select a readable Context and check the protected Realm receipt. The
+[directory](../../stories/realm-directory.stories.tsx), [membership](../../stories/my-realms-current-entry.stories.tsx)
+and [setup](../../stories/community/spaces/space-setup.stories.tsx) stories use isolated fixtures.

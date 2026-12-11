@@ -1,3 +1,4 @@
+import { Compass } from 'lucide-react';
 import type { MyRealmsPage } from '../../community/realm-page-model';
 import type { MyRealmsVisit } from '../../community/my-realms-caller';
 import { requirePrivatePageAccess } from '../../session/guard';
@@ -93,5 +94,24 @@ function MyRealms() {
   useMyRealmsInventoryVisit();
   const initial = Route.useLoaderData()! as { page: MyRealmsPage; visit: MyRealmsVisit };
   const { cursor } = Route.useSearch();
-  return <MyRealmsCallerHost key={initial.visit.id} initial={initial} cursor={cursor} />;
+  return (
+    <div
+      data-slot="my-realms-visit"
+      className="flex w-full min-w-0 max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-2 wrap-anywhere [&>div]:contents [&>div>a]:mb-0 [&>div>a]:min-h-11 [&>div>a]:text-sm [&>div>a]:font-medium"
+    >
+      <Link
+        to="/realms/directory"
+        search={{}}
+        preload={false}
+        className={buttonVariants({
+          variant: 'ghost',
+          className: 'h-auto min-h-11 max-w-full whitespace-normal text-start',
+        })}
+      >
+        <Compass aria-hidden="true" />
+        {m.realm_directory_heading()}
+      </Link>
+      <MyRealmsCallerHost key={initial.visit.id} initial={initial} cursor={cursor} />
+    </div>
+  );
 }

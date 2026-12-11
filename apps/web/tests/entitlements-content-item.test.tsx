@@ -134,7 +134,7 @@ test('Entitlement shared summaries preserve supplied identity and honest histori
 
     show({ kind: 'unavailable' });
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.entitlements_unavailable());
-    expect(host.querySelector('button')?.textContent).toBe(m.entitlements_retry());
+    expect(host.querySelector('button')?.textContent).toBe(m.buyer_history_retry());
     expect(host.querySelector('[data-slot="empty"], li[data-entitlement-id], nav')).toBeNull();
     show({ kind: 'preparing' });
     expect(host.querySelector('[role="status"]')?.textContent).toContain(m.entitlements_preparing());
@@ -146,7 +146,7 @@ test('Entitlement shared summaries preserve supplied identity and honest histori
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.entitlements_cursor_error());
     const restart = host.querySelector('[role="alert"] a')!;
     expect(restart.getAttribute('href')).toBe('/en/entitlements');
-    expect(restart.textContent).toBe(m.entitlements_restart());
+    expect(restart.textContent).toBe(m.buyer_history_first());
     expect(host.querySelector('button, [data-slot="empty"]')).toBeNull();
   } finally {
     overwriteGetLocale(previousLocale);

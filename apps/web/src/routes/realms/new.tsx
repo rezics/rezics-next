@@ -33,7 +33,13 @@ export const Route = createFileRoute('/realms/new')({
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => loadRealmSetupRoute(context.queryClient, deps),
   head: ({ match }) =>
-    pageHead({ title: m.realm_setup_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+    pageHead(
+      {
+        title: match.search.realmId ? m.realm_setup_entry() : m.realm_setup_create_realm(),
+        robots: 'noindex, nofollow',
+      },
+      pageHeadContext(match.pathname),
+    ),
   errorComponent: ClosedErrorPage,
   component: () => {
     const { initial, admission } = Route.useLoaderData();

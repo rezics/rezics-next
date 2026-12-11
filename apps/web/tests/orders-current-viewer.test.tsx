@@ -283,7 +283,7 @@ test('The actual Orders history route retires replaced-buyer history and rejects
   );
   expect(historical.querySelector('[data-settlement="failed"]')!.textContent).toContain(m.commerce_tax_unknown());
   expect(historical.querySelector('[data-settlement="failed"]')!.textContent).toContain(m.orders_entitlement_none());
-  expect(historical.querySelector('[data-settlement="unknown"]')!.textContent).toContain(m.orders_status_unknown());
+  expect(historical.querySelector('[data-settlement="unknown"]')!.textContent).toContain(m.rw_buyer_payment_unknown());
   expect(historical.querySelector('[data-settlement="unknown"]')!.textContent).toContain(
     m.orders_entitlement_pending(),
   );

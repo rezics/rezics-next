@@ -63,7 +63,7 @@ export const History: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: m.orders_heading() })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: order.title })).toHaveAttribute(
+    await expect(within(canvas.getByRole('listitem')).getByRole('link')).toHaveAttribute(
       'href',
       `/${getLocale()}/orders/${order.id}`,
     );
@@ -91,9 +91,18 @@ export const InspectReceiptAndReturn: Story = {
     const rows = await within(await canvas.findByRole('main')).findAllByRole('listitem');
     const paidRow = rows.find((row) => row.dataset.orderId === paid.order.id);
     await expect(paidRow).toBeDefined();
-    await userEvent.click(within(paidRow!).getByRole('link', { name: order.title }));
+    const link = within(paidRow!).getByRole('link');
+    await expect(link.getAttribute('aria-label')).toContain(m.orders_status_paid());
+    await expect(link.getAttribute('aria-label')).toContain(order.title);
+    link.focus();
+    await userEvent.keyboard('{Enter}');
     await orderPaidReady(context);
     const main = within(canvas.getByRole('main'));
+    await expect(main.getByText(order.title, { exact: true })).toBeVisible();
+    await expect(main.getByRole('link', { name: m.entitlements_detail_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/entitlements/${paid.order.entitlementId}`,
+    );
     await userEvent.click(main.getByRole('link', { name: m.nav_orders() }));
     await expect(await canvas.findByRole('heading', { name: m.orders_heading(), level: 1 })).toBeVisible();
     for (const status of [m.orders_status_failed(), m.orders_status_paid(), m.orders_status_pending()]) {
@@ -179,7 +188,7 @@ export const UnknownSettlementAndMoney: Story = {
   ),
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.orders_status_unknown(), { exact: true })).toBeVisible();
+    await expect(canvas.getByText(m.rw_buyer_payment_unknown(), { exact: true })).toBeVisible();
     await expect(
       canvas.getByText(
         m.money_raw_minor_unknown_unit({

@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Button } from '@rezics/ui/shadcn/button';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
+import { CalendarCheck } from 'lucide-react';
+import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { MyRealmsCurrentRowView } from './my-realms-current/states';
@@ -8,6 +11,20 @@ import { MyRealmsLeaveReview } from './my-realms-current/review';
 import type { MyRealmsCurrentController, MyRealmsCurrentRow } from './my-realms-current/contract';
 import type { MyRealmsPage } from './realm-page-model';
 import type { MyRealmsMovement, MyRealmsNavigation } from './my-realms-caller';
+import './realm-discovery/memberships.css';
+
+function MembershipDate({ row, format }: { row: MyRealmsCurrentRow; format: Intl.DateTimeFormat }) {
+  const membership = row.current.viewer.membership;
+  if (membership.state !== 'member') return null;
+  const date = new Date(membership.since);
+  if (!Number.isFinite(date.getTime())) return null;
+  return (
+    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs leading-5 text-muted-foreground">
+      <CalendarCheck aria-hidden="true" className="size-3.5" />
+      <time dateTime={membership.since}>{m.rw_directory_joined_on({ date: format.format(date) })}</time>
+    </p>
+  );
+}
 
 /** One admitted inventory window; membership alone supplies no current entry authority. */
 export function MyRealmsPageView({
@@ -35,6 +52,7 @@ export function MyRealmsPageView({
   } | null>(null);
   const review = currentController?.review;
   const next = page.next;
+  const format = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' });
 
   useEffect(() => {
     const opener = leaveTrigger.current;
@@ -48,18 +66,24 @@ export function MyRealmsPageView({
   }, [focusContinuation]);
 
   return (
-    <article data-slot="my-realms-page" className="min-w-0 max-w-3xl text-foreground [overflow-wrap:anywhere]">
-      <section aria-labelledby={headingId} className="space-y-8">
-        <header className="space-y-3">
+    <article data-slot="my-realms-page" className="w-full min-w-0 max-w-4xl text-foreground [overflow-wrap:anywhere]">
+      <section aria-labelledby={headingId} className="space-y-5">
+        <header className="pt-1">
           <PageHeading id={headingId} ref={heading} data-history-return-heading tabIndex={-1}>
             {m.realms_heading()}
           </PageHeading>
-          <p className="max-w-prose leading-relaxed text-muted-foreground">{m.my_realms_page_description()}</p>
         </header>
         {page.realms.length ? (
-          <ul aria-labelledby={headingId} className="divide-y divide-border">
+          <ul aria-labelledby={headingId} className="divide-y divide-border border-t border-border">
             {page.realms.map((realm) => (
-              <li key={realm.realmId}>
+              <li
+                key={realm.realmId}
+                className={cn(
+                  'min-w-0 space-y-2 py-5',
+                  realm.current.actions.enter.state === 'available' && '[&_header_p]:line-clamp-3',
+                )}
+              >
+                <MembershipDate row={realm} format={format} />
                 <MyRealmsCurrentRowView
                   row={realm}
                   onOpen={onOpen}
@@ -92,12 +116,12 @@ export function MyRealmsPageView({
             ))}
           </ul>
         ) : (
-          <p role="status" className="border-y border-border py-8 leading-relaxed text-muted-foreground">
+          <p role="status" className="border-t border-border py-6 leading-relaxed text-muted-foreground">
             {page.next ? m.realm_list_details_sparse_page_empty() : m.realms_empty()}
           </p>
         )}
         {next || navigation?.previous !== undefined || navigation?.first ? (
-          <nav aria-label={m.realms_heading()} className="flex flex-wrap gap-3 border-t border-border pt-5">
+          <nav aria-label={m.realms_heading()} className="flex flex-wrap gap-2 border-t border-border pt-4">
             {[
               ...(navigation?.previous !== undefined
                 ? [{ kind: 'previous' as const, cursor: navigation.previous, label: m.prq_previous() }]
@@ -105,28 +129,24 @@ export function MyRealmsPageView({
               ...(navigation?.first ? [{ kind: 'first' as const, cursor: null, label: m.realms_first_page() }] : []),
               ...(next ? [{ kind: 'next' as const, cursor: next, label: m.realms_more() }] : []),
             ].map(({ kind, cursor, label }) => (
-              <Button
+              <Link
                 key={kind}
-                variant="outline"
-                size="sm"
-                className="h-auto min-h-6 max-w-full whitespace-normal"
-                nativeButton={false}
-                render={
-                  <Link
-                    to="/realms"
-                    search={cursor === null ? {} : { cursor }}
-                    preload={false}
-                    onClick={(event) => {
-                      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-                        return;
-                      if (onMove && !onMove(kind, cursor, event.detail === 0 ? event.currentTarget : undefined))
-                        event.preventDefault();
-                    }}
-                  />
-                }
+                to="/realms"
+                search={cursor === null ? {} : { cursor }}
+                preload={false}
+                className={cn(
+                  buttonVariants({ variant: kind === 'next' ? 'default' : 'outline' }),
+                  'h-auto min-h-11 min-w-11 max-w-full flex-auto whitespace-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-initial',
+                )}
+                onClick={(event) => {
+                  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                    return;
+                  if (onMove && !onMove(kind, cursor, event.detail === 0 ? event.currentTarget : undefined))
+                    event.preventDefault();
+                }}
               >
                 {label}
-              </Button>
+              </Link>
             ))}
           </nav>
         ) : null}

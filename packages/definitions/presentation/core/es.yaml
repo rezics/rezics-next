@@ -8,6 +8,8 @@ types:
   rezics:ReleaseGroup: 'grupo de publicación'
   schema:Place: 'lugar'
   schema:AdministrativeArea: 'área administrativa'
+  schema:City: 'ciudad'
+  schema:Country: 'país'
   schema:Event: 'evento'
 properties:
   wdt:P6942: 'animador'
@@ -123,6 +125,8 @@ typeDescriptions:
   rezics:ReleaseGroup: 'Un grupo de origen identificado por AniDB y vinculado a los archivos que publica. Su identidad se mantiene separada de cada archivo y de cada lanzamiento.'
   schema:Place: 'Un lugar geográfico o construido concreto, distinto de los eventos que se celebran allí.'
   schema:AdministrativeArea: 'Una región administrativa con nombre representada como lugar, distinta de un recinto situado en ella.'
+  schema:City: 'Una ciudad con nombre e identidad propios en el catálogo geográfico.'
+  schema:Country: 'Un país con nombre representado como área administrativa.'
   schema:Event: 'Un acontecimiento delimitado con identidad propia, distinto de su lugar y sus participantes.'
 propertyDescriptions:
   rezics:stylisticallyComparableTo: 'Una obra literaria o un videojuego que sirve de referencia para describir el estilo, la estructura, las mecánicas, el tono o la experiencia de esta obra. La comparación tiene una dirección y no afirma influencia ni derivación. El género y las palabras clave son independientes.'

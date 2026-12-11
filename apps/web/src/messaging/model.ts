@@ -14,6 +14,7 @@ export type Conversation = {
   canReadHistory: boolean;
   members?: readonly Member[];
   requestBody?: string | null;
+  preview?: string | null;
 };
 
 export type Message = { id: string; senderAccountId: string | null; body: string | null; createdAt: string | null };
