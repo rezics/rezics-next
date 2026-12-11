@@ -450,6 +450,8 @@ The [native discussion and vote journey](../services/kernel/test/content/discuss
 opens the exact edited reply, visits its off-page parent and returns with the same cursor. It records a successful
 write acknowledgement separately from the first subsequent reader response that contains the acknowledged revision.
 A stalled count or viewer query must let another reader finish. A refused exact post read remains retryable.
+With the same failure the reading page retains its text and cursor, marks reactions unavailable and omits private
+reaction state.
 
 For two accounts, the journey sets, changes and clears votes on one reply, then on two different posts. It retries
 each original key and checks the actor slot, receipt and committed event before allowing aggregate delivery.

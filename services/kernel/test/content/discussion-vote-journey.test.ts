@@ -170,6 +170,14 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
         const failed = await request(part + '-unavailable', 'GET', postPath, secondReader, 503);
         expect(failed.value?.code).toBe('overloaded');
         expect(failed.value).not.toHaveProperty('post');
+        // The full reading page advertises the missing dependency and retains the selected body.
+        trace.armFault({ match: { statement }, boundary: 'before', error: new AccessUnavailableError('overloaded') });
+        const partial = await request(part + '-reading', 'GET', destination, secondReader);
+        expect(partial.value?.query.cursor).toBe(locate.value!.cursor);
+        expect(partial.value?.replies.items).toMatchObject([expected]);
+        expect(partial.value?.currentness).toMatchObject({ source: 'current', reactions: 'unavailable' });
+        expect(partial.value?.reactionsAsOf).toBeNull();
+        expect(partial.value?.replies.items[0]).not.toHaveProperty('viewerReaction');
         const retried = await request(part + '-recovered', 'GET', postPath, secondReader);
         expect(retried.value?.post).toMatchObject({ ...expected, viewerReaction: null, reactions: {} });
       } finally {

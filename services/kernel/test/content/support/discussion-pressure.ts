@@ -55,7 +55,7 @@ export async function exerciseDiscussionPressure(
           for (const item of current.feedItems)
             expect(item.summary).toMatchObject({ reactions: {}, viewerReaction: null });
           expect(thread.response.status, thread.text).toBe(200);
-          expect(thread.value?.reviewContext.source.threadId).toBe(first);
+          expect(thread.value?.target.threadId).toBe(first);
           if (vote) {
             expect(vote.response.status, vote.text).toBe(kind ? 200 : 204);
             if (kind) expect(vote.value).toEqual({ kind });
