@@ -5955,6 +5955,44 @@ gate remains required.
 [Database activity samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/artifacts/candidate/activity.json) ·
 [One-application Detail-only A control](public-detail-batching.md#covered-holder-batch)
 
+#### Attribute route interference on one warm A listener
+
+The diagnostic pins `26751686d2e64e6cc265a3ccc1be424062804cb8` with
+the pre-rank Access packet and the existing native publication stack.
+One isolated database, two active publishers and one CLI listener serve
+four 20-second offers. The existing 1,000 Hz slot calendar keeps the
+same 750 Detail arrivals and roster in every offer. Successive offers
+enable Detail alone, Detail with 150 Search/s, Detail with 100
+Create/s, and the full mix. An unused slot performs no request.
+
+Every offer uses its own run ID, ACK capture and native before/after
+cut. The actor identities, fixture hash and caps remain the same.
+Both publication queues must be empty at launch and after drain.
+The next write offer waits when a writer has fewer than 20 ordinary
+rate units left. Visibility probe traffic is disabled in all four
+offers. Both publisher workers and the exact native creation,
+replay and dual-index checks stay in the diagnostic. The ordinary
+full-profile acceptance and its visibility probe retain separate
+receipts.
+
+The fixed order leaves warm state from the earlier cells. Committed
+Books remain in the disposable database after the Create offer. The
+fixture rechecks the original ordered Search and Detail reference
+before each offer. The four cells measure interference in this
+prepared environment. Their relative rates do not estimate the
+variance across repeats or cold starts.
+
+The local issuer check used the pinned k6 binary and a private stub.
+Its four one-second cells each issued 15 Detail GETs, with 0, 3, 0
+and 3 Search requests and 0, 0, 2 and 2 Create requests respectively.
+The ACK parser matched all stub Create acknowledgements. The parser
+also accepted all 32 archived native ACKs against the intact
+20,000-slot calendar, including ordinal 19,936 beyond the
+17,000 active-request count of a masked offer.
+[Diagnostic invocation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/run-mix-a.sh) ·
+[Fixture overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/isolate-windows.py) ·
+[Per-window scoring](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/grade-windows.py)
+
 ### Recheck a settled Book cut within the retained request
 
 A `mxeq4jtr-c9494d33` reran the isolated mixed schedule with a
