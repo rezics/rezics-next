@@ -5993,6 +5993,74 @@ also accepted all 32 archived native ACKs against the intact
 [Fixture overlay](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/isolate-windows.py) ·
 [Per-window scoring](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/grade-windows.py)
 
+##### Single-A results
+
+A `mxj1vbi3-3aa96f64` verified the pinned serving inputs.
+Each measured window used one listener, 32 Normal permits, a
+32-entry Normal queue, 40 database connections and both live
+publishers on durable PostgreSQL. The reference, Detail roster
+and actor hashes matched across the three completed windows.
+Correct RPS counts originals completed within the same 20-second
+scheduled offer. The latency starts at each planned arrival.
+
+| Offer | Operation | Offered | Correct RPS | Correct after window | Failed | Unissued | Planned-arrival p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Detail | Detail | 15,000 | 716.70 | 64 | 602 | 0 | 236 ms |
+| Detail + Search | Detail | 15,000 | 205.10 | 54 | 10,844 | 0 | Unavailable |
+| Detail + Search | Search | 3,000 | 16.75 | 43 | 2,622 | 0 | Unavailable |
+| Detail + Create | Detail | 15,000 | 262.50 | 63 | 9,687 | 0 | Unavailable |
+| Detail + Create | Create | 2,000 | 4.30 | 20 | 1,894 | 0 | Unavailable |
+
+Adding Search reduced Detail by 511.60 correct/s (71.4%).
+Adding durable Create and its publication reduced it by 454.20
+correct/s (63.4%). All Detail failures were Normal entry refusals.
+The larger Search effect occurred with both publisher queues
+empty throughout the sampled offer. Search received 2,125 entry
+and 497 continuation refusals. Create recorded 1,327 shared
+capacity refusals before grant, 364 entry refusals, 80 exhausted
+transaction retries and 123 deadlines.
+
+The Search first-page trace used an average of 3.54 of 32 Normal
+permits over the Search offer. Median committed Detail holder
+time increased from 44 ms alone to 97 ms with Search and 79 ms
+with Create. The mean HTTP session count waiting for PostgreSQL
+client input inside a transaction was 13.53, 14.58 and 15.73
+respectively. Mean active HTTP database sessions were 3.26, 3.65
+and 5.61. These samples identify longer shared holder occupancy
+in addition to the admission refusals. The trace measures the
+covered primary Detail groups and first-page Search grants. It
+does not assign the extra time to one SQL or one runtime stage.
+
+The Create offer acknowledged 106 durable writes, including the
+20 late successes. Both physical indexes contained all 106
+documents and the replay matched the original response. During
+the offer Discovery peaked at 35 pending positions and 640 ms
+oldest; Subject peaked at 28 and 810 ms. At client drain the
+queues held 61 and 59 positions, at 719 ms oldest. Both reached
+zero 2.70 seconds later. Independent one-second samples and the
+client-drain snapshot are reported separately.
+
+The full window stopped before starting k6. After the prior
+drain and replay the next starting-line query did not find both
+queues empty. The fixture threw before keeping the rejected
+queue sample. Its source and count remain unverified. All
+20,000 full-window requests stayed unissued and the test exited
+1. The three completed windows retain their exact ledger and
+native cuts. This run cannot measure the three-way interaction
+or qualify overall capacity. The next full offer uses the
+standard single-window fixture with visibility probes restored
+on `cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8`.
+
+Dependency preparation on A took 450.31 seconds, including
+407.10 seconds in the I/O pressure and recovery gate. The native
+command took 539.59 seconds. Reuse the three measured controls
+for route attribution and run the pending standard offer alone.
+[A raw test log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/mixed-a/26751686d2e64e6cc265a3ccc1be424062804cb8/native-a.log) ·
+[A exact-source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/mixed-a/26751686d2e64e6cc265a3ccc1be424062804cb8/native-a.jsonl) ·
+[Scheduled outcomes and queue grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/mixed-a/26751686d2e64e6cc265a3ccc1be424062804cb8/attribution.json) ·
+[Holder and session times](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/mixed-route-attribution/mixed-a/26751686d2e64e6cc265a3ccc1be424062804cb8/resource-attribution.json) ·
+[Standard full offer command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a.sh)
+
 ### Recheck a settled Book cut within the retained request
 
 A `mxeq4jtr-c9494d33` reran the isolated mixed schedule with a
