@@ -427,7 +427,13 @@ export async function resolveHostedOccurrenceMetadata(
     else anchors.push(disclosed.anchor);
   }
   anchors.push((await selected.finish()).anchor);
-  return { value: { ...selected.view, occurrence }, anchors };
+  return {
+    value: { ...selected.view, occurrence },
+    anchors,
+    ...(occurrence.availability === 'available' && placement.kind === 'chapter' && placement.chapterRole !== undefined
+      ? { chapterRole: placement.chapterRole }
+      : {}),
+  };
 }
 
 export function listHostedChildren(

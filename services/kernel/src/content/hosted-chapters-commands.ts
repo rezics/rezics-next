@@ -267,7 +267,15 @@ export async function publishHostedPublicationPoint(
       await prepared.final(tx);
       const releases = [
         ...prepared.selection.changedPlacements.flatMap((entry) =>
-          entry.kind === 'chapter' ? [{ occurrenceId: entry.occurrenceId, language: '' }] : [],
+          entry.kind === 'chapter'
+            ? [
+                {
+                  occurrenceId: entry.occurrenceId,
+                  language: '',
+                  ...(entry.chapterRole === undefined ? {} : { chapterRole: entry.chapterRole }),
+                },
+              ]
+            : [],
         ),
         ...((await prepared.releaseEvidence?.(tx)) ?? []),
       ];
@@ -343,6 +351,7 @@ async function mutate(
                   title: mutation.input.title,
                   kind: 'chapter',
                   target: mutation.input.target,
+                  ...(mutation.input.chapterRole === undefined ? {} : { chapterRole: mutation.input.chapterRole }),
                 },
               ]
             : mutation.input.placements,
@@ -514,6 +523,7 @@ function pointAttachments(input: HostedDraftPointMutation): OrderedHostedPlaceme
       title: input.title,
       kind: 'chapter',
       target: input.placement.target,
+      ...(input.placement.chapterRole === undefined ? {} : { chapterRole: input.placement.chapterRole }),
     },
   ];
 }

@@ -13,6 +13,7 @@ export type HostedVersionPublicationValue =
       kind: 'chapter';
       title: string | null;
       target: HostedChapterTarget | null;
+      chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
       bodyLanguages?: HostedChapterLanguages;
     }>;
 

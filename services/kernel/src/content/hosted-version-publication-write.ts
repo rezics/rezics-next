@@ -55,6 +55,7 @@ function valueOf(placement: OrderedHostedPlacement): HostedVersionPublicationVal
         kind: 'chapter',
         title: placement.title,
         target: placement.target,
+        ...(placement.chapterRole === undefined ? {} : { chapterRole: placement.chapterRole }),
         ...(placement.bodyLanguages === undefined ? {} : { bodyLanguages: placement.bodyLanguages }),
       };
 }
@@ -307,6 +308,7 @@ export async function writeHostedVersionPublicationPoint(
         kind: 'chapter',
         title: currentValue.title,
         target: draftChapter.target,
+        ...(draftChapter.chapterRole === undefined ? {} : { chapterRole: draftChapter.chapterRole }),
         ...(draftChapter.bodyLanguages === undefined ? {} : { bodyLanguages: draftChapter.bodyLanguages }),
       },
     };
@@ -442,6 +444,7 @@ function publicationValue(value: StoredPublicationValue): HostedVersionPublicati
         kind: 'chapter',
         title: value.title,
         target: value.target,
+        ...(value.chapterRole === undefined ? {} : { chapterRole: value.chapterRole }),
         ...(value.bodyLanguages === undefined ? {} : { bodyLanguages: value.bodyLanguages }),
       };
 }

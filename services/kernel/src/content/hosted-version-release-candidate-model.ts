@@ -23,6 +23,7 @@ export type HostedVersionReleaseCandidateValue = Readonly<{
   subtreeHeight: number;
   chapterCount: bigint;
   target: HostedChapterTarget | null;
+  chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
   bodyLanguages?: HostedChapterLanguages;
 }>;
 

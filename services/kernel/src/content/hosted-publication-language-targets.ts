@@ -119,22 +119,20 @@ export async function prepareHostedPublicationLanguageTargets(
         );
         const admitted = rows.slice(0, 20 - processed);
         processed += admitted.length;
-        let canonical: OrderedHostedPlacement | null = null;
-        if (admitted.some((row) => row.language === candidate.body_languages.defaultLanguage)) {
-          const version = await readHostedDraftPointSnapshot(tx, locator.catalogueId, candidate.source_revision_id);
-          if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
-          canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
-          if (canonical?.kind !== 'chapter')
-            throw new HostedPublicationStagingConflictError('The declared default chapter is unavailable');
-        }
+
+        const version = await readHostedDraftPointSnapshot(tx, locator.catalogueId, candidate.source_revision_id);
+        if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
+        const canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
+        if (canonical?.kind !== 'chapter')
+          throw new HostedPublicationStagingConflictError('The declared default chapter is unavailable');
         for (const row of admitted) {
           if (row.title === null || row.target === null) continue;
           const isDefault = row.language === candidate.body_languages.defaultLanguage;
-          const selected =
-            isDefault && canonical?.kind === 'chapter' ? { title: canonical.title, target: canonical.target } : row;
+          const selected = isDefault ? { title: canonical.title, target: canonical.target } : row;
           snapshots.push({
             occurrenceId: candidate.occurrence_id,
             language: row.language,
+            ...(canonical.chapterRole === undefined ? {} : { chapterRole: canonical.chapterRole }),
             firstVersion: row.firstVersion,
             title: selected.title!,
             target: selected.target!,

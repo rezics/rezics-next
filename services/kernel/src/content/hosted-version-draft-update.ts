@@ -39,6 +39,7 @@ export type HostedVersionDraftUpdateWrite = Readonly<{
   target: HostedChapterTarget | null;
   transactionId: string;
   recordedAt: string;
+  chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole | null;
   bodyLanguages?: HostedChapterLanguages;
 }>;
 
@@ -156,6 +157,11 @@ export async function commitHostedVersionDraftUpdate(
       ...(write.bodyLanguages === undefined ? {} : { bodyLanguages: write.bodyLanguages }),
     };
 
+    if (write.chapterRole !== undefined) {
+      if (value.kind !== 'chapter') throw new InvalidHostedStructureError('Only chapters can have a story role');
+      if (write.chapterRole === null) delete value.chapterRole;
+      else value.chapterRole = write.chapterRole;
+    }
     const storeWrite = createHostedVersionWrite<HostedVersionPointValue>(client, snapshot);
     const siblings = hostedVersionSequence(storeWrite, 'sibling');
     const preorder = hostedVersionSequence(storeWrite, 'preorder');
