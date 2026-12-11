@@ -10,6 +10,9 @@ import { itemFacts } from '../../src/semantic/item.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { expandSlot } from '../../src/semantic/slots.ts';
 import { createSubject, writeFacts } from '../../src/semantic/subject.ts';
+import readSummaries from '../../src/semantic/summaries-read.sql';
+import readRequestedSummaries from '../../src/semantic/summaries-requested-language.sql';
+import readRepresentatives from '../../src/semantic/summaries-representative-editions.sql';
 import type { CoverSummary, SubjectSummary } from '../../src/semantic/summaries.ts';
 import { capture, costOf, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
 import { createRealAccess, subjectIdentityEditor, type RealAccessFixture } from './real-access.ts';
@@ -157,8 +160,8 @@ async function catchUp() {
     }
   }
 }
-async function get(path: string, language = 'en') {
-  const response = await kernel.handle(
+async function get(path: string, language = 'en', reader = kernel) {
+  const response = await reader.handle(
     new Request(`http://kernel.test${path}`, { headers: { 'accept-language': language } }),
   );
   const body = (await response.json()) as any;
@@ -351,10 +354,20 @@ test('bounded graph summary filling preserves the shared 256 ID limit', async ()
   );
   await catchUp();
   await settle(db, { analyze: true });
-  await get(graphPath(anchor));
+  // The denial test deliberately wraps Access. Measure the mounted production
+  // batch authorizer and compare the complete graph with that per-node reader.
+  const control = await get(graphPath(anchor));
+  const native = createKernel({
+    pool: db.pool,
+    tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(81)]]) },
+    routeKey: new Uint8Array(32).fill(82),
+    requestDeadlineMs: 600_000,
+  });
+  await get(graphPath(anchor), 'en', native);
   await settle(db, { analyze: true });
-  const measured = await capture(db, () => get(graphPath(anchor)));
+  const measured = await capture(db, () => get(graphPath(anchor), 'en', native));
   const graph = measured.value;
+  expect(graph).toEqual(control);
   expect(graph.nodes).toHaveLength(501);
   expect(graph.edges).toHaveLength(500);
   expect(new Set(graph.nodes.map((node: { id: string }) => node.id)).size).toBe(501);
@@ -368,11 +381,11 @@ test('bounded graph summary filling preserves the shared 256 ID limit', async ()
     ),
   ).toBe(true);
   // Two chunks, each batching both subject homes.
-  const summaryReads = measured.capture.statements.filter((text) =>
-    text.includes('Only the requested image, representative-edition and original-language slots'),
+  const summaryReads = measured.capture.statements.filter(
+    (text) => text === readSummaries['~standard'].query.text || text === readRequestedSummaries['~standard'].query.text,
   );
-  const representativeReads = measured.capture.statements.filter((text) =>
-    text.includes('row_number() OVER (ORDER BY ordered.order_key'),
+  const representativeReads = measured.capture.statements.filter(
+    (text) => text === readRepresentatives['~standard'].query.text,
   );
   expect(summaryReads).toHaveLength(2);
   expect(representativeReads).toHaveLength(2);
