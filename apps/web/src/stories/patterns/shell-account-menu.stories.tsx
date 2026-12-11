@@ -81,6 +81,18 @@ export const TrustedIssuer: Story = {
       'href',
       'https://auth.example.test/security',
     );
+    await expect(menu.getByRole('link', { name: m.av_accounts() })).toHaveAttribute('href', `/${getLocale()}/accounts`);
+    await expect(menu.getByRole('link', { name: m.studio_title() })).toHaveAttribute('href', `/${getLocale()}/studio`);
+    await userEvent.click(menu.getByText(m.shell_account_tools()));
+    await expect(await menu.findByRole('link', { name: m.nav_drafts() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/drafts`,
+    );
+    await expect(menu.getByRole('link', { name: m.staff_tools_title() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/platform/staff`,
+    );
+    await userEvent.click(menu.getByText(m.shell_account_tools()));
     for (const [label, path] of [
       [m.library_nav_collections(), 'collections'],
       [m.library_nav_following(), 'following'],
