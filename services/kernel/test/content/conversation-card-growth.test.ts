@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { completedFrontiers, seedActivityFrontiers, seedRetiredFrontiers } from './support/activity-history.ts';
 import { fromPlainText } from '@rezics/document';
 import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
@@ -19,6 +19,8 @@ import {
   type CostFoldedCapture as Capture,
   type GrowthDatabase,
 } from '../support/growth.ts';
+import { catalogStatementBound, isControlStatement } from '../support/growth-cost.ts';
+import { growthByteViolations } from '../support/growth-bound.ts';
 import { RankingWorld, requireStatus, type RankedThread } from './board-ranking-native-convergence-fixture.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 
@@ -27,6 +29,7 @@ const pageSize = 20;
 // Personal Home reserves six Continue, seven Discover and seven Following slots.
 const homeWidth = 7;
 const staleContinuationRows = 65;
+const adjacentRows = 4096;
 const axes = ['unrelated-content', 'selected-history', 'account-authority', 'repair-backlog', 'other-follows'] as const;
 type Axis = (typeof axes)[number];
 type Population = {
@@ -297,6 +300,31 @@ function makePopulation(): Population {
   };
 }
 
+// A handful of rows fits on a heap page and favors a sequential scan. Keep
+// another reader's inventory and expired role assignments fixed at every scale.
+async function seedAdjacentRows(population: Population) {
+  const readerRoute = routeOf(world.base.other.accountId)!;
+  const neighbor = newId(readerRoute);
+  const neighboringBoard = newId(routeOf(boardId)!);
+  const targets = population.subjectIds.slice(0, adjacentRows);
+  await database.admin.query(
+    `INSERT INTO library.follow
+       (route, account_id, target_id, target_type, state, reason, created_at, updated_at, transaction_id)
+     SELECT $1, $2, item.target_id, 'subject', 'following', 'explicit',
+            '2000-01-01T00:00:00Z', '2000-01-01T00:00:00Z', item.transaction_id
+       FROM unnest($3::uuid[], $4::uuid[]) AS item(target_id, transaction_id)`,
+    [readerRoute, neighbor, targets, population.transactionIds.slice(0, targets.length)],
+  );
+  await database.admin.query(
+    `INSERT INTO access.resource_role_grant
+       (route, resource_id, subject_id, grant_role, valid, transaction_id)
+     SELECT $1, $2, item.subject_id, 'fixture.reader', '[2020-01-01T00:00:00Z,2020-01-02T00:00:00Z)', item.transaction_id
+       FROM unnest($3::uuid[], $4::uuid[]) AS item(subject_id, transaction_id)`,
+    [routeOf(neighboringBoard), neighboringBoard, targets, population.transactionIds.slice(0, targets.length)],
+  );
+  await database.admin.query('ANALYZE access.resource_role_grant');
+}
+
 async function grow(axis: Axis, population: Population, start: number, scale: number): Promise<void> {
   const ids = population.threadIds.slice(start, scale);
   const posts = population.postIds.slice(start, scale);
@@ -471,7 +499,7 @@ function assertIndexedSnapshots(capture: Capture): void {
   }
 
   const subjectPageStatements = capture.statements.flatMap((sql, statement) =>
-    /FROM\s+content\.subject_thread\b/i.test(sql) ? [statement] : [],
+    /(?:FROM|JOIN)\s+content\.subject_thread\b/i.test(sql) ? [statement] : [],
   );
   expect(subjectPageStatements.length).toBeGreaterThan(0);
   const subjectPlans = plansFor(capture, subjectPageStatements);
@@ -492,21 +520,85 @@ function assertIndexedSnapshots(capture: Capture): void {
   ).toBe(true);
 }
 
+// These are ceilings for this three-request fixture, including first use,
+// not per-route budgets. The growth assertions below are tighter on each axis.
+function assertRawCosts(capture: Capture) {
+  const { cost } = capture;
+  const catalog = catalogStatementBound(capture);
+  expect(cost.catalogStatements).toBe(catalog.catalogStatements);
+  expect(catalog.catalogStatements).toBeLessThanOrEqual(catalog.allowedStatements);
+  expect(capture.statements.length).toBeLessThanOrEqual(4096);
+  expect(cost.rows).toBeLessThanOrEqual(65536);
+  expect(cost.blocks).toBeLessThanOrEqual(65536);
+  expect(cost.requestBytes).toBeLessThanOrEqual(4 * 1024 * 1024);
+  expect(cost.responseBytes).toBeLessThanOrEqual(1024 * 1024);
+  expect(capture.statementErrors.every((error) => error === null)).toBe(true);
+}
+
+// Compare the full multiset of application statements, independent of
+// asynchronous execution order. Bill native schema probes and control traffic
+// separately, including every byte of prepared-statement setup.
+function statementShape(capture: Capture) {
+  const catalog = new Set(capture.foregroundOccurrences.filter((row) => row.catalogOnly).map((row) => row.index));
+  const texts = capture.statements.filter((text, index) => !catalog.has(index) && !isControlStatement(text));
+  expect(texts.length).toBe(capture.cost.statements);
+  return createHash('sha256').update(JSON.stringify(texts.sort())).digest('hex');
+}
+
+function selectedPlan(sql: string) {
+  return /\bcontent\.(?:conversation_activity_episode|conversation_activity_board_frontier|subject_thread)\b|\blibrary\.follow\b/i.test(
+    sql,
+  );
+}
+
+function applicationShape({ measurement, capture }: Sample) {
+  const {
+    poolQueries,
+    poolRequestBytes,
+    poolResponseBytes,
+    jsonStringifies,
+    jsonSerializedUtf8,
+    jsonParses,
+    jsonParsedUtf8,
+    ...application
+  } = measurement;
+  expect(poolQueries).toBe(capture.statements.length);
+  expect(poolRequestBytes).toBe(capture.cost.requestBytes);
+  expect(poolResponseBytes).toBe(capture.cost.responseBytes);
+  expect(jsonStringifies).toBeLessThanOrEqual(16384);
+  expect(jsonParses).toBeLessThanOrEqual(1024);
+  expect(jsonSerializedUtf8).toBeLessThanOrEqual(16 * 1024 * 1024);
+  expect(jsonParsedUtf8).toBeLessThanOrEqual(512 * 1024);
+  return {
+    ...application,
+    statements: statementShape(capture),
+    selectedBytes: capture.statements
+      .flatMap((sql, index) =>
+        selectedPlan(sql) ? [`${capture.requestBytes[index]}/${capture.responseBytes[index]}`] : [],
+      )
+      .sort(),
+    nativeQueries: poolQueries - capture.cost.catalogStatements,
+  };
+}
+
 function assertBoundedGrowth(axis: Axis, samples: readonly Sample[]): void {
   expect(samples.map(({ scale }) => scale)).toEqual([...scales]);
   const first = samples[0]!;
+  const shape = applicationShape(first);
+  // Protocol bytes include variable-precision native timestamps, connection
+  // preparation and JWT parsing on cache expiry. Retain their complete totals
+  // and apply the native constant-byte checks as well as absolute ceilings.
+  const bounds = { requestBytes: 'constant', responseBytes: 'constant' } as const;
+  expect(growthByteViolations(samples, bounds), axis + ' database bytes').toEqual([]);
+  const json = samples.map(({ scale, cost, measurement }) => ({
+    scale,
+    cost: { ...cost, requestBytes: measurement.jsonSerializedUtf8, responseBytes: measurement.jsonParsedUtf8 },
+  }));
+  expect(growthByteViolations(json, bounds), axis + ' application JSON bytes').toEqual([]);
   for (const sample of samples.slice(1)) {
     expect(sample.cost.statements, `${axis}: SQL statement count`).toBe(first.cost.statements);
     expect(sample.cost.controlStatements, `${axis}: transaction/control work`).toBe(first.cost.controlStatements);
-    expect(sample.cost.catalogStatements, `${axis}: catalog work`).toBe(first.cost.catalogStatements);
-    expect(sample.cost.requestBytes, `${axis}: pool request bytes`).toBe(first.cost.requestBytes);
-    expect(sample.cost.responseBytes, `${axis}: pool response bytes`).toBe(first.cost.responseBytes);
-    expect(sample.measurement.poolRequestBytes, `${axis}: pool request bytes in the complete page`).toBe(
-      first.measurement.poolRequestBytes,
-    );
-    expect(sample.measurement.poolResponseBytes, `${axis}: pool response bytes in the complete page`).toBe(
-      first.measurement.poolResponseBytes,
-    );
+    expect(applicationShape(sample), axis + ' application payloads, keys and SQL').toEqual(shape);
     expect(sample.cost.rows, `${axis}: examined rows`).toBeLessThanOrEqual(first.cost.rows + 24);
     expect(sample.cost.blocks, `${axis}: examined blocks`).toBeLessThanOrEqual(first.cost.blocks + 36);
     expect(sample.cost.backgroundStatements ?? 0, `${axis}: background runner statements`).toBe(
@@ -516,22 +608,48 @@ function assertBoundedGrowth(axis: Axis, samples: readonly Sample[]): void {
     expect(sample.cost.backgroundBlocks ?? 0, `${axis}: background runner blocks`).toBe(
       first.cost.backgroundBlocks ?? 0,
     );
-    expect(sample.measurement).toEqual(first.measurement);
-    expect(sample.cost.relations['content.conversation_activity_episode']?.rows).toBe(
-      first.cost.relations['content.conversation_activity_episode']?.rows,
-    );
-    expect(sample.cost.relations['content.subject_thread']?.rows).toBe(
-      first.cost.relations['content.subject_thread']?.rows,
-    );
+    for (const name of [
+      'content.conversation_activity_episode',
+      'content.conversation_activity_board_frontier',
+      'content.thread',
+      'content.subject_thread',
+      'library.follow',
+    ]) {
+      expect(sample.cost.relations[name]?.rows, axis + ' rows for ' + name).toBe(first.cost.relations[name]?.rows);
+    }
   }
 }
 
 test.serial(
   'complete Home, Following and Subject conversation pages stay bounded across five independent histories',
   async () => {
-    const home = await readFeed('home');
+    const cold = await captureDatabase(
+      database,
+      async () => ({
+        home: await readFeed('home'),
+        following: await readFeed('following'),
+        firstPage: await readSubject(pageSize),
+      }),
+      { includeBackends: true },
+    );
+    assertRawCosts(cold.capture);
+    if (process.env.REZICS_DISCUSSION_TIMING === '1')
+      console.info(
+        'conversation-first',
+        JSON.stringify({
+          sql: cold.capture.statements.length,
+          application: cold.capture.cost.statements,
+          control: cold.capture.cost.controlStatements,
+          catalog: cold.capture.cost.catalogStatements,
+          rows: cold.capture.cost.rows,
+          blocks: cold.capture.cost.blocks,
+          poolRequest: cold.capture.cost.requestBytes,
+          poolResponse: cold.capture.cost.responseBytes,
+          httpResponse: Object.values(cold.value).reduce((sum, page) => sum + Buffer.byteLength(page.text), 0),
+        }),
+      );
+    const { home, following, firstPage } = cold.value;
     expect(home.value.feedItems).toHaveLength(homeWidth);
-    const following = await readFeed('following');
     expect(following.value.feedItems).toHaveLength(pageSize);
     const homeThread = home.value.feedItems.find((item: any) => item.key?.id === selected.at(-1)!.id);
     expect(homeThread).toBeDefined();
@@ -540,7 +658,6 @@ test.serial(
     const preview = await readSubject(5);
     expect(preview.value.threads).toHaveLength(5);
     expect(preview.value.next).toEqual(expect.any(String));
-    const firstPage = await readSubject(pageSize);
     expect(firstPage.value.threads).toHaveLength(pageSize);
     expect(firstPage.value.next).toEqual(expect.any(String));
     const featured = firstPage.value.threads.find((entry: any) => entry.id === selected.at(-1)!.id);
@@ -563,6 +680,7 @@ test.serial(
     // Immutable revisions stay in this file's disposable database. Start each
     // relation at a realistic floor, then vary one population at a time.
     const population = makePopulation();
+    await seedAdjacentRows(population);
     for (const axis of axes) await grow(axis, population, 0, scales[0]);
     for (const axis of axes) {
       const samples: Sample[] = [];
@@ -685,10 +803,7 @@ test.serial(
         // assertions so large pages stay within the capture memory budget.
         const measured = await captureDatabase(database, () => pages(JSON.stringify), {
           includeBackends: true,
-          retainForegroundPlan: (sql) =>
-            /\bcontent\.(?:conversation_activity_episode|conversation_activity_board_frontier|subject_thread)\b|\blibrary\.follow\b/i.test(
-              sql,
-            ),
+          retainForegroundPlan: selectedPlan,
         });
         // Meter an equivalent application pass without PostgreSQL's diagnostic
         // JSON notices. Neither pass changes the selected pages or authority.
@@ -724,6 +839,10 @@ test.serial(
               axis,
               scale,
               completedFrontiers,
+              adjacentRows,
+              application: cost.statements,
+              control: cost.controlStatements,
+              catalog: cost.catalogStatements,
               rows: cost.rows,
               blocks: cost.blocks,
               sql: measurement.poolQueries,
@@ -732,8 +851,12 @@ test.serial(
               poolResponse: measurement.poolResponseBytes,
               http: measurement.admittedBytes,
               jsonBytes: measurement.jsonSerializedUtf8,
+              jsonParsed: measurement.jsonParsedUtf8,
+              jsonStringifies: measurement.jsonStringifies,
+              jsonParses: measurement.jsonParses,
             }),
           );
+        assertRawCosts(measured.capture);
         samples.push({ scale, capture: measured.capture, cost, measurement });
       }
       assertBoundedGrowth(axis, samples);
