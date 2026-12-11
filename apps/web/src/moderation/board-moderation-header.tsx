@@ -1,13 +1,80 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, CircleCheck, Flag, History, ListFilter, MessagesSquare, Radar, Users } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
+import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { PageHeading } from '../shell/page-heading';
 import { ModerationScope, moderationLink } from './presentation';
 import type { ReportSelection } from './reports-read';
 import { publicationSignalsHref } from './publication-signals/model';
 
+const icons = {
+  reports: Flag,
+  appeals: MessagesSquare,
+  resolved: CircleCheck,
+  history: History,
+  signals: Radar,
+  accounts: Users,
+  directory: ListFilter,
+};
+
 type BoardModerationTab = 'reports' | 'appeals' | 'signals';
+type Navigate = (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
+
+export type ModerationDestination = {
+  task: keyof typeof icons;
+  label: string;
+  href: string;
+  current?: boolean;
+  onNavigate?: Navigate | undefined;
+};
+
+export function ModerationTaskNavigation({ destinations }: { destinations: ModerationDestination[] }) {
+  return (
+    <ShellContextNavigation workspace label={m.moderation_tabs_label()}>
+      <div className="grid min-w-0 gap-1">
+        {destinations.map(({ task, label, href, current, onNavigate }) => {
+          const Icon = icons[task];
+          return (
+            <div key={task} className={task === 'directory' ? 'mt-2 border-t border-sidebar-border pt-2' : 'min-w-0'}>
+              <a
+                href={href}
+                aria-current={current ? 'page' : undefined}
+                className={buttonVariants({
+                  variant: current ? 'secondary' : 'ghost',
+                  className:
+                    'h-auto min-h-11 w-full min-w-0 justify-start gap-3 px-3 text-start whitespace-normal wrap-anywhere aria-[current=page]:font-semibold',
+                })}
+                onClick={(event) => onNavigate?.(event, href)}
+              >
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                {label}
+              </a>
+            </div>
+          );
+        })}
+      </div>
+    </ShellContextNavigation>
+  );
+}
+
+export function BoardReturn({ boardId, onNavigate }: { boardId: string; onNavigate?: Navigate | undefined }) {
+  const href = localizeHref(
+    boardId === PAGE_GLOBAL_CONTEXT ? '/discussions' : `/realms/${encodeURIComponent(boardId)}`,
+  );
+  return (
+    <a className={`${moderationLink} min-h-11`} href={href} onClick={(event) => onNavigate?.(event, href)}>
+      <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+      {m.moderation_queue_back()}
+    </a>
+  );
+}
+
+export function boardLabel(boardId: string, title?: string | null) {
+  return title || (boardId === PAGE_GLOBAL_CONTEXT ? m.subject_discussion_global() : m.realm_resource_label());
+}
 
 export function BoardModerationHeader({
   boardId,
@@ -17,6 +84,7 @@ export function BoardModerationHeader({
   postId,
   selection,
   activeTab,
+  currentSignalHref,
   title,
   description,
   headingId,
@@ -30,78 +98,69 @@ export function BoardModerationHeader({
   postId?: string | undefined;
   selection?: ReportSelection | undefined;
   activeTab: BoardModerationTab;
+  currentSignalHref?: string;
   title: string;
   description: string;
   headingId?: string | undefined;
   admitted: boolean;
-  onNavigate?: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
+  onNavigate?: Navigate;
 }) {
-  const publicationHref = boardId
-    ? localizeHref(boardId === PAGE_GLOBAL_CONTEXT ? '/discussions' : `/realms/${encodeURIComponent(boardId)}`)
-    : undefined;
-  const queuePath = boardId ? localizeHref('/moderation/workbench') : '';
-  const query = new URLSearchParams(selection);
-  if (boardId) query.set('place', boardId);
-  if (publicationKind) query.set('publicationKind', publicationKind);
-  if (threadId) query.set('thread', threadId);
-  if (postId) query.set('post', postId);
-  const signalHref = boardId && localizeHref(publicationSignalsHref(boardId, undefined, 'pending', publicationKind));
-  const tabs: BoardModerationTab[] = ['reports', 'appeals'];
-  if (activeTab === 'signals' || (admitted && activeTab === 'reports' && signalHref && !threadId && !postId))
-    tabs.push('signals');
+  const destinations: ModerationDestination[] = [];
+  if (boardId && admitted) {
+    const query = new URLSearchParams(selection);
+    query.set('place', boardId);
+    if (publicationKind) query.set('publicationKind', publicationKind);
+    if (threadId) query.set('thread', threadId);
+    if (postId) query.set('post', postId);
+    const path = localizeHref('/moderation/workbench');
+    destinations.push(
+      {
+        task: 'reports',
+        label: m.moderation_reports_tab(),
+        href: `${path}?${query}${selection?.status === 'resolved' ? '&queue=resolved' : ''}`,
+        current: activeTab === 'reports',
+        onNavigate,
+      },
+      {
+        task: 'appeals',
+        label: m.moderation_appeals_tab(),
+        href: `${path}?${query}&tab=appeals`,
+        current: activeTab === 'appeals',
+        onNavigate,
+      },
+    );
+    if (activeTab === 'signals' || (activeTab === 'reports' && !threadId && !postId))
+      destinations.push({
+        task: 'signals',
+        label: m.moderation_signals_title(),
+        href: currentSignalHref ?? localizeHref(publicationSignalsHref(boardId, undefined, 'pending', publicationKind)),
+        current: activeTab === 'signals',
+        onNavigate,
+      });
+    destinations.push({ task: 'directory', label: m.moderation_directory_return(), href: path, onNavigate });
+  }
   return (
     <>
-      <header className="space-y-4">
-        {boardId && publicationHref ? (
-          <>
-            <a
-              className={`${moderationLink} min-h-11`}
-              href={publicationHref}
-              onClick={(event) => onNavigate?.(event, publicationHref)}
-            >
-              {m.moderation_queue_back()}
-            </a>
-            <ModerationScope kind="board" id={boardId} label={boardTitle} admitted={admitted} />
-          </>
-        ) : null}
-        <div className="space-y-2">
-          <PageHeading id={headingId}>{title}</PageHeading>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{description}</p>
+      <header className="min-w-0 space-y-3 border-b pb-4">
+        {boardId ? <BoardReturn boardId={boardId} onNavigate={onNavigate} /> : null}
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-2">
+            <PageHeading id={headingId}>{title}</PageHeading>
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{description}</p>
+          </div>
+          {boardId ? (
+            <div className="min-w-0 sm:max-w-sm">
+              <ModerationScope
+                kind="board"
+                id={boardId}
+                label={boardLabel(boardId, admitted ? boardTitle : null)}
+                admitted={admitted}
+              />
+            </div>
+          ) : null}
         </div>
       </header>
-      <nav aria-label={m.moderation_tabs_label()} className="flex min-w-0 flex-wrap gap-2 border-b pb-2">
-        {tabs.map((tab) => {
-          const label =
-            tab === 'signals'
-              ? m.moderation_signals_title()
-              : tab === 'appeals'
-                ? m.moderation_appeals_tab()
-                : m.moderation_reports_tab();
-          if (activeTab === tab)
-            return (
-              <span
-                key={tab}
-                aria-current="page"
-                className="inline-flex min-h-11 max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4 wrap-anywhere"
-              >
-                {label}
-              </span>
-            );
-          const params = new URLSearchParams(query);
-          if (tab === 'appeals') params.set('tab', 'appeals');
-          const href = tab === 'signals' && signalHref ? signalHref : `${queuePath}?${params}`;
-          return (
-            <a
-              key={tab}
-              href={href}
-              className="inline-flex min-h-11 min-w-11 max-w-full items-center border-b-2 border-transparent px-3 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              onClick={(event) => onNavigate?.(event, href)}
-            >
-              {label}
-            </a>
-          );
-        })}
-      </nav>
+      {destinations.length ? <ModerationTaskNavigation destinations={destinations} /> : null}
     </>
   );
 }

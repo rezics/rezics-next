@@ -379,6 +379,18 @@ test('private outline lives in the main navigation while branches, retry and dir
     expect(editor).not.toBeNull();
     const canvas = document.querySelector('[data-private-knowledge-visit]')!;
     expect(requests).toHaveLength(0);
+    const returnLink = canvas.querySelector<HTMLAnchorElement>('header a');
+    expect(returnLink?.getAttribute('href')).toBe('/knowledge/notebooks/' + notebookId);
+    expect(canvas.querySelector('#knowledge-publication')?.closest('details')?.open).toBe(false);
+    await view.activate(view.button(m.rw_knowledge_preview()));
+    expect(canvas.querySelector('article h1')?.textContent).toBe('Retain this unsaved draft');
+    expect(title.closest('[hidden]')).not.toBeNull();
+    view.expectText(m.knowledge_workspace_unsaved());
+    await view.activate(view.button(m.rw_knowledge_resume()));
+    expect(title.closest('[hidden]')).toBeNull();
+    expect(title.isConnected).toBe(true);
+    expect(document.querySelector('[contenteditable="true"]')).toBe(editor);
+    expect(requests).toHaveLength(0);
     const navigation = document.querySelector('nav[aria-label="Main navigation"]')!;
     expect(navigation.contains(view.button('Browse documents'))).toBe(true);
     expect(canvas.querySelector('aside')).toBeNull();
@@ -434,6 +446,27 @@ test('private outline lives in the main navigation while branches, retry and dir
     expect(title.isConnected).toBe(false);
     expect((await view.findInput('Document title')).value).toBe('A private field note');
     expect(document.querySelectorAll('[data-shell-context-navigation]')).toHaveLength(1);
+    const before = requests.length;
+    await page.replace(address, operations, { ...access, readOutline: 'denied' });
+    await view.findInput('Document title');
+    expect(document.querySelector('[data-shell-context-navigation]')).toBeNull();
+    expect(requests).toHaveLength(before);
+    await page.replace(address, operations, {
+      ...access,
+      collaborationRole: 'reader',
+      revise: 'denied',
+      publication: 'denied',
+      createDocument: 'denied',
+    });
+    await view.findText(m.knowledge_collaboration_read_only());
+    view.expectMissingText(m.knowledge_workspace_only_you());
+    view.expectMissingText(m.knowledge_private_save());
+    view.expectMissingText(m.knowledge_workspace_tools());
+    expect(document.querySelector('article')?.textContent).toContain('Private body from the exact current head.');
+    expect(document.querySelector('[contenteditable="true"]')).toBeNull();
+    await view.click(view.button('Browse documents'));
+    expect(navigation.querySelector('a[href^="/knowledge/new"]')).toBeNull();
+    expect(navigation.querySelector('[role="combobox"]')).toBeNull();
   } finally {
     await page.close();
   }

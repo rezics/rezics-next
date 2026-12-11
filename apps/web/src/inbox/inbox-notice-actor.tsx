@@ -34,14 +34,15 @@ export function inboxNoticeActorPresentation(
   const hiddenLegacy = input.hideLegacy ?? false;
   const actorId =
     actor?.state === 'available' ? actor.accountId : actor || hiddenLegacy ? null : (input.actorId ?? null);
-  const label =
-    input.kind === 'geo_subscription'
+  const label = hiddenLegacy
+    ? m.inbox_actor_unknown()
+    : input.kind === 'geo_subscription'
       ? m.inbox_kind_geo_subscription()
       : actor?.state === 'available'
         ? actor.displayName.trim() || m.inbox_actor_unknown()
         : actor?.state === 'system' || (!actor && (input.reportId || input.kind === 'moderation_decision'))
           ? m.inbox_actor_moderation()
-          : actor?.state === 'withheld' || hiddenLegacy
+          : actor?.state === 'withheld'
             ? m.inbox_actor_unknown()
             : input.actorName || m.inbox_actor_unknown();
   const available = actor?.state === 'available';

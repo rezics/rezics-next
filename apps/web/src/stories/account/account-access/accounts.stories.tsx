@@ -45,6 +45,19 @@ export const SignedIn: Story = {
       `/${getLocale()}/settings#account`,
     );
     await expect(main.queryByRole('link', { name: m.av_review_title() })).toBeNull();
+    const identity = main.getByRole('region', { name: m.managed_your_account() });
+    const organizations = main.getByRole('region', { name: m.managed_organizations_title() });
+    const directory = identity.closest('article')!;
+    expect(directory.scrollWidth).toBeLessThanOrEqual(directory.clientWidth + 1);
+    await expect(within(identity).getByRole('link', { name: m.settings_heading() })).toBeVisible();
+    await expect(main.getByRole('button', { name: m.managed_refresh() })).toBeVisible();
+    if (directory.clientWidth < 480) {
+      expect(organizations.getBoundingClientRect().top).toBeGreaterThanOrEqual(identity.getBoundingClientRect().bottom);
+    } else if (directory.clientWidth > 960) {
+      expect(Math.abs(organizations.getBoundingClientRect().top - identity.getBoundingClientRect().top)).toBeLessThan(
+        2,
+      );
+    }
   },
 };
 export const Reviewer: Story = {

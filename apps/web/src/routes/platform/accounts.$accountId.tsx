@@ -3,6 +3,7 @@ import { changeAccountLifecycle, readAccountLifecycle } from '../../accounts/lif
 import { reviewRequest } from '../../accounts/lifecycle-controls/request';
 import { AccountLifecyclePage } from '../../accounts/lifecycle-controls/page';
 import { m } from '../../paraglide/messages.js';
+import { PlatformReturn } from '../../platform/return-link';
 import { requireSignedIn } from '../../session/guard';
 import { useSession } from '../../session/query';
 import { pageHead } from '../../shell/head';
@@ -32,14 +33,17 @@ function LifecycleRoute() {
   const { accountId } = Route.useParams();
   const { csrfToken } = useSession();
   return (
-    <AccountLifecyclePage
-      key={accountId}
-      initial={initial ?? { status: 'unavailable' }}
-      io={{
-        read: (signal) => readAccountLifecycle({ data: { accountId }, signal }),
-        change: (data, signal) =>
-          changeAccountLifecycle({ data, signal, headers: { 'X-CSRF-Token': csrfToken ?? '' } }),
-      }}
-    />
+    <div className="mx-auto w-full min-w-0 max-w-2xl space-y-3">
+      <PlatformReturn to="accounts" />
+      <AccountLifecyclePage
+        key={accountId}
+        initial={initial ?? { status: 'unavailable' }}
+        io={{
+          read: (signal) => readAccountLifecycle({ data: { accountId }, signal }),
+          change: (data, signal) =>
+            changeAccountLifecycle({ data, signal, headers: { 'X-CSRF-Token': csrfToken ?? '' } }),
+        }}
+      />
+    </div>
   );
 }

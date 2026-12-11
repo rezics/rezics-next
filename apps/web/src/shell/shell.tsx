@@ -129,16 +129,32 @@ function GlobalNavigationLinks({
   session: ShellSession;
   surface: 'desktop' | 'phone' | 'script-free';
 }) {
+  const scriptFree = surface === 'script-free';
+  const links = (placement: 'global-sidebar' | 'discover') => (
+    <NavigationEntries context={visit} session={session} placement={placement} desktop={surface !== 'phone'}>
+      {(entry) => (
+        <SidebarMenuItem>
+          <NavigationLink entry={entry} locale={visit.locale} clientRoute={!scriptFree} />
+        </SidebarMenuItem>
+      )}
+    </NavigationEntries>
+  );
   return (
-    <SidebarMenu data-shell-primary-links className={surface === 'script-free' ? 'flex-row flex-wrap' : undefined}>
-      <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop={surface !== 'phone'}>
-        {(entry) => (
-          <SidebarMenuItem>
-            <NavigationLink entry={entry} locale={visit.locale} clientRoute={surface !== 'script-free'} />
-          </SidebarMenuItem>
-        )}
-      </NavigationEntries>
-    </SidebarMenu>
+    <>
+      <SidebarMenu data-shell-primary-links className={scriptFree ? 'flex-row flex-wrap' : undefined}>
+        {links('global-sidebar')}
+      </SidebarMenu>
+      <div className={scriptFree ? 'mt-1' : 'mt-4 border-t border-sidebar-border pt-4'}>
+        <h2
+          className={scriptFree ? 'sr-only' : 'mb-1.5 px-2 text-xs font-semibold tracking-wide text-muted-foreground'}
+        >
+          {m.rw_shell_discover()}
+        </h2>
+        <SidebarMenu data-shell-discovery-links className={scriptFree ? 'flex-row flex-wrap' : undefined}>
+          {links('discover')}
+        </SidebarMenu>
+      </div>
+    </>
   );
 }
 

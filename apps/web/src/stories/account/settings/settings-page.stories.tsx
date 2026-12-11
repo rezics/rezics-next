@@ -16,7 +16,7 @@ import { requirePrivatePageAccess } from '../../../session/guard';
 import { PageHeading } from '../../../shell/page-heading';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, pageReady, PatternStory } from '../../page';
-import { selectSettingsCategory } from './category-navigation';
+import { selectSettingsCategory, settingsNavigation } from './category-navigation';
 
 const meta = {
   title: 'Account/Settings/Settings Page',
@@ -136,6 +136,40 @@ export const SignedIn: Story = {
   render: () => verificationStory('none'),
 };
 
+export const ProfileWorkspace: Story = {
+  name: 'Profile draft and section navigation',
+  globals: { viewport: { value: 'phone390', isRotated: false } },
+  render: () => <PageStory visitor="Signed In" accountId="story-viewer" path="/settings?profile=self#profile" />,
+  play: async (context) => {
+    await pageReady(context);
+    const { canvasElement } = context;
+    const main = within(within(canvasElement).getByRole('main'));
+    const name = await main.findByRole('textbox', { name: m.settings_profile_display_name() });
+    await expect(main.getByText('story-viewer', { selector: 'bdi' })).toBeVisible();
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Mira Chen');
+    const navigation = await settingsNavigation(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const current = navigation.getByRole('link', { name: m.settings_profile_heading() });
+    await expect(current).toHaveAttribute('aria-current', 'location');
+    await expect(current.closest('[data-shell-context-navigation-host]')).not.toBeNull();
+    await expect(canvasElement.ownerDocument.querySelectorAll('[data-settings-sections]')).toHaveLength(1);
+    await expect(navigation.getByRole('link', { name: m.managed_title() })).toBeVisible();
+    if (page.queryByRole('dialog', { name: m.shell_navigation() })) {
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(page.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull());
+    }
+    await expect(main.getByRole('textbox', { name: m.settings_profile_display_name() })).toBe(name);
+    await selectSettingsCategory(canvasElement, m.settings_search_heading());
+    await expect(name).not.toBeVisible();
+    await selectSettingsCategory(canvasElement, m.settings_profile_heading(), 'keyboard');
+    await expect(name).toHaveValue('Mira Chen');
+    await waitFor(() => expect(name).toHaveFocus());
+    await expect(page.queryByRole('alertdialog')).toBeNull();
+    await expect(main.getByRole('article').scrollWidth).toBeLessThanOrEqual(main.getByRole('article').clientWidth + 1);
+  },
+};
+
 const categoryRequests: { method: string; path: string; key: string | null; body: string }[] = [];
 
 /** One regression runs the generated route and its default Settings composition, including an unresolved save. */
@@ -169,7 +203,6 @@ export const FocusedCategories: Story = {
       async () => {
         await pageReady(context);
         const canvas = within(within(context.canvasElement).getByRole('main'));
-        const navigation = within(canvas.getByRole('navigation', { name: m.settings_sections_label() }));
         const selected = async (id: string, label: string) => {
           await waitFor(() => {
             expect(context.canvasElement.querySelectorAll('[data-settings-panel]:not([hidden])')).toHaveLength(1);
@@ -177,8 +210,13 @@ export const FocusedCategories: Story = {
               'data-settings-panel',
               id,
             );
-            expect(navigation.getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1);
-            expect(navigation.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'location');
+            const rail = within(context.canvasElement).queryByRole('region', { name: m.settings_sections_label() });
+            if (rail) {
+              expect(rail.querySelectorAll('[aria-current="location"]')).toHaveLength(1);
+              expect(within(rail).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'location');
+            } else {
+              expect(canvas.getByRole('button', { name: `${m.settings_sections_label()} · ${label}` })).toBeVisible();
+            }
           });
           const url = new URL(requestForStory().url);
           await expect(url.searchParams.get('from')).toBe('account');
@@ -193,6 +231,7 @@ export const FocusedCategories: Story = {
         );
 
         // Keyboard selection focuses the selected heading without a discard decision.
+        const navigation = await settingsNavigation(context.canvasElement);
         navigation.getByRole('link', { name: m.settings_profile_heading() }).focus();
         await userEvent.keyboard('{Enter}');
         await selected('profile', m.settings_profile_heading());
@@ -353,9 +392,14 @@ export const CollectionsClosed: Story = {
       'id',
       'settings-display-heading',
     );
-    await expect(view.getByRole('link', { name: m.settings_display_heading() })).toHaveAttribute('href', '#display');
     await expect(view.queryByRole('heading', { level: 2, name: m.settings_privacy_heading() })).toBeNull();
-    await expect(view.queryByRole('link', { name: m.settings_privacy_heading() })).toBeNull();
+    const navigation = await settingsNavigation(context.canvasElement);
+    await expect(navigation.getByRole('link', { name: m.settings_display_heading() })).toHaveAttribute(
+      'href',
+      '#display',
+    );
+    await expect(navigation.queryByRole('link', { name: m.settings_privacy_heading() })).toBeNull();
+    await userEvent.keyboard('{Escape}');
   },
   render: () => <PageStory visitor="Signed In" path="/settings" />,
 };

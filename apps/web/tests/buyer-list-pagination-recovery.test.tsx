@@ -80,7 +80,7 @@ test('First and later empty buyer pages use bounded localized navigation in ever
       };
       const empty = kind === 'orders' ? m.orders_empty() : m.entitlements_empty();
       const pageEmpty = kind === 'orders' ? m.orders_page_empty() : m.entitlements_page_empty();
-      const nextLabel = kind === 'orders' ? m.orders_next() : m.entitlements_next();
+      const nextLabel = m.buyer_history_next();
       const pagination = kind === 'orders' ? m.orders_pagination() : m.entitlements_pagination();
       const links = () => [...host.querySelectorAll<HTMLAnchorElement>('nav a')];
 
@@ -93,7 +93,7 @@ test('First and later empty buyer pages use bounded localized navigation in ever
       expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe(pagination);
       expect(links()).toHaveLength(1);
       const first = links()[0]!;
-      expect(first.textContent).toBe(m.entitlements_restart());
+      expect(first.textContent).toBe(m.buyer_history_first());
       expect(first.tabIndex).toBe(0);
       expect(first.getAttribute('href')).toBe(`/${locale}/${kind}`);
       expect(first.querySelector('button, a')).toBeNull();
@@ -101,7 +101,7 @@ test('First and later empty buyer pages use bounded localized navigation in ever
       expect(first.getAttribute('aria-disabled')).toBeNull();
 
       show(true, next);
-      expect(links().map((link) => link.textContent)).toEqual([m.entitlements_restart(), nextLabel]);
+      expect(links().map((link) => link.textContent)).toEqual([m.buyer_history_first(), nextLabel]);
       expect(links()[0]!.getAttribute('href')).toBe(`/${locale}/${kind}`);
       expect(links()[1]!.getAttribute('href')).toBe(`/${locale}/${kind}?cursor=${encodeURIComponent(next)}`);
       const destination = new URL(links()[1]!.href);
@@ -131,7 +131,7 @@ test('Later entitlement failures keep their honest state and existing cursor-err
     if (kind === 'cursor-error') {
       const first = host.querySelector('[role="alert"] a')!;
       expect(first.getAttribute('href')).toBe('/fr/entitlements');
-      expect(first.textContent).toBe(m.entitlements_restart());
+      expect(first.textContent).toBe(m.buyer_history_first());
     } else {
       expect(host.querySelector('[role="alert"] a, [role="status"] a')).toBeNull();
     }

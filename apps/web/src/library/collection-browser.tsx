@@ -6,7 +6,7 @@ import { LayoutSelect } from '@rezics/ui/layout-select';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Link, useLinkProps } from '@tanstack/react-router';
+import { useLinkProps } from '@tanstack/react-router';
 import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon, SearchIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
@@ -131,21 +131,24 @@ export function CollectionDirectoryRow({
   collection,
   destination,
   actions,
-  primaryAction,
+  signIn = false,
   summary = true,
   headingLevel = 2,
 }: {
   collection: MineCollection;
   destination?: string | undefined;
   actions?: ReactNode;
-  primaryAction?: ReactNode;
+  signIn?: boolean;
   summary?: boolean;
   headingLevel?: 2 | 3;
 }) {
+  const title = browseCollectionTitle(collection);
   const firstMember = collection.preview?.state === 'loaded' ? collection.preview.members[0] : undefined;
   return (
     <ContentItem
-      title={browseCollectionTitle(collection)}
+      title={title}
+      {...(signIn ? { primaryLinkLabel: `${m.account_sign_in()} · ${title}` } : {})}
+      className="[&_[data-content-item-slot=trailing]]:pointer-events-none"
       headingLevel={headingLevel}
       {...(destination === undefined ? {} : { href: destination })}
       data-collection-row={collection.id}
@@ -159,12 +162,11 @@ export function CollectionDirectoryRow({
       metadata={summary ? <CollectionFacts collection={collection} /> : null}
       actions={actions}
       trailing={
-        primaryAction ??
-        (destination ? (
-          <a href={destination} className={buttonVariants()}>
-            {m.library_collection_open()}
-          </a>
-        ) : null)
+        signIn ? (
+          <span className="text-sm font-medium">{m.account_sign_in()}</span>
+        ) : destination ? (
+          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0" />
+        ) : null
       }
     />
   );
@@ -187,17 +189,7 @@ export function CollectionBrowseRow({
       collection={collection}
       destination={readable ? href : signInHref}
       actions={menu}
-      primaryAction={
-        readable ? (
-          <Link to="/collections/$id" params={{ id: collection.id }} className={buttonVariants()}>
-            {m.library_collection_open()}
-          </Link>
-        ) : (
-          <a href={signInHref} className={buttonVariants()}>
-            {m.account_sign_in()}
-          </a>
-        )
-      }
+      signIn={!readable}
     />
   );
 }

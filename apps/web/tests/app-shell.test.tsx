@@ -172,6 +172,25 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
     expect(visitor).toContain('Home');
     for (const destination of ['/books', '/search', '/zones', '/realms/directory', '/library', '/library/collections'])
       expect(visitor).not.toContain(`href="/en${destination}"`);
+    for (const session of ['unknown', 'signed-out', 'signed-in', 'unavailable'] as const) {
+      const discover = html(
+        <NavigationLinks
+          context={{ locale: 'en', pathname: '/en/realms/directory' }}
+          session={session}
+          placement="discover"
+          label="Discover"
+        />,
+      );
+      expect(discover.match(/href="[^"]+"/g)).toEqual([
+        'href="/en/discussions"',
+        'href="/en/realms/directory"',
+        'href="/en/zones"',
+      ]);
+      expect(discover).toContain('href="/en/realms/directory" aria-current="page"');
+      expect(discover.match(/aria-current/g)).toHaveLength(1);
+    }
+    for (const destination of ['/discussions', '/realms/directory', '/zones'])
+      expect(tools).not.toContain(`href="/en${destination}"`);
     const communities = html(
       <SideNav
         pathname="/en/realms/reading/claims"

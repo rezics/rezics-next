@@ -1,5 +1,7 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Plus } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
@@ -29,7 +31,7 @@ import {
 import type { KnowledgeNavigationAddress } from './navigation-read';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { useKnowledgeNavigationReturn } from './navigation-return-link';
-import { knowledgeLink } from './workspace';
+import { KnowledgeDetails, knowledgeControl, knowledgeLink } from './workspace';
 import { KnowledgeRestorePanel } from './restore-panel';
 import type { KnowledgeRestoreAddress } from './restore-transfer';
 import type { KnowledgeRestoreOperations } from './restore-visit';
@@ -41,12 +43,15 @@ export function KnowledgeNavigationRoute({
   notebookId,
   subjectId,
   collaborationActions,
+  notebookTitle,
 }: {
   notebookId?: string;
   subjectId?: string;
   collaborationActions?: ReactNode;
+  notebookTitle?: string | undefined;
 }) {
   const client = useQueryClient();
+  const [renamed, setRenamed] = useState<{ source: KnowledgeNavigationOperations; title: string }>();
   const returning = useKnowledgeNavigationReturn();
   const session = useSession();
   const source = readerSessionSource(client);
@@ -207,6 +212,7 @@ export function KnowledgeNavigationRoute({
         : { kind: 'outline', notebookId, parentPlacementId: null },
     [notebookId, subjectId],
   );
+  if (renamed && renamed.source !== operations) setRenamed(undefined);
   const attached = subjectId !== undefined;
   if (attached && (session.state !== 'signed-in' || !viewer || !isKnowledgeId(subjectId))) return null;
   const renameCurrent = metadata === 'available' && rename === 'available' ? operations.current : undefined;
@@ -217,12 +223,9 @@ export function KnowledgeNavigationRoute({
     canCreateChild &&
     (create === 'available' || outline === 'available');
   const notebookActions =
-    !attached &&
-    notebookId &&
-    (collaborationActions || (access === 'available' && (renameCurrent || trashOperations))) ? (
+    !attached && notebookId && access === 'available' && (renameCurrent || trashOperations || restoreOperations) ? (
       <div className="min-w-0 space-y-3">
-        {collaborationActions}
-        {access === 'available' && renameCurrent ? (
+        {renameCurrent ? (
           <KnowledgeNotebookRenamePanel
             key={binding}
             notebookId={notebookId}
@@ -245,11 +248,12 @@ export function KnowledgeNavigationRoute({
                 headers: { 'X-CSRF-Token': intent.binding.csrfToken },
               })
             }
+            onRename={(title) => setRenamed({ source: operations, title })}
             current={renameCurrent}
             subscribeRetirement={operations.subscribeRetirement}
           />
         ) : null}
-        {access === 'available' && trashOperations ? (
+        {trashOperations ? (
           <KnowledgeNotebookTrashPanel
             binding={binding}
             notebookId={notebookId}
@@ -259,6 +263,16 @@ export function KnowledgeNavigationRoute({
         ) : null}
       </div>
     ) : undefined;
+  const restorePanel = restoreOperations ? (
+    <KnowledgeRestorePanel
+      key={JSON.stringify([binding, restoreAddress, canRestore, canBackup, canResumeRestore])}
+      address={restoreAddress}
+      locale={locale}
+      operations={restoreOperations}
+      canRestore={canRestore}
+      canResume={canResumeRestore}
+    />
+  ) : null;
   const navigation = (
     <KnowledgeNavigationEntry
       address={address}
@@ -267,26 +281,26 @@ export function KnowledgeNavigationRoute({
       access={access}
       operations={operations}
       embedded={attached}
+      notebookTitle={renamed?.source === operations ? renamed.title : notebookTitle}
+      primaryAction={
+        canStartDocument ? (
+          <Link to="/knowledge/new" preload={false} className={buttonVariants({ className: knowledgeControl })}>
+            <Plus aria-hidden />
+            {m.knowledge_private_create_kind({}, { locale })}
+          </Link>
+        ) : (
+          collaborationActions
+        )
+      }
       actions={
-        <>
-          {canStartDocument ? (
-            <Link to="/knowledge/new" preload={false} className={knowledgeLink}>
-              {m.knowledge_private_create_kind({}, { locale })}
-            </Link>
-          ) : (
-            notebookActions
-          )}
-          {restoreOperations ? (
-            <KnowledgeRestorePanel
-              key={JSON.stringify([binding, restoreAddress, canRestore, canBackup, canResumeRestore])}
-              address={restoreAddress}
-              locale={locale}
-              operations={restoreOperations}
-              canRestore={canRestore}
-              canResume={canResumeRestore}
-            />
-          ) : null}
-        </>
+        notebookActions ? (
+          <KnowledgeDetails label={m.rw_knowledge_manage({}, { locale })}>
+            {notebookActions}
+            {restorePanel}
+          </KnowledgeDetails>
+        ) : (
+          restorePanel
+        )
       }
       returning={attached ? undefined : returning}
       retryAccess={() => {
