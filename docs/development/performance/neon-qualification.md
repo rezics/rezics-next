@@ -5756,6 +5756,31 @@ workspace diagnostics.
 [C rank transition result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/native-c-writer.log) ·
 [Corrected C invocation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/run-c-owned.sh)
 
+C `mxj0r1l6-06f1671d` completed the corrected HTTP case on
+`4f647597a27f7f19e37a23a91ca088e81e95d4a4` with 467 assertions,
+zero failures and zero reruns. The forced lane advance used one
+retained-window completion and one current rank-delta read. The
+trace recorded zero separate first-window completions and zero
+second stable seals for that request. The first page and continuation
+matched exactly. The same run covered current withdrawal,
+lost opening and FINAL acknowledgements, linked Details, durable Create
+and replay, both publishers, and the independent worker restart.
+The test verified `fsync`, `synchronous_commit` and
+`full_page_writes`. The command took 394.676 seconds and completed
+database cleanup.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts c --bind-source \
+  --estimate-ms 480000 --max-ms 1200000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check --tests-only \
+  test/search/book-word-filter-http.test.ts -- \
+  --test-name-pattern '^ordinary Book filter HTTP'
+```
+
+[Final C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/native-c-owned.log) ·
+[Final C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/native-c-owned.jsonl)
+
 #### Single-A mix with paid window settlement
 
 A `mxizmfjf-0d97ab14` ran product source `27e45c9568a36bacb7a48380cd904980788bbfbc`
