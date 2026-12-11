@@ -93,11 +93,13 @@ export async function openBookThroughEdition(
   web: string,
   book: Pick<BookCatalogueIdentity, 'id' | 'label'>,
   editions: readonly [BookCatalogueIdentity, BookCatalogueIdentity],
+  observe?: (step: string, elapsedMs: number) => void,
 ): Promise<Page> {
   const booksUrl = new URL('/en/books', web).href;
   await browserExpect(books).toHaveURL(booksUrl);
   const form = books.locator('form[data-slot="book-catalogue-search"]');
   await form.locator('input[name="q"]').fill(book.label);
+  let started = performance.now();
   const [search] = await Promise.all([
     books.context().waitForEvent('page'),
     form.locator('button[type="submit"]').click(),
@@ -115,19 +117,27 @@ export async function openBookThroughEdition(
     for (const edition of editions) await browserExpect(exactSearchLink(search, edition.id)).toHaveCount(0);
   };
   await checkResult();
+  observe?.('title to exact work result', performance.now() - started);
   const workHeading = search.getByRole('heading', { level: 1, name: book.label, exact: true });
+  started = performance.now();
   await result.click();
   await browserExpect(workHeading).toBeVisible();
   const workUrl = search.url();
   expect(new URL(workUrl).pathname.startsWith(subjectPathPrefix(book.id))).toBe(true);
+  observe?.('result to Work', performance.now() - started);
+  started = performance.now();
   await search.goBack({ waitUntil: 'domcontentloaded' });
   await browserExpect(search).toHaveURL(searchUrl);
   await checkResult();
+  observe?.('Back to exact result', performance.now() - started);
+  started = performance.now();
   await search.goForward({ waitUntil: 'domcontentloaded' });
   await browserExpect(search).toHaveURL(workUrl);
   await browserExpect(workHeading).toBeVisible();
+  observe?.('Forward to Work', performance.now() - started);
   await books.close();
 
+  started = performance.now();
   await search.locator('[data-slot="literary-overview-destinations"] a[href*="/editions"]').click();
   await search.waitForURL(
     (url) => url.pathname.startsWith(subjectPathPrefix(book.id)) && url.pathname.endsWith('/editions'),
@@ -140,9 +150,11 @@ export async function openBookThroughEdition(
       .and(search.locator(`a[href^="${subjectPathPrefix(id)}"]`)),
   );
   for (const link of choices) await browserExpect(link).toBeVisible();
+  observe?.('Work to both Editions', performance.now() - started);
   const selected = editions[1];
   const selectedLink = choices[1]!;
   await browserExpect(selectedLink).toHaveAttribute('target', '_blank');
+  started = performance.now();
   const edition = await openNewTabFromLink(search, selectedLink, 'selected exact Edition');
   await browserExpect(edition.getByRole('heading', { level: 1, name: selected.label, exact: true })).toBeVisible();
   const editionUrl = new URL(edition.url());
@@ -151,6 +163,7 @@ export async function openBookThroughEdition(
   expect(via).toBeTruthy();
   expect(new URL(via!, web).pathname).toBe(new URL(editionsUrl).pathname);
   await browserExpect(search).toHaveURL(editionsUrl);
+  observe?.('selected Edition', performance.now() - started);
   await search.close();
 
   const details = edition.getByRole('main').locator('details[data-slot="book-details-disclosure"]');
@@ -160,9 +173,11 @@ export async function openBookThroughEdition(
     .getByRole('link', { name: book.label, exact: true })
     .and(edition.locator(`a[href^="${subjectPathPrefix(book.id)}"]`));
   await browserExpect(workLink, 'The selected Edition discloses its exact Work link').toBeVisible();
+  started = performance.now();
   await workLink.click();
   await edition.waitForURL((url) => url.pathname === new URL(workUrl).pathname);
   await browserExpect(edition.getByRole('heading', { level: 1, name: book.label, exact: true })).toBeVisible();
+  observe?.('Edition to original Work', performance.now() - started);
   bookCatalogueStage('Book title and exact Edition returned to Work', {
     search: searchAddress,
     work: book.id,
