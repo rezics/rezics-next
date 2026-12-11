@@ -31,13 +31,16 @@ export function BuyerHistoryControls({
     <a
       href={purchaseHistoryHref(locale, list, position(cursor))}
       onClick={(event) => navigation?.move(movement, cursor, event)}
-      className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 whitespace-normal text-center' })}
+      className={buttonVariants({
+        variant: movement === 'first' ? 'ghost' : 'outline',
+        className: 'h-auto min-h-11 max-w-full whitespace-normal text-center sm:min-h-9',
+      })}
     >
       {text}
     </a>
   );
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-3">
+    <nav aria-label={label} className="flex flex-wrap items-center gap-2 border-t pt-4">
       {previous !== undefined ? action('previous', previous, m.buyer_history_previous()) : null}
       {continuation ? action('first', null, m.buyer_history_first()) : null}
       {next ? action('next', next, m.buyer_history_next()) : null}

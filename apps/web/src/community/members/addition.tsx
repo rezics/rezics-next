@@ -148,6 +148,15 @@ export function MemberAddition({
     }
   }
 
+  function cancelReview() {
+    if (state.kind !== 'review' || !current()) return;
+    intentNow.current = null;
+    setState({ kind: 'idle' });
+    queueMicrotask(() => {
+      if (current() && trigger.current?.isConnected) trigger.current.focus();
+    });
+  }
+
   const workPending = state.kind === 'pending' || state.kind === 'checking';
   if (!disclosed)
     return workPending ? (
@@ -171,6 +180,13 @@ export function MemberAddition({
     <ManagementReview
       title={m.realm_members_add_member()}
       aria-labelledby={`${id}-add`}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && state.kind === 'review') {
+          event.preventDefault();
+          event.stopPropagation();
+          cancelReview();
+        }
+      }}
       actions={
         <>
           {state.kind === 'review' && intent ? (
@@ -192,14 +208,7 @@ export function MemberAddition({
                 variant="ghost"
                 className="h-auto min-h-7 max-w-full whitespace-normal text-start"
                 disabled={!current()}
-                onClick={() => {
-                  if (!current()) return;
-                  intentNow.current = null;
-                  setState({ kind: 'idle' });
-                  queueMicrotask(() => {
-                    if (current() && trigger.current?.isConnected) trigger.current.focus();
-                  });
-                }}
+                onClick={cancelReview}
               >
                 {m.realm_bans_cancel()}
               </Button>
@@ -242,7 +251,7 @@ export function MemberAddition({
         </>
       }
     >
-      <h3 id={`${id}-add`} className="text-base font-semibold leading-6">
+      <h3 id={`${id}-add`} className={state.kind === 'idle' ? 'sr-only' : 'text-base font-semibold leading-6'}>
         {m.realm_members_add_member()}
       </h3>
       {state.kind === 'review' && intent ? (

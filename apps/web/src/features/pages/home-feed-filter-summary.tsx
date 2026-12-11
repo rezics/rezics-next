@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, type RefObject } from 'react';
+import { X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -39,24 +40,28 @@ export function HomeFeedFilterSummary({
     (next ?? fallback.current)?.focus();
   }, [selections, fallback]);
   return (
-    <div ref={container} className="min-w-0 space-y-2" data-home-filter-summary>
+    <div ref={container} className="flex min-w-0 flex-wrap items-center gap-2" data-home-filter-summary>
       {selections.length ? (
         <>
           <ul aria-label={m.refinement_selected({}, options)} className="flex min-w-0 flex-wrap gap-2">
             {selections.map((selection, index) => (
               <li
                 key={selection.key}
-                className="relative min-h-7 max-w-full min-w-0 rounded-lg border border-border bg-muted/40 hover:bg-muted/60"
+                className="relative min-h-8 max-w-full min-w-0 rounded-lg bg-muted hover:bg-accent"
               >
-                <div className="min-w-0 px-3 py-1 pe-8 text-sm font-medium [overflow-wrap:anywhere]">
+                <div className="min-w-0 px-3 py-1.5 pe-9 text-sm font-medium [overflow-wrap:anywhere]">
                   <span className="text-muted-foreground">{selection.label}: </span>
                   <bdi lang={selection.lang}>{selection.value}</bdi>
                   {selection.description || selection.state ? (
                     <div
                       id={`${summaryId}-${selection.key}`}
-                      className="mt-1 space-y-1 text-xs font-normal text-muted-foreground"
+                      className="space-y-1 text-xs font-normal text-muted-foreground"
                     >
-                      {selection.description ? <p lang={selection.descriptionLang}>{selection.description}</p> : null}
+                      {selection.description ? (
+                        <p className="sr-only" lang={selection.descriptionLang}>
+                          {selection.description}
+                        </p>
+                      ) : null}
                       {selection.state ? <p>{selection.state}</p> : null}
                     </div>
                   ) : null}
@@ -64,7 +69,7 @@ export function HomeFeedFilterSummary({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="absolute inset-0 h-full w-full items-start justify-end px-3 py-1 hover:bg-transparent"
+                  className="absolute inset-0 h-full w-full items-center justify-end rounded-lg px-2 hover:bg-transparent"
                   aria-label={m.refinement_remove({ value: selection.value }, options)}
                   aria-describedby={
                     selection.description || selection.state ? `${summaryId}-${selection.key}` : undefined
@@ -74,14 +79,14 @@ export function HomeFeedFilterSummary({
                     if (
                       container.current?.ownerDocument.activeElement ===
                       container.current?.querySelectorAll('[data-home-filter-remove]')[index]
-                    )
-                      removing.current = index;
+                    ) {
+                      if (selections.length === 1) fallback.current?.focus();
+                      else removing.current = index;
+                    }
                     selection.onRemove();
                   }}
                 >
-                  <span aria-hidden="true" className="shrink-0">
-                    ×
-                  </span>
+                  <X aria-hidden className="size-4 shrink-0" />
                 </Button>
               </li>
             ))}
@@ -90,9 +95,9 @@ export function HomeFeedFilterSummary({
             <Button
               type="button"
               variant="ghost"
-              className="whitespace-normal"
+              className="h-auto min-h-8 max-w-full whitespace-normal"
               onClick={() => {
-                removing.current = 0;
+                fallback.current?.focus();
                 onClear();
               }}
             >

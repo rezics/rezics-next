@@ -3,13 +3,14 @@ import { SlowModePortProvider } from './slow-mode';
 import { admittedPublicationReturn } from './publication-return';
 import { realmReadingReturn } from '../community/realm-reading-return';
 import type { QueryClient } from '@tanstack/react-query';
-import { notFound } from '@tanstack/react-router';
+import { notFound, useRouter } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { startThread } from './actions';
 import { threadLocation } from './thread-href';
 import { draftFetch, PostComposer } from './composer';
+import { publicationWritingScope } from './publication-writing-scope';
 import { ReviewFields } from './review-fields';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination } from './new-thread-read';
@@ -217,7 +218,49 @@ function NewThreadEditor({
       .forEach((meta) => meta.setAttribute('content', title));
   }, [bound, origin.label]);
 
-  if (!initiallyAdmitted) return <p role="status">{m.thread_authoring_session_changed()}</p>;
+  if (!initiallyAdmitted || !bound) return <p role="status">{m.thread_authoring_session_changed()}</p>;
+
+  const heading = review ? m.thread_review_write() : question ? m.thread_question_write() : m.thread_new_heading();
+  const place = origin.label ?? m.own_drafts_board_unavailable();
+  const subjectTitle = origin.presetSubjectTitle ?? m.subject_value_unlabelled();
+  const admitted = current && canSubmitThread(origin.purpose, subjectId);
+  const options = (
+    <div className="min-w-0 space-y-4" inert={!editable}>
+      {review ? (
+        <ReviewFields
+          key={searchScope}
+          {...(origin.presetSubject ? { initialSubjectId: origin.presetSubject } : {})}
+          {...(origin.presetSubjectTitle ? { initialSubjectTitle: origin.presetSubjectTitle } : {})}
+          onSubjectChange={handleSubjectChange}
+          onVoteCitationsChange={handleVoteCitationChange}
+          {...(board.realmId ? { realmId: board.realmId } : {})}
+          disabled={!editable}
+          fixedSubject
+          searchScope={searchScope}
+        />
+      ) : (
+        <DiscussionSubjects
+          key={searchScope}
+          value={discussionSubjects}
+          onValueChange={(items) => {
+            if (lifetime.isEditable(ticket)) setDiscussionSubjects(items.filter(({ id }) => id !== origin.subjectRoot));
+          }}
+          {...(origin.subjectRoot ? { requiredSubjectId: origin.subjectRoot } : {})}
+          disabled={!editable}
+          searchScope={searchScope}
+        />
+      )}
+      {!review ? (
+        <CommunityPollFields
+          key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
+          value={pollDraft}
+          onChange={setPollDraft}
+          disabled={!editable}
+          isEditable={() => lifetime.isEditable(ticket)}
+        />
+      ) : null}
+    </div>
+  );
 
   return (
     <ThreadCreationLifetimeProvider lifetime={lifetime}>
@@ -225,31 +268,38 @@ function NewThreadEditor({
         navigationContext={threadCreationNavigationContext}
         onNavigationLeave={lifetime.depart}
       >
-        <article className="max-w-6xl space-y-8 text-foreground">
-          <header className="space-y-3">
-            {origin.returnTo ? (
-              <a
-                data-slot="thread-create-return"
-                className="text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                href={origin.returnTo}
-              >
-                {realmReadingReturn(origin.returnTo)
-                  ? m.realm_reading_return()
-                  : admittedPublicationReturn(origin.returnTo)
-                    ? m.board_directory_discussion()
-                    : m.library_subject_return_reader()}
-              </a>
-            ) : null}
-            {bound ? (
-              <p className="text-sm font-medium text-muted-foreground">{origin.label ?? m.threads_untitled()}</p>
-            ) : null}
-            <PageHeading>
-              {review ? m.thread_review_write() : question ? m.thread_question_write() : m.thread_new_heading()}
-            </PageHeading>
+        <article
+          className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${visibleDestination ? 'max-w-6xl' : 'max-w-3xl'}`}
+        >
+          <header className="min-w-0 space-y-2">
+            {origin.returnTo ? <CompositionReturn href={origin.returnTo} /> : null}
+            <PageHeading>{heading}</PageHeading>
+            {!lifetime.csrfToken ? <p role="status">{m.rw_drafts_read_only()}</p> : null}
+            <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-1 text-sm">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
+                <dd className="min-w-0 font-medium">
+                  {!review && !question ? `${m.own_drafts_discussion()} · ` : null}
+                  {place}
+                </dd>
+              </div>
+              {origin.subjectRoot ? (
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2" data-slot="discussion-root-subject">
+                  <dt className={review ? 'sr-only' : 'text-muted-foreground'}>
+                    {review ? m.thread_review_subject() : m.thread_discussion_subject()}
+                  </dt>
+                  <dd className="min-w-0 font-medium" data-slot={review ? 'review-selected-subject' : undefined}>
+                    {review ? m.thread_review_details_selected_subject({ title: subjectTitle }) : subjectTitle}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
           </header>
           <div
             className={
-              visibleDestination ? 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]' : 'min-w-0'
+              visibleDestination
+                ? 'grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10'
+                : 'min-w-0'
             }
           >
             {visibleDestination ? (
@@ -261,59 +311,30 @@ function NewThreadEditor({
                 />
               </aside>
             ) : null}
-            <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1" inert={!editable}>
-              {bound && origin.subjectRoot && !review && (
-                <dl data-slot="discussion-root-subject" className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                  <dt className="text-muted-foreground">{m.thread_discussion_subject()}</dt>
-                  <dd className="font-semibold">{origin.presetSubjectTitle ?? m.subject_value_unlabelled()}</dd>
-                </dl>
-              )}
-              {bound ? (
-                review ? (
-                  <ReviewFields
-                    key={searchScope}
-                    {...(origin.presetSubject ? { initialSubjectId: origin.presetSubject } : {})}
-                    {...(origin.presetSubjectTitle ? { initialSubjectTitle: origin.presetSubjectTitle } : {})}
-                    onSubjectChange={handleSubjectChange}
-                    onVoteCitationsChange={handleVoteCitationChange}
-                    {...(board.realmId ? { realmId: board.realmId } : {})}
-                    disabled={!editable}
-                    fixedSubject
-                    searchScope={searchScope}
-                  />
-                ) : (
-                  <DiscussionSubjects
-                    key={searchScope}
-                    value={discussionSubjects}
-                    onValueChange={(items) => {
-                      if (lifetime.isEditable(ticket))
-                        setDiscussionSubjects(items.filter(({ id }) => id !== origin.subjectRoot));
-                    }}
-                    {...(origin.subjectRoot ? { requiredSubjectId: origin.subjectRoot } : {})}
-                    disabled={!editable}
-                    searchScope={searchScope}
-                  />
-                )
-              ) : (
-                <p role="status">{m.thread_authoring_session_changed()}</p>
-              )}
-              {bound && !review ? (
-                <CommunityPollFields
-                  key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
-                  value={pollDraft}
-                  onChange={setPollDraft}
-                  disabled={!editable}
-                  isEditable={() => lifetime.isEditable(ticket)}
-                />
-              ) : null}
+            <div className="min-w-0 lg:col-start-1 lg:row-start-1" inert={!current}>
               <SlowModePortProvider port={slowModePort}>
                 <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                   initialKey={origin.idempotencyKey}
                   titleRequired
+                  opening={{
+                    options,
+                    context: [
+                      heading,
+                      place,
+                      origin.subjectRoot ? subjectTitle : null,
+                      ...discussionSubjects.map(({ title }) => title),
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                    recovery: publicationWritingScope(
+                      origin.publication,
+                      discussionSubjects.map(({ id }) => id),
+                    ),
+                    admitted,
+                    hasPollDraft: pollDraft !== null,
+                  }}
                   allowEmptyBody={!review && poll !== null}
-                  canSubmit={
-                    current && canSubmitThread(origin.purpose, subjectId) && (pollDraft === null || poll !== null)
-                  }
+                  canSubmit={admitted && (pollDraft === null || poll !== null)}
                   openingScope={publicationScope}
                   openingImages={!review}
                   slowModeScopeKey={JSON.stringify([
@@ -374,6 +395,38 @@ function NewThreadEditor({
         </article>
       </AuthoringDepartureProvider>
     </ThreadCreationLifetimeProvider>
+  );
+}
+
+function CompositionReturn({ href }: { href: string }) {
+  const router = useRouter({ warn: false });
+  return (
+    <a
+      data-slot="thread-create-return"
+      className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      href={href}
+      onClick={(event) => {
+        if (
+          !router ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        void router.navigate({ href });
+      }}
+    >
+      <span aria-hidden="true">←</span>
+      {realmReadingReturn(href)
+        ? m.realm_reading_return()
+        : admittedPublicationReturn(href)
+          ? m.board_directory_discussion()
+          : m.library_subject_return_reader()}
+    </a>
   );
 }
 

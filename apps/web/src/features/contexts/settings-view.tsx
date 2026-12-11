@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useId, useState } from 'react';
+import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -22,11 +23,13 @@ import {
   type SettingsSnapshot,
 } from './settings';
 
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
-const formControlClass = 'min-w-0 max-w-full';
-const languageControlClass = 'max-w-full max-md:w-full pointer-coarse:w-full md:pointer-fine:w-fit';
+const actionClassName =
+  'h-auto min-h-9 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const formControlClass = 'min-h-11 min-w-0 max-w-full';
+const languageControlClass =
+  'min-h-11 w-full whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none';
 const summaryClassName =
-  'cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'min-h-11 min-w-11 max-w-full cursor-pointer content-center font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const options = (locale: string) => ({ locale: locale as never });
 
 export function ContextLabelRows({
@@ -51,6 +54,12 @@ export function ContextLabelRows({
   nameHelp?: string;
 }) {
   const o = options(locale);
+  const addedField = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const field = addedField.current;
+    addedField.current = null;
+    if (field && !disabled) document.getElementById(field)?.focus();
+  }, [rows, disabled]);
   const names = new Intl.DisplayNames([locale], { type: 'language' });
   const languageText = languageLabel ?? m.ctxw_language({}, o);
   const nameText = nameLabel ?? m.ctxw_label({}, o);
@@ -69,60 +78,64 @@ export function ContextLabelRows({
             className="min-w-0 space-y-3 border-b border-border pb-4"
             data-context-label-row={row.id}
           >
-            <legend className="text-sm font-semibold">{nameText}</legend>
-            <Field data-invalid={issue === 'language' || issue === 'duplicate' || undefined}>
-              <FieldLabel htmlFor={languageId}>{languageText}</FieldLabel>
-              <SharedSelect.Select
-                value={row.language}
-                disabled={disabled}
-                items={locales.map((language) => ({ value: language, label: names.of(language) ?? language }))}
-                onValueChange={(value) => {
-                  const language = value ?? row.language;
-                  onChange(rows.map((entry) => (entry.id === row.id ? { ...entry, language } : entry)));
-                }}
-              >
-                <SharedSelect.SelectTrigger
-                  id={languageId}
-                  data-editorial-control={control}
-                  className={languageControlClass}
+            <legend className="sr-only">{nameText}</legend>
+            <div className="grid min-w-0 items-start gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <Field data-invalid={issue === 'language' || issue === 'duplicate' || undefined}>
+                <FieldLabel htmlFor={languageId}>{languageText}</FieldLabel>
+                <SharedSelect.Select
+                  value={row.language}
+                  disabled={disabled}
+                  items={locales.map((language) => ({ value: language, label: names.of(language) ?? language }))}
+                  onValueChange={(value) => {
+                    const language = value ?? row.language;
+                    onChange(rows.map((entry) => (entry.id === row.id ? { ...entry, language } : entry)));
+                  }}
                 >
-                  <SharedSelect.SelectValue />
-                </SharedSelect.SelectTrigger>
-                <SharedSelect.SelectContent>
-                  <SharedSelect.SelectGroup>
-                    {locales.map((language) => (
-                      <SharedSelect.SelectItem key={language} value={language}>
-                        {names.of(language) ?? language}
-                      </SharedSelect.SelectItem>
-                    ))}
-                  </SharedSelect.SelectGroup>
-                </SharedSelect.SelectContent>
-              </SharedSelect.Select>
-              {issue === 'duplicate' ? (
-                <FieldError>{m.ctxw_label_duplicate({}, o)}</FieldError>
-              ) : issue === 'language' ? (
-                <FieldError>{m.ctxw_invalid({}, o)}</FieldError>
-              ) : null}
-            </Field>
-            <Field data-invalid={invalidId === textId || issue === 'text' || undefined}>
-              <FieldLabel htmlFor={textId}>{nameText}</FieldLabel>
-              <Input
-                id={textId}
-                className={formControlClass}
-                data-editorial-control={control}
-                lang={row.language}
-                value={row.text}
-                required
-                maxLength={250}
-                disabled={disabled}
-                aria-invalid={invalidId === textId || issue === 'text' || undefined}
-                aria-describedby={`${textId}-help`}
-                onChange={(event) =>
-                  onChange(rows.map((entry) => (entry.id === row.id ? { ...entry, text: event.target.value } : entry)))
-                }
-              />
-              <FieldDescription id={`${textId}-help`}>{helpText}</FieldDescription>
-            </Field>
+                  <SharedSelect.SelectTrigger
+                    id={languageId}
+                    data-editorial-control={control}
+                    className={languageControlClass}
+                  >
+                    <SharedSelect.SelectValue />
+                  </SharedSelect.SelectTrigger>
+                  <SharedSelect.SelectContent>
+                    <SharedSelect.SelectGroup>
+                      {locales.map((language) => (
+                        <SharedSelect.SelectItem key={language} value={language}>
+                          {names.of(language) ?? language}
+                        </SharedSelect.SelectItem>
+                      ))}
+                    </SharedSelect.SelectGroup>
+                  </SharedSelect.SelectContent>
+                </SharedSelect.Select>
+                {issue === 'duplicate' ? (
+                  <FieldError>{m.ctxw_label_duplicate({}, o)}</FieldError>
+                ) : issue === 'language' ? (
+                  <FieldError>{m.ctxw_invalid({}, o)}</FieldError>
+                ) : null}
+              </Field>
+              <Field data-invalid={invalidId === textId || issue === 'text' || undefined}>
+                <FieldLabel htmlFor={textId}>{nameText}</FieldLabel>
+                <Input
+                  id={textId}
+                  className={formControlClass}
+                  data-editorial-control={control}
+                  lang={row.language}
+                  value={row.text}
+                  required
+                  maxLength={250}
+                  disabled={disabled}
+                  aria-invalid={invalidId === textId || issue === 'text' || undefined}
+                  aria-describedby={`${textId}-help`}
+                  onChange={(event) =>
+                    onChange(
+                      rows.map((entry) => (entry.id === row.id ? { ...entry, text: event.target.value } : entry)),
+                    )
+                  }
+                />
+              </Field>
+            </div>
+            <FieldDescription id={`${textId}-help`}>{helpText}</FieldDescription>
             {rows.length > 1 ? (
               <Button
                 type="button"
@@ -148,11 +161,13 @@ export function ContextLabelRows({
         variant="outline"
         className={actionClassName}
         data-editorial-control={control}
-        disabled={disabled}
+        disabled={disabled || rows.length >= locales.length}
         onClick={() => {
           const used = new Set(rows.map((row) => row.language));
           const language = locales.find((entry) => !used.has(entry)) ?? locale;
-          onChange([...rows, emptyLabelRow(language)]);
+          const added = emptyLabelRow(language);
+          addedField.current = `${added.id}-text`;
+          onChange([...rows, added]);
         }}
       >
         {m.ctxw_add_language({}, o)}
@@ -185,11 +200,26 @@ export function SettingsPicker({
   const snapshot = inventory?.kind === 'ready' ? inventory.snapshot : null;
   const listed = snapshot ? filterSettings(snapshot, query, locale) : [];
   const page = pageSettings(listed, offset);
-  const selectedMissing = !!selected && snapshot && !settingsChoice(snapshot, selected);
+  const choice = selected && snapshot ? settingsChoice(snapshot, selected) : undefined;
+  const selectedMissing = !!selected && snapshot && !choice;
+  const optionsOnPage = choice && !page.items.includes(choice) ? [choice, ...page.items] : page.items;
   return (
     <section className="space-y-3" data-context-settings-picker>
-      <h2 className="text-lg font-semibold">{m.ctxw_policy({}, o)}</h2>
+      <h2 id={`${field}-title`} className="text-lg font-semibold">
+        {m.ctxw_policy({}, o)}
+      </h2>
       <p className="text-sm text-muted-foreground">{m.ctxw_policy_help({}, o)}</p>
+      {selected && (!snapshot || !snapshot.ids.length) ? (
+        <Button
+          className={actionClassName}
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => onSelect(null)}
+        >
+          {m.ctxw_policy_none({}, o)}
+        </Button>
+      ) : null}
       {!inventory || inventory.kind === 'loading' ? (
         <p role="status">{m.ctxw_policy_loading({}, o)}</p>
       ) : inventory.kind === 'denied' ? (
@@ -214,6 +244,9 @@ export function SettingsPicker({
               className={formControlClass}
               data-editorial-control={control}
               type="search"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+              }}
               value={query}
               disabled={disabled}
               onChange={(event) => {
@@ -222,44 +255,47 @@ export function SettingsPicker({
               }}
             />
           </Field>
-          <fieldset className="space-y-2" disabled={disabled}>
-            <legend className="text-sm font-medium">{m.ctxw_policy({}, o)}</legend>
-            <label className="flex items-start gap-2 py-1">
-              <input
-                type="radio"
-                className="mt-2 size-4"
-                name={`${field}-policy`}
-                checked={selected === null}
-                disabled={disabled}
-                onChange={() => onSelect(null)}
-              />
-              <span>{m.ctxw_policy_none({}, o)}</span>
-            </label>
-            {page.items.map((choice) => {
-              const title = pickText(choice.labels, locale);
+          <RadioGroup
+            aria-labelledby={`${field}-title`}
+            className="gap-1"
+            name={`${field}-policy`}
+            value={selected ?? ''}
+            disabled={disabled}
+            onValueChange={(value) => {
+              if (!disabled && typeof value === 'string') onSelect(value || null);
+            }}
+          >
+            <Field orientation="horizontal" className="min-h-11">
+              <RadioGroupItem id={`${field}-none`} value="" />
+              <FieldLabel htmlFor={`${field}-none`}>{m.ctxw_policy_none({}, o)}</FieldLabel>
+            </Field>
+            {optionsOnPage.map((option) => {
+              const title = pickText(option.labels, locale);
+              const id = `${field}-policy-${option.id}`;
               return (
-                <label key={choice.id} className="flex items-start gap-2 py-1">
-                  <input
-                    type="radio"
-                    className="mt-2 size-4"
-                    name={`${field}-policy`}
-                    value={choice.id}
-                    checked={selected === choice.id}
-                    disabled={disabled}
-                    onChange={() => onSelect(choice.id)}
-                  />
-                  <span className="min-w-0">
-                    <span className="block font-medium" {...(title.lang ? { lang: title.lang } : {})}>
-                      {title.text || choice.id}
+                <Field key={option.id} orientation="horizontal" className="min-h-11">
+                  <RadioGroupItem id={id} aria-labelledby={`${id}-label`} value={option.id} />
+                  <FieldLabel id={`${id}-label`} htmlFor={id} className="min-w-0">
+                    <span className="min-w-0">
+                      <span className="block font-medium" lang={title.lang ?? undefined}>
+                        {title.text || option.id}
+                      </span>
+                      {title.text ? (
+                        <span className="block font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                          {option.id}
+                        </span>
+                      ) : null}
                     </span>
-                    <span className="block font-mono text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                      {choice.id}
-                    </span>
-                  </span>
-                </label>
+                  </FieldLabel>
+                </Field>
               );
             })}
-          </fieldset>
+          </RadioGroup>
+          {query.trim() && !listed.length ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.rw_curation_policy_empty({}, o)}
+            </p>
+          ) : null}
           {selectedMissing ? <p role="status">{m.ctxw_policy_unknown({}, o)}</p> : null}
           <div className="flex flex-wrap gap-2">
             {page.previous !== null ? (
@@ -353,7 +389,10 @@ export function SettingsReview({
   const choice = preview.settings && snapshot ? settingsChoice(snapshot, preview.settings) : undefined;
   const policyLabel = choice ? pickText(choice.labels, locale) : null;
   return (
-    <section className="space-y-4 rounded-lg bg-muted/40 p-4" data-context-settings-review>
+    <section
+      className="min-w-0 space-y-4 rounded-xl bg-muted/50 p-4 [overflow-wrap:anywhere] sm:p-5"
+      data-context-settings-review
+    >
       <h2 className="text-lg font-semibold">{m.ctxw_review_creation({}, o)}</h2>
       <p className="text-sm text-muted-foreground">{m.ctxw_review_help({}, o)}</p>
       {changed ? <p role="status">{m.ctxw_policy_changed({}, o)}</p> : null}
@@ -383,10 +422,12 @@ export function SettingsReview({
           <p>{m.ctxw_review_none({}, o)}</p>
         )}
       </div>
-      <div className="space-y-2">
-        <h3 className="font-semibold">{m.ctxw_review_defaults({}, o)}</h3>
-        <SettingsDefaultsList locale={locale} snapshot={snapshot} defaults={preview.defaults} />
-      </div>
+      {preview.settings ? (
+        <div className="space-y-2">
+          <h3 className="font-semibold">{m.ctxw_review_defaults({}, o)}</h3>
+          <SettingsDefaultsList locale={locale} snapshot={snapshot} defaults={preview.defaults} />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -412,7 +453,7 @@ export function CapturedSettings({
   const title = choice ? pickText(choice.labels, locale) : null;
   const labelsState = labels ?? (usable ? 'ready' : undefined);
   return (
-    <section className="space-y-3" data-context-captured-settings>
+    <section className="min-w-0 space-y-3" data-context-captured-settings>
       <h2 className="text-xl font-semibold">{m.ctxw_settings({}, o)}</h2>
       {mismatch && preview ? <p role="status">{m.ctxw_captured_mismatch({}, o)}</p> : null}
       {captured.settings ? (

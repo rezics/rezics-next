@@ -1,3 +1,4 @@
+import { CreatorCommerceAccess } from './creator-commerce-navigation';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../kernel/query';
@@ -118,15 +119,17 @@ function StatementsBoundary({ initial, address }: { initial: CurrentRead; addres
     return <StatementPresentation address={address} page={{ kind }} />;
   }
   return (
-    <StatementsRead
-      key={origin.id}
-      initial={initial}
-      address={address}
-      subject={subject}
-      hydrated={hydrated}
-      seed={seed}
-      origin={origin}
-    />
+    <CreatorCommerceAccess.Provider value={current.navigation}>
+      <StatementsRead
+        key={origin.id}
+        initial={initial}
+        address={address}
+        subject={subject}
+        hydrated={hydrated}
+        seed={seed}
+        origin={origin}
+      />
+    </CreatorCommerceAccess.Provider>
   );
 }
 

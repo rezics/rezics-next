@@ -456,3 +456,32 @@ test('thrown roster reads keep their exact page and selection retryable', async 
   expect(visit.snapshot().selection?.read.kind).toBe('unavailable');
   stop();
 });
+
+test('paging retains only the last display until settlement and cannot start a selection from it', async () => {
+  const pending = Promise.withResolvers<{ kind: 'denied' }>();
+  let inspections = 0;
+  const visit = new RealmMembersVisit('realm', {
+    pageBound: 20,
+    readPage: async ({ cursor }) => (cursor ? pending.promise : { kind: 'ready', page: { ...page(), next: 'w1' } }),
+    readSelected: async () => {
+      inspections++;
+      return { kind: 'unavailable' };
+    },
+  });
+  const disconnect = visit.connect();
+  await settle();
+  const original = visit.snapshot();
+  const advancing = visit.more();
+  expect(visit.snapshot().moving).toBe(true);
+  expect(visit.snapshot().address).toEqual(original.address);
+  expect(visit.snapshot().read).toBe(original.read);
+  await visit.select('a');
+  await visit.inspectAccount('b');
+  expect(inspections).toBe(0);
+  pending.resolve({ kind: 'denied' });
+  expect(await advancing).toBe(false);
+  expect(visit.snapshot().read.kind).toBe('denied');
+  expect(visit.snapshot().moving).toBeUndefined();
+  expect(JSON.stringify(visit.snapshot())).not.toContain('Same name');
+  disconnect();
+});

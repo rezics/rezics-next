@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Files, Globe2, Link2, LockKeyhole, Plus, RefreshCw } from 'lucide-react';
 import { pickZoneName } from '@rezics/composition';
 import { initials } from '@rezics/ui/avatar-initials';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
@@ -14,8 +15,10 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from '@rezics/ui/shadcn/alert-dialog';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ContentItem } from '@rezics/ui/content-item';
 import { cn } from '@rezics/ui/utils';
+import { ShellPathLink } from '../../../shell/path-link';
 import { PageHeading } from '../../../shell/page-heading';
 import { m } from '../../../paraglide/messages.js';
 import { zoneImageSrc } from '../../../zones/appearance';
@@ -50,7 +53,7 @@ export type WorkspaceProps = {
 
 // Official control size, with wrapping for complete labels.
 const ownerControlClassName =
-  'h-auto min-h-7 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
+  'h-auto min-h-7 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const ownerFeedbackClassName =
   'min-w-0 [overflow-wrap:anywhere] [&_[role=alert]_:is(a,button)]:inline-flex [&_[role=alert]_:is(a,button)]:h-auto [&_[role=alert]_:is(a,button)]:min-h-7 [&_[role=alert]_:is(a,button)]:max-w-full [&_[role=alert]_:is(a,button)]:items-center [&_[role=alert]_:is(a,button)]:whitespace-normal';
 
@@ -81,7 +84,15 @@ function DeleteZone({
       }}
     >
       <AlertDialogTrigger
-        render={<Button ref={trigger} className={ownerControlClassName} variant="ghost" disabled={disabled} />}
+        render={
+          <Button
+            ref={trigger}
+            className={cn(ownerControlClassName, 'text-muted-foreground hover:text-destructive')}
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+          />
+        }
       >
         {m.zones_owner_trash_action({}, options)}
       </AlertDialogTrigger>
@@ -152,6 +163,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
   const [reloadFailure, setReloadFailure] = useState<Failure | null>(null);
   const [now, setNow] = useState(Date.now);
   const paths = zonePaths(locale);
+  const number = new Intl.NumberFormat(locale);
   const capture = owner?.capture();
   const currentRead = !owner || owner.owns(outcome?.ownerObservation);
   const visibleOutcome = owner && !currentRead ? null : outcome;
@@ -292,20 +304,28 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           event.stopPropagation();
         }
       }}
-      className={`mx-auto w-full max-w-3xl space-y-6 text-foreground ${ownerFeedbackClassName}`}
-      aria-busy={busy}
+      className={`mx-auto w-full max-w-4xl space-y-4 text-foreground ${ownerFeedbackClassName}`}
+      aria-busy={busy || !visibleOutcome}
     >
       <div className="space-y-4">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 space-y-3">
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-44 space-y-1.5">
             <PageHeading>{m.zones_owner_title({}, options)}</PageHeading>
-            <p className="text-muted-foreground">{m.zones_owner_intro({}, options)}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{m.zones_owner_intro({}, options)}</p>
           </div>
-          <a className={cn(buttonVariants(), ownerControlClassName)} href={paths.create}>
+          <ShellPathLink
+            path="/my/zones/new"
+            className={cn(buttonVariants({ size: 'lg' }), ownerControlClassName)}
+            href={paths.create}
+          >
+            <Plus aria-hidden="true" />
             {m.zones_owner_create({}, options)}
-          </a>
+          </ShellPathLink>
         </header>
-        <nav aria-label={m.zones_owner_views({}, options)} className="flex flex-wrap gap-2">
+        <nav
+          aria-label={m.zones_owner_views({}, options)}
+          className="flex flex-wrap items-center gap-2 border-b border-border pb-3"
+        >
           <a
             className={cn(buttonVariants({ variant: input.deleted ? 'ghost' : 'secondary' }), ownerControlClassName)}
             href={listHref(locale, { deleted: false })}
@@ -321,16 +341,19 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
             {m.zones_owner_trash({}, options)}
           </a>
           <Button
-            className={ownerControlClassName}
+            className={cn(ownerControlClassName, 'ms-auto text-muted-foreground')}
             variant="ghost"
             disabled={busy || pending !== null}
             onClick={() => void refresh()}
           >
+            <RefreshCw aria-hidden="true" />
             {m.zones_owner_refresh({}, options)}
           </Button>
         </nav>
       </div>
-      {input.deleted ? <p className="text-muted-foreground">{m.zones_owner_trash_help({}, options)}</p> : null}
+      {input.deleted && currentZones.length ? (
+        <p className="text-sm text-muted-foreground">{m.zones_owner_trash_help({}, options)}</p>
+      ) : null}
       {savedZone ? (
         <section
           ref={outcomeRegion}
@@ -343,9 +366,6 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
             <strong lang={savedName?.lang ?? undefined}>{savedName?.text || m.zones_owner_unnamed({}, options)}</strong>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground">
-              {savedInTrash ? m.zones_owner_trash({}, options) : m.zones_owner_active({}, options)}
-            </span>
             <a
               className={cn(buttonVariants({ variant: 'outline' }), ownerControlClassName)}
               href={listHref(locale, { deleted: savedInTrash })}
@@ -392,9 +412,17 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
         <ZoneFeedback failure={reloadFailure} locale={locale} retryPending={busy} onRetry={() => void refresh()} />
       ) : null}
       {!visibleOutcome ? (
-        <p role="status">{m.zones_owner_loading({}, options)}</p>
+        <div role="status" className="space-y-4">
+          <span className="sr-only">{m.zones_owner_loading({}, options)}</span>
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+        </div>
       ) : visibleOutcome.kind !== 'ready' ? (
         <ZoneFeedback failure={visibleOutcome} locale={locale} onRetry={() => void refresh()} />
+      ) : currentZones.length === 0 && (input.cursor || visibleOutcome.page.next) ? (
+        <p role="status" className="py-4 text-muted-foreground">
+          {m.zone_directory_empty_page({}, options)}
+        </p>
       ) : currentZones.length === 0 ? (
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">
@@ -405,136 +433,148 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           </p>
         </section>
       ) : (
-        <section aria-labelledby="zones-owner-current-list" className="min-w-0 space-y-4">
-          <h2 id="zones-owner-current-list" className="text-xl font-semibold">
-            {input.deleted ? m.zones_owner_trash({}, options) : m.zones_owner_active({}, options)}
-          </h2>
-          <ul className="space-y-4" aria-labelledby="zones-owner-current-list">
-            {currentZones.map((zone) => {
-              const name = pickZoneName(zone, locale);
-              const title = name.text || m.zones_owner_unnamed({}, options);
-              const zoneLinks = zonePaths(locale, zone.id);
-              const expired = !zone.restoreUntil || Date.parse(zone.restoreUntil) <= now;
-              const visibility = {
-                private: m.zones_owner_private,
-                unlisted: m.zones_owner_unlisted,
-                public: m.zones_owner_public,
-              }[zone.visibility];
-              return (
-                <ContentItem
-                  key={zone.id}
-                  className="p-3 [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere] [&_[data-content-item-slot=metadata]]:min-w-0 [&_[data-content-item-slot=metadata]>span]:min-w-0 [&_[data-content-item-slot=metadata]>span]:max-w-full [&_[data-content-item-slot=actions]]:max-w-full [&>div]:sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)]"
-                  title={title}
-                  {...(name.lang ? { titleLang: name.lang } : {})}
-                  visual={
-                    <Avatar aria-hidden="true">
-                      {zone.avatar && <AvatarImage src={zoneImageSrc(zone.avatar)} alt="" />}
-                      <AvatarFallback className="text-foreground">{initials(title)}</AvatarFallback>
-                    </Avatar>
-                  }
-                  metadata={
+        <ul
+          className="divide-y divide-border"
+          aria-label={input.deleted ? m.zones_owner_trash({}, options) : m.zones_owner_active({}, options)}
+        >
+          {currentZones.map((zone) => {
+            const name = pickZoneName(zone, locale);
+            const title = name.text || m.zones_owner_unnamed({}, options);
+            const zoneLinks = zonePaths(locale, zone.id);
+            const expired = !zone.restoreUntil || Date.parse(zone.restoreUntil) <= now;
+            const VisibilityIcon = { private: LockKeyhole, unlisted: Link2, public: Globe2 }[zone.visibility];
+            const visibility = {
+              private: m.zones_owner_private,
+              unlisted: m.zones_owner_unlisted,
+              public: m.zones_owner_public,
+            }[zone.visibility];
+            return (
+              <ContentItem
+                key={zone.id}
+                className="px-1 [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere]"
+                {...(!input.deleted
+                  ? { href: zoneLinks.edit, primaryLinkLabel: m.zones_owner_configure_named({ title }, options) }
+                  : {})}
+                title={title}
+                {...(name.lang ? { titleLang: name.lang } : {})}
+                visual={
+                  <Avatar aria-hidden="true" className="mt-0.5 size-10 sm:size-12">
+                    {zone.avatar && <AvatarImage src={zoneImageSrc(zone.avatar)} alt="" />}
+                    <AvatarFallback className="text-foreground">{initials(title)}</AvatarFallback>
+                  </Avatar>
+                }
+                metadata={
+                  <>
+                    <span className="inline-flex items-center gap-1.5">
+                      <VisibilityIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                      {visibility({}, options)}
+                    </span>
+                    {!input.deleted && zone.navigation.length > 0 ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Files aria-hidden="true" className="size-3.5 shrink-0" />
+                        {m.rw_curation_visible_pages({ count: number.format(zone.navigation.length) }, options)}
+                      </span>
+                    ) : null}
+                    {input.deleted && zone.restoreUntil ? (
+                      <span className="[overflow-wrap:anywhere]">
+                        {m.zones_owner_deadline({}, options)}{' '}
+                        <time className="whitespace-normal" dateTime={zone.restoreUntil}>
+                          {new Intl.DateTimeFormat(locale, {
+                            dateStyle: 'medium',
+                            timeStyle: 'long',
+                            timeZone: 'UTC',
+                          }).format(new Date(zone.restoreUntil))}
+                        </time>
+                      </span>
+                    ) : null}
+                  </>
+                }
+                actions={
+                  input.deleted ? (
+                    <div className="flex max-w-full flex-wrap items-center gap-2">
+                      <Button
+                        className={ownerControlClassName}
+                        variant="outline"
+                        disabled={blocked || expired}
+                        onClick={(event) =>
+                          void submit(
+                            {
+                              id: zone.id,
+                              revision: zone.revision,
+                              key: crypto.randomUUID(),
+                              operation: 'restore',
+                            },
+                            settlementFocus.captureActivation(event, event.currentTarget),
+                            zone,
+                          )
+                        }
+                      >
+                        {busy && pending?.id === zone.id
+                          ? m.zones_owner_working({}, options)
+                          : m.zones_owner_restore({}, options)}
+                      </Button>
+                      {expired ? <span role="status">{m.zones_owner_expired({}, options)}</span> : null}
+                    </div>
+                  ) : (
                     <>
-                      <span>{visibility({}, options)}</span>
-                      {input.deleted && zone.restoreUntil ? (
-                        <span className="[overflow-wrap:anywhere]">
-                          {m.zones_owner_deadline({}, options)}{' '}
-                          <time className="whitespace-normal" dateTime={zone.restoreUntil}>
-                            {new Intl.DateTimeFormat(locale, {
-                              dateStyle: 'medium',
-                              timeStyle: 'long',
-                              timeZone: 'UTC',
-                            }).format(new Date(zone.restoreUntil))}
-                          </time>
-                        </span>
-                      ) : null}
-                    </>
-                  }
-                  actions={
-                    input.deleted ? (
-                      <div className="flex max-w-full flex-wrap items-center gap-2">
+                      <a
+                        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), ownerControlClassName)}
+                        href={zoneLinks.reader}
+                      >
+                        {m.zones_owner_open({}, options)}
+                      </a>
+                      <a className={cn(buttonVariants({ size: 'sm' }), ownerControlClassName)} href={zoneLinks.edit}>
+                        {m.zones_owner_configure({}, options)}
+                      </a>
+                      {duplicateLayout && !zone.deletedAt ? (
                         <Button
+                          type="button"
                           className={ownerControlClassName}
-                          variant="outline"
-                          disabled={blocked || expired}
-                          onClick={(event) =>
-                            void submit(
-                              {
-                                id: zone.id,
-                                revision: zone.revision,
-                                key: crypto.randomUUID(),
-                                operation: 'restore',
-                              },
-                              settlementFocus.captureActivation(event, event.currentTarget),
-                              zone,
-                            )
-                          }
-                        >
-                          {busy && pending?.id === zone.id
-                            ? m.zones_owner_working({}, options)
-                            : m.zones_owner_restore({}, options)}
-                        </Button>
-                        {expired ? <span role="status">{m.zones_owner_expired({}, options)}</span> : null}
-                      </div>
-                    ) : (
-                      <>
-                        <a className={cn(buttonVariants(), ownerControlClassName)} href={zoneLinks.edit}>
-                          {m.zones_owner_configure_named({ title }, options)}
-                        </a>
-                        <a
-                          className={cn(buttonVariants({ variant: 'outline' }), ownerControlClassName)}
-                          href={zoneLinks.reader}
-                        >
-                          {m.zones_owner_open({}, options)}
-                        </a>
-                        {duplicateLayout && !zone.deletedAt ? (
-                          <Button
-                            type="button"
-                            className={ownerControlClassName}
-                            variant="outline"
-                            disabled={blocked}
-                            onClick={() => {
-                              if (
-                                blocked ||
-                                (owner && (!owner.isCurrent(capture) || !owner.owns(outcome?.ownerObservation)))
-                              )
-                                return;
-                              setDuplicate({
-                                source: { id: zone.id, revision: zone.revision },
-                                name: name.text ? name : { text: title },
-                                admission: capture,
-                              });
-                            }}
-                          >
-                            {m.zones_duplicate_layout({}, options)}
-                          </Button>
-                        ) : null}
-                        <DeleteZone
-                          zone={zone}
-                          locale={locale}
+                          variant="ghost"
+                          size="sm"
                           disabled={blocked}
-                          captureActivation={settlementFocus.captureActivation}
-                          isCurrent={() => !owner || owner.isCurrent(capture)}
-                          onConfirm={(activation) =>
-                            void submit(
-                              {
-                                id: zone.id,
-                                revision: zone.revision,
-                                key: crypto.randomUUID(),
-                                operation: 'delete',
-                              },
-                              activation,
-                              zone,
+                          onClick={() => {
+                            if (
+                              blocked ||
+                              (owner && (!owner.isCurrent(capture) || !owner.owns(outcome?.ownerObservation)))
                             )
-                          }
-                        />
-                      </>
-                    )
-                  }
-                />
-              );
-            })}
-          </ul>
-        </section>
+                              return;
+                            setDuplicate({
+                              source: { id: zone.id, revision: zone.revision },
+                              name: name.text ? name : { text: title },
+                              admission: capture,
+                            });
+                          }}
+                        >
+                          {m.zones_duplicate_layout({}, options)}
+                        </Button>
+                      ) : null}
+                      <DeleteZone
+                        zone={zone}
+                        locale={locale}
+                        disabled={blocked}
+                        captureActivation={settlementFocus.captureActivation}
+                        isCurrent={() => !owner || owner.isCurrent(capture)}
+                        onConfirm={(activation) =>
+                          void submit(
+                            {
+                              id: zone.id,
+                              revision: zone.revision,
+                              key: crypto.randomUUID(),
+                              operation: 'delete',
+                            },
+                            activation,
+                            zone,
+                          )
+                        }
+                      />
+                    </>
+                  )
+                }
+              />
+            );
+          })}
+        </ul>
       )}
       {visibleOutcome?.kind === 'ready' && visibleOutcome.page.next ? (
         <a

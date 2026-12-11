@@ -116,3 +116,32 @@ test('uncertain address writes replay the original resource, head and idempotenc
     expect(retainSetupAttempt(result)).toBe(status === 503);
   }
 });
+
+test('address-only setup does not admit visibility or Context edits', async () => {
+  const { realm } = recording;
+  const paths: string[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      paths.push(path);
+      if (path === `/v1/realms/${realm.realmId}`) return Response.json({ realm });
+      if (path !== '/v1/viewerActions') throw new Error('Unexpected setup dependency');
+      return Response.json({
+        resources: [
+          {
+            type: 'community.realm',
+            id: realm.realmId,
+            viewerActions: [{ action: 'realm:manage', operations: ['realm_address.change'] }],
+          },
+        ],
+      });
+    },
+  });
+  expect(await readSetup(client, 'Bearer organizer', realm.realmId)).toMatchObject({
+    kind: 'ready',
+    realm: { id: realm.realmId, address: realm.address },
+    permitted: { address: true, settings: false },
+  });
+  expect(paths).toEqual([`/v1/realms/${realm.realmId}`, '/v1/viewerActions']);
+});

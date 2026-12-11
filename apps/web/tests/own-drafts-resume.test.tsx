@@ -242,7 +242,7 @@ test('browser writing stays separate until the person names it as the editor sou
       },
     });
     const expectedThreadHref = localizeHref(threadHref({ id: entry.threadId, title: entry.title }), { locale });
-    const expectedBoardHref = localizeHref(`/audiences/${encodeURIComponent(entry.board.id)}`, { locale });
+    const expectedBoardHref = localizeHref('/discussions', { locale });
     const inventoryLinks = [...fixture.host.querySelectorAll('a')];
     expect(inventoryLinks.find((link) => link.textContent === entry.title)?.getAttribute('href')).toBe(
       expectedThreadHref,
@@ -308,6 +308,7 @@ test('browser writing stays separate until the person names it as the editor sou
     await fixture.click(m.own_drafts_use_browser({}, { locale }));
     expect(fixture.host.textContent).toContain(m.own_drafts_browser_source({}, { locale: getLocale() }));
     expect(fixture.host.textContent).toContain('Independent browser body');
+    expect(fixture.window.document.activeElement?.textContent).toBe(m.own_drafts_browser_source());
     expect(fixture.host.textContent).not.toContain('Server-saved body');
     expect(writes).toHaveLength(0);
   } finally {

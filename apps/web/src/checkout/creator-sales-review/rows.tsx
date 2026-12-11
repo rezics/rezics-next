@@ -21,42 +21,55 @@ export function CreatorSalesReviewRows({ sales, locale, reading }: Props) {
       {sales.map((sale) => {
         const selected = reading.comparisonIds.includes(sale.orderId);
         return (
-          <ListRow key={sale.orderId} data-settlement={sale.settlement} className="min-w-0 space-y-3 py-4">
-            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-              <h2
-                id={`sale-title-${sale.orderId}`}
-                className="min-w-0 line-clamp-3 whitespace-pre-wrap break-words font-medium [overflow-wrap:anywhere]"
-              >
-                {sale.title}
-              </h2>
-              <p className="min-w-0 break-words font-serif text-lg tabular-nums">
-                {formatMinorAmount(locale, sale.currency, sale.unitAmountMinor, sale.moneyUnit, 'summary') ??
-                  m.statements_amount_unavailable()}{' '}
-                <span className="text-sm">{sale.currency.toUpperCase()}</span>
-              </p>
+          <ListRow
+            key={sale.orderId}
+            data-settlement={sale.settlement}
+            forceOverlay={reading.selectedId === sale.orderId}
+            className="@container/sale min-w-0 space-y-3 py-4"
+          >
+            <div className="grid min-w-0 gap-2 @min-[34rem]/sale:grid-cols-[minmax(0,1fr)_minmax(10rem,35%)] @min-[34rem]/sale:gap-6">
+              <div className="min-w-0 space-y-2">
+                <h2
+                  id={`sale-title-${sale.orderId}`}
+                  className="line-clamp-3 whitespace-pre-wrap text-lg leading-snug font-semibold wrap-anywhere"
+                >
+                  {sale.title}
+                </h2>
+                <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                  <dt className="sr-only">{m.orders_status_label()}</dt>
+                  <dd className="font-medium">{creatorSaleSettlementLabel(sale.settlement)}</dd>
+                  <dt className="sr-only">{m.order_ordered_at()}</dt>
+                  <dd className="text-muted-foreground tabular-nums">
+                    <time dateTime={sale.createdAt}>
+                      {new Intl.DateTimeFormat(locale, {
+                        dateStyle: 'medium',
+                        timeStyle: 'medium',
+                        timeZone: 'UTC',
+                      }).format(new Date(sale.createdAt))}{' '}
+                      UTC
+                    </time>
+                  </dd>
+                </dl>
+              </div>
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 @min-[34rem]/sale:block @min-[34rem]/sale:text-end">
+                <p className="text-base font-semibold wrap-anywhere tabular-nums">
+                  <span className="sr-only">{m.creator_sale_unit_price()} </span>
+                  <span>
+                    {formatMinorAmount(locale, sale.currency, sale.unitAmountMinor, sale.moneyUnit, 'summary') ??
+                      m.statements_amount_unavailable()}
+                  </span>{' '}
+                  {sale.moneyUnit && <span className="text-sm">{sale.currency.toUpperCase()}</span>}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {sale.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
+                </p>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground">
-              {sale.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
-            </p>
-            <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">{m.orders_status_label()}</dt>
-              <dd>{creatorSaleSettlementLabel(sale.settlement)}</dd>
-              <dt className="text-muted-foreground">{m.order_ordered_at()}</dt>
-              <dd>
-                <time dateTime={sale.createdAt}>
-                  {new Intl.DateTimeFormat(locale, {
-                    dateStyle: 'medium',
-                    timeStyle: 'medium',
-                    timeZone: 'UTC',
-                  }).format(new Date(sale.createdAt))}
-                </time>
-              </dd>
-            </dl>
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 disabled={!reading.sourceIsCurrent()}
                 variant="outline"
-                className="h-auto min-h-7 whitespace-normal"
+                className="h-auto min-h-10 whitespace-normal"
                 id={`inspect-sale-${sale.orderId}`}
                 aria-describedby={`sale-title-${sale.orderId}`}
                 aria-expanded={reading.selectedId === sale.orderId}
@@ -65,7 +78,7 @@ export function CreatorSalesReviewRows({ sales, locale, reading }: Props) {
               >
                 {m.creator_sale_inspect()}
               </Button>
-              <label className="inline-flex min-w-0 cursor-pointer items-center gap-3 text-sm">
+              <label className="inline-flex min-h-10 min-w-0 cursor-pointer items-center gap-3 text-sm">
                 <Checkbox
                   checked={selected}
                   disabled={!reading.sourceIsCurrent() || (!selected && full)}
@@ -79,7 +92,7 @@ export function CreatorSalesReviewRows({ sales, locale, reading }: Props) {
               </label>
             </div>
             {reading.selectedId === sale.orderId && (
-              <p className="text-sm text-muted-foreground">{m.creator_review_inspection_below()}</p>
+              <p className="text-sm text-muted-foreground xl:hidden">{m.creator_review_inspection_below()}</p>
             )}
           </ListRow>
         );

@@ -103,7 +103,7 @@ test('rendered lists, receipt destinations and benefit return links retain both 
     expect(failed.find((link) => link.pathname === '/en/orders')!.searchParams.get('cursor')).toBe(
       history.ordersCursor,
     );
-    expect(window.document.body.textContent).toContain(m.entitlements_retry());
+    expect(window.document.body.textContent).toContain(m.buyer_history_retry());
     expect(window.document.body.textContent).not.toContain(m.entitlements_empty());
   } finally {
     await window.happyDOM.close();

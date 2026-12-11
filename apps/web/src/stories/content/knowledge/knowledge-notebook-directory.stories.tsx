@@ -43,13 +43,33 @@ export const OpenNotebookAndRetry: Story = {
       prepareFixture={prepare}
     />
   ),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     const main = within(await canvas.findByRole('main'));
     await expect(await main.findByRole('heading', { level: 1, name: m.knowledge_navigation_heading() })).toBeVisible();
-    const { notebook } = notebookDirectoryExample;
+    const { notebook, placement } = notebookDirectoryExample;
+    await expect(await main.findByRole('combobox', { name: m.rw_knowledge_filter() })).toBeVisible();
+    await expect(main.queryByRole('link', { name: m.knowledge_private_create_kind() })).toBeNull();
     const link = await main.findByRole('link', {
       name: `${m.knowledge_navigation_open_notebook()}: ${notebook.title}`,
     });
     await expect(link).toHaveAttribute('href', `/${getLocale()}/knowledge/notebooks/${notebook.notebookId}`);
+    await userEvent.click(link);
+    const outline = within(await canvas.findByRole('main'));
+    await userEvent.click(await outline.findByRole('button', { name: m.knowledge_navigation_retry() }));
+    await expect(
+      await outline.findByRole('link', {
+        name: `${m.knowledge_navigation_open_document()}: ${placement.title}`,
+      }),
+    ).toHaveAttribute(
+      'href',
+      `/${getLocale()}/knowledge/notebooks/${notebook.notebookId}/documents/${placement.documentId}`,
+    );
+    await expect(outline.queryByText(m.rw_knowledge_manage())).toBeNull();
+    await userEvent.click(outline.getByRole('link', { name: m.knowledge_navigation_heading() }));
+    await expect(
+      await canvas.findByRole('link', {
+        name: `${m.knowledge_navigation_open_notebook()}: ${notebook.title}`,
+      }),
+    ).toBeVisible();
   },
 };

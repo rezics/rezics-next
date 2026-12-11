@@ -11,6 +11,8 @@ import {
   type GeoRow,
   type GeoSearch,
 } from '../../features/geography/model';
+import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
+import { layerLabel } from '../../features/geography/results';
 import { GeographyWorkspace } from '../../features/geography/workspace';
 import { m } from '../../paraglide/messages.js';
 import { parseSearch } from '../../router-search';
@@ -42,6 +44,7 @@ const rows: readonly GeoRow[] = [
     subjectId: venueSubject,
     label: venueLabel,
     kind: 'places',
+    description: 'Concert hall, exhibition space and outdoor plaza in Nangang District.',
     geometry: { type: 'Point', coordinates: [121.59, 25.05] },
   },
 ];
@@ -62,6 +65,7 @@ type GeographyStoryControls = {
   revoke: () => void;
   queries: GeoQuery[];
   denyCount: () => number;
+  delay: () => () => void;
 };
 const storyControls = new WeakMap<HTMLElement, GeographyStoryControls>();
 
@@ -71,6 +75,7 @@ function GeographyExample() {
   const [reader, setReader] = useState<Reader>('with-grant');
   const [denied, setDenied] = useState(false);
   const gate = useRef({ granted: true, denies: 0 });
+  const hold = useRef<Promise<void> | undefined>(undefined);
   const queries = useRef<GeoQuery[]>([]);
   const deny = useCallback(() => {
     gate.current.denies++;
@@ -84,6 +89,7 @@ function GeographyExample() {
     }),
     async query(query) {
       queries.current.push(query);
+      if (hold.current) await hold.current;
       if (!gate.current.granted) return { state: 'denied' };
       const { layer, subject, q } = query.search;
       const items = rows.filter(
@@ -138,6 +144,14 @@ function GeographyExample() {
           },
           queries: queries.current,
           denyCount: () => gate.current.denies,
+          delay: () => {
+            const gate = Promise.withResolvers<void>();
+            hold.current = gate.promise;
+            return () => {
+              hold.current = undefined;
+              gate.resolve();
+            };
+          },
         });
       }}
     >
@@ -168,8 +182,10 @@ const meta = {
   globals: { locale: 'en' },
   decorators: [
     (Story) => (
-      <PatternStory path="/geography">
-        <Story />
+      <PatternStory visitor="Signed In" path="/geography">
+        <LoadingFeedbackProvider label={m.geography_loading_results()}>
+          <Story />
+        </LoadingFeedbackProvider>
       </PatternStory>
     ),
   ],
@@ -205,8 +221,18 @@ async function mapContains(canvas: ReturnType<typeof within>, count: number) {
   return map;
 }
 
-function changeLayer(canvas: ReturnType<typeof within>, layer: GeoSearch['layer']) {
-  return userEvent.selectOptions(canvas.getByRole('combobox', { name: m.geography_layers() }), layer ?? 'all');
+async function changeLayer(canvas: ReturnType<typeof within>, layer: GeoSearch['layer']) {
+  const trigger = canvas.getByRole('combobox', { name: /Map layers/u });
+  await userEvent.click(trigger);
+  const option = await within(trigger.ownerDocument.body).findByRole('option', {
+    name: layerLabel(layer ?? 'all', 'en'),
+  });
+  await userEvent.click(option);
+}
+
+async function openSources(canvas: ReturnType<typeof within>) {
+  await userEvent.click(await canvas.findByText(m.geography_sources(), { selector: 'summary' }));
+  return canvas.findByRole('link', { name: 'City source record' });
 }
 
 function installDeviceLocation() {
@@ -286,14 +312,16 @@ export const BrowseAndReturn: Story = {
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
     (await canvas.findByRole('button', { name: cityResult })).focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('link', { name: 'City source record' })).toBeVisible();
+    await expect(await openSources(canvas)).toBeVisible();
     const directions = canvas.getByRole('link', { name: m.geography_directions(), exact: true }) as HTMLAnchorElement;
     expect(new URL(directions.href).searchParams.get('to')).toBe('25.04,121.55');
     const visit = controls.getAddress();
     await userEvent.click(await canvas.findByRole('button', { name: m.geography_view_area(), exact: true }));
     await waitFor(() => expect(controls.queries.at(-1)?.search.area).toBe(citySubject));
+    const follow = await canvas.findByRole('link', { name: m.rw_geography_follow() });
+    expect(follow.getAttribute('href')).toContain('area=' + citySubject);
     controls.goBack();
-    await canvas.findByRole('link', { name: 'City source record' });
+    await openSources(canvas);
     expect(controls.getAddress()).toBe(visit);
     await userEvent.click(canvas.getByRole('button', { name: m.geography_copy_link(), exact: true }));
     await waitFor(() => expect(copiedAddress).toBe(new URL(visit, window.location.origin).href));
@@ -310,7 +338,10 @@ export const BrowseAndReturn: Story = {
 };
 
 async function nearbyDevice(canvas: ReturnType<typeof within>) {
-  const nearby = await canvas.findByRole('group', { name: m.geography_nearby() });
+  const summary = await canvas.findByText(m.geography_nearby(), { selector: 'summary' });
+  const nearby = summary.closest('details');
+  if (!nearby) throw new Error('Missing nearby disclosure.');
+  if (!nearby.open) await userEvent.click(summary);
   return within(nearby).findByRole('button', { name: m.geography_device_location(), exact: true });
 }
 
@@ -371,5 +402,29 @@ export const DeviceLocationAndAccess: Story = {
     expect(controls.denyCount()).toBe(1);
     expect(canvas.queryByRole('group', { name: m.geography_map() })).toBeNull();
     expect(canvas.queryByRole('button', { name: cityResult })).toBeNull();
+  },
+};
+
+export const UpdateWhileReading: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const controls = activeControls(canvasElement);
+    await canvas.findByRole('button', { name: venueResult });
+    const release = controls.delay();
+    try {
+      await changeLayer(canvas, 'cities');
+      await canvas.findByRole('progressbar');
+      expect(canvas.getByText(venueLabel)).toBeVisible();
+      expect(canvas.getByText(m.rw_geography_updating())).toBeVisible();
+    } finally {
+      release();
+    }
+    await waitFor(() => expect(canvas.queryByText(venueLabel)).toBeNull());
+    expect(canvas.queryByRole('progressbar')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_geography_tools() }));
+    const body = within(canvasElement.ownerDocument.body);
+    await body.findByText(m.geo_annotations_title());
+    expect(body.queryByText(m.geography_adoptable())).toBeNull();
+    await userEvent.keyboard('{Escape}');
   },
 };

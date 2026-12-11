@@ -141,10 +141,10 @@ test('Creator scans offer price and status before expanding long titles', async 
       createElement(SubjectOffersView, { page: subjectPage, locale: 'en' }),
     );
     const subjectRow = document.querySelector('li')!;
-    expect(subjectRow.querySelector('h3')!.classList.contains('line-clamp-2')).toBe(true);
+    expect(subjectRow.classList.contains('[&_h3]:line-clamp-2')).toBe(true);
     const subjectScan = subjectRow.innerHTML.split('<details>')[0]!;
     expect(subjectScan).toContain('$12.99');
-    expect(subjectScan).toContain(m.creator_offers_active());
+    expect(subjectScan).toContain(m.benefit_heading());
     const review = subjectRow.querySelector('a')!;
     expect(review.getAttribute('href')).toBe(`/en/offers/${subjectOfferFixture.id}`);
     expect(review.textContent).toBe(subjectPage.kind === 'ready' ? subjectPage.offers[0]!.title : '');
@@ -156,7 +156,8 @@ test('Creator scans offer price and status before expanding long titles', async 
     expect(subjectRow.querySelector('details p')!.textContent).toBe(
       subjectPage.kind === 'ready' ? subjectPage.offers[0]!.title : '',
     );
-    expect(document.querySelector('button, form, a[href*="/entitlements"]')).toBeNull();
+    expect(document.querySelector('button[aria-pressed], form, a[href*="/entitlements"]')).toBeNull();
+    expect(subjectRow.querySelector('button')?.textContent).toBe(m.subject_choice_inspect());
     expect(calls).toHaveLength(4); // Expansion/navigation add no reads or mutations.
     expect(new URL(calls[3]!.url).searchParams.get('limit')).toBe('10');
   } finally {
