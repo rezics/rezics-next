@@ -100,3 +100,51 @@ test('Realm join and leave update only their publication-authority home and roll
   expect(afterLeave[0]!.epoch).not.toBe(afterRollback[0]!.epoch);
   expect(afterLeave[1]!.epoch).toBe(afterRollback[1]!.epoch);
 });
+
+test('the first two protected admissions share one member role without disclosing the Realm to an outsider', async () => {
+  const response = await driver.request({
+    actor: fixture.owner,
+    method: 'POST',
+    path: '/v1/realms',
+    key: key(crypto.randomUUID()),
+    body: { title: 'Protected Character readers', visibility: 'protected', contextId: fixture.contextId },
+  });
+  expect(response.status).toBe(201);
+  const { realm } = (await response.json()) as { realm: { realmId: string } };
+  const path = `/v1/realms/${realm.realmId}`;
+  const members = [fixture.member, fixture.subjectOwner];
+  const joined = await Promise.all(
+    members.map((member) =>
+      driver.request({
+        actor: fixture.owner,
+        method: 'POST',
+        path: `${path}/members`,
+        key: key(crypto.randomUUID()),
+        body: { accountId: member.id },
+      }),
+    ),
+  );
+  expect(joined.map(({ status }) => status)).toEqual([202, 202]);
+  await driver.settle();
+  const roles = await queryCommunityDatabase(
+    `SELECT subject_kind, subject_id, subject_role, grant_role FROM access.resource_role_grant
+     WHERE resource_id=$1 AND grant_role='community.realm.member' AND upper_inf(valid)`,
+    [realm.realmId],
+  );
+  expect(roles).toEqual([
+    {
+      subject_kind: 'identity',
+      subject_id: realm.realmId,
+      subject_role: 'member',
+      grant_role: 'community.realm.member',
+    },
+  ]);
+  for (const actor of members) {
+    expect((await driver.request({ actor, method: 'GET', path })).status).toBe(200);
+    const membership = await driver.request({ actor, method: 'GET', path: `${path}/members/me` });
+    expect(membership.status).toBe(200);
+    expect(await membership.json()).toMatchObject({ state: 'member' });
+  }
+  for (const actor of [fixture.outsider, null])
+    expect((await driver.request({ actor, method: 'GET', path })).status).toBe(404);
+});
