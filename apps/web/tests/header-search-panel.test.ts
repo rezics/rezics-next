@@ -372,7 +372,9 @@ test('the real controller server-renders one native GET query input and no extra
   );
   expect(inputCount(markup)).toBe(1);
   expect(markup).toContain('name="q"');
-  expect(markup).toContain('method="get" action="/en/search"');
+  const form = markup.match(/<form[^>]+>/)?.[0];
+  expect(form).toContain('method="get"');
+  expect(form).toContain('action="/en/search"');
   expect(markup).not.toContain('aria-label="Ask"');
   expect(markup).not.toContain('disabled=""');
 });
@@ -386,9 +388,11 @@ test('before hydration the single GET field is reachable at phone width without 
     ),
   );
   expect(inputCount(html)).toBe(1);
-  expect(html).toContain('method="get" action="/zh-Hant/search"');
+  const form = html.match(/<form[^>]+>/)?.[0];
+  expect(form).toContain('method="get"');
+  expect(form).toContain('action="/zh-Hant/search"');
   expect(html).toContain('data-native-search="true"');
-  expect(html.match(/<form[^>]+>/)?.[0]).not.toMatch(/(?:^| )hidden[ "]/);
+  expect(form).not.toMatch(/(?:^| )hidden[ "]/);
   expect(html.match(/<button[^>]+class="header-search-trigger[^>]*>/)?.[0]).toMatch(/ hidden[ "]/);
 });
 
