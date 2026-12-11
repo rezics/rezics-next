@@ -3,7 +3,6 @@ import { fromPlainText } from '@rezics/document';
 import * as reads from '../../src/content/reads.ts';
 import readChain from '../../src/content/read-chain.sql';
 import type { HostedSubjectCatalogueItem } from '../../src/content/hosted-catalogue-subject-model.ts';
-import { anchorRoute } from '../../src/route/route.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 
@@ -37,48 +36,23 @@ function bodyProbes(start: number) {
 beforeAll(async () => {
   f = await hostedChaptersFixture();
   const source = await f.native.thread('published', fromPlainText('Book opening'));
-  const scheme = await f.native.command('/v1/subjects', {
-    type: 'skos:ConceptScheme',
+  const {
+    subject: { id: subject },
+  } = await f.native.command('/v1/subjects', {
+    type: 'schema:Book',
     labels: { en: 'Hosted Books' },
   });
-  const subjectKey = (() => {
-    let key = crypto.randomUUID();
-    while (
-      anchorRoute(f.native.system.routeKey, `${f.native.author.actor.accountId}\nsubject.create\n${key}`) !==
-      f.native.board.route
-    )
-      key = crypto.randomUUID();
-    return key;
-  })();
-  const createdSubject = await f.native.call(
-    'POST',
-    '/v1/subjects',
-    {
-      type: 'skos:Concept',
-      labels: { en: 'Hosted Books' },
-      statements: {
-        'skos:inScheme': [
-          {
-            property: { id: 'skos:inScheme' },
-            value: { type: 'value', content: scheme.subject.id },
-          },
-        ],
-      },
-    },
-    { key: subjectKey },
-  );
-  expect(createdSubject.status).toBe(201);
-  const subject = createdSubject.value.subject.id as string;
   const createBook = async (visibility: 'published' | 'protected'): Promise<Book> => {
     const { thread } = await f.native.command('/v1/threads', {
       title: `${visibility} Subject Book`,
       body: fromPlainText('Catalogue opening'),
       licence: 'MIT',
       subjectIds: [subject],
-      boardId: f.native.board.id,
+      placeId: f.native.realm.realmId,
       visibility,
     });
-    const occurrenceId = f.newOccurrenceId();
+    await f.projectSubjectThread(thread.id);
+    const occurrenceId = f.newOccurrenceIdFor(thread.firstPost.id);
     const structure = await f.native.command('/v1/hostedCatalogues', {
       postId: thread.firstPost.id,
       threadId: thread.id,

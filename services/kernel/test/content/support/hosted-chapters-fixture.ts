@@ -51,7 +51,7 @@ export async function hostedChaptersFixture() {
         { key },
       );
       if (created.status !== 201) throw new Error(`Hosted discovery Subject creation failed (${created.status})`);
-      const id = created.value.id as string;
+      const id = created.value.subject.id as string;
       if (routeOf(id) !== expectedRoute) throw new Error('Hosted discovery Subject did not use its selected route');
       if (partitionOf(routeOf(id)!) === excludedPartition)
         throw new Error('Hosted discovery Subject did not use its selected partition');

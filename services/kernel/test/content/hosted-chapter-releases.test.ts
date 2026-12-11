@@ -309,7 +309,7 @@ test('only activation releases a prepared language and exact reader authorizatio
   })();
   await f.native.command(
     '/v1/posts/' + target.postId + ':revokeRevisionDisclosure',
-    { disclosureId: consent.disclosureId },
+    { disclosureId: consent.disclosureId, catalogueId: a.work.catalogueId, target },
     200,
   );
   expect((await page([work])).items).toEqual([]);

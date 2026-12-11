@@ -126,7 +126,10 @@ test('subject discovery SQL seeks indexed threads and same-route post subject id
   expect(pageSql).toContain('content.subject_thread');
   expect(pageSql).toContain('hosted_catalogue');
   expect(pageSql).toContain('= ANY (r.subject_ids)');
-  expect(pageSql).toContain('hosted_placement');
+  expect(pageSql).toContain('content.hosted_version_revision publication');
+  expect(pageSql).toContain('content.hosted_tree_snapshot_version snapshot');
+  expect(pageSql).toContain('publication.revision_id=c.publication_id');
+  expect(pageSql).toContain('snapshot.placement_count>0');
   expect(pageSql).toContain("p.visibility = 'published'");
 });
 
