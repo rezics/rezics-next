@@ -415,7 +415,16 @@ test('authored Book birth confirms one native name and captures its full erasure
     try {
       const refused = await request('POST', '/v1/subjects', rejectedInput, key);
       expect(refused.status).toBe(500);
-      expect(refusedTrace.records.filter(({ statement: sql }) => scopedSeal(sql))).toHaveLength(1);
+      const seals = refusedTrace.records.filter(({ statement: sql }) => scopedSeal(sql));
+      expect(seals).toHaveLength(1);
+      const checked = seals[0]!;
+      const settlement = refusedTrace.records
+        .slice(refusedTrace.records.indexOf(checked) + 1)
+        .filter(({ connectionId }) => connectionId === checked.connectionId)
+        .map(({ statement: sql }) => sql);
+      expect(settlement).toContain('ROLLBACK');
+      expect(settlement).not.toContain('SET CONSTRAINTS ALL IMMEDIATE');
+      expect(settlement).not.toContain('COMMIT');
       const bookCount = await admin.query(
         'SELECT count(*)::int AS count FROM semantic.subject WHERE canonical_name=$1',
         [rejectedName],
