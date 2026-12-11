@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { completedFrontiers, seedActivityFrontiers, seedRetiredFrontiers } from './support/activity-history.ts';
 import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import {
@@ -48,6 +49,7 @@ async function explain(pool: Pool, execution: SqlExecution, relation: string, sc
       JSON.stringify({
         relation,
         scale,
+        completed: relation.endsWith('episode') ? 0 : completedFrontiers,
         keys: scan['Actual Loops'],
         rows: scan['Actual Rows'],
         filter,
@@ -146,12 +148,8 @@ test('conversation selection stays indexed as history grows and reopens after a 
           await pool.query('ANALYZE content.conversation_activity_episode');
           await explain(pool, threads[0]!, 'conversation_activity_episode', scale);
         } else {
-          await pool.query(
-            `INSERT INTO content.conversation_activity_board_frontier
-                 (route, board_id, generation, source_epoch, source_position, source_event_seq, complete)
-               SELECT $1, id, 1, 1, 1, 0, true FROM unnest($2::uuid[]) AS id`,
-            [route, ids],
-          );
+          if (scale === 256) await seedRetiredFrontiers(pool, route);
+          await seedActivityFrontiers(pool, route, ids, false);
           await pool.query('ANALYZE content.conversation_activity_board_frontier');
           await explain(pool, policies[0]!, 'conversation_activity_board_frontier', scale);
         }

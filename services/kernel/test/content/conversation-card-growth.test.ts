@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { completedFrontiers, seedActivityFrontiers, seedRetiredFrontiers } from './support/activity-history.ts';
 import { fromPlainText } from '@rezics/document';
 import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
 import {
@@ -283,7 +284,7 @@ function makePopulation(): Population {
     revisionIds: Array.from({ length: limit }, () => newId(contentRoute)),
     historyPostIds: Array.from({ length: limit }, () => newId(sourceRoute)),
     transactionIds: Array.from({ length: limit }, () => randomUUID()),
-    boardIds: Array.from({ length: limit }, () => newId(sourceRoute)),
+    boardIds: Array.from({ length: limit }, () => newId(contentRoute)),
   };
 }
 
@@ -355,13 +356,8 @@ async function grow(axis: Axis, population: Population, start: number, scale: nu
       [routeOf(boardId), boardId, ids, transactions],
     );
   } else {
-    await database.admin.query(
-      `INSERT INTO content.conversation_activity_board_frontier
-         (route, board_id, generation, source_epoch, source_position, source_event_seq, complete)
-       SELECT $1, item.board_id, 1, 1, 1, 0, false
-         FROM unnest($2::uuid[]) AS item(board_id)`,
-      [sourceRoute, population.boardIds.slice(start, scale)],
-    );
+    if (start === 0) await seedRetiredFrontiers(database.admin, contentRoute);
+    await seedActivityFrontiers(database.admin, contentRoute, population.boardIds.slice(start, scale), false);
   }
   if (axis === 'unrelated-content')
     await database.admin.query('ANALYZE content.thread, content.post, content.revision, content.subject_thread');
@@ -661,6 +657,7 @@ test.serial(
             JSON.stringify({
               axis,
               scale,
+              completedFrontiers,
               rows: cost.rows,
               blocks: cost.blocks,
               sql: measurement.poolQueries,
