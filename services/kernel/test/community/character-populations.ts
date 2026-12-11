@@ -1,6 +1,7 @@
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
+import { holderKeys } from '../../src/semantic/link-keys.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { placement, type SeedRange, type SeedTarget } from '../support/growth.ts';
 
@@ -54,7 +55,7 @@ function references(route: number, characterId: string, sourceRoute: number) {
         present: true,
         recorded_transaction_id: transaction,
         source_type: type,
-        order_key: 'zzzz' + id,
+        order_key: holderKeys(facts, type).name,
       },
     ],
   };

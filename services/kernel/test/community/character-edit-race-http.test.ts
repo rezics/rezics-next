@@ -24,6 +24,11 @@ import { communities, seedWorkReferences } from './character-populations.ts';
 
 afterAll(closeCommunityDrivers);
 
+const intensive = process.env.REZICS_CHARACTER_READERSHIP === '1';
+const offers = intensive ? 360 : 24;
+const intervalMs = intensive ? 10 : 25;
+const permits = 12;
+
 test('independent editorial submissions race on the observed Global head without copying facts into dependent pages', async () => {
   const driver = await createCommunityDriver();
   const { owner, subjectOwner, outsider } = await driver.provision();
@@ -110,37 +115,48 @@ test('independent editorial submissions race on the observed Global head without
     const prior = await readCharacter(driver, characterId);
     expect(prior.statements[aliasProperty]!.map(({ id }) => id)).toEqual([statementId]);
     let confirmed: string | undefined;
-    const readings: { start: number; id: string }[] = [];
+    const readings: { start: number; end: number; id: string; context: string }[] = [];
+    let active = 0;
+    let peak = 0;
     // Diagnostic arrivals, independent of completion. Keep every offer in the score.
-    const plan = Array.from({ length: 24 }, (_, i) => {
+    const plan = Array.from({ length: offers }, (_, i) => {
       const context = i % 3 === 0 ? GLOBAL_CONTEXT : i % 3 === 1 ? inherited : local;
       return {
         name: context === GLOBAL_CONTEXT ? 'Global guest' : context === inherited ? 'Inherited guest' : 'Local owner',
-        dueMs: 25 * i,
+        dueMs: intervalMs * i,
         budgetMs: 100,
         run: async () => {
           const start = performance.now();
           const expected = confirmed;
-          const subject = await readCharacter(
-            driver,
-            characterId,
-            context === local ? owner : null,
-            context,
-            context === local ? 'en' : 'zh-Hant',
-          );
-          const facts = subject.statements[aliasProperty]!;
-          expect(facts).toHaveLength(1);
-          expect(facts[0]!.references).toEqual(prior.statements[aliasProperty]![0]!.references);
-          if (context === local) expect(facts[0]!.id).toBe(statementId);
-          else {
-            if (expected) expect(facts[0]!.id).toBe(expected);
-            readings.push({ start, id: facts[0]!.id });
+          peak = Math.max(peak, ++active);
+          try {
+            const subject = await readCharacter(
+              driver,
+              characterId,
+              context === local ? owner : null,
+              context,
+              context === local ? 'en' : 'zh-Hant',
+            );
+            const facts = subject.statements[aliasProperty]!;
+            expect(facts).toHaveLength(1);
+            expect(facts[0]!.references).toEqual(prior.statements[aliasProperty]![0]!.references);
+            if (context === local) expect(facts[0]!.id).toBe(statementId);
+            else if (expected) expect(facts[0]!.id).toBe(expected);
+            readings.push({ start, end: performance.now(), id: facts[0]!.id, context });
+          } finally {
+            active--;
           }
         },
       };
     });
     const offset = observer.records.length;
-    const observed = replayJourneys(plan, 25, 12);
+    const startCpu = process.cpuUsage();
+    const startWall = performance.now();
+    const observed = replayJourneys(plan, 25, permits);
+    // On the high-readership run collect the standing reading first. Keep arrivals
+    // running during the two edits and leave two thirds of the window for readers.
+    if (intensive) await Bun.sleep(Math.max(0, startWall + (offers * intervalMs) / 3 - performance.now()));
+    const editAtMs = performance.now() - startWall;
     const choices = await Promise.all(
       alternatives.map(async (candidate) => {
         const result = await submit(candidate, adoption.head);
@@ -149,18 +165,75 @@ test('independent editorial submissions race on the observed Global head without
       }),
     );
     const rows = await observed;
+    const wallMs = performance.now() - startWall;
+    const cpu = process.cpuUsage(startCpu);
+    const appCpuMs = (cpu.system + cpu.user) / 1000;
+    const occupiedMs = rows.reduce(
+      (total, row) =>
+        row.completedMs === null || row.dispatchedMs === null ? total : total + row.completedMs - row.dispatchedMs,
+      0,
+    );
     const sql = observer.records.length - offset;
     const score = scoreJourneys(rows);
     const first = choices.find(({ status }) => status === 200);
     const stale = choices.find(({ status }) => status === 409);
-    console.info('character-conflict', JSON.stringify({ extra, score, sql, choices, rows }));
+    const observedFacts = [GLOBAL_CONTEXT, inherited, local].map((context) => {
+      const seen = readings.filter((item) => item.context === context);
+      const after = first ? seen.filter(({ start }) => start >= first.ack) : [];
+      return {
+        context,
+        seen: seen.length,
+        original: seen.filter(({ id }) => id === statementId).length,
+        afterAck: after.length,
+        firstPostAckMs: after.length ? Math.min(...after.map(({ end }) => end - first!.ack)) : null,
+      };
+    });
+    console.info(
+      'character-conflict',
+      JSON.stringify({
+        extra,
+        offers,
+        intervalMs,
+        editAtMs,
+        score,
+        sql,
+        choices,
+        observedFacts,
+        permits,
+        peak,
+        wallMs,
+        appCpuMs,
+        occupiedMs,
+        occupancy: occupiedMs / (permits * wallMs),
+        observations: rows.map(({ name, dueMs, dispatchedMs, completedMs, error }) => [
+          name,
+          dueMs,
+          dispatchedMs,
+          completedMs,
+          error ?? null,
+        ]),
+      }),
+    );
+    expect(rows).toHaveLength(offers);
+    expect(peak).toBeLessThanOrEqual(permits);
     expect(rows.flatMap(({ error }) => (error ? [error] : []))).toEqual([]);
     expect(first).toBeDefined();
     expect(stale?.code).toBe('stale_editorial_head');
-    for (const { start, id } of readings) {
-      if (start >= first!.ack) expect(id).toBe(first!.candidate);
+    for (const { start, id, context } of readings) {
+      if (context === local) expect(id).toBe(statementId);
+      else if (start >= first!.ack) expect(id).toBe(first!.candidate);
       else expect([statementId, first!.candidate]).toContain(id);
     }
+    const witness = (submitted: Awaited<ReturnType<typeof submit>>) =>
+      Promise.all(
+        [GLOBAL_CONTEXT, inherited, local].map(async (context) => {
+          const subject = await readCharacter(driver, characterId, outsider, context);
+          const ids = subject.statements[aliasProperty]!.map(({ id }) => id);
+          expect(ids).toEqual([context === local ? statementId : submitted.candidate]);
+          return { context, id: ids[0], afterAckMs: performance.now() - submitted.ack };
+        }),
+      );
+    const winnerWitness = await witness(first!);
     // A fresh human decision against the actual winner is a different command.
     const recovery = performance.now();
     const current = await list();
@@ -171,15 +244,7 @@ test('independent editorial submissions race on the observed Global head without
     const resolved = await submit(stale!.candidate, current.adoption.head);
     const recoverySql = observer.records.length - recoveryOffset;
     expect(resolved.status).toBe(200);
-    const visible = await Promise.all(
-      [GLOBAL_CONTEXT, inherited, local].map(async (context) => {
-        const subject = await readCharacter(driver, characterId, outsider, context);
-        expect(subject.statements[aliasProperty]!.map(({ id }) => id)).toEqual([
-          context === local ? statementId : resolved.candidate,
-        ]);
-        return performance.now() - resolved.ack;
-      }),
-    );
+    const recoveryWitness = await witness(resolved);
     const work = await readCharacter(driver, workId);
     expect(work.statements['schema:character']![0]!.value.content).toBe(characterId);
     const drainStart = performance.now();
@@ -195,7 +260,8 @@ test('independent editorial submissions race on the observed Global head without
         recoveryMs: resolved.ack - recovery,
         adoptionMs: resolved.ms,
         recoverySql,
-        firstAfterAckMs: visible,
+        winnerWitness,
+        recoveryWitness,
         drainMs,
       }),
     );

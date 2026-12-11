@@ -90,8 +90,13 @@ holds the Character, first linked work and first Realm fixed as communities, inb
 discussion posts and reaction slots grow independently. The [concurrent editing test](../../test/community/character-edit-race-http.test.ts)
 races two reviewed selections against the same Global head while guests read Global and inherited facts and the
 Realm owner reads a local selection. It repeats the same decisions with 4,096 more publications and references,
-charges every scheduled read and verifies conflict recovery against the observed winner. The 100 ms read budget
-in this mounted diagnostic is separate from public network qualification.
+counts every scheduled read and verifies the public facts after both the winner and the independent recovery.
+The default case schedules 24 offers at 25 ms intervals. Set `REZICS_CHARACTER_READERSHIP=1` on its managed
+Kernel check to schedule 360 offers at 10 ms intervals with equal shares for the three readings and 12 reader
+permits. In that diagnostic the two writers start one third of the way through the schedule. The receipt
+separates dispatch delay, completed service time, elapsed wall time, reader permit occupancy and process CPU.
+Process CPU covers the test and mounted application. PostgreSQL and worker CPU remain outside that number.
+The provisional 100 ms diagnostic budget is separate from public network qualification.
 
 ## Public Realm discovery
 

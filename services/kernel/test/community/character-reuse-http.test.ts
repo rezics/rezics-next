@@ -111,42 +111,59 @@ test('a visitor can read a cited Character before two independent Realms adopt i
     const samples: number[][] = [];
     const pageStatements: Record<string, number> = {};
 
-    for (let i = 0; i < 12; i++) {
-      const offset = observer.records.length;
-      const start = performance.now();
-      const entry = await readCharacter(driver, characterId);
-      const middle = performance.now();
-      const boundary = observer.records.length;
-      const directory = await readDirectory();
-      const end = performance.now();
-      expect(directory).toEqual({ realms: expected, next: null });
-      const directorySql = observer.records.slice(boundary);
-      const headReads = directorySql.filter(({ statement }) => statement === readPublication['~standard'].query.text);
-      const realmReads = directorySql.filter(({ statement }) => statement === readRealm['~standard'].query.text);
-      expect(headReads).toHaveLength(realms.length);
-      expect(realmReads).toHaveLength(2 * realms.length);
-      const pageStart = performance.now();
-      const pageOffset = observer.records.length;
-      await openPage();
-      samples.push([
-        middle - start,
-        boundary - offset,
-        end - middle,
-        directorySql.length,
-        performance.now() - pageStart,
-        observer.records.length - pageOffset,
-      ]);
-      // Keep source names only. Never record a statement's parameters, viewer or cursor.
-      for (const { statement } of observer.records.slice(pageOffset)) {
-        const source = /\/\*file='([^']+)'\*\//.exec(statement)?.[1];
-        const name = source
-          ? decodeURIComponent(source)
-          : (/^\s*(begin|commit|rollback|set)\b/i.exec(statement)?.[1]?.toUpperCase() ?? 'inline');
-        pageStatements[name] = (pageStatements[name] ?? 0) + 1;
+    const offered = 12;
+    let started = 0;
+    try {
+      while (started < offered) {
+        started++;
+        const offset = observer.records.length;
+        const start = performance.now();
+        const entry = await readCharacter(driver, characterId);
+        const middle = performance.now();
+        const boundary = observer.records.length;
+        const directory = await readDirectory();
+        const end = performance.now();
+        expect(entry).toEqual(original);
+        expect(directory).toEqual({ realms: expected, next: null });
+        const directorySql = observer.records.slice(boundary);
+        const headReads = directorySql.filter(({ statement }) => statement === readPublication['~standard'].query.text);
+        const realmReads = directorySql.filter(({ statement }) => statement === readRealm['~standard'].query.text);
+        expect(headReads).toHaveLength(realms.length);
+        expect(realmReads).toHaveLength(2 * realms.length);
+        const pageStart = performance.now();
+        const pageOffset = observer.records.length;
+        await openPage();
+        samples.push([
+          middle - start,
+          boundary - offset,
+          end - middle,
+          directorySql.length,
+          performance.now() - pageStart,
+          observer.records.length - pageOffset,
+        ]);
+        // Keep source names only. Never record a statement's parameters, viewer or cursor.
+        for (const { statement } of observer.records.slice(pageOffset)) {
+          const source = /\/\*file='([^']+)'\*\//.exec(statement)?.[1];
+          const name = source
+            ? decodeURIComponent(source)
+            : (/^\s*(begin|commit|rollback|set)\b/i.exec(statement)?.[1]?.toUpperCase() ?? 'inline');
+          pageStatements[name] = (pageStatements[name] ?? 0) + 1;
+        }
       }
-      expect(entry).toEqual(original);
+    } finally {
+      console.info(
+        'character-reuse',
+        JSON.stringify({
+          adoptionCount: realms.length,
+          offered,
+          started,
+          failed: started - samples.length,
+          unissued: offered - started,
+          samples,
+          pageStatements,
+        }),
+      );
     }
-    console.info('character-reuse', JSON.stringify({ adoptionCount: realms.length, samples, pageStatements }));
   };
   await sample();
   const adopt = async (title: string) => {
@@ -162,6 +179,15 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   const second = await adopt('Character archive');
   // Pause the first visible publication inside the directory snapshot to test both final checks.
   const [one, two] = first.realm.realmId < second.realm.realmId ? [first, second] : [second, first];
+  const firstPage = await readDirectory('?limit=1');
+  expect(firstPage.realms.map(({ id }) => id)).toEqual([one.realm.realmId]);
+  expect(firstPage.next).toBeString();
+  const continuation = `?limit=1&cursor=${encodeURIComponent(firstPage.next!)}`;
+  const lastPage = await readDirectory(continuation);
+  expect(lastPage.realms.map(({ id }) => id)).toEqual([two.realm.realmId]);
+  expect(lastPage.next).toBeNull();
+  await characterRequest(driver, { method: 'GET', actor: outsider, path: directoryPath + continuation }, 400);
+
   const changeDuringAdmission = async (mutation: () => Promise<void>) => {
     const hold = observer.hold({ statement: readPublication['~standard'].query.text }, 'after');
     const inFlight = readDirectory('?limit=1');
@@ -341,6 +367,35 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   await visibleAlias(GLOBAL_CONTEXT, candidate);
   await visibleAlias(one.realm.contextId, candidate);
   await visibleAlias(two.realm.contextId, statementId);
+  const selectedPage = async (realm: Realm, expected: string, adopted: boolean) => {
+    const { result, ms, sql } = await measured(() =>
+      characterRequest<{
+        context: unknown;
+        reads: Record<string, { status: number; body?: { subject?: Subject } }>;
+      }>(driver, {
+        method: 'POST',
+        actor: null,
+        path: '/v1/pages:read',
+        body: { target: { subject: characterId, realm: realm.realmId }, languages: ['zh-Hant'] },
+      }),
+    );
+    const context = adopted ? realm.contextId : GLOBAL_CONTEXT;
+    const population = adopted ? { kind: 'realm', id: realm.realmId, title: realm.title } : { kind: 'global' };
+    expect(result.context).toEqual({ id: context, population });
+    const entry = Object.values(result.reads).find(
+      ({ status, body }) => status === 200 && body?.subject?.id === characterId,
+    )?.body?.subject;
+    expect(entry?.context).toBe(context);
+    expect(entry?.statements[aliasProperty]?.map(({ id }) => id)).toEqual([expected]);
+    expect(entry?.statements[aliasProperty]?.[0]?.references).toEqual([citation]);
+    const wire = JSON.stringify(result);
+    expect(wire).not.toContain(privateDiscussion.title);
+    if (!adopted)
+      for (const hidden of [realm.realmId, realm.title, realm.contextId]) expect(wire).not.toContain(hidden);
+    console.info('character-selected', JSON.stringify({ adopted, pinned: expected === statementId, ms, sql }));
+  };
+  await selectedPage(one.realm, candidate, true);
+  await selectedPage(two.realm, statementId, true);
   const shelf = async (realm: Realm) => {
     const { items } = await characterRequest<{ items: { summary: { id: string } }[] }>(driver, {
       actor: null,
@@ -366,6 +421,8 @@ test('a visitor can read a cited Character before two independent Realms adopt i
     404,
   );
   expect(await shelf(one.realm)).toEqual([]);
+  await selectedPage(one.realm, candidate, false);
+  await selectedPage(two.realm, statementId, true);
   expect(await shelf(two.realm)).toEqual([characterId]);
   await visibleAlias(GLOBAL_CONTEXT, candidate);
   await visibleAlias(two.realm.contextId, statementId);
