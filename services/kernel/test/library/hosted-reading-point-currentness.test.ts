@@ -169,8 +169,8 @@ test('point resume and metadata bind saved and empty results to the current owne
   expect(saved.status).toBe(200);
 
   const partitionNo = partitionOf(ownerRoute);
-  const accountBefore = await f.native.pool.query<{ state: string; minimum_authn_epoch: string }>(
-    'SELECT state,minimum_authn_epoch::text FROM access.account WHERE route=$1 AND account_id=$2',
+  const accountBefore = await f.native.pool.query<{ state: string }>(
+    'SELECT state FROM access.account WHERE route=$1 AND account_id=$2',
     [ownerRoute, ownerId],
   );
   const partitionBefore = await f.native.pool.query<{ write_state: string; moved_to: string | null }>(
@@ -192,11 +192,10 @@ test('point resume and metadata bind saved and empty results to the current owne
     ]);
   const restorePartition = async () => updatePartition(partition.write_state, partition.moved_to);
   const restoreAccount = async () =>
-    f.native.pool.query('UPDATE access.account SET state=$3,minimum_authn_epoch=$4 WHERE route=$1 AND account_id=$2', [
+    f.native.pool.query('UPDATE access.account SET state=$3 WHERE route=$1 AND account_id=$2', [
       ownerRoute,
       ownerId,
       account.state,
-      account.minimum_authn_epoch,
     ]);
   try {
     const resumePending = ownerRead(getPath);
@@ -305,21 +304,9 @@ test('point resume and metadata bind saved and empty results to the current owne
     });
     expect(bodyReads.count()).toBe(0);
 
-    const floorPending = ownerRead(getPath);
+    const revokedPending = ownerRead(metadataPath);
     await controlled.waitForCalls(5);
     await controlled.calls[4]!.finish(async () => {
-      await f.native.pool.query('UPDATE access.account SET minimum_authn_epoch=$3 WHERE route=$1 AND account_id=$2', [
-        ownerRoute,
-        ownerId,
-        BigInt(f.native.system.actors.other.actor.authnEpoch) + 1n,
-      ]);
-    });
-    expect((await floorPending).status).toBe(403);
-    await restoreAccount();
-
-    const revokedPending = ownerRead(metadataPath);
-    await controlled.waitForCalls(6);
-    await controlled.calls[5]!.finish(async () => {
       await f.native.pool.query("UPDATE access.account SET state='suspended' WHERE route=$1 AND account_id=$2", [
         ownerRoute,
         ownerId,
@@ -329,22 +316,35 @@ test('point resume and metadata bind saved and empty results to the current owne
     await restoreAccount();
 
     const movedPending = ownerRead(getPath);
-    await controlled.waitForCalls(7);
-    await controlled.calls[6]!.finish(async () => {
+    await controlled.waitForCalls(6);
+    await controlled.calls[5]!.finish(async () => {
       await updatePartition('moved', 'hosted-reading-point-test');
     });
     expect((await movedPending).status).toBe(503);
     await restorePartition();
 
     const fencedPending = ownerRead(metadataPath);
-    await controlled.waitForCalls(8);
-    await controlled.calls[7]!.finish(async () => {
+    await controlled.waitForCalls(7);
+    await controlled.calls[6]!.finish(async () => {
       await updatePartition('fenced', null);
     });
     expect((await fencedPending).status).toBe(503);
-  } finally {
-    await restoreAccount();
     await restorePartition();
+
+    // Raising the authentication floor permanently retires this fixture credential.
+    const floorPending = ownerRead(getPath);
+    await controlled.waitForCalls(8);
+    await controlled.calls[7]!.finish(async () => {
+      await f.native.pool.query('UPDATE access.account SET minimum_authn_epoch=$3 WHERE route=$1 AND account_id=$2', [
+        ownerRoute,
+        ownerId,
+        BigInt(f.native.system.actors.other.actor.authnEpoch) + 1n,
+      ]);
+    });
+    expect((await floorPending).status).toBe(403);
+  } finally {
+    await restorePartition();
+    await restoreAccount();
     await bodyReads.restore();
     controlled.restore();
   }
