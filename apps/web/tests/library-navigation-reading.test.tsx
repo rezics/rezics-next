@@ -107,7 +107,10 @@ test.each([390, 1280])(
     await act(async () => user.keyboard('{Enter}'));
     await frames();
     const surface = await within(document.body).findByRole('dialog', { name: m.library_nav_selector() });
-    expect(document.querySelectorAll('[data-library-destinations]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-library-navigation]')).toHaveLength(1);
+    expect(surface.querySelectorAll('[data-library-pin-shortcuts] [data-library-pin]')).toHaveLength(3);
+    const destinations = [...surface.querySelectorAll('a')].map((link) => link.href);
+    expect(new Set(destinations).size).toBe(destinations.length);
     expect(
       [...surface.querySelectorAll<HTMLElement>('[data-library-pin]')].map((row) => row.dataset.libraryPin),
     ).toEqual(pins.pins.map((pin) => pin.collectionId));
@@ -151,5 +154,47 @@ test.each([390, 1280])(
     await act(async () => user.click(destination));
     await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(pins.next).toBe('unread-next-page');
+  },
+);
+
+test.each([390, 1280])(
+  'the personal page exposes each pin once and keeps tools separate from state filters at %ipx',
+  async (width) => {
+    window.happyDOM.setWindowSize({ width, height: 900 });
+    setLocale('en', { reload: false });
+    const user = userEvent.setup({ document });
+    root = createRoot(host);
+    const state = { id: 'reading', membershipKind: 'dynamic', builtinKind: 'state', builtinLabels: { en: 'Reading' } };
+    const currentHref = '/en/library?type=schema%3ABook&state=planned&cursor=private';
+    await act(async () =>
+      root!.render(
+        <LibraryNavigation current="tracked" currentHref={currentHref} pins={pins} collections={[state]} locale="en" />,
+      ),
+    );
+    const trigger = within(host).getByRole('button', {
+      name: `${width === 390 ? m.library_nav_tracked_entries() : m.library_more()} ${m.library_nav_selector()}`,
+    });
+    expect(host.querySelectorAll('[data-library-pin]')).toHaveLength(width === 390 ? 0 : 8);
+    expect(host.querySelector('[data-library-destination="reading"]')).toBeNull();
+    trigger.focus();
+    await act(async () => user.keyboard('{Enter}'));
+    await frames();
+    const menu = await within(document.body).findByRole('dialog', { name: m.library_nav_selector() });
+    const shortcuts = width === 390 ? menu : host;
+    expect(shortcuts.querySelectorAll('[data-library-pin-shortcuts] [data-library-pin]')).toHaveLength(
+      width === 390 ? 3 : 8,
+    );
+    const current = shortcuts.querySelector('a[aria-current="page"]')!;
+    expect(current.getAttribute('href')).toBe(currentHref);
+    expect(document.querySelectorAll('a[href*="cursor=private"]')).toHaveLength(1);
+    expect(document.querySelectorAll('a[href="/en/library/collections"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-library-pin]')).toHaveLength(9);
+    expect(within(menu).getByRole('link', { name: 'Reading' }).getAttribute('href')).toBe('/en/collections/reading');
+    expect(within(menu).getByRole('link', { name: m.library_insights_title() }).getAttribute('href')).toBe(
+      '/en/library/insights',
+    );
+    expect(within(menu).queryByRole('link', { name: m.library_progress_heading() })).toBeNull();
+    await act(async () => user.keyboard('{Escape}'));
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   },
 );

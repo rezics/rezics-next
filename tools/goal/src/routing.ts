@@ -1,4 +1,4 @@
-import { isAgentCli, pinnedModelProfile, requireOriginalProofProfile } from './agents.ts';
+import { DEFAULT_CODEX_MODEL, isAgentCli, pinnedModelProfile, requireOriginalProofProfile } from './agents.ts';
 import { readFileSync } from 'node:fs';
 import type { Brief, Effort, Profile, TaskClass } from './types.ts';
 import { defaultPolicy, type ControlPolicy } from './policy.ts';
@@ -108,6 +108,25 @@ export function parseRouting(value: unknown, policy = defaultPolicy.routing): Ro
 export function readRouting(file: string, policy: ControlPolicy['routing'] = defaultPolicy.routing): RoutingTable {
   return parseRouting(JSON.parse(readFileSync(file, 'utf8')), policy);
 }
+/** Check the effective dispatch policy separately from parsing archived and explicitly versioned tables. */
+export function checkAutomaticRouting(table: RoutingTable): void {
+  function check(profile: Profile, field: string): void {
+    if (profile.cli !== 'codex' || profile.model !== DEFAULT_CODEX_MODEL)
+      throw new Error(`${field} must select Codex ${DEFAULT_CODEX_MODEL} for automatic dispatch`);
+  }
+  for (const name of ROUTED_CLASSES) {
+    const route = table.classes[name];
+    check(route.first, `classes.${name}.first`);
+    route.fallbacks?.forEach((profile, index) => check(profile, `classes.${name}.fallbacks[${index}]`));
+  }
+  table.experiments.forEach((experiment, index) => {
+    if (experiment.open)
+      experiment.profiles.forEach((profile, slot) => check(profile, `experiments[${index}].profiles[${slot}]`));
+  });
+  check(table.consultation, 'consultation');
+  if (table.consultation.effort !== 'medium') throw new Error('consultation.effort must be medium');
+}
+
 /** A retry keeps its attempt's profile while that has quota; otherwise it reroutes as a new task of its class would. */
 export function retryFallbacks(table: RoutingTable, taskClass: TaskClass): Profile[] {
   if (taskClass === 'mechanical') return [];
@@ -145,7 +164,7 @@ export function routeTask(
   }
   if (brief.researchers?.length)
     throw new Error('researchers must be dispatched by the backlog as an independent research group');
-  // A brief may pin a provider model and effort, for example a deep research question on Sol max beside a Terra copy.
+  // Explicit model and effort pins bypass experiments and retain their original provider.
   if (brief.model !== undefined) {
     const profile = pinnedModelProfile(brief.model, brief.effort, table.classes[taskClass].first);
     return { taskClass, profile, tableVersion: table.version, experiment: null };

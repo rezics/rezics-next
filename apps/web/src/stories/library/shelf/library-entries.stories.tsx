@@ -1,3 +1,4 @@
+import { openLibraryMenu, phoneLibrary } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { userEvent, within, waitFor } from 'storybook/test';
@@ -52,7 +53,6 @@ export const SignedIn: Story = {
 export const ExposureOpen: Story = exposureStory(pagePaths['library-entries']);
 export const ExposureClosed: Story = exposureStory(pagePaths['library-entries'], true);
 
-// UNRUN: the route harness owns real filter navigation, while the connected pattern owns row interactions.
 export const StateFilterCleared: Story = {
   name: 'Owner, state filter cleared',
   render: () => (
@@ -73,7 +73,7 @@ export const StateFilterCleared: Story = {
     await canvas.findByRole('heading', { name: m.library_tracked_entries_state({ status }) });
     const clear = await canvas.findByRole('link', { name: m.library_clear_state() });
     await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
-    await expect(canvas.getByText(m.library_filtered_by({ status }))).toBeVisible();
+    await expect(context.canvasElement.querySelector('[data-shelf-state-filter]')).toHaveTextContent(status);
     await userEvent.click(clear);
     await expect(await canvas.findByRole('heading', { name: m.library_tracked_entries() })).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.library_clear_state() })).toBeNull();
@@ -252,10 +252,12 @@ export const TypeSelected: Story = {
     const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_types_heading() }));
     await userEvent.click(await dialog.findByRole('button', { name: m.library_types_next() }));
     await userEvent.click(await dialog.findByRole('link', { name: movieLabel() }));
-    await expect(await canvas.findByText(m.library_type_filtered({ type: movieLabel() }))).toBeVisible();
+    await expect(
+      await canvas.findByRole('button', { name: m.library_type_action({ type: movieLabel() }) }),
+    ).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.library_type_clear() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/library?orderBy=lastActivity&direction=desc&layout=list&size=l`,
+      `/${getLocale()}/library?layout=list&size=l`,
     );
   },
 };
@@ -327,14 +329,7 @@ async function enterLinkOrButton(control: HTMLElement) {
 }
 
 async function openLibraryDestinations(canvasElement: HTMLElement) {
-  const main = within(await within(canvasElement).findByRole('main'));
-  const trigger = await main.findByRole('button', {
-    name: `${m.library_nav_tracked_entries()} ${m.library_nav_selector()}`,
-  });
-  await enterLinkOrButton(trigger);
-  return within(
-    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.library_nav_selector() }),
-  );
+  return within(await openLibraryMenu(canvasElement, m.library_nav_tracked_entries()));
 }
 
 export const OwnerProgressRoundTrip: Story = {
@@ -401,7 +396,8 @@ export const OwnerProgressWithheld: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const destinations = await openLibraryDestinations(context.canvasElement);
-    await expect(await destinations.findByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
+    const shortcuts = phoneLibrary() ? destinations : within(context.canvasElement);
+    await expect(await shortcuts.findByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -416,6 +412,49 @@ export const OwnerProgressWithheld: Story = {
 function mountedShelfRows(canvasElement: HTMLElement) {
   return canvasElement.querySelectorAll('[data-personal-library-shelf-focus] :is(tbody > tr, [data-slot="list-row"])');
 }
+
+export const StateSelector: Story = {
+  name: 'Filter a movie shelf by keyboard and return to the same view',
+  beforeEach: () => memberShelf('populated'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/library?type=schema%3AMovie&orderBy=createdAt&direction=asc&layout=list&size=l"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const movie = await main.findByRole('link', { name: 'The Last Tram' });
+    const trigger = await main.findByRole('button', {
+      name: `${m.library_shelf_address_state()} ${m.library_state_all()}`,
+    });
+    await enterLinkOrButton(trigger);
+    const menu = await within(document.body).findByRole('navigation', { name: m.library_shelf_address_state() });
+    await expect(menu.querySelectorAll('a')).toHaveLength(6);
+    await expect(menu.querySelector('[aria-current="page"]')).toHaveTextContent(m.library_state_all());
+    const planned = menu.querySelector<HTMLAnchorElement>('a[href*="state=planned"]')!;
+    await expect(planned).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library?type=schema%3AMovie&state=planned&orderBy=createdAt&direction=asc&layout=list&size=l`,
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(movie).toBeVisible();
+    await enterLinkOrButton(trigger);
+    const reopened = await within(document.body).findByRole('navigation', { name: m.library_shelf_address_state() });
+    await enterLinkOrButton(reopened.querySelector<HTMLAnchorElement>('a[href*="state=planned"]')!);
+    const clear = await main.findByRole('link', { name: m.library_clear_state() });
+    await expect(clear).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library?type=schema%3AMovie&orderBy=createdAt&direction=asc&layout=list&size=l`,
+    );
+    await expect(await main.findByRole('link', { name: 'The Last Tram' })).toBeVisible();
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => expect(main.queryByRole('link', { name: m.library_clear_state() })).toBeNull());
+    await expect(await main.findByRole('link', { name: 'The Last Tram' })).toBeVisible();
+  },
+};
 
 export const MemberSparse: Story = {
   name: 'Owner, 3 entries',

@@ -138,10 +138,14 @@ The shared navigation pattern is `Patterns/Navigation/Contributions` (public lea
 
 ## Current workspace navigation
 
-Decision: Book, Studio and Knowledge declare `ShellContextNavigation({ label, children })` from
-`shell/contextual-navigation.tsx` inside their existing route, reader and data providers. The shell places that
-one current region after global links and before Following, in the expanded desktop sidebar or the existing open
-phone navigation Menu. Reading and editing stay in the center canvas without another route sidebar.
+Declare `ShellContextNavigation` inside the route's permission, reader and data providers. By default, the
+expanded sidebar and open phone Menu place this region between global links and Following. Set `workspace`
+when the task needs dedicated navigation. The admitted region then takes the full rail or drawer. Include
+a way back to the source page. Leaving the workspace, losing access or placing the contents in the document
+restores browse links. Keep one sidebar and the current form or editor in the main canvas.
+
+The account menu opens Accounts, Settings and Studio directly. Extra destinations appear in its Account tools
+disclosure under their own admission rules. Settings owns personal preferences and has no appended tools index.
 
 The declaration portals its children from the consumer's React tree; the shell stores only live owner identities
 and the admitted host, never navigation elements, callbacks carrying private data or copied reader state. The

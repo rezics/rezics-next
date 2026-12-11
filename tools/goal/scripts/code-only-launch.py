@@ -143,7 +143,7 @@ def publish(state, rec):
         row = {key: rec[key] for key in ("id", "manager", "goal", "identity", "worktree")}
         row.update(phase="writing", ownedPaths=rec["ownedPaths"], unit=rec["unit"],
                    profile={"cli": rec["cli"], "pool": rec["pool"], "model": rec["model"],
-                            "effort": "max", "serviceTier": "default"},
+                            "effort": rec["effort"], "serviceTier": "default"},
                    source=rec.get("source"))
         rows.append(row)
     atomic_json(state / "code-only-writers.json", {"version": 1, "writers": rows})
@@ -436,7 +436,7 @@ def launch(args):
     path = record_path(state, name)
     rec = {"schema": 1, "id": name, "mode": "code-only", "manager": args.manager, "goal": args.goal,
            "cli": pool["cli"], "pool": args.pool, "poolLimit": pool_limit,
-           "model": args.model, "effort": "max",
+           "model": args.model, "effort": "high",
            "serviceTier": "default", "state": "preparing", "createdAt": now(),
            "worktree": str(tree_root / name), "branch": "code-only/" + name, "ownedPaths": claims,
            "sourceCheckout": str(base), "mainCheckout": str(main),
@@ -547,7 +547,7 @@ def writer(value):
                                REZICS_CODE_ONLY_RECORD=str(path))
             environment.pop("NOTIFY_SOCKET", None)
             command = [rec["command"], "exec", "--json", "--ignore-user-config", "-m", rec["model"],
-                       "-c", 'model_reasoning_effort="max"', "-c", 'service_tier="default"',
+                       "-c", 'model_reasoning_effort=' + json.dumps(rec["effort"]), "-c", 'service_tier="default"',
                        "-c", "features.multi_agent=false", "-c", "features.multi_agent_v2=false",
                        "-c", "project_doc_max_bytes=0", "-c", 'web_search="disabled"',
                        "--dangerously-bypass-approvals-and-sandbox", "-C", rec["worktree"], "--", "-"]
@@ -648,7 +648,7 @@ def main():
         start.add_argument("--" + name, required=True)
     start.add_argument("--pool", required=True)
     start.add_argument("--path", action="append", required=True)
-    start.add_argument("--model", default="gpt-6.1-sol")
+    start.add_argument("--model", default="gpt-6.3-astra")
     start.add_argument("--worktree-root")
     for name in ("run", "finish", "checkpoint"):
         action = actions.add_parser(name)

@@ -108,14 +108,14 @@ Track allowance per landed outcome and useful product line by Goal, task class a
 handoffs, build on accepted source and change the approach after equivalent failures. Follow controller retry
 limits, routes and pacing. Compare profiles on matched accepted work before changing a default.
 
-Use the routed profile for ambiguous debugging, design, shared contracts, security and money. Exact edits or familiar
-wiring may use `gpt-6-luna`. Reserve higher effort for a bounded need. Use existing tools for deterministic placement,
-result delivery and deduplication.
+Use the [project model](../../.codex/config.toml) for every new assignment and retry. Pass it explicitly to
+native App chats. Use medium effort for routine implementation and verification, low for mechanical edits,
+high for design and diagnosis, and xhigh for complex contracts or failure recovery. Narrow the brief before
+escalating effort. Reuse evidence and automate deterministic work.
 
 Use bounded controller retries for capacity errors and ambiguous usage limits with fresh allowance. Use Standard Codex
 tier (`serviceTier: "default"`) and obtain maintainer permission for Fast. Prefer the eligible pool with the earliest
-reset when work is ready. Honor reserves, pauses and host limits. Keep account settings private. Keep authorized Grok
-research in the unit worktree and measure its usage separately.
+reset when work is ready. Honor reserves, pauses and host limits. Keep account settings private.
 
 ## Incident method
 
