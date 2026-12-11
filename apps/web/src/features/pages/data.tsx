@@ -90,7 +90,8 @@ import {
   type Sources,
   type Stmt,
 } from './shared';
-import { DocumentValue, LanguageTag, SPOILER_PROPERTY, SpoilerGate, type ValueLabels } from './values';
+import { DocumentValue } from './document-value';
+import { LanguageTag, SPOILER_PROPERTY, SpoilerGate, type ValueLabels } from './values';
 import type { PublicationOverlayReading } from './subject-metadata';
 
 type CoreMessages = {

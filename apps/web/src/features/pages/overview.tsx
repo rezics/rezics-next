@@ -71,7 +71,8 @@ import {
 } from './shared';
 import { statementDocument } from './documents';
 import { readPublicSubjectDocument } from './subject-queries';
-import { DocumentValue, LanguageTag, SpoilerGate, type ValueLabels } from './values';
+import { DocumentValue } from './document-value';
+import { LanguageTag, SpoilerGate, type ValueLabels } from './values';
 import { DescriptionPassage, SubjectPassage } from './subject-passage';
 import {
   createSubjectTextRetryController,

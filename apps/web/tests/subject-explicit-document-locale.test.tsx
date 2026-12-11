@@ -6,7 +6,7 @@ import type { DocumentSnapshot } from '@rezics/document';
 import recorded from '../src/kernel/recorded/subject.json';
 import { PublishedPresentationPage } from '../src/features/pages/presentation-preview-view';
 import { subjectPageMessages } from '../src/features/pages/route-support';
-import { DocumentValue } from '../src/features/pages/values';
+import { DocumentValue } from '../src/features/pages/document-value';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 

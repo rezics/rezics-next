@@ -1365,6 +1365,13 @@ the primary destination; absent identity fields have no identifier fallback. Exc
 at 160 Unicode code points on a grapheme boundary. No row ratings are shown. Until dev regenerates the client,
 `home-feed-read.ts` adds only these optional summary fields to the generated response type.
 
+When Discovery is ready, the browser skips the fallback catalogue renderer. If Discovery is unavailable,
+the Worker still renders the native lists and links into the document and the browser loads their interactions
+on demand. A feed card's language tag, spoiler control and vote read have no dependency on rich text editing.
+The kind picker requests at most eight admitted kinds at a time. The Worker attaches descriptions only for those
+kinds, so changing the locale within the window preserves language selection without transferring a definitions
+release to every visitor.
+
 One ordered list preserves the producer's stable item identities, deduplication, source order and original
 signed frontier. Next replaces the current page rather than accumulating DOM or cached pages. Changing
 Home/Following discards the previous cursor. A source can be ready, preparing, unavailable or not requested;
