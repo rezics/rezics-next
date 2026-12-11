@@ -104,7 +104,10 @@ test('My Zones list trash and starter creation are a real owner-to-reader produc
   expect(new URL(zonePaths('ja', created.zone.id).reader, 'https://site.invalid').search).toBe('');
   expect(api.calls.every((call) => call.authorization === 'Bearer synthetic-viewer')).toBe(true);
   expect(starterChoices).toHaveLength(8);
-  for (const starter of starterChoices) expect(Object.keys(starter.labels).sort()).toEqual([...UI_LOCALES].sort());
+  for (const starter of starterChoices) {
+    expect(Object.keys(starter.labels).sort()).toEqual([...UI_LOCALES].sort());
+    expect(starter.routes).toEqual(copyStarter(starter.id)!.pages.map(({ route }) => route));
+  }
   expect(copyStarter('book')!.labels.ja).not.toBe(input.labels.ja);
   expect(copyStarter('__proto__')).toBeUndefined();
   for (const locale of UI_LOCALES) {

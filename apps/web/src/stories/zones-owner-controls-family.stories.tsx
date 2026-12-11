@@ -77,7 +77,9 @@ function ControlsExample({
         <div dir={rtl ? 'rtl' : 'ltr'} lang={locale} className="min-w-0 space-y-10">
           <ZonesOwnerWorkspace
             locale={locale}
-            input={{ deleted, cursor: 'opaque+/previous==' }}
+            input={
+              example === 'empty' || example === 'empty-trash' ? { deleted } : { deleted, cursor: 'opaque+/previous==' }
+            }
             outcome={outcome}
             {...(owner ? { owner } : {})}
             onChange={async (command, capture) => {

@@ -94,7 +94,15 @@ export function zonesFixture(scenario: Scenario = 'list') {
     if (scenario === 'missing') return reply({ code: 'not_found' }, 404);
     if (scenario === 'invalid')
       return reply(
-        { code: 'invalid_request', errors: [{ pointer: '/configuration/labels/en', code: 'invalid_format' }] },
+        {
+          code: 'invalid_request',
+          errors: [
+            {
+              pointer: `/configuration/labels/${(body as { configuration?: { primaryLanguage?: string } })?.configuration?.primaryLanguage ?? 'en'}`,
+              code: 'invalid_format',
+            },
+          ],
+        },
         400,
       );
     if (scenario === 'unavailable') return reply({ code: 'dependency_unavailable' }, 503);
@@ -104,12 +112,17 @@ export function zonesFixture(scenario: Scenario = 'list') {
     let zone: OwnedZone;
     if (url.pathname === '/v1/zones' && request.method === 'POST') {
       const input = body as {
-        configuration: { labels: OwnedZone['labels']; primaryLanguage?: OwnedZone['primaryLanguage'] };
+        configuration: {
+          labels: OwnedZone['labels'];
+          primaryLanguage?: OwnedZone['primaryLanguage'];
+          pages: { route: string }[];
+        };
         visibility: OwnedZone['visibility'];
       };
       zone = {
         ...fixtureZone(),
         labels: input.configuration.labels,
+        navigation: input.configuration.pages.map(({ route }) => ({ route })),
         ...(input.configuration.primaryLanguage ? { primaryLanguage: input.configuration.primaryLanguage } : {}),
         visibility: input.visibility,
         revision: '1',
