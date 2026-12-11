@@ -465,21 +465,19 @@ UTF-8 bytes, and the reader keeps at most eight cursor addresses plus its curren
 
 ## Create a catalogue subject
 
-`/{locale}/catalogue/new` is the generic initial-terms form, discoverable in the ordinary subject header's
-content action slot. It offers the existing header search and search page first; opening a matching subject keeps
-that existing identity. Creation never merges identities or assigns a client-generated subject ID.
+The ordinary Subject header links to [catalogue creation](catalogue-editing.md#choosing-a-creation-page).
+The directory, active Type choices, match search and generic initial terms and facts belong to
+[direct identity intake](catalogue-editing.md#browser-flow-direct-generic-identity-intake). Opening a matching
+Subject keeps its existing identity. Creation never merges identities or assigns a client-generated Subject ID.
 
 The ordinary creation entry remains an SSR anchor to its existing destination. It needs an explicit 44px target
 on phones and coarse pointers, full label wrapping and visible focus through the complete creation journey,
 without editing frozen generated button variants. The [quality finding](research/quality-round3-backlog.md#catalogue-entry-make-the-linked-creation-action-a-real-phone-control)
 is source-only geometry evidence, not a measured current visual result or a separate link-repair delivery.
 
-The form reads the active immutable definition release through the shared release helpers. Its Type choices and
-localized help come from emitted metadata and the existing language fallback. Work, edition and release remain
-different objects. The data-language tags on names, descriptions and aliases are independent of the interface
-language. One name is required per entered language; descriptions and newline-separated aliases are optional.
-This route creates initial terms only, with no manufactured statement, citation, custom Type publication, Type
-migration or post-create term-update API. Later field contributions use their separate editor.
+The data-language tags on names, descriptions and aliases are independent of the interface language.
+One name is required per entered language. Descriptions and newline-separated aliases are optional.
+Later field contributions use their separate editor.
 
 Submission uses the generated `POST /v1/subjects` ItemInputSchema body and the existing session BFF, CSRF check
 and native idempotency key. A confirmed response means **created**, not a pending proposal: initial facts are
