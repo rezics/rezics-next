@@ -19,6 +19,8 @@ import { prepareHostedPublicationPoint, type HostedPublicationPointPreparation }
 import type { HostedPointSelectionReads, HostedPublicationPointInput } from './hosted-publication-point-selection.ts';
 import { commitHostedVersionPublicationPoint } from './hosted-version-publication-write.ts';
 import { HostedVersionPublicationWriteError } from './hosted-version-publication-write-model.ts';
+import { recordHostedChapterReleases } from './hosted-chapter-release-store.ts';
+import { prepareHostedChapterReleases, type ReleaseEvidence } from './hosted-chapter-release-eligibility.ts';
 import { snapshot } from './reads.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
 import { commitHostedDirectSelection } from './hosted-direct-selection.ts';
@@ -142,7 +144,10 @@ export async function prepareHostedPublicationPointCommand(
   const namespaceId = newId(route);
   const preparedByTime = new WeakMap<
     AuthoritativeTime,
-    HostedPublicationPointPreparation & { languageRows: readonly HostedLanguageSnapshotRow[] | null }
+    HostedPublicationPointPreparation & {
+      releaseEvidence: ReleaseEvidence | null;
+      languageRows: readonly HostedLanguageSnapshotRow[] | null;
+    }
   >();
   const authorization: CommandAuthorization = {
     ...base,
@@ -159,6 +164,17 @@ export async function prepareHostedPublicationPointCommand(
         HOSTED_PLACEMENT_LIMIT,
       );
       await validateHostedChapterAttachments(deps, languages.placements, { actor, deadline: context.deadline });
+      const releaseEvidence = languages.rows.length
+        ? await prepareHostedChapterReleases(
+            deps,
+            catalogueId,
+            initial.thread_id,
+            namespaceId,
+            [],
+            languages.rows,
+            context.deadline,
+          )
+        : null;
       // Mint current write authority after selection and foreign attachment reads.
       const evidence = await base.prepare!(attempt);
       const frozen = new Map(
@@ -182,6 +198,7 @@ export async function prepareHostedPublicationPointCommand(
       preparedByTime.set(attempt.time, {
         ...prepared,
         selection,
+        releaseEvidence,
         languageRows: prepared.selection.changedPlacements.some(
           (placement) => placement.kind === 'chapter' && placement.bodyLanguages !== undefined,
         )
@@ -248,6 +265,12 @@ export async function publishHostedPublicationPoint(
 
       const prepared = command.prepared(time);
       await prepared.final(tx);
+      const releases = [
+        ...prepared.selection.changedPlacements.flatMap((entry) =>
+          entry.kind === 'chapter' ? [{ occurrenceId: entry.occurrenceId, language: '' }] : [],
+        ),
+        ...((await prepared.releaseEvidence?.(tx)) ?? []),
+      ];
       try {
         await commitHostedVersionPublicationPoint(tx, {
           catalogueId,
@@ -264,6 +287,7 @@ export async function publishHostedPublicationPoint(
             revisionId,
             prepared.languageRows,
           );
+        await recordHostedChapterReleases(tx, catalogueId, { publicationId: revisionId }, releases);
       } catch (error) {
         if (error instanceof HostedVersionPublicationWriteError) throw new RevisionPreconditionError();
         throw error;
@@ -331,6 +355,7 @@ async function mutate(
   };
   const base = hostedPostAuthorization(deps, actor, threadId, catalogueId, context, receipt);
   const prepared = new WeakMap<AuthoritativeTime, readonly OrderedHostedPlacement[]>();
+  const releaseEvidence = new WeakMap<AuthoritativeTime, ReleaseEvidence>();
   const preparedLanguages = new WeakMap<AuthoritativeTime, readonly HostedLanguageSnapshotRow[] | null>();
   const authorization: CommandAuthorization = {
     ...base,
@@ -375,6 +400,18 @@ async function mutate(
           languageRows = languages.rows;
           placements = freezeHostedChapterLanguageNamespaces(placements, revisionId);
         }
+        releaseEvidence.set(
+          attempt.time,
+          await prepareHostedChapterReleases(
+            deps,
+            catalogueId,
+            threadId,
+            revisionId,
+            placements,
+            languageRows,
+            context.deadline,
+          ),
+        );
       }
       // Attachment currentness can outlast Access evidence. Mint the write
       // proof afterward; transactional authorization still rechecks authority.
@@ -404,6 +441,7 @@ async function mutate(
     deps.pool,
     { ...commandOptions, authorization },
     async (tx, { transactionId, time }) => {
+      const releases = await releaseEvidence.get(time)?.(tx);
       const current = await hostedCatalogue(tx, catalogueId, true);
       // Preconditions belong after the receipt seam: a committed exact retry survives later edits.
       if (mutation.kind === 'create') {
@@ -449,6 +487,7 @@ async function mutate(
       const languageRows = preparedLanguages.get(time);
       if (mutation.kind === 'publish' && languageRows != null)
         await commitHostedChapterLanguageNamespace(tx, catalogueId, revisionId, revisionId, languageRows);
+      if (releases) await recordHostedChapterReleases(tx, catalogueId, { publicationId: revisionId }, releases);
       const value = { catalogueId, revisionId };
       return {
         value,
