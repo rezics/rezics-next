@@ -5,6 +5,7 @@ import type { Account, CommunityDriver, Fixture, Method, Realm } from '../../../
 import { newId, routeOf } from '../../src/route/route.ts';
 import {
   closeCommunityDrivers,
+  communityFixtureRuntime,
   createCommunityDriver,
   queryCommunityDatabase,
   restartWorker,
@@ -100,7 +101,17 @@ async function json<T>(response: Response, status: number): Promise<T> {
   return response.json() as Promise<T>;
 }
 const pathOf = (realm: Realm) => `/v1/realms/${realm.realmId}/publications`;
-const snapshot = () => queryCommunityDatabase<{ name: string; versions: Buffer }>(snapshotSql);
+// The table set stays fixed in this isolated database. Reuse only the plan,
+// taking a fresh statement snapshot on both sides of every refusal.
+async function snapshot() {
+  const { pool } = communityFixtureRuntime().system.database;
+  return (
+    await pool.query<{ name: string; versions: Buffer }>({
+      name: 'publication_persona_versions_v1',
+      text: snapshotSql,
+    })
+  ).rows;
+}
 
 async function identity() {
   return (await snapshot()).filter(
