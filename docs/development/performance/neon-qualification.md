@@ -8,10 +8,10 @@ Both arms used the 750/150/100 scheduled mix, durable PostgreSQL
 and both publishers. The release target remains 750/150/100
 correct per second. The earlier 741.85 Detail/s was measured
 in an isolated Detail fixture with four local listeners.
-The composed A run at `60784750c85a7` returned
-111.85/8.00/1.05 timely correct originals per second. Its original
-stock Subject job reused the exhausted engine scan in fenced pass two.
-[Current single-A result](#mixed-qualification-with-the-retained-stock-engine-cut) ·
+The composed A run at `27e45c9568a36b` returned
+121.60/9.50/1.35 timely correct originals per second with the current
+Book FINAL peer packet and paid-window settlement.
+[Current single-A result](#single-a-mix-with-paid-window-settlement) ·
 [Matched single-A result](#matched-a-result-for-book-dispatch-queue-charges) ·
 [Historical workload differences](#historical-detail-and-mixed-baselines) ·
 [Proposal decisions and progress](neon-proposals.md) ·
@@ -5691,6 +5691,131 @@ Keep missing proofs on the ordinary recovery path until their
 semantics are established. Reuse this trace to price the experiment.
 [FINAL trace reducer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/grade-book-final-attempts.py) ·
 [FINAL transaction attribution](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/book-final-attempts.json)
+
+#### Settle the paid retained window before resolving a changed rank
+
+`27e45c9568a36b` settles the already dispatched first window once
+the current publication, original observation, page, live reference,
+execution and first-window claim qualify. A moved or unavailable
+rank cut leaves the page open with the completed execution as its
+tail, the exact saved work and released first-window claim. Completion
+becomes visible to the caller only after commit acknowledgement.
+
+When both cuts belong to the same allocation and lineage, compare all
+four lane tips. A forward advance with no backward lane goes directly
+to the ordinary bounded interval resolver. A missing cut, scope-only
+change or other mismatch can still try the stable seal without writing
+the paid window again. Missing custody or publication evidence takes
+the existing recovery path. Each result still needs the current rank,
+Access and Source FINAL proof before it can return a cursor.
+
+The earlier C trace records 46 standalone window completions
+overlapping the offer for 1,414.174 SQL-ms. The later stable-seal
+attempts account for another 3,562.713 SQL-ms after subtracting the
+peer reads covered by the previous packet. Removing all of those
+exchanges would save at most 4,976.887 SQL-ms in that fixed trace
+under unchanged timings, or 5.23% of first-page permit occupancy.
+The trace has statement names and times. It cannot tell which saved
+windows would supply a forward lane witness.
+
+C `mxizhmba-ef68f79b` passed the selected native withdrawal and
+custody case on `27e45c9568a36b`. It checked a forward lane advance,
+an unproved lane comparison, the saved execution and released claim,
+and the stable, occupied and mismatched parent controls. The separate
+HTTP case stopped at assertion 170 with a 503 before ranking. Its
+injection advanced the lane during dispatch. `e373e8dafffbb` moves
+that injection to the closing transaction and fixes two type
+conversions in the test. The selected C compiler then reported no
+diagnostics in the changed files. The HTTP case returned an exact
+first page and left the string-keyed setup injection unused.
+B `mxj04hg1-4d98fc0c` reached the named closing read on
+`4a722e8f1f8de`. The fixture invoked its rank write through the
+read-only inspection port, so the route returned 503 on both
+attempts. `b2edc5e08973d` uses a separate writable connection to
+the disposable fixture database and checks the committed write
+before releasing the closing read. C `mxj0gpwg-db25d2c1` passed the
+forced-rank exchange counts, exact pages, lost acknowledgements,
+the generation rebuild and Create before reaching the restart check.
+It then stopped because the explicit pool hook selected in-process
+workers, which cannot run that restart case. `4f647597a27f7` gets the
+fixture database name through its read-only connection and keeps the
+default independent worker. These fixture revisions share identical
+product source.
+
+The direct Bun invocation passed the seven Access and stock-opening
+unit cases. Adding `test/search/public-filter-consumer-compile.test.ts`
+to that same invocation hit an unresolved SQL import outside the
+configured Kernel runner. That compile-test case was unreached.
+The configured C compiler later examined the touched source with
+the database-backed SQL mapper and still reported unrelated
+workspace diagnostics.
+[C invocation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/run-c.sh) ·
+[First C result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/native-c.log) ·
+[C closing setup result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/native-c-final.log) ·
+[B closing writer result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/native-b-final.log) ·
+[C rank transition result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/native-c-writer.log) ·
+[Corrected C invocation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/run-c-owned.sh)
+
+#### Single-A mix with paid window settlement
+
+A `mxizmfjf-0d97ab14` ran product source `27e45c9568a36bacb7a48380cd904980788bbfbc`
+with the frozen benchmark overlay and verified exact ordered reference.
+The one-listener test used 32 Normal permits, a 32-position normal
+queue, 40 data connections, PostgreSQL durability and both publishers.
+It issued and settled all 20,000 originals in a 20-second planned offer.
+
+| Original | Offered/s | Prior timely correct/s | Current timely correct/s | Failed | Late correct | Unissued |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact Detail | 750 | 111.85 | 121.60 | 12,518 | 50 | 0 |
+| Exact Search and linked Detail | 150 | 8.00 | 9.50 | 2,777 | 33 | 0 |
+| Durable Create | 100 | 1.05 | 1.35 | 1,968 | 5 | 0 |
+
+Each operation completed fewer than 95% of planned originals correctly
+by cutoff, leaving its planned-arrival p95 unavailable. Both publishers
+reported empty queues at client drain and after observation. Twenty
+in-offer observations showed Discovery peak at seven pending positions
+and 655.8 ms oldest observed age. Subject peaked at seven positions
+and 677.3 ms. Each index held all 32 durable originals and the original
+Create replay returned the same result.
+
+Search produced 503 exact first pages, 276 exact continuations and
+223 exact linked Details through drain. Entry refused 2,459 first-page
+requests and displaced another 32. Continuation admission refused 142
+requests, and stock rank FINAL returned all 72 continuation restarts.
+First-page permit overlap fell from 73.327 to 69.318 permit-seconds
+across the same planned window, with 188.50 and 137.81 permit-ms per
+exact first page through drain, respectively. Both arms used the same
+schedule and caps. Their independent seeds limit causal attribution.
+The 750/150/100 capacity gate remains open.
+
+At the observed conversion from first page to exact linked Detail,
+the first-page work alone cost 310.84 permit-ms per complete journey
+through drain. At 150 such journeys per second the same cost would
+occupy 46.63 permits. Perfect downstream completion at the measured
+first-page rate would still cap Search at 25.15 exact journeys per
+second over this offer. Keep the main capacity effort on first-page
+work per admitted original, while addressing continuation refusals
+when the current rank proof identifies a recoverable case.
+
+The selected test passed 118 assertions with zero runtime failures
+and no reruns. The first SSH connection failed during upload. The
+second connection reached the same host and one command ran. The
+host reported 962.590 seconds of physical lifetime, including
+506.660 seconds for the command. The structured phase receipt lacks
+a separately measured preparation boundary.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/book-window-retry/run-mix-a.sh \
+  27e45c9568a36bacb7a48380cd904980788bbfbc --run-a
+```
+
+[A output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/native-a.log) ·
+[A receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/native-a.jsonl) ·
+[A grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/grade.json) ·
+[Both publisher queues](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/artifacts/candidate/owner-queue-during-offer.json) ·
+[Search continuation origins](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/continuation-origin.json) ·
+[Bound serving inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/input.sha256) ·
+[Archived runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/run-mix-a.sh)
 
 ### Recheck a settled Book cut within the retained request
 
