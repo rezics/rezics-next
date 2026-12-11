@@ -5588,7 +5588,7 @@ before ranking. Keep both when an original opens a new PIT.
 
 The custody owner can already batch some retention records, but the
 first-window path carries the separate Source continuation and meter
-for each reservation. Sorting the observed distinct submission times
+for each reservation. Sorting the recorded submission times
 gives an optimistic bound on a cross-roster commit batch. In a 5 ms
 window only seven of 127 attachments and eight of 111 retention
 submissions could join an earlier dispatch, even treating every pair
@@ -5617,6 +5617,44 @@ No full compiler, lint or format run was included.
 [Paid phase reduction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/paid-search-grade.json) ·
 [Publisher samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/artifacts/candidate/owner-queue-during-offer.json) ·
 [A pre-measurement refusal](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/search-paid-phases/a-pre-measurement-artifacts/candidate/arm-error.txt)
+
+#### Share the current Global read across Book FINAL peers
+
+`6a976505b811bcab9814a8fda0a3f034ffd6b19a` observes current Global
+Context and database time once for eligible peers closing on the
+same repeatable-read Source transaction. Opening Access and the
+leader's final Access still use their independent reads. Every peer
+keeps its own Access invocation, database deadline, liveness check,
+and retained cursor. Responses wait for Source commit confirmation.
+
+C `mxiykyz1-66518e95` completed the source-bound native HTTP case
+with 442 assertions, zero failures and zero reruns. Eight originals
+used eight opening Access reads. At FINAL, one leader read and one
+peer read replaced eight scalar reads. The test verified that the
+peer query ran on the same physical PostgreSQL client as the retained
+Source FINAL statement. The case also passed exact first and retained
+pages, linked Detail, current denial and withdrawal, durable Create
+and replay, both publishers, and rebuild recovery. PostgreSQL verified
+`fsync`, `synchronous_commit` and `full_page_writes` were on. The remote
+command took 376.146 seconds and completed its database cleanup.
+
+```sh
+bun test services/kernel/test/access/book-global-peer-read.test.ts \
+  services/kernel/test/search/stock-book-rank-openings.test.ts
+bun scripts/remote-check.ts --allowed-hosts c --bind-source \
+  --estimate-ms 420000 --max-ms 1140000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check --tests-only \
+  test/search/book-word-filter-http.test.ts -- \
+  --test-name-pattern '^ordinary Book filter HTTP'
+```
+
+The local command passed seven tests and 60 assertions. These runs
+qualify correctness and the native exchange count. Mixed capacity
+and the full compiler and quality passes remain open at this revision.
+[C invocation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-peer-final/run-c.sh) ·
+[C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-peer-final/native-c.log) ·
+[C terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-peer-final/native-c.jsonl)
 
 ### Recheck a settled Book cut within the retained request
 
