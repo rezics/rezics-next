@@ -1,7 +1,11 @@
 import { expect, setDefaultTimeout } from 'bun:test';
+import type { FeedPage } from '@rezics/client';
+import type { Page } from 'playwright';
 import { fromPlainText } from '@rezics/document';
 import { expect as browserExpect } from 'playwright/test';
 import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/bootstrap-governance.ts';
+import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/contract/global-context.ts';
+import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { fixtureKey, nativeFollowingJson, readAllNativeFollows } from './native-following-fixture.ts';
@@ -17,11 +21,18 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
   stack = await startNativeWebStack({ bundledClient: true });
   auth = await startAuthStack(stack);
   await write('governor', '/v1/platform/exposure/personal_library:open');
+  await write('governor', '/v1/platform/exposure/reading_progress:open');
   const { accountId } = await stack.authPersona('bob');
+  const key = fixtureKey();
+  await nativeFollowingJson(stack, 'governor', `/v1/accounts/${accountId}:setRateTier`, {
+    method: 'POST',
+    key,
+    body: { key, tier: 'trusted' },
+  });
   await write('governor', '/v1/grants', {
     resource: PLATFORM_RESOURCE,
     subject: { kind: 'account', id: accountId },
-    actions: ['space:create', 'realm:create', 'context:create', 'subject:create'],
+    actions: ['realm:create'],
     valid: '(,)',
   });
 });
@@ -46,55 +57,59 @@ async function waitFor<T>(observe: () => Promise<T | undefined>, reason: string,
   throw new Error(reason);
 }
 
-async function createAddressedRealm() {
-  const { context } = await write<{ context: { id: string } }>('bob', '/v1/contexts', {
-    labels: { en: 'Realm Following witness' },
-  });
-  const { space } = await write<{ space: { spaceId: string } }>('bob', '/v1/spaces', {
-    title: 'Reader discussion Space',
-  });
+async function createRealm(title: string) {
   const { realm } = await write<{ realm: { realmId: string; headRevisionId: string } }>('bob', '/v1/realms', {
-    spaceId: space.spaceId,
-    title: 'Reader public Realm',
+    title,
     visibility: 'public',
-    contextId: context.id,
+    contextId: GLOBAL_CONTEXT,
   });
+  return realm;
+}
+
+async function createAddressedRealm() {
+  const realm = await createRealm('Reader public Realm');
   const suffix = fixtureKey().slice(0, 8);
-  const current = await nativeFollowingJson<{ space: { headRevisionId: string } }>(
-    stack,
-    'bob',
-    `/v1/spaces/${space.spaceId}`,
-  );
   const address = `reader-realm-${suffix}`;
-  await write('bob', `/v1/spaces/${space.spaceId}/address`, { address }, current.space.headRevisionId);
+  await write('bob', `/v1/realms/${realm.realmId}/address`, { address }, realm.headRevisionId);
+  await waitFor(async () => {
+    const result = await stack.kernel(`/v1/realmAddresses/${address}`);
+    if (result.status === 404) return;
+    const body = (await result.json()) as { realmId: string };
+    return body.realmId === realm.realmId ? true : undefined;
+  }, 'The public Realm address was not activated');
   return { realm, address, suffix };
 }
 
+async function joinPublisher(realmId: string) {
+  const membership = await nativeFollowingJson<{ state: string }>(stack, 'bob', `/v1/realms/${realmId}/members/me`);
+  if (membership.state !== 'member') await write('bob', `/v1/realms/${realmId}/membership`);
+  await waitForRealmMembership(stack, realmId, 'bob', 'member');
+}
+
+async function publish(placeId: string, title: string) {
+  const { thread } = await write<{ thread: { id: string; placeId: string } }>('bob', '/v1/threads', {
+    placeId,
+    title,
+    body: fromPlainText('The publisher is not the follower.'),
+    licence: 'CC-BY-4.0',
+    visibility: 'published',
+  });
+  expect(thread.placeId).toBe(placeId);
+  return thread;
+}
+
+function realmActions(page: Page) {
+  return page
+    .locator('[data-slot="community-home-actions"]')
+    .getByRole('button', { name: 'More actions', exact: true });
+}
+
 nativeTest(
-  'following a Realm’s carrier without joining delivers a new thread to Home Following, and unfollowing removes it',
+  'following a Realm without joining delivers a new thread to Home Following, and unfollowing removes it',
   300_000,
   async () => {
-    for (const group of ['reading_progress', 'search']) await write('governor', `/v1/platform/exposure/${group}:open`);
-    const { realm, space, address, suffix } = await createAddressedRealm();
-    const { subject: scheme } = await write<{ subject: { id: string } }>('bob', '/v1/subjects', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Discussion types' },
-    });
-    await write('bob', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, realm.headRevisionId);
-    const { subject: concept } = await write<{ subject: { id: string } }>('bob', '/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Reader discussion' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    });
-    const { board } = await write<{ board: { id: string } }>('bob', `/v1/realms/${realm.realmId}/audiences`, {
-      conceptId: concept.id,
-      title: 'Reading discussion',
-      visibility: 'published',
-      purpose: 'discussion',
-    });
-
+    const { realm, address, suffix } = await createAddressedRealm();
+    await joinPublisher(realm.realmId);
     const realmPath = `/en/realms/${realm.realmId}`;
     const journey = await auth.signIn('alice', { returnTo: realmPath });
     const realmPage = journey.continueOnPage();
@@ -107,30 +122,23 @@ nativeTest(
         .flatMap(({ follows }) => follows)
         .filter(({ state }) => state === 'following');
     expect(await subscriptions()).toHaveLength(0);
-    const more = realmPage.getByRole('button', { name: 'Space actions', exact: true });
+    const more = realmActions(realmPage);
     const bell = realmPage.getByRole('button', { name: 'Manage notifications', exact: true });
     await more.click();
     await realmPage.getByRole('menuitem', { name: 'Follow', exact: true }).click();
     await bell.waitFor({ state: 'visible' });
     const edges = await waitFor(async () => {
       const records = await subscriptions();
-      return records.some(({ targetId }) => targetId === space.spaceId) ? records : undefined;
-    }, 'The Realm page did not produce an explicit follow for its carrying Space');
+      return records.some(({ targetId }) => targetId === realm.realmId) ? records : undefined;
+    }, 'The Realm page did not produce an explicit follow for it');
     expect(edges.map(({ targetId, targetType, reason }) => ({ targetId, targetType, reason }))).toEqual([
-      { targetId: space.spaceId, targetType: 'space', reason: 'explicit' },
+      { targetId: realm.realmId, targetType: 'realm', reason: 'explicit' },
     ]);
     expect(await membership.isVisible()).toBe(true);
 
-    // Publish only after the follow. No fixture writes a feed row or follows the thread or its Board.
+    // Publish only after the follow. No fixture writes a feed row or follows the thread.
     const title = `An update from the Realm ${suffix}`;
-    const { thread } = await write<{ thread: { id: string } }>('bob', '/v1/threads', {
-      boardId: board.id,
-      title,
-      body: fromPlainText('The publisher is not the follower.'),
-      licence: 'CC-BY-4.0',
-      subjectIds: [],
-      visibility: 'published',
-    });
+    const thread = await publish(realm.realmId, title);
     const readThreadFromFeed = async () => {
       const page = await nativeFollowingJson<{
         feedItems: { source: string; key: { kind: string; id: string } }[];
@@ -148,7 +156,7 @@ nativeTest(
         const feed = await readThreadFromFeed();
         return feed.ready && feed.found ? true : undefined;
       },
-      'The real worker did not deliver the published thread through the followed Space',
+      'The real worker did not deliver the published thread through the followed Realm',
       90_000,
     );
 
@@ -191,35 +199,33 @@ nativeTest(
 );
 
 nativeTest(
-  '16C Realm Following: same-tab Back rereads the Spaces window and restores row focus before unfollow',
+  '16C Realm Following: same-tab Back rereads the Realms window and restores row focus before unfollow',
   300_000,
   async () => {
     const viewer = 'editor';
-    const { realm, space, address } = await createAddressedRealm();
+    const { realm, address } = await createAddressedRealm();
     const { realmId } = realm;
     const realmUrl = new URL(`/en/realms/by-address/${address}`, stack.web).href;
-    const followPath = `/v1/follows/${space.spaceId}`;
+    const followPath = `/v1/follows/${realm.realmId}`;
     const membershipPath = `/v1/realms/${realmId}/membership`;
     const readMembership = () =>
       nativeFollowingJson<{ state: string }>(stack, viewer, `/v1/realms/${realmId}/members/me`);
     const readFollow = () =>
       nativeFollowingJson<{ follow: { targetId: string; state: string; reason: string } }>(stack, viewer, followPath);
 
-    // Cross the real 20-row Spaces boundary by placing newer follow edges before the Realm edge.
+    // Cross the real 20-row Realms boundary by placing newer follow edges before the Realm edge.
     // Create the fillers before sign-in so the browser only waits for the follow journey.
     const fillerIds: string[] = [];
     for (let index = 1; index <= 20; index++) {
-      const { space } = await write<{ space: { spaceId: string } }>('bob', '/v1/spaces', {
-        title: `Following window Space ${index}`,
-      });
-      fillerIds.push(space.spaceId);
+      const filler = await createRealm(`Following window Realm ${index}`);
+      fillerIds.push(filler.realmId);
     }
 
     const journey = await auth.signIn(viewer, { returnTo: `/en/realms/${realmId}` });
     const page = journey.continueOnPage();
     page.setDefaultTimeout(30_000);
     const membership = page.locator('[data-member-state="none"]');
-    const more = page.getByRole('button', { name: 'Space actions', exact: true });
+    const more = realmActions(page);
     const bell = page.getByRole('button', { name: 'Manage notifications', exact: true });
     await browserExpect(page).toHaveURL(realmUrl);
     await browserExpect(membership).toBeVisible();
@@ -229,7 +235,7 @@ nativeTest(
     await page.getByRole('menuitem', { name: 'Follow', exact: true }).click();
     await browserExpect(bell).toBeVisible();
     expect((await readFollow()).follow).toMatchObject({
-      targetId: space.spaceId,
+      targetId: realm.realmId,
       state: 'following',
       reason: 'explicit',
     });
@@ -237,57 +243,54 @@ nativeTest(
     for (const targetId of fillerIds)
       await nativeFollowingJson(stack, viewer, `/v1/follows/${targetId}`, { method: 'PUT', key: fixtureKey() });
 
-    const manageUrl = new URL('/en/library/following?kind=space', stack.web).href;
+    const manageUrl = new URL('/en/library/following?kind=realm', stack.web).href;
     await bell.click();
     const manage = page.getByRole('menuitem', { name: 'Manage following', exact: true });
-    await browserExpect(manage).toHaveAttribute('href', '/en/library/following?kind=space');
+    await browserExpect(manage).toHaveAttribute('href', '/en/library/following?kind=realm');
     await manage.click();
     await browserExpect(page).toHaveURL(manageUrl);
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 
     await page.getByRole('link', { name: 'More', exact: true }).click();
-    await page.waitForURL((url) => url.searchParams.get('kind') === 'space' && url.searchParams.has('cursor'));
+    await page.waitForURL((url) => url.searchParams.get('kind') === 'realm' && url.searchParams.has('cursor'));
     const followingUrl = new URL(page.url());
     const cursor = followingUrl.searchParams.get('cursor');
     expect(cursor).toBeTruthy();
 
-    const row = page.locator(`li[data-follow-target-type="space"][data-follow-target="${space.spaceId}"]`);
+    const row = page.locator(`li[data-follow-target-type="realm"][data-follow-target="${realm.realmId}"]`);
     const inspect = row.locator('button[data-following-inspect]');
-    const open = row.getByRole('link', { name: 'Open Reader discussion Space', exact: true });
+    const open = row.getByRole('link', { name: 'Open Reader public Realm', exact: true });
     await browserExpect(open).toHaveAttribute('href', new URL(realmUrl).pathname);
     await open.click();
     await browserExpect(page).toHaveURL(realmUrl);
     await browserExpect(page.locator('[data-slot="realm-home-presentation"]')).toBeVisible();
     await browserExpect(membership).toBeVisible();
 
-    const beforeBack = stack.kernelRequests().length;
+    const beforeBack = (await stack.sampleKernelRequests()).length;
     await page.goBack({ waitUntil: 'domcontentloaded' });
     await browserExpect(page).toHaveURL(followingUrl.href);
     await waitFor(
       async () =>
-        stack
-          .kernelRequests()
-          .slice(beforeBack)
-          .find((request) => {
-            const url = new URL(request.url, stack.kernelOrigin);
-            return (
-              !request.fixtureRequest &&
-              !!request.authorization &&
-              request.method === 'GET' &&
-              request.responseStatus === 200 &&
-              url.pathname === '/v1/follows' &&
-              url.searchParams.get('view') === 'FULL' &&
-              url.searchParams.get('limit') === '20' &&
-              url.searchParams.get('targetType') === 'space' &&
-              url.searchParams.get('cursor') === cursor
-            );
-          }),
-      'Back did not complete an authenticated FULL read of the original Spaces cursor',
+        (await stack.sampleKernelRequests()).slice(beforeBack).find((request) => {
+          const url = new URL(request.url, stack.kernelOrigin);
+          return (
+            !request.fixtureRequest &&
+            !!request.authorization &&
+            request.method === 'GET' &&
+            request.responseStatus === 200 &&
+            url.pathname === '/v1/follows' &&
+            url.searchParams.get('view') === 'FULL' &&
+            url.searchParams.get('limit') === '20' &&
+            url.searchParams.get('targetType') === 'realm' &&
+            url.searchParams.get('cursor') === cursor
+          );
+        }),
+      'Back did not complete an authenticated FULL read of the original Realms cursor',
     );
     await browserExpect(open).toBeVisible();
     await browserExpect(inspect).toBeFocused();
 
-    await row.getByRole('button', { name: 'More actions for Reader discussion Space', exact: true }).click();
+    await row.getByRole('button', { name: 'More actions for Reader public Realm', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Unfollow', exact: true }).click();
     await browserExpect(row).toHaveCount(0);
     await browserExpect(page.getByText('No active follows are shown on this page.', { exact: true })).toBeVisible();
@@ -295,14 +298,171 @@ nativeTest(
     expect((await readFollow()).follow.state).toBe('unfollowed');
     expect((await readMembership()).state).toBe('none');
 
-    const writes = stack
-      .kernelRequests()
+    const writes = (await stack.sampleKernelRequests())
       .slice(actionStart)
       .filter(({ fixtureRequest, method }) => !fixtureRequest && method !== 'GET');
     expect(
       writes.filter(({ url }) => new URL(url, stack.kernelOrigin).pathname === followPath).map(({ method }) => method),
     ).toEqual(['PUT', 'DELETE']);
     expect(writes.some(({ url }) => new URL(url, stack.kernelOrigin).pathname === membershipPath)).toBe(false);
+  },
+  lifecycle,
+);
+
+async function followingReads(start: number) {
+  return (await stack.sampleKernelRequests()).slice(start).flatMap((request) => {
+    const url = new URL(request.url, stack.kernelOrigin);
+    if (request.fixtureRequest || url.pathname !== '/v1/feedItems' || url.searchParams.get('stream') !== 'following')
+      return [];
+    return [
+      {
+        authenticated: Boolean(request.authorization),
+        method: request.method,
+        limit: url.searchParams.get('limit'),
+        cursor: url.searchParams.get('cursor'),
+        status: request.responseStatus,
+      },
+    ];
+  });
+}
+
+nativeTest(
+  'CI-HOME-01: cold Back restores the older Following row only for the original reader',
+  420_000,
+  async () => {
+    const { realmId } = await createRealm('Following history readers');
+    await joinPublisher(realmId);
+    const viewer = 'outsider';
+    await nativeFollowingJson(stack, viewer, `/v1/follows/${realmId}`, { method: 'PUT', key: fixtureKey() });
+    const title = `Older discussion ${fixtureKey().slice(0, 8)}`;
+    const older = await publish(realmId, title);
+    for (let index = 1; index <= 20; index++) await publish(realmId, `Newer discussion ${index}`);
+
+    // Let the real worker deliver the complete sequence before opening a browser snapshot.
+    const read = (cursor?: string) => {
+      const query = new URLSearchParams({ stream: 'following', limit: '20' });
+      if (cursor) query.set('cursor', cursor);
+      return nativeFollowingJson<FeedPage>(stack, viewer, `/v1/feedItems?${query}`);
+    };
+    const item = await waitFor(
+      async () => {
+        const first = await read();
+        if (first.feedItems.length !== 20 || !first.next) return;
+        const second = await read(first.next);
+        return second.feedItems.find(({ source, key }) => source === 'following' && key.id === older.id);
+      },
+      'The real Following worker did not deliver the older thread on page two',
+      120_000,
+    );
+
+    const context = await auth.newContext(viewer);
+    const account = (await auth.signIn(viewer, { context, returnTo: '/en/' })).continueOnPage();
+    const olderLink = (page: Page) =>
+      page
+        .locator(`[data-feed-source="following"][data-feed-id="${item.id}"]`)
+        .getByRole('link', { name: title, exact: true });
+    const privateRows = '[data-feed-source="following"], [data-feed-source="continue"]';
+    const descriptor = (page: Page) => page.evaluate(() => history.state?.rezicsHomeFeed);
+    const openOlder = async () => {
+      const page = await context.newPage();
+      page.setDefaultTimeout(30_000);
+      await page.goto(new URL('/en/', stack.web).href, { waitUntil: 'domcontentloaded' });
+      const home = new URL(page.url());
+      expect(home.search).toBe('');
+      const feed = page.locator('[data-home-feed-mounted="true"]');
+      await feed.getByRole('button', { name: 'Following', exact: true }).click();
+      await browserExpect(feed.locator('[data-feed-source="following"]')).toHaveCount(20, { timeout: 30_000 });
+      await browserExpect(olderLink(page)).toHaveCount(0);
+      const start = (await stack.sampleKernelRequests()).length;
+      await feed.getByRole('button', { name: 'Next page', exact: true }).click();
+      await olderLink(page).waitFor({ state: 'visible' });
+      const reads = await followingReads(start);
+      const cursor = reads[0]?.cursor;
+      expect(cursor).toBeTruthy();
+      expect(reads).toEqual([{ authenticated: true, method: 'GET', limit: '20', cursor, status: 200 }]);
+      const entry = {
+        version: 1,
+        origin: home.origin,
+        pathname: home.pathname,
+        locale: 'en',
+        input: { stream: 'following', cursor },
+      };
+      expect(await descriptor(page)).toEqual(entry);
+      await browserExpect(page).toHaveURL(home.href);
+      const destination = await olderLink(page).getAttribute('href');
+      expect(destination).toStartWith(`/en/threads/${older.id}/`);
+      await olderLink(page).click();
+      await browserExpect(page).toHaveURL(new URL(destination!, home).href);
+      await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+      return { page, home, entry, reads };
+    };
+
+    const original = await openOlder();
+    const { page, home, entry, reads } = original;
+    const start = (await stack.sampleKernelRequests()).length;
+    // Delay dispatch, leaving the Website's actual session response and Kernel reads intact.
+    const release = Promise.withResolvers<void>();
+    const pending = page.waitForRequest('**/_serverFn/**');
+    await page.route('**/_serverFn/**', async (route) => {
+      await release.promise;
+      await route.continue();
+    });
+    try {
+      const response = await page.goBack({ waitUntil: 'domcontentloaded' });
+      expect(response?.status()).toBe(200);
+      await browserExpect(page).toHaveURL(home.href);
+      await pending;
+      await page.locator('[data-home-feed-mounted="true"]').waitFor();
+      expect(
+        await page.evaluate(() => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).type),
+      ).toBe('back_forward');
+      await browserExpect(page.locator('[data-session-pending]')).toBeAttached();
+      await browserExpect(page.locator(privateRows)).toHaveCount(0);
+      expect(await descriptor(page)).toEqual(entry);
+      expect(await followingReads(start)).toEqual([]);
+    } finally {
+      release.resolve();
+      await page.unroute('**/_serverFn/**');
+    }
+    await olderLink(page).waitFor({ state: 'visible' });
+    expect(await followingReads(start)).toEqual(reads);
+    expect(await descriptor(page)).toEqual(entry);
+
+    // Keep two older entries in separate tabs while the account changes in a third.
+    await olderLink(page).click();
+    await page.waitForURL((url) => url.pathname.startsWith(`/en/threads/${older.id}/`));
+    const replacement = await openOlder();
+    await account.locator('#account-menu-button').click();
+    const [logout] = await Promise.all([
+      account.waitForResponse((response) => new URL(response.url()).pathname === '/auth/sign-out'),
+      account.getByRole('button', { name: 'Sign out', exact: true }).click(),
+    ]);
+    expect(logout.status()).toBe(303);
+    const confirm = account.getByRole('button', { name: 'Confirm logout', exact: true });
+    await confirm.or(account.locator('[data-shell-sign-in]').first()).first().waitFor({ state: 'attached' });
+    if (await confirm.count()) await confirm.click();
+    await account.locator('[data-shell-sign-in]').first().waitFor({ state: 'attached' });
+
+    const clearedBack = async (tab: Page, signedIn: boolean) => {
+      const before = (await stack.sampleKernelRequests()).length;
+      const response = await tab.goBack({ waitUntil: 'domcontentloaded' });
+      expect(response?.status()).toBe(200);
+      await browserExpect(tab).toHaveURL(home.href);
+      await tab.waitForFunction(() => history.state?.rezicsHomeFeed?.input?.stream === 'home');
+      expect((await descriptor(tab)).input).toEqual({ stream: 'home' });
+      if (signedIn) {
+        await browserExpect(tab.getByRole('button', { name: 'Following', exact: true })).toHaveAttribute(
+          'aria-pressed',
+          'false',
+        );
+        await tab.locator('[data-home-feed-mounted="true"][aria-busy="false"]').waitFor();
+      } else await browserExpect(tab.locator('[data-shell-sign-in]').first()).toBeAttached();
+      await browserExpect(tab.locator(privateRows)).toHaveCount(0);
+      expect(await followingReads(before)).toEqual([]);
+    };
+    await clearedBack(page, false);
+    await auth.signIn('alice', { context, returnTo: '/en/' });
+    await clearedBack(replacement.page, true);
   },
   lifecycle,
 );
