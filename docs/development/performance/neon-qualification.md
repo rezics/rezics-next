@@ -3928,8 +3928,8 @@ that filled the queue still require a matched comparison.
 Search received 389 exact first pages, 240 exact continuations and 203 exact
 linked Details through drain. Before the first page, the Normal entry queue
 refused 2,553 originals, displaced 32 and expired six. Twenty further
-originals returned `index_not_ready`. Observed first-page permit overlap fell
-from 91.588 to 71.743 permit-seconds, while exact first pages rose from 380 to
+originals returned `index_not_ready`. First-page permit overlap with the
+scheduled offer fell from 90.766 to 73.327 permit-seconds, while exact first pages rose from 380 to
 389. The number of observed intervals fell from 149 to 107. Their median grew
 from 796.55 to 907.58 ms. The continued entry overload and simultaneous
 Detail loss leave capacity unqualified.
@@ -3960,10 +3960,11 @@ in FINAL statements cannot qualify a capacity improvement. Reopen the packet
 on a repeatable reduction in held permit-ms per complete exact journey.
 [Retained roster census](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/60784750c85a757be25e9a950944764f9a9df05d/artifacts/candidate/stock-at-drain.json)
 
-The current window gives 184.43 observed first-page permit-ms per exact
-first page, using offer overlap and counting results through drain. If that
-ratio persisted at 150 exact first pages per second, first pages alone would
-hold 27.66 of 32 permits on average. The earlier stage trace put 46.51% of
+Clip every recorded permit interval to the 20-second window beginning at
+the issuer's `windowStartMs`. The current window gives 188.50 observed
+first-page permit-ms per exact first page when counting results through
+drain. If that ratio persisted at 150 exact first pages per second, first
+pages alone would hold 28.28 of 32 permits on average. The earlier stage trace put 46.51% of
 held time between allocation and the query result and 37.28% between
 presentation and successful FINAL. Instrument those stages before sizing a
 new mixed candidate. Distinguish pool wait, engine requests and Source FINAL
@@ -3971,6 +3972,27 @@ work, and include first-page failures and fallback in the numerator. Group
 opened originals only where the engine and the current Source proof match.
 Keep each original's deadline, cursor and current Access through FINAL.
 [Earlier held-time split](#where-search-holds-its-permit-under-mixed-load)
+
+The ratio changes when the denominator is a complete journey. Only 203
+of 389 exact first pages produced an exact linked Detail through
+drain. The measured first-page overlap alone was 361.22 permit-ms per
+complete journey. At the same cost and completion ratio, 150 complete
+journeys/s would require 54.18 permits just for first pages. Raising
+continuation completion can recover some of that gap. Even perfect
+continuation completion leaves only 3.72 of the existing 32 permits
+for continuation, linked Detail, standalone Detail and Create at the
+observed first-page price.
+
+Repeated request text is also an insufficient rank reuse key. A native
+refresh of ineligible documents has reversed the order of two eligible
+Books. A reusable rank would need the same physical scoring reader and
+exact compiled query, plus a qualified Source cut and durable adoption.
+Price sharing the opening and adoption together. Each original still
+needs current output authorization, deadline and independent cursor.
+Avoid a probe that adds a separate reader-capture request to every
+original, since that would add paid work to measure an avoided
+operation.
+[Reader-change counterexample](#current-reader-proof-for-a-detached-book-rank)
 
 Twenty queue observations covered the offer. Discovery and Subject peaked
 at four and ten pending positions, respectively, and both reached an oldest
@@ -10506,9 +10528,9 @@ retained positions through drain and does not join them to individual HTTP
 outcomes. Keeping that window count, full width sixteen could supply at most
 48 first pages per second through those windows. Handling all 3,000 first
 pages through width sixteen needs at least 188 productive windows during the
-20-second offer, before any continuation or linked Detail loss. The offer-window
-intersection of the recorded first-page permit intervals is 91.588 permit-seconds.
-Dividing by all 380 exact first pages including drain gives about 241 permit-ms
+20-second offer, before any continuation or linked Detail loss. Clipping the recorded
+first-page permit intervals to the scheduled offer gives 90.766 permit-seconds.
+Dividing by all 380 exact first pages including drain gives about 239 permit-ms
 per exact first page for that window. At 150 per second, the entire 32-permit
 budget would supply at most 213.33 permit-ms per first page before the other work.
 Both useful entry throughput and occupied work per correct journey need to change.
