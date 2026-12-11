@@ -846,6 +846,10 @@ baseline and its acknowledgement retain their original home and enqueue revision
 
 Decision: new retained steps batch up to `min(input_limit,128)` contiguous empty Semantic homes, Account-key homes,
 or creation windows. Raw Subject and Account keys follow their existing owner advancement and projection paths.
+With the 128-home and 64-input offer, Mixed Discovery and a bound stock Subject publication can save the
+first ordinary raw-key projection in the advancement's retained step. The native advancement commits before
+projection. Replay binds that exact advancement version and reopens the original projection, locators and current
+home before adopting the successor. Held and creation-bridge repair continue through their dedicated steps.
 Mixed Discovery can also close up to 32 contiguous windows in one funded read when every captured position has
 exactly one event and none require a Subject or Account repair. The larger offer applies to creation windows.
 A gap, incomplete event group or relevant event leaves

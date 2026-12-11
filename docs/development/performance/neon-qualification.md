@@ -21,6 +21,38 @@ Book FINAL peer packet and paid-window settlement.
 [Earlier late-cut decision](#matched-a-decision-on-late-cut-recovery) ·
 [Earlier mixed timing diagnostic](#a-mixed-diagnostic-on-the-combined-start-and-source-birth)
 
+## Mixed load diagnosis
+
+On one A listener with identical Detail arrivals, actor and Book references,
+durable PostgreSQL and both publishers, Detail fell from 716.70 correct/s alone
+to 205.10 with Search and 262.50 with Create. All Detail failures in these
+windows occurred at Normal entry. The median committed Detail holder time
+increased from 44 ms to 97 ms with Search and 79 ms with Create. Both
+publication queues were empty during the Search offer. The Create offer
+recorded 1,327 shared capacity refusals before grant. Its 106 acknowledged
+writes reached both indexes. The full three-way arm of that diagnostic
+stopped before starting its issuer. [Same-source route controls](#single-a-results)
+
+The paid Search trace assigned 78.81% of first-page permit time to intervals
+with SQL calls active. FINAL and peer disclosure accounted for 33.79% and
+capture for 24.89% of total permit time. Preserve the Source commit before
+physical PIT open, the PIT and first-window commit before ranking, and each
+original's current Access, withdrawal and cursor checks. Share the common
+work through verified same-query cohorts. Queue rotation reduced measured
+goodput at the same capacity. Durable Create needs fewer exchanges inside
+the command and its receipt transaction. The latest qualified birth change
+removes two for the covered multi-component Book.
+[Paid Search phases](#attribute-paid-book-search-phases-to-native-work) ·
+[Queue policy comparison](#search-and-create-under-shared-native-admission) ·
+[Create allocation and seal](#combine-book-source-allocation-and-history-verification)
+
+C recorded 151.80 Detail, 9.20 Search and 2.05 Create correct/s on
+`21314d3333cd5`. Aggregate correct throughput fell from 167.20 to
+163.05/s. The fixtures generated distinct Book and actor identities and
+148 originals were unissued in the latter window. The comparison measures
+those two windows. It leaves attribution to individual commits open.
+[Latest C comparison and queue evidence](#standard-c-mix-with-pit-enrollment-and-compact-detail-disclosure)
+
 ## Original findings
 
 | Neon item | Status | Installed work or remaining decision |
@@ -3936,6 +3968,50 @@ test/search/generation-publication-replay.test.ts -- --test-name-pattern \
 [B source and phase receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-engine-cut/b-native.jsonl) ·
 [Combined single-A candidate command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/run-a.sh)
 
+#### Combine ordinary stock Subject advancement and its first projection
+
+The C trace on `21314d3333cd5` reached Discovery readiness by 16:34:59 UTC.
+Subject first reported physical reconciliation at 16:37:00 and first
+reported a completed Source and writer fencing at 16:39:31. Across those
+samples, 150.858 seconds elapsed while the original Subject Source pinned
+and verified its repair chain. At 16:39:01 it had 54 settled physical
+index writes and 54 writer receipts. The final Subject activation used
+the retained engine cut on fenced pass two. Both indexes covered the seed
+444.252 seconds after publisher boot.
+
+`6f4b954a2c7eb` applies the existing fused advancement and first projection
+to ordinary keys of the bound stock Subject publication. Each eligible
+repair avoids a separate Source page and progress checkpoint. The durable
+native advancement, independent current-home and projection verification,
+writer settlement and Source acknowledgement remain required. Creation
+bridges and held scans retain their specialised steps. The prior 54
+receipt count includes any bridge work and gives no eligible-page count
+or time saving for the new path.
+
+C `mxj87b13-c64af6a3` passed both mounted cases and 54 assertions with
+zero reruns on `6f4b954a2c7ebae163e3eda90b011af95b801790`. Both cases
+observed independently verified fused checkpoints with the original
+64-input allowance and both indexes covering the Books. In the quiet
+case the original job retained its physical cut. A temporary engine
+insert and delete after fenced intent invalidated the other cut and the
+same job activated on a later pass. PostgreSQL reported `fsync`,
+`synchronous_commit` and `full_page_writes` enabled. The run reused all
+2,524 SQL analyses. Preparation took 161.273 seconds, including 114.094
+in pressure bands or healthy dwell. The native command took 398.113
+seconds. Scoped format and lint passed locally. This run establishes
+checkpoint removal and recovery behaviour under the fixture.
+
+```sh
+REMOTE_CHECK_RECEIPT_FD=3 REMOTE_CHECK_RECEIPT_NONCE=neon-stock-source-fused-c \
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 360000 --max-ms 900000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check --tests-only test/search/stock-subject-engine-cut.test.ts
+```
+
+[Prior C startup stages](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/21314d3333cd52212ef214ac6f16fa7bf8bbdd9e/native-c.log) ·
+[Focused C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-source-fused-advance/c-native.log) ·
+[Bound C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/stock-source-fused-advance/c-native.jsonl)
+
 #### Mixed qualification with the retained stock engine cut
 
 A `mxggr9os-c8196db9` tested `60784750c85a7` on one listener with the
@@ -6299,12 +6375,20 @@ A `mxj2n77k-93c35ce7` started the standard command on
 durable settings. The controller lost SSH during native setup
 and exited 75 before it collected a result. Both a configured
 SSH connection and a fresh connection with multiplexing
-disabled closed before protocol negotiation. A's runtime
-outcome, completed arrivals and remote cleanup remain unknown.
-The C fallback uses the same source, fixture and decision
-thresholds. Its measurements qualify C only.
+disabled closed before protocol negotiation through the configured
+proxy. A subsequently accepted a direct SSH connection with the same
+identity. Exact-run reconciliation recovered exit 0 and verified remote
+cleanup. The retained stages show all 20,000 originals issued, 28 durable
+Create receipts and 23 timely Creates. The recovery used a 60-second
+total deadline. The deadline interrupted artifact transfer, and the
+runner cleaned the terminal allocation after that failed transfer.
+The full request ledger is unavailable. The current direct A run uses
+the runner's no-progress transfer timeout and a separate source pin.
+The C fallback below uses the old A source and fixture and qualifies C.
 [A transport failure log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/native-a.log) ·
 [A transport receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/native-a.jsonl) ·
+[Reconciled terminal and cleanup](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/reconciliation.json) ·
+[Partially recovered A stages](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/partial-recovered/stages.jsonl) ·
 [SSH probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/probe-ssh.ts) ·
 [C fallback run log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/native-c.log)
 
