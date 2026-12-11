@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { CursorBinding } from '../tokens/cursor.ts';
 import type { ReadContext } from './model.ts';
 
-function viewerKey(context: ReadContext): string {
+export function hostedViewerKey(context: ReadContext): string {
   const actor = context.actor;
   if (actor.kind === 'anonymous') return 'anonymous';
   return createHash('sha256')
@@ -23,7 +23,7 @@ export function hostedSubjectCursorBinding(
     parameters: {
       subjectId,
       limit,
-      viewer: viewerKey(context),
+      viewer: hostedViewerKey(context),
       ...(includeTitle ? { includeTitle: true } : {}),
     },
   };
