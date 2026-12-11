@@ -10,13 +10,11 @@ import type { LibraryPinsRead } from './pins-read';
 
 export function MineCollectionsWorkspace({
   directory,
-  savedQueries,
   pins,
   pinsOrigin,
   signedIn,
 }: {
   directory: ReactNode;
-  savedQueries?: ReactNode;
   pins: LibraryPinsRead;
   pinsOrigin?: AcceptedPinsOrigin | undefined;
   signedIn: boolean;
@@ -26,7 +24,6 @@ export function MineCollectionsWorkspace({
     <div className="w-full min-w-0 max-w-none text-foreground" data-mine-collections-workspace>
       <div className="min-w-0 space-y-6">
         {directory}
-        {savedQueries}
         <MineCollectionsPinManagement pins={pins} pinsOrigin={pinsOrigin} visible={showPins} />
       </div>
     </div>

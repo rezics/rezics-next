@@ -5,7 +5,7 @@ import type { WorkbenchWindowMove, WorkbenchWindowView } from '../workbench-queu
 import { WorkbenchWindowNavigation } from '../workbench-queue/window-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { getLocale, localizeHref } from '../../paraglide/runtime.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { threadLocation } from '../../threads/thread-href';
 import { workbenchSearch, type WorkbenchSearch } from '../workbench-queue/scope';
 import type { HistoryRead } from './read';
@@ -47,14 +47,12 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
       {context.state === 'available' && context.kind === 'thread' ? (
         <a
           className={`${control} underline`}
-          href={
-            threadLocation(
-                  getLocale(),
-                  { id: context.threadId, title: context.threadTitle },
-                  undefined,
-                  context.postId ?? undefined,
-                )
-          }
+          href={threadLocation(
+            getLocale(),
+            { id: context.threadId, title: context.threadTitle },
+            undefined,
+            context.postId ?? undefined,
+          )}
         >
           {m.moderation_current_target_label()}
         </a>
@@ -104,10 +102,7 @@ export function WorkbenchHistory({
         ? m.moderation_workbench_stale()
         : m.moderation_workbench_history_unavailable();
   return (
-    <section aria-labelledby="workbench-history-heading" className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-      <h2 id="workbench-history-heading" tabIndex={-1} className="text-xl font-semibold">
-        {m.moderation_workbench_history()}
-      </h2>
+    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
       <p className="max-w-prose text-muted-foreground">{m.moderation_history_private()}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" className={control} onClick={onReturn}>
@@ -258,6 +253,6 @@ export function WorkbenchHistory({
           ) : null}
         </>
       )}
-    </section>
+    </div>
   );
 }

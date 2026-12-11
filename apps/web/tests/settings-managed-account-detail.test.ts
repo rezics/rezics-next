@@ -301,7 +301,7 @@ test('the existing localized settings account region selects only an immutable I
     );
     const region = html.slice(html.indexOf('<section id="account"'));
     expect(region).toContain(m.managed_detail_title());
-    expect(region).toContain(backHref.replaceAll('&', '&amp;'));
+    expect(region).toContain('/fr/accounts?view=accounts&amp;safe=a%2Bb');
     expect(region).not.toContain('/auth/sign-out');
     expect(region).not.toContain('Atlas Editors'); // unknown server session cannot hydrate private target content
     expect(queryClient.isFetching()).toBe(0);

@@ -101,7 +101,8 @@ nativeTest(
     expect(libraryEntry.subjectId).toBe(subject.id);
     const page = await accountPage('alice', library);
     const start = stack.kernelRequests().length;
-    const stateLink = page.locator(`[data-shelf-status-strip] a[href*="state=${libraryEntry.state}"]`);
+    await page.locator('[data-shelf-state-filter]').press('Enter');
+    const stateLink = page.locator(`[data-shelf-state-options] a[href*="state=${libraryEntry.state}"]`);
     await stateLink.click();
     await browserExpect(page).toHaveURL((url) => url.searchParams.get('state') === libraryEntry.state);
     await page.getByRole('button', { name: 'Type: All types', exact: true }).click();

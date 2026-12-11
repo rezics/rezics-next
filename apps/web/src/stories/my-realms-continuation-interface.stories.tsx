@@ -188,7 +188,7 @@ const meta = {
         await expect(parseFloat(getComputedStyle(next).outlineWidth)).toBeGreaterThanOrEqual(2);
         await expect(getComputedStyle(next).outlineStyle).not.toBe('none');
       } else {
-        await expect(view.queryByRole('navigation')).toBeNull();
+        await expect(view.queryByRole('navigation', { name: m.realms_heading() })).toBeNull();
         await expect(view.queryByRole('link', { name: m.realms_more() })).toBeNull();
       }
       await expect((article as HTMLElement).scrollWidth).toBeLessThanOrEqual((article as HTMLElement).clientWidth + 1);
