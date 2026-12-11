@@ -44,6 +44,7 @@ const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(7)]]) };
 /** What Auth's current consent answers per account. Absent means no consent. */
 const consent = new Map<string, readonly string[]>();
 const consentReads: string[] = [];
+const consentHooks = new Map<string, () => Promise<void>>();
 
 let admin: Pool;
 let pool: ReturnType<typeof createPool>;
@@ -176,6 +177,7 @@ beforeAll(async () => {
       async readConsent({ actorAccountId, clientId }) {
         consentReads.push(actorAccountId);
         const granted = consent.get(actorAccountId);
+        await consentHooks.get(actorAccountId)?.();
         return granted ? { actorAccountId, clientId, scopes: granted } : null;
       },
     }),
@@ -786,6 +788,64 @@ async function accept(installed: Installed, accountId: string, memberId = accoun
     deadline: Date.now() + 30_000,
   });
   return accepted(held, result.workflowId);
+}
+
+// Both accepted operations have a valid initiator. Delay the first one at
+// consent restoration, after minting its T and before opening the transaction.
+// The second command must install the protected group's role at its later T.
+for (const revoke of [false, true]) {
+  test(`an earlier protected join restores ${revoke ? 'revoked' : 'current'} consent after another join installs the member grant`, async () => {
+    const installed = await install(0x23a0);
+    const { managerId, memberId, strangerId, realmId } = installed;
+    consent.set(managerId, scopes);
+    const principal = { kind: 'realm' as const, id: realmId };
+    const prepare = async (memberAccountId: string) => {
+      const pending = await accept(installed, managerId, memberAccountId);
+      const input = {
+        kind: 'membership' as const,
+        principal,
+        memberAccountId,
+        role: 'member' as const,
+        authorization: pending.authorization,
+      };
+      const carrier = await membership.authorize(input.authorization, input);
+      const { value } = await ports().reserve({ accountId: memberAccountId, principal, key: crypto.randomUUID() });
+      const key = crypto.randomUUID();
+      return () => membership.publish(carrier, input, value, key);
+    };
+    const earlier = await prepare(memberId);
+    const later = await prepare(strangerId);
+    const reads = consentReads.length;
+    consentHooks.set(managerId, async () => {
+      consentHooks.delete(managerId);
+      expect(await later()).toMatchObject({ replayed: false });
+      if (revoke) consent.set(managerId, []);
+    });
+    try {
+      if (revoke) {
+        await expect(earlier()).rejects.toBeInstanceOf(DurableInitiatorUnavailableError);
+        expect(await memberRows(realmId, memberId)).toEqual([]);
+      } else {
+        const accepted = command(await earlier());
+        expect(accepted).toMatchObject({ replayed: false });
+        expect(await memberRows(realmId, memberId)).toEqual([{ open: true }]);
+        expect(await earlier()).toMatchObject({ replayed: true, transactionId: accepted.transactionId });
+      }
+      expect(consentReads.slice(reads).filter((id) => id === managerId).length).toBeGreaterThanOrEqual(3);
+      expect(await memberRows(realmId, strangerId)).toEqual([{ open: true }]);
+      expect(
+        (
+          await admin.query(
+            `SELECT grant_role FROM access.resource_role_grant
+         WHERE resource_id=$1 AND subject_kind='identity' AND subject_id=$1 AND subject_role='member'`,
+            [realmId],
+          )
+        ).rows,
+      ).toEqual([{ grant_role: 'community.realm.member' }]);
+    } finally {
+      consentHooks.delete(managerId);
+    }
+  }, 120_000);
 }
 
 test('the sealed workflow path authorizes with the actor restoreInitiator returns over a committed operation row, never one built from the seal', async () => {
