@@ -9992,6 +9992,45 @@ remaining readers.
 [Parent cleanup comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/stock/local-cleanup.log) ·
 [Exact mounted command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-erasure-native/run.sh)
 
+#### Share the assertion and latest-statement index
+
+`f9043ceca58c0` replaces the separate assertion index and original
+statement identity index with the same identity key including
+`operation`. Keep the known-slot seek independently indexed.
+The new identity seek can read either decision for one statement.
+The bulk historical existence reader still reads the assertion
+predicate from the index after vacuum.
+
+Three PostgreSQL 19 clones used the same 49,701 synthetic Facts,
+including a 4,096-slot Subject and full slot logs. The mounted SQL
+files for bulk existence, candidate provenance, moderation and
+current relations returned byte-identical results for a single
+assert, a latest retract, an active full history and a miss.
+Generic plans with the covering index used the same total shared
+buffers in all 16 comparisons. The assertion readers passed at
+most two additional entries at the tested full retracted identity.
+The bulk existence query reported zero heap fetches in all four
+cases. A plain drop lost that index-only path.
+
+The covering arm reduced installed Fact index bytes from
+28,385,280 to 26,222,592. The same 2,000 statement writes after a
+checkpoint emitted 18,285 WAL records and 3,351,651 bytes, down
+from 20,307 records and 3,632,706 bytes. The probe had fsync,
+synchronous commit and full-page writes enabled.
+
+C `mxj27ihb-00feec47` stopped before setup because the migration
+filename used local time. `1713b9b429223` corrects the filename to
+UTC without changing the DDL. The repository migration filename
+check passed. Applying the migration in isolated PostgreSQL
+produced the index definition in the schema snapshot. The down
+migration restored the original index set, and reapplying it
+reported identical definitions.
+[Isolated plans and WAL](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/trial.log) ·
+[Exact result comparisons](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/parity.log) ·
+[Probe command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/run.sh) ·
+[Migration parity](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/migration.log) ·
+[C preflight failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/fact-statement-identity/native-c.log)
+
 #### Keep the independent latest-statement and exact-slot keys
 
 The installed schema has 15 Fact B-trees, including its primary key.
