@@ -210,6 +210,8 @@ async function openView(page: Page, id: string, name: string) {
     const overflow = page.locator('details:not([open])').filter({ has: link, visible: true });
     if (await overflow.count()) await overflow.first().locator(':scope > summary').click();
   }
+  // A phone's sticky toolbar can cover links at either edge after opening an overflow disclosure.
+  await shown.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
   await shown.click();
   await page.waitForURL((url) => url.pathname.endsWith('/' + name));
 }
@@ -345,7 +347,8 @@ nativeTest(
       try {
         await run();
       } catch (error) {
-        const failure = error instanceof Error ? error.message.slice(0, 480) : 'failure';
+        const failure =
+          error instanceof Error ? error.message.slice(0, 200) + ' ' + error.message.slice(-340) : 'failure';
         failures.push(name + ': ' + failure);
         console.info('linked-reading-failure', JSON.stringify({ name, failure }));
       }
@@ -393,7 +396,7 @@ nativeTest(
           view,
           'R ' + name,
           async (page) => {
-            const target = windows.at(-1)!;
+            const target = view.device === 'desktop' ? windows[0]! : windows.at(-1)!;
             await open(page, target.path);
             await ready(page, true);
             await timed(page, { ...view, journey: 'R' }, 'set-change-clear', () =>

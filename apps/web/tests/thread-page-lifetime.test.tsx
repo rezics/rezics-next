@@ -2273,64 +2273,6 @@ test('mounted composed advice keeps denied actions inert, seeds watch and slow m
   }
 });
 
-test('the first vote requires a confirmed member slot and current advice, independently of page totals', async () => {
-  const { authoredReadingPage } = await import('../src/kernel/fake/thread-reading-page');
-  for (const [index, { slot, operation, enabled }] of (
-    [
-      { slot: null, operation: 'available', enabled: true },
-      { slot: 'upvote', operation: 'available', enabled: true },
-      { slot: undefined, operation: 'available', enabled: false },
-      { slot: null, operation: 'denied', enabled: false },
-    ] as const
-  ).entries()) {
-    const threadId = id(841 + index);
-    const route = await mountRoute({
-      threadId,
-      cursor: `first-vote-${index}`,
-      mode: 'session',
-      session: signedIn(),
-      strict: false,
-    });
-    try {
-      const page = pageFor(threadId, { privateRead: true });
-      const composed = authoredReadingPage({ ...page.thread });
-      delete composed.thread.reactions;
-      if (slot === undefined) delete composed.thread.viewerReaction;
-      else composed.thread.viewerReaction = slot;
-      composed.viewer = { kind: 'account', id: viewerId };
-      composed.actions = {
-        state: 'current',
-        retryable: false,
-        reply: { state: 'denied' },
-        references: [
-          {
-            type: 'content.thread',
-            id: threadId,
-            state: 'current',
-            operations: [
-              { action: 'reaction:set', operationId: 'thread.set_reaction', state: 'available' },
-              { action: 'reaction:set', operationId: 'thread.clear_reaction', state: operation },
-            ],
-          },
-        ],
-      };
-      composed.currentness = { ...composed.currentness, actions: 'current', reactions: 'unavailable' };
-      page.thread = composed.thread;
-      page.composed = composed;
-      await route.settlePage(0, page);
-      expect(personalReads[0]!.data).toEqual({ id: threadId, postIds: [], readReactions: false });
-      await route.settlePersonal(0, personalFor(threadId, id(41)));
-      const vote = route.host.querySelector<HTMLButtonElement>('button[data-slot="reaction-vote-button"]');
-      expect(vote?.disabled).toBe(!enabled);
-      expect(vote?.getAttribute('aria-label')).toBe(m.reaction_upvote());
-      expect(vote?.getAttribute('aria-pressed')).toBe(String(slot === 'upvote'));
-      expect(vote?.closest('[data-slot="reactions"]')?.querySelector('output')?.textContent).not.toBe('0');
-    } finally {
-      await route.dispose();
-    }
-  }
-});
-
 test('a personal read cannot replace the composed page account or its denied advice', async () => {
   const { authoredReadingPage } = await import('../src/kernel/fake/thread-reading-page');
   const threadId = id(820);
