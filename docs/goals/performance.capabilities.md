@@ -11,6 +11,23 @@ This file owns acceptance scenarios and evidence limits, not durable bounds or p
 and Profile owners are linked from the [Performance Goal](performance.md). This is an acceptance specification,
 not evidence that the capabilities have passed.
 
+## One Subject before and after community adoption
+
+The [cross-owner measurements](../development/performance/shared-subject-journeys.md) cover forum, encyclopedia
+and reading as three peer journeys, plus independent reaction traffic. Open a cited public Character without a
+Realm, follow its work link, adopt the same Subject in two Realms, compare inherited and local selections, correct
+an approved fact and withdraw each dependency separately. Keep the original direct URL and evidence, language,
+visibility, historical revision and each person's private state. A Realm adoption confers no Global editing right.
+
+[Mounted reuse](../../services/kernel/test/community/character-reuse-http.test.ts) and
+[source withdrawal](../../services/kernel/test/community/character-reuse-source-http.test.ts) own the visible
+checks. [Joint arrivals](../../services/kernel/test/performance/shared-subject-http.test.ts) replay fixed-rate
+visits during a chapter release, a reply and an editorial decision. Keep atomically acknowledged writes,
+subsequent eligible visits, dependent-page freshness and publication drain separate. OpenSearch, browser
+interaction, large populations and the independent single-A capacity controls require their own evidence.
+
+## Existing capability decisions
+
 Decision: Published Log public lifecycle acceptance stays on the seven existing Log operation/growth/retention/source
 suites and the five retained Search scope/work-context suites, plus affected Web log tests. Public reads keep the
 immutable snapshot without current Source; FULL withholds `subject: null` on a changed Source. Retract hides the
