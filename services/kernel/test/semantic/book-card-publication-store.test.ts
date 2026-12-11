@@ -15,11 +15,14 @@ import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
 import { openPublishedBookCards, prepareBookCardMembership } from '../../src/semantic/book-card-publication.ts';
 import { readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
-import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
+import { anonymousSubjectRead } from '../../src/access/anonymous-subject-read.ts';
+import { prepareReadDecisions } from '../../src/request/access.ts';
+import { prepareSummaryDecisions, readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import { publicGlobalRelationPreviewSql } from '../../src/semantic/current-relations.ts';
 import {
   createBookCardPublicationEffect,
   readPublishedBookCards,
+  readPublishedBookSummary,
   warmBookCardPublicationPage,
 } from '../../src/semantic/book-card-publication-store.ts';
 import { withBoundedReadOnlyTransaction, withQueryAccounting } from '../../src/database/pool.ts';
@@ -170,6 +173,62 @@ test('native Book card delivery warms locale changes and statement visibility be
       { packet: false, formulas: 0 },
       { packet: true, formulas: 0 },
     ]);
+    // Each original has its own handle, profile and database clock, including duplicate ids and misses.
+    const requests = [
+      [book, bilingual],
+      [retained, languages],
+      [book, ['zh-Hant']],
+      [book, bilingual],
+    ] as const;
+    const readySummaries = async () => {
+      const calls = await Promise.all(
+        requests.map(async ([id, profile]) => {
+          const deps = { ...(await fixture.deps()), coLocatedHomes: true as const };
+          const decisions = await prepareReadDecisions(deps.access, {
+            actor: deps.actor,
+            actions: new Set(['subject:read']),
+            context: { pool: deps.pool, deadline: deps.deadline },
+          });
+          const native = anonymousSubjectRead(decisions);
+          expect(native).toBeDefined();
+          const decide = Object.assign(await prepareSummaryDecisions(deps, Promise.resolve(decisions)), {
+            anonymousSubjectRead: native!,
+          });
+          return () => readPublishedBookSummary(deps, id, profile, bundledDigest, async () => decide);
+        }),
+      );
+      return Promise.all(calls.map((call) => call()));
+    };
+    const combined = observeSql(fixture.pool);
+    try {
+      const results = await readySummaries();
+      expect(results[0]).toEqual(publishedDetail.response.body.summary);
+      expect(results[1]).toBeUndefined();
+      expect(results[2]?.label).toEqual({ value: '日本語の書名', language: 'ja' });
+      expect(results[3]).toEqual(results[0]);
+      expect(results[3]).not.toBe(results[0]);
+      const pages = combined.records.filter(({ statement }) => statement.includes('WITH ORDINALITY AS request_key'));
+      expect(pages).toHaveLength(1);
+      expect(pages[0]!.parameters[1]).toEqual(requests.map(([id]) => id));
+      expect(pages[0]!.parameters[2]).toEqual(requests.map(([, profile]) => profile.join(',')));
+      expect(pages[0]!.parameters[3]).toHaveLength(requests.length);
+      combined.armFault({
+        match: { statement: pages[0]!.statement },
+        boundary: 'before',
+        error: new Error('Interrupted group'),
+      });
+      expect(await readySummaries()).toEqual(results);
+      expect(
+        combined.records.filter(
+          ({ statement }) =>
+            statement.includes(" - 'result' AS variant") &&
+            statement.includes('AS "accessObservation"') &&
+            !statement.includes('AS request_key'),
+        ),
+      ).toHaveLength(requests.length);
+    } finally {
+      await combined.close();
+    }
     let expiredDatabaseClock = false;
     const expired = await withQueryAccounting(
       {
