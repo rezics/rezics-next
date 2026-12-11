@@ -27,7 +27,7 @@ direct visits, reloads and unapproved navigation start without predecessors.
 
 `directoryCursor` belongs to discovery; `cursor` belongs to one exact selected queue. `directory` records discovery
 return context and `directoryRealm` preserves its filter independently of a Board's disclosed parent. These operands
-survive queue filters, tabs, pagination, exact report inspection and case return. They never select a reader identity
+survive queue filters, task changes, pagination, exact report inspection and case return. They never select a reader identity
 or confer access. An explicit directory restart clears the frontier; a failed continuation retries it unchanged.
 Catalogue offers reports and resolved queues only. Subject inspection stays with the existing catalogue owner.
 
@@ -51,10 +51,10 @@ handoff remains owned. Announcements describe the current page, and long labels 
 
 The private return chain stores only queue identity, up to eight previous cursor addresses plus the current address,
 the independent directory cursor/filter, the private reader fence, and one report ID during a case excursion. At the
-field limits this is at most 83,180 bytes of UTF-16 string payload: nine 4,096-character queue cursors, one 4,096-
+field limits this is at most 83,192 bytes of UTF-16 string payload including nine 4,096-character queue cursors, one 4,096-
 character directory cursor, four 128-character identity/report values, two UUIDs, the seven-character locale, and
-bounded queue/filter/order/mode/transition labels. This excludes JavaScript object overhead and the short-lived focus
-control reference. No queue rows, action advice, credentials, command drafts or predecessor list enters URLs, shared
+bounded queue/filter/order/mode/transition labels plus the optional six-character `review` kind. This excludes
+JavaScript object overhead and the short-lived focus control reference. No queue rows, action advice, credentials, command drafts or predecessor list enters URLs, shared
 hydration or persistent storage.
 
 One native page read of at most 20 rows backs each explicit Next, Previous, current-window Refresh, First or Retry.

@@ -109,7 +109,12 @@ function port(options: { uncertainCreate?: boolean; uncertainPublish?: boolean }
       current = await selection({
         body: command.body,
         title: command.title,
-        native: { ...native, boardId: command.audienceId ?? command.placeId, licence: command.licence, subjectIds: command.subjectIds },
+        native: {
+          ...native,
+          boardId: command.audienceId ?? command.placeId,
+          licence: command.licence,
+          subjectIds: command.subjectIds,
+        },
       });
       return ok(current);
     },
@@ -257,6 +262,30 @@ test('uncertain article publication retries its frozen exact revision and reads 
     expect(controller.snapshot().selected?.source.revision.body).toEqual(frozen.articleSnapshot?.body);
   } finally {
     disconnect();
+  }
+});
+
+test('direct creation opens the existing composer once and honors its capability', async () => {
+  for (const canCreateDraft of [true, false]) {
+    const fixture = port();
+    const mounted = await mountAuthoringFixture(
+      createElement(StudioWorkspace, {
+        input: { ...input(), canCreateDraft },
+        port: fixture.value,
+        startCreating: true,
+      }),
+    );
+    try {
+      const form = queryByRole(mounted.host, 'form', { name: m.studio_account_create() });
+      expect(Boolean(form)).toBe(canCreateDraft);
+      expect(fixture.createCalls).toHaveLength(0);
+      if (form) {
+        await act(async () => getByRole(mounted.host, 'button', { name: workbenchCopy.en.newDraft }).click());
+        expect(getByRole(mounted.host, 'form', { name: m.studio_account_create() })).toBe(form);
+      }
+    } finally {
+      await mounted.close();
+    }
   }
 });
 

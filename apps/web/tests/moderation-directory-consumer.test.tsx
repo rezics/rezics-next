@@ -55,7 +55,7 @@ const directory = (): ModerationDirectoryPage => ({
   next: 'sealed-frontier',
   items: [
     {
-      scope: { kind: 'board', id: 'direct-board' },
+      scope: { kind: 'publication', id: 'direct-board' },
       label: 'Direct board',
       parent: null,
       queues: ['reports', 'appeals', 'resolved'],
@@ -103,9 +103,9 @@ test('a direct board is discoverable without membership; selection opens only it
   const selected: unknown[] = [];
   const host = await mount(directory(), (value) => selected.push(value));
   await act(() => host.querySelector<HTMLAnchorElement>('[data-moderation-scope]')!.click());
-  expect(selected).toEqual([expect.objectContaining({ board: 'direct-board', queue: 'reports' })]);
+  expect(selected).toEqual([expect.objectContaining({ place: 'direct-board', queue: 'reports' })]);
   expect(selected[0]).not.toHaveProperty('scope');
-  const page = await readWorkbench(source(directory()), workbenchSearch({ board: 'direct-board', cursor: 'native' }));
+  const page = await readWorkbench(source(directory()), workbenchSearch({ place: 'direct-board', cursor: 'native' }));
   expect(page.next).toBe('original-queue-cursor');
   expect(page.directory).toBeUndefined();
   const unsupported = await readWorkbench(
@@ -141,7 +141,8 @@ test('denied and expired directory advice cannot open scopes; absent binding nev
   if (ready.state !== 'ready') throw new Error('fixture');
   ready.items[0]!.viewer.open = 'denied';
   const denied = await mount(ready);
-  expect(denied.querySelector<HTMLButtonElement>('[data-moderation-scope]')?.disabled).toBe(true);
+  expect(denied.querySelector('[data-moderation-scope]')).toBeNull();
+  expect(denied.textContent).toContain(m.moderation_workbench_denied());
   await act(() => root!.unmount());
   root = undefined;
   const expired = await mount({ ...ready, validUntil: '2000-01-01T00:00:00.000Z' });

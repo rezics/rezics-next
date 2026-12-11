@@ -58,8 +58,10 @@ target. Each caller supplies current target context from its own admitted read. 
 History share the Previous, Refresh and First page controls. The queue shows Next with a continuation and names
 the particular movement available for retry. History keeps Next with its receipt list and retries the current read.
 
-Board Reports and Appeals use the same scope header and navigation. Either tab can return to the captured report
-filters and discussion while that tab is loading or recovering. Sibling tabs start without the other tab's cursor.
+Board Reports, Appeals and Automated signals show the current task, the selected publication place and a public
+return link. A current admitted read supplies one [workspace navigation](../shell/README.md#current-workspace-navigation)
+in the desktop rail or phone Menu. The main page retains filters, evidence and editable decisions when the Menu
+closes. A closed or recovering read supplies no task links or private title. Recovery stays beside its status.
 The Board readers and exact Workbench report and appeal use the same status notice with their own recovery actions.
 My Reports, exact reporter and Board Decision History receipts share the native disclosure for selectable references.
 Each reader supplies the fields its view may display. Exact reporter receipts continue to own clipboard settlement.
@@ -74,7 +76,18 @@ bounded by a read deadline. Returning to a scope or reader prepares a fresh obse
 A Realm directory filter still lists its admitted Board scopes. A Board may have no Realm parent. A Board grant confers no Global
 catalogue access. Appeals remain within their existing owner scope.
 
-Decision: discovery always retains manual Board-ID queue entry and an independent catalogue entry; native queue reads check access. Opening decision history retains the exact appeal ID, queue filters and cursor for return.
+Discovery keeps manual Board-ID entry and a separate catalogue entry. Directory rows with denied or unavailable
+advice explain the state and offer no queue choices. A selected Board links back to its Realm or Global discussions.
+Return to queues rechecks the captured directory page. Only Board queues offer appeals, history and automated
+signals. Reports about a Realm and catalogue reports each keep their own submitted and resolved queues.
+The catalogue alone links to account reports. Every destination checks access again.
+
+`/moderation/workbench?place={id}` opens submitted reports. Insights and Board links with `tab=appeals` open pending
+appeals for that place. An explicit `queue` takes precedence. Task links mark the current page, retain the publication
+kind and drop a sibling queue's continuation. Workbench queues retain the independent directory return. History retains the exact appeal,
+filters and queue cursor for return. Keyboard return focuses the task heading even with the phone Menu closed.
+Discussions and Reviews have separate page histories. Target and order filters stay with report lists, and Pending
+and Reviewed stay with signals. A task change goes through the existing unsaved-work checks.
 
 Reports, pending board appeals and resolved reports are distinct queues. Reports use native `status=pending|resolved`
 with `targetKind` and `order`; appeals use the board's pending list. Continuation uses the native queue cursor. Each
@@ -101,7 +114,7 @@ binding and acceptance boundaries.
 A page has closed `state` advice. `preparing`, `unavailable`, `denied` and `stale` retain no items or continuation.
 `ready` has at most 20 items, nullable opaque `next`, opaque final native `source` (up to 256 characters) and exclusive
 `validUntil`. The horizon must cover both candidate coverage and current actor/authority lifetime, at most 180 seconds.
-Each item has a native `scope` (`board` with `id`, or independently authorized `catalogue`), current `label`, nullable
+Each item has a native `scope` (`publication` with `id`, or independently authorized `catalogue`), current `label`, nullable
 safe Realm `parent` (`id`, `label`), supported `queues` and closed `viewer.open` advice (`permitted`, `denied`,
 `unavailable`). Board IDs and parent IDs are at most 128 characters and labels are at most 1024 characters. Catalogue
 has no parent or appeals. No counts, reporters, evidence, grants or membership facts cross this seam. Discovery advice
@@ -153,7 +166,8 @@ or the owner retired. Pending or uncertain resolution blocks refresh until settl
 
 ## Installed producer bindings and remaining limits
 
-Connected list and case reads are `boards/{id}.reports`, `boards/{id}.appeals`, `realms/{id}.reports`, catalogue reports (with status and order forwarded through the existing catalogue client
+Connected list and case reads are `publication-places/{placeId}.reports`, `publication-places/{placeId}.appeals`,
+`realms/{id}.reports`, catalogue reports (with status and order forwarded through the existing catalogue client
 seam), and exact moderator report inspection at
 `GET /v1/reports/{reportId}`. Exact case inspection takes the report ID independently of queue pagination; the
 captured queue state restores only the return context. Workbench rows preserve their report or appeal ID when opening

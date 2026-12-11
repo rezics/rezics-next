@@ -114,6 +114,15 @@ function integerBounds(schema: Schema): { lower: number; upper: number } {
   return { lower, upper };
 }
 
+function localizedField() {
+  return {
+    type: 'object' as const,
+    objectFields: Object.fromEntries(
+      UI_LOCALES.map((locale) => [locale, { type: 'textarea' as const, label: displayName(locale) }]),
+    ),
+  };
+}
+
 function fieldFor(schema: Schema, component: string, prop: string, locale = 'en'): Record<string, unknown> {
   if (optionalJsonInput(schema)) return { type: 'textarea' };
   const values = enumeration(schema);
@@ -124,14 +133,7 @@ function fieldFor(schema: Schema, component: string, prop: string, locale = 'en'
     };
   }
 
-  if (localized(schema)) {
-    return {
-      type: 'object',
-      objectFields: Object.fromEntries(
-        UI_LOCALES.map((locale) => [locale, { type: 'textarea', label: displayName(locale) }]),
-      ),
-    };
-  }
+  if (localized(schema)) return localizedField();
 
   if (schema['~kind'] === 'Integer') {
     const { lower, upper } = integerBounds(schema);
@@ -401,7 +403,7 @@ function bookSources(registry: CompositionRegistry, document: CompositionDocumen
 
 type EditorComponent = Omit<ComponentConfig, 'render'> & { render: () => null };
 
-function bookTabs(locale: string, title: Schema): EditorComponent {
+function bookTabs(locale: string): EditorComponent {
   const language = UI_LOCALES.find((item) => item === locale) ?? 'en';
   const list = (sort: 'name' | 'collections') => ({
     type: 'TypeList',
@@ -409,7 +411,7 @@ function bookTabs(locale: string, title: Schema): EditorComponent {
   });
   return {
     fields: {
-      title: fieldFor(title, 'BookTabs', 'title', locale) as Field,
+      title: localizedField(),
       active: { type: 'select', options: [] },
       children: { type: 'slot', allow: ['TypeList', 'BookFeed'] },
     },
@@ -435,7 +437,7 @@ export function editorConfig(
   for (const component of registry.components) {
     const schema = asSchema(component.props);
     if (component.type === 'BookTabs') {
-      components[component.type] = bookTabs(locale, schemaProperties(schema).title!);
+      components[component.type] = bookTabs(locale);
       continue;
     }
     const fields: Record<string, unknown> = {};
