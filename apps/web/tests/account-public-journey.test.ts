@@ -297,7 +297,7 @@ test('Default public identity and management presentation keeps long phone ident
     href: link[1]!.match(/href="([^"]+)"/)![1],
     classes: link[1]!.match(/class="([^"]+)"/)![1],
   }));
-  expect(destinations.map((link) => link.href)).toEqual([`/en/@${handle}`, '/en/settings']);
+  expect(destinations.map((link) => link.href)).toEqual([`/en/@${handle}`, '/en/settings#profile']);
   for (const link of destinations) expect(link.classes).toContain('min-h-11');
 
   // Keep the original pattern on the established provider, with the same viewer as its reader.
