@@ -513,7 +513,16 @@ test(
       expect(await radios.count()).toBe(3);
       for (let index = 0; index < 3; index += 1) expect(await radios.nth(index).isDisabled()).toBe(true);
       expect(await page.getByRole('switch', { name: 'Show covers withheld for suitability' }).isDisabled()).toBe(true);
-      // Nothing can be changed, so nothing is written.
+      const sections = page.getByRole('navigation', { name: 'Settings sections' });
+      await sections.locator('a[href="#notifications"]').click();
+      expect(await page.locator('#notifications').isVisible()).toBe(true);
+      expect(await page.locator('#reading').isVisible()).toBe(false);
+      await sections.locator('a[href="#account"]').click();
+      expect(await page.locator('#account').isVisible()).toBe(true);
+      expect(await page.locator('#notifications').isVisible()).toBe(false);
+      expect(await page.locator('#account form[action="/auth/sign-out"]').count()).toBe(1);
+      await sections.locator('a[href="#reading"]').click();
+      expect(await page.locator('#reading').isVisible()).toBe(true);
       expect(patches()).toHaveLength(0);
     } finally {
       await page.context().close();

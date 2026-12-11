@@ -20,11 +20,26 @@ export const automation = {
   handle: 'atlas-indexer',
   displayName: 'Atlas Indexer',
 };
+export const readingGroup = {
+  ...organization,
+  id: '01a1a000-0000-7000-8000-000000000107',
+  handle: 'night-train',
+  displayName: 'Night Train Reading Group',
+};
+export const archive = {
+  ...automation,
+  id: '01a1a000-0000-7000-8000-000000000108',
+  handle: 'night-train-archive',
+  displayName: 'Night Train Archive',
+};
 const reservationId = '01a1a000-0000-7000-8000-000000000104';
 const admitted = { state: 'admitted' as const };
 const concealed = { state: 'concealed' as const };
 type Mode =
   | 'populated'
+  | 'loading'
+  | 'paged'
+  | 'transfer'
   | 'empty'
   | 'long'
   | 'preparing'
@@ -62,10 +77,11 @@ export function inventoryExample(): Inventory {
   };
 }
 export function detailExample(accountId: string): Detail {
-  const isOrganization = accountId === organization.id;
+  const group = accountId === readingGroup.id ? readingGroup : organization;
+  const isOrganization = accountId === group.id;
   const self = accountId === human.id;
   return {
-    account: isOrganization ? organization : self ? human : automation,
+    account: isOrganization ? group : self ? human : accountId === archive.id ? archive : automation,
     self,
     role: isOrganization ? 'owner' : null,
     operator: !isOrganization && !self ? organization : null,
@@ -87,13 +103,46 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/me/managedAccounts',
-    story: () => {
+    story: ({ request }) => {
+      if (mode === 'loading') return new Promise(() => {});
       const error = refusal();
       if (error) return error;
       const value = inventoryExample();
       if (mode === 'empty' || mode === 'preparing') {
         value.organizations = { state: mode === 'preparing' ? 'preparing' : 'ready', items: [], next: null };
         value.responsibilities = { items: [], next: null };
+      }
+      if (mode === 'member') {
+        value.organizations.items = [{ account: readingGroup, role: 'member', navigation: { state: 'unavailable' } }];
+        value.responsibilities.items = [];
+      }
+      if (mode === 'transfer') {
+        value.responsibilities.items = [
+          {
+            account: archive,
+            accountId: archive.id,
+            reservationId: '01a1a000-0000-7000-8000-000000000109',
+            state: 'reconciling',
+            navigation: { state: 'unavailable' },
+          },
+        ];
+      }
+      if (mode === 'paged') {
+        const query = new URL(request.url).searchParams;
+        if (query.get('organizationsCursor') === 'groups-2') {
+          value.organizations.items = [{ account: readingGroup, role: 'member', navigation: admitted }];
+        } else value.organizations.next = 'groups-2';
+        if (query.get('operatorsCursor') === 'operators-2') {
+          value.responsibilities.items = [
+            {
+              account: archive,
+              accountId: archive.id,
+              reservationId: '01a1a000-0000-7000-8000-000000000109',
+              state: 'current',
+              navigation: admitted,
+            },
+          ];
+        } else value.responsibilities.next = 'operators-2';
       }
       if (mode === 'long') {
         value.organizations.items = [
@@ -119,7 +168,7 @@ export const routes: FakeRoute[] = [
       const error = refusal();
       if (error) return error;
       const value = detailExample(match![1]!);
-      if (mode === 'member') {
+      if (mode === 'member' || value.account.id === readingGroup.id) {
         value.role = 'member';
         value.members = { state: 'denied', items: [], next: null };
         value.responsibilities = null;

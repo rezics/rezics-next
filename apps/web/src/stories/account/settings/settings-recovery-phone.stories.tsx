@@ -215,7 +215,7 @@ export const UnavailableToSignedInRecovery: Story = {
     const back = main.getByRole('link', { name: m.managed_back() });
     const backBounds = expectPhoneTarget(back, main.getByRole('article'));
     expect(backBounds.top).toBeGreaterThanOrEqual(0);
-    const expectedBack = localizeUrl(new URL('/settings?source=email#account', 'https://rezics.local'));
+    const expectedBack = localizeUrl(new URL('/accounts?source=email', 'https://rezics.local'));
     await expect(back).toHaveAttribute('href', `${expectedBack.pathname}${expectedBack.search}${expectedBack.hash}`);
     back.focus();
     await expect(back).toHaveFocus();

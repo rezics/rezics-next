@@ -40,7 +40,7 @@ export const Manager: Story = {
     await canvas.findByText(m.managed_current());
     await expect(canvas.getByText(m.managed_reconciling())).toBeVisible();
     const back = canvas.getByRole('link', { name: m.managed_back() });
-    await expect(back.getAttribute('href')).toMatch(/\/settings\?view=accounts#account$/);
+    await expect(back.getAttribute('href')).toMatch(/\/accounts\?view=accounts$/);
     await expect(canvas.getByRole('heading', { name: m.settings_heading(), level: 1 })).toBeVisible();
     for (const name of [human.displayName, automation.displayName]) {
       const row = canvas.getByRole('heading', { level: 4, name }).closest('li')!;
@@ -144,7 +144,7 @@ export const LongIdentity: Story = {
 function canvasElementCard(canvasElement: HTMLElement) {
   return canvasElement
     .querySelector<HTMLElement>('#settings-account-heading')!
-    .closest<HTMLElement>('[data-slot="card"]')!;
+    .closest<HTMLElement>('[data-slot="content-section"]')!;
 }
 
 export const UnnamedAccount: Story = {

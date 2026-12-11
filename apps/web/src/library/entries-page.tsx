@@ -22,7 +22,7 @@ import {
 import type { ShelfPresentationResolution } from './shelf-preferences';
 import { ShelfEntries, ShelfScoreUnavailable } from './shelf-view';
 import { DisplayControls, SortControls, EntriesFirstPage } from './entries-current';
-import { shelfMutationLease, type ShelfMutationLease } from './shelf-rows';
+import { useHydrated, shelfMutationLease, type ShelfMutationLease } from './shelf-rows';
 import { LabelShelfEntries } from './shelf-view';
 import type { LabelShelfPageData } from './label-shelf-read';
 import { SubjectLabelNotice } from './subject-labels.tsx';
@@ -34,7 +34,8 @@ import { ShelfScorePreparation } from './shelf-score-preparation';
 
 import {
   ShelfSummaryCount,
-  ShelfSummaryNavigation,
+  ShelfStateFilter,
+  ShelfSummaryNotice,
   ShelfSummaryFirstUseLinks,
   shelfSummaryFirstUse,
   type ShelfSummaryPresentation,
@@ -151,6 +152,7 @@ export function PersonalLibraryPage({
   continueAdmitted?: boolean;
   isCurrent?: () => boolean;
 }) {
+  const hydrated = useHydrated();
   // Keep the write lease while a predicate replaces rows or temporarily shows no matches.
   const [fallbackLease] = useState(shelfMutationLease);
   const mutationLease = originatingLease ?? fallbackLease;
@@ -187,6 +189,7 @@ export function PersonalLibraryPage({
   };
   const firstPage: ShelfPresentationIntent = { ...intent };
   delete firstPage.cursor;
+  const currentHref = shelfHref(locale, { ...firstPage, cursor: effectiveCursor });
   const saveQuerySearch = new URL(shelfHref(locale, firstPage), 'https://rezics.local').searchParams;
   const saveQuerySelection = admitSavedQuerySelection({
     ...(page.type ? { type: page.type } : {}),
@@ -207,39 +210,39 @@ export function PersonalLibraryPage({
     : m.library_tracked_entries();
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5" data-personal-library-page>
-      <header className="space-y-3 border-b pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <PageHeading>{m.library_heading()}</PageHeading>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {m.library_shelf_private()}
-              {summary ? <ShelfSummaryCount page={summary.page} locale={locale} /> : null}
-            </p>
-          </div>
-          <a href={`/${locale}/search`} className={buttonVariants()}>
-            {m.library_browse()}
-          </a>
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <div className="min-w-0">
+          <PageHeading>{m.library_heading()}</PageHeading>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {m.library_shelf_private()}
+            {summary ? <ShelfSummaryCount page={summary.page} locale={locale} /> : null}
+          </p>
         </div>
-        <CurrentLibraryNavigation
-          current="tracked"
-          locale={locale}
-          pins={currentNavigation?.pins ?? { state: navigation.isError ? 'unavailable' : 'preparing' }}
-          collections={currentNavigation?.collections ?? []}
-          collectionsState={currentNavigation?.collectionsState ?? (navigation.isError ? 'unavailable' : 'preparing')}
-        />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <CurrentLibraryNavigation
+            current="tracked"
+            currentHref={currentHref}
+            locale={locale}
+            pins={currentNavigation?.pins ?? { state: navigation.isError ? 'unavailable' : 'preparing' }}
+            collections={currentNavigation?.collections ?? []}
+            collectionsState={currentNavigation?.collectionsState ?? (navigation.isError ? 'unavailable' : 'preparing')}
+            collectionsCount={
+              summary?.page.state === 'loaded' ? (
+                <Exposure operation="collection.list">
+                  <ShelfSummaryCount page={summary.page} locale={locale} bucket="collections" />
+                </Exposure>
+              ) : null
+            }
+          />
+          {firstUse ? null : (
+            <a href={`/${locale}/search`} className={buttonVariants()}>
+              {m.library_browse()}
+            </a>
+          )}
+        </div>
       </header>
-      {summary ? <ShelfSummaryNavigation summary={summary} locale={locale} view={firstPage} /> : null}
-      {undo ? (
-        <EntryUndoForm
-          undo={undo}
-          locale={locale}
-          csrfToken={csrfToken ?? null}
-          returnTo={shelfHref(locale, {
-            ...intent,
-            ...(effectiveCursor ? { cursor: effectiveCursor } : {}),
-          })}
-        />
-      ) : null}
+      {summary ? <ShelfSummaryNotice summary={summary} /> : null}
+      {undo ? <EntryUndoForm undo={undo} locale={locale} csrfToken={csrfToken ?? null} returnTo={currentHref} /> : null}
       {restore ? <EntryRestoreFeedback restore={restore} locale={locale} /> : null}
       <section hidden={!entriesAdmitted} aria-labelledby="tracked-entries-heading" className="min-w-0 space-y-4">
         <div className="min-w-0" data-shelf-filters>
@@ -249,12 +252,35 @@ export function PersonalLibraryPage({
               role="group"
               aria-label={m.library_shelf_filters()}
             >
+              {entriesAdmitted ? (
+                <ShelfStateFilter
+                  interactive={hydrated}
+                  summary={summary}
+                  locale={locale}
+                  view={firstPage}
+                  stateLabel={page.stateLabel}
+                />
+              ) : null}
               <ShelfTypes
                 key={`${locale}:${page.type ?? ''}`}
                 locale={locale}
                 view={intent}
                 {...(page.typeLabel ? { typeLabel: page.typeLabel } : {})}
               />
+              {!showFilterRecovery && (page.type || page.state) ? (
+                <div className="flex flex-wrap gap-3 text-sm" data-shelf-selected-filters>
+                  {page.type ? (
+                    <a href={clearTypeHref} className="min-h-9 content-center underline underline-offset-4">
+                      {m.library_type_clear()}
+                    </a>
+                  ) : null}
+                  {page.state ? (
+                    <a href={clearStateHref} className="min-h-9 content-center underline underline-offset-4">
+                      {m.library_clear_state()}
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
               <Exposure operation="library_label.list">
                 <a href={`/${locale}/library/labels`} className={buttonVariants({ variant: 'outline' })}>
                   {m.library_nav_labels()}
@@ -281,36 +307,13 @@ export function PersonalLibraryPage({
               />
             </Exposure>
           </div>
-          {page.type || page.state ? (
-            <div className="mt-3 flex flex-wrap gap-2 text-sm" data-shelf-selected-filters>
-              {page.type ? (
-                <span className="inline-flex min-h-9 max-w-full flex-wrap items-center gap-2 rounded-md border bg-background px-2 py-1">
-                  <span className="break-words">{m.library_type_filtered({ type: typeLabel })}</span>
-                  {showFilterRecovery ? null : (
-                    <a href={clearTypeHref} className="min-h-8 content-center underline underline-offset-4">
-                      {m.library_type_clear()}
-                    </a>
-                  )}
-                </span>
-              ) : null}
-              {page.state ? (
-                <span className="inline-flex min-h-9 max-w-full flex-wrap items-center gap-2 rounded-md border bg-background px-2 py-1">
-                  <span>{m.library_filtered_by({ status: page.stateLabel ?? m.library_other() })}</span>
-                  {showFilterRecovery ? null : (
-                    <a href={clearStateHref} className="min-h-8 content-center underline underline-offset-4">
-                      {m.library_clear_state()}
-                    </a>
-                  )}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
         </div>
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
           <h2 tabIndex={-1} id="tracked-entries-heading" className="text-lg font-semibold tracking-tight">
             {heading}
           </h2>
           <SortControls
+            compact
             locale={locale}
             {...(page.state ? { state: page.state } : {})}
             display={display}

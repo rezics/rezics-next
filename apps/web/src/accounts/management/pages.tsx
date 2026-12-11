@@ -1,4 +1,8 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
+import { ArrowRight, ChevronRight, Plus, Settings, ShieldCheck } from 'lucide-react';
+import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
+import { initials } from '@rezics/ui/avatar-initials';
+import { reviewHref, verificationHref } from '../../account-verification/links';
 import { ContentItem, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -18,7 +22,16 @@ import { PageHeading } from '../../shell/page-heading';
 import { AccountStaffLinks } from '../staff-navigation/links';
 import { managedAccountHref } from './auth-navigation';
 import type { WindowNavigation } from './window-route';
-import { readCursors, issuerPage, type Cursors, type Detail, type Identity, type Inventory, type Page } from './data';
+import {
+  readCursors,
+  issuerPage,
+  type Cursors,
+  type Detail,
+  type Identity,
+  type Inventory,
+  type ManagementSearch,
+  type Page,
+} from './data';
 
 const linkClass =
   'inline-flex min-h-11 max-w-full items-center whitespace-normal wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -29,14 +42,47 @@ const actionClass = cn(
 const actionGroupClass = 'flex flex-wrap gap-2';
 const badgeClass = 'h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere text-start';
 const retryClass = 'h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-11';
-export function managementHref(account: Identity) {
-  return `/${getLocale()}/${account.kind === 'organization' ? 'organizations' : 'accounts'}/${encodeURIComponent(account.id)}`;
+function withCoordinates(path: string, cursors: ManagementSearch) {
+  const query = new URLSearchParams(cursors).toString();
+  return query ? `${path}?${query}` : path;
 }
+
+export function managementHref(account: Identity, directory?: Cursors) {
+  const path = `/${getLocale()}/${account.kind === 'organization' ? 'organizations' : 'accounts'}/${encodeURIComponent(account.id)}`;
+  return withCoordinates(
+    path,
+    readCursors({
+      fromOrganizations: directory?.organizationsCursor,
+      fromOperators: directory?.operatorsCursor,
+    }),
+  );
+}
+
+function directoryHref(cursors: ManagementSearch) {
+  return withCoordinates(
+    `/${getLocale()}/accounts`,
+    readCursors({
+      organizationsCursor: cursors.fromOrganizations,
+      operatorsCursor: cursors.fromOperators,
+    }),
+  );
+}
+
 function name(account: Identity) {
   return account.displayName || (account.handle ? `@${account.handle}` : m.managed_unnamed());
 }
 function publicProfileHref(handle: string) {
   return `/${getLocale()}/@${encodeURIComponent(handle)}`;
+}
+
+function IdentityAvatar({ account }: { account: Identity }) {
+  return (
+    <Avatar aria-hidden="true" size="lg" className={account.kind === 'organization' ? 'rounded-xl' : ''}>
+      <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+        {initials(account.displayName || account.handle || '')}
+      </AvatarFallback>
+    </Avatar>
+  );
 }
 
 function ManagementIdentityRow({
@@ -45,12 +91,16 @@ function ManagementIdentityRow({
   href,
   handleHref,
   showHandle = true,
+  notice,
+  management = false,
 }: {
   account: Identity | null;
   state: string;
   href?: string | undefined;
   handleHref?: string | undefined;
   showHandle?: boolean;
+  notice?: string | undefined;
+  management?: boolean;
 }) {
   const handle = showHandle ? account?.handle : undefined;
   const metadata = handle ? (
@@ -66,13 +116,24 @@ function ManagementIdentityRow({
   return (
     <ContentItem
       {...(href ? { href } : {})}
+      className="min-h-14 [&_[data-content-item-slot=state]]:pointer-events-none"
       headingLevel={3}
+      visual={account && <IdentityAvatar account={account} />}
       title={account ? name(account) : m.managed_missing_title()}
       metadata={metadata}
+      preview={notice && <p className="max-w-prose text-muted-foreground">{notice}</p>}
       state={
-        <Badge variant="secondary" className={badgeClass}>
-          {state}
-        </Badge>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <Badge variant="secondary" className={badgeClass}>
+            {state}
+          </Badge>
+          {management && href && (
+            <span className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-primary">
+              {m.rw_account_details()}
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+            </span>
+          )}
+        </div>
       }
     />
   );
@@ -80,11 +141,8 @@ function ManagementIdentityRow({
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <article className="mx-auto w-full max-w-4xl min-w-0 space-y-6 pb-8 wrap-anywhere sm:space-y-8">
-      <header className="space-y-3 border-b border-border/70 pb-5 sm:pb-6">
-        <PageHeading>{title}</PageHeading>
-        <p className="max-w-prose text-muted-foreground">{m.managed_intro()}</p>
-      </header>
+    <article className="mx-auto w-full max-w-4xl min-w-0 space-y-5 pb-8 wrap-anywhere sm:space-y-6">
+      <PageHeading>{title}</PageHeading>
       {children}
     </article>
   );
@@ -128,31 +186,17 @@ function Failure({ page, retry }: { page: Exclude<Page<unknown>, { state: 'ready
     </Alert>
   );
 }
-function IdentityLink({ account, management = true }: { account: Identity | null; management?: boolean }) {
+function Operator({ account }: { account: Identity | null }) {
   return account ? (
     <div className="flex min-w-0 flex-col items-start gap-1">
-      {management || account.handle ? (
-        <a
-          className={`${linkClass} break-words text-base font-semibold sm:text-lg`}
-          href={management ? managementHref(account) : `/${getLocale()}/@${encodeURIComponent(account.handle!)}`}
-        >
+      {account.handle ? (
+        <a className={`${linkClass} text-base font-semibold`} href={publicProfileHref(account.handle)}>
           {name(account)}
         </a>
       ) : (
-        <p className="break-words font-medium">{name(account)}</p>
+        <p className="font-medium">{name(account)}</p>
       )}
-      {account.handle && (account.displayName || management) ? (
-        management ? (
-          <a
-            className={`${linkClass} break-words text-sm`}
-            href={`/${getLocale()}/@${encodeURIComponent(account.handle)}`}
-          >
-            @{account.handle}
-          </a>
-        ) : (
-          <p className="break-words text-sm text-muted-foreground">@{account.handle}</p>
-        )
-      ) : null}
+      {account.handle && account.displayName && <p className="text-sm text-muted-foreground">@{account.handle}</p>}
     </div>
   ) : (
     <Tombstone shape="row" labels={{ unavailable: m.managed_missing_title() }} />
@@ -171,6 +215,7 @@ function WindowControls({
 }) {
   const previous = navigation?.previous(field);
   const next = readCursors({ [field]: cursor })[field];
+  if (!previous && !cursors[field] && !next) return null;
   const control = (target: string | undefined, movement: 'next' | 'previous' | 'first', label: string) => {
     const search = { ...cursors };
     if (target === undefined) delete search[field];
@@ -199,16 +244,24 @@ function WindowControls({
     >
       {previous ? control(previous.cursor, 'previous', m.prq_previous()) : null}
       {cursors[field] ? control(undefined, 'first', m.settings_managed_start_first_page()) : null}
-      {next ? control(next, 'next', m.managed_next()) : null}
+      {next ? (
+        control(next, 'next', m.managed_next())
+      ) : previous ? (
+        <Button variant="outline" disabled className={retryClass}>
+          {m.managed_next()}
+        </Button>
+      ) : null}
     </nav>
   );
 }
 const regionClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 function Responsibilities({
+  directory,
   page,
   cursors,
   navigation,
 }: {
+  directory?: boolean;
   page: Inventory['responsibilities'] | NonNullable<Detail['responsibilities']>;
   cursors: Cursors;
   navigation?: WindowNavigation | undefined;
@@ -225,18 +278,19 @@ function Responsibilities({
         <ContentSectionTitle>
           <ContentItemHeading level={2}>{m.managed_operated_title()}</ContentItemHeading>
         </ContentSectionTitle>
-        <ContentSectionDescription>{m.managed_responsibility_text()}</ContentSectionDescription>
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-4">
         {page.items.length ? (
-          <ul className="space-y-3">
+          <ul className="divide-y divide-border/60">
             {page.items.map((item) => (
               <ManagementIdentityRow
                 key={item.reservationId}
+                management
+                notice={item.state === 'reconciling' ? m.rw_account_pending() : m.rw_account_hold()}
                 account={item.account}
                 href={
                   item.account && item.state === 'current' && item.navigation?.state === 'admitted'
-                    ? managementHref(item.account)
+                    ? managementHref(item.account, directory ? cursors : undefined)
                     : undefined
                 }
                 handleHref={
@@ -258,14 +312,16 @@ function Responsibilities({
   );
 }
 export function ManagedAccountsPage({
+  reviewer,
   page,
   cursors = {},
   retry,
   navigation,
 }: {
+  reviewer?: (() => boolean) | undefined;
   page: Page<Inventory>;
   cursors?: Cursors;
-  retry: () => void;
+  retry: (event?: MouseEvent<HTMLElement>) => void;
   navigation?: WindowNavigation | undefined;
 }) {
   if (page.state !== 'ready')
@@ -273,7 +329,7 @@ export function ManagedAccountsPage({
       <Frame title={m.managed_title()}>
         <Failure page={page} retry={retry} />
         {page.state !== 'signed-out' &&
-          (['organizationsCursor', 'operatorsCursor', 'membersCursor'] as const)
+          (['organizationsCursor', 'operatorsCursor'] as const)
             .filter((field) => cursors[field])
             .map((field) => (
               <WindowControls key={field} cursor={null} field={field} cursors={cursors} navigation={navigation} />
@@ -281,32 +337,54 @@ export function ManagedAccountsPage({
       </Frame>
     );
   const create = page.organizationsAvailable === true ? issuerPage(page.issuer, '/organizations/new') : null;
+  const account = page.value.viewer.account;
   return (
     <Frame title={m.managed_title()}>
-      <ContentSection>
-        <ContentSectionHeader>
-          <ContentSectionTitle>
-            <ContentItemHeading level={2}>{m.managed_your_account()}</ContentItemHeading>
-          </ContentSectionTitle>
-        </ContentSectionHeader>
-        <ContentSectionBody className="space-y-4">
-          <IdentityLink account={page.value.account} />
-          <nav aria-label={m.av_accounts()} className={`${actionGroupClass} border-t border-border/70 pt-4`}>
-            <a
-              className={actionClass}
-              href={`/${getLocale()}/accounts/${encodeURIComponent(page.value.account.id)}/verification`}
-            >
+      <section aria-label={m.managed_your_account()} className="flex min-w-0 items-start gap-3 sm:gap-4">
+        <IdentityAvatar account={account} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            <ContentItemHeading level={2} className="min-w-0 text-base font-semibold sm:text-xl">
+              <a
+                href={managementHref(account, cursors)}
+                className={cn(linkClass, 'gap-1 text-foreground no-underline hover:underline')}
+              >
+                {name(account)}
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+              </a>
+            </ContentItemHeading>
+            <a className={actionClass} href={`/${getLocale()}/settings#account`}>
+              <Settings aria-hidden="true" />
+              {m.settings_heading()}
+            </a>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-5 text-sm">
+            {account.handle && (
+              <a className={linkClass} href={publicProfileHref(account.handle)}>
+                @{account.handle}
+              </a>
+            )}
+            <a className={linkClass} href={verificationHref(account.id)}>
               {m.av_my_verification()}
             </a>
-            <a className={actionClass} href={`/${getLocale()}/review/account-verifications`}>
-              {m.av_review_title()}
-            </a>
-            <a className={actionClass} href={`/${getLocale()}/settings`}>
-              {m.av_applicant_settings()}
-            </a>
-          </nav>
-        </ContentSectionBody>
-      </ContentSection>
+          </div>
+        </div>
+      </section>
+      {reviewer && (
+        <div className="border-t border-border pt-3">
+          <a
+            className={cn(linkClass, 'gap-2 font-medium')}
+            href={reviewHref()}
+            onClick={(event) => {
+              if (!reviewer()) event.preventDefault();
+            }}
+          >
+            <ShieldCheck aria-hidden="true" className="size-5 shrink-0" />
+            {m.av_review_title()}
+            <ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+          </a>
+        </div>
+      )}
       <ContentSection
         role="region"
         aria-label={m.managed_organizations_title()}
@@ -314,23 +392,32 @@ export function ManagedAccountsPage({
         data-management-feed="organizationsCursor"
         className={regionClass}
       >
-        <ContentSectionHeader>
+        <ContentSectionHeader className="flex flex-wrap items-center justify-between gap-x-2">
           <ContentSectionTitle>
             <ContentItemHeading level={2}>{m.managed_organizations_title()}</ContentItemHeading>
           </ContentSectionTitle>
-          <ContentSectionDescription>{m.managed_membership_text()}</ContentSectionDescription>
+          {create && (
+            <a className={cn(linkClass, 'gap-1 text-sm font-medium no-underline hover:underline')} href={create}>
+              <Plus aria-hidden="true" className="size-4 shrink-0" />
+              {m.managed_create_organization()}
+            </a>
+          )}
         </ContentSectionHeader>
         <ContentSectionBody className="space-y-4">
           {page.value.organizations.state === 'preparing' ? (
             <p role="status">{m.managed_preparing_text()}</p>
           ) : page.value.organizations.items.length ? (
-            <ul className="space-y-3">
+            <ul className="divide-y divide-border/60">
               {page.value.organizations.items.map(({ account, role, navigation }) => (
                 <ManagementIdentityRow
                   key={account.id}
                   account={account}
-                  href={navigation?.state === 'admitted' ? managementHref(account) : undefined}
-                  handleHref={account.handle ? publicProfileHref(account.handle) : undefined}
+                  management
+                  href={navigation?.state === 'admitted' ? managementHref(account, cursors) : undefined}
+                  showHandle={navigation?.state !== 'concealed'}
+                  handleHref={
+                    account.handle && navigation?.state !== 'concealed' ? publicProfileHref(account.handle) : undefined
+                  }
                   state={role === 'owner' ? m.managed_owner() : m.managed_member()}
                 />
               ))}
@@ -346,20 +433,9 @@ export function ManagedAccountsPage({
             field="organizationsCursor"
             cursors={cursors}
           />
-          <div className="border-t border-border pt-4">
-            {create ? (
-              <a className={actionClass} href={create}>
-                {m.managed_create_organization()}
-              </a>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {page.organizationsAvailable === false ? m.managed_creation_closed() : m.managed_creation_unavailable()}
-              </p>
-            )}
-          </div>
         </ContentSectionBody>
       </ContentSection>
-      <Responsibilities page={page.value.responsibilities} cursors={cursors} navigation={navigation} />
+      <Responsibilities directory page={page.value.responsibilities} cursors={cursors} navigation={navigation} />
       <AutomationEntries issuer={page.issuer} />
       <Button className={retryClass} variant="outline" onClick={retry}>
         {m.managed_refresh()}
@@ -374,16 +450,21 @@ export function AccountManagementPage({
   navigation,
 }: {
   page: Page<Detail>;
-  cursors?: Cursors;
+  cursors?: ManagementSearch;
   retry: () => void;
   navigation?: WindowNavigation | undefined;
 }) {
   if (page.state !== 'ready')
     return (
       <Frame title={m.managed_detail_title()}>
+        {page.state !== 'signed-out' && (
+          <a href={directoryHref(cursors)} className={actionClass}>
+            {m.managed_back()}
+          </a>
+        )}
         <Failure page={page} retry={retry} />
         {page.state !== 'signed-out' &&
-          (['organizationsCursor', 'operatorsCursor', 'membersCursor'] as const)
+          (['operatorsCursor', 'membersCursor'] as const)
             .filter((field) => cursors[field])
             .map((field) => (
               <WindowControls key={field} cursor={null} field={field} cursors={cursors} navigation={navigation} />
@@ -395,7 +476,7 @@ export function AccountManagementPage({
   return (
     <Frame title={name(value.account)}>
       <nav aria-label={m.managed_title()}>
-        <a href={`/${getLocale()}/accounts`} className={actionClass}>
+        <a href={directoryHref(cursors)} className={actionClass}>
           {m.managed_back()}
         </a>
       </nav>
@@ -412,7 +493,7 @@ export function AccountManagementPage({
                 : m.managed_human_identity()}
           </ContentSectionDescription>
         </ContentSectionHeader>
-        <ContentSectionBody data-slot="account-management-identity" className="grid min-w-0 gap-4">
+        <ContentSectionBody data-slot="account-management-identity" className="grid min-w-0 gap-3">
           {value.account.handle ? (
             <a
               className={`${linkClass} text-base font-semibold sm:text-lg`}
@@ -436,12 +517,12 @@ export function AccountManagementPage({
               <ContentItemHeading level={3} className="font-medium">
                 {m.managed_operator_title()}
               </ContentItemHeading>
-              <IdentityLink account={value.operator} management={false} />
+              <Operator account={value.operator} />
               <p className="text-sm text-muted-foreground">{m.managed_operator_text()}</p>
             </div>
           ) : null}
           {value.self ? (
-            <a href={`/${getLocale()}/settings`} className={actionClass}>
+            <a href={`/${getLocale()}/settings#profile`} className={actionClass}>
               {m.managed_edit_profile()}
             </a>
           ) : null}
@@ -466,7 +547,7 @@ export function AccountManagementPage({
             {value.members.state === 'denied' ? (
               <p>{m.managed_holders_denied()}</p>
             ) : value.members.items.length ? (
-              <ul className="space-y-3">
+              <ul className="divide-y divide-border/60">
                 {value.members.items.map((item) => (
                   <ManagementIdentityRow
                     key={item.accountId}
@@ -546,6 +627,7 @@ export function AccountManagementPage({
 function AutomationEntries({ issuer }: { issuer: string | null }) {
   const create = issuerPage(issuer, '/automated/new');
   const open = issuerPage(issuer, '/automated/open');
+  if (!create && !open) return null;
   return (
     <ContentSection>
       <ContentSectionHeader>
@@ -556,7 +638,6 @@ function AutomationEntries({ issuer }: { issuer: string | null }) {
         </ContentSectionTitle>
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-3">
-        <p className="text-sm text-muted-foreground">{m.managed_actions_selection()}</p>
         <nav aria-label={m.managed_automation_title()} className={actionGroupClass}>
           {create ? (
             <a className={actionClass} href={create}>
@@ -568,7 +649,6 @@ function AutomationEntries({ issuer }: { issuer: string | null }) {
               {m.managed_open_automation()}
             </a>
           ) : null}
-          {!create && !open ? <p>{m.managed_actions_unavailable()}</p> : null}
         </nav>
       </ContentSectionBody>
     </ContentSection>
