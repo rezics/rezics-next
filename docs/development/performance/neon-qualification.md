@@ -9261,8 +9261,34 @@ static entry closure.
 The six local test files returned 80 passes and 26 failures. All 26
 failures came from three files. The same three files on the control produced
 the identical failed test names and 17 passes. The failures therefore
-remain separate from this source increment. Production transport, browser
-hydration and mounted authoring qualify on the B follow-up.
+remain separate from this source increment.
+
+B `mxiwg7hs-4fdff680` used product revision `685f856a1a87c` and
+diagnostic overlay `8f1ec2e4b9ac8`. The production Worker build took
+89.255 seconds and the six Home and Book Library visits passed. The
+browser reported no timing buffer overflow or untimed same-origin
+script. Home Search retained focus and dismissed the Recent panel
+with Escape. These values use the same complete timing capture and
+throttled conditions as the previous B result.
+
+| Route | Scripts | JS before hydration | Median hydration | Median LCP |
+| --- | ---: | ---: | ---: | ---: |
+| Home | 968 → 902 | 8,519,612 → 7,763,322 B | 11,581 → 10,778 ms | 1,432 → 1,432 ms |
+| Book Library | 877 → 730 | 6,113,150 → 4,690,861 B | 9,210 → 7,657 ms | 1,072 → 1,052 ms |
+
+Both pages still exceed the 250,000-byte and 250-ms first-screen
+budgets. With the same bundler ownership probe as the earlier B run,
+the static entry closure fell from 4,292,596 to 2,820,615 raw bytes.
+
+The combined command exited 0 with three tests and 99 assertions.
+Native authoring passed the document, revision and current access
+journey on the same product source. The Bun name filter was placed
+after the argument separator, so the command also ran the revision
+history growth test. History made one request at each of 1, 8 and 64
+unrelated threads. Future focused invocations pass the Bun filter
+before the separator. The native command took 483.037 seconds.
+Prepared inputs, return of both measurements and remote cleanup
+verified against the same physical run.
 
 ```sh
 bun test --isolate tests/thread-page-lifetime.test.tsx tests/thread-reading.test.ts \
@@ -9277,7 +9303,11 @@ NODE_ENV=production REZICS_TEST_RUNTIME=1 NATIVE_WEB_BUNDLED_CLIENT=1 \
 [Control build](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/local-control-build.log) ·
 [Candidate checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/local-focused.log) ·
 [Control checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/local-control-focused.log) ·
-[B browser command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/run-b.sh)
+[B browser command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/run-b.sh) ·
+[B output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/native-b.log) ·
+[B terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/b-terminal-summary.json) ·
+[B browser samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/first-screen-browser-resources.json.gz) ·
+[B bundle graph](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/first-screen-attribution.json.gz)
 
 ### Restored stock Book route and continuation evidence
 
