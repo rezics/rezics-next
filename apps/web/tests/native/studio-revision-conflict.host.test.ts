@@ -114,17 +114,22 @@ nativeTest(
       if (!(await settledWithin(arrived.promise, 30_000)))
         throw new Error('Visit A did not dispatch its original revise');
       const acknowledgement = visitB.waitForResponse((response) => Boolean(isSave(response.request(), savedSuffix)));
+      const start = performance.now();
       await visitB.getByRole('button', { name: 'Save draft', exact: true }).click();
       await acknowledgement;
+      const received = performance.now();
       await visitB.getByText(/^Saved privately ·/u).waitFor({ state: 'visible' });
+      const visible = performance.now();
       const saved = await readNativePost(writer, postId);
       expect(saved.revisionId).not.toBe(original.revisionId);
       expect(documentText(saved.body)).toBe(originalText + savedSuffix);
 
+      const released = performance.now();
       release.resolve();
       await visitA
         .getByText('The saved draft changed. Your unsaved changes are still in the editor.', { exact: true })
         .waitFor({ state: 'visible' });
+      const conflict = performance.now();
       const writes = async () =>
         (await stack.sampleKernelRequests()).filter(
           ({ method, url, fixtureRequest }) =>
@@ -141,6 +146,7 @@ nativeTest(
       const problem = JSON.parse(conflicts[1]?.failure?.body ?? 'null') as { code?: unknown } | null;
       expect(problem?.code).toBe('precondition_failed');
 
+      const reviewStarted = performance.now();
       await visitA.getByRole('button', { name: 'Review revision conflict', exact: true }).click();
       const review = visitA.getByRole('region', { name: 'Review revision conflict', exact: true });
       const savedParagraph = review
@@ -154,6 +160,7 @@ nativeTest(
       expect(await unsavedParagraph.innerText()).toBe(originalText + workingSuffix);
       expect(await savedParagraph.getAttribute('data-block-id')).toBe(block);
       expect(await unsavedParagraph.getAttribute('data-block-id')).toBe(block);
+      const compared = performance.now();
       await signedIn.context.grantPermissions(['clipboard-read', 'clipboard-write'], {
         origin: new URL(stack.web).origin,
       });
@@ -172,6 +179,16 @@ nativeTest(
       expect(current.revisionId).toBe(saved.revisionId);
       expect(current.sha256).toBe(saved.sha256);
       expect((await writes()).map(({ responseStatus }) => responseStatus)).toEqual([200, 412]);
+      console.info(
+        'studio-conflict',
+        JSON.stringify({
+          saveResponseMs: received - start,
+          confirmationMs: visible - received,
+          readbackMs: released - visible,
+          staleWriteToWarningMs: conflict - released,
+          reviewBothVersionsMs: compared - reviewStarted,
+        }),
+      );
       console.info(
         'Studio 07A confirmed native 200 and 412, shared If-Match, stable paragraph and unchanged saved head',
       );

@@ -449,6 +449,12 @@ function studioDraftPath(draft: JourneyPost) {
   return `/en/studio?postId=${encodeURIComponent(draft.postId)}`;
 }
 
+function authorTiming(step: string, start: number) {
+  const at = performance.now();
+  console.info('studio-step', JSON.stringify({ step, elapsedMs: at - start }));
+  return at;
+}
+
 async function saveChapterDraft(
   page: Page,
   author: KernelClient,
@@ -541,8 +547,10 @@ async function saveChapterDraft(
   const readyBy = Date.now() + 30_000;
   while (!(await save.isEnabled()) && Date.now() < readyBy) await Bun.sleep(100);
   expect(await save.isEnabled(), 'the changed exact draft can be saved after its image upload').toBe(true);
+  const changed = performance.now();
   await save.click();
   await page.getByText(/^Saved privately ·/).waitFor({ timeout: 60_000 });
+  const acknowledged = authorTiming(includeCover ? 'save draft with cover' : 'save draft', changed);
 
   const post = await readNativePost(author, draft.postId);
   expect(post.revisionId).not.toBe(draft.revisionId);
@@ -552,6 +560,7 @@ async function saveChapterDraft(
     const withMedia = post as typeof post & { mediaIds: readonly string[] };
     expect(withMedia.mediaIds).toContain(mediaId);
   }
+  authorTiming('acknowledgement to exact draft readback', acknowledged);
   return { post, mediaId };
 }
 
@@ -1667,12 +1676,14 @@ nativeTest(
         await journal.run(
           'preview the saved chapter privately through the mounted Studio view',
           async () => {
+            const started = performance.now();
             await page.getByRole('button', { name: 'Preview', exact: true }).click();
             const preview = page.getByRole('region', { name: 'Private draft preview', exact: true });
             await preview.getByText(oneText, { exact: true }).waitFor({ state: 'visible' });
             await preview.getByText('Private preview · saved draft version', { exact: true }).waitFor({
               state: 'visible',
             });
+            authorTiming('preview saved revision', started);
             return {
               value: true,
               observation: 'saved-revision=' + chapterOne!.revisionId + ' preview-body-visible=true',
@@ -2300,8 +2311,10 @@ nativeTest(
               publicationId: null,
             });
             expect((await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get()).status).toBe(404);
+            const confirmed = performance.now();
             await confirm.click();
             await verifyActivatedBook(page);
+            const acknowledged = authorTiming('confirm to verified activation', confirmed);
             const activatedOwner = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
             const release = activatedOwner.item.publicationId;
             if (!release) throw new Error('Mounted activation did not produce a current release');
@@ -2321,6 +2334,7 @@ nativeTest(
             expect(frozenContents.status).toBe(200);
             expect(frozenContents.data?.items.map(({ occurrenceId }) => occurrenceId)).toEqual([chapterOneOccurrence]);
             expect(frozenContents.data?.nextCursor).toBeNull();
+            authorTiming('activation to owner and exact guest readback', acknowledged);
             return {
               value: release,
               observation: `replacementStage=${newStageId} initialInputs=0 confirmedBeforeActivation=private activatedRelease=${release} sourceHead=${activatedOwner.item.headRevisionId} selected=${chapterOneOccurrence} languages=en,fr`,
