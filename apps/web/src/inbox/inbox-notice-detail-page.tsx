@@ -120,7 +120,7 @@ function ViewerNoticeDetail({
       : undefined;
   if (!notice) {
     return (
-      <main className="mx-auto max-w-5xl p-6">
+      <section className="mx-auto w-full max-w-2xl">
         <InboxNoticeBackLink {...address} />
         <h1 className="mt-6 text-3xl font-semibold">{m.inbox_notice_detail_heading()}</h1>
         <p role="status">{noticeId && query.isFetching ? m.inbox_loading() : m.inbox_notice_target_unavailable()}</p>
@@ -138,7 +138,7 @@ function ViewerNoticeDetail({
               {m.inbox_retry()}
             </Button>
           )}
-      </main>
+      </section>
     );
   }
 

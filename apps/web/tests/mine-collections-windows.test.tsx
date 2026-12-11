@@ -231,6 +231,9 @@ test('the private Collections route retains admitted cursor coordinates across l
     expect(host.textContent).not.toContain(m.library_saved_queries_unavailable());
 
     const next = movementLink(m.library_collection_more());
+    expect(host.querySelectorAll('a[href*="cursor=cursor-a"]')).toHaveLength(1);
+    expect(host.querySelector('[data-collections-list-region] [data-saved-query-directory]')).not.toBeNull();
+    expect(next.getAttribute('href')).toContain('layout=rows');
     next.focus();
     await click(next);
     expect((router.state.location.search as Record<string, unknown>).cursor).toBe('cursor-a');

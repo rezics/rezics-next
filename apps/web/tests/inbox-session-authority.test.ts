@@ -311,7 +311,7 @@ test('keyboard continuation keeps sparse pages and exact retries usable, focuses
   };
   try {
     expect(document.activeElement).not.toBe(heading);
-    const filter = button(m.inbox_triage_filter_all());
+    const filter = button(m.rw_messages_all());
     filter.focus();
     await act(async () => {
       client.setQueryData(inboxPageQuery(viewer).queryKey, ready([]));

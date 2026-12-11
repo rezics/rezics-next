@@ -133,6 +133,9 @@ test('Studio exposes one localized exact release link, preserving draft structur
   expect(mounted).toContain(`href="/en/books/${catalogueId}/read?release=${releaseId}"`);
   expect(f.html('zh-Hant')).toContain(`href="/zh-Hant/books/${catalogueId}/read?release=${releaseId}"`);
   expect(f.html('zh-Hant')).toContain('閱讀已發布的書籍');
+  expect(mounted).toContain(
+    `release=${releaseId}&amp;occurrence=${occurrenceId}&amp;view=chapter&amp;bodyPost=${id(7)}&amp;bodyRevision=${id(8)}&amp;bodySha256=${'a'.repeat(64)}`,
+  );
   expect(f.commands).toEqual([]);
   expect(f.publicRequests).toHaveLength(1);
   const request = f.publicRequests[0]!;
@@ -203,4 +206,27 @@ test('late anonymous admission cannot expose a release after the author visit re
   expect(f.html()).toBe('');
   f.state.current = true;
   expect(f.html()).toBe('');
+});
+
+test('chapter links use the selected published body and its language only for the admitted release', async () => {
+  const f = await fixture();
+  const publication = f.workspace.input.currentBookPublication!;
+  const selected = { postId: id(20), revisionId: id(21), sha256: 'b'.repeat(64) };
+  const chapter = { document: selected, occurrenceId: id(22), title: 'The pier', bodyLanguage: 'fr' };
+  const render = (revision: string) =>
+    renderToStaticMarkup(
+      <HostedReleaseReaderLink
+        binding={f.workspace.hostedReleaseReader!}
+        selected={selected}
+        publication={{ ...publication, revision, entries: [...publication.entries, chapter] }}
+        locale="en"
+      />,
+    );
+  expect(render(releaseId)).toContain(
+    `occurrence=${id(22)}&amp;view=chapter&amp;bodyLanguage=fr&amp;bodyPost=${id(20)}&amp;bodyRevision=${id(21)}&amp;bodySha256=${'b'.repeat(64)}`,
+  );
+  expect(render(releaseId)).not.toContain(`occurrence=${occurrenceId}`);
+  expect(render(nextId)).not.toContain('occurrence=');
+  f.state.current = false;
+  expect(render(releaseId)).toBe('');
 });

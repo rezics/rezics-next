@@ -1,6 +1,6 @@
 import { Link, createLink, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, MessageCircle, Plus, Users } from 'lucide-react';
 import { ListRowLink } from '@rezics/ui/list-row';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -9,6 +9,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import type { Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { MessagingCompositions } from './composition';
 import { MessagingDirectory } from './directory';
 import { MessagingStart } from './groups';
 import { ConversationPanel, findRecipient } from './thread';
@@ -45,9 +46,12 @@ export function MessagingWorkspace({
   subscribeDeliveryRetirement?: ((retire: () => void) => () => void) | undefined;
 }) {
   const [scope] = useState(() => ['messaging', crypto.randomUUID()] as const);
+  const [compositions] = useState(() => new MessagingCompositions());
   const list = useMessagingWindow([...scope, 'list'], port.list);
+  const listed = distinctById(list.data.flatMap((page) => page.items));
+  const selected = listed.find((item) => item.id === conversationId);
   const detail = useQuery({
-    queryKey: [...scope, 'conversation', conversationId],
+    queryKey: [...scope, 'conversation', conversationId, selected?.membershipId],
     enabled: !!conversationId && list.first?.kind === 'ready',
     queryFn: async ({ signal }) => {
       const result = await port.conversation(conversationId!, signal);
@@ -133,12 +137,52 @@ export function MessagingWorkspace({
     null,
   );
   const matchingDetail = detail.data?.kind === 'ready' ? detail.data.data : undefined;
-  const retiredDetail = !!matchingDetail && retired.has(matchingDetail.membershipId);
+  const retiredDetail =
+    !!matchingDetail &&
+    (retired.has(matchingDetail.membershipId) ||
+      (!!selected &&
+        (selected.membershipId !== matchingDetail.membershipId ||
+          (matchingDetail.canReadHistory && !selected.canReadHistory) ||
+          (matchingDetail.canSend && !selected.canSend))));
   const openDetail = !retiredDetail ? matchingDetail : undefined;
   const lostDetail = detail.data?.kind === 'denied' || detail.data?.kind === 'closed' || retiredDetail;
   const mode = conversationId ? undefined : search.to ? 'direct' : search.invite ? 'invite' : search.new;
   const targetId = search.to ?? search.invite;
   const split = !!conversationId || !!mode;
+  const directory = useRef<HTMLDivElement>(null);
+  const reader = useRef<HTMLDivElement>(null);
+  const previous = useRef<string | undefined>(undefined);
+  const destination = conversationId ?? mode;
+  const ready = list.first?.kind === 'ready';
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const last = previous.current;
+    previous.current = destination;
+    if (destination) {
+      reader.current?.scrollTo({ top: 0 });
+      reader.current?.focus({ preventScroll: true });
+    } else if (last) {
+      const links = directory.current?.querySelectorAll<HTMLAnchorElement>('a[data-message-entry]');
+      const origin = Array.from(links ?? []).find((link) => link.dataset.messageEntry === last);
+      (origin ?? directory.current?.querySelector('h1'))?.focus();
+    }
+  }, [destination, ready]);
+
+  useLayoutEffect(() => {
+    if (!ready) return;
+    for (const item of listed) {
+      if (retired.has(item.membershipId)) compositions.forget(item.id);
+      else compositions.reconcile(item);
+    }
+    if (openDetail) compositions.reconcile(openDetail);
+    if (conversationId && lostDetail) compositions.forget(conversationId);
+  }, [compositions, conversationId, listed, lostDetail, openDetail, ready, retired]);
+
+  const deniedMembership = detail.data?.kind === 'denied' ? selected?.membershipId : undefined;
+  useLayoutEffect(() => {
+    if (deniedMembership) retireMembership(deniedMembership);
+  }, [deniedMembership, retireMembership]);
+
   const target = useQuery({
     queryKey: [...scope, 'recipient', targetId],
     enabled: !!mode && !!targetId && list.first?.kind === 'ready',
@@ -238,20 +282,36 @@ export function MessagingWorkspace({
     );
   }
   const viewerAccountId = list.first.data.viewerAccountId;
-  const conversations = distinctById(list.data.flatMap((page) => page.items))
+  const conversations = listed
     .filter((conversation) => !lostDetail || conversation.id !== conversationId)
     .filter((conversation) => !retired.has(conversation.membershipId))
-    .map(withFallbackTitle);
+    .map((item) => {
+      // A delayed directory refresh cannot keep a closed reader's previous excerpt.
+      if (openDetail?.id === item.id && !openDetail.canSend) {
+        return withFallbackTitle(openDetail);
+      }
+      return withFallbackTitle(item);
+    });
   const recipient = target.data?.kind === 'ready' ? target.data.data : undefined;
   const checkingDirect = !!search.to && !!recipient && (!direct.data || direct.data.kind !== 'ready' || !!existingId);
   const targetFault = recipient?.accountId === viewerAccountId;
   const directoryLinks = (
-    <div className="flex flex-wrap gap-2 pointer-coarse:[&_a]:min-h-11">
-      <Link to="/messages" search={{ new: 'direct' }} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+    <div className="flex min-w-0 flex-wrap gap-2 [&_a]:h-auto [&_a]:min-h-11 [&_a]:max-w-full [&_a]:whitespace-normal">
+      <Link
+        to="/messages"
+        data-message-entry="direct"
+        search={{ new: 'direct' }}
+        className={buttonVariants({ size: 'sm' })}
+      >
         <Plus aria-hidden />
         {m.messaging_page_new_message()}
       </Link>
-      <Link to="/messages" search={{ new: 'group' }} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+      <Link
+        to="/messages"
+        data-message-entry="group"
+        search={{ new: 'group' }}
+        className={buttonVariants({ size: 'sm', variant: 'outline' })}
+      >
         <Users aria-hidden />
         {m.messaging_page_new_group()}
       </Link>
@@ -259,142 +319,160 @@ export function MessagingWorkspace({
   );
 
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-7xl items-start gap-5 px-4 py-5 sm:px-6 md:grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)] lg:gap-8">
-      <div className={split ? 'hidden min-w-0 md:block' : 'min-w-0'}>
-        <MessagingDirectory
-          conversations={conversations}
-          selectedId={conversationId}
-          locale={locale}
-          link={(conversation, props) => (
-            <ConversationLink
-              {...props}
-              to="/messages/$conversationId"
-              params={{ conversationId: conversation.id }}
-              preload={false}
-            />
-          )}
-          newChat={directoryLinks}
-          loadMore={list.hasMore ? () => void list.more() : undefined}
-          loadingMore={list.loadingMore}
-        />
-        {delivery.notificationsEnabled === null ? null : (
-          <BrowserAlertChoice enabled={delivery.notificationsEnabled} update={delivery.updateNotifications} />
-        )}
-      </div>
-      <div
-        className={
-          split
-            ? 'min-w-0 space-y-4 md:border-s md:border-border md:ps-5 lg:ps-8'
-            : 'hidden min-w-0 md:block md:border-s md:border-border md:ps-5 lg:ps-8'
-        }
-      >
-        {split ? (
-          <Link
-            to="/messages"
-            search={{}}
-            className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'md:hidden pointer-coarse:min-h-11' })}
-          >
-            <ArrowLeft aria-hidden className="rtl:rotate-180" />
-            {m.messaging_page_back()}
-          </Link>
-        ) : null}
-        {conversationId ? (
-          openDetail ? (
-            <ConversationPanel
-              key={JSON.stringify([openDetail.id, openDetail.membershipId, openDetail.membership])}
-              scope={scope}
-              conversation={withFallbackTitle(openDetail)}
-              locale={locale}
-              port={port}
-              viewerAccountId={viewerAccountId}
-              refresh={refresh}
-              closed={closed}
-              retireMembership={retireMembership}
-              change={change}
-            />
-          ) : (
-            <MessagingStatus
-              state={lostDetail ? 'denied' : detail.isError || detail.data ? 'unavailable' : 'pending'}
-              {...(!lostDetail && (detail.isError || detail.data) ? { retry: () => void detail.refetch() } : {})}
-            />
-          )
-        ) : mode ? (
-          targetFault ? (
-            <MessagingStatus state="denied" />
-          ) : checkingDirect && !collision ? (
-            <MessagingStatus
-              state={
-                !direct.data || direct.data.kind === 'ready'
-                  ? 'pending'
-                  : direct.data.kind === 'denied' || direct.data.kind === 'closed'
-                    ? 'denied'
-                    : 'unavailable'
-              }
-              {...(direct.data?.kind === 'unavailable' || direct.data?.kind === 'invalid'
-                ? { retry: () => void direct.refetch() }
-                : {})}
-            />
-          ) : targetId && !recipient ? (
-            <MessagingStatus
-              state={!target.data ? 'pending' : target.data.kind === 'unavailable' ? 'unavailable' : 'denied'}
-              {...(target.data?.kind === 'unavailable' ? { retry: () => void target.refetch() } : {})}
-            />
-          ) : (
-            <>
-              {collision ? (
-                <div role="status" className="space-y-2">
-                  <p>{m.messaging_page_existing_draft()}</p>
-                  <Link
-                    to="/messages/$conversationId"
-                    params={{ conversationId: collision.conversationId }}
-                    className={buttonVariants({ variant: 'outline' })}
-                  >
-                    {m.messaging_page_open_conversation()}
-                  </Link>
-                </div>
-              ) : null}
-              <MessagingStart
-                key={JSON.stringify([mode, targetId])}
-                mode={mode}
-                {...(recipient ? { recipient } : {})}
-                groups={conversations}
-                viewerAccountId={viewerAccountId}
-                groupRecipientLimit={31}
-                groupTitleLimit={120}
-                onDirectRecipient={(account) => void navigate({ to: '/messages', search: { to: account.accountId } })}
-                lookup={(handle, signal) => findRecipient(port, handle, signal, closed)}
-                loadMore={list.hasMore ? () => void list.more() : undefined}
-                loadingMore={list.loadingMore}
-                createDirect={(account, body) =>
-                  change(
-                    {
-                      kind: 'start-direct',
-                      accountId: account.accountId,
-                      clientMessageId: creationKey.forPayload([account.accountId, body]),
-                      body,
-                    },
-                    'open',
-                  )
-                }
-                createGroup={(title, accounts) => {
-                  const accountIds = accounts.map(({ accountId }) => accountId);
-                  return change(
-                    {
-                      kind: 'create-group',
-                      title,
-                      accountIds,
-                      clientMessageId: creationKey.forPayload([title, accountIds]),
-                    },
-                    'open',
-                  );
-                }}
-                invite={(id, account) => change({ kind: 'invite', conversationId: id, accountId: account.accountId })}
+    <div className="@container min-w-0">
+      <div className="grid h-[calc(100dvh-var(--shell-header-height,0px)-var(--bottom-nav-height,0px)-3rem)] min-h-96 min-w-0 grid-rows-[minmax(0,1fr)] @3xl:grid-cols-[minmax(17rem,32%)_minmax(0,1fr)]">
+        <div
+          ref={directory}
+          className={`min-w-0 overflow-y-auto overscroll-contain px-1 @3xl:pe-4 ${split ? 'hidden @3xl:block' : ''}`}
+        >
+          <MessagingDirectory
+            conversations={conversations}
+            selectedId={conversationId}
+            locale={locale}
+            link={(conversation, props) => (
+              <ConversationLink
+                {...props}
+                data-message-entry={conversation.id}
+                to="/messages/$conversationId"
+                params={{ conversationId: conversation.id }}
+                preload={false}
               />
-            </>
-          )
-        ) : (
-          <EmptyState title={m.messaging_page_select()} icon={<MessageCircle />} density="compact" />
-        )}
+            )}
+            newChat={directoryLinks}
+            loadMore={list.hasMore ? () => void list.more() : undefined}
+            loadingMore={list.loadingMore}
+            loadError={list.olderError}
+          />
+          {delivery.notificationsEnabled === null ? null : (
+            <BrowserAlertChoice enabled={delivery.notificationsEnabled} update={delivery.updateNotifications} />
+          )}
+        </div>
+        <div
+          ref={reader}
+          tabIndex={split ? -1 : undefined}
+          role="region"
+          aria-label={m.messaging_chat_history_label()}
+          className={`min-w-0 flex-col overflow-y-auto px-1 outline-none @3xl:border-s @3xl:ps-5 ${split ? 'flex' : 'hidden @3xl:flex @3xl:justify-center'}`}
+        >
+          {split ? (
+            <Link
+              to="/messages"
+              search={{}}
+              replace
+              className={buttonVariants({
+                variant: 'ghost',
+                size: 'sm',
+                className: 'mb-1 min-h-11 shrink-0 self-start @3xl:hidden',
+              })}
+            >
+              <ArrowLeft aria-hidden className="rtl:rotate-180" />
+              {m.messaging_page_back()}
+            </Link>
+          ) : null}
+          {conversationId ? (
+            openDetail ? (
+              <ConversationPanel
+                key={JSON.stringify([
+                  openDetail.id,
+                  openDetail.membershipId,
+                  openDetail.membership,
+                  openDetail.canSend,
+                ])}
+                compositions={compositions}
+                scope={scope}
+                conversation={withFallbackTitle(openDetail)}
+                locale={locale}
+                port={port}
+                viewerAccountId={viewerAccountId}
+                refresh={refresh}
+                closed={closed}
+                retireMembership={retireMembership}
+                change={change}
+              />
+            ) : (
+              <MessagingStatus
+                state={lostDetail ? 'denied' : detail.isError || detail.data ? 'unavailable' : 'pending'}
+                {...(!lostDetail && (detail.isError || detail.data) ? { retry: () => void detail.refetch() } : {})}
+              />
+            )
+          ) : mode ? (
+            targetFault ? (
+              <MessagingStatus state="denied" />
+            ) : checkingDirect && !collision ? (
+              <MessagingStatus
+                state={
+                  !direct.data || direct.data.kind === 'ready'
+                    ? 'pending'
+                    : direct.data.kind === 'denied' || direct.data.kind === 'closed'
+                      ? 'denied'
+                      : 'unavailable'
+                }
+                {...(direct.data?.kind === 'unavailable' || direct.data?.kind === 'invalid'
+                  ? { retry: () => void direct.refetch() }
+                  : {})}
+              />
+            ) : targetId && !recipient ? (
+              <MessagingStatus
+                state={!target.data ? 'pending' : target.data.kind === 'unavailable' ? 'unavailable' : 'denied'}
+                {...(target.data?.kind === 'unavailable' ? { retry: () => void target.refetch() } : {})}
+              />
+            ) : (
+              <>
+                {collision ? (
+                  <div role="status" className="space-y-2">
+                    <p>{m.messaging_page_existing_draft()}</p>
+                    <Link
+                      to="/messages/$conversationId"
+                      params={{ conversationId: collision.conversationId }}
+                      className={buttonVariants({ variant: 'outline' })}
+                    >
+                      {m.messaging_page_open_conversation()}
+                    </Link>
+                  </div>
+                ) : null}
+                <MessagingStart
+                  key={JSON.stringify([mode, targetId])}
+                  mode={mode}
+                  {...(recipient ? { recipient } : {})}
+                  groups={conversations}
+                  viewerAccountId={viewerAccountId}
+                  groupRecipientLimit={31}
+                  groupTitleLimit={120}
+                  onDirectRecipient={(account) => void navigate({ to: '/messages', search: { to: account.accountId } })}
+                  lookup={(handle, signal) => findRecipient(port, handle, signal, closed)}
+                  loadMore={list.hasMore ? () => void list.more() : undefined}
+                  loadingMore={list.loadingMore}
+                  createDirect={(account, body) =>
+                    change(
+                      {
+                        kind: 'start-direct',
+                        accountId: account.accountId,
+                        clientMessageId: creationKey.forPayload([account.accountId, body]),
+                        body,
+                      },
+                      'open',
+                    )
+                  }
+                  createGroup={(title, accounts) => {
+                    const accountIds = accounts.map(({ accountId }) => accountId);
+                    return change(
+                      {
+                        kind: 'create-group',
+                        title,
+                        accountIds,
+                        clientMessageId: creationKey.forPayload([title, accountIds]),
+                      },
+                      'open',
+                    );
+                  }}
+                  invite={(id, account) => change({ kind: 'invite', conversationId: id, accountId: account.accountId })}
+                />
+              </>
+            )
+          ) : (
+            <EmptyState title={m.messaging_page_select()} icon={<MessageCircle />} density="compact" />
+          )}
+        </div>
       </div>
     </div>
   );

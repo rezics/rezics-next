@@ -54,8 +54,31 @@ The existing Hosted publication review selects and reads the exact imported chap
 [Preview cases](hosted-import-preview.test.ts) · [Write recovery cases](hosted-import-write.test.ts) ·
 [Native import and publication journey](../../tests/native/hosted-book-journey.host.test.ts)
 
-`/studio` is the signed-in account workspace for private discussion drafts. It consumes the bounded Content
-own-drafts inventory, opens only an explicitly selected discussion opening, and uses the existing Studio editor,
+## Creator center
+
+The signed-in Create and account menus enter `/studio`. Overview offers the most recently saved eligible
+discussion opening on the loaded account page and New draft when the visit can create. It also shows up to
+three Books in native inventory order. The two reads settle and retry independently. The overview never reads
+manuscript bodies or device storage. A preparing draft list, sparse Book page or incomplete coverage cannot
+establish that the account has no work.
+
+Shell hosts one workspace rail and the corresponding phone menu. Works uses `/studio?books=1` with the existing
+[owner inventory](#hosted-author-inventory), exact Book destinations and bounded editing tools. Catalogue visibility,
+original creation date and the presence of a release record are separate facts. A release record can describe
+a withdrawal. Publication history at `/studio?section=history` opens the [exact history](#exact-book-history) of
+a selected inventory row on demand. Closing it or changing pages retires its read. Insights opens
+`/insights/studio`, optionally with the selected catalogue ID. The destination rechecks access.
+
+The Drafts section at `/studio?section=drafts` groups eligible account openings and explains device-only recovery separately.
+`/drafts` owns the full list, including replies and older pages. A resume link carries the Post ID to the
+existing exact reader. New draft at `/studio?section=create` opens the existing creation canvas after admission.
+The writing workspace replaces the overview and supplies its own outline in the same Shell host. Its route
+links back to Overview and Works use the authoring departure guard, including during unresolved operations.
+
+### Account writing
+
+The account workspace consumes the bounded Content own-drafts inventory, opens only an explicitly selected
+discussion opening, and uses the existing Studio editor,
 revision history and comparison. The inventory is account scoped; it does not imply project membership. Each page
 contains at most 20 rows, keeps its opaque continuation, and retries the exact failed cursor.
 
@@ -176,7 +199,7 @@ publication selection through their existing commands.
 ## Writing workbench
 
 Decision: Book chapters and Column drafts live in the main Shell sidebar through
-`ShellContextNavigation({ label, children })` from `shell/contextual-navigation.tsx`. Shell owns placement, the phone
+`ShellContextNavigation({ workspace: true, label, children })` from `shell/contextual-navigation.tsx`. Shell owns placement, the phone
 drawer, dismissal and focus restoration; Studio contributes one mounted navigation subtree, never a second aside,
 responsive disclosure or navigation column inside the content width. The center chooses between retained document,
 creation and Book organization canvases.
@@ -838,7 +861,8 @@ Coverage is shown independently of rows and pagination: `partial` means indexing
 `unavailable` means only the reported home is covered, and `complete` is a native census claim rather than an
 inference from an empty page. Empty sparse pages retain their native continuation.
 
-The mounted inventory owns its page and opaque continuation, with no global store. Paging keeps the native scope
+The mounted inventory owns its page and opaque continuation. Previous rows remain visible while the next page
+is pending. Failure or session retirement clears them. Paging keeps the native scope
 and viewer binding, and retry repeats the failed cursor. A repeated continuation, changed scope/home, denied access
 or changed native viewer cannot expose the previous page as current. Browser session replacement permanently retires
 the visit, aborts its request and removes its rows, including replacement by the same account. Reopening starts a new
@@ -881,8 +905,8 @@ mounted native, browser, Storybook and broader acceptance remain deferred.
 
 ## Exact Book history
 
-Decision: the existing Book organizer mounts author history only when requested, with an isolated read-only exact
-outline beside the editable draft. Closing the disclosure destroys its visit. History never enters the draft adapter,
+The Book organizer and the Publication history directory mount author history only when requested. The exact
+outline is read-only. Closing the disclosure destroys its visit. History never enters the draft adapter,
 release selection, review or publication commands; the current draft remains usable throughout inspection.
 
 The authenticated session-bound BFF calls `hosted_catalogue.history`, requesting at most 20 metadata rows per page.
@@ -1095,6 +1119,11 @@ metadata read must admit that exact publication. This read uses the existing gen
 credentials, chapter bodies, outline hydration or per-entry requests. The destination performs normal current
 reader admission again. Private/protected catalogues, denied/unavailable public reads, draft-only Books and empty
 withdrawal manifests have no action.
+
+When the workbench also has the matching complete release manifest, it offers a named chapter in a new tab.
+It prefers an exact saved document match and otherwise names the first released chapter. The link pins the release,
+occurrence, body Post, revision, digest and disclosed body language. An empty manifest, a replaced release or
+bounded metadata alone supplies no chapter coordinates. Reader admission runs at the destination.
 
 The action is a visit-local projection bound by `hosted-workspace.ts`. Fresh owner observations reconfirm or remove
 it; starting a publication command clears it. Only the verified release and matching owner pointer can restore it,

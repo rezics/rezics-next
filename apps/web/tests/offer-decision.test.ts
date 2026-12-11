@@ -75,6 +75,9 @@ test('Offer places the actionable purchase decision with its price', async () =>
   const benefit = [...document.querySelectorAll('section')].find(
     (section) => section.querySelector('h2')?.textContent === m.benefit_heading(),
   )!;
+  expect(document.body.innerHTML.indexOf(m.benefit_heading())).toBeLessThan(
+    document.body.innerHTML.indexOf('data-slot="offer-decision"'),
+  );
   expect(benefit.textContent).toContain(m.benefit_acquisition());
   expect(benefit.textContent).toContain(m.benefit_fixed_version());
   expect(benefit.textContent).toContain(fixedEditionTerms.source.licence);
@@ -102,6 +105,9 @@ test('Offer places the actionable purchase decision with its price', async () =>
     expect(actions).toHaveLength(1);
     expect(actions[0]!.hasAttribute('disabled')).toBe(true);
     if (page.state === 'delisted') expect(document.body.textContent).toContain(m.offer_unavailable());
+    if (!page.moneyUnit || !page.taxBehavior || page.benefit?.kind !== 'mapped') {
+      expect(document.body.textContent).toContain(m.rw_buyer_missing_terms());
+    }
     if (page.taxBehavior === null) expect(document.body.textContent).toContain(m.commerce_tax_unknown());
     if (page.benefit?.kind !== 'mapped') expect(document.body.textContent).not.toContain(m.benefit_acquisition());
   }

@@ -11,6 +11,6 @@ LEFT JOIN LATERAL (
     AND s.property = r.property COLLATE "C" AND s.active
     AND (s.body->'value'->>'content') COLLATE "C" = r.target COLLATE "C"
   ORDER BY s.slot_id, s.candidate_id
-  LIMIT :window_size::integer
+  LIMIT :per_request_limit::integer
 ) hit ON true
-LIMIT :window_size::integer;
+LIMIT :total_limit::integer;

@@ -127,8 +127,7 @@ test('The Collection identity keeps its own cover frame and shared placeholder w
       expect(hero).toContain('data-state="placeholder"');
       expect(hero).toContain(`data-ratio="${defaultCoverRatio}"`);
       expect(html.match(/<h1\b/g)).toHaveLength(1);
-      expect(html).not.toContain('data-library-navigation-phone');
-      expect(html).not.toContain('data-library-navigation-desktop');
+      expect(html).not.toContain('data-library-navigation');
       expect(html).not.toContain(m.library_collection_social_unavailable());
       expect(html).not.toContain(m.library_collection_kind_pending());
       for (const label of [m.reaction_like(), m.library_subject_save(), m.report_action()])

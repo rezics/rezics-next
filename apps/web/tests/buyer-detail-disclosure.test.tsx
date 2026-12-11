@@ -83,6 +83,7 @@ test('Buyer receipt meaning and usable benefit precede closed technical referenc
     expect(ordinary.querySelector('h1')?.textContent).toBe(m.order_paid());
     for (const fact of [
       m.order_receipt(),
+      order.title,
       'A captured reader’s edition',
       m.order_ordered_at(),
       m.order_currency(),
@@ -118,6 +119,17 @@ test('Buyer receipt meaning and usable benefit precede closed technical referenc
     expect(ordinary.textContent).not.toContain(m.order_tax_code());
     const details = h.host.querySelector('details')!;
     expect(details.hasAttribute('open')).toBe(false);
+    const evidence = m.money_formatted_recorded_minor({
+      display: '$12.96',
+      amount: '1296',
+      currency: 'USD',
+      exponent: '2',
+    });
+    expect(details.textContent).toContain(evidence);
+    expect(ordinary.textContent).not.toContain(evidence);
+    expect(ordinary.textContent.indexOf(m.benefit_open_reader())).toBeLessThan(
+      ordinary.textContent.indexOf(m.order_receipt()),
+    );
     expect(details.querySelector('summary')?.textContent).toBe(m.order_technical_details());
     expect([...details.querySelectorAll('dt')].map((label) => label.textContent)).toEqual([
       m.order_reference(),
@@ -135,6 +147,23 @@ test('Buyer receipt meaning and usable benefit precede closed technical referenc
   }
 });
 
+test('Unavailable access only offers an in-place retry when the captured association can be checked', async () => {
+  const h = await surface();
+  try {
+    const order = receipt({ entitlement: { kind: 'unavailable' }, canUseBenefit: false });
+    const mapped = h.show(<OrderPage order={order} />);
+    expect(mapped.textContent).toContain(m.order_access_recovery_action());
+    expect(mapped.textContent).not.toContain(m.benefit_open_reader());
+    const unmapped = h.show(<OrderPage order={{ ...order, benefit: { kind: 'unknown' } }} />);
+    expect(unmapped.textContent).not.toContain(m.order_access_recovery_action());
+    expect(unmapped.textContent).toContain(m.order_refresh());
+    expect(unmapped.textContent).toContain(m.order_receipt());
+    expect(unmapped.textContent).not.toContain(m.benefit_open_reader());
+  } finally {
+    await h.close();
+  }
+});
+
 test('Pending, unknown, failed and unavailable receipts keep uncertainty visible without advertising paid benefit use', async () => {
   const h = await surface();
   try {
@@ -142,7 +171,11 @@ test('Pending, unknown, failed and unavailable receipts keep uncertainty visible
       const order = receipt({ settlement, entitlement: { kind: 'unavailable' } });
       const ordinary = h.show(<OrderPage order={order} />);
       expect(ordinary.querySelector('h1')?.textContent).toBe(
-        settlement === 'failed' ? m.order_failed() : m.order_pending(),
+        settlement === 'failed'
+          ? m.order_failed()
+          : settlement === 'unknown'
+            ? m.rw_buyer_payment_unknown()
+            : m.order_pending(),
       );
       expect(ordinary.textContent).toContain(m.order_entitlement_unavailable());
       expect(ordinary.textContent).toContain(settlement === 'failed' ? m.order_failed_detail() : m.order_confirming());
@@ -199,6 +232,10 @@ test('Active access shows the benefit, grant time and named receipt destination 
   try {
     const ordinary = h.show(<EntitlementPage page={{ kind: 'ready', data: mappedEntitlement }} locale="en" />);
     expect(ordinary.textContent).toContain(m.entitlements_active());
+    expect(ordinary.textContent).toContain(m.rw_buyer_access_history());
+    expect(ordinary.textContent.indexOf(m.benefit_open_reader())).toBeLessThan(
+      ordinary.textContent.indexOf(m.rw_buyer_access_history()),
+    );
     expect(ordinary.textContent).toContain(m.benefit_fixed_version());
     expect(ordinary.textContent).toContain(m.benefit_open_reader());
     expect(ordinary.querySelector('time')?.getAttribute('datetime')).toBe(mappedEntitlement.grantedAt);
@@ -266,6 +303,21 @@ test('Refund and dispute consequences are translated ahead of optional exact nat
   }
 });
 
+test('A revocation marker overrides an inconsistent active flag for the status and reader link', async () => {
+  const h = await surface();
+  try {
+    const data = { ...mappedEntitlement, active: true, revokedAt: '2026-10-29T08:31:42.000Z' };
+    const ordinary = h.show(<EntitlementPage page={{ kind: 'ready', data }} locale="en" />);
+    expect(ordinary.textContent).toContain(m.entitlements_revoked());
+    expect(ordinary.textContent).not.toContain(m.entitlements_active());
+    expect(ordinary.textContent).not.toContain(m.benefit_open_reader());
+    expect(ordinary.querySelectorAll('time')).toHaveLength(2);
+    expect(ordinary.textContent).toContain(m.order_receipt());
+  } finally {
+    await h.close();
+  }
+});
+
 test('Unavailable, preparing and historical unknown access never acquire fabricated benefit use or receipt facts', async () => {
   const h = await surface();
   try {
@@ -274,7 +326,7 @@ test('Unavailable, preparing and historical unknown access never acquire fabrica
       expect(ordinary.textContent).toContain(
         kind === 'preparing' ? m.entitlements_preparing() : m.entitlements_unavailable(),
       );
-      expect(ordinary.querySelector('button')?.textContent).toBe(m.entitlements_retry());
+      expect(ordinary.querySelector('button')?.textContent).toBe(m.buyer_history_retry());
       expect(ordinary.textContent).not.toContain(m.benefit_open_reader());
       expect(h.host.querySelector('details, a[href*="/orders/"]')).toBeNull();
     }

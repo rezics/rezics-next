@@ -1,3 +1,4 @@
+import { CreatorCommerceAccess } from './creator-commerce-navigation';
 import { useState } from 'react';
 import type { CreatorOfferReaders } from './capabilities';
 import { useQuery } from '@tanstack/react-query';
@@ -6,7 +7,8 @@ import { useOperation } from '../kernel/exposure';
 import { personalRead } from '../kernel/query';
 import { m } from '../paraglide/messages.js';
 import { useCreatorCurrentOrigin, useCreatorIntent } from './creator-current-origin';
-import { CreatorOfferAddressPage, CreatorOfferRequested } from './creator-offer-address-page';
+import { CreatorOfferWorkspaceDisclosure } from './creator-offer-workspace';
+import { CreatorOfferAddressPage } from './creator-offer-address-page';
 import { CreatorOfferEditor } from './creator-offer-editor';
 import { CreatorOffersPage } from './creator-offers-page';
 import {
@@ -116,8 +118,12 @@ function CreatorCurrent(props: Props) {
   const requested = props.address.kind === 'list' ? props.address.cursor : props.address.contentEditionId;
   return (
     <>
-      <CreatorOfferRequested requested={requested ?? undefined} />
       <CreatorCurrentContent {...props} />
+      {requested && (
+        <CreatorOfferWorkspaceDisclosure title={m.creator_offer_address_requested()} className="mt-6 border-t pt-3">
+          <pre className="whitespace-pre-wrap break-all text-sm">{requested}</pre>
+        </CreatorOfferWorkspaceDisclosure>
+      )}
     </>
   );
 }
@@ -139,7 +145,11 @@ function CreatorCurrentContent(props: Props) {
             : 'preparing';
     return <Notice kind={kind} address={address} locale={locale} />;
   }
-  return <CreatorRead key={origin.id} {...props} subject={subject} hydrated={hydrated} seed={seed} origin={origin} />;
+  return (
+    <CreatorCommerceAccess.Provider value={current.navigation}>
+      <CreatorRead key={origin.id} {...props} subject={subject} hydrated={hydrated} seed={seed} origin={origin} />
+    </CreatorCommerceAccess.Provider>
+  );
 }
 
 async function read(address: CreatorOfferAddress, readers?: CreatorOfferReaders): Promise<Read> {

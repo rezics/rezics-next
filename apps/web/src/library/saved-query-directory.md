@@ -8,8 +8,8 @@ controller accepts only a response for that same subject and page address.
 Web directory availability follows the current viewer's enrolled platform-exposure observation and its `collection.create`
 operation admission. Unknown admission remains checking, denied admission remains denied, and an unavailable exposure
 read remains unavailable with deliberate retry. An admitted empty Collection page is a truthful empty directory;
-row presence never produces capability evidence. The existing opaque `next` cursor and layout continue the same owner
-list. Dynamic rows show no membership count or timestamp.
+row presence never produces capability evidence. One Collections pager follows the ordinary rows and saved queries. It carries the existing opaque cursor and
+layout through the same owner window and restores keyboard focus to the region containing both lists. Dynamic rows show no membership count or timestamp.
 
 Opening a row uses `/collections/{id}` and its existing authorized Dynamic Collection reader. The row carries a
 validated same-locale return address for the exact bounded directory page, including its cursor and layout. That

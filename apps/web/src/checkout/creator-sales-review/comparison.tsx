@@ -173,7 +173,12 @@ export function CreatorSalesComparison({ reading, locale }: { reading: Compariso
         }
       }}
     >
-      <h2 id="creator-sales-comparison-heading" ref={heading} tabIndex={-1} className="text-lg font-semibold">
+      <h2
+        id="creator-sales-comparison-heading"
+        ref={heading}
+        tabIndex={-1}
+        className="scroll-mt-24 text-lg font-semibold"
+      >
         {m.creator_review_comparison_heading()}
       </h2>
       <p className="max-w-prose text-sm text-muted-foreground">{m.creator_review_comparison_hint()}</p>
@@ -181,7 +186,7 @@ export function CreatorSalesComparison({ reading, locale }: { reading: Compariso
         {meaning}
       </p>
       <ComparisonContext sales={reading.comparisonSales} />
-      <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4">
         {reading.comparisonSales.map((sale) => (
           <ComparisonSale key={sale.orderId} sale={sale} locale={locale} reading={reading} />
         ))}
@@ -206,7 +211,12 @@ export function CreatorSalesComparisonSelection({
   useLayoutEffect(() => {
     if (wasOpen.current && !reading.comparisonOpen && reading.sourceIsCurrent()) {
       if (openButton.current && !openButton.current.disabled) openButton.current.focus();
-      else document.getElementById('creator-sales-selection-heading')?.focus();
+      else
+        document
+          .getElementById(
+            reading.comparisonIds.length ? 'creator-sales-selection-heading' : 'creator-sales-review-heading',
+          )
+          ?.focus();
     }
     wasOpen.current = reading.comparisonOpen;
   }, [reading.comparisonOpen]);
@@ -214,7 +224,7 @@ export function CreatorSalesComparisonSelection({
   return (
     <section
       aria-labelledby="creator-sales-selection-heading"
-      className="min-w-0 space-y-3 border-t border-border pt-4"
+      className={reading.comparisonIds.length ? 'min-w-0 space-y-3 border-b pb-4' : 'sr-only'}
     >
       <h2 id="creator-sales-selection-heading" tabIndex={-1} className="font-semibold">
         {m.creator_review_selection_heading()}
@@ -227,15 +237,24 @@ export function CreatorSalesComparisonSelection({
         {hidden > 0 && <span className="block">{m.creator_review_hidden_selection({ count: hidden })}</span>}
       </p>
       {reading.comparisonSales.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
           {reading.comparisonSales.map((sale) => (
             <li key={sale.orderId} className="min-w-0 space-y-1 text-sm">
-              <span className="block whitespace-pre-wrap [overflow-wrap:anywhere]">{sale.title}</span>
+              <span className="line-clamp-2 whitespace-pre-wrap wrap-anywhere">{sale.title}</span>
               <span className="block select-text font-mono [overflow-wrap:anywhere]">{sale.orderId}</span>
               <Button
                 variant="ghost"
-
-                onClick={() => reading.toggleComparison(sale.orderId)}
+                onClick={() => {
+                  if (!reading.sourceIsCurrent()) return;
+                  reading.toggleComparison(sale.orderId);
+                  document
+                    .getElementById(
+                      reading.comparisonIds.length === 1
+                        ? 'creator-sales-review-heading'
+                        : 'creator-sales-selection-heading',
+                    )
+                    ?.focus();
+                }}
                 aria-label={`${m.creator_review_remove()}: ${sale.orderId}`}
               >
                 {m.creator_review_remove()}
@@ -260,7 +279,11 @@ export function CreatorSalesComparisonSelection({
           variant="ghost"
           className="h-auto min-h-7 whitespace-normal"
           disabled={reading.comparisonIds.length === 0}
-          onClick={reading.clearComparison}
+          onClick={() => {
+            if (!reading.sourceIsCurrent()) return;
+            reading.clearComparison();
+            document.getElementById('creator-sales-review-heading')?.focus();
+          }}
         >
           {m.creator_review_clear_selection()}
         </Button>

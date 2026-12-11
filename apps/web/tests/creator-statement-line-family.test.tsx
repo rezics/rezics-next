@@ -156,7 +156,7 @@ test('Creator statement lines use the shared item surface while retaining every 
   };
   const unknown: CreatorStatementLine = { ...creatorLineFixture, balanceTransactionId: 'txn_unknown', moneyUnit: null };
   await withPage(initial([refund, yen, unknown]), async ({ host, show }) => {
-    const rows = [...host.querySelectorAll<HTMLLIElement>('#statement-lines ~ ul > li')];
+    const rows = [...host.querySelectorAll<HTMLLIElement>('#statement-lines ~ div > ul > li')];
     expect(rows).toHaveLength(3);
     expect(rows.map((row) => row.querySelector('[data-content-item-slot="title"]')?.textContent)).toEqual([
       m.statements_refund(),
@@ -171,19 +171,14 @@ test('Creator statement lines use the shared item surface while retaining every 
       expect(row.firstElementChild?.classList.contains('bg-card')).toBe(false);
       expect(row.querySelector('li, [data-content-item-slot="preview"]')).toBeNull();
       expect(row.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${line.offerId}`);
-      expect(field(row, m.statements_recording_month()).textContent).toBe(line.period);
+      expect(field(row, m.statements_recording_month()).textContent).toBe('October 2026');
       expect(field(row, m.statements_royalty_basis()).textContent).toBe(index === 0 ? '9,001' : '9,000');
       expect(field(row, m.statements_created()).querySelector('time')?.dateTime).toBe(line.created);
       expect(field(row, m.statements_recorded()).querySelector('time')?.dateTime).toBe(line.recordedAt);
-      for (const label of [
-        m.statements_gross(),
-        m.statements_tax(),
-        m.statements_fee(),
-        m.statements_dispute_fee(),
-        m.statements_net(),
-      ]) {
-        expect(field(row, label).closest('[data-slot="accordion-content"], [hidden], .sr-only')).toBeNull();
+      for (const label of [m.statements_gross(), m.statements_tax(), m.statements_fee(), m.statements_dispute_fee()]) {
+        expect(field(row, label).closest('[data-slot="accordion-content"]')).not.toBeNull();
       }
+      expect(field(row, m.statements_net()).closest('[data-slot="accordion-content"], [hidden], .sr-only')).toBeNull();
       for (const [label, value] of [
         [m.statements_transaction(), line.balanceTransactionId],
         [m.statements_order_source(), line.orderId],
@@ -227,7 +222,7 @@ test('Creator statement lines use the shared item surface while retaining every 
     expect(triggers[1]!.getAttribute('aria-expanded')).toBe('true');
 
     await show(initial([unknown, yen, refund]));
-    const reordered = [...host.querySelectorAll('#statement-lines ~ ul > li')];
+    const reordered = [...host.querySelectorAll('#statement-lines ~ div > ul > li')];
     expect(reordered[0]).toBe(rows[2]);
     expect(reordered[1]).toBe(rows[1]);
     expect(reordered[2]).toBe(rows[0]);
@@ -267,7 +262,7 @@ test('Creator statement source and bounded first-page next refresh and from navi
       ...initial([]),
       page: { kind: 'ready', statement: creatorStatementFixture, lines: { kind: 'ready', lines: [], next } },
     });
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.statements_lines_empty());
+    expect(host.querySelector('[role="status"]')?.textContent).toContain(m.statements_lines_empty());
     expect(host.querySelectorAll('nav a')).toHaveLength(2);
     const first = initial([creatorLineFixture]);
     delete first.cursor;
@@ -282,7 +277,7 @@ test('Creator statement source and bounded first-page next refresh and from navi
       navigation: { previous: 'line-previous+/=', restart: true },
       page: { kind: 'ready', statement: creatorStatementFixture, lines: { kind: 'ready', lines: [], next: null } },
     });
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.statements_lines_empty());
+    expect(host.querySelector('[role="status"]')?.textContent).toContain(m.statements_lines_empty());
     expect([...link(host, m.statements_previous_lines()).searchParams]).toEqual([
       ['cursor', 'line-previous+/='],
       ['from', from],
@@ -312,5 +307,31 @@ test('Creator statement incomplete error refused and preparing states preserve h
     await show({ ...initial([]), page: { kind: 'preparing' } });
     expect(host.querySelector('[role="status"]')?.textContent).toContain(m.statements_preparing());
     expect([...link(host, m.statements_restart_lines()).searchParams]).toEqual([['from', from]]);
+  });
+});
+
+test('the statement keeps recorded royalties independent of the line window and payment evidence', async () => {
+  await withPage(initial([]), async ({ host, show }) => {
+    const accounting = host.querySelector('[aria-labelledby="statement-summary"]')!;
+    const breakdown = accounting.querySelector('details')!;
+    expect(breakdown.open).toBe(false);
+    expect(breakdown.querySelector('summary')?.textContent).toBe(m.rw_creator_breakdown());
+    const share = field(accounting, m.statements_creator_share());
+    expect(share.closest('details')).toBeNull();
+    expect(share.querySelector('strong')?.textContent).toBe('-$3.15');
+    expect(share.textContent).toBe(
+      m.money_formatted_recorded_minor({ display: '-$3.15', amount: '-315', currency: 'USD', exponent: '2' }),
+    );
+    expect(field(accounting, m.statements_refunds()).closest('details')).toBe(breakdown);
+    expect(link(host, m.statements_lines()).hash).toBe('#statement-lines');
+    expect(link(host, m.statements_payment_heading()).hash).toBe('#statement-payment');
+    await act(async () => breakdown.querySelector('summary')!.click());
+    expect(breakdown.open).toBe(true);
+    await show(initial([creatorLineFixture]));
+    expect(share.isConnected).toBe(true);
+    expect(breakdown.open).toBe(true);
+    expect(host.querySelector('#statement-payment')?.closest('details')).toBeNull();
+    await show({ ...initial([]), page: { kind: 'denied' } });
+    expect(host.querySelector('details, #statement-payment, #statement-lines, a[href^="#"]')).toBeNull();
   });
 });

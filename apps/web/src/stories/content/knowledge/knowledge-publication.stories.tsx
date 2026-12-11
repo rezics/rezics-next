@@ -165,6 +165,7 @@ type Story = StoryObj<typeof meta>;
 
 async function review(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByText(m.knowledge_workspace_tools(), { selector: 'summary' }));
   const button = await canvas.findByRole('button', { name: m.knowledge_publication_review() });
   await userEvent.click(button);
   await expect(await canvas.findByText(m.knowledge_publication_private_review())).toBeVisible();
@@ -220,6 +221,7 @@ export const Withdrawn: Story = {
   args: { scenario: 'Withdrawn' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.knowledge_workspace_tools(), { selector: 'summary' }));
     await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_publication_withdraw_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_publication_confirm_withdraw() }));
     await expect(await canvas.findByText(m.knowledge_publication_withdrawn())).toBeVisible();

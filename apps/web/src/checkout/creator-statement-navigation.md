@@ -15,3 +15,18 @@ The current reader owns identity, source admission, and displayed bodies. This c
 An ordinary same-origin document click with an unsent payment reference is claimed during capture. Stay retains the draft and its field focus. Leave opens the exact href captured before confirmation. The statement's Back and pagination links use the router blocker and retain their visit-local coordinates.
 
 Native request shapes, authorization, page limits, and failure meanings remain owned by the native statement contract. This navigation document does not redefine them. Source stories and focused tests do not claim installed browser or native acceptance.
+
+## Reading the statement
+
+Use the [creator workspace](creator-sale-reading.md#creator-workspace-acceptance) inside an admitted statement.
+The statement menu destination and Back retain the same list coordinate. A recording month and currency identify
+each list entry for reading. Open its exact statement ID, even where a period or amount looks familiar.
+
+Lead with the statement's signed creator share and royalty basis. The breakdown discloses the supplied gross, tax,
+fees, adjustments and platform share. Retain the recorded integer, currency and precision alongside formatted amounts.
+An unknown unit stays raw. Line pagination, an empty line page or a failed line read never recalculates the statement.
+The external payment record stays separate, with its existing reference, uncertainty and departure controls.
+
+On desktop and phone, jump to the payment record or source lines without leaving the document or clearing input.
+Open two different source disclosures and return to the original directory page. Check a negative adjustment, a
+long payment reference, an unknown historical unit and loss of access with the breakdown open.

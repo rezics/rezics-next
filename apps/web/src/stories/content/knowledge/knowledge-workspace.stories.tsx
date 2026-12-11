@@ -18,6 +18,11 @@ import {
   type KnowledgePrivateOperations,
   type KnowledgePrivatePageAccess,
 } from '../../../knowledge/private-page';
+import { KnowledgeNavigationReturnLink, useKnowledgeNavigationReturn } from '../../../knowledge/navigation-return-link';
+import {
+  KnowledgeNotebookCollaborationPanel,
+  type KnowledgeNotebookCollaborationOperations,
+} from '../../../knowledge/notebook-collaboration-panel';
 import { KnowledgeNavigationEntry, type KnowledgeNavigationOperations } from '../../../knowledge/navigation-page';
 import { admitKnowledgeOutline } from '../../../knowledge/navigation';
 import { KnowledgeDocumentCaller, type KnowledgeDocumentVisit } from '../../../knowledge/route';
@@ -56,7 +61,8 @@ const notebookTitle = 'The lighthouse: a character notebook';
 const documentTitle = 'The promise and its cost';
 const privateCitation = 'The keeper’s unpublished notes';
 const publicCitation = 'Unavailable reference';
-const longTitle = 'Scene study: leaving the lighthouse';
+const longTitle =
+  'Leaving the lighthouse before dawn — how the last ferry changes the meaning of a promise in the closing scene';
 
 const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   state: 'ready',
@@ -74,7 +80,7 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   history: 'available',
   compare: 'available',
 };
-type Scenario = 'notebook' | 'writing' | 'long' | 'reading' | 'recovery' | 'branches' | 'publication';
+type Scenario = 'shared' | 'notebook' | 'writing' | 'long' | 'reading' | 'recovery' | 'branches' | 'publication';
 
 /** Contract-shaped examples for interface review; these callbacks are not a native publisher or proof. */
 function exampleSources(scenario: Scenario) {
@@ -361,11 +367,45 @@ function WorkspaceExample({ scenario, locale }: { scenario: Scenario; locale: Lo
   });
   const router = useMemo(() => {
     const sources = exampleSources(scenario);
+    const shared = scenario === 'shared';
+    const collaborators: KnowledgeNotebookCollaborationOperations = {
+      current: () => true,
+      subscribeRetirement: () => () => {},
+      read: async () => ({
+        state: 'ready',
+        credential,
+        page: {
+          next: null,
+          collaborators: [
+            {
+              accountId: '0192f3a0-6c1e-7b2a-9d4e-000000000098',
+              role: 'reader',
+              identity: {
+                accountId: '0192f3a0-6c1e-7b2a-9d4e-000000000098',
+                handle: 'marin',
+                displayName: 'Marin Chen',
+              },
+            },
+          ],
+        },
+      }),
+      lookup: async () => ({ state: 'missing' }),
+      change: async () => ({ state: 'unavailable' }),
+    };
     function Notebook() {
+      const returning = useKnowledgeNavigationReturn();
       return (
         <KnowledgeNavigationEntry
           address={{ kind: 'outline', notebookId, parentPlacementId: null }}
           access="available"
+          returning={returning}
+          notebookTitle={notebookTitle}
+          role={shared ? 'reader' : undefined}
+          primaryAction={
+            shared ? undefined : (
+              <KnowledgeNotebookCollaborationPanel notebookId={notebookId} locale={locale} operations={collaborators} />
+            )
+          }
           locale={locale}
           binding="illustrative-workspace"
           operations={sources.navigation}
@@ -377,7 +417,25 @@ function WorkspaceExample({ scenario, locale }: { scenario: Scenario; locale: Lo
       return (
         <KnowledgePrivateAccessEntry
           address={{ kind: 'resume', notebookId: params.notebookId, documentId: params.documentId }}
-          access={access}
+          access={
+            shared
+              ? {
+                  ...access,
+                  collaborationRole: 'reader',
+                  createNotebook: 'denied',
+                  listNotebooks: 'denied',
+                  createDocument: 'denied',
+                  revise: 'denied',
+                  publication: 'denied',
+                  publicationPreview: 'denied',
+                  history: 'denied',
+                  compare: 'denied',
+                }
+              : access
+          }
+          notebookReturn={
+            <KnowledgeNavigationReturnLink address={params} locale={locale} binding="illustrative-workspace" embedded />
+          }
           locale={locale}
           operations={sources.operations}
         />
@@ -443,7 +501,7 @@ function WorkspaceExample({ scenario, locale }: { scenario: Scenario; locale: Lo
       ),
     });
     const initial =
-      scenario === 'notebook'
+      scenario === 'notebook' || shared
         ? `/knowledge/notebooks/${notebookId}`
         : scenario === 'reading'
           ? `/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`
@@ -486,6 +544,67 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Notebook: Story = { args: { scenario: 'notebook' } };
+export const CollaboratorList: Story = {
+  tags: ['interaction'],
+  args: { scenario: 'notebook' },
+  play: async ({ canvas, args }) => {
+    const options = { locale: args.locale };
+    const name = m.knowledge_collaboration_manage({}, options);
+    const open = await canvas.findByRole('button', { name });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    const roster = within(await canvas.findByRole('region', { name }));
+    await expect(await roster.findByText(/Marin Chen/)).toBeVisible();
+    await userEvent.click(roster.getByRole('button', { name: m.rw_knowledge_close_collaborators({}, options) }));
+    await expect(canvas.getByRole('button', { name })).toHaveFocus();
+    await expect(canvas.queryByText(/Marin Chen/)).toBeNull();
+  },
+};
+
+export const SharedReadingAndReturn: Story = {
+  tags: ['interaction'],
+  args: { scenario: 'shared' },
+  play: async ({ canvas, args }) => {
+    const options = { locale: args.locale };
+    const name = `${m.knowledge_navigation_open_document({}, options)}: ${longTitle}`;
+    const document = await canvas.findByRole('link', { name });
+    await expect(canvas.queryByRole('button', { name: m.knowledge_collaboration_manage({}, options) })).toBeNull();
+    await userEvent.click(document);
+    await expect(await canvas.findByRole('heading', { level: 1, name: longTitle })).toBeVisible();
+    await expect(canvas.getByText(m.knowledge_collaboration_read_only({}, options))).toBeVisible();
+    await expect(canvas.queryByText(m.knowledge_workspace_only_you({}, options))).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.knowledge_private_save({}, options) })).toBeNull();
+    await expect(canvas.queryByRole('textbox', { name: m.knowledge_private_document_title({}, options) })).toBeNull();
+    const back = canvas.getByRole('link', { name: m.knowledge_navigation_return({}, options) });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+  },
+};
+
+export const PreviewAndResume: Story = {
+  tags: ['interaction'],
+  args: { scenario: 'writing' },
+  play: async ({ canvas, args }) => {
+    const options = { locale: args.locale };
+    const title = await canvas.findByLabelText(m.knowledge_private_document_title({}, options), { selector: 'input' });
+    await userEvent.clear(title);
+    await userEvent.type(title, longTitle);
+    const preview = canvas.getByRole('button', { name: m.rw_knowledge_preview({}, options) });
+    preview.focus();
+    await userEvent.keyboard('{Enter}');
+    const draft = within(await canvas.findByRole('article', { name: m.authored_draft_preview({}, options) }));
+    await expect(draft.getByRole('heading', { level: 1, name: longTitle })).toBeVisible();
+    await expect(canvas.getByText(m.knowledge_workspace_unsaved({}, options))).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.knowledge_publication_review({}, options) })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_knowledge_resume({}, options) }));
+    await expect(title).toBeVisible();
+    await expect(title).toHaveValue(longTitle);
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_save({}, options) }));
+    await expect(await canvas.findByText(m.knowledge_private_readback_confirmed({}, options))).toBeVisible();
+  },
+};
+
 export const Writing: Story = { args: { scenario: 'writing' } };
 export const LongDocument: Story = { args: { scenario: 'long' } };
 export const PublicReading: Story = { args: { scenario: 'reading' } };
@@ -610,6 +729,7 @@ export const PublicationReturn: Story = {
     });
     await expect(original).toHaveValue(documentTitle);
     await expect(canvas.getAllByText(privateCitation).length).toBeGreaterThan(0);
+    await userEvent.click(canvas.getByText(m.knowledge_workspace_tools({}, options), { selector: 'summary' }));
     const region = within(canvas.getByRole('region', { name: m.knowledge_publication_heading({}, options) }));
     const review = region.getByRole('button', { name: m.knowledge_publication_review({}, options) });
     await expect(review).toBeEnabled();

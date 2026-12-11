@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 /** Shared responsive frames for the creator Offer journey. */
 export function CreatorOfferWorkspace({ children }: { children: ReactNode }) {
-  return <div className="mx-auto w-full max-w-6xl min-w-0 space-y-8 px-4 py-6 sm:px-6 lg:py-8">{children}</div>;
+  return <div className="mx-auto w-full max-w-6xl min-w-0 space-y-5 wrap-anywhere">{children}</div>;
 }
 
 export function CreatorOfferWorkspacePanel({
@@ -35,7 +35,7 @@ export function CreatorOfferWorkspaceDisclosure({
 }) {
   return (
     <details className={`min-w-0 ${className}`}>
-      <NativeDisclosureSummary className="cursor-pointer content-center break-words text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center sm:min-h-9 break-words text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {title}
       </NativeDisclosureSummary>
       <div className="min-w-0 space-y-4 py-4 [overflow-wrap:anywhere]">{children}</div>
