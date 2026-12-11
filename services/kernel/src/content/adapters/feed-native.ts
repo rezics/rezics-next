@@ -190,6 +190,29 @@ export function createNativeFeedPorts(
     );
   }
 
+  async function retainFollowing(items: readonly FeedItem[], actor: Actor, deadline: number, scope: 'all' | 'realm') {
+    const selected = new Map<string, ActivityRef>();
+    for (const item of items) {
+      if (item.source !== 'following') continue;
+      const activity = activitySources.get(item.id);
+      if (!activity) throw new ProblemError('dependency_unavailable');
+      if (scope === 'all' || activity.target.type === 'realm' || activity.target.type === 'realm_category')
+        selected.set(item.id, activity);
+    }
+    const matches = await Promise.all(
+      items.map(async (item) => {
+        const activity = selected.get(item.id);
+        return activity && (await categoryCurrent(item, actor, deadline)) ? activity : null;
+      }),
+    );
+    const supported = await followedActivities(
+      matches.filter((activity) => activity !== null),
+      actor,
+      deadline,
+    );
+    return items.filter((item) => !selected.has(item.id) || supported.has(item.id));
+  }
+
   async function hydrate(
     activity: ActivityRef,
     actor: Actor,
@@ -828,14 +851,7 @@ export function createNativeFeedPorts(
       async followSupport(items, actor, deadline) {
         const live = asPlatformActor(actor, liveActor());
         try {
-          const selectedFollowing = items.filter((item) => item.source === 'following');
-          const current = await Promise.all(selectedFollowing.map((item) => categoryCurrent(item, live, deadline)));
-          const supported = await followedActivities(
-            selectedFollowing.filter((_, index) => current[index]).map((item) => activitySources.get(item.id)!),
-            live,
-            deadline,
-          );
-          return { items: items.filter((item) => item.source !== 'following' || supported.has(item.id)) };
+          return { items: await retainFollowing(items, live, deadline, 'all') };
         } catch (error) {
           return { items, rewind: new Set<FeedLane>(['following']), error };
         }
@@ -874,15 +890,7 @@ export function createNativeFeedPorts(
             JSON.stringify({ thread: context.thread, post: context.post }) === contextWitnesses.get(item.id)
           );
         });
-        const stillFollowing = await Promise.all(
-          current.map(async (item) => {
-            const activity = activitySources.get(item.id);
-            if (activity?.target.type === 'realm_category')
-              return (await categoryCurrent(item, live, deadline)) && (await supported(activity, live, deadline));
-            return activity?.target.type !== 'realm' || (await supported(activity, live, deadline));
-          }),
-        );
-        return current.filter((_, index) => stillFollowing[index]);
+        return retainFollowing(current, live, deadline, 'realm');
       },
     },
     classifyFailure: (error) => sourceState(error, capabilities),

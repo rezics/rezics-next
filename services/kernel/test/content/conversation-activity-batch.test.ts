@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { completedFrontiers, seedActivityFrontiers, seedRetiredFrontiers } from './support/activity-history.ts';
 import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import {
@@ -7,7 +8,6 @@ import {
 } from '../../src/content/conversation-activity.ts';
 import threadBatch from '../../src/content/conversation-activity-batch.sql';
 import boardBatch from '../../src/content/conversation-activity-boards.sql';
-import anchors from '../../src/partition/read-batch.sql';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { observeSql, type SqlExecution } from './support/sql-observer.ts';
@@ -48,6 +48,7 @@ async function explain(pool: Pool, execution: SqlExecution, relation: string, sc
       JSON.stringify({
         relation,
         scale,
+        completed: relation.endsWith('episode') ? 0 : completedFrontiers,
         keys: scan['Actual Loops'],
         rows: scan['Actual Rows'],
         filter,
@@ -116,7 +117,10 @@ test('conversation selection stays indexed as history grows and reopens after a 
     const policies = requests(boardBatch.sql);
     expect(threads).toHaveLength(2);
     expect(policies).toHaveLength(2);
-    expect(requests(anchors.sql).length).toBeLessThanOrEqual(4);
+    const anchorReads = trace.records.filter(({ statement }) => /FROM\s+core\.partition\b/i.test(statement));
+    expect(anchorReads.length).toBeGreaterThanOrEqual(2);
+    expect(anchorReads.length).toBeLessThanOrEqual(4);
+    expect(trace.records.length).toBeLessThanOrEqual(12);
     for (const row of policies) expect(JSON.parse(String(row.parameters[0]))).toHaveLength(2);
     if (measure)
       console.info(
@@ -125,7 +129,7 @@ test('conversation selection stays indexed as history grows and reopens after a 
           cards: ids.length,
           homes: homes.size,
           statements: trace.records.length,
-          partitions: requests(anchors.sql).length,
+          partitions: anchorReads.length,
         }),
       );
 
@@ -146,12 +150,8 @@ test('conversation selection stays indexed as history grows and reopens after a 
           await pool.query('ANALYZE content.conversation_activity_episode');
           await explain(pool, threads[0]!, 'conversation_activity_episode', scale);
         } else {
-          await pool.query(
-            `INSERT INTO content.conversation_activity_board_frontier
-                 (route, board_id, generation, source_epoch, source_position, source_event_seq, complete)
-               SELECT $1, id, 1, 1, 1, 0, true FROM unnest($2::uuid[]) AS id`,
-            [route, ids],
-          );
+          if (scale === 256) await seedRetiredFrontiers(pool, route);
+          await seedActivityFrontiers(pool, route, ids, false);
           await pool.query('ANALYZE content.conversation_activity_board_frontier');
           await explain(pool, policies[0]!, 'conversation_activity_board_frontier', scale);
         }

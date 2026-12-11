@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { completedFrontiers, seedActivityFrontiers, seedRetiredFrontiers } from './support/activity-history.ts';
 import { fromPlainText } from '@rezics/document';
+import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
+import {
+  createConversationActivityEffect,
+  repairConversationActivityPage,
+} from '../../src/content/conversation-activity.ts';
+import type { Envelope } from '../../src/events/log.ts';
+import { deliverThread } from './support/feed-delivery.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
@@ -10,17 +18,13 @@ import {
   type Capture,
   type GrowthDatabase,
 } from '../support/growth.ts';
-import {
-  RankingWorld,
-  requireStatus,
-  startRankingWorker,
-  type RankedThread,
-  type RankingRuntime,
-} from './board-ranking-native-convergence-fixture.ts';
+import { RankingWorld, requireStatus, type RankedThread } from './board-ranking-native-convergence-fixture.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 
 const scales = [256, 1024, 4096] as const;
 const pageSize = 20;
+// Personal Home reserves six Continue, seven Discover and seven Following slots.
+const homeWidth = 7;
 const staleContinuationRows = 65;
 const axes = ['unrelated-content', 'selected-history', 'account-authority', 'repair-backlog'] as const;
 type Axis = (typeof axes)[number];
@@ -34,6 +38,7 @@ type Population = {
 };
 type PageMeasurement = {
   homeRequestBytes: number;
+  followingRequestBytes: number;
   subjectRequestBytes: number;
   admittedBytes: number;
   retainedUtf8Bytes: number;
@@ -52,6 +57,7 @@ type PageMeasurement = {
   jsonParses: number;
   jsonParsedUtf8: number;
   homeKeys: string;
+  followingKeys: string;
   subjectKeys: string;
   representedHomes: string;
 };
@@ -65,7 +71,6 @@ type Sample = {
 let database: GrowthDatabase;
 let base: Awaited<ReturnType<typeof createReactionRelayBase>>;
 let world: RankingWorld;
-let runtime: RankingRuntime | undefined;
 let boardId = '';
 let subjectId = '';
 let subjectRoute = 0;
@@ -87,27 +92,31 @@ beforeAll(async () => {
   base.system.access.authenticate = (token, context) => authenticate(token, { ...context, pool: database.pool });
   world = new RankingWorld(base, database.pool);
   await world.time(world.start);
-  boardId = await world.board();
-  const board = await database.admin.query<{ realm_id: string; subject_id: string }>(
-    'SELECT realm_id, subject_id FROM content.board WHERE route=$1 AND board_id=$2',
-    [routeOf(boardId), boardId],
-  );
-  if (!board.rows[0]) throw new Error('Growth board did not retain its current Subject and Realm');
-  subjectId = board.rows[0].subject_id;
-  subjectRoute = routeOf(subjectId)!;
-  realmId = board.rows[0].realm_id;
+  boardId = base.mainTarget.boardId;
+  realmId = base.mainTarget.realmId;
   contentRoute = routeOf(boardId)!;
-
-  const followed = await world.call('PUT', `/v1/follows/${subjectId}`, {
-    bearer: world.base.other.bearer,
-    key: randomUUID(),
+  for (const group of ['personal_library', 'reading_progress', 'search'])
+    await world.command('POST', `/v1/platform/exposure/${group}:open`, undefined, base.governance, 200);
+  const createdSubject = await world.command('POST', '/v1/subjects', {
+    type: 'wd:Q95074',
+    labels: { en: 'Discussion character' },
   });
-  requireStatus(followed, 200);
+  subjectId = createdSubject.subject.id;
+  subjectRoute = routeOf(subjectId)!;
+  await world.command('POST', `/v1/realms/${realmId}/publications`, { subjectId });
+  await world.command('PUT', `/v1/follows/${realmId}`, undefined, base.other, 200);
 
   const keys = Array.from({ length: 40 }, () => randomUUID());
   const targets = keys.map((key) => threadTarget(world.base.system.routeKey, world.base.author.accountId, key));
   const partitions = [...new Set(targets.map((target) => partitionOf(target.route)))];
-  runtime = await startRankingWorker(world, partitions);
+  // Deliver the committed openings to one inbox and project only the two native
+  // consumers read here. No unrelated runner traffic overlaps a capture.
+  const effects = [createConversationActivityEffect(database.pool), createSubjectThreadEffect(database.pool)];
+  const project = async (envelopes: readonly Envelope[]) => {
+    for (const { events } of envelopes)
+      for (const event of events)
+        for (const effect of effects) if (effect.types.includes(event.type)) await effect.run(event);
+  };
 
   const start = Date.parse(world.start);
   for (let ordinal = 0; ordinal < keys.length; ordinal++) {
@@ -123,15 +132,17 @@ beforeAll(async () => {
           body: fromPlainText(`Opening contribution ${ordinal + 1}`),
           licence: 'CC0-1.0',
           subjectIds: [subjectId],
-          boardId,
+          placeId: realmId,
+          visibility: 'published',
         },
         world.base.author,
         201,
         key,
       ),
     );
-    await runtime.consume(created.envelopes);
+    await project(created.envelopes);
     const thread = created.value.thread;
+    await deliverThread(base, realmId, thread.id);
     selected.push({
       id: thread.id,
       postId: thread.firstPost.id,
@@ -150,10 +161,17 @@ beforeAll(async () => {
   const startThread = selected.at(-1)!;
   sourceRoute = routeOf(startThread.id)!;
   const firstReply = await world.reply(startThread, world.base.author, new Date(start + 41_000).toISOString());
-  await runtime.consume(firstReply.envelopes);
+  await project(firstReply.envelopes);
   const secondReply = await world.reply(startThread, world.base.author, new Date(start + 42_000).toISOString());
-  await runtime.consume(secondReply.envelopes);
+  await project(secondReply.envelopes);
   activityAt = secondReply.value.post.createdAt;
+  for (const partition of partitions) {
+    for (let page = 0; ; page++) {
+      if (page === 50) throw new Error('Native conversation activity repair did not converge');
+      const result = await repairConversationActivityPage(database.pool, partition, Date.now() + 30_000);
+      if (result.kind === 'idle') break;
+    }
+  }
 }, 300_000);
 
 afterAll(async () => {
@@ -162,7 +180,6 @@ afterAll(async () => {
       subjectRoute,
       staleThreadIds,
     ]);
-  await runtime?.stop();
   await base?.system.close();
   await database?.close();
 });
@@ -218,12 +235,18 @@ function assertCurrentActivity(value: Record<string, any> | undefined, count: nu
   });
 }
 
-async function readHome() {
-  const result = await world.call('GET', '/v1/feedItems?stream=home&limit=20', {
+function feedPath(stream: 'home' | 'following') {
+  return `/v1/feedItems?stream=${stream}&kind=thread&limit=${pageSize}`;
+}
+
+async function readFeed(stream: 'home' | 'following') {
+  const result = await world.call('GET', feedPath(stream), {
     bearer: world.base.other.bearer,
   });
   requireStatus(result, 200);
-  if (result.value === null) throw new Error('Home feed response omitted its page');
+  if (result.value === null) throw new Error('Feed response omitted its page');
+  expect(result.value.sources.following).toBe('ready');
+  expect(result.response.headers.get('cache-control')).toBe('private, no-store');
   return { ...result, value: result.value };
 }
 
@@ -261,47 +284,52 @@ function makePopulation(): Population {
     revisionIds: Array.from({ length: limit }, () => newId(contentRoute)),
     historyPostIds: Array.from({ length: limit }, () => newId(sourceRoute)),
     transactionIds: Array.from({ length: limit }, () => randomUUID()),
-    boardIds: Array.from({ length: limit }, () => newId(sourceRoute)),
+    boardIds: Array.from({ length: limit }, () => newId(contentRoute)),
   };
 }
 
-async function grow(axis: Axis, population: Population, scale: number): Promise<void> {
-  const ids = population.threadIds.slice(0, scale);
-  const posts = population.postIds.slice(0, scale);
-  const revisions = population.revisionIds.slice(0, scale);
-  const transactions = population.transactionIds.slice(0, scale);
+async function grow(axis: Axis, population: Population, start: number, scale: number): Promise<void> {
+  const ids = population.threadIds.slice(start, scale);
+  const posts = population.postIds.slice(start, scale);
+  const revisions = population.revisionIds.slice(start, scale);
+  const transactions = population.transactionIds.slice(start, scale);
   if (axis === 'unrelated-content') {
-    await database.admin.query(
-      `INSERT INTO content.thread
-         (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at, publication_place_id, publication_audience_id)
-       SELECT $1, item.thread_id, $2, $3, 'Unrelated growth thread', 'published', 1, item.transaction_id, $4,
-               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3
-         FROM unnest($5::uuid[], $6::uuid[]) AS item(thread_id, transaction_id)`,
-      [contentRoute, world.base.author.accountId, boardId, '2020-01-01T00:00:00Z', ids, transactions],
-    );
-    await database.admin.query(
-      `INSERT INTO content.post
+    const client = await database.admin.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `INSERT INTO content.thread
+           (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
+            recorded_transaction_id, created_at, published_at, publication_place_id, first_post_id)
+         SELECT $1, item.thread_id, $2, $3, 'Unrelated growth thread', 'published', 1,
+                item.transaction_id, $4, $4, $8, item.post_id
+           FROM unnest($5::uuid[], $6::uuid[], $7::uuid[]) AS item(thread_id, transaction_id, post_id)`,
+        [contentRoute, world.base.author.accountId, boardId, '2020-01-01T00:00:00Z', ids, transactions, posts, realmId],
+      );
+      await client.query(
+        `INSERT INTO content.post
          (route, thread_id, post_id, author_account_id, head_revision_id, visibility, security_revision, recorded_transaction_id, created_at)
        SELECT $1, item.thread_id, item.post_id, $2, item.revision_id, 'published', 1, item.transaction_id, $3
          FROM unnest($4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[]) AS item(thread_id, post_id, revision_id, transaction_id)`,
-      [contentRoute, world.base.author.accountId, '2020-01-01T00:00:00Z', ids, posts, revisions, transactions],
-    );
-    await database.admin.query(
-      `INSERT INTO content.revision
+        [contentRoute, world.base.author.accountId, '2020-01-01T00:00:00Z', ids, posts, revisions, transactions],
+      );
+      await client.query(
+        `INSERT INTO content.revision
          (route, thread_id, post_id, revision_id, body, body_sha256, search_text, licence, subject_ids,
           board_id, availability, recorded_transaction_id)
        SELECT $1, item.thread_id, item.post_id, item.revision_id, convert_to('Unrelated growth revision', 'UTF8'),
-              digest(convert_to('Unrelated growth revision', 'UTF8'), 'sha256'), 'Unrelated growth revision',
+              sha256(convert_to('Unrelated growth revision', 'UTF8')), 'Unrelated growth revision',
               'CC0-1.0', ARRAY[$3::uuid], $2, 'available', item.transaction_id
          FROM unnest($4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[]) AS item(thread_id, post_id, revision_id, transaction_id)`,
-      [contentRoute, boardId, subjectId, ids, posts, revisions, transactions],
-    );
-    await database.admin.query(
-      `UPDATE content.thread AS thread SET first_post_id=item.post_id
-         FROM unnest($2::uuid[], $3::uuid[]) AS item(thread_id, post_id)
-        WHERE thread.route=$1 AND thread.thread_id=item.thread_id`,
-      [contentRoute, ids, posts],
-    );
+        [contentRoute, boardId, subjectId, ids, posts, revisions, transactions],
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
     await database.admin.query(
       `INSERT INTO content.subject_thread
          (route, subject_id, thread_route, thread_id, place_id, kind, last_activity_at, source_epoch, source_position)
@@ -314,10 +342,10 @@ async function grow(axis: Axis, population: Population, scale: number): Promise<
       `INSERT INTO content.conversation_activity_episode
          (route, post_id, thread_id, opening, contributed_at, native_eligible, security_revision, source_epoch, source_position)
        SELECT $1, item.post_id, $2, false,
-              CASE WHEN item.ordinal % 2 = 0 THEN item.ordinal * INTERVAL '1 second' END,
-              item.ordinal % 2 = 0, 1, 1, item.ordinal
+              CASE WHEN item.ordinal % 2 = 0 THEN TIMESTAMPTZ '2020-01-01T00:00:00Z' + item.ordinal * INTERVAL '1 second' END,
+              false, 1, 1, item.ordinal
          FROM unnest($3::uuid[]) WITH ORDINALITY AS item(post_id, ordinal)`,
-      [sourceRoute, selected.at(-1)!.id, population.historyPostIds.slice(0, scale)],
+      [sourceRoute, selected.at(-1)!.id, population.historyPostIds.slice(start, scale)],
     );
   } else if (axis === 'account-authority') {
     await database.admin.query(
@@ -328,59 +356,14 @@ async function grow(axis: Axis, population: Population, scale: number): Promise<
       [routeOf(boardId), boardId, ids, transactions],
     );
   } else {
-    await database.admin.query(
-      `INSERT INTO content.conversation_activity_board_frontier
-         (route, board_id, generation, source_epoch, source_position, source_event_seq, complete)
-       SELECT $1, item.board_id, 1, 1, 1, 0, false
-         FROM unnest($2::uuid[]) AS item(board_id)`,
-      [sourceRoute, population.boardIds.slice(0, scale)],
-    );
+    if (start === 0) await seedRetiredFrontiers(database.admin, contentRoute);
+    await seedActivityFrontiers(database.admin, contentRoute, population.boardIds.slice(start, scale), false);
   }
   if (axis === 'unrelated-content')
     await database.admin.query('ANALYZE content.thread, content.post, content.revision, content.subject_thread');
   else if (axis === 'selected-history') await database.admin.query('ANALYZE content.conversation_activity_episode');
   else if (axis === 'account-authority') await database.admin.query('ANALYZE access.resource_grant');
   else await database.admin.query('ANALYZE content.conversation_activity_board_frontier');
-}
-
-async function clearPopulation(axis: Axis, population: Population): Promise<void> {
-  if (axis === 'unrelated-content') {
-    await database.admin.query('DELETE FROM content.subject_thread WHERE route=$1 AND thread_id=ANY($2::uuid[])', [
-      subjectRoute,
-      population.threadIds,
-    ]);
-    await database.admin.query('DELETE FROM content.revision WHERE route=$1 AND revision_id=ANY($2::uuid[])', [
-      contentRoute,
-      population.revisionIds,
-    ]);
-    await database.admin.query('DELETE FROM content.post WHERE route=$1 AND post_id=ANY($2::uuid[])', [
-      contentRoute,
-      population.postIds,
-    ]);
-    await database.admin.query('DELETE FROM content.thread WHERE route=$1 AND thread_id=ANY($2::uuid[])', [
-      contentRoute,
-      population.threadIds,
-    ]);
-    await database.admin.query('ANALYZE content.thread, content.post, content.revision, content.subject_thread');
-  } else if (axis === 'selected-history') {
-    await database.admin.query(
-      'DELETE FROM content.conversation_activity_episode WHERE route=$1 AND post_id=ANY($2::uuid[])',
-      [sourceRoute, population.historyPostIds],
-    );
-    await database.admin.query('ANALYZE content.conversation_activity_episode');
-  } else if (axis === 'account-authority') {
-    await database.admin.query('DELETE FROM access.resource_grant WHERE route=$1 AND transaction_id=ANY($2::uuid[])', [
-      routeOf(boardId),
-      population.transactionIds,
-    ]);
-    await database.admin.query('ANALYZE access.resource_grant');
-  } else {
-    await database.admin.query(
-      'DELETE FROM content.conversation_activity_board_frontier WHERE route=$1 AND board_id=ANY($2::uuid[])',
-      [sourceRoute, population.boardIds],
-    );
-    await database.admin.query('ANALYZE content.conversation_activity_board_frontier');
-  }
 }
 
 function planNodes(value: unknown): Record<string, unknown>[] {
@@ -485,49 +468,59 @@ function assertBoundedGrowth(axis: Axis, samples: readonly Sample[]): void {
   }
 }
 
-test.serial('complete Home and Subject conversation pages stay bounded across four independent histories', async () => {
-  const home = await readHome();
-  expect(home.value.feedItems).toHaveLength(pageSize);
-  const homeThread = home.value.feedItems.find((item: any) => item.key?.id === selected.at(-1)!.id);
-  expect(homeThread).toBeDefined();
-  assertCurrentActivity(activityFor(homeThread), 2);
+test.serial(
+  'complete Home, Following and Subject conversation pages stay bounded across four independent histories',
+  async () => {
+    const home = await readFeed('home');
+    expect(home.value.feedItems).toHaveLength(homeWidth);
+    const following = await readFeed('following');
+    expect(following.value.feedItems).toHaveLength(pageSize);
+    const homeThread = home.value.feedItems.find((item: any) => item.key?.id === selected.at(-1)!.id);
+    expect(homeThread).toBeDefined();
+    assertCurrentActivity(activityFor(homeThread), 2);
 
-  const preview = await readSubject(5);
-  expect(preview.value.threads).toHaveLength(5);
-  expect(preview.value.next).toEqual(expect.any(String));
-  const firstPage = await readSubject(pageSize);
-  expect(firstPage.value.threads).toHaveLength(pageSize);
-  expect(firstPage.value.next).toEqual(expect.any(String));
-  const featured = firstPage.value.threads.find((entry: any) => entry.id === selected.at(-1)!.id);
-  expect(featured?.card.comments).toMatchObject({
-    state: 'current',
-    cohort: 'public',
-    count: { kind: 'exact', value: 2 },
-    lastActivityAt: activityAt,
-  });
+    const preview = await readSubject(5);
+    expect(preview.value.threads).toHaveLength(5);
+    expect(preview.value.next).toEqual(expect.any(String));
+    const firstPage = await readSubject(pageSize);
+    expect(firstPage.value.threads).toHaveLength(pageSize);
+    expect(firstPage.value.next).toEqual(expect.any(String));
+    const featured = firstPage.value.threads.find((entry: any) => entry.id === selected.at(-1)!.id);
+    expect(featured?.card.comments).toMatchObject({
+      state: 'current',
+      cohort: 'public',
+      count: { kind: 'exact', value: 2 },
+      lastActivityAt: activityAt,
+    });
 
-  const sparseCursor = firstPage.value.next;
-  staleThreadIds = await addSparseSubjectRows();
-  const sparse = await readSubject(pageSize, sparseCursor);
-  expect(sparse.value.threads).toHaveLength(15);
-  expect(sparse.value.next).toEqual(expect.any(String));
-  const final = await readSubject(pageSize, sparse.value.next);
-  expect(final.value.threads).toHaveLength(5);
-  expect(final.value.next).toBeNull();
+    const sparseCursor = firstPage.value.next;
+    staleThreadIds = await addSparseSubjectRows();
+    const sparse = await readSubject(pageSize, sparseCursor);
+    expect(sparse.value.threads).toHaveLength(15);
+    expect(sparse.value.next).toEqual(expect.any(String));
+    const final = await readSubject(pageSize, sparse.value.next);
+    expect(final.value.threads).toHaveLength(5);
+    expect(final.value.next).toBeNull();
 
-  for (const axis of axes) {
+    // Immutable revisions stay in this file's disposable database. Start each
+    // relation at a realistic floor, then vary one population at a time.
     const population = makePopulation();
-    const samples: Sample[] = [];
-    try {
+    for (const axis of axes) await grow(axis, population, 0, scales[0]);
+    for (const axis of axes) {
+      const samples: Sample[] = [];
+      let previous: number = scales[0];
       for (const scale of scales) {
-        await grow(axis, population, scale);
+        if (previous !== scale) await grow(axis, population, previous, scale);
+        previous = scale;
         const measured = await captureDatabase(
           database,
           () =>
             withJsonMeter(async (stringify) => {
-              const homePage = await readHome();
+              const homePage = await readFeed('home');
+              const followingPage = await readFeed('following');
               const subjectPage = await readSubject(pageSize);
-              expect(homePage.value.feedItems).toHaveLength(pageSize);
+              expect(homePage.value.feedItems).toHaveLength(homeWidth);
+              expect(followingPage.value.feedItems).toHaveLength(pageSize);
               expect(subjectPage.value.threads).toHaveLength(pageSize);
               const expectedKeys = selected
                 .slice(-pageSize)
@@ -536,7 +529,10 @@ test.serial('complete Home and Subject conversation pages stay bounded across fo
               const homeThreadKeys = homePage.value.feedItems
                 .filter((item: any) => item.source === 'following' && item.key?.owner === 'content')
                 .map((item: any) => item.key.id);
-              expect(homeThreadKeys).toEqual(expectedKeys);
+              const followingKeys = followingPage.value.feedItems.map((item: any) => item.key.id);
+              expect(homeThreadKeys).toEqual(expectedKeys.slice(0, homeWidth));
+              expect(followingKeys).toEqual(expectedKeys);
+              assertCurrentActivity(activityFor(followingPage.value.feedItems[0]), 2);
               expect(subjectPage.value.threads.map((entry: any) => entry.id)).toEqual(expectedKeys);
               const currentHome = homePage.value.feedItems.find((item: any) => item.key?.id === selected.at(-1)!.id);
               const currentSubject = subjectPage.value.threads.find((entry: any) => entry.id === selected.at(-1)!.id);
@@ -548,7 +544,11 @@ test.serial('complete Home and Subject conversation pages stay bounded across fo
                 lastActivityAt: activityAt,
               });
               const homeRequestBytes = Buffer.byteLength(
-                `GET https://content.test/v1/feedItems?stream=home&limit=20\nauthorization: Bearer ${world.base.other.bearer}\n`,
+                `GET https://content.test${feedPath('home')}\nauthorization: Bearer ${world.base.other.bearer}\n`,
+                'utf8',
+              );
+              const followingRequestBytes = Buffer.byteLength(
+                `GET https://content.test${feedPath('following')}\nauthorization: Bearer ${world.base.other.bearer}\n`,
                 'utf8',
               );
               const subjectPath =
@@ -558,9 +558,11 @@ test.serial('complete Home and Subject conversation pages stay bounded across fo
                 `GET https://content.test${subjectPath}\nauthorization: Bearer ${world.base.author.bearer}\n`,
                 'utf8',
               );
+              const followingResponseBytes = Buffer.byteLength(followingPage.text, 'utf8');
               const homeResponseBytes = Buffer.byteLength(homePage.text, 'utf8');
               const subjectResponseBytes = Buffer.byteLength(subjectPage.text, 'utf8');
               const activityValues = {
+                following: followingPage.value.feedItems.map((item: any) => item.summary?.conversationActivity),
                 home: homePage.value.feedItems.map((item: any) => item.summary?.conversationActivity),
                 subject: subjectPage.value.threads.map((entry: any) => entry.card?.comments),
               };
@@ -568,7 +570,7 @@ test.serial('complete Home and Subject conversation pages stay bounded across fo
               const subjectKeys = subjectPage.value.threads.map((entry: any) => entry.id);
               const representedHomes = [
                 ...new Set([
-                  ...homePage.value.feedItems
+                  ...[...homePage.value.feedItems, ...followingPage.value.feedItems]
                     .filter((item: any) => item.key?.owner === 'content' && Number.isInteger(item.key.route))
                     .map((item: any) => partitionOf(item.key.route)),
                   ...subjectPage.value.threads
@@ -582,17 +584,29 @@ test.serial('complete Home and Subject conversation pages stay bounded across fo
               expect(representedHomes).toEqual(representedHomePartitions);
               return {
                 homePage,
+                followingPage,
                 subjectPage,
                 measurement: {
                   homeRequestBytes,
+                  followingRequestBytes,
                   subjectRequestBytes,
-                  admittedBytes: homeRequestBytes + subjectRequestBytes + homeResponseBytes + subjectResponseBytes,
+                  admittedBytes:
+                    followingRequestBytes +
+                    followingResponseBytes +
+                    homeRequestBytes +
+                    subjectRequestBytes +
+                    homeResponseBytes +
+                    subjectResponseBytes,
                   retainedUtf8Bytes: utf8Json({ ids: selectedThreadIds, activityValues }, stringify),
                   materializedUtf8Bytes: utf8Json(
-                    { home: homePage.value.feedItems, subject: subjectPage.value.threads },
+                    {
+                      home: homePage.value.feedItems,
+                      following: followingPage.value.feedItems,
+                      subject: subjectPage.value.threads,
+                    },
                     stringify,
                   ),
-                  serializedUtf8Bytes: homeResponseBytes + subjectResponseBytes,
+                  serializedUtf8Bytes: followingResponseBytes + homeResponseBytes + subjectResponseBytes,
                   snapshotReads: 0,
                   poolQueries: 0,
                   poolRequestBytes: 0,
@@ -605,6 +619,7 @@ test.serial('complete Home and Subject conversation pages stay bounded across fo
                   jsonSerializedUtf8: 0,
                   jsonParses: 0,
                   jsonParsedUtf8: 0,
+                  followingKeys: stringify(followingKeys) ?? '',
                   homeKeys: stringify(homeKeys) ?? '',
                   subjectKeys: stringify(subjectKeys) ?? '',
                   representedHomes: stringify(representedHomes) ?? '',
@@ -633,14 +648,31 @@ test.serial('complete Home and Subject conversation pages stay bounded across fo
           jsonParsedUtf8: measured.value.meter.parsedUtf8,
         };
         expect(snapshotReads).toBeGreaterThanOrEqual(4);
-        expect(measured.value.value.homePage.value.feedItems).toHaveLength(pageSize);
+        expect(measured.value.value.homePage.value.feedItems).toHaveLength(homeWidth);
+        expect(measured.value.value.followingPage.value.feedItems).toHaveLength(pageSize);
         expect(measured.value.value.subjectPage.value.threads).toHaveLength(pageSize);
+        if (process.env.REZICS_DISCUSSION_TIMING === '1')
+          console.info(
+            'conversation-growth',
+            JSON.stringify({
+              axis,
+              scale,
+              completedFrontiers,
+              rows: cost.rows,
+              blocks: cost.blocks,
+              sql: measurement.poolQueries,
+              snapshots: measurement.snapshotReads,
+              poolRequest: measurement.poolRequestBytes,
+              poolResponse: measurement.poolResponseBytes,
+              http: measurement.admittedBytes,
+              jsonBytes: measurement.jsonSerializedUtf8,
+            }),
+          );
         samples.push({ scale, capture: measured.capture, cost, measurement });
       }
       assertBoundedGrowth(axis, samples);
       assertIndexedSnapshots(samples.at(-1)!.capture);
-    } finally {
-      await clearPopulation(axis, population);
     }
-  }
-});
+  },
+  300_000,
+);
