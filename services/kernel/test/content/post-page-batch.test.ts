@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
+import { routeOf } from '../../src/route/route.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import counts from '../../src/content/reaction-count-page.sql';
 import posts from '../../src/content/read-post-batch.sql';
@@ -83,15 +84,41 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
             throw new Error('Post page never reached reaction hydration');
           }),
         ]);
-        await world.command(
-          'POST',
-          `/v1/posts/${parent.id}:takeDown`,
-          { reason: 'Withdraw this ancestor' },
-          {
-            bearer: world.governance.bearer,
-            expectedStatus: 200,
-          },
+        const key = crypto.randomUUID();
+        const withdraw = () =>
+          world.command(
+            'POST',
+            `/v1/posts/${parent.id}:takeDown`,
+            { reason: 'Withdraw this ancestor' },
+            {
+              key,
+              bearer: world.governance.bearer,
+              expectedStatus: 200,
+            },
+          );
+        const removed = await withdraw();
+        expect(await withdraw()).toEqual(removed);
+        const audit = await pool.query(
+          `SELECT reach.actor_account_id, reach.action, decision.security_revision::text AS revision
+             FROM access.governance_reach reach
+             LEFT JOIN content.moderation_decision decision
+               ON decision.route=reach.route AND decision.target_id=reach.resource_id
+              AND decision.recorded_transaction_id=reach.transaction_id
+            WHERE reach.route=$1 AND reach.resource_id=$2`,
+          [routeOf(parent.id), parent.id],
         );
+        expect(audit.rows).toEqual([
+          {
+            actor_account_id: world.governance.accountId,
+            action: 'moderation:takedown',
+            revision: removed.securityRevision,
+          },
+        ]);
+        const discovery = await pool.query(
+          'SELECT 1 FROM content.realm_discovery_operation WHERE route=$1 AND target_id=$2',
+          [routeOf(parent.id), parent.id],
+        );
+        expect(discovery.rows).toEqual([]);
       } finally {
         hold.release();
       }
