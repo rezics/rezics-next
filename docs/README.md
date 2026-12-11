@@ -1,9 +1,27 @@
 # How REZICS works
 
-People come to REZICS to share posts and run communities, build an encyclopedia, or publish and read books.
-Each has its own audience and activities. A person can spend all their time in one, or follow connections
-between them. These examples describe the product. [First public scope](scope.md) identifies what belongs
-in the first release.
+REZICS is a community platform where people discuss what they care about, build a shared encyclopedia
+and publish and read books. Each of these works on its own. A reader can also start with a chapter, look up
+a character, join a discussion about that character and return to the same paragraph.
+
+## Where things belong
+
+- **What are we talking about?** A **Subject** identifies a work, person, character or idea. Different
+  communities can refer to the same Subject and make different editorial choices about it.
+- **Where are we talking?** A discussion lives in the general forum or in one **Realm**. Its home determines
+  who can participate and who moderates it. A post can refer to several Subjects or none at all.
+- **How did I find it?** A **Zone** can bring works and communities together for a particular audience.
+  A Realm category groups Subjects. A discussion tag points to a Concept referenced by the opening post.
+  Finding a discussion through a different path leaves its home and access rules intact.
+- **Where do I work?** Readers keep their place in **Library**. Authors prepare and publish in **Studio**.
+  Organizers run a Realm through its management tools. Reading a work, joining a Realm and having permission
+  to change it are separate decisions.
+
+A writer can start a discussion in the general forum without choosing a Realm or a Subject. A reader can open a
+public book without joining a community. When a Realm restricts a discussion, a link from a public page cannot
+make that conversation public.
+
+The examples below describe the product. [First public scope](scope.md) identifies which parts open at launch.
 
 ## Posts and communities
 
@@ -80,3 +98,4 @@ If a source is withdrawn, a saved reference cannot restore access to it.
 - [First release scope](scope.md#public-systems) and [Goals](goals/README.md) explain which work is in scope and how it is verified.
 - [Architecture](architecture.md) and [module boundaries](architecture/README.md) explain how responsibilities are divided.
 - [Development workflow](development/README.md) covers setup, contributions, and verification.
+- [Page and workspace design](development/feature-design.md#information-placement) guides navigation decisions.

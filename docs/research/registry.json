@@ -1,6 +1,12 @@
 {
   "reports": [
     {
+      "path": "docs/research/unified-platform-architecture-codex.md",
+      "topic": "unified-platform-architecture",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/studio-connectivity-admission-codex.md",
       "topic": "studio-connectivity-admission",
       "researcher": "codex",
