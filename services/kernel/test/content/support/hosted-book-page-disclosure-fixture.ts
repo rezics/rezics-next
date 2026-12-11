@@ -19,6 +19,7 @@ import type {
   VersionedOutlineSequenceReadWriteSet,
 } from '../../../src/content/versioned-outline-sequence.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
+import { nativeOperator } from './native-system.ts';
 import { hostedChaptersFixture } from './hosted-chapters-fixture.ts';
 
 type Item = Readonly<{ occurrenceId: string; title: string; target: HostedChapterTarget }>;
@@ -255,6 +256,11 @@ export async function hostedBookPageDisclosureFixture() {
       return revokeRevisionDisclosure(contentDependencies, native.author.actor, { disclosureId }, commandContext());
     },
     async hardRestrict(target: HostedChapterTarget) {
+      const context = commandContext();
+      const operator = await native.system.access.authenticate(nativeOperator(native.system).bearer, {
+        pool: native.pool,
+        deadline: context.deadline,
+      });
       return restrictPostRevision(
         {
           pool: native.pool,
@@ -262,9 +268,9 @@ export async function hostedBookPageDisclosureFixture() {
           routeKey: native.system.routeKey,
           clock: () => new Date(),
         },
-        native.system.actors.moderator.actor,
+        operator,
         { postId: target.postId, revisionId: target.revisionId, mode: 'hard', reason: 'Current read restriction' },
-        commandContext(),
+        context,
       );
     },
     close: base.close,
