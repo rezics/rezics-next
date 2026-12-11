@@ -14,6 +14,7 @@ import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { queueViewports } from './fixtures';
+import { openModerationTasks } from './workspace';
 
 type Mode = 'ready' | 'empty' | 'preparing' | 'unavailable' | 'denied' | 'stale' | 'sparse' | 'loading' | 'closed';
 const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
@@ -125,6 +126,7 @@ const meta = {
   component: DirectoryStory,
   parameters: {
     layout: 'fullscreen',
+    viewport: { options: queueViewports },
 
     docs: {
       description: {
@@ -160,13 +162,19 @@ export const KeyboardAndLongLabels: Story = {
     await expect(await view.findByText(m.moderation_workbench_empty())).toBeVisible();
     const reports = { name: m.moderation_workbench_queue_reports() };
     const appeals = { name: m.moderation_workbench_queue_appeals() };
-    await expect(view.getByRole('button', reports)).toHaveAttribute('aria-current', 'page');
-    await userEvent.click(view.getByRole('button', appeals));
-    await expect(await view.findByText(m.moderation_workbench_empty())).toBeVisible();
-    await expect(view.getByRole('button', appeals)).toHaveAttribute('aria-current', 'page');
-    await userEvent.click(view.getByRole('button', reports));
-    await expect(await view.findByText(m.moderation_workbench_empty())).toBeVisible();
-    await expect(view.getByRole('button', reports)).toHaveAttribute('aria-current', 'page');
+    await expect(view.getByRole('heading', { ...reports, level: 1 })).toBeVisible();
+    await expect(view.getByText(placeId)).toBeVisible();
+    const tasks = await openModerationTasks(canvasElement);
+    await expect(tasks.getByRole('link', reports)).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(tasks.getByRole('link', appeals));
+    await expect(await view.findByRole('heading', { ...appeals, level: 1 })).toBeVisible();
+    const appealTasks = await openModerationTasks(canvasElement);
+    await expect(appealTasks.getByRole('link', appeals)).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(appealTasks.getByRole('link', reports));
+    await expect(await view.findByRole('heading', { ...reports, level: 1 })).toBeVisible();
+    const returnTasks = await openModerationTasks(canvasElement);
+    await userEvent.click(returnTasks.getByRole('link', { name: m.moderation_directory_return() }));
+    await expect(await view.findByRole('link', { name: label })).toBeVisible();
   },
 };
 export const Loading: Story = { args: { mode: 'loading' } };
@@ -174,7 +182,14 @@ export const SparseContinuation: Story = { args: { mode: 'sparse' } };
 export const Unavailable: Story = { args: { mode: 'unavailable' } };
 export const Denied: Story = { args: { mode: 'denied' } };
 export const Expired: Story = { args: { mode: 'stale' } };
-export const ClosedAdvice: Story = { args: { mode: 'closed' } };
+export const ClosedAdvice: Story = {
+  args: { mode: 'closed' },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(await view.findByText(m.moderation_workbench_denied())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-moderation-scope], [data-shell-context-navigation]')).toBeNull();
+  },
+};
 export const Empty: Story = { args: { mode: 'empty' } };
 export const Preparing: Story = { args: { mode: 'preparing' } };
 export const FailedContinuation: Story = { args: { mode: 'unavailable', continuation: true } };

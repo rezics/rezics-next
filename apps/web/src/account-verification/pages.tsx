@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { ChevronLeft } from 'lucide-react';
+import { verificationHref, reviewHref } from './links';
 import { PageHeading } from '../shell/page-heading';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -28,8 +29,6 @@ import {
 } from './operation';
 
 const linkClass = 'font-medium text-primary underline underline-offset-4 break-words';
-export const verificationHref = (id: string) => `/${getLocale()}/accounts/${encodeURIComponent(id)}/verification`;
-export const reviewHref = () => `/${getLocale()}/review/account-verifications`;
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -518,7 +517,7 @@ function AccountVerificationPageViewContent({
               <p>{m.av_no_application()}</p>
             )}
             {latest.state === 'ready' && (
-              <VerificationLink className={linkClass} href={`/${getLocale()}/settings`}>
+              <VerificationLink className={linkClass} href={`/${getLocale()}/settings`} hash="verification">
                 {m.av_applicant_settings()}
               </VerificationLink>
             )}
@@ -551,33 +550,5 @@ function AccountVerificationPageViewContent({
         )}
       </Frame>
     </VerificationDecisions>
-  );
-}
-
-export function AccountManagementPageView({
-  page,
-  refresh,
-}: {
-  page: ReadState<string> | { state: 'loading' };
-  refresh: () => void;
-}) {
-  return (
-    <Frame title={m.av_accounts()}>
-      {page.state !== 'ready' ? (
-        <PageState state={page.state} retry={refresh} />
-      ) : (
-        <nav aria-label={m.av_accounts()} className="grid gap-5">
-          <VerificationLink className={linkClass} href={verificationHref(page.value)}>
-            {m.av_my_verification()}
-          </VerificationLink>
-          <VerificationLink className={linkClass} href={reviewHref()}>
-            {m.av_review_title()}
-          </VerificationLink>
-          <VerificationLink className={linkClass} href={`/${getLocale()}/settings`}>
-            {m.av_applicant_settings()}
-          </VerificationLink>
-        </nav>
-      )}
-    </Frame>
   );
 }

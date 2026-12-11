@@ -302,19 +302,23 @@ function ContinuePage() {
   const navigation = useCurrentLibraryNavigation(locale, 8, navigationAddress);
   return (
     <div className="container mx-auto max-w-7xl space-y-8 px-4 py-8">
-      <PageHeading
-        ref={heading}
-        tabIndex={-1}
-        className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {m.library_continue()}
-      </PageHeading>
-      <CurrentLibraryNavigation
-        current="continue"
-        locale={locale}
-        pins={navigation.data?.pins ?? { state: 'closed' }}
-        collections={navigation.data?.collections ?? []}
-      />
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <PageHeading
+          ref={heading}
+          tabIndex={-1}
+          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {m.library_continue()}
+        </PageHeading>
+        <CurrentLibraryNavigation
+          current="continue"
+          currentHref={continueCursorHref(locale, location.searchStr, location.hash, currentCursor)}
+          locale={locale}
+          pins={navigation.data?.pins ?? { state: 'closed' }}
+          collections={navigation.data?.collections ?? []}
+          collectionsState={navigation.data?.collectionsState ?? (navigation.isError ? 'unavailable' : 'preparing')}
+        />
+      </header>
       <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} />
       <ContinueSection
         destination

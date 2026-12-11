@@ -34,7 +34,7 @@ function page(state: WorkbenchQueuePage['state'] = 'ready', next: string | null 
 
 function queue(cursor?: string, extra: Record<string, unknown> = {}): WorkbenchSearch {
   return workbenchSearch({
-    board,
+    place: board,
     queue: 'reports',
     targetKind: 'post',
     order: 'oldest',
@@ -75,6 +75,8 @@ test('admitted native movement retains eight prior addresses and Refresh and Fir
 
   expect(history.view(visitId, currentSearch, 'ready')).toMatchObject({ previous: true, refresh: true, first: true });
   expect(history.previousAddress(visitId, currentSearch)).toBe('cursor-9');
+  const review = workbenchSearch({ ...currentSearch, publicationKind: 'review' });
+  expect(history.view(visitId, review, 'ready').previous).toBe(false);
   expect(
     history.beginMove({
       visitId,
@@ -265,7 +267,7 @@ test('direct canonical deep links have no invented predecessors and a changed re
 
 test('an oversized native continuation cannot become a queue address', async () => {
   const client = {
-    boards: () => ({
+    'publication-places': () => ({
       reports: {
         get: async () => ({ data: { reports: [], next: 'x'.repeat(4097) } }),
       },
@@ -281,7 +283,7 @@ test('an oversized native continuation cannot become a queue address', async () 
 
 test('Board reports and resolved views expose native Next, Previous, same-window Refresh and First controls', () => {
   for (const queueKind of ['reports', 'resolved'] as const) {
-    const search = workbenchSearch({ board, queue: queueKind, targetKind: 'post', order: 'newest' });
+    const search = workbenchSearch({ place: board, queue: queueKind, targetKind: 'post', order: 'newest' });
     const markup = renderToStaticMarkup(
       createElement(WorkbenchView, {
         page: {

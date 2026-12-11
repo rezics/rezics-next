@@ -22,7 +22,10 @@ const { accountOf, viewIsPublic } = await import('../src/features/pages/account-
 const { accountCollectionWindowReading } = await import('../src/features/pages/account-profile-reading');
 const { loadPublicAccountJourney, pageProfile } = await import('../src/accounts/public-profile/page-read');
 const { readPublicRealms } = await import('../src/accounts/public-profile/read');
-const { PublicRealmsPage } = await import('../src/accounts/public-profile/view');
+const { profileNavigation } = await import('../src/accounts/public-profile/navigation');
+const { subjectTabs } = await import('../src/features/pages/views');
+const { viewTabLabels } = await import('../src/features/pages/route-support');
+const { PublicAccountLinks, PublicRealmsPage } = await import('../src/accounts/public-profile/view');
 const { PublicProfilePage } = await import('../src/accounts/public-profile/page');
 const { profilePage } = await import('../src/stories/account/profile/fixtures');
 const { contributionPage, clippedContributionPage, contributionLongTitle } =
@@ -56,6 +59,78 @@ function clientWith(handler: (request: Request) => Response | Promise<Response>)
     fetch: ((input, init) => handler(new Request(input, init))) as typeof fetch,
   });
 }
+
+test('profile navigation separates frequent activity from other public destinations and keeps native counts', () => {
+  const page = profilePage({ verified: true });
+  const offered = subjectTabs(page);
+  const input = {
+    profile: pageProfile(page)!,
+    offered,
+    defined: page.views,
+    active: 'overview',
+    search: false,
+    collections: true,
+  } as const;
+  const { peers, links } = profileNavigation(input);
+  expect(peers.map(({ view }) => view)).toEqual(['overview', 'posts']);
+  expect(peers[1]?.count).toEqual({ value: 4, relation: 'lower_bound' });
+  expect(links.map(({ view }) => view)).toContain('details');
+  expect(links.map(({ view }) => view)).toContain('collections');
+  expect(links.find(({ view }) => view === 'reviews')?.count).toEqual({ value: 4, relation: 'lower_bound' });
+  const named = profileNavigation({ ...input, active: 'reviews' });
+  expect(named.peers).toEqual([]);
+  const html = renderToString(
+    createElement(PublicAccountLinks, {
+      links: named.links,
+      labels: viewTabLabels().names,
+      locale: 'fr',
+      handle: 'haruka',
+      realms: true,
+      active: 'reviews',
+    }),
+  );
+  expect(html).toContain('href="/fr/@haruka/reviews" aria-current="page"');
+  expect(html).toContain('href="/fr/@haruka/realms"');
+  expect(html).toContain('>4+</span>');
+  expect(html).not.toContain('settings');
+  expect(html).not.toContain('/platform/');
+  expect(profileNavigation({ ...input, collections: false }).links.some(({ view }) => view === 'collections')).toBe(
+    false,
+  );
+  expect(subjectTabs(page)).toEqual(offered);
+});
+
+test('search opens only defined, published contribution views even when the entire preview fits', () => {
+  const page = profilePage();
+  const input = {
+    profile: pageProfile(page)!,
+    offered: subjectTabs(page),
+    defined: page.views,
+    active: 'overview',
+    search: true,
+    collections: true,
+  } as const;
+  expect(profileNavigation(input).peers).toEqual([{ view: 'overview' }, { view: 'posts' }, { view: 'discussion' }]);
+  expect(profileNavigation({ ...input, search: false }).peers).toEqual([]);
+  expect(profileNavigation({ ...input, defined: ['overview', 'posts'] }).peers).toEqual([
+    { view: 'overview' },
+    { view: 'posts' },
+  ]);
+  const hidden = profile({ publicViews: { posts: false, reviews: false, collections: false, realms: false } });
+  const previous = profileNavigation({
+    ...input,
+    profile: hidden,
+    offered: [...input.offered, { view: 'posts', count: { value: 55, relation: 'exact' } }, { view: 'collections' }],
+  });
+  expect(previous.peers).toEqual([]);
+  expect(previous.links).toEqual([{ view: 'details' }]);
+  const reviewsOnly = profileNavigation({
+    ...input,
+    profile: profile({ publicViews: { posts: false, reviews: true, collections: false } }),
+  });
+  expect(reviewsOnly.peers).toEqual([]);
+  expect(reviewsOnly.links.map(({ view }) => view)).toEqual(['reviews', 'details']);
+});
 
 test('public profile only marks a visible verified Subject; pending and deleted accounts have no presentation', () => {
   expect(profile({ verified: true, subject: null }).verified).toBe(false);
@@ -297,7 +372,7 @@ test('Default public identity and management presentation keeps long phone ident
     href: link[1]!.match(/href="([^"]+)"/)![1],
     classes: link[1]!.match(/class="([^"]+)"/)![1],
   }));
-  expect(destinations.map((link) => link.href)).toEqual([`/en/@${handle}`, '/en/settings']);
+  expect(destinations.map((link) => link.href)).toEqual([`/en/@${handle}`, '/en/settings#profile']);
   for (const link of destinations) expect(link.classes).toContain('min-h-11');
 
   // Keep the original pattern on the established provider, with the same viewer as its reader.

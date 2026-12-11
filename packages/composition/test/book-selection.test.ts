@@ -29,6 +29,7 @@ import {
   type BookTypeList,
   type CompositionDocument,
   type CompositionNode,
+  type CompositionViolation,
 } from '@rezics/composition';
 
 const page = (...content: CompositionNode[]): CompositionDocument => ({ root: { props: {} }, content });
@@ -57,13 +58,14 @@ const genre: BookFilter = {
   scheme: '018f0000-0000-7000-8000-00a000000003',
   concept: '018f0000-0000-7000-8000-00a000000004',
 };
-const limit = [{ pointer: '/content', code: 'limit' }];
+const limit: CompositionViolation[] = [{ pointer: '/content', code: 'limit' }];
 
 test('each group selects its own current list while all declarations remain visible to configuration checks', () => {
   const document = page({
     type: 'Columns',
     props: {
       id: 'columns',
+      split: 'even',
       start: [tabs('discover', list('a'), list('b', 6))],
       end: [tabs('serial', list('c', 8), list('d', 10)), tabs('completed', list('e', 4), list('f', 5))],
     },

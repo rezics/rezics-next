@@ -52,9 +52,18 @@ export type Page<T> =
 export type DetailLoad = PageFailure | { state: 'ready'; value: Detail; authActions?: unknown };
 export type Cursors = { organizationsCursor?: string; operatorsCursor?: string; membersCursor?: string };
 
-export function readCursors(value: Record<string, unknown>): Cursors {
-  const result: Cursors = {};
-  for (const key of ['organizationsCursor', 'operatorsCursor', 'membersCursor'] as const) {
+// Detail pagination must never send a directory coordinate as its own operator cursor.
+export type ManagementSearch = Cursors & { fromOrganizations?: string; fromOperators?: string };
+
+export function readCursors(value: Record<string, unknown>): ManagementSearch {
+  const result: ManagementSearch = {};
+  for (const key of [
+    'organizationsCursor',
+    'operatorsCursor',
+    'membersCursor',
+    'fromOrganizations',
+    'fromOperators',
+  ] as const) {
     const cursor = value[key];
     if (typeof cursor === 'string' && cursor.length > 0 && cursor.length <= 4096) result[key] = cursor;
   }

@@ -32,7 +32,19 @@ async function view(
   );
   await visit.load();
   setLocale('en', { reload: false });
-  const html = () => renderToStaticMarkup(createElement(HostedBookInventory, { visit, locale: 'en' }));
+  const html = (section: 'works' | 'overview' | 'history' = 'works') =>
+    renderToStaticMarkup(
+      createElement(HostedBookInventory, {
+        visit,
+        locale: 'en',
+        section,
+        historyNative: {
+          listHistory: async () => {
+            throw new Error('History requires explicit selection');
+          },
+        },
+      }),
+    );
   return {
     html,
     finish: () => {
@@ -51,6 +63,7 @@ test('coverage and sparse empty pages are distinct from a complete empty invento
     const screen = await view(coverage);
     const html = screen.html();
     expect(html).toContain(expected);
+    expect(html.includes('section=create')).toBe(coverage === 'complete');
     if (coverage !== 'complete') {
       expect(html).toContain('No books are available on this page.');
       expect(html).not.toContain('You have no hosted books.');
@@ -85,6 +98,40 @@ test('native titles and absent-title labels open the same exact Book with unchan
     expect(html).toContain(`href="/studio?catalogueId=${catalogueId}&amp;ownerAccount=${accountId}&amp;ownerEpoch=1"`);
     expect(html).toContain('Private draft');
     expect(html).toContain('<time dateTime="2026-11-12T12:34:56.123456Z">11/12/2026</time>');
+    screen.finish();
+  }
+});
+
+test('overview stays short and history separates catalogue visibility from release records', async () => {
+  const books = Array.from({ length: 4 }, (_, i) => ({
+    catalogueId: `00000000-0000-8000-8000-00020000000${i}`,
+    threadId: '00000000-0000-8000-8000-000200000004',
+    title: `Night crossing ${i}`,
+    createdAt: '2026-11-12T12:34:56.123456Z',
+    postRevisionId: '00000000-0000-8000-8000-000200000005',
+    postVisibility: 'protected' as const,
+    headRevisionId: '00000000-0000-8000-8000-000200000002',
+    publicationId: i === 0 ? null : '00000000-0000-8000-8000-000200000009',
+  }));
+  const screen = await view('partial', 'older', books);
+  try {
+    const overview = screen.html('overview');
+    expect(overview).toContain('Night crossing 2');
+    expect(overview).not.toContain('Night crossing 3');
+    expect(overview).toContain('Open hosted books');
+    expect(overview).not.toContain('Append a saved chapter');
+    expect(overview).not.toContain('Browse book history');
+    const history = screen.html('history');
+    expect(history.match(/Browse book history/g)).toHaveLength(4);
+    expect(history).not.toContain('Append a saved chapter');
+    expect(history).toContain('Some homes are still being indexed.');
+    expect(history).toContain('Release records include withdrawals.');
+    expect(history).toContain('More books');
+    expect(history).not.toContain('Published');
+    expect(history).not.toContain('/read?');
+    expect(screen.html()).toContain(`/insights/studio?catalogueId=${books[0]!.catalogueId}`);
+    expect(screen.html()).toContain('Append a saved chapter');
+  } finally {
     screen.finish();
   }
 });

@@ -49,7 +49,7 @@ import {
 } from './reading-preferences';
 import { useSettingsCurrent, useSettingsReadCurrent } from './settings-session-owner';
 
-const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-7';
+const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-11';
 
 const levels: {
   value: SpoilerLevel;

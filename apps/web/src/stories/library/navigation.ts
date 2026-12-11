@@ -1,0 +1,24 @@
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../paraglide/messages.js';
+
+export const phoneLibrary = () => window.matchMedia('(max-width: 767px)').matches;
+
+export async function openLibraryMenu(canvas: HTMLElement, current: string) {
+  const trigger = await within(canvas).findByRole('button', {
+    name: `${phoneLibrary() ? current : m.library_more()} ${m.library_nav_selector()}`,
+  });
+  trigger.focus();
+  await expect(trigger).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  return within(canvas.ownerDocument.body).findByRole('dialog', { name: m.library_nav_selector() });
+}
+
+export async function libraryShortcuts(canvas: HTMLElement, current: string) {
+  if (phoneLibrary()) return openLibraryMenu(canvas, current);
+  return waitFor(() => {
+    const rail = canvas.querySelector<HTMLElement>('[data-library-navigation]');
+    if (!rail) throw new Error('Library rail is missing');
+    expect(rail).toBeVisible();
+    return rail;
+  });
+}

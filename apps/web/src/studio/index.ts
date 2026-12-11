@@ -1,4 +1,5 @@
 export { StudioController } from './controller';
+export { CreatorCenter, CreatorDrafts, type StudioSection } from './creator-center';
 export { HostedBookInventory, StudioWorkspace, StudioWorkbench, type StudioWorkspaceProps } from './workspace';
 export { createStudioAccountPort } from './account-port';
 export { createPostDocumentPort } from './post-document-port';

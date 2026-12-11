@@ -1,6 +1,6 @@
 import { SESSION_HEADER } from '@rezics/client';
-import { env } from 'cloudflare:workers';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { profilePage } from './fixtures';
 import recordedAccounts from '../../../kernel/recorded/accounts.json';
 import recordedPage from '../../../kernel/recorded/agent-page-reader.json';
 
@@ -24,10 +24,6 @@ export function profileReportTraffic(): ProfileReportTraffic {
 }
 
 function installReportChallenge() {
-  const config = env as { TURNSTILE_SITE_KEY?: string };
-  const originalSiteKey = config.TURNSTILE_SITE_KEY;
-  config.TURNSTILE_SITE_KEY = 'story-public-profile-site-key';
-
   const browser = window as Window & { turnstile?: unknown };
   const originalWidget = browser.turnstile;
   const widgets = new Map<string, { container: HTMLElement; expire: () => void }>();
@@ -67,8 +63,6 @@ function installReportChallenge() {
       if (originalWidget === undefined) delete browser.turnstile;
       else browser.turnstile = originalWidget;
     }
-    if (originalSiteKey === undefined) delete config.TURNSTILE_SITE_KEY;
-    else config.TURNSTILE_SITE_KEY = originalSiteKey;
   };
 }
 
@@ -89,17 +83,8 @@ export function installPublicProfileReportFixture() {
     if (url.origin !== storyKernelOrigin) return originalFetch(input, init);
     if (request.method === 'POST' && url.pathname === '/v1/pages:read') {
       const { target } = (await request.clone().json()) as { target?: { account?: string } };
-      const response = await originalFetch(request);
-      if (target?.account !== profileReportHandle || !response.ok) return response;
-      const page = (await response.json()) as Omit<typeof recordedPage, 'handle' | 'status'>;
-      return Response.json(
-        {
-          ...page,
-          account: profile.id,
-          reads: { ...page.reads, r1: { ...page.reads.r1, body: { accounts: [profile] } } },
-        },
-        { status: response.status, headers: response.headers },
-      );
+      if (target?.account !== profileReportHandle) return originalFetch(request);
+      return Response.json({ ...profilePage({ profile }), account: profile.id });
     }
     if (
       request.method === 'GET' &&

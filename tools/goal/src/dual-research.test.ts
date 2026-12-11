@@ -275,6 +275,16 @@ test('Claude pins use the claude-worker allowance and research web search while 
   expect(codexCommand[1]).toContain('web_search="live"');
 });
 
+test('a dotted Astra research pin keeps its full identifier through fan-out and routing', async () => {
+  const f = fixture();
+  readyBrief(f.state, researchMarkdown('researchers: [gpt-6.3-astra]\neffort: xhigh'));
+  await sweepBacklog(f.runtime);
+  expect(f.dispatched).toHaveLength(1);
+  const parsed = parseBrief(f.dispatched[0]!.text, { version: 1, areas: {} });
+  expect(parsed.researchReport).toBe('docs/research/access-model-gpt-6.3-astra.md');
+  expect(routeTask(parsed, 1, routing).profile).toEqual({ ...codexRoute, model: 'gpt-6.3-astra' });
+});
+
 test('a single model: research brief remains one normally pinned task', async () => {
   const f = fixture();
   readyBrief(f.state, researchMarkdown('model: gpt-6-astra'));
